@@ -2,7 +2,7 @@
 //!
 //! Spec: `docs/design/p1-modules.md`, LFO.
 
-use loom_core::signal::pitch;
+use loom_core::signal::{EdgeDetector, pitch};
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget,
@@ -21,15 +21,26 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
     category: "Modulation",
     family: loom_core::Family::Modulation,
     description: "A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode.",
-    inputs: &[PortSpec {
-        name: "phase",
-        label: "Phase",
-        signal: SignalType::Phase,
-        description: "The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase.",
-        default: PortDefault::BarPhase,
-        range: loom_core::PortRange::Signal,
-        channels: Channels::Downmix,
-    }],
+    inputs: &[
+        PortSpec {
+            name: "phase",
+            label: "Phase",
+            signal: SignalType::Phase,
+            description: "The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase.",
+            default: PortDefault::BarPhase,
+            range: loom_core::PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+        PortSpec {
+            name: "reset",
+            label: "Reset",
+            signal: SignalType::Gate,
+            description: "A rising gate restarts the wave from phase 0. Free mode, with no phase cable.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+    ],
     outputs: &[
         PortSpec {
             name: "out",
@@ -45,6 +56,24 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
             label: "Out +90°",
             signal: SignalType::Modulation,
             description: "The same wave a quarter cycle ahead. With Out on an XY scope, a sine draws a circle.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "out180",
+            label: "Out +180°",
+            signal: SignalType::Modulation,
+            description: "The same wave half a cycle ahead. For the sine, the triangle, and the square it is Out inverted.",
+            default: PortDefault::Value(0.0),
+            range: loom_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "out270",
+            label: "Out +270°",
+            signal: SignalType::Modulation,
+            description: "The same wave three quarters of a cycle ahead. With the other three outputs, it drives a four-voice chorus.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -153,6 +182,9 @@ struct Lfo {
     /// The free-running phase. While the LFO follows a phase, it holds the
     /// last phase used, so free running goes on from there (ADR-0066).
     phasor: Phasor,
+    /// Rising edges on `reset`, read on every frame in every mode, so a
+    /// gate held across a switch to Free mode does not restart the wave.
+    reset: EdgeDetector,
 }
 
 impl Lfo {
@@ -161,6 +193,9 @@ impl Lfo {
     const CYCLES: usize = LFO.param_index("cycles").unwrap();
     const SHAPE: usize = LFO.param_index("shape").unwrap();
     const PHASE_IN: usize = LFO.input_index("phase").unwrap();
+    /// Where each output reads the wave, ahead of the phase: `out`, `out90`,
+    /// `out180`, and `out270`.
+    const OFFSETS: [f64; 4] = [0.0, 0.25, 0.5, 0.75];
 
     fn new(config: &ModuleConfig) -> Self {
         let rate = &LFO.params[Self::RATE];
@@ -176,6 +211,7 @@ impl Lfo {
             ),
             rate_hz: rate.default,
             phasor: Phasor::new(),
+            reset: EdgeDetector::new(),
         }
     }
 
@@ -209,8 +245,9 @@ impl Module for Lfo {
         // A cable in `phase` drives the LFO in either mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged.
         let cabled = !io.uses_default(Self::PHASE_IN);
-        let ([phase_in], [out, out90, phase_out]) = io.split::<1, 3>();
+        let ([phase_in, reset_in], [out, out90, out180, out270, phase_out]) = io.split::<2, 5>();
         for i in 0..out.len() {
+            let reset = self.reset.rising(reset_in[i]);
             // Modulated values count for this frame only, so removing an
             // assignment returns to the base value in the field.
             let synced = sync_mod.map_or(i, self.synced, |v| v >= 0.5);
@@ -232,14 +269,20 @@ impl Module for Lfo {
                 self.phasor.set(p);
                 self.phasor.phase()
             } else {
-                // The wave starts at phase 0, then the phase moves on.
+                // The wave starts at phase 0, then the phase moves on. A
+                // reset starts it at 0 again, on its own frame.
+                if reset {
+                    self.phasor.reset();
+                }
                 let p = self.phasor.phase();
                 self.phasor.advance(rate / self.sample_rate);
                 p
             };
-            out[i] = Self::wave(shape, p);
-            let ahead = p + 0.25;
-            out90[i] = Self::wave(shape, ahead - ahead.floor());
+            let [at0, at90, at180, at270] = Self::OFFSETS.map(|offset| {
+                let ahead = p + offset;
+                Self::wave(shape, ahead - ahead.floor())
+            });
+            (out[i], out90[i], out180[i], out270[i]) = (at0, at90, at180, at270);
             phase_out[i] = p as f32;
         }
     }
@@ -269,6 +312,7 @@ impl Module for Lfo {
 
     fn reset(&mut self) {
         self.phasor.reset();
+        self.reset.reset();
         let target = self.rate.target();
         self.rate.reset(target);
     }

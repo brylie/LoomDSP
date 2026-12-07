@@ -1692,3 +1692,47 @@ fn voice_level_feedback_delay_follows_the_declared_id_tie_break() {
         }
     }
 }
+
+/// Each voice of a free LFO restarts on its own `reset` gate. A rising ramp
+/// plus a 2-voice bundle of 0 and 0.01 crosses the gate threshold 240 frames
+/// sooner on voice 2, so its LFO restarts first, and from then on the two
+/// voices run 240 frames apart: 0.035 of a cycle at 7 Hz.
+#[test]
+fn each_voice_of_an_lfo_resets_on_its_own_gate() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let voices = c.add_module("test.voices").unwrap();
+    c.set_param_named(voices, "voices", 2.0).unwrap();
+    c.set_param_named(voices, "value", 0.0).unwrap();
+    // A ramp up at 1 Hz: 0 at the start, 0.2 a tenth of a second later.
+    let ramp = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(ramp, "shape", 2.0).unwrap();
+    let add = c.add_module("loom.math.add").unwrap();
+    c.connect_named(voices, "out", add, "a").unwrap();
+    c.connect_named(ramp, "out", add, "b").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 7.0).unwrap();
+    c.connect_named(add, "out", lfo, "reset").unwrap();
+    let split = c.add_module("loom.voice.split").unwrap();
+    c.connect_named(lfo, "phase", split, "in").unwrap();
+    let join = c.add_module("loom.mix.join").unwrap();
+    c.connect_named(split, "out1", join, "left").unwrap();
+    c.connect_named(split, "out2", join, "right").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(join, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let (mut first, mut second) = (Vec::new(), Vec::new());
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+    for _ in 0..12 {
+        parts.engine.process(&mut left, &mut right);
+        first.extend_from_slice(&left);
+        second.extend_from_slice(&right);
+    }
+    // Before either gate, the voices are one wave.
+    assert_eq!(first[1_000..4_000], second[1_000..4_000]);
+    // After both, voice 2 is 240 frames behind voice 1's restart, so ahead.
+    for frame in [5_200, 5_800] {
+        let apart = (second[frame] - first[frame]).rem_euclid(1.0);
+        assert!((apart - 0.035).abs() < 1e-3, "frame {frame}: {apart}");
+    }
+}

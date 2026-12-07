@@ -1429,7 +1429,20 @@ fn lfo_free() {
         .seconds(0.05)
         .param("rate", 40.0)
         .param("shape", 1.0)
+        .reference_outputs(&["out", "out90", "phase"])
         .check(reference!("lfo_free"));
+}
+
+/// Reference render for `loom.mod.lfo`: a free ramp up at 30 Hz with a
+/// reset gate that rises twice, and the four outputs at their offsets.
+#[test]
+fn lfo_reset() {
+    Harness::new(&lfo::LFO)
+        .seconds(0.1)
+        .param("rate", 30.0)
+        .param("shape", 2.0)
+        .input("reset", Signal::gate(0.021, 0.06))
+        .check(reference!("lfo_reset"));
 }
 
 /// Reference render for `loom.mod.lfo`: a synced square, two waves per cycle.
@@ -1441,6 +1454,7 @@ fn lfo_synced() {
         .param("sync", 1.0)
         .param("cycles", 2.0)
         .param("shape", 4.0)
+        .reference_outputs(&["out", "out90", "phase"])
         .check(reference!("lfo_synced"));
 }
 
