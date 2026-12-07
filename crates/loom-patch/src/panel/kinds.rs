@@ -21,6 +21,11 @@ use std::rc::Rc;
 /// deeper, and a file that contains itself ends here.
 const DEEPEST: usize = 64;
 
+/// The width, in grid units, of the readout a display value with its own
+/// words takes when its module's panel shows it in no widget: room for
+/// "1/8 dotted, 375 ms", as the Delay's Echo time readout had.
+const TEXT_READOUT_WIDTH: u8 = 12;
+
 /// What is known about an exposed item, whatever surface it is on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ItemFacts {
@@ -84,6 +89,20 @@ impl ItemFacts {
                     .find(|w| shown_item(descriptor, w).as_ref() == Some(item))
                 {
                     facts.own = widget.kind;
+                } else if let Some(text) = descriptor
+                    .displays
+                    .iter()
+                    .find(|d| item.kind == ItemKind::Display && d.name == item.name)
+                    .and_then(|d| d.text)
+                {
+                    // A display value with its own words, which no widget
+                    // on its module's panel shows, reads as those words, as
+                    // the Delay's Echo time does now that its face shows
+                    // the time (delay-effect.md, When the face is built).
+                    facts.own = WidgetKind::Readout {
+                        width: TEXT_READOUT_WIDTH,
+                        text: Some(text),
+                    };
                 }
                 facts.trigger = item.kind == ItemKind::Display
                     && descriptor

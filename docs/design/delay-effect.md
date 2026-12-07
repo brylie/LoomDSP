@@ -253,36 +253,35 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ## Panel
 
-- **The order:** header; the ports, `in` on the left and `out` on the right; a shape preview and the readout; a row of select lists; then two rows of knobs.
+- **The order:** header; the ports, `in` on the left and `out` on the right; the Taps face, 24 × 6 units ([below](#the-taps-face)); a row of select lists; then two rows of controls.
 - **The select row:** Mode, Time mode, Note (in Notes), then Change (Clean and Diffuse) or Interval (Shimmer). The Note is a select list: a note length is a named choice ([panels, Choice names](panels.md#choice-names)).
 - **First knob row:** Time (in Seconds), Feedback, Tone, then Wobble (Tape and Analog) or Diffusion (Diffuse).
-- **Second knob row:** Taps (Clean, Tape, Diffuse, Analog), Spread, Mix, Output.
+- **Second row:** Taps (Clean, Tape, Diffuse, Analog), Spread, Mix, Output. Taps is a Number, because a count of things is a Number, not a knob ([module audit](../research/2026-12-06-module-audit.md), A-30); it stands one grid row below the knobs' top, so its box is level with their dials and its caption is clear of the first row's captions.
 - **Rows close up.** A hidden control's row closes up and is centred again (ADR-0030). Each row holds at most four controls, and at least two in every mode and time mode (Mode and Time mode; Feedback and Tone; Spread, Mix, and Output), so no row ever empties. The tile is as wide as four controls, and its height is the same in every mode.
-- **The shape preview** is the existing `Widget::shape`. It draws the repeats as a decaying row of peaks for the time, the feedback, and the taps. It is decoration only, and it is hidden from the accessibility tree.
-- **The readout** is a `Readout` of width 12 whose text the module forms from the display values and the parameters, an optional text function on the widget, as `Shape` has its sampler. The `time_now` display's label is "Echo time", so the readout and the Time knob differ by name in the accessibility tree. A readout exposed on a sub-patch's surface keeps this text.
+- **The Echo time text** is the `time_now` display's own text (`DisplaySpec::text`), which the module forms from the display values and the parameters. The display's label is "Echo time", so it and the Time knob differ by name in the accessibility tree. A sub-patch's surface that exposes `time_now` shows it as a text readout of width 12.
   - Seconds: "375 ms". Notes: "1/8 dotted, 375 ms".
-  - A time is whole milliseconds from 10 ms ("16 ms"), one decimal below ("1.4 ms"), and seconds with up to two decimals from 1 s ("1.5 s", "8 s"). The spoken line says it the same way.
-  - Held: "held at 8 s", or "1 bar, held at 8 s" in Notes. The figure is the `time_now` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16 ms".
-  - The readout is a node in the accessibility tree, with its text as its value, and its value is sent at most every 250 ms, as every live value is ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
-- **Until the face is built,** the tile's description in the accessibility tree carries the face's spoken line ([below](#the-taps-face-built-later)) after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), so a screen-reader player hears the repeats from B2 on.
-- **The face is "none yet".** The Delay takes the **Taps** archetype ([module faces, The archetypes](module-faces.md#the-archetypes)), which is built in its own pull request (B6). Until then the preview stands in its place. The face's answers are written here now, so it is built to them.
+  - A time is in the one format for seconds ([module faces, The taps face](module-faces.md#the-taps-face)): two decimals below 1 ms, one decimal from 1 to 100 ms ("16.0 ms", "1.4 ms"), whole milliseconds to 1 s ("375 ms"), and one decimal from 1 s ("1.5 s", "8.0 s"). The spoken line says it the same way.
+  - Held: "held at 8.0 s", or "1 bar, held at 8.0 s" in Notes. The figure is the `time_now` display value, so it is the real limit: 8 s, 4 s in Reverse, or the floor in Diffuse and Shimmer, such as "held at 16.0 ms".
+  - On a surface the text readout is a node in the accessibility tree, with its text as its value, and its value is sent at most every 250 ms, as every live value is ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
+- **The face** is the **Taps** archetype ([module faces, The archetypes](module-faces.md#the-archetypes)), built with [#951](https://github.com/brylie/LoomDSP/issues/951).
 
-### The Taps face (built later)
+### The Taps face
 
-- **Draws:** stems along a time axis in ms and in beats. The first stem is at the time, and faded stems follow for the repeats, each at its level from feedback. With taps, the stems inside each repeat show too. Stems are drawn in the audio role's colour. Reverse and Shimmer draw only the first stem, because their repeats are not copies at fixed levels.
-- **Handles:** the first stem moves along x (twin: Time, or Note in Notes mode, where it steps through the notes). The second stem moves along y (twin: Feedback). A focused handle moves as an arrow on its twin does, and Shift is finer ([module faces, rule 1](module-faces.md#rules)).
 - **Spoken line, written first:** "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB."
   - The name is the module, the face, and the mode.
-  - The time is said as the readout shows it, with "held at" when it is held: "Delay, Clean. Held at 8 s, 1 bar."
+  - The time is said as the readout shows it, with "held at" when it is held: "Delay, Clean. Held at 8.0 s, 1 bar."
   - With more than one tap, the count follows the time: "375 ms, 4 taps."
   - The echoes are counted from the first, which is at full level, and are those whose level from feedback alone is above -60 dB: `ceil(log(0.001) / log(feedback))`, at least 1. An echo exactly at -60 dB is not above it, so at 10% the count is 3: the first echo, one at -20 dB, and one at -40 dB. Feedback is said in percent.
   - At 0% the line says "Feedback 0%, 1 echo." The percent said is rounded first, and the words follow it, so a feedback that reads 0% always says 1 echo.
   - At 100% it says "repeats hold" in Clean and Diffuse with Tone flat, and "repeats fade slowly" in the other modes. It says "repeats hold" only when the feedback is exactly 100%, as Tone reads "Flat" only at exactly 0: at 99.6% the figure reads 100% but the repeats still fade.
-  - Reverse and Shimmer say no count: "Delay, Reverse. 375 ms. Feedback 50%." and "Delay, Shimmer, octave up. 375 ms. Feedback 50%." Held: "Delay, Reverse. Held at 4 s. Feedback 50%." At exactly 100% they add "repeats fade slowly".
+  - Reverse and Shimmer say no count: "Delay, Reverse. 375 ms. Feedback 50%." and "Delay, Shimmer, octave up. 375 ms. Feedback 50%." Held: "Delay, Reverse. Held at 4.0 s. Feedback 50%." At exactly 100% they add "repeats fade slowly".
   - In Seconds the note name is given only when the time is within 1% of a note at the tempo.
   - The line is read on focus and on change. It reads the display values from the same reading as the readout, so the two always agree, and it changes as a live value does, at most every 250 ms ([ui-layer, section 7](ui-layer.md#7-the-accessibility-tree)).
   - A Delay in a slot says its line on the slot's tile, which draws its panel.
-- **Reduced motion:** nothing moves. There is no playhead, so nothing changes.
+- **How it is drawn** (Agreed with #951): [module faces, The taps face](module-faces.md#the-taps-face) gives the fixed logarithmic axis from 1 ms to 8 s, the ticks, the linear stem heights, the merge, the band, the readouts, and the handles that meet. Stem k of repeat r sits at `r × T + k × T / N` at `feedback^r × (N - k + 1) / N`, because the tap at T feeds back at full level (rule 26). T is the time the module moves to, from the same function its processing uses, so a held time and a mode's floor draw true. The Time handle sits at the Time knob's value, at the height `1 / N`; when T is held or floored, it sits off the stem at T, with no guide line, and the readout, its hover text, its description, and the words say "held at" and T. The Feedback handle moves up and down, on the first stem of the second repeat; its description says "the height of the second repeat". Reverse and Shimmer draw no second repeat, so there the Feedback handle is a hollow mark at (2T, feedback), its description says "the level the next pass comes back at", and the face says "Repeats follow the mode." In Notes mode the Note handle takes Time's place, and the focus moves with it: it sits at the note's own length, steps through the select's order, and snaps to the note whose true place is nearest when dragged. A mark past 8 s sits at the end with an arrow. A band to `time_now` shows only while an assignment moves the time.
+- **The face replaces the preview** (Agreed with #951, Implemented with #951): it takes the place of the shape preview and the Echo time readout. Its readouts say "Time 375 ms" or "Note 1/8 dotted, 375 ms", and "Feedback 50%". The spoken line is in the face's node, which is in the tree at every zoom, and not in the tile's description. The Echo time text stays with the module, on its `time_now` display value, so a sub-patch's surface that exposes `time_now` still reads "1/8 dotted, 375 ms" and "held at 8.0 s", through the display's own text (`DisplaySpec::text`).
+- **Spread** (Agreed with #951): both sides share one time, so the face draws every repeat. When Spread is above 0, the description and S add "Spread 40%: repeats alternate sides."
+- **Reduced motion:** there is no playhead. The stems are a still picture. Only the band moves, under an assignment on the time, and with reduced motion it steps every 250 ms. A tempo ramp, such as an assignment on the tempo in Notes mode, redraws the stems and the beat ticks at most every 250 ms with reduced motion, and at most every 100 ms without; an edit of the tempo or the time signature redraws them at once ([module faces, The taps face](module-faces.md#the-taps-face)).
 - **Tokens:** the audio role colour, the existing face dim for the faded stems, and orange handles. No new token is expected. If one is needed, the face's pull request names it, with its kind and the 3:1 floor.
 
 ## Acceptance criteria
@@ -304,7 +303,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - [x] Tone at -1 and +1 filters each pass by the SVF's own magnitude response, within 0.1 dB. Diffuse at 100% diffusion smears an echo over many samples, and at 0% gives one impulse. (unit test)
 - [x] A mode change into or out of Diffuse gives no step in the output, with a loud input running, and nor does one that comes back within 30 ms. One that goes on to a third mode steps by no more than the dropped stage's share of the input. Every mode, with a change to the next mode, is identical at block sizes 1, 77, and 512. (unit test)
 - [x] Tape's saturation folds back at least 10 dB less than a plain `tanh` for a full-scale 10 kHz sine at 48 kHz. Tape's loss per pass, the average included, is 6 dB down at 6 kHz, within 0.1 dB, at 44.1 and 48 kHz. At 8 kHz it has no peak: from 200 Hz up it only falls, and never rises above 0 dB. (unit test)
-- [x] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0 only, "Dark 1%" at -0.004, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8 s" when held, also on a sub-patch's surface. The shape preview is not in the accessibility tree, and the tile's description holds the spoken line after its neighbours, also for a Delay in a slot. The line changes only with a new reading of the display values. (unit test)
+- [x] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0 only, "Dark 1%" at -0.004, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8.0 s" when held, in the one format for seconds, also on a sub-patch's surface. The face takes the shape preview's place, and the face's node holds the spoken line, at every zoom, also for a Delay in a slot, while the tile's description does not (`the_delays_face_says_its_line_and_its_tile_does_not`). The line changes only with a new reading of the display values. (unit test)
 - [x] One reference render per mode in `crates/loom-modules/tests/reference.rs`, identical at block sizes 1, 77, and 512. (test)
 - [x] `tests/no_alloc.rs`: every mode, while the mode, time, time mode, tempo, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
@@ -315,7 +314,6 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ## Out of scope
 
-- **The Taps face** is built in its own pull request (B6). Until then the panel shows the shape preview, and the tile's description carries the spoken line.
 - **Tape hysteresis** (rule 20) and **compander noise** (rule 21).
 - **Self-oscillation above 100% feedback.** This module holds at 100% and goes no further.
 - **Per-tap levels, times, and pans.** `taps` gives a fixed rhythm.

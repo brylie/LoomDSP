@@ -178,3 +178,16 @@ fn a_bad_sample_is_written_as_0() {
         assert!(shifter.tick(0.0).is_finite());
     }
 }
+
+/// The window and mean worked out with no buffer are those of a shifter
+/// built at that rate.
+#[test]
+fn the_mean_is_known_before_the_shifter() {
+    for rate in [22_050.0, 44_100.0, 48_000.0, 96_000.0] {
+        for seconds in [0.01, 0.06, 0.1] {
+            let shifter = PitchShifter::new(2.0, seconds, rate);
+            assert_eq!(PitchShifter::window_for(seconds, rate), shifter.window());
+            assert_eq!(PitchShifter::mean_for(seconds, rate), shifter.mean());
+        }
+    }
+}

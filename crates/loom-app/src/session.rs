@@ -156,6 +156,9 @@ pub(crate) struct PatchSession {
     pub(crate) line_lasts: BTreeMap<loom_core::OutputRef, f32>,
     /// The 250 ms boundaries those steps fall on.
     pub(crate) line_step: crate::motion::Gate,
+    /// The tempo the taps faces draw at, which a live change moves at most
+    /// every 100 ms (module-faces.md, The taps face, Drawing).
+    pub(crate) face_tempo: crate::faces::FaceTempo,
     /// The phase rings' steps while motion is reduced: once per beat on a
     /// ring the transport drives, every 250 ms otherwise (module-faces.md,
     /// Reduced motion).
@@ -348,6 +351,7 @@ impl PatchSession {
             count_resets: BTreeMap::new(),
             line_lasts: BTreeMap::new(),
             line_step: crate::motion::Gate::default(),
+            face_tempo: crate::faces::FaceTempo::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             traces: loom_canvas::ScopeTraces::new(),
             face_traces: loom_canvas::ScopeTraces::new(),

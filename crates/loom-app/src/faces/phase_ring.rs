@@ -503,7 +503,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &RingForm, node
         line: parts.join(" "),
         parts,
         key,
-        phase_ring: Some(picture),
+        picture: loom_canvas::FacePicture::PhaseRing(picture),
         ..FaceValue::default()
     }
 }

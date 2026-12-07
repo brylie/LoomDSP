@@ -183,6 +183,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         description: "The envelope's level, from dark at 0 to full at 1.",
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
+        text: None,
     }],
     data: &[],
     roles: &[FillsRole::of(&roles::ENVELOPE)],

@@ -1,5 +1,5 @@
 //! The Delay's words: the time as the readout shows it, note names said
-//! aloud, the readout, the spoken line, and the repeats preview
+//! aloud, the readout, and the spoken line
 //! (delay-effect.md, Panel and The Taps face).
 
 use super::{CLEAN, DIFFUSE, Delay, INTERVALS, MODES, NOTE_NAMES, NOTES_FROM, REVERSE, SHIMMER, TAPPED};
@@ -69,8 +69,8 @@ fn matching_note(seconds: f64, tempo: f64, quarters_per_bar: f64) -> Option<&'st
         .find_map(|(i, note)| ((seconds - note).abs() <= 0.01 * note).then_some(NOTE_NAMES[i]))
 }
 
-/// The tile's spoken line, until its face is built (delay-effect.md, The
-/// Taps face): "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10
+/// The spoken line, which the taps face says (delay-effect.md, The Taps
+/// face): "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10
 /// echoes above minus 60 dB."
 pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
@@ -141,33 +141,6 @@ fn taps(params: &[f32]) -> usize {
     } else {
         1
     }
-}
-
-/// The shape preview: a row of repeats, each the last times the feedback,
-/// so the repeats fade as they do, with the taps inside each repeat at their
-/// levels. It is decoration: the controls and the spoken line say the same
-/// in words.
-pub(super) fn repeats_preview(params: &[f32], x: f32, _sample_rate: f32) -> f32 {
-    const PEAKS: usize = 7;
-    const HALF_WIDTH: f32 = 0.03;
-    let feedback = (params[Delay::FEEDBACK] / 100.0).clamp(0.0, 1.0);
-    let count = taps(params);
-    let half_width = HALF_WIDTH / count as f32;
-    let mut level = 0.9;
-    let mut y: f32 = 0.0;
-    for repeat in 0..PEAKS {
-        for k in 1..=count {
-            // Tap k of the repeat, at its share of the time and its level.
-            let place = (repeat as f32 + k as f32 / count as f32) / (PEAKS + 1) as f32;
-            let tap = level * (count - k + 1) as f32 / count as f32;
-            let near = 1.0 - (x - place).abs() / half_width;
-            if near > 0.0 {
-                y = y.max(tap * near);
-            }
-        }
-        level *= feedback;
-    }
-    y
 }
 
 #[cfg(test)]

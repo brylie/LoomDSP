@@ -200,6 +200,11 @@ impl App {
                     &self.session.controller,
                     &self.session.hierarchy,
                     crate::scene::LiveScope::of(shown.as_deref()),
+                )
+                || crate::scene::tempo_ramps_a_face(
+                    &self.session.controller,
+                    &self.session.hierarchy,
+                    crate::scene::LiveScope::of(shown.as_deref()),
                 ));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four

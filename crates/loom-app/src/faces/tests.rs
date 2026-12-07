@@ -4,10 +4,19 @@
 use super::*;
 use loom_core::{Controller, EngineConfig};
 
+/// The frequency axis at 48 kHz.
+const HZ_48K: BandAxis = BandAxis::Hz { sample_rate: 48_000.0 };
+
+/// The tempo a face is built at in these tests: the transport's default.
+pub(super) const TEMPO: loom_core::Tempo = loom_core::Tempo {
+    bpm: 120.0,
+    quarters_per_bar: 4.0,
+};
+
 mod readouts;
 
 /// A controller with one module of `id`, and its module ID.
-fn one(id: &str) -> (Controller, ModuleId) {
+pub(super) fn one(id: &str) -> (Controller, ModuleId) {
     let parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));
     let mut controller = parts.controller;
     let module = controller.add_module(id).unwrap();
@@ -57,10 +66,10 @@ fn svf_draws_its_patched_responses_and_says_them() {
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
     let face = face_of(node);
-    let none = value(d, face, node, 48_000.0, &|_| false);
+    let none = value(d, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(none.curves.len(), 1);
     assert_eq!(none.curves[0].name, "Lowpass");
-    let two = value(d, face, node, 48_000.0, &|output| {
+    let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
         matches!(output, "lowpass" | "bandpass")
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
@@ -81,7 +90,7 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
     let (mut controller, svf) = one("loom.filter.svf");
     controller.set_param_named(svf, "resonance", 0.25).unwrap();
     let node = controller.graph().node(svf).unwrap();
-    let place = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false).handles[0];
+    let place = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false).handles[0];
     assert!((place.x - axis_position(1_000.0)).abs() < 1e-6, "{place:?}");
     assert!(
         (place.y - 0.25).abs() < 1e-6,
@@ -90,7 +99,7 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
     let (mut controller, one_pole) = one("loom.filter.onepole");
     controller.set_param_named(one_pole, "cutoff", 1.0).unwrap();
     let node = controller.graph().node(one_pole).unwrap();
-    let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(value.handles[0].x, 0.0, "1 Hz sits at the axis's left end");
     let on_curve = value.curves[0].points[0][1];
     assert!((value.handles[0].y - on_curve).abs() < 1e-3, "on the curve");
@@ -105,7 +114,7 @@ fn a_response_past_the_axis_keeps_its_height() {
         let (mut controller, filter) = one(id);
         controller.set_param_named(filter, "resonance", 1.0).unwrap();
         let node = controller.graph().node(filter).unwrap();
-        let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+        let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
         let points = &value.curves[0].points;
         if id == "loom.filter.svf" {
             assert!(points.iter().any(|p| p[1] > 1.0), "its peak is over the top");
@@ -125,7 +134,7 @@ fn a_response_past_the_axis_keeps_its_height() {
     let (mut controller, svf) = one("loom.filter.svf");
     controller.set_param_named(svf, "cutoff", 20_000.0).unwrap();
     let node = controller.graph().node(svf).unwrap();
-    let all = value(node.descriptor, face_of(node), node, 48_000.0, &|_| true);
+    let all = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| true);
     for curve in &all.curves {
         assert!(curve.points.iter().flatten().all(|y| y.is_finite()), "{}", curve.name);
     }
@@ -160,7 +169,7 @@ fn eq(params: &[(&str, f32)]) -> FaceValue {
         controller.set_param_named(eq, param, to).unwrap();
     }
     let node = controller.graph().node(eq).unwrap();
-    value(node.descriptor, face_of(node), node, 48_000.0, &|_| false)
+    value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false)
 }
 
 /// Half a curve's stroke as a height on EQ's face, or less: the graph is
@@ -254,7 +263,7 @@ fn a_hidden_handle_adds_no_point() {
     let (mut controller, crossover) = one("loom.filter.crossover");
     let count = |controller: &Controller| {
         let node = controller.graph().node(crossover).unwrap();
-        let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+        let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
         value.curves[0].points.len()
     };
     // Off the even points, which have no second point at their places.
@@ -273,12 +282,12 @@ fn a_hidden_handle_adds_no_point() {
 fn crossover_draws_the_bands_of_its_mode() {
     let (mut controller, crossover) = one("loom.filter.crossover");
     let node = controller.graph().node(crossover).unwrap();
-    let three = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    let three = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(three.curves.len(), 3);
     assert!(three.handles.iter().all(|h| h.shown));
     controller.set_param_named(crossover, "bands", 0.0).unwrap();
     let node = controller.graph().node(crossover).unwrap();
-    let two = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    let two = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low", "High"]);
     assert!(two.handles[0].shown && !two.handles[1].shown);
@@ -299,22 +308,54 @@ fn the_band_runs_from_the_knob_to_what_the_module_uses() {
         input: false,
         assignments: 0,
     };
-    assert_eq!(band(cable, 1_000.0, Some([1_000.0, 1_000.0]), 48_000.0), None);
-    assert_eq!(band(cable, 1_000.0, None, 48_000.0), None);
-    assert_eq!(band(cable, 1_000.0, Some([f32::NAN, f32::NAN]), 48_000.0), None);
+    assert_eq!(band(cable, 1_000.0, Some([1_000.0, 1_000.0]), HZ_48K), None);
+    assert_eq!(band(cable, 1_000.0, None, HZ_48K), None);
+    assert_eq!(band(cable, 1_000.0, Some([f32::NAN, f32::NAN]), HZ_48K), None);
     assert_eq!(
-        band(nothing, 1_000.0, Some([1_400.0, 1_400.0]), 48_000.0),
+        band(nothing, 1_000.0, Some([1_400.0, 1_400.0]), HZ_48K),
         None,
         "a glide is no band"
     );
     assert_eq!(
-        band(cable, 20_000.0, Some([44_100.0 * 0.45, 44_100.0 * 0.45]), 44_100.0),
+        band(
+            cable,
+            20_000.0,
+            Some([44_100.0 * 0.45, 44_100.0 * 0.45]),
+            BandAxis::Hz { sample_rate: 44_100.0 }
+        ),
         None,
         "Ladder at its ceiling"
     );
-    let [from, to] = band(cable, 1_000.0, Some([2_000.0, 2_000.0]), 48_000.0).expect("a band");
+    let [from, to] = band(cable, 1_000.0, Some([2_000.0, 2_000.0]), HZ_48K).expect("a band");
     assert!((from - axis_position(1_000.0)).abs() < 1e-6);
     assert!((to - axis_position(2_000.0)).abs() < 1e-6);
+}
+
+/// On a taps face's time axis the band runs from the time the module moves
+/// to, the anchor, to its `time_now`, on the log axis, with no ceiling; a
+/// time past an end sits at that end (module-faces.md, The taps face).
+#[test]
+fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
+    let cable = BandSources {
+        input: true,
+        assignments: 0,
+    };
+    let axis = BandAxis::Seconds { ends: [0.0001, 2.0] };
+    let [from, to] = band(cable, 0.2, Some([0.34, 0.34]), axis).expect("a band");
+    assert!((from - loom_canvas::log_position(0.2, [0.0001, 2.0])).abs() < 1e-6);
+    assert!((to - loom_canvas::log_position(0.34, [0.0001, 2.0])).abs() < 1e-6);
+    let [_, to] = band(cable, 0.2, Some([0.000_04, 0.000_04]), axis).expect("a band");
+    assert_eq!(to, 0.0, "the 2-sample floor sits at the axis start");
+    assert_eq!(band(cable, 0.2, Some([0.2, 0.2]), axis), None);
+    let spec = loom_modules::ALL
+        .iter()
+        .find(|d| d.id == "loom.time.delay")
+        .map(|d| d.params[0])
+        .unwrap();
+    assert_eq!(
+        band_sentence(cable, &spec, 0.2, Some([0.34, 0.34]), axis).as_deref(),
+        Some("Time input moves the time 200 to 340 ms.")
+    );
 }
 
 /// Lists read as a sentence does.
@@ -443,13 +484,14 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 }
 
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
-/// size, a number line's under its row of notes (module-faces.md, The
-/// registry checks it: the size check lives here, beside the style
-/// definition).
+/// size, a number line's under its row of notes, and a taps face on its
+/// own panel at least the size that shows its readouts (module-faces.md,
+/// The registry checks it: the size check lives here, beside the style
+/// definition; The taps face, open point 14).
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let mut faces = [0; 3];
+    let mut faces = [0; 4];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -475,6 +517,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
                 };
                 ([across, across], 2)
             }
+            loom_core::FaceKind::Taps => (loom_style::DARK.faces.min.taps_readouts, 3),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -490,6 +533,13 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[1], 12,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
     );
+    assert_eq!(faces[3], 3, "the Delay, the Delay Line, and the All-Pass");
+    // The All-Pass is the one signed face: each half has half the plot, so
+    // its face is a row taller and a stem at gain 0 shows under its handle.
+    for (id, size) in [("loom.time.delay", (9, 8)), ("loom.time.allpass", (9, 9))] {
+        let d = loom_modules::registry().get(id).expect(id);
+        assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
+    }
 }
 
 /// Every lookup of the control for a handle's parameter lands on its knob
@@ -724,7 +774,7 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     let node = controller.graph().node(svf).unwrap();
     assert_ne!(value_key(d, node, 48_000.0, &none), key, "a parameter");
     assert_eq!(
-        value(d, face_of(node), node, 48_000.0, &none).key,
+        value(d, face_of(node), node, 48_000.0, TEMPO, &none).key,
         value_key(d, node, 48_000.0, &none)
     );
 }
@@ -1302,19 +1352,11 @@ fn the_reduced_band_covers_the_range_and_the_knob() {
         let [a, b] = band.expect("a band");
         assert!((a - at(from)).abs() < 1e-4 && (b - at(to)).abs() < 1e-4, "{a} to {b}");
     };
-    close(band(cable, 1_000.0, Some([600.0, 1_600.0]), 48_000.0), 600.0, 1_600.0);
-    close(
-        band(cable, 1_000.0, Some([1_200.0, 1_800.0]), 48_000.0),
-        1_000.0,
-        1_800.0,
-    );
-    close(band(cable, 1_000.0, Some([400.0, 700.0]), 48_000.0), 400.0, 1_000.0);
+    close(band(cable, 1_000.0, Some([600.0, 1_600.0]), HZ_48K), 600.0, 1_600.0);
+    close(band(cable, 1_000.0, Some([1_200.0, 1_800.0]), HZ_48K), 1_000.0, 1_800.0);
+    close(band(cable, 1_000.0, Some([400.0, 700.0]), HZ_48K), 400.0, 1_000.0);
     // A still offset: the one reading twice.
-    close(
-        band(cable, 1_000.0, Some([2_000.0, 2_000.0]), 48_000.0),
-        1_000.0,
-        2_000.0,
-    );
+    close(band(cable, 1_000.0, Some([2_000.0, 2_000.0]), HZ_48K), 1_000.0, 2_000.0);
 }
 
 /// Every built-in face with more than one response has a legend with a slot
@@ -1538,4 +1580,16 @@ fn a_drag_on_svfs_face_away_from_the_handle_moves_the_tile() {
     assert_ne!(ui.app().session.positions[&SVF_TILE], place, "the tile moved");
     let after = &ui.app().session.controller.graph().node(svf).unwrap().params;
     assert_eq!(&before, after, "no parameter moved");
+}
+
+/// The band's sentence says a unit both ends share once, after the second,
+/// and keeps each end's own unit when they differ (module-faces.md, The
+/// band).
+#[test]
+fn a_shared_unit_is_said_once() {
+    assert_eq!(span_words("1.2 kHz", "1.8 kHz"), "1.2 to 1.8 kHz");
+    assert_eq!(span_words("200 ms", "340 ms"), "200 to 340 ms");
+    assert_eq!(span_words("800 Hz", "1.2 kHz"), "800 Hz to 1.2 kHz");
+    assert_eq!(span_words("375 ms", "1.5 s"), "375 ms to 1.5 s");
+    assert_eq!(span_words("0.25", "0.50"), "0.25 to 0.50");
 }

@@ -26,7 +26,7 @@ fn line(params: &[f32]) -> String {
 fn the_spoken_line_names_the_mode_and_the_times() {
     assert_eq!(
         line(&params(&[])),
-        "Reverb, Hall. Decay 2.8 s, pre-delay 20 ms, size 70%."
+        "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%."
     );
     assert_eq!(
         line(&params(&[
@@ -35,7 +35,7 @@ fn the_spoken_line_names_the_mode_and_the_times() {
             (Reverb::PREDELAY, 0.0),
             (Reverb::SIZE, 35.4)
         ])),
-        "Reverb, Room. Decay 500 ms, pre-delay 0.0 ms, size 35%."
+        "Reverb, Room. Decay 500 ms, pre-delay 0 ms, size 35%."
     );
     assert_eq!(
         line(&params(&[
@@ -43,7 +43,7 @@ fn the_spoken_line_names_the_mode_and_the_times() {
             (Reverb::DECAY, 20.0),
             (Reverb::PREDELAY, 0.25)
         ])),
-        "Reverb, Plate. Decay 20 s, pre-delay 250 ms, size 70%."
+        "Reverb, Plate. Decay 20.0 s, pre-delay 250 ms, size 70%."
     );
 }
 

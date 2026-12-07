@@ -219,6 +219,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             format: DisplayFormat::Number { decimals: 0 },
         },
+        text: None,
     }],
     data: &[
         DataSlotSpec {

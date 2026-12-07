@@ -329,6 +329,59 @@ fn a_centred_knob_shows_its_words() {
     assert_eq!(format_exact(&spec, -0.4), "-0.400");
 }
 
+/// A time reads in the one format for seconds on a knob, keeps every digit
+/// in the value field, and is told to a screen reader in seconds
+/// (module-faces.md, rule 8 and The taps face).
+#[test]
+fn a_time_reads_in_the_one_format_for_seconds() {
+    let time = param("time", 0.001, 2.0, 0.5, "s").logarithmic();
+    assert_eq!(format(&time, 0.375), "375 ms");
+    assert_eq!(format(&time, 0.00004), "0.04 ms");
+    assert_eq!(format(&time, 0.0124), "12.4 ms");
+    assert_eq!(format(&time, 1.5), "1.5 s");
+    assert_eq!(format(&time, 0.9996), "1.0 s");
+    assert_eq!(format_exact(&time, 0.3751), "0.3751 s");
+    assert_eq!(spoken_value(&time, 0.3751), 0.3751);
+    let delay = param("delay", 0.0, 2.0, 0.0, "s");
+    assert_eq!(format(&delay, 1.5), "1.50 s", "a linear span takes its decimals");
+    assert_eq!(format(&delay, 0.0), "0 ms");
+}
+
+/// Every time in seconds the modules offer, on its full span and on each
+/// control range: a linear one changes its text on each 1% step, the value
+/// field's text types back to the very value, and a knob's text types back
+/// to a value that shows the same text (control-ranges.md, Which
+/// parameters; panel-widgets.md, Typing a value).
+#[test]
+fn every_time_steps_and_types_back() {
+    let times = loom_modules::ALL
+        .iter()
+        .flat_map(|descriptor| descriptor.params.iter().map(move |spec| (descriptor.id, spec)))
+        .filter(|(_, spec)| spec.unit == "s" && spec.options.choices.is_empty());
+    let mut count = 0;
+    for (id, spec) in times {
+        count += 1;
+        let ranges = std::iter::once(None).chain(spec.options.ranges.iter().copied().map(Some));
+        for range in ranges {
+            let spec = range.map_or(*spec, |range| spec.in_range(range));
+            let name = format!("{id}.{} on {range:?}", spec.name);
+            for step in 0..=100 {
+                let here = spec.denormalize(step as f32 / 100.0);
+                let text = format(&spec, here);
+                let exact = format_exact(&spec, here);
+                assert_eq!(spec.read_value_text(&exact), Ok(here), "{name}: {exact}");
+                let typed = spec.read_value_text(&text).unwrap_or_else(|_| panic!("{name}: {text}"));
+                assert_eq!(format(&spec, typed), text, "{name}: {text} typed back");
+                if step < 100 && matches!(spec.options.mapping, ParamMapping::Linear) {
+                    let next = format(&spec, spec.denormalize((step + 1) as f32 / 100.0));
+                    assert_ne!(text, next, "{name} at step {step}");
+                }
+            }
+        }
+    }
+    assert!(count > 10, "the modules offer times in seconds");
+}
+
 /// A drive that reads in dB is typed in dB: the value field holds the
 /// knob's text to a tenth of a dB, and that text reads back to the value
 /// within one dB step (shapers.md, Parameters).
