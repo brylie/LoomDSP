@@ -37,6 +37,13 @@ fn list(field: ChordField) -> usize {
         .unwrap()
 }
 
+/// [`scale_notes`] with the Scale and Tuning module's `active` display as
+/// it reads now.
+fn live_scale_notes(controller: &loom_core::Controller, chord: ModuleId) -> usize {
+    let active = (controller.graph().scale_module()).map_or(0.0, |id| active_scale(controller, id));
+    scale_notes(controller, chord, active)
+}
+
 /// The UI ID of the `field` list on module `module`'s tile.
 fn list_id(module: u32, field: ChordField) -> UiId {
     tile_id(module).with("chord").with(field.word()).with(SLOT)
@@ -621,7 +628,7 @@ fn the_root_list_counts_the_scale_the_module_plays_in() {
     let count = |modules: &str| {
         let text = format!("Patch(version: 1, modules: [{modules}])");
         let app = crate::tests::app_with_text(&text);
-        scale_notes(&app.session.controller, loom_core::ModuleId(1))
+        live_scale_notes(&app.session.controller, loom_core::ModuleId(1))
     };
     let chord = r#"PatchModule(id: 1, kind: "loom.note.chord@1")"#;
     let pentatonic = r#"PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
@@ -890,6 +897,26 @@ fn a_click_from_a_lagging_tree_is_dropped_after_a_reopen() {
     ui.a11y_action(&new, Action::Click);
     let _ = ui.redraw();
     assert_eq!(ui.app().session.edits.history.len(), before + 1, "the new option lands");
+}
+
+/// The kept count is worked out from the `active` reading kept beside
+/// it, not from a second read of the engine's display, so the count and
+/// its key always come from one reading, even when the active scale moves
+/// away and back between syncs (CodeRabbit on #1093).
+#[test]
+fn the_scale_count_comes_from_the_reading_it_is_kept_with() {
+    let text = r#"Patch(version: 1, modules: [
+        PatchModule(id: 1, kind: "loom.note.chord@1"),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"scales": 2.0}, data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 3, 5, 7, 10]), Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+        }),
+    ])"#;
+    let app = crate::tests::app_with_text(text);
+    let controller = &app.session.controller;
+    let chord = ModuleId(1);
+    assert_eq!(live_scale_notes(controller, chord), 5, "the live display: scale 1");
+    assert_eq!(scale_notes(controller, chord, 1.0), 5, "a reading of scale 1");
+    assert_eq!(scale_notes(controller, chord, 2.0), 7, "a reading of scale 2");
 }
 
 /// The kept scale count follows each thing it is worked out from: the

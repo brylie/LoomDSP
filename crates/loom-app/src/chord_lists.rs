@@ -321,11 +321,14 @@ pub(crate) fn picked(
 /// steps in, as the module counts them: its own scale while its `scale`
 /// setting is Own, else the patch's active scale, each fitted to the
 /// patch's tuning. The patch's tables are built here, on the control
-/// thread, as the engine builds them; the active scale is the one the
-/// Scale and Tuning module's `active` display names, and a display the
-/// engine has not run yet reads as scale 1. A patch with no Scale and
-/// Tuning module plays 12 equal steps, all of them in.
-pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId) -> usize {
+/// thread, as the engine builds them; the active scale is the one
+/// `active` names, a reading of the Scale and Tuning module's `active`
+/// display ([`active_scale`]), and 0, the display before the engine has
+/// run, reads as scale 1. The caller passes the reading rather than this
+/// reading the display again, since the engine moves it at any time and
+/// a kept count must match the reading it is kept beside. A patch with
+/// no Scale and Tuning module plays 12 equal steps, all of them in.
+pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId, active: f32) -> usize {
     let graph = controller.graph();
     let patch = graph.scale_module().and_then(|id| {
         let node = graph.node(id)?;
@@ -333,7 +336,7 @@ pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId) -> usize {
         let data: Vec<SlotData> = (0..node.descriptor.data.len())
             .map(|index| node.data(index).cloned().unwrap_or_default())
             .collect();
-        Some((build(&node.params, &data), active_scale(controller, id)))
+        Some((build(&node.params, &data), active))
     });
     let (tables, active) = patch.unwrap_or((ScaleTables::DEFAULT, 0.0));
     let count = tables.tuning.count();
@@ -718,7 +721,10 @@ impl App {
 
     /// The scale count Chord module `module` counts its scale steps in
     /// ([`scale_notes`]), worked out again only when what it is worked out
-    /// from changed ([`ScaleInputs`]).
+    /// from changed ([`ScaleInputs`]). The count is worked out from the
+    /// inputs as they were read, the engine's `active` display included,
+    /// so the count and its key always come from one reading, however
+    /// the active scale moves.
     fn chord_scale_notes(&mut self, module: ModuleId) -> usize {
         let controller = &self.session.controller;
         if let Some((inputs, notes)) = self.session.chord_lists.scales.get(&module)
@@ -726,11 +732,9 @@ impl App {
         {
             return *notes;
         }
-        // The inputs are read before the count, so an active scale that
-        // moves between the two reads leaves a key older than the count,
-        // which the next sync finds stale, never a count older than its key.
         let inputs = ScaleInputs::read(controller, module);
-        let notes = scale_notes(controller, module);
+        let active = inputs.patch.as_ref().map_or(0.0, |patch| patch.active);
+        let notes = scale_notes(controller, module, active);
         self.session.chord_lists.scales.insert(module, (inputs, notes));
         notes
     }
