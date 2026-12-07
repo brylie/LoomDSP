@@ -22,9 +22,9 @@ None.
 | **Phase** (`phase`) | phase | unipolar | Rises from 0 to 1 once per cycle of the rate, counted from bar 1. |
 | **Trigger** (`trigger`) | gate | unipolar | Fires once at the start of each cycle while the transport runs. |
 | **Gate** (`gate`) | gate | unipolar | High for the first part of each cycle, as long as the gate width says; it rises only at the start of a cycle. |
-| **Gate 2** (`gate2`) | gate | unipolar | A gate at this output's ratio and swing; it rises only at the start of a cycle. |
-| **Gate 3** (`gate3`) | gate | unipolar | A gate at this output's ratio and swing; it rises only at the start of a cycle. |
-| **Gate 4** (`gate4`) | gate | unipolar | A gate at this output's ratio and swing; it rises only at the start of a cycle. |
+| **Gate 2** (`gate2`) | gate | unipolar | A gate at Ratio 2 and Swing 2. It rises at the start of each cycle. |
+| **Gate 3** (`gate3`) | gate | unipolar | A gate at Ratio 3 and Swing 3. It rises at the start of each cycle. |
+| **Gate 4** (`gate4`) | gate | unipolar | A gate at Ratio 4 and Swing 4. It rises at the start of each cycle. |
 
 ## Parameters
 
@@ -32,13 +32,13 @@ None.
 |---|---|---|---|
 | **Rate** (`rate`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/4 | The length of one cycle: 4 bars to 1/32, straight, dotted, or triplet. |
 | **Width** (`width`) | 1 to 99 % | 50 % | How much of each cycle every gate is high. |
-| **Swing** (`swing`) | 50 to 80 % | 50 % | How late the second beat of each pair comes: 50% is even, and about 67% is a triplet feel. |
-| **Ratio 2** (`ratio2`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 2 runs compared with Rate. |
-| **Swing 2** (`swing2`) | 50 to 80 % | 50 % | How late the second beat of each pair comes on Gate 2: 50% is even. |
-| **Ratio 3** (`ratio3`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 3 runs compared with Rate. |
-| **Swing 3** (`swing3`) | 50 to 80 % | 50 % | How late the second beat of each pair comes on Gate 3: 50% is even. |
-| **Ratio 4** (`ratio4`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 4 runs compared with Rate. |
-| **Swing 4** (`swing4`) | 50 to 80 % | 50 % | How late the second beat of each pair comes on Gate 4: 50% is even. |
+| **Swing** (`swing`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
+| **Ratio 2** (`ratio2`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 2 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate. |
+| **Swing 2** (`swing2`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts on Gate 2: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
+| **Ratio 3** (`ratio3`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 3 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate. |
+| **Swing 3** (`swing3`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts on Gate 3: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
+| **Ratio 4** (`ratio4`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 4 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate. |
+| **Swing 4** (`swing4`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts on Gate 4: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
 
 ## Panel
 
@@ -77,7 +77,7 @@ Stop works as a note-off: every gate goes low, the phase holds where it stopped,
 
 Swing makes the second cycle of each pair start late. At 50 % the cycles are even; at about 67 % the second one starts two thirds of the way through the pair, a triplet feel; 80 % is the most. Pairs start again at each bar line, so bar 1 stays on the grid. Cycles of a bar or longer are not swung, so at a rate of 1 bar the Swing knob does nothing.
 
-Gates 2 to 4 each run at their own speed and swing. The controls in one row of the tile go together: **Gate 2 ratio**, **Gate 2 swing**, and **Fired 2** set and show the output **Gate 2**, and the same for 3 and 4. A ratio of "3 times" plays three cycles for each cycle of Rate, "1/3" one cycle for every three, and "Same" follows Rate. Every gate meets the main cycle on bar 1. All four gates share the Width knob.
+Gates 2 to 4 each run at their own speed and swing. The controls in one row of the tile go together: **Ratio 2**, **Swing 2**, and **Fired 2** set and show the output **Gate 2**, and the same for 3 and 4. A ratio of "3 times" plays three cycles for each cycle of Rate, "1/3" one cycle for every three, and "Same" follows Rate. Every gate meets the main cycle on bar 1. All four gates share the Width knob.
 
 ## Example patch
 

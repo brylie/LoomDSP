@@ -172,17 +172,17 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         gate_port(
             "gate2",
             "Gate 2",
-            "A gate at Gate 2 ratio and Gate 2 swing. It rises at the start of each cycle.",
+            "A gate at Ratio 2 and Swing 2. It rises at the start of each cycle.",
         ),
         gate_port(
             "gate3",
             "Gate 3",
-            "A gate at Gate 3 ratio and Gate 3 swing. It rises at the start of each cycle.",
+            "A gate at Ratio 3 and Swing 3. It rises at the start of each cycle.",
         ),
         gate_port(
             "gate4",
             "Gate 4",
-            "A gate at Gate 4 ratio and Gate 4 swing. It rises at the start of each cycle.",
+            "A gate at Ratio 4 and Swing 4. It rises at the start of each cycle.",
         ),
     ],
     params: &[
@@ -215,32 +215,32 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         ),
         ratio_param(
             "ratio2",
-            "Gate 2 ratio",
+            "Ratio 2",
             "How fast Gate 2 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
         ),
         swing_param(
             "swing2",
-            "Gate 2 swing",
+            "Swing 2",
             "How late the second cycle of each pair starts on Gate 2: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
         ratio_param(
             "ratio3",
-            "Gate 3 ratio",
+            "Ratio 3",
             "How fast Gate 3 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
         ),
         swing_param(
             "swing3",
-            "Gate 3 swing",
+            "Swing 3",
             "How late the second cycle of each pair starts on Gate 3: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
         ratio_param(
             "ratio4",
-            "Gate 4 ratio",
+            "Ratio 4",
             "How fast Gate 4 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
         ),
         swing_param(
             "swing4",
-            "Gate 4 swing",
+            "Swing 4",
             "How late the second cycle of each pair starts on Gate 4: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
     ],
