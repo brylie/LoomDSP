@@ -70,7 +70,7 @@ A low rate folds the high part of the sound back down as tones that are no harmo
 
 ## The 1-bit rule
 
-Bits round to the nearest step and do not clip, so silence stays silent and a quiet signal gains no offset. At 1 bit with Dither off, a sample within full scale lands on -1, 0, or 1, and one quieter than half scale rounds to 0. A louder sample lands on a larger whole number, as 1.6 gives 2, and so can a loud one with Dither on. Turn Output down if a loud input at few bits comes out above full scale.
+Bits round to the nearest step and do not clip, so with Dither off silence stays silent and a quiet signal gains no offset. At 1 bit with Dither off, a sample within full scale lands on -1, 0, or 1, and one quieter than half scale rounds to 0. A louder sample lands on a larger whole number, as 1.6 gives 2, and so can a loud one with Dither on. Turn Output down if a loud input at few bits comes out above full scale.
 
 ## Example patch
 
