@@ -203,11 +203,10 @@ fn no_line_passes_the_ceiling_at_the_longest_decay() {
 /// A DC offset held at Hall's input at decay 60 s does not build up in the
 /// network: the late part's DC stays below 0.001. The early taps pass the
 /// offset as copies of the input, a fixed level that never builds (rule 5).
-/// Shimmer holds none either: the input's DC blocker keeps the offset out
-/// of the network, so none reaches Shimmer's path (rule 5). This test does
-/// not hold the path's 150 Hz high-pass; without it, octave up never falls
-/// 60 dB in `tests/reverb.rs`,
-/// `shimmer_falls_60_db_within_twice_the_decay_or_0_6_s`.
+/// Shimmer holds none either. The DC blocker leaves only the offset's
+/// onset, a slow transient, and the path's 150 Hz high-pass keeps it from
+/// building up on each round. Without it, the late part's DC reaches about
+/// 0.18 here (rule 18).
 #[test]
 fn the_network_holds_no_dc() {
     let offset = 0.5;
@@ -890,12 +889,14 @@ fn an_interval_change_does_not_click() {
     }
 }
 
-/// After an impulse into Shimmer at its shortest decays and Shimmer 100%,
-/// and silence, the path holds no subnormal: its high-pass and what it
-/// returns are exactly 0, and its shifters hold nothing, since a side whose
-/// input has been 0 for twice their window is cleared: a copy of them fed
-/// silence for that long gives exactly 0. The output's last second holds no
-/// subnormal either (rule 16).
+/// After an impulse into Shimmer at decay 0.3 s and Shimmer 100%, and
+/// silence, the path holds no subnormal (rule 16). Its high-pass is exactly
+/// 0, since it is reset once its input is 0 and its output below 1e-20, and
+/// what it returns is exactly 0. Its shifters hold nothing, since a side
+/// whose input has been 0 for 120 ms, twice their window, is cleared: a copy
+/// of them fed silence for that long gives exactly 0. Without the reset, or
+/// without the clear, this test fails. The output's last second holds no
+/// subnormal either.
 #[test]
 fn shimmers_path_holds_no_subnormal_after_silence() {
     for interval in [0.0, 1.0, 2.0] {
@@ -933,11 +934,13 @@ fn shimmers_path_holds_no_subnormal_after_silence() {
     }
 }
 
-/// Shimmer's path is cleared only once its fade out ends, and comes back
-/// empty (rule 14): 20 ms into a change to Hall it still holds the tail, and
-/// after 60 ms its shifters are as new, it returns nothing, and its
-/// high-passes are reset. A copy taken 20 ms into that fade, with an
-/// Interval change also running, plays on bit for bit as the original.
+/// Shimmer's path comes back empty (rule 14): 20 ms into a change to Hall
+/// it still runs, and after 60 ms its shifters are as new, it returns
+/// nothing, and its high-passes are reset. The 20 ms check shows only that
+/// the path still runs; that it is cleared only once its fade out ends is
+/// held by the mode-change click tests and the `reverb_shimmer_changes`
+/// reference. A copy taken 20 ms into that fade, with an Interval change
+/// also running, plays on bit for bit as the original.
 #[test]
 fn shimmer_comes_in_empty() {
     let frames = RATE as usize;
@@ -959,7 +962,7 @@ fn shimmer_comes_in_empty() {
     );
     assert!(
         a.memory.intervals[0] != fresh,
-        "the path was cleared before its fade out ended"
+        "the path no longer runs 20 ms into its fade out"
     );
 
     let mut b = reverb_at(RATE, &[]);

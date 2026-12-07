@@ -298,8 +298,8 @@ fn full_damping_makes_highs_fade_ten_times_faster() {
 /// once the soft limit has let go of the lines. That slope is fitted over a
 /// window that ends with the render, where the curve always dives, so it
 /// would pass a tail that held its level too. So the level is also checked
-/// directly: the RMS of the last second is at least 30 dB below the RMS of
-/// the second after the stop. Twice the decay is a 32 dB fall in 64 s.
+/// directly: the RMS of the last second is at least 32 dB below the RMS of
+/// the second after the stop, the fall twice the decay gives in 64 s.
 #[test]
 fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
     let (playing, falling) = (60.0, 66.0);
@@ -346,7 +346,7 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                 let last = rms(&signal[signal.len() - second..]);
                 let fall = 20.0 * (after_stop / last.max(1e-30)).log10();
                 assert!(
-                    fall >= 30.0,
+                    fall >= 32.0,
                     "{name}, swept {swept}, side {side_index}: the last second is only {fall} dB below the first after the stop"
                 );
             }

@@ -56,7 +56,7 @@ An algorithm documents the input it accepts and does not check it in a release b
 ## What a caller must do
 
 - **Stay in the documented range,** and smooth parameters.
-- **Handle denormals.** `DcBlocker` and `Allpass` flush for themselves. `Svf`, `OnePole`, and `Ladder` do not, so a caller turns on flush-to-zero where the CPU has it. LoomDSP's desktop host does. WebAssembly has no such setting.
+- **Handle denormals.** `DcBlocker` and `Allpass` flush for themselves. `Svf`, `OnePole`, and `Ladder` do not, so a caller turns on flush-to-zero where the CPU has it. LoomDSP's desktop host does, with `loom_rt::ScopedFlushDenormals`, as does the command line's offline stress run. WebAssembly has no such setting, and renders and tests run without it, so a part that may run one of these on silence for a long time flushes or resets it itself, as the Reverb's network and Shimmer's path do.
 - **Expect repeatable results within one build on one target.** Rust does not fix the precision of `tan`, `powf`, `exp`, or `sin` across targets and versions, and flush-to-zero changes results.
 
 ## Checks
