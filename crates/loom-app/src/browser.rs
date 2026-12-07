@@ -391,7 +391,7 @@ impl Browser {
                 self.add(false)
             }
             Message::Menu { row, by_key } => {
-                if matches!(self.results.get(row), Some(Entry::Library(_))) {
+                if self.has_menu(row) {
                     self.set_highlight(row);
                     self.set_menu(Some(row), by_key.then_some(0));
                 }
@@ -423,7 +423,7 @@ impl Browser {
             // linked too.
             Message::Key(Nav::Menu) => {
                 if let Some(row) = self.model.highlight
-                    && matches!(self.results.get(row), Some(Entry::Library(_)))
+                    && self.has_menu(row)
                 {
                     self.set_menu(Some(row), Some(0));
                 }
@@ -562,6 +562,15 @@ impl Browser {
             menu: self.model.menu,
             menu_highlight: self.model.menu_highlight,
             empty: results.is_empty().then_some(NO_MATCHES),
+        }
+    }
+
+    /// Whether the row at `row` has an item menu: a library sub-patch does,
+    /// for Insert linked; a saved group does not (sub-patches.md, Saved groups).
+    fn has_menu(&self, row: usize) -> bool {
+        match self.results.get(row) {
+            Some(Entry::Library(i)) => self.library.get(*i).is_some_and(|item| !item.group),
+            _ => false,
         }
     }
 

@@ -322,6 +322,21 @@ fn the_browser_shows_a_group_as_a_group() {
     assert_eq!(browser::search_library(&items, "group").len(), 1);
     assert!(browser::search_library(&items, "sub-patch").is_empty());
 
+    // No menu opens on it: not from a screen reader, and not from the menu key.
+    let row = browser
+        .model()
+        .rows
+        .iter()
+        .position(|row| row.name == "Bass voice")
+        .unwrap();
+    ui.send(Message::Browser(browser::Message::Menu { row, by_key: true }));
+    assert_eq!(ui.app().overlays.browser().unwrap().model().menu, None);
+    ui.send(Message::Browser(browser::Message::Key(browser::Nav::Menu)));
+    ui.redraw();
+    assert_eq!(ui.app().overlays.browser().unwrap().model().menu, None);
+    assert!(ui.text(browser::INSERT_LINKED).is_none());
+    ui.app_mut().overlays.close_browser();
+
     // A group file that says it fills a role is still no part.
     let mut file = Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let role = ui
