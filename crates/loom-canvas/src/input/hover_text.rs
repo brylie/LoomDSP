@@ -366,6 +366,16 @@ impl CanvasModel<'_> {
                         module.widget_bounds(widget)?,
                     ));
                 }
+                // A read-only app list says why it is not used, as its value
+                // line (panel-widgets.md, App list).
+                if let Some(why) = view.app_list().and_then(|list| list.inert) {
+                    return Some((
+                        view.hover_title(),
+                        &view.hover,
+                        Some(why.into()),
+                        module.widget_bounds(widget)?,
+                    ));
+                }
                 let shown = self.values.and_then(|values| values.get(id, widget));
                 let value = shown.filter(|shown| !shown.text.is_empty()).and_then(|shown| {
                     let text = shown.text.as_str();

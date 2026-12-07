@@ -42,6 +42,21 @@ pub(crate) fn shapes(
 }
 
 impl CanvasModel<'_> {
+    /// The selected cell of the grid `widget` on `module`, which shows
+    /// `data`: its current cell, clamped to its lane's drawn length as the
+    /// lists clamp it, or step 1 of the first lane for a grid never
+    /// entered. `None` for a lane that draws no step.
+    pub(in crate::input) fn selected_cell(
+        &self,
+        module: u32,
+        widget: usize,
+        data: &crate::GridData,
+    ) -> Option<(usize, usize)> {
+        let (lane, step) = self.current_cell(module, widget).unwrap_or((0, 0));
+        let drawn = data.lanes.get(lane).map_or(0, Vec::len);
+        drawn.checked_sub(1).map(|last| (lane, step.min(last)))
+    }
+
     /// The selected cell of every grid with chord lists, at the Full and
     /// the Reduced step, where it is in view: the grid's current cell,
     /// clamped to its lane's drawn length as the lists clamp it, or step 1
@@ -59,9 +74,7 @@ impl CanvasModel<'_> {
                 let Some((view, place, data)) = self.grid_parts(module.id, index) else {
                     continue;
                 };
-                let (lane, step) = self.current_cell(module.id, index).unwrap_or((0, 0));
-                let drawn = data.lanes.get(lane).map_or(0, Vec::len);
-                let Some(step) = drawn.checked_sub(1).map(|last| step.min(last)) else {
+                let Some((lane, step)) = self.selected_cell(module.id, index, data) else {
                     continue;
                 };
                 if view.in_view(place, data, lane).contains(&step) {

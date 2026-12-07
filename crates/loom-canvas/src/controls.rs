@@ -6,7 +6,7 @@
 
 use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
-use crate::scene::{GRID, SHAPE_ROWS, Scene, WidgetViewKind};
+use crate::scene::{GRID, SHAPE_ROWS, Scene, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
 use loom_style::{MeterZone, Style};
 use loom_ui::paint::Shape;
@@ -978,10 +978,14 @@ impl ControlGeometry {
                             style.surfaces.control_edge,
                             style.canvas.controls.body_edge,
                         ));
-                        let controls = &style.canvas.controls;
-                        let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
-                        let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
-                        shapes.extend(arrow(centre, Pointing::Down, controls.arrow, style));
+                        // A read-only list opens nothing, so it draws no
+                        // down mark (panel-widgets.md, App list).
+                        if !opens_nothing(widget) {
+                            let controls = &style.canvas.controls;
+                            let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
+                            let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
+                            shapes.extend(arrow(centre, Pointing::Down, controls.arrow, style));
+                        }
                     }
                     WidgetViewKind::Light => {
                         let b = position.clamp(0.0, 1.0);
@@ -1259,7 +1263,7 @@ impl ControlGeometry {
             }
         }
         Self {
-            key: crate::gpu::BuildKey::new(scene.generation(), values.generation(), steps, style_key),
+            key: crate::gpu::BuildKey::new(scene.controls_generation(), values.generation(), steps, style_key),
             arcs,
             shapes,
             lines,
@@ -2244,6 +2248,14 @@ pub(crate) fn xy_throw(area: Rect, zoom: f32) -> f32 {
 /// A number's box, leaving a caption row above it.
 pub(crate) fn number_box(rect: Rect, style: &Style) -> Rect {
     select_box(rect, style)
+}
+
+/// True for a select list that is drawn but opens for nobody: an app list
+/// with nothing to choose, or a control with nothing behind it on an empty
+/// slot. It draws no down mark, so it does not look like it opens, and
+/// keeps its text colour, since its text is information.
+pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
+    widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
 }
 
 /// The closed select box, leaving a caption row above it.

@@ -72,7 +72,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     };
     let set = |part: ControlPart, position: f32| {
         vec![if let Some(list) = app_list {
-            if list.inert {
+            if list.inert.is_some() {
                 return Vec::new();
             }
             CanvasEvent::AppListPicked {

@@ -17,6 +17,12 @@ fn scene() -> Scene {
 
 /// One module whose panel holds `widgets`, each at its grid column.
 fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
+    scene_of(widgets, false)
+}
+
+/// [`scene_with`], with every widget inert when `inert`: a control with
+/// nothing behind it, as on an empty slot.
+fn scene_of(widgets: Vec<(WidgetViewKind, u8)>, inert: bool) -> Scene {
     let widget = |(kind, x)| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         kind,
@@ -26,7 +32,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
         hover: crate::scene::HoverText::default(),
         hidden: false,
         exposed: false,
-        inert: false,
+        inert,
         given_size: None,
     };
     Scene::new(
@@ -1665,4 +1671,59 @@ fn a_length_mark_builds_its_words_only_when_it_changes() {
     assert_ne!(cleared, live_again);
     values.set_grid_mark(3, 1, 0, None);
     assert_eq!(values.live_generation(), cleared, "nothing to clear moves nothing");
+}
+
+/// A read-only app list draws no down mark, and turning a list read-only
+/// or back moves the control geometry's key, while new choices that keep
+/// its state do not (panel-widgets.md, App list).
+#[test]
+fn a_read_only_list_draws_no_down_mark() {
+    let list = WidgetViewKind::Select {
+        app: Some(crate::scene::AppList::default()),
+        options: vec!["a".into(), "b".into()],
+    };
+    let mut scene = scene_with(vec![(list, 0)]);
+    let style = loom_style::DARK;
+    let values = PanelValues::new();
+    let build = |scene: &Scene| ControlGeometry::build(scene, &values, crate::Steps::default(), &style);
+    let open = build(&scene);
+    let options = ["a".to_owned(), "c".to_owned()];
+    let live = crate::scene::AppList::default();
+    assert!(scene.set_app_list(1, 0, &options, live));
+    assert_eq!(build(&scene).key, open.key, "new choices, same state");
+    let read_only = crate::scene::AppList {
+        inert: Some("Nothing to choose"),
+        ..live
+    };
+    assert!(scene.set_app_list(1, 0, &options, read_only));
+    let closed = build(&scene);
+    assert_ne!(closed.key, open.key);
+    // The box is still drawn; only the mark's shapes are gone.
+    assert!(!closed.shapes.is_empty());
+    assert!(closed.shapes.len() < open.shapes.len());
+    assert!(scene.set_app_list(1, 0, &options, live));
+    let again = build(&scene);
+    assert_ne!(again.key, closed.key);
+    assert_eq!(again.shapes.len(), open.shapes.len());
+}
+
+/// A select list on an empty slot, a control with nothing behind it,
+/// opens nothing either, so it draws no down mark (sub-patches.md, Empty
+/// slots).
+#[test]
+fn a_select_on_an_empty_slot_draws_no_down_mark() {
+    let list = || WidgetViewKind::Select {
+        app: None,
+        options: vec!["a".into(), "b".into()],
+    };
+    let style = loom_style::DARK;
+    let values = PanelValues::new();
+    let live = scene_with(vec![(list(), 0)]);
+    let inert = scene_of(vec![(list(), 0)], true);
+    let shapes = |scene: &Scene| {
+        ControlGeometry::build(scene, &values, crate::Steps::default(), &style)
+            .shapes
+            .len()
+    };
+    assert!(shapes(&inert) < shapes(&live));
 }

@@ -115,13 +115,14 @@ Canvas.text text "Octave" style=TextStyle { size: 11.0, line_height: 1.2, weight
 Canvas.text text "Inversion" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Spread" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Gate" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Pick a chord for step 1" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Chords" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Root" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Continue" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "No chord" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Shape" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Not used for Continue" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Not used" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Inversion" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Not used for Continue" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Not used" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Pick a root for step 1" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 }, fill: #22252bff, border: #454954ff, border_width: 1.0, radius: 4.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 957.0, y: 741.0345, width: 39.724136, height: 76.13793 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
@@ -264,13 +265,7 @@ canvas.controls.shapes 721 430.875 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 
 canvas.controls.shapes 722.25 432.625 6 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
 canvas.controls.shapes 723.5 434.375 3.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
 canvas.controls.shapes 738 426 129 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
-canvas.controls.shapes 856 430.875 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
-canvas.controls.shapes 857.25 432.625 6 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
-canvas.controls.shapes 858.5 434.375 3.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
 canvas.controls.shapes 603 456 264 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
-canvas.controls.shapes 856 460.875 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
-canvas.controls.shapes 857.25 462.625 6 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
-canvas.controls.shapes 858.5 464.375 3.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
 canvas.data.shapes 616.5 339 27 27 #00000000 #888e9aff 2.5 1 1 0 0 0 0 0
 canvas.data.shapes 646.5 339 27 27 #00000000 #888e9aff 2.5 1 1 0 0 0 0 0
 canvas.data.shapes 676.5 339 27 27 #00000000 #888e9aff 2.5 1 1 0 0 0 0 0

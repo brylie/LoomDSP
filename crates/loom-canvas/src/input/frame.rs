@@ -73,7 +73,7 @@ impl CanvasInput {
         let any = steps.zoom != Detail::HeaderAndJacks || steps.full.is_some();
         let controls = any.then(|| {
             let key = BuildKey::new(
-                model.scene.generation(),
+                model.scene.controls_generation(),
                 values.generation(),
                 steps.for_controls(model.scene.has_faces()),
                 model.style_key,

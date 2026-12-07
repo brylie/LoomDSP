@@ -1187,7 +1187,7 @@ impl<'a> CanvasModel<'a> {
                 part: ControlPart::Main,
                 position,
             } => match self.app_list(module, widget) {
-                Some(list) if list.inert => None,
+                Some(list) if list.inert.is_some() => None,
                 Some(list) => Some(CanvasEvent::AppListPicked {
                     module,
                     widget,
@@ -1197,7 +1197,7 @@ impl<'a> CanvasModel<'a> {
                 None => Some(event),
             },
             CanvasEvent::ResetControl { module, widget, .. } => match self.app_list(module, widget) {
-                Some(list) if list.inert => None,
+                Some(list) if list.inert.is_some() => None,
                 Some(list) => list.reset.map(|choice| CanvasEvent::AppListPicked {
                     module,
                     widget,

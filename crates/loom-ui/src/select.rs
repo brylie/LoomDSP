@@ -293,11 +293,16 @@ pub(crate) fn cell_key(key: Key, modifiers: Modifiers) -> Option<Closed> {
 }
 
 /// What `key` with `modifiers`, typing `text`, does to an open list, by the
-/// pattern. `None` for any other key, which goes on.
+/// pattern, and the shortcut key (Cmd on a Mac, Ctrl elsewhere) with Up or
+/// Down for Home and End, which a compact keyboard lacks. `None` for any
+/// other key, which goes on.
 pub(crate) fn open_key(key: Key, modifiers: Modifiers, text: Option<&str>) -> Option<OpenKey> {
     let alt_only = modifiers.alt && !(modifiers.control || modifiers.meta || modifiers.shift);
     let shift_only = modifiers.shift && !(modifiers.control || modifiers.alt || modifiers.meta);
+    let command = modifiers.shortcut() && !(modifiers.alt || modifiers.shift);
     Some(match key {
+        Key::Up if command => OpenKey::First,
+        Key::Down if command => OpenKey::Last,
         Key::Down if modifiers.none() => OpenKey::Move(1),
         Key::Up if modifiers.none() => OpenKey::Move(-1),
         Key::PageDown if modifiers.none() => OpenKey::Move(PAGE as isize),

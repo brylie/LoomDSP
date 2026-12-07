@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::layout::tests::STYLE;
-use loom_ui_core::{Size, Vector};
+use loom_ui_core::{Platform, Size, Vector};
 
 mod runtime;
 
@@ -122,6 +122,22 @@ fn the_keys_of_an_open_list() {
     assert_eq!(open_key(Key::Escape, NONE, None), Some(OpenKey::Close));
     assert_eq!(open_key(Key::Character('b'), NONE, Some("b")), Some(OpenKey::Type));
     assert_eq!(open_key(Key::Character('b'), CTRL, Some("b")), None);
+}
+
+/// On a compact keyboard, the shortcut key (Cmd on a Mac, Ctrl elsewhere)
+/// with Up and Down stands for Home and End in an open list (ui-layer.md,
+/// section 6, rule 13; panel-widgets.md, Select list).
+#[test]
+fn the_shortcut_arrows_go_to_the_first_and_last() {
+    let command = Modifiers {
+        meta: Platform::current() == Platform::Mac,
+        control: Platform::current() == Platform::Other,
+        ..Modifiers::default()
+    };
+    assert_eq!(open_key(Key::Up, command, None), Some(OpenKey::First));
+    assert_eq!(open_key(Key::Down, command, None), Some(OpenKey::Last));
+    let with_shift = Modifiers { shift: true, ..command };
+    assert_eq!(open_key(Key::Down, with_shift, None), None);
 }
 
 /// The highlight stops at the ends, as the pattern says: it never wraps.

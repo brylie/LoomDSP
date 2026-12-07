@@ -17,10 +17,11 @@ pub(crate) struct Listener {
     tree: Tree,
 }
 
-/// The announcements one update makes, in order, and the names of the
-/// nodes the focus moved to.
+/// The announcements one update makes, in order, the names of the nodes
+/// the focus moved to, and each node shown to the reader whose name or
+/// value changed, as "name = value".
 #[derive(Default)]
-struct Heard(Vec<String>, Vec<String>);
+struct Heard(Vec<String>, Vec<String>, Vec<String>);
 
 impl Heard {
     /// Takes `node`'s words, when it is there to be announced.
@@ -48,6 +49,10 @@ impl TreeChangeHandler for Heard {
     fn node_updated(&mut self, old: &NodeRef, new: &NodeRef) {
         if old.label() != new.label() || old.live() != new.live() || !included(old) {
             self.take(new);
+        }
+        if included(new) && (old.label() != new.label() || old.value() != new.value()) {
+            let (name, value) = (new.label().unwrap_or_default(), new.value().unwrap_or_default());
+            self.2.push(format!("{name} = {value}"));
         }
     }
 
@@ -134,6 +139,15 @@ impl Listener {
     /// platform adapters raise a focus event for each move.
     pub(crate) fn follows_focus(&mut self, ui: &mut Ui) -> Vec<String> {
         self.listen(ui).1
+    }
+
+    /// Everything the window told the reader since the last call, oldest
+    /// first: the announcements, the names the focus moved to, and the
+    /// nodes whose name or value changed, as "name = value", whether or
+    /// not a reader speaks such a change.
+    pub(crate) fn told(&mut self, ui: &mut Ui) -> (Vec<String>, Vec<String>, Vec<String>) {
+        let Heard(said, focus, changed) = self.listen(ui);
+        (said, focus, changed)
     }
 
     /// Takes the updates the window sent since the last call.

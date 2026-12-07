@@ -30,12 +30,20 @@ thread_local! {
     static EMPTY: Arc<Pattern> = Arc::new(Pattern::empty());
 }
 
-/// What an inert Shape or Inversion list shows while the cell continues the
-/// chord before it.
-pub(crate) const NOT_FOR_CONTINUE: &str = "Not used for Continue";
+/// What an inert Shape or Inversion list shows in its box. Why it is not
+/// used is its hover text's value line and its screen reader description.
+pub(crate) const NOT_USED: &str = "Not used";
 
-/// What an inert Shape or Inversion list shows while the cell is a Rest.
-pub(crate) const NOT_FOR_REST: &str = "Not used for Rest";
+/// Why Shape and Inversion are not used while the cell is empty.
+pub(crate) const WHY_CONTINUE: &str = "Continue uses the chord before it";
+
+/// Why Shape and Inversion are not used while the cell is a Rest.
+pub(crate) const WHY_REST: &str = "A rest has no shape";
+
+/// What the Root list shows for an empty cell with no chord before it,
+/// where "Continue" would name a chord that is not there. Its current
+/// choice is still Continue.
+pub(crate) const NO_CHORD: &str = "No chord";
 
 /// What a choice of a chord list writes into the current cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,10 +76,10 @@ pub(crate) struct ListState {
     /// The choice the cell holds, which the open list highlights.
     pub(crate) current: usize,
     /// What the box shows: the current choice, a spelling as written ("A#",
-    /// on the Bb choice), or why the list is inert.
+    /// on the Bb choice), "No chord", or "Not used" on an inert list.
     pub(crate) text: String,
-    /// Why the list has nothing to choose, which its box shows and a
-    /// screen reader hears as its value. `None` for a list in use.
+    /// Why the list has nothing to choose, which its hover text and a
+    /// screen reader's description give. `None` for a list in use.
     pub(crate) inert: Option<&'static str>,
 }
 
@@ -80,13 +88,13 @@ pub(crate) struct ListState {
 /// change, since its reset would be an edit ([`App::fill_chord_lists`]
 /// gives it its own).
 pub(crate) fn list_view(field: ChordField) -> loom_canvas::WidgetViewKind {
-    let state = list_state(field, &Pattern::empty(), 0, 0, 12);
+    let state = list_state(field, &Pattern::empty(), 0, 0, 1, 12);
     loom_canvas::WidgetViewKind::Select {
         options: state.choices,
         app: Some(AppList {
             reset: None,
             generation: 0,
-            inert: state.inert.is_some(),
+            inert: state.inert,
         }),
     }
 }
@@ -112,22 +120,31 @@ pub(crate) fn list_name(field: ChordField, step: usize) -> String {
     format!("{}, step {}", field.label(), step + 1)
 }
 
-/// The list `field` for step `step` of chord lane `lane` of `pattern`, over
-/// a scale of `scale_notes` notes.
+/// The list `field` for step `step` of chord lane `lane` of `pattern`, in a
+/// lane of `steps` steps, over a scale of `scale_notes` notes.
 pub(crate) fn list_state(
     field: ChordField,
     pattern: &Pattern,
     lane: usize,
     step: usize,
+    steps: usize,
     scale_notes: usize,
 ) -> ListState {
     let cell = pattern.chord(lane, step);
     match field {
-        ChordField::Root => root_list(pattern, cell, scale_notes),
+        ChordField::Root => {
+            let mut list = root_list(pattern, cell, scale_notes);
+            // Continue names a chord before the cell; with none, the box
+            // says so.
+            if cell.is_none() && pattern.chord_entry_at(lane, step, steps).is_none() {
+                list.text = NO_CHORD.to_owned();
+            }
+            list
+        }
         ChordField::Shape | ChordField::Inversion => {
             let inert = match cell {
-                None => Some(NOT_FOR_CONTINUE),
-                Some(ChordEntry::Rest) => Some(NOT_FOR_REST),
+                None => Some(WHY_CONTINUE),
+                Some(ChordEntry::Rest) => Some(WHY_REST),
                 Some(ChordEntry::Chord(_)) => None,
             };
             let chord = cell.and_then(ChordEntry::chord);
@@ -136,7 +153,7 @@ pub(crate) fn list_state(
                 _ => inversion_list(chord),
             };
             if let Some(reason) = inert {
-                list.text = reason.to_owned();
+                list.text = NOT_USED.to_owned();
                 list.inert = Some(reason);
             }
             list
@@ -482,7 +499,7 @@ impl Published {
         AppList {
             reset: None,
             generation: self.generation,
-            inert: self.state.inert.is_some(),
+            inert: self.state.inert,
         }
     }
 
@@ -648,7 +665,7 @@ impl App {
                 }
                 continue;
             }
-            let state = list_state(found.field, &pattern, cell.0, cell.1, notes);
+            let state = list_state(found.field, &pattern, cell.0, cell.1, steps, notes);
             let lists = &mut self.session.chord_lists;
             let before = lists.published.get(&key);
             let generation = match before {
@@ -753,7 +770,11 @@ impl App {
             before.and_then(ChordEntry::chord),
             after.and_then(ChordEntry::chord),
         ) {
-            (Write::Continue, ..) => Some(self.chord_cell_words(module, found.grid, found.slot, lane, step)),
+            // A Continue pick clears the cell, and says so as Delete does.
+            (Write::Continue, ..) => Some(format!(
+                "Cleared, {}",
+                self.chord_cell_words(module, found.grid, found.slot, lane, step)
+            )),
             (Write::Shape(_), Some(before), Some(after)) => chord_words::lowered(&before, &after),
             _ => None,
         };

@@ -4211,11 +4211,7 @@ fn a_chord_list_is_located_and_pressed_by_name() {
     // The snapshot has a row for each list, with what it shows.
     let snapshot = serde_json::to_value(ui.app().ui_snapshot()).unwrap();
     let rows = snapshot.to_string();
-    for (label, text) in [
-        ("Root", "Continue"),
-        ("Shape", "Not used for Continue"),
-        ("Inversion", "Not used for Continue"),
-    ] {
+    for (label, text) in [("Root", "No chord"), ("Shape", "Not used"), ("Inversion", "Not used")] {
         let row = format!(r#""kind":"select","label":"{label}""#);
         let at = rows.find(&row).unwrap_or_else(|| panic!("a row for {label}"));
         let fields = &rows[at..at + rows[at..].find('}').unwrap()];

@@ -341,10 +341,12 @@ pub struct AppList {
     /// (p2-modules.md, The chord picker). 0 for a list whose choices never
     /// change.
     pub generation: u64,
-    /// True while the list has nothing to choose: it keeps the focus and
-    /// shows why as its value, but opens for nobody and the arrows step
-    /// nothing (panel-widgets.md, App list).
-    pub inert: bool,
+    /// Why the list has nothing to choose, while it has nothing: it keeps
+    /// the focus, but opens for nobody, the arrows step nothing, and it
+    /// draws no down mark. The reason is its hover text's value line and
+    /// its screen reader description (panel-widgets.md, App list). `None`
+    /// for a list in use.
+    pub inert: Option<&'static str>,
 }
 
 /// One widget on a panel, placed in grid units from the panel's corner.
@@ -1107,6 +1109,10 @@ pub struct Scene {
     /// ([`Scene::set_app_list`]). Apart from `generation`, since no built
     /// picture draws from them: a frame draws them as text.
     lists_generation: u64,
+    /// Moves when an app list turns read-only or back, which draws or
+    /// drops its down mark in the control geometry
+    /// ([`Scene::controls_generation`]).
+    inert_generation: u64,
     non_live_controls: HashSet<(u32, usize)>,
     /// True when a tile holds a face, whose picture differs at the Full
     /// and Reduced steps, so the control cache keys on the step.
@@ -1174,6 +1180,7 @@ impl Scene {
             generation: next_generation(),
             overlay_generation: next_generation(),
             lists_generation: next_generation(),
+            inert_generation: 0,
             non_live_controls: HashSet::new(),
             faces,
             panel: false,
@@ -1287,6 +1294,15 @@ impl Scene {
         self.lists_generation
     }
 
+    /// The generation the control geometry keys on: the scene's, moved
+    /// also when an app list turns read-only or back, since a read-only
+    /// list draws no down mark. Both come from one rising counter, so the
+    /// larger changes whenever either does. A cell move that keeps every
+    /// list's state keeps it.
+    pub fn controls_generation(&self) -> u64 {
+        self.generation.max(self.inert_generation)
+    }
+
     /// All modules, in drawing order.
     pub fn modules(&self) -> &[ModuleView] {
         &self.modules
@@ -1359,7 +1375,8 @@ impl Scene {
     /// follow its grid's current cell and the scale. True when either
     /// changed, which moves [`Scene::lists_generation`], not the
     /// generation the built pictures key on: the choices are painted as
-    /// text each frame, so a cell move rebuilds no tile. A widget that is
+    /// text each frame, so a cell move rebuilds no tile. A change of the
+    /// read-only state also moves [`Scene::controls_generation`]. A widget that is
     /// no app list is left alone.
     pub fn set_app_list(&mut self, module: u32, widget: usize, options: &[String], list: AppList) -> bool {
         let Some(&i) = self.index.get(&module) else {
@@ -1377,6 +1394,9 @@ impl Scene {
         };
         if *app == list && shown.as_slice() == options {
             return false;
+        }
+        if app.inert.is_some() != list.inert.is_some() {
+            self.inert_generation = next_generation();
         }
         *app = list;
         if shown.as_slice() != options {

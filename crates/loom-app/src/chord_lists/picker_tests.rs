@@ -157,8 +157,8 @@ fn the_keys_alone_write_a_minor_first_inversion_at_step_3() {
 }
 
 /// An empty cell's Shape list is reached by Tab after Root, is read-only
-/// for a screen reader, is named by its step, and says why it has nothing
-/// to choose as its value.
+/// for a screen reader, is named by its step, shows "Not used" as its
+/// value, and says why as its description.
 #[test]
 fn an_inert_list_is_read_only_and_named_by_its_step() {
     let mut ui = chord_window();
@@ -171,7 +171,10 @@ fn an_inert_list_is_read_only_and_named_by_its_step() {
     assert!(node.is_focused());
     assert!(node.is_read_only() && !node.is_disabled());
     assert_eq!(node.name(), Some("Shape, step 1"));
-    assert_eq!(node.value(), Some(NOT_FOR_CONTINUE));
+    assert_eq!(node.value(), Some(NOT_USED));
+    assert_eq!(node.description(), Some(WHY_CONTINUE));
+    // It opens nothing, so it reports no expanded state at all.
+    assert_eq!(node.expanded(), None);
     assert!(!node.offers(Action::Expand));
 }
 
@@ -331,7 +334,8 @@ fn a_smaller_shape_lowers_the_inversion_and_says_so() {
     assert_eq!(sent(&app, module, 0), Some(chord("C", ChordShape::Maj7, Some(3))));
 }
 
-/// Continue on a chord cell clears it and says at once what it plays now.
+/// Continue on a chord cell clears it and says at once what it plays now,
+/// in Delete's words.
 #[test]
 fn continue_says_what_the_cell_plays() {
     let (mut app, module, _tape) = chord_app(64);
@@ -343,7 +347,7 @@ fn continue_says_what_the_cell_plays() {
     app.fill_chord_lists();
     pick(&mut app, module, ChordField::Root, 0);
     assert_eq!(entry(&app, module, 2), None);
-    assert_eq!(app.alerts.status(), "continues A minor");
+    assert_eq!(app.alerts.status(), "Cleared, continues A minor");
 }
 
 /// Writes `entry` into step `step` of the Chord in `ui`, as one pick, and
@@ -385,10 +389,10 @@ fn a_screen_reader_reads_each_kind_of_cell_in_the_lists() {
     write(&mut ui, 1, Some(chord("D", ChordShape::Scale7, None)), 1);
     assert_eq!(read_lists(&mut ui), ["D", "Scale seventh", "Module setting"]);
     write(&mut ui, 2, Some(ChordEntry::Rest), 2);
-    assert_eq!(read_lists(&mut ui), ["Rest", NOT_FOR_REST, NOT_FOR_REST]);
+    assert_eq!(read_lists(&mut ui), ["Rest", NOT_USED, NOT_USED]);
     ui.app_mut().session.grid_cells.moved(1, grid(), 0, 3);
     ui.app_mut().fill_chord_lists();
-    assert_eq!(read_lists(&mut ui), ["Continue", NOT_FOR_CONTINUE, NOT_FOR_CONTINUE]);
+    assert_eq!(read_lists(&mut ui), ["Continue", NOT_USED, NOT_USED]);
     // The reader's Expand and a Click on an option pick, as the keys do.
     let root = list_id(1, ChordField::Root);
     ui.a11y_action(&root, Action::Expand);
@@ -398,8 +402,8 @@ fn a_screen_reader_reads_each_kind_of_cell_in_the_lists() {
     assert_eq!(entry(ui.app(), 1, 3), Some(chord("E", ChordShape::Major, None)));
 }
 
-/// Continue by keys clears the cell, says at once what it plays now, and
-/// keeps the focus on Root.
+/// Continue by keys clears the cell, says at once what it plays now, as
+/// Delete does, and keeps the focus on Root.
 #[test]
 fn continue_by_keys_says_what_plays_and_keeps_the_focus() {
     let mut ui = chord_window();
@@ -413,7 +417,7 @@ fn continue_by_keys_says_what_plays_and_keeps_the_focus() {
     key(&mut ui, Key::Home);
     key(&mut ui, Key::Enter);
     assert_eq!(entry(ui.app(), 1, 1), None);
-    assert_eq!(ui.app().alerts.status(), "continues A minor");
+    assert_eq!(ui.app().alerts.status(), "Cleared, continues A minor");
     assert_eq!(focused(&mut ui), Some(root));
 }
 
@@ -452,27 +456,34 @@ fn arrows_on_a_closed_list_edit_join_one_step_and_keep_the_shape() {
     assert_eq!(ui.a11y_tree().node_by_id(&root).expanded(), Some(true));
 }
 
-/// A new Chord's empty grid asks for a chord in its caption row and its
-/// description says where; a chord ends both.
+/// A new Chord's empty grid asks for a root for its selected step in the
+/// empty row under its cells, above its caption and the lists' captions,
+/// and its description says where; a chord ends both.
 #[test]
 fn an_empty_grid_asks_for_a_chord() {
     let mut ui = chord_window();
     let grid_id = tile_id(1).with("grid").with(SLOT);
-    let texts = |ui: &mut Ui| -> Vec<String> {
+    let placed = |ui: &mut Ui| -> Vec<(String, f32)> {
         (ui.view_text(crate::canvas::View::Canvas, &[])
             .expect("the canvas")
             .into_iter())
         .filter_map(|painted| match painted {
-            loom_ui::paint::testing::Painted::Text { text, .. } => Some(text),
+            loom_ui::paint::testing::Painted::Text { text, run } => Some((text, run.anchor.y)),
             _ => None,
         })
         .collect()
     };
-    assert!(
-        texts(&mut ui).iter().any(|text| text == loom_canvas::CHORD_PROMPT),
-        "{:?}",
-        texts(&mut ui)
-    );
+    let texts = |ui: &mut Ui| -> Vec<String> { placed(ui).into_iter().map(|(text, _)| text).collect() };
+    let at = |ui: &mut Ui, text: &str| placed(ui).into_iter().find(|(t, _)| t == text).map(|(_, y)| y);
+    let prompt = at(&mut ui, &loom_canvas::chord_prompt(0)).unwrap_or_else(|| panic!("{:?}", texts(&mut ui)));
+    assert_eq!(loom_canvas::chord_prompt(0), "Pick a root for step 1");
+    let caption = at(&mut ui, "Chords").expect("the grid's own caption");
+    let root = at(&mut ui, "Root").expect("the Root list's caption");
+    assert!(prompt < caption && caption < root, "{prompt} {caption} {root}");
+    // The prompt names the selected step.
+    ui.app_mut().session.grid_cells.moved(1, grid(), 0, 3);
+    ui.app_mut().fill_chord_lists();
+    assert!(texts(&mut ui).contains(&"Pick a root for step 4".to_owned()));
     let said = |ui: &mut Ui| {
         ui.a11y_tree()
             .node_by_id(&grid_id)
@@ -486,7 +497,7 @@ fn an_empty_grid_asks_for_a_chord() {
         said(&mut ui)
     );
     write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
-    assert!(!texts(&mut ui).iter().any(|text| text == loom_canvas::CHORD_PROMPT));
+    assert!(!texts(&mut ui).iter().any(|text| text.starts_with("Pick a root")));
     assert!(!said(&mut ui).contains(loom_canvas::CHORD_LISTS_HINT));
     assert!(texts(&mut ui).iter().any(|text| text == "Am"), "the cell's symbol");
 }
@@ -663,11 +674,7 @@ fn a_closed_list_shows_the_app_s_text() {
         .collect()
     };
     let shown = painted(&mut ui);
-    assert_eq!(
-        shown.iter().filter(|text| *text == NOT_FOR_CONTINUE).count(),
-        2,
-        "{shown:?}"
-    );
+    assert_eq!(shown.iter().filter(|text| *text == NOT_USED).count(), 2, "{shown:?}");
     assert!(
         !shown.iter().any(|text| text == "Major" || text == "Module setting"),
         "{shown:?}"
@@ -752,4 +759,110 @@ fn the_kept_scale_count_follows_its_inputs() {
     let own = loom_modules::note::CHORD.param_index("scale").unwrap();
     app.session.controller.set_param(ModuleId(1), own, 1.0).unwrap();
     assert_eq!(root_count(&mut app), 12, "its own scale");
+}
+
+/// Tab from anywhere on the canvas to the Chord's grid, then Enter: the
+/// keys go inside, on step 1.
+fn into_grid(ui: &mut Ui) {
+    ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
+    let _ = ui.redraw();
+    for _ in 0..200 {
+        key(ui, Key::Tab);
+        if ui.app().session.selection.contains(&1) {
+            break;
+        }
+    }
+    key(ui, Key::Enter);
+    let cells = tile_id(1).with("grid").with(SLOT);
+    for _ in 0..20 {
+        if focused(ui).is_some_and(|id| id.is_under(&cells)) {
+            break;
+        }
+        key(ui, Key::Tab);
+    }
+    key(ui, Key::Enter);
+}
+
+/// The focus stays on the list after a pick in its open list (the APG
+/// select-only combobox), and a Tab pick moves it on to the next list, as
+/// the pattern's Tab does (panel-widgets.md, Select list).
+#[test]
+fn a_pick_keeps_the_focus_on_the_list_and_tab_moves_on() {
+    let mut ui = chord_window();
+    let root = list_id(1, ChordField::Root);
+    ui.a11y_action(&root, Action::Focus);
+    let _ = ui.redraw();
+    pick_by_keys(&mut ui, 3);
+    assert!(entry(ui.app(), 1, 0).is_some(), "the pick wrote a chord");
+    assert_eq!(focused(&mut ui), Some(root.clone()), "after a pick in the list");
+    key(&mut ui, Key::Space);
+    key(&mut ui, Key::Down);
+    key(&mut ui, Key::Tab);
+    assert_eq!(ui.a11y_tree().node_by_id(&root).expanded(), Some(false));
+    assert_eq!(
+        focused(&mut ui),
+        Some(list_id(1, ChordField::Shape)),
+        "Tab picks and moves on"
+    );
+}
+
+/// What a screen reader is told as the cell moves five steps in a row
+/// (panel-widgets.md, Step grid): the focus moves to each cell, and the
+/// lists' names follow the cell in the same updates. The runtime holds
+/// back only live values (ui-layer.md, section 7, rule 7); the lists are
+/// none, so their changes are not held, and none is announced.
+#[test]
+fn a_fast_cell_move_renames_the_lists_and_announces_nothing() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.note.chord@1", params: {"steps": 8.0})])"#;
+    let mut ui = Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let _ = ui.redraw();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+    let mut reader = crate::ui_test::announced::Listener::starts(&mut ui);
+    into_grid(&mut ui);
+    let _ = reader.told(&mut ui);
+    for _ in 0..5 {
+        key(&mut ui, Key::Right);
+    }
+    let (said, focus, changed) = reader.told(&mut ui);
+    assert!(
+        !said.iter().any(|words| words.contains("step")),
+        "no list is announced: {said:?}"
+    );
+    assert_eq!(focus.len(), 5, "{focus:?}");
+    assert!(focus.iter().all(|name| name.starts_with("Chords, step")), "{focus:?}");
+    for step in 2..=6 {
+        let named = format!("Root, step {step} = ");
+        assert!(
+            changed.iter().any(|change| change.starts_with(&named)),
+            "{named} in {changed:?}"
+        );
+    }
+}
+
+/// A Continue pick tells a reader three things: the status line's polite
+/// message, "Cleared, continues A minor", the focus back on the Root list
+/// from the closed list's choice, and the list's new value. Whether a
+/// reader speaks the value is its own choice: the window sends it as a
+/// value change, not a message.
+#[test]
+fn a_continue_pick_sends_one_message_and_one_value_change() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 1);
+    write(&mut ui, 1, Some(chord("D", ChordShape::Major, None)), 1);
+    let root = list_id(1, ChordField::Root);
+    ui.a11y_action(&root, Action::Focus);
+    let _ = ui.redraw();
+    let mut reader = crate::ui_test::announced::Listener::starts(&mut ui);
+    key(&mut ui, Key::Space);
+    key(&mut ui, Key::Home);
+    let _ = reader.told(&mut ui);
+    key(&mut ui, Key::Enter);
+    let (said, focus, changed) = reader.told(&mut ui);
+    assert_eq!(said, ["Cleared, continues A minor"]);
+    // The list closes, and the focus is back on the list from its
+    // highlighted choice: a reader hears the list's name once more.
+    assert_eq!(focus, ["Root, step 2"]);
+    assert!(changed.contains(&"Root, step 2 = Continue".to_owned()), "{changed:?}");
 }

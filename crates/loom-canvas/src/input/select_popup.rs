@@ -49,7 +49,7 @@ impl CanvasModel<'_> {
     /// for nobody (panel-widgets.md, App list).
     pub(super) fn open_select(&self, state: &mut CanvasInput, module: u32, widget: usize) {
         let list = self.app_list(module, widget);
-        if list.is_some_and(|list| list.inert) {
+        if list.is_some_and(|list| list.inert.is_some()) {
             return;
         }
         let count = self.select_options(module, widget).map_or(0, <[String]>::len);
@@ -76,7 +76,7 @@ impl CanvasModel<'_> {
         let Some(list) = self.app_list(module, widget) else {
             return;
         };
-        if list.generation == popup.generation && !list.inert {
+        if list.generation == popup.generation && list.inert.is_none() {
             return;
         }
         state.focus.close_popup();
@@ -113,7 +113,7 @@ impl CanvasModel<'_> {
     /// opened at, so the app can drop it if the list changed while open.
     fn pick_in_list(&self, out: &mut Reaction, module: u32, widget: usize, popup: &SelectPopup, choice: usize) {
         match self.app_list(module, widget) {
-            Some(list) if !list.inert => out.emit(CanvasEvent::AppListPicked {
+            Some(list) if list.inert.is_none() => out.emit(CanvasEvent::AppListPicked {
                 module,
                 widget,
                 choice,
@@ -181,7 +181,12 @@ impl CanvasModel<'_> {
             }
             named @ (Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown) => {
                 let last = options.len().saturating_sub(1);
+                // The compact keyboard's Home and End: Ctrl with Up or
+                // Down, Cmd on a Mac, as in the step grid.
+                let command = modifiers.shortcut();
                 popup.highlight = match named {
+                    Key::Up if command => 0,
+                    Key::Down if command => last,
                     Key::Up => popup.highlight.saturating_sub(1),
                     Key::Down => popup.highlight + 1,
                     Key::Home => 0,

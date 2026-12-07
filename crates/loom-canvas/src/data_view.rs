@@ -422,10 +422,12 @@ pub fn length_words(length: usize, now: Option<usize>, most: usize, knob: Option
     words
 }
 
-/// What the caption row of a grid with chord lists shows while its lane
-/// has no entry, in place of the lane's name (p2-modules.md, The chord
-/// picker).
-pub const CHORD_PROMPT: &str = "Pick a chord for step 1";
+/// What a grid with chord lists shows while its lane has no entry, in the
+/// empty row under its cells, with `step` the selected cell's, from 0: the
+/// root comes first (p2-modules.md, The chord picker).
+pub fn chord_prompt(step: usize) -> String {
+    format!("Pick a root for step {}", step + 1)
+}
 
 /// What the description of a grid with chord lists adds while its lane has
 /// no entry: where a chord is chosen.
@@ -474,7 +476,7 @@ impl ChordMark {
 /// The room a chord cell's text has, in world units, where one screen
 /// pixel is `px` world units: the cell's inside, less the selected-cell mark
 /// and its band on each side, which keep their width in screen pixels as
-/// the mark does ([`crate::input`]'s `selected_marks`). So every cell shows
+/// the mark does (the canvas input's `selected_marks`). So every cell shows
 /// the same text whether or not the mark is on it, and the text never
 /// touches the mark at any zoom.
 pub fn chord_text_room(style: &Style, px: f32) -> f32 {

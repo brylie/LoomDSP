@@ -894,6 +894,95 @@ fn select_popup_preserves_choice_and_tile_gestures() {
     assert!(state.focus.popup().is_none());
 }
 
+/// A read-only app list says why it is not used as its hover text's value
+/// line, while its box says "Not used"; a list in use has no value line
+/// (panel-widgets.md, App list).
+#[test]
+fn a_read_only_list_says_why_in_its_hover_text() {
+    let list = |inert| {
+        let mut view = module(1, 0.0);
+        view.panel = PanelView {
+            width: 6,
+            height: 2,
+            widgets: vec![widget(
+                WidgetViewKind::Select {
+                    app: Some(crate::AppList {
+                        inert,
+                        ..crate::AppList::default()
+                    }),
+                    options: vec!["a".into(), "b".into()],
+                },
+                0,
+            )],
+            ..PanelView::default()
+        };
+        Scene::new(vec![view], Vec::new())
+    };
+    let mut values = PanelValues::new();
+    values.set(
+        1,
+        0,
+        crate::WidgetValue {
+            text: "Not used".to_string(),
+            ..crate::WidgetValue::default()
+        },
+    );
+    let none = BTreeSet::new();
+    let why = "A rest has no shape";
+    for (inert, says) in [(Some(why), Some(why)), (None, None)] {
+        let scene = list(inert);
+        let canvas = CanvasModel::new(&scene, &none).values(&values);
+        let (_, _, value, _) = canvas
+            .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
+            .unwrap();
+        assert_eq!(value.as_deref(), says);
+    }
+}
+
+/// On a compact keyboard, the shortcut key (Cmd on a Mac, Ctrl elsewhere)
+/// with Up and Down goes to the first and the last choice of an open list,
+/// as Home and End do (panel-widgets.md, Select list).
+#[test]
+fn the_shortcut_arrows_go_to_the_ends_of_an_open_list() {
+    let mut view = module(1, 0.0);
+    view.panel = PanelView {
+        width: 6,
+        height: 2,
+        widgets: vec![widget(
+            WidgetViewKind::Select {
+                app: None,
+                options: vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            },
+            0,
+        )],
+        ..PanelView::default()
+    };
+    let scene = Scene::new(vec![view], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, false, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let at = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+    drive(&canvas, &mut state, &key_event(Key::Space, true), at);
+    drive(&canvas, &mut state, &key_event(Key::Down, true), at);
+    let (command, _) = shortcut_keys();
+    let held = |key| {
+        Event::Key(KeyEvent::Pressed {
+            key,
+            modifiers: command,
+            text: None,
+            repeat: false,
+            code: loom_ui_core::Code::Other,
+        })
+    };
+    for (key, highlight) in [(Key::Down, 3), (Key::Up, 0)] {
+        assert!(drive(&canvas, &mut state, &held(key), at).is_empty());
+        assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(highlight));
+    }
+}
+
 /// Focused select lists open with Space, move the highlight with vertical
 /// arrows, and commit with Enter. Other navigation cannot edit or move
 /// focus behind the list. Escape dismisses it without an edit.

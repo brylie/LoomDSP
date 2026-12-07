@@ -104,11 +104,50 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
-    /// True when the widget `widget` on `module` is a grid with chord lists
-    /// whose one lane draws no entry, so its caption row asks for a chord.
-    fn prompts_for_chord(&self, module: u32, widget: usize) -> bool {
-        self.grid_parts(module, widget)
-            .is_some_and(|(view, _, data)| view.picker && view.lanes.len() == 1 && data.chords_empty(0))
+    /// What the grid `widget` on `module` asks for while it is a grid with
+    /// chord lists whose one lane draws no entry: "Pick a root for step N",
+    /// N its selected cell's, and where it says it, the empty row under its
+    /// cells. The row is `None` while the scrollbar uses it, and the
+    /// caption row says it then. `None` for any other grid.
+    fn chord_prompt(&self, module: u32, widget: usize) -> Option<(String, Option<Rect>)> {
+        let (view, place, data) = self.grid_parts(module, widget)?;
+        if !(view.picker && view.lanes.len() == 1 && data.chords_empty(0)) {
+            return None;
+        }
+        let (_, step) = self.selected_cell(module, widget, data).unwrap_or((0, 0));
+        let row = view.bar_row(place.origin).filter(|_| !view.can_scroll(data));
+        Some((crate::data_view::chord_prompt(step), row))
+    }
+
+    /// Paints the prompt of each grid with chord lists whose lane is empty
+    /// in the empty row under its cells, centred, in the caption's colour
+    /// (p2-modules.md, The chord picker).
+    fn paint_chord_prompt(
+        &self,
+        module: &crate::scene::ModuleView,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (index, widget) in module.panel.widgets.iter().enumerate() {
+            if !matches!(&widget.kind, WidgetViewKind::Grid(view) if view.picker) {
+                continue;
+            }
+            let Some((prompt, Some(row))) = self.chord_prompt(module.id, index) else {
+                continue;
+            };
+            painter.text(&one_line(
+                &prompt,
+                label_px,
+                row.width * zoom,
+                Align::Center,
+                to_screen(row.center()),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
     }
 
     /// Paints each chord cell's text in view, centred on the cell in tile
@@ -623,10 +662,16 @@ impl CanvasModel<'_> {
                     }
                     TextKind::Option(..) => (label_px, self.style.surfaces.text, Weight::Regular),
                     // A grid with chord lists and nothing in its lane asks
-                    // for a chord in its caption row.
-                    TextKind::Caption(widget) if self.prompts_for_chord(module.id, widget) => {
+                    // for a root in its caption row while the scrollbar
+                    // uses the row under its cells.
+                    TextKind::Caption(widget)
+                        if self
+                            .chord_prompt(module.id, widget)
+                            .is_some_and(|(_, row)| row.is_none()) =>
+                    {
+                        let prompt = self.chord_prompt(module.id, widget).map(|(prompt, _)| prompt);
                         painter.text(&one_line(
-                            crate::data_view::CHORD_PROMPT,
+                            prompt.as_deref().unwrap_or_default(),
                             label_px,
                             item.width * zoom,
                             item.align,
@@ -679,6 +724,9 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
+            if step != Detail::HeaderAndJacks {
+                self.paint_chord_prompt(module, zoom, label_px, clip, &to_screen, painter);
+            }
             // A face's words are part of its Full picture; at Reduced it
             // draws its main mark only (panel-widgets.md, rule 9).
             if step == Detail::Full {

@@ -202,13 +202,13 @@ fn panel_nodes(
         if let Some(Detail {
             kind:
                 WidgetViewKind::Select {
-                    app: Some(loom_canvas::AppList { inert: true, .. }),
+                    app: Some(loom_canvas::AppList { inert: Some(why), .. }),
                     ..
                 },
             ..
         }) = detail
         {
-            let built = add(nodes, widget_id, read_only_list(widget, detail, &widget.text), bounds);
+            let built = add(nodes, widget_id, read_only_list(widget, detail, why), bounds);
             if !ids.is_live(widget_id) {
                 built.focusable();
             }
@@ -455,19 +455,20 @@ fn slider(name: impl Into<String>, kind: &WidgetViewKind, spec: Option<&ParamSpe
 }
 
 /// The node of an app list with nothing to choose: a combo box that is
-/// read-only, named as it is while in use, whose value is why ("Not used
-/// for Rest"). It offers nothing to open or step, and stays a focus stop,
-/// as a turned-off node would not.
-fn read_only_list(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
+/// read-only, named as it is while in use, whose value is its box's text
+/// ("Not used") and whose description is why ("A rest has no shape"). It
+/// offers nothing to open or step, so it reports no expanded state, and
+/// stays a focus stop, as a turned-off node would not.
+fn read_only_list(widget: &Widget, detail: Option<&Detail>, why: &str) -> Access {
     let name = detail.map_or(widget.label.as_str(), |detail| detail.name.as_str());
     let states = States {
         read_only: true,
-        expanded: Some(false),
         ..States::default()
     };
     Access::new(Role::ComboBox, name)
         .states(states)
-        .value(Value::Text(reason.to_string()))
+        .value(Value::Text(widget.text.clone()))
+        .description(why)
 }
 
 /// The node of a control with nothing behind it: the role its kind gives a
