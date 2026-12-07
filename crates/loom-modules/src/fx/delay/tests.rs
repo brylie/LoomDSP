@@ -445,3 +445,203 @@ fn the_help_page_says_what_shimmer_does() {
         assert!(HELP_PAGE.contains(words), "the help page lacks: {words}");
     }
 }
+
+/// A copy of Shimmer's warm parts as they were before they moved to
+/// loom-dsp: two 8th-order low-passes at 0.225 and 0.3 f_s, then three
+/// shifters at 2, 3/2, and 1/2 over a 60 ms window (rules 23 to 25). The
+/// code that runs now must give exactly what this gives, on the same
+/// machine, so the move changes no output.
+#[derive(Clone)]
+struct OldShift {
+    sections: [[svf::Svf; 4]; 2],
+    coefficients: [[svf::Coefficients; 4]; 2],
+    shifters: [PitchShifter; 3],
+}
+
+impl OldShift {
+    /// The parts at `sample_rate`, cleared.
+    fn new(sample_rate: f32) -> Self {
+        Self {
+            sections: [[svf::Svf::new(); 4]; 2],
+            coefficients: [0.225_f32, 0.3].map(|share| {
+                loom_dsp::filter::butterworth_dampings::<4>()
+                    .map(|damping| svf::Coefficients::new(share * sample_rate, damping, sample_rate))
+            }),
+            shifters: [2.0, 1.5, 0.5].map(|ratio| PitchShifter::new(ratio, 0.060, sample_rate)),
+        }
+    }
+
+    /// The old `shimmer::shift`: the low-passes, then the shifters.
+    fn tick(&mut self, read: f32) -> [f32; 3] {
+        let mut low = [read; 2];
+        for ((low, sections), coefficients) in low.iter_mut().zip(&mut self.sections).zip(&self.coefficients) {
+            for (section, &c) in sections.iter_mut().zip(coefficients) {
+                *low = section.tick(*low, c).low;
+            }
+        }
+        [
+            self.shifters[0].tick(low[0]),
+            self.shifters[1].tick(low[1]),
+            self.shifters[2].tick(read),
+        ]
+    }
+
+    /// Clears every section and shifter.
+    fn reset(&mut self) {
+        self.sections.iter_mut().flatten().for_each(svf::Svf::reset);
+        self.shifters.iter_mut().for_each(PitchShifter::reset);
+    }
+}
+
+/// The Delay's own warm parts on side 0, driven as the Delay drives them.
+/// This is the one place the tests below reach the code that runs.
+struct Live(Delay);
+
+impl Live {
+    /// A Delay at `sample_rate`, reset.
+    fn new(sample_rate: f32) -> Self {
+        let mut delay = Delay::new(&ModuleConfig {
+            sample_rate,
+            max_block: 64,
+        });
+        delay.reset();
+        Self(delay)
+    }
+
+    /// One frame of the warm parts on `read`.
+    fn tick(&mut self, read: f32) -> [f32; 3] {
+        let delay = &mut self.0;
+        shimmer::shift(&delay.colour, &mut delay.sides[0], &mut delay.memory[0].shifters, read)
+    }
+
+    /// Clears the warm parts, as the Delay's reset does.
+    fn reset(&mut self) {
+        self.0.reset();
+    }
+
+    /// Takes over `other`'s warm parts, as the Delay's copy does.
+    fn copy_from(&mut self, other: &Self) -> bool {
+        self.0.copy_state_from(&other.0)
+    }
+}
+
+/// A test signal: a sweep from 50 Hz to 18 kHz over the run, plus seeded
+/// noise at -20 dB, and every 0.25 s a step to 0.9 held for 10 ms, so the
+/// low-passes ring and every shifter's heads cross.
+fn shift_input(sample_rate: f32, frames: usize) -> Vec<f32> {
+    let mut noise = loom_dsp::random::Rng::new(0x5eed);
+    let rate = f64::from(sample_rate);
+    let mut phase = 0.0f64;
+    (0..frames)
+        .map(|n| {
+            let t = n as f64 / frames as f64;
+            phase += 50.0 * (18_000.0f64 / 50.0).powf(t) / rate;
+            let sweep = (core::f64::consts::TAU * phase.fract()).sin() as f32;
+            let step = if n % (sample_rate as usize / 4) < sample_rate as usize / 100 {
+                0.9
+            } else {
+                0.0
+            };
+            0.5 * sweep + 0.1 * noise.draw() + step
+        })
+        .collect()
+}
+
+/// Asserts that `live` and `old` give the same three outputs, bit for bit,
+/// on every frame of `input`.
+fn same_shifts(live: &mut Live, old: &mut OldShift, input: &[f32], what: &str) {
+    for (n, &x) in input.iter().enumerate() {
+        let (a, b) = (live.tick(x), old.tick(x));
+        assert!(
+            a.iter().zip(&b).all(|(a, b)| a.to_bits() == b.to_bits()),
+            "{what}: frame {n}: {a:?} against {b:?}"
+        );
+    }
+}
+
+/// Shimmer's warm parts give exactly what the old `shimmer::shift` gave,
+/// bit for bit, for 3 s at 44.1, 48, and 96 kHz: every interval's output,
+/// since all three run in every mode (rules 23 to 25).
+#[test]
+fn shimmers_warm_parts_match_the_old_shift() {
+    for sample_rate in [44_100.0, 48_000.0, 96_000.0] {
+        let input = shift_input(sample_rate, 3 * sample_rate as usize);
+        let (mut live, mut old) = (Live::new(sample_rate), OldShift::new(sample_rate));
+        same_shifts(&mut live, &mut old, &input, &format!("{sample_rate} Hz"));
+    }
+}
+
+/// A reset 1.5 s in clears the warm parts as the old code's reset did, and
+/// both then run on alike.
+#[test]
+fn shimmers_warm_parts_reset_as_the_old_shift() {
+    let input = shift_input(RATE, 3 * RATE as usize);
+    let (first, second) = input.split_at(input.len() / 2);
+    let (mut live, mut old) = (Live::new(RATE), OldShift::new(RATE));
+    same_shifts(&mut live, &mut old, first, "before the reset");
+    live.reset();
+    old.reset();
+    same_shifts(&mut live, &mut old, second, "after the reset");
+}
+
+/// A copy taken 1.3 s in takes over the warm parts: it then runs on as the
+/// old code's copy does, bit for bit.
+#[test]
+fn shimmers_warm_parts_copy_as_the_old_shift() {
+    let input = shift_input(RATE, 3 * RATE as usize);
+    let (first, second) = input.split_at(input.len() * 13 / 30);
+    let (mut live, mut old) = (Live::new(RATE), OldShift::new(RATE));
+    same_shifts(&mut live, &mut old, first, "before the copy");
+    let mut copy = Live::new(RATE);
+    assert!(copy.copy_from(&live));
+    let mut old_copy = old.clone();
+    same_shifts(&mut copy, &mut old_copy, second, "the copy");
+}
+
+/// A copy taken in Clean, while Shimmer's parts only run warm, plays on
+/// exactly as the original once both switch to Shimmer: the warm parts'
+/// state is copied, though nothing heard holds it yet (rule 30).
+#[test]
+fn a_copy_taken_in_clean_shimmers_as_the_original() {
+    let input: Vec<f32> = (0..4_800).map(|n| (n as f32 * 0.03).sin() * 0.5).collect();
+    let changes = [(Delay::FEEDBACK, 70.0), (Delay::TIME, 0.05)];
+    let mut first = delay_with(&changes, 4_800);
+    play(&mut first, &input);
+    let mut copy = delay_with(&changes, 4_800);
+    assert!(copy.copy_state_from(&first));
+    for delay in [&mut first, &mut copy] {
+        delay.set_param(Delay::MODE, SHIMMER as f32);
+    }
+    for _ in 0..4 {
+        let (a, b) = (play(&mut first, &input), play(&mut copy, &input));
+        assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()));
+    }
+}
+
+/// A Delay reset 0.3 s into Shimmer, at each interval, then plays exactly
+/// as a new one: the reset clears every warm part (rule 30).
+#[test]
+fn a_shimmer_reset_mid_run_plays_as_a_new_delay() {
+    let input: Vec<f32> = (0..4_800).map(|n| (n as f32 * 0.03).sin() * 0.5).collect();
+    for interval in 0..3 {
+        let changes = [
+            (Delay::MODE, SHIMMER as f32),
+            (Delay::FEEDBACK, 70.0),
+            (Delay::TIME, 0.05),
+            (Delay::INTERVAL, interval as f32),
+        ];
+        let mut used = delay_with(&changes, 4_800);
+        for _ in 0..3 {
+            play(&mut used, &input);
+        }
+        used.reset();
+        let mut new = delay_with(&changes, 4_800);
+        for _ in 0..4 {
+            let (a, b) = (play(&mut used, &input), play(&mut new, &input));
+            assert!(
+                a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()),
+                "interval {interval}"
+            );
+        }
+    }
+}
