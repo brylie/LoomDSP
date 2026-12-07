@@ -175,3 +175,29 @@ fn bad_values_stay_out() {
     assert_eq!(mirror(f32::NAN), 0.0);
     assert_eq!(mirror(-0.75), 0.5);
 }
+
+/// `skew` still gives what its own two lines gave before they moved into
+/// `skew_at_corner`, bit for bit, and the corner of a swing share of two
+/// thirds splits the output at two thirds of the input (clock.md, Swing).
+#[test]
+fn skew_at_corner_is_skew_with_its_corner() {
+    for amount in AMOUNTS {
+        let corner = 0.5 + 7.0 / 16.0 * f64::from(amount);
+        for p in places() {
+            // The lines as `skew` wrote them before `skew_at_corner` existed.
+            let x = f64::from(p);
+            let before = if x < corner {
+                0.5 * x / corner
+            } else {
+                0.5 + 0.5 * (x - corner) / (1.0 - corner)
+            };
+            let before = (before as f32).min(LAST);
+            assert_eq!(skew(p, amount).to_bits(), before.to_bits(), "{p} at {amount}");
+        }
+    }
+    let third = 2.0_f64 / 3.0;
+    assert_eq!(skew_at_corner(0.0, third), 0.0);
+    assert_eq!(skew_at_corner(third, third), 0.5);
+    assert!((skew_at_corner(5.0 / 6.0, third) - 0.75).abs() < 1e-15);
+    assert!(skew_at_corner(1.0_f64.next_down(), third) < 1.0);
+}

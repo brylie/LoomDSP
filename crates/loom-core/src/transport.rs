@@ -10,7 +10,9 @@
 use std::fmt;
 
 mod midi_clock;
+mod swing;
 pub(crate) use midi_clock::MidiClock;
+pub use swing::SwingPlace;
 
 /// Slowest tempo, in quarter notes per minute.
 pub const MIN_TEMPO: f64 = 20.0;
