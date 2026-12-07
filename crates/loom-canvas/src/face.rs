@@ -287,8 +287,7 @@ pub struct FaceLayout {
     /// The readout row, if the face has one.
     pub readouts: Option<Rect>,
     /// How many rows of readouts it holds: what the painter splits the
-    /// readouts into ([`readouts`]), so the rows drawn and the rows laid
-    /// out are one count.
+    /// readouts into, so the rows drawn and the rows laid out are one count.
     pub readout_rows: u8,
     /// True when the area is at least the kind's minimum size, so the face
     /// draws its picture; otherwise it shows its spoken line as text.
