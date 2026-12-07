@@ -295,3 +295,56 @@ fn run_assigned_refuses_a_short_output() {
         &[],
     );
 }
+
+/// Writes its first parameter to the left side of its stereo output and the
+/// negative to the right, to show `run_assigned` gives a stereo module its
+/// right buffers.
+struct StereoParam;
+
+impl Module for StereoParam {
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let param = io.param(0);
+        let values: [f32; 4] = std::array::from_fn(|i| param.at_or(i, 0.0));
+        let [left, right] = io.stereo_output(0);
+        for (i, value) in values.iter().enumerate().take(left.len()) {
+            left[i] = *value;
+            right[i] = -*value;
+        }
+    }
+}
+
+/// `run_assigned` gives each output a right buffer, as `run` does, so a
+/// stereo module runs, and the caller sees the left side.
+#[test]
+fn run_assigned_runs_a_stereo_module() {
+    let mut left = [0.0f32; 4];
+    testing::run_assigned(
+        &mut StereoParam,
+        48_000.0,
+        &[],
+        &[],
+        &mut [&mut left],
+        &[(0, &[1.0, 2.0, 3.0, 4.0])],
+    );
+    assert_eq!(left, [1.0, 2.0, 3.0, 4.0]);
+}
+
+/// Counts the frames it is called with, and has no outputs.
+struct FrameCount(usize);
+
+impl Module for FrameCount {
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        self.0 = io.frames();
+    }
+}
+
+/// With no outputs, `run_assigned` takes its frame count from the first
+/// input, and with no inputs either, from the first assignment.
+#[test]
+fn run_assigned_counts_frames_without_outputs() {
+    let mut module = FrameCount(0);
+    testing::run_assigned(&mut module, 48_000.0, &[&[0.0; 4]], &[true], &mut [], &[]);
+    assert_eq!(module.0, 4);
+    testing::run_assigned(&mut module, 48_000.0, &[], &[], &mut [], &[(0, &[0.0; 3])]);
+    assert_eq!(module.0, 3);
+}

@@ -69,9 +69,15 @@ impl Hold {
         self.seed = seed;
     }
 
-    /// The nominal step per frame for a rate: `rate / f_s`.
+    /// The nominal step per frame for a rate: `rate / f_s`. The rate is
+    /// finite and not below 0, and the sample rate is above 0.
     #[inline]
     pub fn step(rate_hz: f32, sample_rate: f32) -> f64 {
+        debug_assert!(rate_hz.is_finite() && rate_hz >= 0.0, "rate {rate_hz}");
+        debug_assert!(
+            sample_rate.is_finite() && sample_rate > 0.0,
+            "sample rate {sample_rate}"
+        );
         f64::from(rate_hz) / f64::from(sample_rate)
     }
 
@@ -83,9 +89,11 @@ impl Hold {
     /// the step is from the current rate, so a turn acts on the next frame.
     /// The phase grows by `min(1, step k)`. A nominal step of 1 or more
     /// takes every frame, before `k`, so jitter cannot stretch a hold at or
-    /// above the sample rate.
+    /// above the sample rate. `step` is finite and not below 0.
     #[inline]
     pub fn tick(&mut self, step: f64, jitter: f32) -> bool {
+        debug_assert!(step.is_finite() && step >= 0.0, "step {step}");
+        debug_assert!((0.0..=1.0).contains(&jitter), "jitter {jitter}");
         let taken = self.phase >= 1.0 - TAKE_TOLERANCE;
         if taken {
             self.phase -= 1.0;
@@ -104,19 +112,27 @@ impl Hold {
 /// The step for `bits`: `q = 2^(1 - bits)` (rule 19). `bits` need not be
 /// whole, so a turn of the knob moves smoothly. At whole bits the step is
 /// exactly a power of two: the whole part is a product of twos, and the
-/// fraction's `2^0` is 1.
+/// fraction's `2^0` is 1. `bits` is finite.
 #[inline]
 pub fn step_size(bits: f32) -> f32 {
+    debug_assert!(bits.is_finite(), "bits {bits}");
     let exponent = 1.0 - bits;
     let whole = exponent.floor();
     2.0_f32.powi(whole as i32) * (exponent - whole).exp2()
 }
 
 /// `x` rounded to the nearest multiple of `q`, half away from 0 (rule 19).
-/// Silence stays silence, and values past ±1 are rounded, not clipped.
+/// Silence stays silence, and values past ±1 are rounded, not clipped. `x`
+/// is finite, and `q` is finite and above 0. The sum is worked in `f64`, so
+/// `x / q` cannot overflow for any finite `x`; at whole bits `q` is a power
+/// of two, so the result is the same as in `f32` wherever that does not
+/// overflow.
 #[inline]
 pub fn round_to(x: f32, q: f32) -> f32 {
-    q * (x / q).round()
+    debug_assert!(x.is_finite(), "x {x}");
+    debug_assert!(q.is_finite() && q > 0.0, "q {q}");
+    let q = f64::from(q);
+    (q * (f64::from(x) / q).round()) as f32
 }
 
 /// Triangular dither (rule 21): the sum of two uniform values from `-q/2`
@@ -150,9 +166,11 @@ impl Dither {
     }
 
     /// The next value for the step `q`, from `-q` up to `q`. A caller draws
-    /// once per taken sample, so a hold stays flat.
+    /// once per taken sample, so a hold stays flat. `q` is finite and
+    /// above 0.
     #[inline]
     pub fn draw(&mut self, q: f32) -> f32 {
+        debug_assert!(q.is_finite() && q > 0.0, "q {q}");
         let (a, b) = (self.rng.draw(), self.rng.draw());
         q * (a + b - 1.0)
     }

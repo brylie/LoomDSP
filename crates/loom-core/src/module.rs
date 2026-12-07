@@ -1100,6 +1100,9 @@ pub mod testing {
     /// module's defences, a value the engine never sends, such as NaN.
     ///
     /// Every input, output, and assigned slice must have the same length.
+    /// The frame count is the first output's length, else the first
+    /// input's, else the first assignment's. Each output has its own right
+    /// buffer, as in [`run_with_context`], so a stereo module runs too.
     pub fn run_assigned(
         module: &mut dyn Module,
         sample_rate: f32,
@@ -1108,13 +1111,28 @@ pub mod testing {
         outputs: &mut [&mut [f32]],
         assigned: &[(usize, &[f32])],
     ) {
-        let frames = outputs.first().map_or(0, |o| o.len());
+        let frames = outputs
+            .first()
+            .map(|o| o.len())
+            .or_else(|| inputs.first().map(|i| i.len()))
+            .or_else(|| assigned.first().map(|(_, values)| values.len()))
+            .unwrap_or(0);
         assert!(inputs.iter().all(|i| i.len() == frames));
         assert!(outputs.iter().all(|o| o.len() == frames));
         assert!(assigned.iter().all(|(_, values)| values.len() == frames));
         let ctx = ProcessContext::new(sample_rate, frames, &[]);
         let input_ptrs: Vec<*const f32> = inputs.iter().map(|i| i.as_ptr()).collect();
         let output_ptrs: Vec<*mut f32> = outputs.iter_mut().map(|o| o.as_mut_ptr()).collect();
+        let mut right_buffers = vec![vec![0.0; frames]; outputs.len()];
+        let right_ptrs: Vec<RightPtr> = right_buffers
+            .iter_mut()
+            .enumerate()
+            .map(|(port, buffer)| RightPtr {
+                port: u16::try_from(port).expect("port index fits in u16"),
+                output: true,
+                ptr: buffer.as_mut_ptr(),
+            })
+            .collect();
         let param_ptrs: Vec<(u16, *const f32)> = assigned
             .iter()
             .map(|(index, values)| {
@@ -1130,8 +1148,20 @@ pub mod testing {
             .fold(0u64, |mask, (i, &c)| if c { mask | (1 << i) } else { mask });
         // SAFETY: the pointers come from distinct slices of length `frames`
         // that outlive this call; `&mut [&mut [f32]]` guarantees outputs are
-        // unique and cannot alias the shared input or parameter slices.
-        let mut io = unsafe { PortIo::new(&input_ptrs, &output_ptrs, &param_ptrs, &[], &[], mask, 0, frames) };
+        // unique and cannot alias the shared input or parameter slices. The
+        // separate right buffers are also distinct and outlive the call.
+        let mut io = unsafe {
+            PortIo::new(
+                &input_ptrs,
+                &output_ptrs,
+                &param_ptrs,
+                &right_ptrs,
+                &[],
+                mask,
+                0,
+                frames,
+            )
+        };
         module.process(&ctx, &mut io);
     }
 }

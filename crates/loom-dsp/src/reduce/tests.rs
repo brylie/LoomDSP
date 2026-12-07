@@ -149,6 +149,17 @@ fn rounding_to_the_nearest_step() {
     }
 }
 
+/// The largest finite input is already a multiple of every step, and
+/// rounding keeps it rather than overflowing to infinity in `x / q`.
+#[test]
+fn the_largest_input_rounds_to_itself() {
+    for bits in [1.0, 8.0, 24.0] {
+        let q = step_size(bits);
+        assert_eq!(round_to(f32::MAX, q), f32::MAX, "{bits} bits");
+        assert_eq!(round_to(-f32::MAX, q), -f32::MAX, "{bits} bits");
+    }
+}
+
 /// Dither lies from `-q` up to `q`, has a mean near 0, and is triangular:
 /// about a quarter of its values lie past `q/2` in size, where a uniform
 /// noise as wide would put half.

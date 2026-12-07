@@ -64,7 +64,7 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "bits",
             label: "Bits",
-            description: "How many bits each sample keeps. At 1 bit, anything quieter than half scale is silent.",
+            description: "How many bits each sample keeps. At 1 bit with Dither off, anything quieter than half scale is silent.",
             min: 1.0,
             max: 24.0,
             default: 8.0,
