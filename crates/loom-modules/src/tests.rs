@@ -667,11 +667,18 @@ fn counts_are_numbers_on_the_tile() {
 }
 
 /// No frequency knob goes past 20 kHz, where the modules hold every
-/// frequency below half the sample rate (module audit A-20).
+/// frequency below half the sample rate (module audit A-20). The Bit
+/// Reducer's rate is a sample rate, not a frequency in the sound: at or
+/// above the engine's sample rate it takes every sample, so it reaches
+/// 96 kHz (shapers.md, Bit Reducer parameters).
 #[test]
 fn frequencies_stop_at_20_khz() {
+    let exceptions = [("loom.distort.reducer", "rate")];
     for descriptor in super::ALL {
         for param in descriptor.params.iter().filter(|p| p.unit == "Hz") {
+            if exceptions.contains(&(descriptor.id, param.name)) {
+                continue;
+            }
             assert!(param.max <= 20_000.0, "{} {}: {}", descriptor.id, param.name, param.max);
         }
     }
