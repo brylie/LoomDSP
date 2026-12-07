@@ -346,10 +346,10 @@ impl App {
                     target,
                     file,
                     name,
-                    without_audio,
+                    lost_audio,
                 },
                 Answer::Replace,
-            ) => self.save_library_written(*file, target, name, without_audio).is_fine(),
+            ) => self.save_library_written(*file, target, name, lost_audio).is_fine(),
             _ => true,
         }
     }
@@ -775,13 +775,13 @@ impl App {
                 let waiting = Waiting::SaveToLibrary {
                     file: Box::new(file),
                     name,
-                    without_audio: false,
+                    lost_audio: None,
                 };
                 self.ask_file(waiting, files::save_request(start.as_deref()));
                 return false;
             }
         };
-        self.library_target(file, name, false, target)
+        self.library_target(file, name, None, target)
     }
 
     /// Where a sub-patch goes in the library, from its link or its dialog:
@@ -791,7 +791,7 @@ impl App {
         &mut self,
         mut file: Patch,
         mut name: String,
-        without_audio: bool,
+        lost_audio: Option<String>,
         saving: files::Saving,
     ) -> bool {
         if let files::Saving::Chosen(path) | files::Saving::Confirm(path) = &saving {
@@ -801,16 +801,16 @@ impl App {
             files::Saving::Cancelled => false,
             // The dialog did not ask about a file that is still to come.
             files::Saving::Chosen(path) if !path.exists() && self.saves.writes(&path) => {
-                self.library_target_chosen(file, name, without_audio, files::Saving::Confirm(path))
+                self.library_target_chosen(file, name, lost_audio, files::Saving::Confirm(path))
             }
-            files::Saving::Chosen(path) => self.library_target(file, name, without_audio, Target::chosen(path)),
+            files::Saving::Chosen(path) => self.library_target(file, name, lost_audio, Target::chosen(path)),
             // A name typed without its extension that another file has:
             // ask, as Save As does.
             files::Saving::Confirm(path) => {
                 if self.library_file_is_sound(&file, &path, &name) {
                     let target = Target::chosen(path);
                     self.overlays
-                        .ask(Question::replace_library(target, file, name, without_audio));
+                        .ask(Question::replace_library(target, file, name, lost_audio));
                 }
                 false
             }
@@ -818,8 +818,8 @@ impl App {
     }
 
     /// Saves a sub-patch to `target`, unless the file would contain itself.
-    fn library_target(&mut self, file: Patch, name: String, without_audio: bool, target: Target) -> bool {
-        self.library_written(file, name, without_audio, target).is_fine()
+    fn library_target(&mut self, file: Patch, name: String, lost_audio: Option<String>, target: Target) -> bool {
+        self.library_written(file, name, lost_audio, target).is_fine()
     }
 
     /// [`App::library_target`], saying whether the file was written now or
@@ -828,13 +828,13 @@ impl App {
         &mut self,
         file: Patch,
         name: String,
-        without_audio: bool,
+        lost_audio: Option<String>,
         target: Target,
     ) -> crate::saving::Written {
         if !self.library_file_is_sound(&file, &target.path, &name) {
             return crate::saving::Written::Not;
         }
-        self.save_library_written(file, target, name, without_audio)
+        self.save_library_written(file, target, name, lost_audio)
     }
 
     /// Refuses, with the reason in the status bar, a library file that

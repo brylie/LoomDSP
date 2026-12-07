@@ -173,9 +173,10 @@ struct LibrarySave {
     /// Control channel commands that wait for it to end
     /// (`save_selection`, control-channel.md).
     calls: Vec<Call>,
-    /// Audio not in memory was left out of a saved group, so the save
-    /// warns, as Copy does (sub-patches.md, Saved groups).
-    without_audio: bool,
+    /// What of a saved group lost audio that was not in memory, as
+    /// `Sampler without its audio`: the save warns with it, as Copy does
+    /// (sub-patches.md, Saved groups).
+    lost_audio: Option<String>,
 }
 
 /// A Quit that waits for the library.
@@ -705,20 +706,20 @@ impl App {
     /// when the file was written or waits.
     #[cfg(test)]
     pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
-        self.save_library_written(file, target, name, false).is_fine()
+        self.save_library_written(file, target, name, None).is_fine()
     }
 
     /// Writes `file`, the sub-patch or group `name`, to the library, after
     /// the saves that wait already, and says whether it was written now,
     /// waits, or could not be. The same file to the same place again is one
-    /// save. `without_audio` says that audio not in memory was left out of
-    /// a saved group, which the save then says.
+    /// save. `lost_audio` names what of a saved group lost audio that was
+    /// not in memory, which the save then says.
     pub(crate) fn save_library_written(
         &mut self,
         file: Patch,
         target: Target,
         name: String,
-        without_audio: bool,
+        lost_audio: Option<String>,
     ) -> Written {
         let order = self.saves.next_order();
         let mut to_it = self.saves.library.iter_mut().rev();
@@ -726,7 +727,7 @@ impl App {
             && last.file == file
         {
             last.target = target;
-            last.without_audio |= without_audio;
+            last.lost_audio = last.lost_audio.take().or(lost_audio);
             // It is asked for now.
             last.order = order;
             self.say_library();
@@ -752,7 +753,7 @@ impl App {
             round: None,
             order,
             calls: Vec::new(),
-            without_audio,
+            lost_audio,
         };
         let waits = save.after.is_some() || !self.saves.library.is_empty();
         if waits {
@@ -855,8 +856,10 @@ impl App {
                     // reader hears the short line when the player waited
                     // for it: on the dialog or on its audio (sub-patches.md,
                     // Library and Saved groups).
-                    let tiles = save.file.group.then(|| group_tiles(&save.file));
-                    let count = tiles.map(crate::clipboard::tiles);
+                    let count = save
+                        .file
+                        .group
+                        .then(|| crate::clipboard::tiles(group_tiles(&save.file)));
                     let spoken = before.is_some() || save.target.chosen.is_some();
                     match store.save_ready(save.file, &path, ready, write) {
                         Ok(saved) => {
@@ -869,20 +872,18 @@ impl App {
                             let path = visible(&path.display().to_string());
                             // Audio left out is said as Copy says it
                             // (clipboard.md, Audio).
-                            let without = match (save.without_audio, tiles) {
-                                (false, _) => "",
-                                (true, Some(1)) => " without its audio",
-                                (true, _) => " without their audio",
-                            };
-                            let (short, long) = match &count {
-                                Some(count) => (
-                                    format!("Saved {quoted}: {count}{without}"),
-                                    format!("saved {name} ({count}){without} to {path}"),
+                            let (short, long) = match (&save.lost_audio, &count) {
+                                // As Copy says it, of the modules that lost
+                                // their audio (clipboard.md, Audio).
+                                (Some(lost), _) => (format!("Saved {quoted}: {lost}"), String::new()),
+                                (None, Some(count)) => (
+                                    format!("Saved {quoted}: {count}"),
+                                    format!("saved {name} ({count}) to {path}"),
                                 ),
-                                None => (format!("Saved {quoted}"), format!("saved {name} to {path}")),
+                                (None, None) => (format!("Saved {quoted}"), format!("saved {name} to {path}")),
                             };
                             let spoken = spoken.then_some(short.as_str());
-                            self.say_saved(&short, &long, &saved, spoken, save.without_audio);
+                            self.say_saved(&short, &long, &saved, spoken, save.lost_audio.is_some());
                             self.answer_saved(save.calls, true);
                             // A new or changed item shows in the slots' Swap lists.
                             self.refresh_library_items();

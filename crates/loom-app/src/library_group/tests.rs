@@ -892,32 +892,34 @@ fn a_group_insert_says_a_range_that_was_not_kept() {
 }
 
 /// Audio that is not in memory, such as that of a missing file, cannot go
-/// in a saved group. The save says so as a warning, as Copy does
-/// (sub-patches.md, Saved groups; clipboard.md, Audio).
+/// in a saved group. The save says so as a warning, as Copy does: it names
+/// the one module that lost its audio, or counts only those that did, never
+/// the group's size (sub-patches.md, Saved groups; clipboard.md, Audio).
 #[test]
 fn a_group_saved_without_its_audio_says_so() {
     let dir = TempDir::new("group-no-audio");
     let text = r#"Patch(version: 1, modules: [
         PatchModule(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/gone.flac")}, position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 3, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/also-gone.flac")}, position: Some((480.0, 0.0))),
     ])"#;
     let mut ui = Ui::with_app(app_with(text, &dir.0));
     let app = ui.app_mut();
     let path = dir.0.join("Drum.ron");
-    save_selection(app, &[1], &path);
+    save_selection(app, &[1, 2], &path);
     assert!(path.exists(), "the group is written: {}", app.alerts.status());
-    let said = "Saved \"Drum\": 1 module without its audio";
+    let said = "Saved \"Drum\": Test Data without its audio";
     assert!(app.alerts.status().starts_with(said), "{}", app.alerts.status());
     let (heard, _) = crate::audio_data::tests::spoken(&mut ui).expect("a screen reader hears it");
     assert!(heard.starts_with(&format!("Warning: {said}")), "{heard}");
     let app = ui.app_mut();
-    save_selection(app, &[1, 2], &dir.0.join("Pair.ron"));
+    save_selection(app, &[1, 2, 3], &dir.0.join("Pair.ron"));
     let said = "Saved \"Pair\": 2 modules without their audio";
     assert!(app.alerts.status().starts_with(said), "{}", app.alerts.status());
 
     // The control channel's save_selection says it too.
-    app.session.selection = [1].into();
+    app.session.selection = [3].into();
     let _ = app.save_selection_to(dir.0.join("Script.ron"));
-    let said = "Saved \"Script\": 1 module without its audio";
+    let said = "Saved \"Script\": Test Data without its audio";
     assert!(app.alerts.status().starts_with(said), "{}", app.alerts.status());
 }

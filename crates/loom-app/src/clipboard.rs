@@ -180,6 +180,11 @@ pub struct Group {
     /// True when a tile had audio that the group does not hold
     /// (clipboard.md, Audio).
     without_audio: bool,
+    /// The names of the modules whose audio was not in memory when the
+    /// group was made, so it holds none of it, also inside sub-patch tiles
+    /// and slots: what a saved group's save names (sub-patches.md, Saved
+    /// groups).
+    lost_audio: Vec<&'static str>,
     /// How many bytes of audio a copy keeps, when this one has more.
     past: Option<usize>,
     /// What the text held that did not fit its data slot, as the player reads
@@ -406,29 +411,56 @@ impl Group {
             modulation,
             left_out: Vec::new(),
             without_audio: false,
+            lost_audio: Vec::new(),
             past: None,
             issues: None,
             name: None,
             read: Vec::new(),
         };
-        group.without_audio = group.keep_audio(ResolvedModule::keep_loaded_audio, loom_patch::keep_loaded_audio);
+        let name_of = |kind: &str| registry.resolve(kind).map_or("Unknown module", |d| d.name);
+        group.lost_audio = group.keep_audio(
+            ResolvedModule::keep_loaded_audio,
+            loom_patch::keep_loaded_audio,
+            &name_of,
+        );
+        group.without_audio = !group.lost_audio.is_empty();
         group
     }
 
     /// Takes audio out of the group: out of each module with `module`, and out
-    /// of each list of modules of a patch with `list`. Returns true when there
-    /// was any to take.
-    fn keep_audio(&mut self, module: fn(&mut ResolvedModule) -> bool, list: fn(&mut [PatchModule]) -> bool) -> bool {
-        let mut dropped = false;
+    /// of each module of a patch's lists with `list`. Returns the names of the
+    /// modules it took audio from, those of a patch's lists by `name_of` their
+    /// kind.
+    fn keep_audio(
+        &mut self,
+        module: fn(&mut ResolvedModule) -> bool,
+        list: fn(&mut [PatchModule]) -> bool,
+        name_of: &dyn Fn(&str) -> &'static str,
+    ) -> Vec<&'static str> {
+        let each = |modules: &mut [PatchModule], dropped: &mut Vec<&'static str>| {
+            for one in modules {
+                if list(std::slice::from_mut(one)) {
+                    dropped.push(name_of(&one.kind));
+                }
+            }
+        };
+        let mut dropped = Vec::new();
         for member in &mut self.members {
-            dropped |= match member {
-                Member::Module(resolved) => module(resolved),
-                Member::Slot(slot) => list(std::slice::from_mut(&mut slot.tile)) | list(slot.part.as_mut_slice()),
-                Member::Instance(_) => false,
-            };
+            match member {
+                Member::Module(resolved) => {
+                    if module(resolved) {
+                        dropped.push(resolved.descriptor.name);
+                    }
+                }
+                Member::Slot(slot) => {
+                    each(std::slice::from_mut(&mut slot.tile), &mut dropped);
+                    each(slot.part.as_mut_slice(), &mut dropped);
+                }
+                Member::Instance(_) => {}
+            }
         }
         for definition in self.definitions.values_mut() {
-            dropped |= list(&mut definition.modules);
+            each(&mut definition.modules, &mut dropped);
         }
         dropped
     }
@@ -441,7 +473,9 @@ impl Group {
         if copied.bytes(encoded) <= most {
             return Some(copied);
         }
-        self.without_audio |= self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio);
+        // Only Copy takes audio here, so the names go unused.
+        let dropped = self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio, &|_| "");
+        self.without_audio |= !dropped.is_empty();
         self.past = Some(most);
         None
     }
@@ -678,6 +712,7 @@ impl Group {
             modulation: Vec::new(),
             left_out,
             without_audio: false,
+            lost_audio: Vec::new(),
             past: None,
             issues: None,
             name: None,
@@ -911,10 +946,16 @@ impl Group {
         self.members.iter().map(Member::id)
     }
 
-    /// Whether audio that is not in memory was left out of the group, as a
-    /// copy leaves it out (clipboard.md, Audio).
-    pub fn without_audio(&self) -> bool {
-        self.without_audio
+    /// What lost audio that was not in memory, as a saved group's save says
+    /// it, the way Copy does (clipboard.md, Audio): `Sampler without its
+    /// audio` for one module, `2 modules without their audio` for more.
+    /// `None` when nothing did.
+    pub fn lost_audio(&self) -> Option<String> {
+        match self.lost_audio.as_slice() {
+            [] => None,
+            [one] => Some(format!("{one} without its audio")),
+            all => Some(format!("{} without their audio", tiles(all.len()))),
+        }
     }
 
     /// The name a saved group's file dialog starts from: for one tile its
