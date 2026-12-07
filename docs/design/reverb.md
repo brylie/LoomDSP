@@ -223,7 +223,7 @@ For each side:
 18. **Shimmer is the Hall network plus a pitch-shifted feedback path.**
     - **The path, per side:** the side's late output, times the path gain g_s, passes a 6 dB/octave high-pass at 150 Hz, the low-pass and the pitch shifter of the Delay ([delay, rules 24 and 25](delay-effect.md#shimmer-b3)), and is added to that side's input to the network.
     - **Where it enters:** where the dry input does, at the same scale: after the side's diffusers, times the input's 1/32 (rule 5). So g_s sets the loop's gain against the network's gain from its input to its late output, which the gain law below assumes. The path does not pass the diffusers or the DC blocker: its own high-pass already takes out the lowest sounds.
-    - **The shifters run together.** All three intervals' shifters run while the path does, each on its own low-passed copy, so the one an interval change brings in already holds a full window of the tail. An interval change crossfades their outputs over 30 ms, linearly, as the Delay's does ([delay, rule 23](delay-effect.md#shimmer-b3)): the outputs are shifts of one signal, so linear shares keep the level. A change back during the crossfade runs it back from where it is.
+    - **The shifters run together.** All three intervals' shifters run while the path does, each on its own low-passed copy, so the one an interval change brings in already holds a full window of the tail. An interval change crossfades their outputs over 30 ms with a raised cosine whose two shares sum to 1, as the Delay's does ([delay, rule 23](delay-effect.md#shimmer-b3)): the outputs are shifts of one signal, so shares that sum to 1 keep the level. A change back during the crossfade runs it back from where it is.
     - **The interval** is the Delay's: octave up, fifth up, or octave down, with ratios exactly 2, 3/2, and 1/2. The low-pass, an 8th-order Butterworth at `0.45 × f_s / ratio`, is left out for octave down.
     - **The gain law:** `g_s = 0.25 × shimmer × √(6 ln(10) × M_total / (decay × f_s))`, at most 0.5, where M_total is the total length of the eight lines in samples. It is worked out from the gliding lengths, without their modulation, and the smoothed decay and shimmer, so it moves smoothly with them.
     - *Why that law:* the network holds energy over its decay, so its power gain from an input to an output grows with the decay, about as `decay × f_s / (6 ln(10) × M_total)`, the share of its energy that one sample reads out. The square root cancels that growth, so the path puts back about the same share of the tail at every decay. At short decays the network's first pass weighs more than this estimate says, and the cap at 0.5 keeps the path from taking over.
@@ -272,23 +272,23 @@ For each side:
 - [x] Cloud's short decays: at 0.5 s, diffusion 100%, and size 100%, at 44.1 and 48 kHz, the decay measured as above is at most 20% longer than set and at most 10% shorter, on both sides. At 0.3 s and diffusion 100%, at 44.1 and 48 kHz, it is at most 1.8 times the decay (rule 10). (unit test)
 - [x] Damping: at damping 100%, size 70%, decay 2.8 s, and modulation 0, in Room, Hall, Plate, and Cloud, measured from a tone burst at the band's centre, in a third-octave band, because an impulse also rings the slower frequencies beside the band, which outlast it: the decay at 5 kHz is a tenth of the decay at 250 Hz within 15%, and the decay at 250 Hz is within 10% of 2.8 s. (unit test)
 - [x] Absorption: over the grid of rule 11, the filter's gain is below 1 at every frequency, its 250 Hz decay is within 1% of `decay`, its 5 kHz decay within 5% of the target where f_c is not held, and f_c is never below 1 kHz. (unit test)
-- [x] Headroom: full-scale stereo noise at size 70% and decay 2.8 s, in Room, Hall, Plate, Cloud, and Spring: no line or spring loop holds a sample above 0.5, half the knee, so the limit never bends. (unit test)
-- [ ] Bounded: full-scale stereo noise for 60 s at decay 60 s and output +24 dB, every mode: every output sample is finite and within rule 16's bound for its mode, and no line holds a sample larger than 2. The same with `size` swept by a 0.5 Hz sine from 0 to 100% throughout. After the input stops, the tail falls 60 dB within the decay plus 10%, and in Shimmer within twice the decay. (unit test)
-- [ ] Shimmer decay: at 70% size, damping 0, and shimmer 100%, at each interval and at decays of 0.3, 1, 3, and 10 s, the tail after an impulse falls 60 dB within 2.5 times the decay below 1 s, and within twice the decay from 1 s up (rule 18). (unit test)
+- [x] Headroom: full-scale stereo noise at size 70% and decay 2.8 s, in every mode, Shimmer at its default 30%: no line or spring loop holds a sample above 0.5, half the knee, so the limit never bends. (unit test)
+- [x] Bounded: full-scale stereo noise for 60 s at decay 60 s and output +24 dB, every mode: every output sample is finite and within rule 16's bound for its mode, and no line holds a sample larger than 2. The same with `size` swept by a 0.5 Hz sine from 0 to 100% throughout. After the input stops, the tail falls 60 dB within the decay plus 10%, and in Shimmer within twice the decay. (unit test)
+- [x] Shimmer decay: at 70% size, damping 0, and shimmer 100%, at each interval and at decays of 0.3, 1, 3, and 10 s, the tail after an impulse falls 60 dB within 2.5 times the decay below 1 s, and within twice the decay from 1 s up (rule 18). (unit test)
 - [x] Mono input at mix 1 gives a stereo output whose two sides correlate below 0.5. (unit test)
 - [x] DC: a DC offset held at the input of Hall at decay 60 s does not build up in the network: the late part's DC stays below 0.001 (rule 5). (unit test)
-- [ ] Extreme input: NaN, infinity, and huge finite input in every mode give finite output, and the module recovers once the input is normal again, with no exception for finiteness (rule 16). (test)
-- [ ] Memory: the bytes allocated at `new` at 192 kHz stay under 2,000,000 (rule 22). (unit test)
+- [x] Extreme input: NaN, infinity, and huge finite input in every mode give finite output, and the module recovers once the input is normal again, with no exception for finiteness (rule 16). (test)
+- [x] Memory: the bytes allocated at `new` at 192 kHz stay under 2,000,000 (rule 22). (unit test)
 - [x] Equal-power mix, as for the Delay. (unit test)
-- [ ] Line lengths are distinct primes at 44.1, 48, 96, and 192 kHz, at size 0 and 100%. (unit test)
-- [ ] One reference render per mode, identical at block sizes 1, 77, and 512. (test)
-- [ ] `tests/no_alloc.rs`: every mode, while the mode, size, decay, and every knob change, allocates nothing. (test)
+- [x] Line lengths are distinct primes at 44.1, 48, 96, and 192 kHz, at size 0 and 100%. (unit test)
+- [x] One reference render per mode, identical at block sizes 1, 77, and 512. (test)
+- [x] `tests/no_alloc.rs`: every mode, while the mode, size, decay, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
 - [x] The shape preview is not in the accessibility tree, and the tile's description holds the spoken line. (unit test)
 - [x] Spring: at 44.1, 48, and 96 kHz, a click gives chirps whose peak group delay falls at f_C within 10% of 4.5 kHz, and repeat every T_loop, the round trip plus the cascade's delay at 0 Hz (rule 17). Successive echoes alternate in sign. (unit test)
 - [x] Spring's DC: a DC offset held at the input of Spring at decay 60 s does not build up: the output's DC stays below the input's (rule 17). (unit test)
 - [x] Spring's decay: at decays of 1, 2.8, and 20 s at sizes 0, 70, and 100%, and 0.5 s at sizes 0 and 70%, with modulation 0, the impulse response's energy in the octave at 250 Hz falls 60 dB in the decay within 10% (rule 17). (unit test)
-- [ ] A help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch per build pull request. Cloud's example patch and help page set Decay to 20 s. (checks)
+- [x] A help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch per build pull request. Cloud's example patch and help page set Decay to 20 s. (checks)
 
 ## Out of scope
 

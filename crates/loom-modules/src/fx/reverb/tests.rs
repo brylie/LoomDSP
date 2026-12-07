@@ -5,8 +5,8 @@ use loom_dsp::random::Rng;
 use loom_dsp::reverb::tap_level;
 
 const RATE: f32 = 48_000.0;
-/// Room, Hall, Plate, Cloud, and Spring, by number.
-const EVERY_MODE: [f32; 5] = [0.0, 1.0, 2.0, 3.0, 4.0];
+/// Room, Hall, Plate, Cloud, Spring, and Shimmer, by number.
+const EVERY_MODE: [f32; 6] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
 
 /// Every parameter at its default, then `changes` set.
 fn params(changes: &[(usize, f32)]) -> Vec<f32> {
@@ -154,6 +154,7 @@ fn the_memory_at_192_khz_is_under_2_mb() {
         + memory.diffusers.iter().map(Diffuser::heap_bytes).sum::<usize>()
         + memory.fdn.heap_bytes()
         + memory.spring.heap_bytes()
+        + memory.intervals.iter().map(Intervals::heap_bytes).sum::<usize>()
         + reverb.primes.heap_bytes();
     assert!(bytes < 2_000_000, "{bytes} bytes");
     println!("Reverb memory at 192 kHz: {bytes} bytes");
@@ -202,25 +203,32 @@ fn no_line_passes_the_ceiling_at_the_longest_decay() {
 /// A DC offset held at Hall's input at decay 60 s does not build up in the
 /// network: the late part's DC stays below 0.001. The early taps pass the
 /// offset as copies of the input, a fixed level that never builds (rule 5).
+/// Shimmer, whose path's high-pass stops what the shift leaves near 0 Hz,
+/// holds none either (rule 18).
 #[test]
 fn the_network_holds_no_dc() {
     let offset = 0.5;
     let frames = (20.0 * RATE) as usize;
     let input = vec![offset; frames];
-    let mut reverb = reverb_at(RATE, &[(Reverb::DECAY, 60.0), (Reverb::MIX, 1.0)]);
-    let out = play(&mut reverb, &input, &input);
-    let scale = reverb.state.scale_now;
-    for (side, out) in out.iter().enumerate() {
-        let taps = reverb.state.reflections[1][side].taps();
-        let early: f32 = (0..taps.count())
-            .map(|i| taps.sign(i) * tap_level(taps.seconds(i) * scale))
-            .sum::<f32>()
-            * EARLY_LEVEL
-            * offset;
-        let last = &out[frames - RATE as usize..];
-        let dc = last.iter().map(|&x| f64::from(x)).sum::<f64>() / last.len() as f64;
-        let late = dc - f64::from(early);
-        assert!(late.abs() < 0.001, "side {side}: the late part's DC is {late}");
+    for mode in [HALL, SHIMMER as f32] {
+        let mut reverb = reverb_at(RATE, &[(Reverb::MODE, mode), (Reverb::DECAY, 60.0), (Reverb::MIX, 1.0)]);
+        let out = play(&mut reverb, &input, &input);
+        let scale = reverb.state.scale_now;
+        for (side, out) in out.iter().enumerate() {
+            let taps = reverb.state.reflections[1][side].taps();
+            let early: f32 = (0..taps.count())
+                .map(|i| taps.sign(i) * tap_level(taps.seconds(i) * scale))
+                .sum::<f32>()
+                * EARLY_LEVEL
+                * offset;
+            let last = &out[frames - RATE as usize..];
+            let dc = last.iter().map(|&x| f64::from(x)).sum::<f64>() / last.len() as f64;
+            let late = dc - f64::from(early);
+            assert!(
+                late.abs() < 0.001,
+                "mode {mode}, side {side}: the late part's DC is {late}"
+            );
+        }
     }
 }
 
@@ -332,8 +340,8 @@ fn peak(signal: &[f32]) -> f32 {
 const CLICK_CEILING: f32 = 1e-3;
 
 /// A mode change glides the lengths to the new mode's and crossfades the
-/// early taps and Cloud's all-passes in the lines over 50 ms, so it adds no
-/// click (rule 14). A click is broad,
+/// early taps, Cloud's all-passes in the lines, and Shimmer's path over
+/// 50 ms, so it adds no click (rule 14). A click is broad,
 /// so it shows above 8 kHz, where the 220 Hz sine and its reverb have almost
 /// nothing, even while the glide bends their pitch and level. There the
 /// change stays below -60 dBFS, where a step of 0.01 in the held output
@@ -369,6 +377,12 @@ fn a_mode_change_does_not_click() {
         (3.0, 4.0),
         (4.0, 0.0),
         (2.0, 4.0),
+        (1.0, 5.0),
+        (5.0, 1.0),
+        (5.0, 3.0),
+        (0.0, 5.0),
+        (5.0, 4.0),
+        (4.0, 5.0),
     ];
     for (from, to) in pairs {
         for (side, signal) in play_changes(from, &input, &[(half, to)]).iter().enumerate() {
@@ -384,15 +398,23 @@ fn a_mode_change_does_not_click() {
 /// A change back while the stages' blend runs turns the blend round from
 /// where it is, with no reset, and the lengths turn round from where they
 /// are, so Hall to Room and back, Hall to Cloud and back, Cloud to Hall and
-/// back, and Hall to Spring and back both ways, each 20 ms later, stay below
-/// the click ceiling (rule 14).
+/// back, and Hall to Spring and to Shimmer and back both ways, each 20 ms
+/// later, stay below the click ceiling (rule 14).
 #[test]
 fn a_change_back_mid_blend_does_not_click() {
     let input = sine_220((3.0 * RATE) as usize);
     let half = input.len() / 2;
     let back = half + (0.02 * RATE) as usize;
     let window = half - 4800..half + (0.5 * RATE) as usize;
-    for (from, to) in [(1.0, 0.0), (1.0, 3.0), (3.0, 1.0), (1.0, 4.0), (4.0, 1.0)] {
+    for (from, to) in [
+        (1.0, 0.0),
+        (1.0, 3.0),
+        (3.0, 1.0),
+        (1.0, 4.0),
+        (4.0, 1.0),
+        (1.0, 5.0),
+        (5.0, 1.0),
+    ] {
         for (side, signal) in play_changes(from, &input, &[(half, to), (back, from)])
             .iter()
             .enumerate()
@@ -415,7 +437,10 @@ fn a_change_back_mid_blend_does_not_click() {
 /// drop the stage coming in, Cloud's all-passes in the lines or Room's
 /// taps. Hall to Spring, then Room, drops Spring's share of the mode blend,
 /// which has no taps, and Room's taps come in at that share; Spring to Hall,
-/// then Cloud, drops Hall's taps. The structure blend has only two choices,
+/// then Cloud, drops Hall's taps. Hall to Shimmer, then Room, drops
+/// Shimmer's path, which feeds only the lines, and Room's taps come in at
+/// its share; Shimmer to Hall, then Cloud, drops Hall's share of the same
+/// taps. The structure blend has only two choices,
 /// so there each change turns it round, with no step. Either way the output
 /// can step by at most that share of Hall's or Room's early part, the
 /// larger: 0.5 times the sum of their tap levels at size 70%, times 1.25,
@@ -448,6 +473,8 @@ fn a_third_mode_mid_blend_steps_by_at_most_the_dropped_share() {
         (1.0, 0.0, 3.0),
         (1.0, 4.0, 0.0),
         (4.0, 1.0, 3.0),
+        (1.0, 5.0, 0.0),
+        (5.0, 1.0, 3.0),
     ] {
         let held = play_changes(from, &input, &[]);
         let changed = play_changes(from, &input, &[(half, to), (third, then)]);

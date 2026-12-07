@@ -138,6 +138,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 2 s holds the first note's swell, 0.6 s, and the start of the
         // second, a beat (1.5 s at 40 BPM) later, over the cloud.
         Some("cloud-wash") => (96_000, &[]),
+        // 2 s holds the chord for half a second, then lets the hall ring as
+        // its tail climbs in octaves.
+        Some("shimmer-hall") => (96_000, &SLOW_CHORD),
         // 1.2 s holds the first pluck, on the second beat (0.5 s at 120
         // BPM), its echoes from the spring about 80 ms apart, and the next
         // pluck a beat later.

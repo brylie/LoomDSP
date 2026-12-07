@@ -1,20 +1,29 @@
 //! The Reverb's words and its tail preview: the spoken line and the shape
 //! of the tail (reverb.md, Panel).
 
-use super::{MODES, MOST_PREDELAY, Reverb};
+use super::{INTERVALS, MODES, MOST_PREDELAY, Reverb, SHIMMER};
 use crate::fx::time_text::time_text;
 use loom_core::PanelRead;
 
 /// The tile's spoken line, until the face is built: "Reverb, Hall. Decay
 /// 2.8 s, pre-delay 20 ms, size 70%." Times are said as the Delay's readout
-/// says them (reverb.md, Panel).
+/// says them. Shimmer says its interval after its name, then its amount:
+/// "Reverb, Shimmer, octave up. Shimmer 30%. Decay 2.8 s, ..." (reverb.md,
+/// Panel).
 pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
-    let mode = MODES[Reverb::mode_of(params[Reverb::MODE]) as usize];
+    let mode = Reverb::mode_of(params[Reverb::MODE]);
     let decay = time_text(params[Reverb::DECAY]);
     let predelay = time_text(params[Reverb::PREDELAY]);
     let size = params[Reverb::SIZE].round();
-    format!("Reverb, {mode}. Decay {decay}, pre-delay {predelay}, size {size}%.")
+    let name = if mode == SHIMMER {
+        let interval = INTERVALS[Reverb::interval_of(params[Reverb::INTERVAL]) as usize].to_lowercase();
+        let amount = params[Reverb::SHIMMER].clamp(0.0, 100.0).round();
+        format!("{}, {interval}. Shimmer {amount}%", MODES[mode as usize])
+    } else {
+        MODES[mode as usize].to_string()
+    };
+    format!("Reverb, {name}. Decay {decay}, pre-delay {predelay}, size {size}%.")
 }
 
 /// The tail's level in dB over time, as a height from 0 to 0.9: nothing

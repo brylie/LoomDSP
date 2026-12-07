@@ -132,6 +132,14 @@ The chain sits in a feedback loop with a delay line, and every trip round the lo
 
 The feedback is subtracted, not added, as in Parker's drawing of the structure. So each echo comes back upside down from the last, and a steady offset at the input cannot build up round the loop: the loop's gain at 0 Hz is below 1, whatever the decay. Added, a long decay would raise an offset by tens of decibels, and the spring would need a DC blocker.
 
+## Shimmer: a reverb that feeds its own tail back, moved
+
+The Reverb's Shimmer mode takes a share of the hall's tail, moves it by the interval with the same pitch shifters as the Delay's Shimmer, and adds it back into the hall's lines. The moved sound rings in the hall, and part of it is moved again, so a held chord grows a glow an octave above itself, then another above that, each fainter.
+
+Moving the tail back into the hall adds energy, so the tail lasts longer than the decay. How much it adds depends on the decay too. A hall with a long decay holds each sound for many trips, so the same share of the tail is a larger signal. The path's gain shrinks as the decay grows, by the square root of the decay, so the path puts back about the same share of the tail at every decay. Then the tail falls 60 dB within about twice the decay.
+
+A shift leaves the lowest sounds close to where they were, and the hall holds them well. Fed back on every pass, they would build up. A gentle high-pass at 150 Hz before the shifters keeps them out of the path, so only the hall's own lows remain.
+
 ## Reading further
 
 - J. O. Smith III, *Physical Audio Signal Processing*, CCRMA, online: the chapter on artificial reverberation, free to read.

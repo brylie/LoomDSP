@@ -1620,8 +1620,8 @@ fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
     harness
 }
 
-/// Every Reverb mode built so far: its taps, diffusers, lines, absorption,
-/// and modulation all take part.
+/// Every Reverb mode: its taps, diffusers, lines, absorption, and
+/// modulation all take part, and in Shimmer its path too.
 #[test]
 fn reverb() {
     for (mode, path) in [
@@ -1630,6 +1630,7 @@ fn reverb() {
         (2.0, reference!("reverb_plate")),
         (3.0, reference!("reverb_cloud")),
         (4.0, reference!("reverb_spring")),
+        (5.0, reference!("reverb_shimmer")),
     ] {
         reverb_burst(mode, &[]).check(path);
     }
@@ -1641,6 +1642,14 @@ fn reverb() {
 fn reverb_changes() {
     reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
         .check(reference!("reverb_changes"));
+}
+
+/// A Reverb in Shimmer changing its interval, then changing to Hall, while
+/// its tail rings: the shifted outputs crossfade, then the path fades out and
+/// is cleared.
+#[test]
+fn reverb_shimmer_changes() {
+    reverb_burst(5.0, &[(0.08, "interval", 1.0), (0.2, "mode", 1.0)]).check(reference!("reverb_shimmer_changes"));
 }
 
 /// A Reverb changing from Hall to Cloud and back while its tail rings:
