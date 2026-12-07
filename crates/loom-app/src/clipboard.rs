@@ -521,7 +521,8 @@ impl Group {
             without_audio |= !copied.is_some_and(|copied| copied.put_into(&mut patch, token));
         }
         let issues = patch.fit_data(registry);
-        let mut group = Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
+        let (mut group, _) =
+            Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
         group.without_audio = without_audio;
         group.issues = LoadWarning::data(issues, false);
         Ok(group)
@@ -542,14 +543,22 @@ impl Group {
             return Err("it holds no modules".to_string());
         }
         let issues = patch.fit_data(registry);
-        let mut group = Self::from_patch(&patch, registry, &BTreeMap::new())?;
+        let (mut group, resolved) = Self::from_patch(&patch, registry, &BTreeMap::new())?;
         group.issues = LoadWarning::data(issues, false);
         group.name = Some(loom_patch::data::name::shown(name));
-        group.read = notes.iter().map(ToString::to_string).collect();
+        // What reading the file said, then what loading its modules said,
+        // such as a range that did not hold its value, as a library
+        // sub-patch's insert says them.
+        group.read = notes.iter().chain(&resolved).map(ToString::to_string).collect();
         Ok(group)
     }
 
-    fn from_patch(patch: &Patch, registry: &Registry, ports: &BTreeMap<u32, PlaceholderPorts>) -> Result<Self, String> {
+    /// The group that `patch` holds, with what resolving its modules said.
+    fn from_patch(
+        patch: &Patch,
+        registry: &Registry,
+        ports: &BTreeMap<u32, PlaceholderPorts>,
+    ) -> Result<(Self, Vec<LoadWarning>), String> {
         let (dropped, kept): (Vec<&PatchModule>, Vec<&PatchModule>) = patch
             .modules
             .iter()
@@ -716,11 +725,14 @@ impl Group {
                 })
             })
             .collect::<Result<_, String>>()?;
-        Ok(Self {
-            cables,
-            modulation,
-            ..group
-        })
+        Ok((
+            Self {
+                cables,
+                modulation,
+                ..group
+            },
+            warnings,
+        ))
     }
 
     /// The group as a patch: with a version and an empty name, holding the

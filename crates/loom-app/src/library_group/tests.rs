@@ -844,3 +844,36 @@ fn a_group_holding_a_link_to_the_open_file_is_refused() {
     );
     assert_eq!(unchanged(app), before);
 }
+
+/// A group whose module's saved range does not hold its value loads with
+/// the range widened, and the insert says so, as a library sub-patch's
+/// insert does (sub-patches.md, Saved groups; control-ranges.md).
+#[test]
+fn a_group_insert_says_a_range_that_was_not_kept() {
+    let dir = TempDir::new("group-range");
+    let module =
+        r#"PatchModule(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})"#;
+    let path = dir.0.join("Wide.ron");
+    std::fs::write(
+        &path,
+        format!("Patch(version: 1, group: true, metadata: Metadata(name: \"Wide\"), modules: [{module}])"),
+    )
+    .unwrap();
+    let sub = dir.0.join("Sub.ron");
+    std::fs::write(
+        &sub,
+        format!("Patch(version: 1, metadata: Metadata(name: \"Sub\"), modules: [{module}])"),
+    )
+    .unwrap();
+    let mut app = app_with("Patch(version: 1, modules: [])", &dir.0);
+    insert(&mut app, &sub, BrowserPlacement::Pointer(AT));
+    let sub_status = app.alerts.status().to_string();
+    assert!(
+        sub_status.contains("-0.1 to 0.1"),
+        "a sub-patch's insert says it: {sub_status}"
+    );
+    insert(&mut app, &path, BrowserPlacement::Pointer(AT));
+    let status = app.alerts.status();
+    assert!(status.starts_with("Inserted \"Wide\": 1 module"), "{status}");
+    assert!(status.contains("-0.1 to 0.1"), "{status}");
+}
