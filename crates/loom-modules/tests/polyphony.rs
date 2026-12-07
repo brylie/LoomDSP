@@ -1736,3 +1736,74 @@ fn each_voice_of_an_lfo_resets_on_its_own_gate() {
         assert!((apart - 0.035).abs() < 1e-3, "frame {frame}: {apart}");
     }
 }
+
+/// The LFO Phase Spread example gives voice k of 8 the shared free phase
+/// plus (k - 1)/8 of a cycle, on every frame of 2 s after the load's cable
+/// fades (live-patching.md, rule 9: every new cable, Voice Spread's into
+/// Phase Shift's `offset` among them, ramps in from 0 over 5 ms, in the
+/// app and the command line too): before any note, while
+/// a chord of 8 is held, and after it ends, so the gate in Voice Spread
+/// never moves a voice. The phases move at the free rate and stay apart,
+/// and every block size gives the same frames (p1-modules.md, LFO, and the
+/// example patch).
+#[test]
+fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
+    use crate::common::{self, Note};
+    use loom_patch::{FlatIds, ModulePath};
+    const FRAMES: usize = 96_000;
+    const VOICES: usize = 8;
+    const SETTLED: usize = 2_400;
+    let notes: [Note; VOICES] = std::array::from_fn(|k| Note {
+        note: 60 + k as u8,
+        on: 4_800 + 3 * k,
+        off: 48_000 + 1_000 * k,
+    });
+    // Voices `first` and `first + 1` of Phase Shift's output, on the left
+    // and right of Audio Out.
+    let pair = |first: usize, block: usize| {
+        let mut parts = engine();
+        let mut ids = FlatIds::new();
+        common::load_patch(&common::patch_path("lfo-phase-spread.ron"))
+            .load_with_ids(&mut parts.controller, &mut ids)
+            .expect("the example loads");
+        let at = |id: u32| ids.get(&ModulePath(vec![id])).expect("module in the example");
+        let c = &mut parts.controller;
+        c.remove_module(at(12)).unwrap();
+        let split = c.add_module("loom.voice.split").unwrap();
+        c.set_param_named(split, "first", first as f32).unwrap();
+        c.connect_named(at(5), "phase", split, "in").unwrap();
+        let join = c.add_module("loom.mix.join").unwrap();
+        c.connect_named(split, "out1", join, "left").unwrap();
+        c.connect_named(split, "out2", join, "right").unwrap();
+        c.connect_named(join, "out", at(13), "in").unwrap();
+        c.commit().unwrap();
+        common::render(&mut parts, FRAMES, block, &notes)
+    };
+    // Every voice, rendered two at a time.
+    let all = |block: usize| -> Vec<Vec<f32>> {
+        (1..=VOICES)
+            .step_by(2)
+            .flat_map(|first| {
+                let (a, b) = pair(first, block);
+                [a, b]
+            })
+            .collect()
+    };
+    let apart = |a: f32, b: f32, cycles: f32| {
+        let d = (b - a - cycles).rem_euclid(1.0);
+        d.min(1.0 - d)
+    };
+    let voices = all(512);
+    // Past the cable fades of the load.
+    for frame in SETTLED..FRAMES {
+        for (k, voice) in voices.iter().enumerate().skip(1) {
+            let off = apart(voices[0][frame], voice[frame], k as f32 / VOICES as f32);
+            assert!(off < 1e-5, "frame {frame}, voice {}: {off}", k + 1);
+        }
+    }
+    // A free 0.5 Hz phase: a quarter of a cycle every half second.
+    assert!(apart(voices[0][24_000], voices[0][48_000], 0.25) < 1e-4);
+    for block in [1, 77] {
+        assert_eq!(all(block), voices, "block size {block}");
+    }
+}

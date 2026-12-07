@@ -112,6 +112,8 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("glass-chords" | "polysynth" | "polysynth-large") => (DEFAULT_FRAMES, &CHORD),
         // 0.8 s includes several chances to fire the envelope.
         Some("broken-pulse") => (38_400, &[]),
+        // 0.5 s holds the chord as the tremolo turns a quarter of a cycle.
+        Some("lfo-phase-spread") => (24_000, &SLOW_CHORD),
         // 0.7 s includes the dry pluck and two returns from the 278 ms delay.
         Some("tidal-echo") => (33_600, &[]),
         // 1 s includes the first pluck and its first two echoes, a dotted
@@ -287,6 +289,7 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/chord-sequencer.ron", &[6], TENTH, ONE),
     ("examples/patches/fm-feedback-delay1.ron", &[5], TENTH, ONE),
     ("examples/patches/fm-feedback.ron", &[5], TENTH, ONE),
+    ("examples/patches/lfo-phase-spread.ron", &[7], ONE, ONE),
     ("examples/patches/nested-subtractive.ron", &[2, 5, 5], ONE, ONE),
     ("examples/patches/phase-mod.ron", &[5], UNIT, ONE),
     ("examples/patches/plucked-string.ron", &[8], ONE, ONE),
