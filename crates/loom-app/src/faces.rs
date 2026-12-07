@@ -78,12 +78,20 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
     };
+    let readout_widths = match face.draws {
+        FaceDraw::Taps { .. } => taps_readouts(d, face)
+            .iter()
+            .map(|line| loom_canvas::text_width(line, LABEL_SIZE))
+            .collect(),
+        _ => Vec::new(),
+    };
     FaceView {
         archetype,
         width,
         height,
         handles,
         readout_rows,
+        readout_widths,
         legend: legend(d, face),
         measured: face.measured_output().is_some(),
         name: name(d, face, values),
@@ -125,8 +133,12 @@ const LABEL_SIZE: f32 = loom_style::DARK.canvas.text.label;
 
 /// The readout lines a face shows at once at their widest: every handle
 /// parameter, or one handle's on a face with more than two handles, which
-/// shows only the picked one's (G8).
+/// shows only the picked one's (G8). A taps face counts the handles it
+/// shows together, as its row does ([`taps_readouts`]).
 pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
+    if matches!(face.draws, FaceDraw::Taps { .. }) {
+        return taps_readouts(d, face);
+    }
     let words = |handle: &loom_core::Handle| -> Vec<String> {
         handle
             .params()
@@ -145,6 +157,63 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
             .unwrap_or_default()
     } else {
         face.handles.iter().flat_map(words).collect()
+    }
+}
+
+/// A taps face's readout lines at their widest in a narrow row, which
+/// shows each value's short form: a time that can be held, and a choice,
+/// keep ", held" (module-faces.md, The taps face, Readouts). Of the
+/// handles that take each other's place, as the Delay's Time and Note,
+/// only the widest counts, since they never show together; with more than
+/// two shown at once, only the widest handle's, as [`widest_readouts`]
+/// counts.
+fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
+    let alternates = taps::alternates(d, face);
+    let line = |handle: &loom_core::Handle| -> Option<String> {
+        let spec = d.params.iter().find(|spec| spec.name == handle.along)?;
+        let words = if spec.options.choices.is_empty() {
+            widest_value(spec)
+        } else {
+            spec.options
+                .choices
+                .iter()
+                .max_by(|a, b| {
+                    loom_canvas::text_width(a, LABEL_SIZE).total_cmp(&loom_canvas::text_width(b, LABEL_SIZE))
+                })
+                .map(|name| (*name).to_string())
+                .unwrap_or_default()
+        };
+        let held = if spec.unit == "s" || !spec.options.choices.is_empty() {
+            ", held"
+        } else {
+            ""
+        };
+        Some(format!("{} {words}{held}", spec.label))
+    };
+    let width = |line: &String| loom_canvas::text_width(line, LABEL_SIZE);
+    // Each handle, or of a pair that take each other's place, the wider.
+    let lines: Vec<String> = (0..face.handles.len())
+        .filter(|&index| !alternates.iter().any(|&(from, to)| from == index && to < index))
+        .filter_map(|index| {
+            let mine = line(&face.handles[index]);
+            let other = alternates
+                .iter()
+                .find(|&&(from, _)| from == index)
+                .and_then(|&(_, to)| line(&face.handles[to]));
+            match (mine, other) {
+                (Some(a), Some(b)) => Some(if width(&b) > width(&a) { b } else { a }),
+                (a, b) => a.or(b),
+            }
+        })
+        .collect();
+    if lines.len() > 2 {
+        lines
+            .into_iter()
+            .max_by(|a, b| width(a).total_cmp(&width(b)))
+            .into_iter()
+            .collect()
+    } else {
+        lines
     }
 }
 
@@ -358,6 +427,7 @@ pub(crate) fn value(
         parts,
         picture: loom_canvas::FacePicture::Response,
         choices: Vec::new(),
+        handle_meanings: Vec::new(),
     }
 }
 

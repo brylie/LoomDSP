@@ -462,6 +462,37 @@ fn a_held_handle_says_where_it_is_held() {
     assert_eq!(tree.node("Note handle").description(), Some("1 bar, held at 8.0 s"));
 }
 
+/// The Feedback handle's description is its value, then what its height
+/// means: the second repeat's height in Clean, and in Reverse, where it is
+/// the hollow mark, the level the next pass comes back at. The Time
+/// handle's value says it all (module-faces.md, The taps face, The
+/// handles; delay-effect.md, The Taps face; `ui.a11y_tree()` test).
+#[test]
+fn the_feedback_handle_says_what_its_height_means() {
+    let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
+    let set = |ui: &mut crate::ui_test::Ui, name: &str, value: f32| {
+        ui.app_mut().set_param(7, DELAY.param_index(name).unwrap(), value);
+    };
+    set(&mut ui, "time_mode", 0.0);
+    set(&mut ui, "feedback", 40.0);
+    for (mode, meaning) in [
+        ("Clean", "the height of the second repeat"),
+        ("Reverse", "the level the next pass comes back at"),
+    ] {
+        set(&mut ui, "mode", mode_index(mode));
+        let _ = ui.redraw();
+        let tree = ui.a11y_tree();
+        let words = format!("40%, {meaning}");
+        assert_eq!(
+            tree.node("Feedback handle").description(),
+            Some(words.as_str()),
+            "{mode}"
+        );
+        let time = tree.node("Time handle").description();
+        assert!(time.is_some_and(|d| !d.contains(", the ")), "{mode}: {time:?}");
+    }
+}
+
 /// The index of the Delay's mode `name`.
 fn mode_index(name: &str) -> f32 {
     let spec = &DELAY.params[DELAY.param_index("mode").unwrap()];
@@ -621,6 +652,29 @@ fn a_note_drag_writes_nothing_once_its_handle_is_hidden() {
     ui.move_to(quarter);
     ui.release();
     assert_eq!(note_now(&ui), note_index("1/8"), "the hidden Note did not move");
+}
+
+/// A change of Time mode to Notes during a held Time drag hides the Time
+/// handle's twin, and the drag then writes nothing: the hidden Time keeps
+/// its value, so Seconds mode comes back as it was left (module-faces.md,
+/// Modes; headless `Ui` test).
+#[test]
+fn a_time_drag_writes_nothing_once_its_handle_is_hidden() {
+    let mut ui = delay_at_full(40.0);
+    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 0.0);
+    let _ = ui.redraw();
+    let target = delay_face(&mut ui).handles[0];
+    let centre = loom_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
+    let at = crate::faces::tests::on_screen(&mut ui, centre);
+    ui.move_to(at);
+    ui.press();
+    ui.move_to(loom_ui_core::Point::new(at.x + 20.0, at.y));
+    let held = delay_param(&ui, "time");
+    ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 1.0);
+    let _ = ui.redraw();
+    ui.move_to(loom_ui_core::Point::new(at.x + 60.0, at.y));
+    ui.release();
+    assert_eq!(delay_param(&ui, "time"), held, "the hidden Time did not move");
 }
 
 /// At 20 BPM the Right key, pressed on the grabbed Note handle, steps the
@@ -1340,6 +1394,48 @@ fn a_tempo_ramp_wants_live_frames_with_the_transport_off_screen() {
     app.commit();
     assert!(wants(&app, &[delay.0]), "the Delay on screen, the Transport off");
     assert!(!wants(&app, &[transport.0]), "the Delay off screen");
+}
+
+/// A tempo the faces' cap held back, as the MIDI clock's last change can
+/// be, still wants a live frame, which draws it once the cap is past: the
+/// faces' tempo behind the tempo playing, with a Delay on screen, and not
+/// once it is caught up or with the Delay off screen (module-faces.md, The
+/// taps face, Drawing).
+#[test]
+fn a_tempo_held_back_by_the_cap_wants_a_live_frame() {
+    let (mut app, delay) = delay_under_lfo(0.0, false);
+    let transport = app.session.controller.transport_module().expect("the Transport");
+    let behind = |app: &crate::App, shown: &[u32]| {
+        let shown: std::collections::BTreeSet<u32> = shown.iter().copied().collect();
+        crate::scene::face_tempo_behind(
+            &app.session.controller,
+            &app.session.hierarchy,
+            crate::scene::LiveScope::of(Some(&shown)),
+            app.session.face_tempo.now(),
+        )
+    };
+    let start = std::time::Instant::now();
+    let every = crate::faces::FaceTempo::EVERY;
+    let tempos = |app: &crate::App| {
+        (
+            crate::scene::edited_tempo(&app.session.controller),
+            crate::scene::tempo_now(&app.session.controller),
+        )
+    };
+    let now = tempos(&app);
+    app.session.face_tempo.step(now, start, every);
+    assert!(!behind(&app, &[delay.0]), "caught up");
+    // The tempo moves with no step after it, as a clock change inside the
+    // cap leaves it.
+    app.session
+        .controller
+        .set_param_named(transport, "tempo", 130.0)
+        .unwrap();
+    assert!(behind(&app, &[delay.0]), "behind, the Delay on screen");
+    assert!(!behind(&app, &[transport.0]), "the Delay off screen");
+    let now = tempos(&app);
+    app.session.face_tempo.step(now, start + every, every);
+    assert!(!behind(&app, &[delay.0]), "caught up again");
 }
 
 /// A picture the tempo alone moved is a live value, so a screen reader

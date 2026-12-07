@@ -101,6 +101,14 @@ pub struct FaceView {
     /// no handle, one where every handle parameter fits on one, and else
     /// one per handle parameter (module-faces.md, G8).
     pub readout_rows: u8,
+    /// A taps face's readout lines that show together, as wide as their
+    /// widest short forms at the label size: one row holds them where they
+    /// fit side by side, and else each takes a row of its own, so the rows
+    /// follow the width the face is drawn at, as a designed panel sizes it
+    /// ([`FaceView::readout_rows_in`]). Empty on other faces, whose rows
+    /// are [`FaceView::readout_rows`] (module-faces.md, The taps face,
+    /// Readouts).
+    pub readout_widths: Vec<f32>,
     /// The legend under the curve: one slot for each of the module's
     /// responses, in output order, whatever is patched, so patching never
     /// changes the face's height. Empty on a face with one response
@@ -200,6 +208,13 @@ pub struct FaceValue {
     /// even where several sit at an end; empty for every other handle
     /// (module-faces.md, A choice as a handle's twin).
     pub choices: Vec<Vec<f32>>,
+    /// What each handle's place means, in handle order, for the words
+    /// after its value in its accessibility description: on a taps face,
+    /// the level handle's "the height of the second repeat", or the hollow
+    /// mark's "the level the next pass comes back at". Empty for a handle
+    /// whose value says it all, and for most faces (module-faces.md, The
+    /// taps face, The handles).
+    pub handle_meanings: Vec<&'static str>,
 }
 
 /// An archetype's own still picture. One variant per archetype that has
@@ -276,18 +291,40 @@ pub struct FaceLayout {
     pub archetype: Archetype,
 }
 
+impl FaceView {
+    /// How many rows of readouts the face takes in a row `room` px wide: on
+    /// a taps face, one where its lines fit side by side with a gap of
+    /// three spaces, as the app measures them, and else one each; on other
+    /// faces, [`FaceView::readout_rows`] at every width.
+    pub fn readout_rows_in(&self, room: f32) -> u8 {
+        if self.readout_widths.is_empty() {
+            return self.readout_rows;
+        }
+        let gap = crate::text_width("   ", DARK.canvas.text.label);
+        let gaps = gap * self.readout_widths.len().saturating_sub(1) as f32;
+        if self.readout_widths.iter().sum::<f32>() + gaps <= room {
+            1
+        } else {
+            u8::try_from(self.readout_widths.len()).unwrap_or(u8::MAX)
+        }
+    }
+}
+
 impl FaceLayout {
     /// The layout of a face in `rect`, at the Full step. A taps face keeps
     /// a row under its axis for the ticks' labels, and leaves its readouts
     /// out under the size that holds them, where its words keep their
-    /// values (module-faces.md, The taps face, Readouts).
+    /// values: each row past the first needs one row's height more
+    /// (module-faces.md, The taps face, Readouts).
     pub fn new(rect: Rect, face: &FaceView) -> Self {
         let taps = matches!(face.archetype, Archetype::Taps(_));
         let [width, height] = DARK.faces.min.taps_readouts;
+        let rows = face.readout_rows_in(rect.width - 2.0 * WELL_PADDING);
+        let height = height + f32::from(rows.saturating_sub(1)) * READOUT_ROW;
         let readout_rows = if taps && (rect.width < width || rect.height < height) {
             0
         } else {
-            face.readout_rows
+            rows
         };
         let mut layout = Self {
             archetype: face.archetype,
@@ -473,7 +510,8 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 /// rest. A taps face counts only the handles it shows: the Delay's Time
 /// and Note never show together, so its two show at rest
 /// (module-faces.md, The taps face, Readouts).
-pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Vec<Vec<usize>> {
+/// `rows` is how many rows the layout gives them.
+pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows: u8) -> Vec<Vec<usize>> {
     let shown = |h: &usize| value.handles.get(*h).is_some_and(|place| place.shown);
     let many = if matches!(face.archetype, Archetype::Taps(_)) {
         (0..face.handles.len()).filter(shown).count() > 2
@@ -506,7 +544,7 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Ve
         .flat_map(|h| starts[h]..starts[h] + face.handles[h].axes.len())
         .filter(|&a| a < value.readouts.len())
         .collect();
-    if face.readout_rows > 1 {
+    if rows > 1 {
         axes.into_iter().map(|a| vec![a]).collect()
     } else {
         vec![axes]

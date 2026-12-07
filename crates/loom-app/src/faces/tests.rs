@@ -714,6 +714,55 @@ fn every_built_in_face_has_room_for_its_readouts() {
     }
 }
 
+/// A taps face counts the readouts it shows together, Time or Note with
+/// Feedback on the Delay, at their widest short forms: on its panel they
+/// share one row, and at 120 px wide each takes its own, so Feedback is
+/// never cut after Note. The rows follow the width the face is drawn at,
+/// so a face a designed panel makes narrow takes them too. Two rows need
+/// one row's height more, so at 120 × 75 px the Delay leaves them out and
+/// at 120 × 90 shows both (module-faces.md, The taps face, Readouts).
+#[test]
+fn a_taps_face_has_a_row_for_each_readout_that_does_not_share_one() {
+    let padding = loom_style::DARK.faces.well.padding;
+    for d in loom_modules::registry().iter() {
+        let Some((index, face)) = d.face() else { continue };
+        if face.kind != loom_core::FaceKind::Taps {
+            continue;
+        }
+        let (width, _) = d.widget_size(&d.panel.widgets[index]);
+        let lines = widest_readouts(d, face);
+        let room = f32::from(width) * loom_canvas::GRID - 2.0 * padding;
+        assert_eq!(readout_rows(d, face, width), 1, "{}: {lines:?}", d.id);
+        let line = lines.join("   ");
+        assert!(loom_canvas::text_width(&line, LABEL_SIZE) <= room, "{}: {line:?}", d.id);
+    }
+    let delay = &loom_modules::fx::delay::DELAY;
+    let face = delay.face().expect("the Delay's face").1;
+    let lines = widest_readouts(delay, face);
+    assert_eq!(lines.len(), 2, "Note or Time, and Feedback: {lines:?}");
+    assert!(
+        lines[0].starts_with("Note ") && lines[0].ends_with(", held"),
+        "{lines:?}"
+    );
+    assert!(lines[1].starts_with("Feedback "), "{lines:?}");
+    assert_eq!(readout_rows(delay, face, 8), 2);
+    // The view at the panel's own size, drawn at 120 px wide, as a
+    // designed panel gives it: the rows follow the drawn width.
+    let (index, _) = delay.face().expect("the Delay's face");
+    let (width, height) = delay.widget_size(&delay.panel.widgets[index]);
+    let view = view(delay, face, width, height, &delay.default_params());
+    let grid = loom_canvas::GRID;
+    for (rows, shown) in [(5.0, 0), (6.0, 2)] {
+        let rect = loom_ui_core::Rect::new(
+            loom_ui_core::Point::ORIGIN,
+            loom_ui_core::Size::new(8.0 * grid, rows * grid),
+        );
+        let layout = loom_canvas::FaceLayout::new(rect, &view);
+        let height = layout.readouts.map_or(0.0, |r| r.height);
+        assert_eq!(height, shown as f32 * loom_style::DARK.faces.readout_row, "{rows} rows");
+    }
+}
+
 /// A handle axis's slider node lies at its handle: its bounds are the
 /// handle's target, inside the face, not the face's whole area
 /// (module-faces.md, Its accessibility nodes).

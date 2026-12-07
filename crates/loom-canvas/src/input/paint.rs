@@ -398,8 +398,9 @@ impl CanvasModel<'_> {
                         }) if (m, w) == (module.id, widget) => Some(handle),
                         _ => None,
                     });
-                let lines = crate::face::readouts(face, value, picked);
                 let height = crate::face::READOUT_ROW;
+                let rows = (row.height / height).round() as u8;
+                let lines = crate::face::readouts(face, value, picked, rows);
                 // Placed by what the painter measures, at the size it draws:
                 // the estimate that sizes the tile is not the font's own
                 // width, so by it a number can sit on its label (G8).

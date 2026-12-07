@@ -401,6 +401,7 @@ fn snapshot_kinds() -> [WidgetViewKind; 5] {
         height: 6,
         handles: Vec::new(),
         readout_rows: 0,
+        readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: true,
         name: "Spectrum response curve".into(),

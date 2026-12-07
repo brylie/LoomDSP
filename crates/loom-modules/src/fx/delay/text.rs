@@ -109,8 +109,10 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
         };
         return format!("Delay, {name}. {time}. Feedback {shown}%{slowly}.");
     }
-    // The ends follow the percent said, so the words and the figure agree.
-    let echoes = if shown <= 0.0 {
+    // The count follows the feedback itself, as the face's stems do, so a
+    // feedback said as 0% that still makes a second echo above -60 dB
+    // counts it. The top end follows the percent said.
+    let echoes = if feedback <= 0.0 {
         "1 echo".to_string()
     } else if shown >= 100.0 {
         // They hold only at exactly 100%, as Tone is "Flat" only at exactly
@@ -121,9 +123,13 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     } else {
         // Counting the first echo as k = 0, echo k is at share^k, above -60 dB
         // while k < ln(0.001) / ln(share). One exactly at -60 dB is not above it.
+        // One echo alone is said as at 0%: the first is always above it.
         let count = ((0.001_f64.ln() / share.ln() - 1e-9).ceil() as u32).max(1);
-        let noun = if count == 1 { "echo" } else { "echoes" };
-        format!("{count} {noun} above minus 60 dB")
+        if count == 1 {
+            "1 echo".to_string()
+        } else {
+            format!("{count} echoes above minus 60 dB")
+        }
     };
     format!("Delay, {}. {time}. Feedback {shown}%, {echoes}.", MODES[mode])
 }

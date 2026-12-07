@@ -79,6 +79,15 @@ impl CanvasModel<'_> {
         })
     }
 
+    /// Whether widget `twin` on tile `module` shows now: a face handle's
+    /// axis moves only while its twin does.
+    fn twin_shown(&self, module: u32, twin: usize) -> bool {
+        self.scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(twin))
+            .is_some_and(|widget| !widget.hidden)
+    }
+
     /// The face handle whose target holds `world` on tile `module`: the
     /// widget and the handle. Where targets overlap, the handle whose
     /// centre is nearest wins, and a tie goes to the later one in the
@@ -445,6 +454,12 @@ impl CanvasModel<'_> {
             let Some((twin, part, position)) = axis else {
                 continue;
             };
+            // An axis shows while its knob twin does. A mode that hides the
+            // twin during the drag, as Notes hides Time, stops that axis
+            // writing, as for a choice above.
+            if !self.twin_shown(module, *twin) {
+                continue;
+            }
             let delta = if index == 0 { moved.x } else { -moved.y };
             let next = ValueDrag::KNOB.moved(*position, delta, fine);
             if next != *position {
