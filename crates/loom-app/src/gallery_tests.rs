@@ -720,7 +720,7 @@ fn attribute_grid(g: &mut Gallery, shows: loom_canvas::GridAttribute, zoom: f32)
         .iter()
         .position(|w| w.shows_grid() == Some("pattern"))
         .expect("the picker");
-    app.pick_app_list(id, picker, shows.index());
+    app.pick_app_list(id, picker, shows.index(), 0);
     app.refresh_values();
     let _ = g.ui.redraw();
     record(g)

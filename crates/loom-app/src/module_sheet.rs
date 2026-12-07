@@ -386,7 +386,7 @@ impl Sheet {
             for attribute in loom_canvas::GridAttribute::ALL.into_iter().skip(1) {
                 let mut app = open(module_view::driven(module), ReducedMotion::Off)?;
                 mark_attributes(&mut app, slot);
-                app.pick_app_list(MODULE, picker, attribute.index());
+                app.pick_app_list(MODULE, picker, attribute.index(), 0);
                 app.play_midi_to(module);
                 app.run_engine(frames);
                 self.patches.push(app);

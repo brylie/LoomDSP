@@ -330,10 +330,21 @@ impl WidgetViewKind {
 /// state or as an edit of the module's data. It keeps a select list's keys,
 /// list, hover text, and screen reader node, and nothing learns or
 /// modulates it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AppList {
-    /// The choice a double-click resets it to.
-    pub reset: usize,
+    /// The choice a double-click resets it to. `None` for a list a
+    /// double-click does not change, such as a chord list, where a reset
+    /// would be an edit.
+    pub reset: Option<usize>,
+    /// Moves whenever the app gives the list other choices, so a pick made
+    /// in a list opened before the change is known as stale and dropped
+    /// (p2-modules.md, The chord picker). 0 for a list whose choices never
+    /// change.
+    pub generation: u64,
+    /// True while the list has nothing to choose: it keeps the focus and
+    /// shows why as its value, but opens for nobody and the arrows step
+    /// nothing (panel-widgets.md, App list).
+    pub inert: bool,
 }
 
 /// One widget on a panel, placed in grid units from the panel's corner.
@@ -1328,6 +1339,36 @@ impl Scene {
             .iter()
             .flat_map(|cable| [(cable.from.0, true, cable.from.1), (cable.to.0, false, cable.to.1)])
             .collect()
+    }
+
+    /// Gives the app list `widget` on `module` the choices `options` and
+    /// the state `list`, as the app works them out: a chord list's choices
+    /// follow its grid's current cell and the scale. True when either
+    /// changed, which moves the scene's generation so the tile is drawn
+    /// again. A widget that is no app list is left alone.
+    pub fn set_app_list(&mut self, module: u32, widget: usize, options: &[String], list: AppList) -> bool {
+        let Some(&i) = self.index.get(&module) else {
+            return false;
+        };
+        let Some(view) = self.modules[i].panel.widgets.get_mut(widget) else {
+            return false;
+        };
+        let WidgetViewKind::Select {
+            options: shown,
+            app: Some(app),
+        } = &mut view.kind
+        else {
+            return false;
+        };
+        if *app == list && shown.as_slice() == options {
+            return false;
+        }
+        *app = list;
+        if shown.as_slice() != options {
+            *shown = options.to_vec();
+        }
+        self.generation = next_generation();
+        true
     }
 
     /// Moves modules by a world offset.

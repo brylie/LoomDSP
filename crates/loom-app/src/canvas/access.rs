@@ -444,7 +444,9 @@ fn inert(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
         disabled: true,
         ..States::default()
     };
-    let access = Access::new(role, widget.label.clone()).states(off);
+    // A chord list names the step it edits, as it does while in use.
+    let name = detail.map_or(widget.label.as_str(), |detail| detail.name.as_str());
+    let access = Access::new(role, name).states(off);
     match role {
         Role::Slider => {
             // With no parameter to ask, the control's travel, so the node

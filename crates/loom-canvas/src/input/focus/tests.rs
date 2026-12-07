@@ -4,6 +4,7 @@ use super::*;
 fn popup() -> SelectPopup {
     SelectPopup {
         highlight: 0,
+        generation: 0,
         scroll: 0,
         wheel: 0.0,
     }

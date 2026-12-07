@@ -30,9 +30,9 @@ use crate::voice::{
 use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::GateReader;
 use loom_core::{
-    Channels, ChordEntry, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
-    GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    Channels, ChordEntry, ChordField, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange,
+    DisplaySpec, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use loom_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
@@ -255,7 +255,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
     // row above; Octave, an amount, is a knob. The chords grid is below.
     panel: Panel::new(
         18,
-        14,
+        18,
         &[
             Widget::select(0, 0, "read"),
             Widget::select(6, 0, "mode"),
@@ -269,6 +269,11 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             // A unit of room above it keeps the grid's focus ring off the
             // knob row (panel-widgets.md, Step grid, Size).
             Widget::grid(1, 8, "chords", &CHORDS_GRID),
+            // The chord lists edit the grid's current cell, after it in Tab
+            // order (p2-modules.md, The chord picker).
+            Widget::chord_field(0, 14, "chords", ChordField::Root).wide(9),
+            Widget::chord_field(9, 14, "chords", ChordField::Shape).wide(9),
+            Widget::chord_field(0, 16, "chords", ChordField::Inversion).wide(18),
         ],
     ),
     displays: &[

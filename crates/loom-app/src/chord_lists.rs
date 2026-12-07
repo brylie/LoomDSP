@@ -1,0 +1,713 @@
+//! Chord's chord lists (p2-modules.md, The chord picker): three app lists,
+//! Root, Shape, and Inversion, that edit the chord in their step grid's
+//! current cell. The app works out what each list offers from the cell, the
+//! pattern, and the scale, publishes it to the canvas as an app list's
+//! choices, and turns a pick into a pattern edit.
+//!
+//! The words come from one table, [`crate::chord_words`], so a list, a
+//! cell's hover text, and a screen reader never name a chord two ways.
+
+use crate::App;
+use crate::chord_words::{self, Form, ROOT_NAMES};
+use crate::edits::{ArrowEvent, ArrowGroup, ClickEvent, ClickGroup, GridCell};
+use crate::grid_edits::Unsent;
+use loom_canvas::{AppList, WidgetValue};
+use loom_core::{
+    Chord, ChordEntry, ChordField, ChordRoot, ChordShape, Controller, DataKind, ModuleId, NoteName, Pattern,
+    ScaleTables, SlotData,
+};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+#[cfg(test)]
+mod tests;
+
+/// What an inert Shape or Inversion list shows while the cell continues the
+/// chord before it.
+pub(crate) const NOT_FOR_CONTINUE: &str = "Not used for Continue";
+
+/// What an inert Shape or Inversion list shows while the cell is a Rest.
+pub(crate) const NOT_FOR_REST: &str = "Not used for Rest";
+
+/// What a choice of a chord list writes into the current cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Write {
+    /// Clears the cell, so it goes on with the entry before it.
+    Continue,
+    /// A Rest.
+    Rest,
+    /// This root. A cell with no chord takes the shape and the inversion of
+    /// the chord before it.
+    Root(ChordRoot),
+    /// This shape, which lowers the inversion where the shape has fewer
+    /// notes.
+    Shape(ChordShape),
+    /// This inversion, or the module's setting.
+    Inversion(Option<u8>),
+    /// Nothing: the choice that shows what the cell holds as written, a
+    /// name this build does not know.
+    Keep,
+}
+
+/// A chord list as the app gives it for one cell: its choices, what each
+/// writes, the current one, what its box shows, and why it is inert.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ListState {
+    /// The choices, as written, in sentence case.
+    pub(crate) choices: Vec<String>,
+    /// What each choice writes, one for each.
+    pub(crate) writes: Vec<Write>,
+    /// The choice the cell holds, which the open list highlights.
+    pub(crate) current: usize,
+    /// What the box shows: the current choice, a spelling as written ("A#",
+    /// on the Bb choice), or why the list is inert.
+    pub(crate) text: String,
+    /// Why the list has nothing to choose, which its box shows and a
+    /// screen reader hears as its value. `None` for a list in use.
+    pub(crate) inert: Option<&'static str>,
+}
+
+/// The canvas view of a chord list before the app works out its cell: an
+/// app list of an empty cell's choices, which a double-click does not
+/// change, since its reset would be an edit ([`App::fill_chord_lists`]
+/// gives it its own).
+pub(crate) fn list_view(field: ChordField) -> loom_canvas::WidgetViewKind {
+    let state = list_state(field, &Pattern::empty(), 0, 0, 12);
+    loom_canvas::WidgetViewKind::Select {
+        options: state.choices,
+        app: Some(AppList {
+            reset: None,
+            generation: 0,
+            inert: state.inert.is_some(),
+        }),
+    }
+}
+
+/// A chord list's caption and hover text: what it edits in the grid's
+/// selected step.
+pub(crate) fn list_words(field: ChordField) -> (&'static str, loom_canvas::HoverText) {
+    let how = match field {
+        ChordField::Root => {
+            "The root of the chord in the grid's selected step. Continue goes on with the chord before it, and Rest is silent."
+        }
+        ChordField::Shape => "The shape of the chord in the grid's selected step.",
+        ChordField::Inversion => {
+            "How many of the lowest notes of the chord in the grid's selected step move up an octave. Module setting leaves it to the Inversion knob."
+        }
+    };
+    (field.label(), loom_canvas::HoverText::new(field.label(), how, ""))
+}
+
+/// A list's name for a screen reader: its field and the step it edits,
+/// counted from 1, so a reader hears which cell it edits ("Root, step 4").
+pub(crate) fn list_name(field: ChordField, step: usize) -> String {
+    format!("{}, step {}", field.label(), step + 1)
+}
+
+/// The list `field` for step `step` of chord lane `lane` of `pattern`, over
+/// a scale of `scale_notes` notes.
+pub(crate) fn list_state(
+    field: ChordField,
+    pattern: &Pattern,
+    lane: usize,
+    step: usize,
+    scale_notes: usize,
+) -> ListState {
+    let cell = pattern.chord(lane, step);
+    match field {
+        ChordField::Root => root_list(pattern, cell, scale_notes),
+        ChordField::Shape | ChordField::Inversion => {
+            let inert = match cell {
+                None => Some(NOT_FOR_CONTINUE),
+                Some(ChordEntry::Rest) => Some(NOT_FOR_REST),
+                Some(ChordEntry::Chord(_)) => None,
+            };
+            let chord = cell.and_then(ChordEntry::chord);
+            let mut list = match field {
+                ChordField::Shape => shape_list(pattern, chord),
+                _ => inversion_list(chord),
+            };
+            if let Some(reason) = inert {
+                list.text = reason.to_owned();
+                list.inert = Some(reason);
+            }
+            list
+        }
+    }
+}
+
+/// A list of `choices` and their `writes` with `current` chosen, showing
+/// that choice.
+fn chosen(choices: Vec<String>, writes: Vec<Write>, current: usize) -> ListState {
+    let text = choices.get(current).cloned().unwrap_or_default();
+    ListState {
+        choices,
+        writes,
+        current,
+        text,
+        inert: None,
+    }
+}
+
+/// Adds the choice `text`, which writes `write`, at the end, and makes it
+/// the current one: what a cell holds that the list does not offer.
+fn with_own(mut list: ListState, text: String, write: Write) -> ListState {
+    list.choices.push(text.clone());
+    list.writes.push(write);
+    list.current = list.choices.len() - 1;
+    list.text = text;
+    list
+}
+
+/// The Root list: Continue, Rest, the twelve names, and a scale step for
+/// each of the scale's notes. A spelling the list does not offer shows as
+/// written on its pitch's choice; a scale step past the count, and a name
+/// this build does not know, get a choice of their own at the end.
+fn root_list(pattern: &Pattern, cell: Option<ChordEntry>, scale_notes: usize) -> ListState {
+    let choices = chord_words::root_choices(scale_notes);
+    let degrees = choices.len() - 2 - ROOT_NAMES.len();
+    let writes: Vec<Write> = [Write::Continue, Write::Rest]
+        .into_iter()
+        .chain(
+            ROOT_NAMES
+                .iter()
+                .filter_map(|name| NoteName::parse(name))
+                .map(|name| Write::Root(ChordRoot::Name(name))),
+        )
+        .chain((1..=degrees).map(|degree| Write::Root(ChordRoot::Degree(degree as u8))))
+        .collect();
+    let Some(ChordEntry::Chord(chord)) = cell else {
+        let current = usize::from(cell.is_some());
+        return chosen(choices, writes, current);
+    };
+    match chord.root {
+        ChordRoot::Name(name) => {
+            let mut list = chosen(choices, writes, 2 + usize::from(name.class()));
+            list.text = name.to_string();
+            list
+        }
+        ChordRoot::Degree(degree) if usize::from(degree) <= degrees => {
+            chosen(choices, writes, 2 + ROOT_NAMES.len() + usize::from(degree) - 1)
+        }
+        ChordRoot::Degree(degree) => {
+            let text = chord_words::capitalised(&chord_words::root_word(chord.root, Form::Written).unwrap_or_default());
+            with_own(chosen(choices, writes, 0), text, Write::Root(ChordRoot::Degree(degree)))
+        }
+        ChordRoot::Unknown(number) => {
+            with_own(chosen(choices, writes, 0), pattern.name(number).to_owned(), Write::Keep)
+        }
+    }
+}
+
+/// The Shape list: every shape this build knows. A shape it does not know
+/// shows as written, as a choice of its own at the end.
+fn shape_list(pattern: &Pattern, chord: Option<Chord>) -> ListState {
+    let choices: Vec<String> = chord_words::shape_choices().collect();
+    let writes = chord_words::SHAPES
+        .iter()
+        .map(|&(shape, _)| Write::Shape(shape))
+        .collect();
+    let shape = chord.map_or(ChordShape::Major, |chord| chord.shape);
+    match chord_words::SHAPES.iter().position(|&(known, _)| known == shape) {
+        Some(current) => chosen(choices, writes, current),
+        None => {
+            let text = match shape {
+                ChordShape::Unknown(number) => pattern.name(number).to_owned(),
+                _ => String::new(),
+            };
+            with_own(chosen(choices, writes, 0), text, Write::Keep)
+        }
+    }
+}
+
+/// The Inversion list: Module setting, then each inversion the shape has.
+/// One the shape does not reach, as a shape this build does not know may
+/// hold, gets a choice of its own at the end.
+fn inversion_list(chord: Option<Chord>) -> ListState {
+    let shape = chord.map_or(ChordShape::Major, |chord| chord.shape);
+    let choices = chord_words::inversion_choices(shape);
+    let writes: Vec<Write> = std::iter::once(Write::Inversion(None))
+        .chain((0..choices.len() - 1).map(|inversion| Write::Inversion(Some(inversion as u8))))
+        .collect();
+    let inversion = chord.and_then(|chord| chord.inversion);
+    match writes.iter().position(|&write| write == Write::Inversion(inversion)) {
+        Some(current) => chosen(choices, writes, current),
+        None => {
+            let text = chord_words::capitalised(&chord_words::inversion_word(inversion));
+            with_own(chosen(choices, writes, 0), text, Write::Inversion(inversion))
+        }
+    }
+}
+
+/// What `write` makes of step `step` of chord lane `lane` of `pattern`, in a
+/// lane of `steps` steps: the cell's new entry, or `None` when it changes
+/// nothing. A root picked on a cell with no chord takes the shape and the
+/// inversion of the chord before the cell, by the rule the module plays
+/// ([`Pattern::chord_entry_at`]), never what the cell held before: so
+/// stepping Continue, Rest, then a root keeps the chord the cell
+/// continued. With no chord before it, the shape is major and the
+/// inversion the module's setting.
+pub(crate) fn picked(
+    write: Write,
+    pattern: &Pattern,
+    lane: usize,
+    step: usize,
+    steps: usize,
+) -> Option<Option<ChordEntry>> {
+    let cell = pattern.chord(lane, step);
+    let next = match write {
+        Write::Keep => return None,
+        Write::Continue => None,
+        Write::Rest => Some(ChordEntry::Rest),
+        Write::Root(root) => Some(ChordEntry::Chord(match cell {
+            Some(ChordEntry::Chord(chord)) => Chord { root, ..chord },
+            _ => {
+                let steps = steps.clamp(1, Pattern::MAX_STEPS);
+                let before = pattern.chord_entry_at(lane, (step % steps + steps - 1) % steps, steps);
+                let (shape, inversion) = match before {
+                    Some(ChordEntry::Chord(chord)) => (chord.shape, chord.inversion),
+                    _ => (ChordShape::Major, None),
+                };
+                Chord {
+                    root,
+                    shape,
+                    inversion,
+                    octave_spread: None,
+                }
+            }
+        })),
+        Write::Shape(shape) => Some(ChordEntry::Chord(cell?.chord()?.with_shape(shape))),
+        Write::Inversion(inversion) => Some(ChordEntry::Chord(Chord {
+            inversion,
+            ..cell?.chord()?
+        })),
+    };
+    (next != cell).then_some(next)
+}
+
+/// How many notes the scale has that Chord module `chord` counts its scale
+/// steps in, as the module counts them: its own scale while its `scale`
+/// setting is Own, else the patch's active scale, each fitted to the
+/// patch's tuning. The patch's tables are built here, on the control
+/// thread, as the engine builds them; the active scale is the one the
+/// Scale and Tuning module's `active` display names, and a display the
+/// engine has not run yet reads as scale 1. A patch with no Scale and
+/// Tuning module plays 12 equal steps, all of them in.
+pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId) -> usize {
+    let graph = controller.graph();
+    let patch = graph.scale_module().and_then(|id| {
+        let node = graph.node(id)?;
+        let (_, build) = node.descriptor.role.scale()?;
+        let data: Vec<SlotData> = (0..node.descriptor.data.len())
+            .map(|index| node.data(index).cloned().unwrap_or_default())
+            .collect();
+        let active = node
+            .descriptor
+            .displays
+            .iter()
+            .position(|display| display.name == "active")
+            .and_then(|index| controller.display(id, index))
+            .unwrap_or(0.0);
+        Some((build(&node.params, &data), active))
+    });
+    let (tables, active) = patch.unwrap_or((ScaleTables::DEFAULT, 0.0));
+    let count = tables.tuning.count();
+    let Some(node) = graph.node(chord) else {
+        return count;
+    };
+    let d = node.descriptor;
+    let param = |name: &str| d.param_index(name).and_then(|index| node.params.get(index)).copied();
+    let own = param("scale").is_some_and(|value| value >= 0.5);
+    let own_bits = d
+        .data_index("scale")
+        .filter(|_| own)
+        .map(|index| match node.data(index) {
+            Some(SlotData::Pattern(pattern)) => own_bits(pattern),
+            // A slot at its default has every class in.
+            _ => u64::MAX,
+        });
+    let scale = match own_bits {
+        Some(bits) => loom_core::scale::Scale::new(param("root").unwrap_or(0.0).round().clamp(0.0, 63.0) as u8, bits),
+        None => {
+            // The display counts from 1; 0 before the engine runs.
+            *tables.view((active.round().max(1.0) as usize) - 1).scale
+        }
+    };
+    scale.fit(count).notes(count)
+}
+
+/// The classes an own-scale pattern holds: a cell that is on puts its class
+/// in, as the module reads it.
+fn own_bits(pattern: &Pattern) -> u64 {
+    (0..64).fold(0u64, |bits, class| {
+        bits | (u64::from(pattern.step(0, class).on) << class)
+    })
+}
+
+/// One chord list as the app last published it.
+#[derive(Debug, Clone)]
+struct Published {
+    /// What it offers, and for which cell.
+    state: ListState,
+    /// The field it edits.
+    field: ChordField,
+    /// The cell it edits: its lane and step.
+    cell: (usize, usize),
+    /// Moves whenever its choices change ([`AppList::generation`]).
+    generation: u64,
+}
+
+/// The open patch's chord lists, as the app last published them, by the
+/// tile that draws them and their widget index. View state: not saved, not
+/// undone, and gone after New and Open.
+#[derive(Debug, Default)]
+pub(crate) struct ChordLists {
+    published: HashMap<(u32, usize), Published>,
+    /// The last generation given to any list.
+    generation: u64,
+    /// The list and step the arrows last stepped, so arrows on another list
+    /// or another cell start a step of their own.
+    arrowed: Option<(u32, usize, usize)>,
+}
+
+impl ChordLists {
+    /// The screen reader's name of the chord list `widget` on `tile`:
+    /// "Root, step 4". `None` for a widget that is not one.
+    pub(crate) fn name(&self, tile: u32, widget: usize) -> Option<String> {
+        self.published
+            .get(&(tile, widget))
+            .map(|list| list_name(list.field, list.cell.1))
+    }
+}
+
+/// A chord list on a module's panel: its tile and widget, the module, its
+/// field, its grid's widget, and its grid's slot.
+struct Found {
+    tile: u32,
+    widget: usize,
+    module: ModuleId,
+    field: ChordField,
+    grid: usize,
+    slot: usize,
+}
+
+impl App {
+    /// Every chord list of the patch.
+    fn chord_lists_found(&self) -> Vec<Found> {
+        let hierarchy = &self.session.hierarchy;
+        let mut found = Vec::new();
+        for (id, node) in self.session.controller.graph().nodes() {
+            let d = node.descriptor;
+            for (widget, w) in d.panel.widgets.iter().enumerate() {
+                let Some((slot_name, field)) = w.picks_chord() else {
+                    continue;
+                };
+                let grid = d.panel.widgets.iter().position(|w| w.data_slot() == Some(slot_name));
+                let slot = d.data_index(slot_name);
+                if let (Some(grid), Some(slot)) = (grid, slot) {
+                    found.push(Found {
+                        tile: crate::surface::drawn_tile(hierarchy, id.0),
+                        widget,
+                        module: id,
+                        field,
+                        grid,
+                        slot,
+                    });
+                }
+            }
+        }
+        found
+    }
+
+    /// The pattern a chord grid shows and the steps its lane draws: the
+    /// newest pattern, or the slot's own, and the base value of its length
+    /// parameter.
+    fn chord_grid(&self, module: ModuleId, grid: usize, slot: usize) -> Option<(Arc<Pattern>, usize)> {
+        let node = self.session.controller.graph().node(module)?;
+        let d = node.descriptor;
+        let DataKind::Pattern(spec) = d.data[slot].kind else {
+            return None;
+        };
+        let pattern = match (self.session.grid.newest(module, slot), node.data(slot)) {
+            (Some(newest), _) => newest.clone(),
+            (None, Some(SlotData::Pattern(pattern))) => pattern.clone(),
+            _ => Arc::new(Pattern::empty()),
+        };
+        let length = match d.panel.widgets.get(grid)?.kind {
+            loom_core::WidgetKind::Grid { spec: grid } => grid.lanes.first().and_then(|lane| lane.length),
+            _ => None,
+        };
+        let steps = length
+            .and_then(|name| d.param_index(name))
+            .and_then(|index| node.params.get(index))
+            .map_or(spec.steps, |&value| (value.round().max(1.0) as usize).min(spec.steps));
+        Some((pattern, steps))
+    }
+
+    /// The cell a chord grid's lists edit: the grid's current cell, step 1
+    /// for a grid never entered, and the last drawn step when the lane is
+    /// now shorter than the cell.
+    fn chord_cell(&self, tile: u32, grid: usize, steps: usize) -> (usize, usize) {
+        let (lane, step) = self
+            .session
+            .grid_cells
+            .get(tile, grid)
+            .map_or((0, 0), |cell| (cell.lane, cell.step));
+        (lane, step.min(steps.saturating_sub(1)))
+    }
+
+    /// Works out every chord list from its grid's current cell, the
+    /// pattern, and the scale, and publishes what changed: the choices and
+    /// state to the scene, which draws them, and the current choice to the
+    /// panel values. A list whose choices change gets a new generation, so
+    /// a pick made in it before the change is dropped.
+    pub(crate) fn fill_chord_lists(&mut self) {
+        let mut notes: HashMap<ModuleId, usize> = HashMap::new();
+        let mut seen = Vec::new();
+        for found in self.chord_lists_found() {
+            let Some((pattern, steps)) = self.chord_grid(found.module, found.grid, found.slot) else {
+                continue;
+            };
+            let cell = self.chord_cell(found.tile, found.grid, steps);
+            let count = *notes
+                .entry(found.module)
+                .or_insert_with(|| scale_notes(&self.session.controller, found.module));
+            let state = list_state(found.field, &pattern, cell.0, cell.1, count);
+            let key = (found.tile, found.widget);
+            seen.push(key);
+            let lists = &mut self.session.chord_lists;
+            let before = lists.published.get(&key);
+            let generation = match before {
+                Some(before) if before.state.choices == state.choices => before.generation,
+                _ => {
+                    lists.generation += 1;
+                    lists.generation
+                }
+            };
+            let list = AppList {
+                reset: None,
+                generation,
+                inert: state.inert.is_some(),
+            };
+            self.session
+                .scene
+                .set_app_list(found.tile, found.widget, &state.choices, list);
+            self.session.values.set(
+                found.tile,
+                found.widget,
+                WidgetValue {
+                    position: state.current as f32,
+                    text: state.text.clone(),
+                    ..WidgetValue::default()
+                },
+            );
+            self.session.chord_lists.published.insert(
+                key,
+                Published {
+                    state,
+                    field: found.field,
+                    cell,
+                    generation,
+                },
+            );
+        }
+        self.session.chord_lists.published.retain(|key, _| seen.contains(key));
+    }
+
+    /// Applies a pick of `choice` on the chord list `widget` on `tile`, from
+    /// a pick in its list, an arrow on it closed, or a screen reader. A
+    /// pick from a list that changed since `generation`, as an undo or a
+    /// new scale can change it while it is open, is dropped. A pick that
+    /// changes the cell is one undo step; arrows on one list and one cell
+    /// join one step.
+    pub(crate) fn pick_chord(&mut self, tile: u32, widget: usize, choice: usize, generation: u64) {
+        let Some(list) = self.session.chord_lists.published.get(&(tile, widget)).cloned() else {
+            return;
+        };
+        if list.generation != generation {
+            return;
+        }
+        let Some(&write) = list.state.writes.get(choice) else {
+            return;
+        };
+        // Arrows that move to another list or cell start a step of their
+        // own (p2-modules.md, The chord picker, Keys).
+        let arrowing = self.session.edits.arrow_group() != ArrowGroup::Closed;
+        let target = (tile, widget, list.cell.1);
+        if arrowing {
+            let now = self.clock.now();
+            if self.session.chord_lists.arrowed.is_some_and(|last| last != target) {
+                self.arrow_event(ArrowEvent::End);
+                self.arrow_event(ArrowEvent::Step(now));
+            }
+            self.session.chord_lists.arrowed = Some(target);
+        }
+        let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
+        let Some(found) = self
+            .chord_lists_found()
+            .into_iter()
+            .find(|found| (found.tile, found.widget) == (tile, widget))
+        else {
+            return;
+        };
+        let Some((pattern, steps)) = self.chord_grid(module, found.grid, found.slot) else {
+            return;
+        };
+        let (lane, step) = list.cell;
+        let before = pattern.chord(lane, step);
+        let Some(entry) = picked(write, &pattern, lane, step, steps) else {
+            // A pick of what the cell holds changes nothing.
+            return;
+        };
+        self.chord_edit(tile, found.grid, lane, step, entry);
+        self.reveal_chord_cell(tile, found.grid, step);
+        let said = match (
+            write,
+            before.and_then(ChordEntry::chord),
+            entry.and_then(ChordEntry::chord),
+        ) {
+            (Write::Continue, ..) => Some(self.chord_cell_words(module, found.grid, found.slot, lane, step)),
+            (Write::Shape(_), Some(before), Some(after)) => chord_words::lowered(&before, &after),
+            _ => None,
+        };
+        let said = said.or_else(|| arrowing.then(|| spoken_choice(write)));
+        if let Some(said) = said {
+            self.alerts.announce(said);
+        }
+        self.fill_chord_lists();
+    }
+
+    /// Delete on a chord cell of a grid with chord lists: the cell clears,
+    /// as Continue does, in one undo step, and says what it plays now:
+    /// "Cleared, continues A minor".
+    pub(crate) fn clear_chord_cell(&mut self, tile: u32, grid: usize, lane: usize, step: usize) {
+        let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
+        let Some(slot) = self.chord_grid_slot(module, grid) else {
+            return;
+        };
+        let Some((pattern, steps)) = self.chord_grid(module, grid, slot) else {
+            return;
+        };
+        if let Some(entry) = picked(Write::Continue, &pattern, lane, step, steps) {
+            self.chord_edit(tile, grid, lane, step, entry);
+        }
+        let words = self.chord_cell_words(module, grid, slot, lane, step);
+        self.alerts.announce(format!("Cleared, {words}"));
+        self.fill_chord_lists();
+    }
+
+    /// The slot of the chord grid `grid` of `module`, when chord lists
+    /// edit it.
+    pub(crate) fn chord_grid_slot(&self, module: ModuleId, grid: usize) -> Option<usize> {
+        let d = self.session.controller.graph().node(module)?.descriptor;
+        let name = d.panel.widgets.get(grid)?.data_slot()?;
+        d.panel
+            .widgets
+            .iter()
+            .any(|w| w.picks_chord().is_some_and(|(slot, _)| slot == name))
+            .then(|| d.data_index(name))
+            .flatten()
+    }
+
+    /// What step `step` of lane `lane` of a chord grid says now, spoken.
+    fn chord_cell_words(&self, module: ModuleId, grid: usize, slot: usize, lane: usize, step: usize) -> String {
+        self.chord_grid(module, grid, slot)
+            .map(|(pattern, steps)| chord_words::cell_words(&pattern, lane, step, steps, Form::Spoken))
+            .unwrap_or_default()
+    }
+
+    /// Scrolls the chord grid `grid` on `tile` so step `step` shows, as a
+    /// pick on a cell scrolled out of view does.
+    fn reveal_chord_cell(&mut self, tile: u32, grid: usize, step: usize) {
+        let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
+        let across = self.session.controller.graph().node(module).and_then(|node| {
+            match node.descriptor.panel.widgets.get(grid)?.kind {
+                loom_core::WidgetKind::Grid { spec } => Some(usize::from(spec.across)),
+                _ => None,
+            }
+        });
+        let Some(across) = across else {
+            return;
+        };
+        let first = self.session.data_widgets.views().first(tile, grid);
+        if step < first {
+            self.scroll_grid(tile, grid, step);
+        } else if step >= first + across {
+            self.scroll_grid(tile, grid, step + 1 - across);
+        }
+    }
+
+    /// Sets step `step` of chord lane `lane` of the grid `grid` on `tile` to
+    /// `entry`, or clears it, as one undo step: the pick of a chord list
+    /// and Delete on a chord cell come here. It settles what a press left,
+    /// then builds on the newest pattern, which takes a waiting one before
+    /// the slot's own, and sends it through the grid's own send.
+    ///
+    /// While the engine is busy and a pattern of this same slot waits in a
+    /// held step, the edit builds on that pattern and joins its step, so
+    /// nothing is lost: undo then takes both back (undo.md, A busy engine).
+    /// An edit inside an open step, as the arrows' step, joins it.
+    pub(crate) fn chord_edit(&mut self, tile: u32, grid: usize, lane: usize, step: usize, entry: Option<ChordEntry>) {
+        let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
+        let Some(slot) = self.chord_grid_slot(module, grid) else {
+            return;
+        };
+        let joins_waiting = matches!(self.session.edits.click_group(), ClickGroup::Held { .. })
+            && self
+                .session
+                .grid
+                .unsent
+                .as_ref()
+                .is_some_and(|unsent| (unsent.module, unsent.slot) == (module, slot) && unsent.refused.is_some());
+        // A step of its own, unless it joins the waiting pattern's step or
+        // the open step of the arrows. A press's step that holds another
+        // slot's pattern, or a double-click window, is settled first.
+        let press = !joins_waiting
+            && (!self.session.edits.gesture_open() || self.session.edits.click_group() != ClickGroup::Closed);
+        if press {
+            let cell = GridCell {
+                tile,
+                widget: grid,
+                lane,
+                step,
+            };
+            self.click_event(ClickEvent::Press { cell, again: false });
+        }
+        if let Some((pattern, _)) = self.chord_grid(module, grid, slot)
+            && let Some(next) = pattern.with_chord(lane, step, entry)
+        {
+            let refused = self
+                .session
+                .grid
+                .unsent
+                .as_ref()
+                .filter(|unsent| (unsent.module, unsent.slot) == (module, slot))
+                .and_then(|unsent| unsent.refused);
+            self.set_unsent(Some(Unsent {
+                refused,
+                ..Unsent::edit(module, slot, Arc::new(next))
+            }));
+            self.send_grid();
+        }
+        if press {
+            let waiting = self.session.grid.waiting();
+            self.click_event(ClickEvent::Release { hold: None, waiting });
+        }
+        self.refresh_engine_busy();
+    }
+}
+
+/// What an arrow on a closed chord list says of the choice it moved to, in
+/// spoken words: "A", "B flat", "suspended 4", "first inversion", "rest".
+fn spoken_choice(write: Write) -> String {
+    match write {
+        Write::Continue => "continue".to_owned(),
+        Write::Rest => chord_words::REST.spoken.to_owned(),
+        Write::Root(root) => chord_words::root_word(root, Form::Spoken).unwrap_or_default(),
+        Write::Shape(shape) => chord_words::shape_word(shape, Form::Spoken)
+            .unwrap_or(chord_words::UNKNOWN)
+            .to_owned(),
+        Write::Inversion(inversion) => chord_words::inversion_word(inversion).into_owned(),
+        Write::Keep => String::new(),
+    }
+}

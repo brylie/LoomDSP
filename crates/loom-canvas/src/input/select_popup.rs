@@ -45,11 +45,17 @@ impl CanvasModel<'_> {
         Some(Rect::new(Point::new(x, y), Size::new(width, height)))
     }
 
-    /// Opens a select list at its current value.
+    /// Opens a select list at its current value. An inert app list opens
+    /// for nobody (panel-widgets.md, App list).
     pub(super) fn open_select(&self, state: &mut CanvasInput, module: u32, widget: usize) {
+        let list = self.app_list(module, widget);
+        if list.is_some_and(|list| list.inert) {
+            return;
+        }
         let count = self.select_options(module, widget).map_or(0, <[String]>::len);
         let mut popup = SelectPopup {
             highlight: self.position(module, widget).round().max(0.0) as usize,
+            generation: list.map_or(0, |list| list.generation),
             scroll: 0,
             wheel: 0.0,
         };
@@ -79,6 +85,22 @@ impl CanvasModel<'_> {
             state.last_click = None;
         }
         out.redraw();
+    }
+
+    /// Picks `choice` in the open list `popup` of the select `widget` on
+    /// `module`. On an app list the pick carries the generation the list
+    /// opened at, so the app can drop it if the list changed while open.
+    fn pick_in_list(&self, out: &mut Reaction, module: u32, widget: usize, popup: &SelectPopup, choice: usize) {
+        match self.app_list(module, widget) {
+            Some(list) if !list.inert => out.emit(CanvasEvent::AppListPicked {
+                module,
+                widget,
+                choice,
+                generation: popup.generation,
+            }),
+            Some(_) => {}
+            None => self.set_control(out, module, widget, choice as f32),
+        }
     }
 
     /// The choices of a select list, by module and widget.
@@ -123,7 +145,7 @@ impl CanvasModel<'_> {
                 true
             }
             Key::Tab if !(modifiers.shortcut() || modifiers.control || modifiers.alt) => {
-                self.set_control(out, module, widget, popup.highlight as f32);
+                self.pick_in_list(out, module, widget, &popup, popup.highlight);
                 state.focus.close_popup();
                 out.redraw();
                 // The key goes on, to move the focus.
@@ -131,7 +153,7 @@ impl CanvasModel<'_> {
             }
             Key::Up if modifiers.alt => {
                 if !repeat {
-                    self.set_control(out, module, widget, popup.highlight as f32);
+                    self.pick_in_list(out, module, widget, &popup, popup.highlight);
                     state.focus.close_popup();
                 }
                 true
@@ -155,7 +177,7 @@ impl CanvasModel<'_> {
             }
             Key::Enter | Key::Space => {
                 if !repeat {
-                    self.set_control(out, module, widget, popup.highlight as f32);
+                    self.pick_in_list(out, module, widget, &popup, popup.highlight);
                     state.focus.close_popup();
                 }
                 true
@@ -244,7 +266,7 @@ impl CanvasModel<'_> {
                 {
                     if left {
                         let row = ((screen.y - rect.y) / SELECT_ROW_PX).floor() as usize;
-                        self.set_control(out, module, widget, (popup.scroll + row) as f32);
+                        self.pick_in_list(out, module, widget, &popup, popup.scroll + row);
                     }
                 } else if left
                     && self.hit(state, state.camera.to_world(screen)) == (Hit::Widget { module, widget })

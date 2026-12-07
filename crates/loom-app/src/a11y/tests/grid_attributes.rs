@@ -46,7 +46,7 @@ fn show(ui: &mut Ui, attribute: GridAttribute) {
         .iter()
         .position(|w| w.shows_grid() == Some("pattern"))
         .unwrap();
-    ui.app_mut().pick_app_list(1, picker, attribute.index());
+    ui.app_mut().pick_app_list(1, picker, attribute.index(), 0);
     assert_eq!(ui.app().session.data_widgets.shown(1, pattern_grid()), attribute);
     let _ = ui.redraw();
 }

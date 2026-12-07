@@ -83,18 +83,10 @@ pub(crate) const SHAPES: [(ChordShape, Word); 14] = [
 ];
 
 /// The Root list's names, one spelling for each pitch class, from C.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
-)]
 pub(crate) const ROOT_NAMES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
 /// The Root list's choice that clears a cell, so it goes on with the entry
 /// before it.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
-)]
 pub(crate) const CONTINUE: &str = "Continue";
 
 /// A Rest: the Root list's choice, and what a Rest cell says.
@@ -166,10 +158,6 @@ pub(crate) fn inversion_word(inversion: Option<u8>) -> Cow<'static, str> {
 
 /// The Root list's choices, as written: Continue, Rest, the twelve names,
 /// then "Scale step 1" up to "Scale step `scale_notes`".
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
-)]
 pub(crate) fn root_choices(scale_notes: usize) -> Vec<String> {
     let degrees = (1..=scale_notes.min(usize::from(ChordRoot::MAX_DEGREE))).map(|degree| {
         let word = root_word(ChordRoot::Degree(degree as u8), Form::Written).unwrap_or_default();
@@ -184,10 +172,6 @@ pub(crate) fn root_choices(scale_notes: usize) -> Vec<String> {
 
 /// The Shape list's choices, as written in sentence case ("Major",
 /// "Sus2", "6"), in [`SHAPES`]' order.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
-)]
 pub(crate) fn shape_choices() -> impl Iterator<Item = String> {
     SHAPES.iter().map(|(_, word)| capitalised(word.written))
 }
@@ -195,10 +179,6 @@ pub(crate) fn shape_choices() -> impl Iterator<Item = String> {
 /// The Inversion list's choices, in sentence case: Module setting, Root
 /// position, then each inversion up to one less than `shape`'s notes. A
 /// shape this build does not know offers Module setting and Root position.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
-)]
 pub(crate) fn inversion_choices(shape: ChordShape) -> Vec<String> {
     let highest = shape.notes().map_or(0, |notes| notes.saturating_sub(1));
     std::iter::once(None)
@@ -210,11 +190,7 @@ pub(crate) fn inversion_choices(shape: ChordShape) -> Vec<String> {
 /// `text` with its first letter in capitals: every word choice in a list is
 /// in sentence case, so the three lists side by side match. A joined cell
 /// line keeps the table's words as they are ("C major, module setting").
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
-)]
-fn capitalised(text: &str) -> String {
+pub(crate) fn capitalised(text: &str) -> String {
     let mut chars = text.chars();
     chars
         .next()
@@ -294,10 +270,6 @@ fn continues(chord: &Chord, form: Form) -> String {
 /// What a pick says when a smaller shape lowered the cell's inversion:
 /// "Inversion lowered to second inversion". `None` when the inversion is
 /// the same.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the picker's lists use it, built on F2c's app list")
-)]
 pub(crate) fn lowered(before: &Chord, after: &Chord) -> Option<String> {
     (before.inversion != after.inversion && after.inversion < before.inversion)
         .then(|| format!("Inversion lowered to {}", inversion_word(after.inversion)))

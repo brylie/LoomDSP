@@ -121,6 +121,10 @@ pub struct GridView {
     /// True when its slot holds more steps than it draws across, so a row
     /// [`BAR_UNITS`] high under the lanes holds a scrollbar.
     pub scrolls: bool,
+    /// True when chord lists below it edit its chord cells (p2-modules.md,
+    /// The chord picker): Delete clears a chord cell, and the status line
+    /// says the lists set the chord.
+    pub picker: bool,
 }
 
 impl GridView {

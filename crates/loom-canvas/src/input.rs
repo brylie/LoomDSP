@@ -24,7 +24,7 @@ use crate::gpu::{Cable, Overlay};
 use crate::hover::{HoverTarget, HoverTimer};
 use crate::reaction::Reaction;
 use crate::scene::{
-    GRID, HEADER, Hit, HoverText, PORT_HIT_RADIUS, PortRef, Scene, TILE_WIDTH, WidgetView, WidgetViewKind,
+    AppList, GRID, HEADER, Hit, HoverText, PORT_HIT_RADIUS, PortRef, Scene, TILE_WIDTH, WidgetView, WidgetViewKind,
 };
 use crate::tile_text::{self, LABEL_SIZE, TITLE_SIZE, TextKind};
 use crate::trace::ScopeTraces;
@@ -1158,39 +1158,52 @@ impl<'a> CanvasModel<'a> {
     /// list, an arrow on it closed, or a double-click's reset) is reported
     /// as [`CanvasEvent::AppListPicked`]: this is the one place it is made,
     /// so every select list path reaches the app list too (panel-widgets.md,
-    /// App list).
+    /// App list). A change of an inert app list, and a reset of one that
+    /// names no reset, are dropped.
     fn emit(&self, out: &mut Reaction, event: CanvasEvent) {
-        out.emit(self.app_list_event(event));
+        if let Some(event) = self.app_list_event(event) {
+            out.emit(event);
+        }
     }
 
-    /// `event`, or the pick it is on an app list.
-    fn app_list_event(&self, event: CanvasEvent) -> CanvasEvent {
-        let app = |module: u32, widget: usize| {
-            self.scene
-                .module(module)
-                .and_then(|m| m.panel.widgets.get(widget))
-                .and_then(WidgetView::app_list)
-        };
+    /// The app list `widget` on `module`, or `None` for any other widget.
+    pub(crate) fn app_list(&self, module: u32, widget: usize) -> Option<AppList> {
+        self.scene
+            .module(module)
+            .and_then(|m| m.panel.widgets.get(widget))
+            .and_then(WidgetView::app_list)
+    }
+
+    /// `event`, or the pick it is on an app list, or `None` when an app
+    /// list takes no change.
+    fn app_list_event(&self, event: CanvasEvent) -> Option<CanvasEvent> {
         match event {
             CanvasEvent::SetControl {
                 module,
                 widget,
                 part: ControlPart::Main,
                 position,
-            } if app(module, widget).is_some() => CanvasEvent::AppListPicked {
-                module,
-                widget,
-                choice: position.round().max(0.0) as usize,
-            },
-            CanvasEvent::ResetControl { module, widget, .. } => match app(module, widget) {
-                Some(list) => CanvasEvent::AppListPicked {
+            } => match self.app_list(module, widget) {
+                Some(list) if list.inert => None,
+                Some(list) => Some(CanvasEvent::AppListPicked {
                     module,
                     widget,
-                    choice: list.reset,
-                },
-                None => event,
+                    choice: position.round().max(0.0) as usize,
+                    generation: list.generation,
+                }),
+                None => Some(event),
             },
-            _ => event,
+            CanvasEvent::ResetControl { module, widget, .. } => match self.app_list(module, widget) {
+                Some(list) if list.inert => None,
+                Some(list) => list.reset.map(|choice| CanvasEvent::AppListPicked {
+                    module,
+                    widget,
+                    choice,
+                    generation: list.generation,
+                }),
+                None => Some(event),
+            },
+            _ => Some(event),
         }
     }
 
@@ -1555,6 +1568,9 @@ enum ChoiceClick {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SelectPopup {
     pub(crate) highlight: usize,
+    /// The app list's generation when the list opened, which a pick in it
+    /// carries ([`crate::AppList::generation`]). 0 for a parameter's list.
+    pub(crate) generation: u64,
     /// The first row that shows, for a list longer than it can show.
     pub(crate) scroll: usize,
     /// Wheel movement that has not yet made a whole row.

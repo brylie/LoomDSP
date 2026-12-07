@@ -50,6 +50,7 @@ fn scene_hiding(hidden: bool) -> Scene {
         ],
         across: 4,
         scrolls: false,
+        picker: false,
     };
     let mut tile = ModuleView {
         size: None,

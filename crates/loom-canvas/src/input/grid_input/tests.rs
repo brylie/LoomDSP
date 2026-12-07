@@ -45,6 +45,7 @@ fn scene() -> Scene {
         ],
         across: 4,
         scrolls: false,
+        picker: false,
     };
     let tile = ModuleView {
         size: None,

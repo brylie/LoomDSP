@@ -13,6 +13,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         }],
         across: 16,
         scrolls: false,
+        picker: false,
     };
     let data = GridData {
         steps: vec![cells.len()],

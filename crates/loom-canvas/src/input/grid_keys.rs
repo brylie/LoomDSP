@@ -19,6 +19,9 @@ pub const GATE_KEYS_HINT: &str = "Space or Enter flips. Delete resets.";
 pub const VALUE_KEYS_HINT: &str = "Enter to change. Delete resets.";
 /// What the status line says on a focused cell of both lanes.
 pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value. Delete resets.";
+/// What the status line says for a focused chord cell of a grid with chord
+/// lists (p2-modules.md, The chord picker).
+pub const CHORD_PICK_KEYS_HINT: &str = "Delete clears. The lists below set its chord.";
 /// What the status line says while a value cell is grabbed.
 pub const GRAB_HINT: &str = "Up and Down change it. Page Up and Page Down by 10%. Enter or Escape lets go.";
 /// What the status line says while a cell is grabbed in the Repeat view,
@@ -292,7 +295,8 @@ impl CanvasModel<'_> {
                 true
             }
             Key::Delete | Key::Backspace if !command => {
-                if !repeat && form != LaneForm::Chords {
+                // A chord cell clears where chord lists edit it.
+                if !repeat && (form != LaneForm::Chords || self.grid_picks(module, widget)) {
                     self.end_edit_group(out, true);
                     edit(out, GridEdit::Reset { lane, step });
                 }
@@ -396,6 +400,7 @@ impl CanvasModel<'_> {
             LaneForm::Gates => GATE_KEYS_HINT,
             LaneForm::Values => VALUE_KEYS_HINT,
             LaneForm::Both => BOTH_KEYS_HINT,
+            LaneForm::Chords if self.grid_picks(module, widget) => CHORD_PICK_KEYS_HINT,
             LaneForm::Chords => super::grid_input::CHORD_HINT,
         })
     }

@@ -290,6 +290,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
                 WidgetKind::GridShow => crate::data_widgets::picker_view(),
+                WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, spec.as_ref())
@@ -309,6 +310,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 })
             } else if w.shows_grid().is_some() {
                 crate::data_widgets::picker_words()
+            } else if let Some((_, field)) = w.picks_chord() {
+                crate::chord_lists::list_words(field)
             } else if let Some(slot) = w.data_slot() {
                 // A step grid of one lane has its lane's name as its
                 // caption; one of more lanes names them in a column and has

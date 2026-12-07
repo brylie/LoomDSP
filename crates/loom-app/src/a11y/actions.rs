@@ -65,14 +65,21 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     let main = widget.position;
     let second = widget.second.as_ref().map_or(0.0, |second| second.position);
     // An app list's choice is the app's to apply, as the canvas reports a
-    // pick on it (panel-widgets.md, App list).
-    let app_list = matches!(detail.kind, WidgetViewKind::Select { app: Some(_), .. });
+    // pick on it, and an inert one takes none (panel-widgets.md, App list).
+    let app_list = match detail.kind {
+        WidgetViewKind::Select { app, .. } => app,
+        _ => None,
+    };
     let set = |part: ControlPart, position: f32| {
-        vec![if app_list {
+        vec![if let Some(list) = app_list {
+            if list.inert {
+                return Vec::new();
+            }
             CanvasEvent::AppListPicked {
                 module,
                 widget: index,
                 choice: position.round().max(0.0) as usize,
+                generation: list.generation,
             }
         } else {
             CanvasEvent::SetControl {

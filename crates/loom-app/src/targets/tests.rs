@@ -87,7 +87,8 @@ fn every_part_of_every_module_round_trips_through_its_name() {
         for (index, widget) in descriptor.panel.widgets.iter().enumerate() {
             parts.push(if widget.is_control() {
                 Part::Control(id, index)
-            } else if widget.data_slot().is_some() {
+            } else if widget.data_slot().is_some() || widget.serves_grid().is_some() {
+                // A step grid, and the app lists that serve it.
                 Part::Data(id, index)
             } else {
                 Part::Display(id, index)
@@ -149,6 +150,7 @@ fn a_data_widget_shares_its_name_and_round_trips() {
         find(graph, h, seq, "show:length").is_err(),
         "the Rows grid has no picker"
     );
+    assert!(find(graph, h, seq, "chord:root:pattern").is_err(), "no chord lists");
     for (index, widget) in widgets.iter().enumerate() {
         let part = if widget.is_control() {
             Part::Control(seq, index)
@@ -301,4 +303,27 @@ fn every_display_kind_has_its_word() {
     for (kind, word) in kinds {
         assert_eq!(display_word(&kind), word, "{kind:?}");
     }
+}
+
+/// A chord list is found by `chord:`, its field's word, and its grid's
+/// slot, its only name, and the name finds it again.
+#[test]
+fn a_chord_list_is_named_by_its_field_and_slot() {
+    let mut app = crate::App::new(crate::tests::app_args());
+    let chord = app.session.controller.add_module("loom.note.chord").unwrap().0;
+    let graph = app.session.controller.graph();
+    let h = &app.session.hierarchy;
+    let widgets = loom_modules::note::CHORD.panel.widgets;
+    for field in loom_core::ChordField::ALL {
+        let index = widgets
+            .iter()
+            .position(|w| w.picks_chord() == Some(("chords", field)))
+            .unwrap();
+        let part = Part::Data(chord, index);
+        let text = format!("chord:{}:chords", field.word());
+        assert_eq!(find(graph, h, chord, &text), Ok(part));
+        assert_eq!(name(graph, h, part), Some(format!("{chord}:{text}")));
+    }
+    assert!(find(graph, h, chord, "chord:root:pattern").is_err());
+    assert!(find(graph, h, chord, "chord:octave:chords").is_err());
 }

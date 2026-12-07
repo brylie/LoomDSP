@@ -525,8 +525,9 @@ pub struct Widget {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub handles: Vec<Rect>,
     /// For a control with nothing behind it, such as one bound to an empty
-    /// slot, why it does nothing: `Filter has no part.`. Left out for every
-    /// other widget (sub-patches.md, Empty slots).
+    /// slot, why it does nothing: `Filter has no part.` (sub-patches.md,
+    /// Empty slots). For an app list with nothing to choose, the reason it
+    /// shows: `Not used for Rest`. Left out for every other widget.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inert: Option<String>,
 }
@@ -896,6 +897,15 @@ impl App {
                 .enumerate()
                 .map(|(index, w)| {
                     let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
+                    // An app list with nothing to choose shows why as its
+                    // text (panel-widgets.md, App list).
+                    let app_inert = match &w.kind {
+                        loom_canvas::WidgetViewKind::Select {
+                            app: Some(loom_canvas::AppList { inert: true, .. }),
+                            ..
+                        } => Some(value.text.clone()),
+                        _ => None,
+                    };
                     Widget {
                         label: w.label.clone(),
                         shown: cut.get(&TextKind::Caption(index)).cloned(),
@@ -937,7 +947,7 @@ impl App {
                             }
                             _ => Vec::new(),
                         },
-                        inert: w.inert.then(|| w.hover.description.clone()),
+                        inert: w.inert.then(|| w.hover.description.clone()).or(app_inert),
                     }
                 })
                 .collect(),

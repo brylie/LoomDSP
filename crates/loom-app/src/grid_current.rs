@@ -32,13 +32,6 @@ pub(crate) struct GridCells {
 
 impl GridCells {
     /// The current cell of the grid `widget` on `tile`, if it has one.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the chord lists Chord's panel builds on the app list (G4b-3) read it"
-        )
-    )]
     pub(crate) fn get(&self, tile: u32, widget: usize) -> Option<GridCurrent> {
         let (lane, step) = self.cells.get(tile, widget)?;
         let generation = *self.generations.get(&(tile, widget))?;

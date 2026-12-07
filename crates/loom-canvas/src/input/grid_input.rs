@@ -28,6 +28,12 @@ pub const BOTH_SCROLL_HINT: &str =
     "Click to flip. Drag up or down to change the value. Alt-drag to draw. Shift and the wheel scrolls.";
 /// [`CHORD_HINT`] on a grid that has somewhere to scroll.
 pub const CHORD_SCROLL_HINT: &str = "Chords are set by the module. Shift and the wheel scrolls.";
+/// What the status line says over a chord cell of a grid with chord lists
+/// (p2-modules.md, The chord picker): a click selects it, and the lists set
+/// its chord.
+pub const CHORD_PICK_HINT: &str = "Click to select. The lists below set its chord.";
+/// [`CHORD_PICK_HINT`] on a grid that has somewhere to scroll.
+pub const CHORD_PICK_SCROLL_HINT: &str = "Click to select. The lists below set its chord. Shift and the wheel scrolls.";
 
 /// How a press on a step grid's cell goes on while the pointer is down.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +99,15 @@ impl CanvasModel<'_> {
     /// The grid at widget `widget` of tile `module`, where it is and how
     /// far it is scrolled, and the data it shows. `None` before the app has
     /// given its data.
+    /// True when chord lists edit the chord cells of the grid at `widget`
+    /// ([`GridView::picker`]).
+    pub(super) fn grid_picks(&self, module: u32, widget: usize) -> bool {
+        self.scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(widget))
+            .is_some_and(|view| matches!(&view.kind, WidgetViewKind::Grid(grid) if grid.picker))
+    }
+
     pub(super) fn grid_parts(&self, module: u32, widget: usize) -> Option<(&GridView, GridPlace, &GridData)> {
         let tile = self.scene.module(module)?;
         let WidgetViewKind::Grid(view) = &tile.panel.widgets.get(widget)?.kind else {
@@ -158,7 +173,10 @@ impl CanvasModel<'_> {
                 cell: Some((lane, _)),
             }) if idle => {
                 let scrolls = self.grid_can_scroll(module, widget);
+                let picks = self.grid_picks(module, widget);
                 self.lane_form(module, widget, lane).map(|form| match (form, scrolls) {
+                    (LaneForm::Chords, false) if picks => CHORD_PICK_HINT,
+                    (LaneForm::Chords, true) if picks => CHORD_PICK_SCROLL_HINT,
                     (LaneForm::Gates, false) => GATE_HINT,
                     (LaneForm::Values, false) => VALUE_HINT,
                     (LaneForm::Both, false) => BOTH_HINT,

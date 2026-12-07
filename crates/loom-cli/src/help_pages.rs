@@ -487,6 +487,20 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
                 .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
             format!("Attribute picker: what the step grid on {slot} shows (Value, Chance, Repeat, Accent)")
         }
+        // A chord list: the field it edits, of the chord in its grid's
+        // current cell.
+        WidgetKind::ChordField { field } => {
+            let slot = d
+                .data
+                .iter()
+                .find(|s| s.name == w.bind())
+                .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
+            format!(
+                "{} list: the {} of the chord in the current cell of the step grid on {slot}",
+                field.label(),
+                field.label().to_lowercase()
+            )
+        }
         // A face: its kind, and what its handles move or what it measures
         // (module-faces.md).
         WidgetKind::Face { face, .. } => {

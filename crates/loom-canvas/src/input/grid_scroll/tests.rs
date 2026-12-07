@@ -43,6 +43,7 @@ fn scene() -> Scene {
         lanes: vec![lane("Gate", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: ACROSS as u8,
         scrolls: true,
+        picker: false,
     };
     let tile = ModuleView {
         size: None,

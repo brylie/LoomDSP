@@ -371,6 +371,14 @@ impl App {
         let Some((module, slot)) = self.grid_slot(tile, widget) else {
             return;
         };
+        // Delete on a chord cell that chord lists edit clears it, so it
+        // continues the chord before it (p2-modules.md, The chord picker).
+        if let GridEdit::Reset { lane, step } = *edit
+            && self.chord_grid_slot(module, widget).is_some()
+        {
+            self.clear_chord_cell(tile, widget, lane, step);
+            return;
+        }
         // An edit outside any step, as a menu item makes, is a step of its
         // own: a press and a release with no window. One inside another
         // group's step, a held key's, is part of that step, and a value
@@ -430,7 +438,7 @@ impl App {
     /// step grids what they show now, so a pattern given up or put back is
     /// never left drawn. Returns the one it replaced. Every change of
     /// `unsent` goes through here.
-    fn set_unsent(&mut self, unsent: Option<Unsent>) -> Option<Unsent> {
+    pub(crate) fn set_unsent(&mut self, unsent: Option<Unsent>) -> Option<Unsent> {
         let old = std::mem::replace(&mut self.session.grid.unsent, unsent);
         self.refresh_grids();
         old

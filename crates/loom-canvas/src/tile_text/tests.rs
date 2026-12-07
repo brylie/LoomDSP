@@ -491,6 +491,7 @@ fn grid_of(names: &[&str]) -> ModuleView {
         lanes,
         across: 4,
         scrolls: false,
+        picker: false,
     };
     let mut module = module();
     module.panel = PanelView {

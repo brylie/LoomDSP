@@ -2,7 +2,7 @@
 //! registry's checks of it (panel-widgets.md, Step grid).
 
 use super::{Widget, WidgetKind};
-use crate::descriptor::{DataKind, DisplayKind, ModuleDescriptor};
+use crate::descriptor::{DataKind, DisplayKind, LaneKind, ModuleDescriptor};
 
 /// Most steps a step grid draws across before it scrolls sideways. At two
 /// grid units a step, 16 steps are 480 px at 100% zoom.
@@ -21,6 +21,42 @@ pub const BAR_UNITS: u8 = 2;
 /// lanes, on a grid with more than one lane. A grid of one lane has none:
 /// its lane's name is its caption, in a row under its cells.
 pub const LABEL_UNITS: u8 = 3;
+
+/// Which part of the current cell's chord a chord list edits
+/// (p2-modules.md, The chord picker).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChordField {
+    /// The root: Continue, Rest, a note name, or a scale step.
+    Root,
+    /// The shape: major, minor, a seventh, and so on.
+    Shape,
+    /// The inversion, or the module's setting.
+    Inversion,
+}
+
+impl ChordField {
+    /// Every field, in the order the picker shows them.
+    pub const ALL: [ChordField; 3] = [ChordField::Root, ChordField::Shape, ChordField::Inversion];
+
+    /// The field's word in names: "root", "shape", or "inversion", as a UI
+    /// ID and the control channel name its list.
+    pub const fn word(self) -> &'static str {
+        match self {
+            ChordField::Root => "root",
+            ChordField::Shape => "shape",
+            ChordField::Inversion => "inversion",
+        }
+    }
+
+    /// The field's caption: "Root", "Shape", or "Inversion".
+    pub const fn label(self) -> &'static str {
+        match self {
+            ChordField::Root => "Root",
+            ChordField::Shape => "Shape",
+            ChordField::Inversion => "Inversion",
+        }
+    }
+}
 
 /// What a step grid shows of its pattern slot. The widget's `bind` names
 /// the slot.
@@ -138,6 +174,41 @@ impl Widget {
         }
     }
 
+    /// The chord list at `x`, `y` that edits `field` of the current cell
+    /// of the step grid on the chord slot `slot` (p2-modules.md, The chord
+    /// picker). It is declared after its grid, so Tab reaches the grid
+    /// first and the lists below it after.
+    pub const fn chord_field(x: u8, y: u8, slot: &'static str, field: ChordField) -> Self {
+        Self {
+            kind: WidgetKind::ChordField { field },
+            x,
+            y,
+            bind: slot,
+            caption: None,
+            shown_when: None,
+            width: None,
+            beside_knobs: false,
+        }
+    }
+
+    /// The data slot of the step grid a chord list edits, and the field it
+    /// edits. `None` for every other widget.
+    pub const fn picks_chord(&self) -> Option<(&'static str, ChordField)> {
+        match self.kind {
+            WidgetKind::ChordField { field } => Some((self.bind, field)),
+            _ => None,
+        }
+    }
+
+    /// The data slot of the step grid an app list serves: an attribute
+    /// picker's or a chord list's. `None` for every other widget.
+    pub const fn serves_grid(&self) -> Option<&'static str> {
+        match self.kind {
+            WidgetKind::GridShow | WidgetKind::ChordField { .. } => Some(self.bind),
+            _ => None,
+        }
+    }
+
     /// The data slot of the step grid an attribute picker serves. `None`
     /// for every other widget.
     pub const fn shows_grid(&self) -> Option<&'static str> {
@@ -149,10 +220,10 @@ impl Widget {
 
     /// True for a widget that shows what the module reads out: a light, a
     /// readout, a meter, a scope, a face, or a shape. Every widget that is
-    /// not a control reads one, except a step grid and its attribute
-    /// picker, whose names are a data slot's, which a display may share.
+    /// not a control reads one, except a step grid and the app lists that
+    /// serve it, whose names are a data slot's, which a display may share.
     pub const fn reads_display(&self) -> bool {
-        !self.is_control() && self.data_slot().is_none() && self.shows_grid().is_none()
+        !self.is_control() && self.data_slot().is_none() && self.serves_grid().is_none()
     }
 
     /// The data slot this widget edits: a step grid's slot. `None` for
@@ -270,6 +341,35 @@ impl ModuleDescriptor {
         }
         if widgets[..index].iter().any(|w| w.shows_grid() == Some(slot_name)) {
             return Err("a step grid has one attribute picker");
+        }
+        Ok(())
+    }
+
+    /// Checks the chord list at widget `index`, editing `field`: a step
+    /// grid on its slot, declared before it, whose lanes are all chord
+    /// lanes, and no other list for `field` on that grid. Overlap is the
+    /// panel's check.
+    pub(super) fn check_chord_field(&self, index: usize, field: ChordField) -> Result<(), &'static str> {
+        let widgets = self.panel.widgets;
+        let slot_name = widgets[index].bind;
+        let Some(grid) = widgets.iter().position(|w| w.data_slot() == Some(slot_name)) else {
+            return Err("a chord list needs a step grid on its slot");
+        };
+        if grid > index {
+            return Err("a chord list comes after its step grid, so Tab reaches the grid first");
+        }
+        let chords = self.data_index(slot_name).map(|i| &self.data[i]).is_some_and(|slot| {
+            matches!(slot.kind, DataKind::Pattern(pattern)
+                    if !pattern.lanes.is_empty() && pattern.lanes.iter().all(|lane| *lane == LaneKind::Chords))
+        });
+        if !chords {
+            return Err("a chord list needs a step grid whose lanes are chord lanes");
+        }
+        if widgets[..index]
+            .iter()
+            .any(|w| w.picks_chord() == Some((slot_name, field)))
+        {
+            return Err("a step grid has one chord list for each field");
         }
         Ok(())
     }

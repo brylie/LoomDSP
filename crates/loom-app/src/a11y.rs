@@ -417,7 +417,10 @@ impl crate::App {
             let face = described.is_some_and(|w| w.face_spec().is_some());
             let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
             let show = described.is_some_and(|w| w.shows_grid().is_some());
-            let kind = if face {
+            let chord = described.and_then(|w| w.picks_chord());
+            let kind = if let Some((_, field)) = chord {
+                tree::WidgetKey::Chord(field.word())
+            } else if face {
                 tree::WidgetKey::Face
             } else if grid {
                 tree::WidgetKey::Grid
@@ -442,7 +445,11 @@ impl crate::App {
         // its range from the parameter the control moves.
         let views = view.map(|view| view.panel.widgets.as_slice());
         for (index, view) in views.unwrap_or_default().iter().enumerate() {
-            let name = if !view.label.is_empty() {
+            let name = if let Some(name) = self.session.chord_lists.name(tile.id, index) {
+                // A chord list names the step it edits (p2-modules.md, The
+                // chord picker).
+                name
+            } else if !view.label.is_empty() {
                 view.label.clone()
             } else if matches!(view.kind, loom_canvas::WidgetViewKind::Grid(_)) {
                 // A step grid draws no caption: its slot's label names it,

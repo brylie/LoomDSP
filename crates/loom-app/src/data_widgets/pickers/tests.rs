@@ -31,7 +31,7 @@ fn the_picker_is_an_app_list_of_the_attributes() {
         panic!("a select list");
     };
     assert_eq!(options, ["Value", "Chance", "Repeat", "Accent"]);
-    assert_eq!(app.map(|app| app.reset), Some(GridAttribute::Value.index()));
+    assert_eq!(app.map(|app| app.reset), Some(Some(GridAttribute::Value.index())));
     let (caption, hover) = picker_words();
     assert_eq!(caption, SHOW);
     assert_eq!(hover.description, SHOW_HOW);

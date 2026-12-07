@@ -24,6 +24,7 @@ fn grid() -> GridView {
         lanes: vec![lane("Kick", LaneForm::Gates), lane("Level", LaneForm::Values)],
         across: 4,
         scrolls: false,
+        picker: false,
     }
 }
 
@@ -87,6 +88,7 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
     assert_eq!(grid().size(), (LABEL_UNITS + 8, 5));
     let scrolling = GridView {
         scrolls: true,
+        picker: false,
         ..grid()
     };
     assert_eq!(scrolling.size(), (LABEL_UNITS + 8, 5 + BAR_UNITS));
@@ -728,6 +730,7 @@ fn the_length_words_name_the_knob() {
 fn a_scroll_builds_only_its_grid_s_picture() {
     let scrolling = GridView {
         scrolls: true,
+        picker: false,
         ..grid()
     };
     let scene = Scene::new(vec![tile(1, 0.0, scrolling.clone()), tile(2, 400.0, scrolling)], vec![]);
@@ -774,6 +777,7 @@ fn a_scroll_builds_only_its_grid_s_picture() {
 fn grid_with_bar() -> GridView {
     GridView {
         scrolls: true,
+        picker: false,
         ..grid()
     }
 }

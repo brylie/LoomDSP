@@ -123,6 +123,9 @@ pub(crate) struct PatchSession {
     /// state, gone with the patch (panel-widgets.md, Step grid, The
     /// current cell).
     pub(crate) grid_cells: crate::grid_current::GridCells,
+    /// Chord's chord lists as the app last published them: view state,
+    /// gone with the patch (p2-modules.md, The chord picker).
+    pub(crate) chord_lists: crate::chord_lists::ChordLists,
     /// Last brightness of each light, by module and widget.
     pub(crate) lights: BTreeMap<lights::Light, f32>,
     /// While motion is reduced, each face's range over the last second, by
@@ -335,6 +338,7 @@ impl PatchSession {
             values,
             data_widgets,
             grid_cells: crate::grid_current::GridCells::default(),
+            chord_lists: crate::chord_lists::ChordLists::default(),
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),

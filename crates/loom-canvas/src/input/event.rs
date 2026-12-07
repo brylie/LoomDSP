@@ -537,6 +537,10 @@ pub enum CanvasEvent {
         widget: usize,
         /// The picked choice, counted from 0.
         choice: usize,
+        /// The list's [`crate::AppList::generation`] when the pick was
+        /// made: when its list opened, for a pick in it. The app drops a
+        /// pick whose list has changed since.
+        generation: u64,
     },
 }
 

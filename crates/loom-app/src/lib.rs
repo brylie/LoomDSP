@@ -23,6 +23,7 @@ mod builtin;
 mod cable_picker;
 mod canvas;
 mod canvas_events;
+mod chord_lists;
 mod chord_words;
 mod chrome;
 mod clip;
@@ -1609,6 +1610,7 @@ impl App {
             &self.session.hierarchy,
             &self.session.lights,
         );
+        self.fill_chord_lists();
         self.refresh_measured_texts();
         // A scope's window or trigger may have changed.
         self.publish_watch();

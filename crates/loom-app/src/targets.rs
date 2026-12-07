@@ -67,6 +67,23 @@ pub const DATA_PREFIX: &str = "data:";
 /// slot: the picker's only name, as its UI ID's word is `show`.
 pub const SHOW_PREFIX: &str = "show:";
 
+/// The prefix that names a chord list, by its field's word and its grid's
+/// slot (`chord:root:chords`): its only name, as its UI ID's word is
+/// `chord`.
+pub const CHORD_PREFIX: &str = "chord:";
+
+/// The chord list `FIELD:SLOT` names, drawn on tile `module`: the list of
+/// that field of the step grid on that slot.
+fn chord_list(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Option<Part> {
+    let (field, slot) = name.split_once(':')?;
+    let part = crate::surface::part_tile(hierarchy, module);
+    let widgets = graph.node(ModuleId(part))?.descriptor.panel.widgets;
+    let index = widgets
+        .iter()
+        .position(|w| w.picks_chord().is_some_and(|(on, of)| on == slot && of.word() == field))?;
+    Some(Part::Data(module, index))
+}
+
 /// The attribute picker of the step grid on slot `slot`, drawn on tile
 /// `module`: on a module tile or a slot's tile, whose part draws it.
 fn show(graph: &Graph, hierarchy: &Hierarchy, module: u32, slot: &str) -> Option<Part> {
@@ -87,6 +104,24 @@ fn shown_slot(graph: &Graph, hierarchy: &Hierarchy, module: u32, widget: usize) 
         .widgets
         .get(widget)?
         .shows_grid()
+}
+
+/// The grid slot and the field of the chord list that widget `widget` of
+/// tile `module` is, when it is one.
+fn picked_chord(
+    graph: &Graph,
+    hierarchy: &Hierarchy,
+    module: u32,
+    widget: usize,
+) -> Option<(&'static str, loom_core::ChordField)> {
+    let part = crate::surface::part_tile(hierarchy, module);
+    graph
+        .node(ModuleId(part))?
+        .descriptor
+        .panel
+        .widgets
+        .get(widget)?
+        .picks_chord()
 }
 
 /// What a `MODULE:NAME` names on a tile.
@@ -209,6 +244,10 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
             )
         });
     }
+    if let Some(name) = name.strip_prefix(CHORD_PREFIX) {
+        return chord_list(graph, hierarchy, module, name)
+            .ok_or_else(|| format!("module {module} ({}) has no chord list `{name}`", descriptor.name));
+    }
     param(name)
         .or_else(|| port(name, true))
         .or_else(|| port(name, false))
@@ -308,6 +347,10 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
         return show(graph, hierarchy, module, name)
             .ok_or_else(|| format!("module {module} ({tile_name}) has no attribute picker on `{name}`"));
     }
+    if let Some(name) = name.strip_prefix(CHORD_PREFIX) {
+        return chord_list(graph, hierarchy, module, name)
+            .ok_or_else(|| format!("module {module} ({tile_name}) has no chord list `{name}`"));
+    }
     control(name)
         .or_else(|| port(name, true))
         .or_else(|| port(name, false))
@@ -386,6 +429,11 @@ pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> 
         && let Some(slot) = shown_slot(graph, hierarchy, module, widget)
     {
         return Some(format!("{module}:{SHOW_PREFIX}{slot}"));
+    }
+    if let Part::Data(module, widget) = part
+        && let Some((slot, field)) = picked_chord(graph, hierarchy, module, widget)
+    {
+        return Some(format!("{module}:{CHORD_PREFIX}{}:{slot}", field.word()));
     }
     let plain: String = match part {
         Part::Control(module, widget) | Part::Display(module, widget) => {

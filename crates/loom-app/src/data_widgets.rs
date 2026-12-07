@@ -66,6 +66,10 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec) 
             .collect(),
         across: spec.across,
         scrolls: d.grid_scrolls(widget),
+        picker: d.panel.widgets.iter().any(|w| {
+            w.picks_chord()
+                .is_some_and(|(slot, _)| Some(slot) == widget.data_slot())
+        }),
     }
 }
 

@@ -381,3 +381,96 @@ fn the_registry_refuses_each_bad_attribute_picker() {
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     }
 }
+
+/// A module with a 16-step chord slot `chords`, the gate slot `steps`,
+/// and `widgets` on a panel 35 units wide and 14 high.
+fn chord_module(widgets: &'static [Widget]) -> ModuleDescriptor {
+    static SLOTS: [DataSlotSpec; 2] = [
+        pattern("chords", &[LaneKind::Chords], 16),
+        pattern("steps", &[LaneKind::Gates], 16),
+    ];
+    ModuleDescriptor {
+        params: &PARAMS,
+        data: &SLOTS,
+        panel: Panel::new(35, 14, widgets),
+        ..NAMED
+    }
+}
+
+/// The step grid of the `chords` slot.
+static CHORDS: GridSpec = GridSpec {
+    lanes: &[GridLane::new("Chords")],
+    across: 16,
+};
+
+/// A chord list binds no name: it is a select list of its grid's chord
+/// slot, the size of one, and names the slot and the field it edits.
+#[test]
+fn a_chord_list_is_no_control() {
+    static PANEL: [Widget; 4] = [
+        Widget::grid(0, 0, "chords", &CHORDS),
+        Widget::chord_field(0, 6, "chords", ChordField::Root),
+        Widget::chord_field(6, 6, "chords", ChordField::Shape),
+        Widget::chord_field(12, 6, "chords", ChordField::Inversion).wide(18),
+    ];
+    let module = chord_module(&PANEL);
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    let root = &PANEL[1];
+    assert!(!root.is_control());
+    assert!(!root.binds("chords"));
+    assert_eq!(root.params().count(), 0);
+    assert_eq!(root.picks_chord(), Some(("chords", ChordField::Root)));
+    assert_eq!(root.serves_grid(), Some("chords"));
+    assert_eq!(root.shows_grid(), None, "it is no attribute picker");
+    assert_eq!(root.data_slot(), None);
+    assert_eq!(module.widget_size(root), (6, 2));
+    assert_eq!(module.widget_size(&PANEL[3]), (18, 2));
+    assert!(!module.widget_takes_modulation(root));
+    assert!(!root.reads_display());
+    assert_eq!(ChordField::ALL.map(ChordField::label), ["Root", "Shape", "Inversion"]);
+}
+
+/// The registry refuses a chord list with no grid, before its grid, on a
+/// grid with no chord lanes, a second list for one field, and one over its
+/// grid, each naming the list.
+#[test]
+fn the_registry_refuses_each_bad_chord_list() {
+    let grid = Widget::grid(0, 0, "chords", &CHORDS);
+    static STEPS: GridSpec = GridSpec {
+        lanes: &[GridLane::new("Kick")],
+        across: 16,
+    };
+    let gates = Widget::grid(0, 0, "steps", &STEPS);
+    let root = |slot| Widget::chord_field(0, 6, slot, ChordField::Root);
+    let cases: [(&'static [Widget], &str); 5] = [
+        (panel(vec![root("chords")]), "needs a step grid on its slot"),
+        (
+            panel(vec![
+                Widget::chord_field(0, 0, "chords", ChordField::Root),
+                Widget::grid(0, 2, "chords", &CHORDS),
+            ]),
+            "comes after its step grid",
+        ),
+        (panel(vec![gates, root("steps")]), "whose lanes are chord lanes"),
+        (
+            panel(vec![
+                grid,
+                root("chords"),
+                Widget::chord_field(6, 6, "chords", ChordField::Root),
+            ]),
+            "one chord list for each field",
+        ),
+        (
+            panel(vec![grid, Widget::chord_field(0, 2, "chords", ChordField::Shape)]),
+            "overlaps",
+        ),
+    ];
+    for (widgets, expected) in cases {
+        let error = chord_module(widgets).check_panel().unwrap_err();
+        assert!(
+            error.contains("(root list)") || error.contains("(shape list)") || error.contains("(step grid)"),
+            "{error}"
+        );
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+}

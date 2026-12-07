@@ -421,6 +421,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         lanes: vec![lane("A lane with a long name"), lane("B")],
         across: 4,
         scrolls: false,
+        picker: false,
     };
     let mut m = module(1, 0.0);
     m.panel = PanelView {
@@ -980,6 +981,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
                 false,
                 FocusMode::Popup(SelectPopup {
                     highlight: 1,
+                    generation: 0,
                     scroll: 0,
                     wheel: 0.0,
                 }),
@@ -1007,6 +1009,7 @@ fn stale_select_popup_passes_escape_to_normal_key_handling() {
                 false,
                 FocusMode::Popup(SelectPopup {
                     highlight: 0,
+                    generation: 0,
                     scroll: 0,
                     wheel: 0.0,
                 }),
@@ -1034,6 +1037,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
             false,
             FocusMode::Popup(SelectPopup {
                 highlight: 0,
+                generation: 0,
                 scroll: 0,
                 wheel: 0.0,
             }),
@@ -1090,6 +1094,7 @@ fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
             false,
             FocusMode::Popup(SelectPopup {
                 highlight: 1,
+                generation: 0,
                 scroll: 0,
                 wheel: 0.0,
             }),
@@ -4784,6 +4789,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         0,
         SelectPopup {
             highlight: 0,
+            generation: 0,
             scroll: 0,
             wheel: 0.0,
         },
@@ -6755,7 +6761,10 @@ fn a_press_in_learn_mode_arms_no_app_list() {
     let learns = |events: &[CanvasEvent]| events.iter().any(|e| matches!(e, CanvasEvent::Learn { .. }));
     assert!(learns(&events_of(None)), "a select list arms");
     assert!(
-        !learns(&events_of(Some(crate::AppList { reset: 0 }))),
+        !learns(&events_of(Some(crate::AppList {
+            reset: Some(0),
+            ..crate::AppList::default()
+        }))),
         "an app list arms nothing"
     );
 }

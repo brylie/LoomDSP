@@ -231,6 +231,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         data_widgets: _,
         // Every grid starts with no current cell in the new patch.
         grid_cells: _,
+        // Worked out again from the new patch's grids.
+        chord_lists: _,
         lights,
         face_ranges,
         band_rings,

@@ -6,7 +6,7 @@ use super::{
 };
 
 mod grid;
-pub use grid::{BAR_UNITS, CELL_UNITS, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
+pub use grid::{BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 
 /// Most values a select list can offer. A list this long still scrolls and
 /// types ahead in reasonable time, and a larger range belongs on a number.
@@ -137,7 +137,7 @@ impl Widget {
     /// included. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
-        if self.face_spec().is_some() || self.data_slot().is_some() || self.shows_grid().is_some() {
+        if self.face_spec().is_some() || self.data_slot().is_some() || self.serves_grid().is_some() {
             return false;
         }
         self.bind == name || self.second() == Some(name)
@@ -591,6 +591,7 @@ impl Widget {
             WidgetKind::Face { .. }
                 | WidgetKind::Grid { .. }
                 | WidgetKind::GridShow
+                | WidgetKind::ChordField { .. }
                 | WidgetKind::Light
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
@@ -757,6 +758,15 @@ pub enum WidgetKind {
     /// control: the widget's `bind` is its grid's slot, the choice is view
     /// state the app keeps, and [`Widget::binds`] is false for every name.
     GridShow,
+    /// A chord list of a step grid on a chord slot (p2-modules.md, The
+    /// chord picker): a select list that edits one field of the chord in
+    /// the grid's current cell. Not a control: the widget's `bind` is its
+    /// grid's slot, its choices come from the app, and [`Widget::binds`]
+    /// is false for every name.
+    ChordField {
+        /// The part of the chord it edits.
+        field: ChordField,
+    },
 }
 
 impl WidgetKind {
@@ -817,7 +827,7 @@ impl WidgetKind {
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
-            Self::Select | Self::GridShow => (6, 2),
+            Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
             Self::Segmented { width } => (width, 2),
             Self::Button { .. } => (6, 3),
             Self::Radio => (6, u8::try_from(2 * choices + 1).unwrap_or(u8::MAX)),
@@ -1237,6 +1247,9 @@ impl ModuleDescriptor {
                 WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
                 WidgetKind::Grid { .. } => format!("panel widget `{}` (step grid): {problem}", widget.bind),
                 WidgetKind::GridShow => format!("panel widget `{}` (attribute picker): {problem}", widget.bind),
+                WidgetKind::ChordField { field } => {
+                    format!("panel widget `{}` ({} list): {problem}", widget.bind, field.word())
+                }
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(when) = widget.shown_when {
@@ -1352,6 +1365,8 @@ impl ModuleDescriptor {
                 self.check_grid(i, spec).map_err(name)?;
             } else if let WidgetKind::GridShow = widget.kind {
                 self.check_grid_show(i).map_err(name)?;
+            } else if let WidgetKind::ChordField { field } = widget.kind {
+                self.check_chord_field(i, field).map_err(name)?;
             } else if let WidgetKind::Readout { width, text } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));
@@ -1388,7 +1403,10 @@ impl ModuleDescriptor {
             if let Some(width) = widget.width {
                 if !matches!(
                     widget.kind,
-                    WidgetKind::Number | WidgetKind::Select | WidgetKind::Fader { vertical: true }
+                    WidgetKind::Number
+                        | WidgetKind::Select
+                        | WidgetKind::ChordField { .. }
+                        | WidgetKind::Fader { vertical: true }
                 ) {
                     return Err(name(
                         "only a number, a select list, or a vertical fader can be given a width",

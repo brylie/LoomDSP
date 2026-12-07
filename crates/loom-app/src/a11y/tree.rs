@@ -79,6 +79,10 @@ pub(crate) enum WidgetKey {
     /// app list, not a parameter or a display (panel-widgets.md, Step
     /// attributes).
     Show,
+    /// A chord list, keyed `chord`, its field's word, and its grid's slot:
+    /// an app list that edits the grid's current cell (p2-modules.md, The
+    /// chord picker).
+    Chord(&'static str),
 }
 
 impl WidgetKey {
@@ -91,6 +95,7 @@ impl WidgetKey {
             Self::Face => "face",
             Self::Grid => "grid",
             Self::Show => "show",
+            Self::Chord(_) => "chord",
         }
     }
 }
@@ -367,7 +372,7 @@ impl WidgetIds {
             let id = name.map(|name| {
                 let id = under.clone().with(kind.word());
                 let id = match kind {
-                    WidgetKey::Display(word) => id.with(word),
+                    WidgetKey::Display(word) | WidgetKey::Chord(word) => id.with(word),
                     WidgetKey::Param | WidgetKey::Exposed | WidgetKey::Face | WidgetKey::Grid | WidgetKey::Show => id,
                 }
                 .with(name);
