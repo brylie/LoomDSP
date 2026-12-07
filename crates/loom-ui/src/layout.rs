@@ -241,10 +241,9 @@ pub(crate) struct Record {
     pub(crate) context_menu: bool,
     /// A left press and a move drag it out ([`Element::drag_source`]).
     pub(crate) drag_source: bool,
-    /// For a slider: what it shows and how it moves (section 5, rule 16).
-    pub(crate) slider: Option<crate::slider::Slider>,
-    /// For a check box's box: whether it is on (section 5, rule 17).
-    pub(crate) check: Option<bool>,
+    /// For one of the runtime's own widget kinds: the kind, with what it
+    /// shows (ADR-0073, `widget.rs`).
+    pub(crate) widget: Option<crate::widget::Widget>,
     /// For a select: what it shows (section 5, rule 18).
     pub(crate) select: Option<Box<crate::select::Select>>,
     /// For a drawn mark: which.
@@ -1043,14 +1042,7 @@ impl Layout {
             Kind::RadioMark { selected } => Some(RadioPart::Mark { selected }),
             _ => None,
         };
-        let slider = match element.kind {
-            Kind::Slider(slider) => Some(slider),
-            _ => None,
-        };
-        let check = match element.kind {
-            Kind::CheckMark { on } => Some(on),
-            _ => None,
-        };
+        let widget = crate::widget::Widget::of_kind(&element.kind);
         let select = match &element.kind {
             Kind::Select(select) => Some(select.clone()),
             _ => None,
@@ -1268,8 +1260,7 @@ impl Layout {
             reports_hover,
             context_menu,
             drag_source,
-            slider,
-            check,
+            widget,
             select,
             glyph,
             icon,
@@ -1382,8 +1373,7 @@ impl Layout {
             reports_hover: false,
             context_menu: false,
             drag_source: false,
-            slider: None,
-            check: None,
+            widget: None,
             select: None,
             glyph: None,
             icon: None,

@@ -301,27 +301,24 @@ impl<A: App> Panels<'_, A> {
         }
     }
 
-    /// Starts a drag, or a reset, on the slider `id` for a left press at
-    /// `point`, unless it is turned off. Returns true when it was a slider
-    /// that took the press.
-    fn press_slider(&mut self, id: &UiId, point: Point) -> bool {
-        let Some((slider, bounds)) = self.window.slider_of(id) else {
+    /// Offers a left press at `point` to the widget `id`, when it is one
+    /// of the runtime's own kinds (`widget.rs`): a slider starts a drag, or
+    /// a reset. Returns true when the widget took the press, which is then
+    /// no click.
+    fn press_widget(&mut self, id: &UiId, point: Point) -> bool {
+        let Some((widget, bounds)) = self.window.widget_of(id) else {
             return false;
         };
-        if self
+        let live = !self
             .window
             .access_of(id)
-            .is_some_and(crate::access::Access::is_disabled)
-        {
-            return false;
-        }
-        let shift = self.pointer.modifiers.shift;
-        let reports = self
-            .pointer
-            .slide
-            .press(id, slider, bounds, point, shift, self.pointer.now);
+            .is_some_and(crate::access::Access::is_disabled);
+        let (shift, now) = (self.pointer.modifiers.shift, self.pointer.now);
+        let mut cx = crate::widget::Cx::new(id, now, shift, live, &mut self.pointer.slide);
+        let taken = widget.press(&mut cx, bounds, point);
+        let reports = cx.slid;
         self.report_slid(reports);
-        true
+        taken
     }
 
     /// Offers a pointer event to the runtime's layers in the first step,
@@ -643,13 +640,13 @@ impl<A: App> Panels<'_, A> {
                 if let Some((layer, id)) = &custom {
                     used = self.offer_custom(*layer, id, pointer, point);
                 } else if *button == PointerButton::Left {
-                    // A press on a slider drags it or resets it, and is no
-                    // click.
-                    let slider = at.as_ref().is_some_and(|(_, id)| {
+                    // A press on a widget that takes it, such as a slider's
+                    // drag, or on a select, is no click.
+                    let taken = at.as_ref().is_some_and(|(_, id)| {
                         let id = id.clone();
-                        self.press_slider(&id, point) || self.press_select(&id)
+                        self.press_widget(&id, point) || self.press_select(&id)
                     });
-                    if !slider {
+                    if !taken {
                         // A press on a drag source may become its drag, with
                         // no modifier held.
                         if let (Some(click), Some((layer, id))) = (click, &at) {
@@ -860,7 +857,7 @@ pub(crate) fn drags_from<A: App>(window: &Window, customs: &Customs<A>, id: &UiI
     window.is_drag_source(id)
         && !turned_off(window, id)
         && !customs.is_custom(id)
-        && window.slider_of(id).is_none()
+        && !window.widget_of(id).is_some_and(|(widget, _)| widget.grabs())
         && window.select_of(id).is_none()
 }
 

@@ -407,7 +407,7 @@ The window has four layers, drawn bottom to top: **canvas**, **panels** (toolbar
 
 ## 6. Focus and the keyboard
 
-**Status:** Agreed. The open by-hand criteria are checked in Manual QA ([#643](https://github.com/brylie/LoomDSP/issues/643), [#961](https://github.com/brylie/LoomDSP/issues/961)). Implemented: every view's focus is the runtime's (`focus.rs`, `window/order.rs`, `Runtime::focus_step`, `Runtime::focus_at`, `Runtime::focus_ring`), with rule 9's radio groups (`Element::radio_group`, `Runtime::radio_key`), rules 10 to 12 (`Runtime::slider_key`, a check box activated as a switch is, and `Runtime::select_key`), and the canvas as a focus target (rule 1). Rule 7 comes with the canvas accessibility spec's outline. Rule 13 is built (2026-11-28): Cmd+/ or Ctrl+/ for help, Alt+Enter for a menu.
+**Status:** Agreed. The open by-hand criteria are checked in Manual QA ([#643](https://github.com/brylie/LoomDSP/issues/643), [#961](https://github.com/brylie/LoomDSP/issues/961)). Implemented: every view's focus is the runtime's (`focus.rs`, `window/order.rs`, `Runtime::focus_step`, `Runtime::focus_at`, `Runtime::focus_ring`), with rule 9's radio groups (`Element::radio_group`, `Runtime::radio_key`), rules 10 to 12 (`Runtime::widget_key` with `slider.rs`, a check box activated as a switch is, and `Runtime::select_key`), and the canvas as a focus target (rule 1). Rule 7 comes with the canvas accessibility spec's outline. Rule 13 is built (2026-11-28): Cmd+/ or Ctrl+/ for help, Alt+Enter for a menu.
 
 ### Rules
 

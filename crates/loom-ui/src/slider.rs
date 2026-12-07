@@ -24,7 +24,9 @@
 //! The wheel never moves it (rule 16): scrolling over a control never
 //! changes its value.
 
-use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
+use crate::paint::{PanelStyle, Quad, TextPainter};
+use crate::widget::Cx;
+use loom_ui_core::{Color, Key, Modifiers, Point, Rect, Size, UiId};
 use std::time::{Duration, Instant};
 
 /// A slider's sizes, in logical pixels, which the host gives from its
@@ -572,6 +574,126 @@ impl Sliding {
     pub(crate) fn deadline(&self) -> Option<Instant> {
         self.keys.as_ref().map(|run| run.last + KEY_GROUP)
     }
+}
+
+// The slider's parts in the runtime's widget list (`crate::widget`).
+
+/// Paints a slider in `bounds`: its track across the middle, the part of
+/// it filled from the minimum or the middle to the thumb, and the round
+/// thumb at its position.
+pub(crate) fn paint(slider: &Slider, bounds: Rect, painter: &mut dyn TextPainter, style: &PanelStyle) {
+    let look = slider.look();
+    let (thumb_size, track_size) = (look.thumb, look.track);
+    let middle = bounds.y + bounds.height / 2.0;
+    let (left, length) = travel(bounds, thumb_size);
+    let track = |from: f32, to: f32| {
+        Rect::new(
+            Point::new(from.min(to), middle - track_size / 2.0),
+            Size::new((to - from).abs(), track_size),
+        )
+    };
+    // The track runs across the whole element, so it starts at the left
+    // edge the rows around it share; only the thumb's travel is inset, so
+    // the thumb stays inside at either end.
+    painter.quad(Quad::filled(
+        track(bounds.x, bounds.x + bounds.width),
+        style.track,
+        track_size / 2.0,
+    ));
+    let thumb = thumb_centre(bounds, thumb_size, slider.position());
+    let start = match slider.fill() {
+        Fill::FromMin => bounds.x,
+        Fill::FromMiddle => left + length / 2.0,
+    };
+    painter.quad(Quad::filled(track(start, thumb.x), style.primary, track_size / 2.0));
+    painter.quad(Quad::filled(
+        Rect::new(
+            Point::new(thumb.x - thumb_size / 2.0, thumb.y - thumb_size / 2.0),
+            Size::new(thumb_size, thumb_size),
+        ),
+        style.primary,
+        thumb_size / 2.0,
+    ));
+    // The ghost mark, over the thumb: a hollow ring in the text colour.
+    if let Some(ghost) = slider.ghost_position() {
+        let at = thumb_centre(bounds, thumb_size, ghost);
+        let size = look.ghost;
+        painter.quad(Quad {
+            angle: 0.0,
+            rect: Rect::new(Point::new(at.x - size / 2.0, at.y - size / 2.0), Size::new(size, size)),
+            fill: Color::TRANSPARENT,
+            border: style.text,
+            border_width: look.ghost_border,
+            radius: size / 2.0,
+        });
+    }
+}
+
+/// The WAI-ARIA slider pattern's keys on a focused slider (section 6, rule
+/// 10): the arrows by its key step, or its fine step with Shift, Home and
+/// End to the ends, and Page Up and Page Down by its page step. Each joins
+/// a group of keys that closes 500 ms after its last. A key it takes at an
+/// end moves nothing and is still taken. A key it does not take, such as
+/// Space, goes on to the container around it. With no moment known it takes
+/// nothing.
+pub(crate) fn key(slider: &Slider, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers) -> bool {
+    let (true, Some(now)) = (cx.live, cx.now) else {
+        return false;
+    };
+    let from = cx.slide.key_base(cx.id, slider.position());
+    let Some(to) = slider.after_key(from, key, modifiers) else {
+        return false;
+    };
+    let reports = cx.slide.key(cx.id, from, to, slider.position(), now);
+    cx.slid.extend(reports);
+    true
+}
+
+/// A screen reader's Increment or Decrement (section 7, rules 5 and 30):
+/// one key step, joining the group of its steps in quick turn, so a run of
+/// them is one Start, its Moves, and one End. From where an open group of
+/// its steps last left it, which the app may not have laid out yet. Taken
+/// even when not live, where it does nothing.
+pub(crate) fn step(slider: &Slider, cx: &mut Cx<'_>, up: bool) -> bool {
+    if let (true, Some(now)) = (cx.live, cx.now) {
+        let from = cx.slide.key_base(cx.id, slider.position());
+        let reports = cx
+            .slide
+            .step(cx.id, from, slider.after_step(from, up), slider.position(), now);
+        cx.slid.extend(reports);
+    }
+    true
+}
+
+/// A left press at `point` on a slider in `bounds`: a drag, or a reset on
+/// a double-click (section 5, rule 16). Taken unless turned off.
+pub(crate) fn press(slider: &Slider, cx: &mut Cx<'_>, bounds: Rect, point: Point) -> bool {
+    if !cx.live {
+        return false;
+    }
+    let reports = cx.slide.press(cx.id, *slider, bounds, point, cx.shift, cx.now);
+    cx.slid.extend(reports);
+    true
+}
+
+/// True: a press on a slider is its drag, never a drag source's.
+pub(crate) fn grabs(_slider: &Slider) -> bool {
+    true
+}
+
+/// A slider for the tests that check every widget kind.
+#[cfg(test)]
+pub(crate) fn sample() -> Slider {
+    Slider::new(
+        0.25,
+        SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 18.0,
+            ghost_border: 2.0,
+        },
+    )
 }
 
 #[cfg(test)]

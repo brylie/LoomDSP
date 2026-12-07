@@ -278,17 +278,19 @@ impl Window {
             .as_ref()
     }
 
-    /// The settings of the slider with UI ID `id`, and where it is in the
-    /// window, as last laid out: `None` for any other element.
-    pub(crate) fn slider_of(&self, id: &UiId) -> Option<(crate::slider::Slider, loom_ui_core::Rect)> {
+    /// The widget with UI ID `id`, one of the runtime's own kinds, and
+    /// where it is in the window, as last laid out: `None` for any other
+    /// element.
+    pub(crate) fn widget_of(&self, id: &UiId) -> Option<(crate::widget::Widget, loom_ui_core::Rect)> {
         let panel = self.panel_of(id)?;
-        let slider = self.records[panel]
+        let widget = self.records[panel]
             .layout
             .records()
             .iter()
             .find(|element| element.id.as_ref() == Some(id))?
-            .slider?;
-        Some((slider, self.bounds(id)?))
+            .widget
+            .clone()?;
+        Some((widget, self.bounds(id)?))
     }
 
     /// What the select with UI ID `id` shows, where it is in the window,

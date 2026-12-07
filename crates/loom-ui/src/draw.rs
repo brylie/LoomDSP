@@ -509,11 +509,8 @@ impl Layout {
             if let Some(RadioPart::Mark { selected }) = record.radio {
                 paint_mark(bounds, selected, painter, style);
             }
-            if let Some(on) = record.check {
-                paint_check(bounds, on, painter, style);
-            }
-            if let Some(slider) = &record.slider {
-                paint_slider(bounds, slider, painter, style);
+            if let Some(widget) = &record.widget {
+                widget.paint(bounds, painter, style);
             }
             if let Some(glyph) = record.glyph {
                 paint_glyph(bounds, glyph, painter, style);
@@ -680,33 +677,6 @@ fn paint_mark(bounds: Rect, selected: bool, painter: &mut dyn TextPainter, style
     }
 }
 
-/// Paints a check box's box in `bounds`: off, its edge; on, filled, with
-/// a check mark on the fill (`PanelStyle::check`).
-fn paint_check(bounds: Rect, on: bool, painter: &mut dyn TextPainter, style: &PanelStyle) {
-    let look = style.check;
-    painter.quad(Quad {
-        angle: 0.0,
-        rect: bounds,
-        fill: if on { look.fill } else { Color::TRANSPARENT },
-        border: if on { look.fill } else { look.edge },
-        border_width: look.border,
-        radius: look.radius,
-    });
-    if on {
-        // A tick: down from the left, then up to the right.
-        let at = |x: f32, y: f32| Point::new(bounds.x + x * bounds.width, bounds.y + y * bounds.height);
-        let (start, low, end) = (at(0.24, 0.52), at(0.42, 0.70), at(0.76, 0.32));
-        for (from, to) in [(start, low), (low, end)] {
-            painter.segment(Segment {
-                from,
-                to,
-                width: look.stroke,
-                colour: look.mark,
-            });
-        }
-    }
-}
-
 /// Paints a drawn mark in `bounds`: a select's V, or a chosen option's
 /// tick, in two strokes.
 fn paint_glyph(bounds: Rect, glyph: crate::select::Glyph, painter: &mut dyn TextPainter, style: &PanelStyle) {
@@ -722,58 +692,6 @@ fn paint_glyph(bounds: Rect, glyph: crate::select::Glyph, painter: &mut dyn Text
             to,
             width: style.check.stroke * 0.75,
             colour,
-        });
-    }
-}
-
-/// Paints a slider in `bounds`: its track across the middle, the part of
-/// it filled from the minimum or the middle to the thumb, and the round
-/// thumb at its position.
-fn paint_slider(bounds: Rect, slider: &crate::slider::Slider, painter: &mut dyn TextPainter, style: &PanelStyle) {
-    use crate::slider::{Fill, thumb_centre, travel};
-    let look = slider.look();
-    let (thumb_size, track_size) = (look.thumb, look.track);
-    let middle = bounds.y + bounds.height / 2.0;
-    let (left, length) = travel(bounds, thumb_size);
-    let track = |from: f32, to: f32| {
-        Rect::new(
-            Point::new(from.min(to), middle - track_size / 2.0),
-            Size::new((to - from).abs(), track_size),
-        )
-    };
-    // The track runs across the whole element, so it starts at the left
-    // edge the rows around it share; only the thumb's travel is inset, so
-    // the thumb stays inside at either end.
-    painter.quad(Quad::filled(
-        track(bounds.x, bounds.x + bounds.width),
-        style.track,
-        track_size / 2.0,
-    ));
-    let thumb = thumb_centre(bounds, thumb_size, slider.position());
-    let start = match slider.fill() {
-        Fill::FromMin => bounds.x,
-        Fill::FromMiddle => left + length / 2.0,
-    };
-    painter.quad(Quad::filled(track(start, thumb.x), style.primary, track_size / 2.0));
-    painter.quad(Quad::filled(
-        Rect::new(
-            Point::new(thumb.x - thumb_size / 2.0, thumb.y - thumb_size / 2.0),
-            Size::new(thumb_size, thumb_size),
-        ),
-        style.primary,
-        thumb_size / 2.0,
-    ));
-    // The ghost mark, over the thumb: a hollow ring in the text colour.
-    if let Some(ghost) = slider.ghost_position() {
-        let at = thumb_centre(bounds, thumb_size, ghost);
-        let size = look.ghost;
-        painter.quad(Quad {
-            angle: 0.0,
-            rect: Rect::new(Point::new(at.x - size / 2.0, at.y - size / 2.0), Size::new(size, size)),
-            fill: Color::TRANSPARENT,
-            border: style.text,
-            border_width: look.ghost_border,
-            radius: size / 2.0,
         });
     }
 }

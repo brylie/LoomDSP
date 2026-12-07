@@ -371,6 +371,7 @@ The canvas (`crates/loom-canvas`) must stay fast on high-resolution displays. It
 - Do not rebuild GPU data every frame. It is rebuilt only when the scene's generation or the style changes; pan and zoom change one uniform.
 - Take every colour from the style definition (`crates/loom-style`, ADR-0054), never write one. A size goes in the definition too: no file outside it holds one in a size call, field, or constant. A number constant that is not style, such as a gesture or a threshold, joins the behaviour list in `crates/loom-app/src/style/tests/behaviour.rs` with its reason. `no_style_is_written_outside_the_definition` checks all three. A new token goes in the export with `LOOM_UPDATE_TOKENS=1 cargo test -p loom-style`; a new colour token also gets its use in `crates/loom-style/src/uses.rs`.
 - Do not add shaders that run over the whole window for each shape.
+- A new widget the runtime runs itself, such as a slider, is one module with its parts and one line in the `widgets!` list in `crates/loom-ui/src/widget.rs` ([The runtime's widget kinds](docs/dev/architecture.md#the-runtimes-widget-kinds), ADR-0073). Do not add a field to the layout record for it. If its keys must come earlier in the key route than a slider's, as a select's do, say so in the pull request: the list does not cover that yet.
 - In `canvas.wgsl`, avoid names that are reserved in Metal or HLSL (`half`, `in`, `out`, `sample`, and others). The `shader_names` test checks the list.
 
 To check the app without a person at the screen, `loom-app` has these options (see `loom-app --help`):

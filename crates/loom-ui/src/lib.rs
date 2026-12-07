@@ -74,6 +74,7 @@ mod access_tree;
 pub use access_tree::{tree_builds, tree_nodes};
 pub use runtime::panel_builds;
 mod app;
+mod check;
 #[cfg(feature = "clipboard")]
 pub mod clipboard;
 mod custom;
@@ -100,6 +101,7 @@ mod slider;
 mod still;
 mod view;
 mod waker;
+mod widget;
 mod window;
 
 pub use app::{App, Context, Deadline, InputState, TabStep, WindowSpec};

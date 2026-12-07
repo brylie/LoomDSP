@@ -224,6 +224,25 @@ The inspector is the example (`crates/loom-app/src/inspector.rs`, added in PR #2
 
 Widget identity: `loom-ui` keeps widget state (a scroll offset, a field's caret, an open list, a custom element such as the canvas) by UI ID, never by position, so a row keeps its state when rows are added or removed around it ([UI layer](../design/ui-layer.md), section 4; ADR-0021). Key each element by what it shows, such as a module ID or a parameter name.
 
+## The runtime's widget kinds
+
+Some of `loom-ui`'s elements are widgets the runtime runs itself: a slider and a check box's mark today. Each such kind lives in one module, with its data and its parts as functions (ADR-0073): `paint`, `key`, `step` (a screen reader's Increment and Decrement), `press`, `grabs` (a press on it is never a drag source's drag), and, for tests, `sample`. The slider's are in `slider.rs`, the mark's in `check.rs`.
+
+`widget.rs` holds the one list of kinds, in its `widgets!` macro. Each line names the variant, its data, and its module. The macro builds `enum Widget` and one forwarding `match` per part from that list, so a module that lacks a part does not compile, and a part with nothing to do says so in its own module. `Widget::of_kind` names every element kind, so a new element kind needs a decision there too. The layout record holds the element's `Widget`, and `Window::widget_of` finds it by UI ID.
+
+What a kind does not decide stays with the runtime:
+
+- **The order.** The runtime offers a key to the focused widget at one step of its key route (`Runtime::widget_key`), and an action at one place in its chain of actions (`Runtime::widget_action`). Where that step sits against a field, a radio group, or a scroll container is the route's, not a kind's.
+- **Whether it hears the event.** The runtime works out whether the element is turned off, or below the input layer, and passes it in `Cx::live`. The part still says whether its kind takes the event, so a slider turned off still takes a screen reader's step and does nothing.
+- **Lasting state.** A slider's drag and its group of keys live in `Pointer::slide`, because they outlast one layout. A part reaches them through `Cx`, and what it reports to the app goes back in `Cx::slid` for the runtime to send.
+- **The element's role.** The constructors in `element.rs` set an element's role and its config. A check box's activation goes by its row's `CheckBox` role, as for a switch, so the mark only draws.
+
+A new widget kind with no lasting state touches seven places in five files: its `Kind` variant and constructor in `element.rs`, its arm in the layout style `match` (`layout.rs`), its line in `widgets!` and its arm in `Widget::of_kind`, its arm in `of_kind_finds_each_sample` (`widget/tests.rs`), and its own module. The compiler points to each of them but the constructor. The other tests in `widget/tests.rs` reach it through `Widget::samples` with no change.
+
+A kind with lasting state, as the slider has, also needs an owner for that state, a field in `Cx` to reach it, a way to send its reports where `Cx` is used (the key, the action, and the press), and calls at the moments its state ends: a focus move, a pointer release, a lost window. `Cx` holds the slider's today, so it grows with each such kind.
+
+A kind's key goes at the one step of the key route that `widget_key` holds, after the keys an element takes first, Tab, and activation. A select's keys come before all of those (ui-layer.md, section 6, rule 12), so a select is not a kind in this list: it would need its own step in the route, or the route as a table by kind.
+
 ## The accessibility tree
 
 A screen reader reads the window through an accessibility tree, built with AccessKit ([UI layer spec](../design/ui-layer.md), section 7). The runtime builds the whole tree (`loom-ui`'s `access_tree.rs`) from the nodes each element gives, so it says what the panels and the canvas show, and cannot say something the screen does not show. The app's side is `loom-app/src/a11y.rs` and its folder `a11y/`.

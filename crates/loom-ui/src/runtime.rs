@@ -41,6 +41,7 @@ use crate::hit::Hit;
 use crate::pointer::Pointer;
 use crate::view::{Layer, View};
 use crate::waker::{Wake, Waker};
+use crate::widget::Cx;
 use crate::window::Window;
 use accesskit::{Action as KitAction, ActionData, ScrollUnit};
 use loom_ui_core::{
@@ -1766,50 +1767,50 @@ impl<A: App> Runtime<A> {
         }
     }
 
-    /// The WAI-ARIA slider pattern's keys on a focused slider (section 6,
-    /// rule 10): the arrows by its key step, or its fine step with Shift,
-    /// Home and End to the ends, and Page Up and Page Down by its page
-    /// step. Each reaches the app through [`App::slid`] on the next turn,
-    /// in a group of keys that closes 500 ms after its last. A key it
-    /// takes at an end moves nothing and is still taken. A key it does not
-    /// take, such as Space, goes on to the container around it. Returns
-    /// whether the key was taken, and whether the ring came on.
-    fn slider_key(&mut self, event: &Event, now: Instant) -> (bool, bool) {
+    /// A key on the focused element, when it is one of the runtime's own
+    /// widgets (`widget.rs`): a slider's arrows, Home, End, and Page keys
+    /// (section 5, rule 10). Each reaches the app through [`App::slid`] on
+    /// the next turn. A key the widget does not take, such as Space, goes
+    /// on to the container around it. Returns whether the key was taken,
+    /// and whether the ring came on.
+    fn widget_key(&mut self, event: &Event, now: Instant) -> (bool, bool) {
         let Event::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
             return (false, false);
         };
         let Some(id) = self.focus.id().cloned() else {
             return (false, false);
         };
-        let Some((slider, _)) = self.panels.slider_of(&id) else {
+        let Some((widget, _)) = self.panels.widget_of(&id) else {
             return (false, false);
         };
-        let off = self
-            .panels
-            .access_of(&id)
-            .is_some_and(crate::access::Access::is_disabled);
-        if off || !self.in_input_layer(&id) {
+        let live = self.widget_live(&id);
+        let mut cx = Cx::new(&id, Some(now), modifiers.shift, live, &mut self.pointer.slide);
+        let taken = widget.key(&mut cx, *key, *modifiers);
+        let reports = cx.slid;
+        self.panels().report_slid(reports);
+        if !taken {
             return (false, false);
         }
-        let from = self.pointer.slide.key_base(&id, slider.position());
-        let Some(to) = slider.after_key(from, *key, *modifiers) else {
-            return (false, false);
-        };
-        let reports = self.pointer.slide.key(&id, from, to, slider.position(), now);
-        self.panels().report_slid(reports);
         let ring = !self.focus.ring;
         self.focus.ring = true;
         (true, ring)
     }
 
-    /// A screen reader's Increment or Decrement on a slider (section 7,
-    /// rules 5 and 30): one key step, joining the group of its steps in
-    /// quick turn, so a run of them is one Start, its Moves, and one End
-    /// (`Sliding::step`). Taken
-    /// even on a slider that is turned off or below the input layer, where
-    /// it does nothing. `None` for any other action, or another element,
-    /// which goes on. Returns whether anything that shows changed.
-    fn slider_action(&mut self, event: &AccessEvent, now: Instant) -> Option<bool> {
+    /// Whether the widget `id` hears keys and actions: not turned off, and
+    /// in the layer that takes input.
+    fn widget_live(&self, id: &UiId) -> bool {
+        let off = self
+            .panels
+            .access_of(id)
+            .is_some_and(crate::access::Access::is_disabled);
+        !off && self.in_input_layer(id)
+    }
+
+    /// A screen reader's Increment or Decrement on one of the runtime's
+    /// own widgets (section 7, rules 5 and 30), such as a slider's step.
+    /// `None` for any other action, or an element whose kind takes no
+    /// steps, which goes on. Returns whether anything that shows changed.
+    fn widget_action(&mut self, event: &AccessEvent, now: Instant) -> Option<bool> {
         let AccessEvent::Action(request) = event else {
             return None;
         };
@@ -1819,23 +1820,14 @@ impl<A: App> Runtime<A> {
             _ => return None,
         };
         let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
-        let (slider, _) = self.panels.slider_of(&target)?;
-        let off = self
-            .panels
-            .access_of(&target)
-            .is_some_and(crate::access::Access::is_disabled);
-        if off || !self.in_input_layer(&target) {
-            return Some(false);
-        }
-        // From where an open group of its steps last left it, which the
-        // app may not have laid out yet.
-        let from = self.pointer.slide.key_base(&target, slider.position());
-        let reports = self
-            .pointer
-            .slide
-            .step(&target, from, slider.after_step(from, up), slider.position(), now);
+        let (widget, _) = self.panels.widget_of(&target)?;
+        let live = self.widget_live(&target);
+        let shift = self.pointer.modifiers.shift;
+        let mut cx = Cx::new(&target, Some(now), shift, live, &mut self.pointer.slide);
+        let taken = widget.step(&mut cx, up);
+        let reports = cx.slid;
         self.panels().report_slid(reports);
-        Some(false)
+        taken.then_some(false)
     }
 
     /// The scroll keys on a focused scroll container, which is a stop only
@@ -2175,7 +2167,7 @@ impl<A: App> Runtime<A> {
                     redraw |= changed;
                 }
                 if !taken && !composing {
-                    let (used, changed) = self.slider_key(&event, now);
+                    let (used, changed) = self.widget_key(&event, now);
                     taken = used;
                     redraw |= changed;
                 }
@@ -2224,7 +2216,7 @@ impl<A: App> Runtime<A> {
                 None => match self
                     .custom_action(&event)
                     .or_else(|| self.select_action(&event))
-                    .or_else(|| self.slider_action(&event, now))
+                    .or_else(|| self.widget_action(&event, now))
                     .or_else(|| self.context_action(&event))
                 {
                     Some(changed) => redraw |= changed,
