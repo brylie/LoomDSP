@@ -42,6 +42,21 @@ fn list_id(module: u32, field: ChordField) -> UiId {
     tile_id(module).with("chord").with(field.word()).with(SLOT)
 }
 
+/// The UI ID of option `index` of the open `field` list on module 1's
+/// tile, as the tree names it now: an app list's options carry its
+/// generation before their index.
+fn option_id(ui: &mut Ui, field: ChordField, index: usize) -> UiId {
+    let list = crate::a11y::tree::list_id(&list_id(1, field));
+    let tail = format!("/{index}");
+    let depth = list.to_string().matches('/').count() + 2;
+    (ui.a11y_tree().parts_under(&list).into_iter())
+        .find(|id| {
+            let text = id.to_string();
+            text.ends_with(&tail) && text.matches('/').count() == depth
+        })
+        .expect("the list is open")
+}
+
 /// The entry in step `step` of Chord `module`'s lane, as the app reads it.
 fn entry(app: &App, module: u32, step: usize) -> Option<ChordEntry> {
     let slot = app.chord_grid_slot(ModuleId(module), grid()).unwrap();
@@ -457,7 +472,7 @@ fn a_screen_reader_reads_each_kind_of_cell_in_the_lists() {
     // The reader's Expand and a Click on an option pick, as the keys do.
     let root = list_id(1, ChordField::Root);
     ui.a11y_action(&root, Action::Expand);
-    let option = crate::a11y::tree::list_id(&root).with(root_choice("E") as u64);
+    let option = option_id(&mut ui, ChordField::Root, root_choice("E"));
     ui.a11y_action(&option, Action::Click);
     let _ = ui.redraw();
     assert_eq!(entry(ui.app(), 1, 3), Some(chord("E", ChordShape::Major, None)));
