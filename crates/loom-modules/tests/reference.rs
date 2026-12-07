@@ -577,6 +577,21 @@ fn meter() {
     assert_eq!(render.output("out"), expected.as_slice());
 }
 
+/// The Number passes its input through, whatever Show as says: the choice
+/// only changes the text on its panel. The reference is its input, a 220 Hz
+/// sine at half level, shown in dB.
+#[test]
+fn number() {
+    let sine = |frame: usize| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin();
+    let render = Harness::new(&display::NUMBER)
+        .seconds(0.02)
+        .input("in", Signal::from_fn(sine))
+        .param("show", 3.0)
+        .check(reference!("number"));
+    let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
+    assert_eq!(render.output("out"), expected.as_slice());
+}
+
 #[test]
 fn xy() {
     // Two pass-throughs, whatever the parameters: they only tell the app how
@@ -1112,6 +1127,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::note::CHORD,
         &midi::CONTROLLER_IN,
         &display::METER,
+        &display::NUMBER,
         &display::SCOPE,
         &logic::DIVIDE,
         &logic::COUNTER,

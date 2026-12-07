@@ -20,7 +20,7 @@ pub use face::{
     ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
     Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
-pub use format::number_text;
+pub use format::{decibel_text, number_text};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_SELECT_VALUES,

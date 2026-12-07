@@ -66,7 +66,7 @@ pub use descriptor::{
     PanelRead, PanelText, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, PatternSpec, Polarity,
     PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, Stem, StepPattern, Tail,
     TapsPicture, TapsStems, TapsTime, Tempo, Undocumented, Unplugged, Widget, WidgetKind, assert_documented,
-    control_takes_modulation, number_text, seconds_text,
+    control_takes_modulation, decibel_text, number_text, seconds_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

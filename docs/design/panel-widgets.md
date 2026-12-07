@@ -398,6 +398,41 @@ One signal against another: the first moves the trace left and right, the second
 - **Explainer:** `docs/learn/reading-an-xy-scope.md` (phase, stereo width, and why a circle means a quarter cycle), written with the widget and linked from this section and the module's help.
 - **Acceptance criteria**, following the checklist in [Acceptance criteria](#acceptance-criteria): the registry refuses an XY scope bound to anything but two outputs of its own module; a sine on `x` and a quarter-cycle-later sine on `y` draw a circle (geometry test on the point list); the frame stays square on a grown tile; equal signals draw a diagonal and, with `rotate`, a vertical line; points outside `range` clamp to the edge and never wrap; two samples in a trace always come from the same block (paired-probe test); the widget is in `App::ui_snapshot`; the Reduced step draws the frame and one point; a silent or still signal draws no frames; the widget is on a test module from [#208](https://github.com/brylie/LoomDSP/issues/208).
 
+### Number module
+
+**Status:** Implemented. Code: `crates/loom-modules/src/display/number.rs`.
+
+A signal's value as a number on the tile: the number mode of the Probe (MT-VIEW-01), beside the Scope and the XY scope. It uses a [Readout](#readout) with its own text.
+
+- **Module: `loom.display.number`**, "Number", category Display, in the same browser group as the Scope and the XY scope. Its description has the words number, readout, pitch, and level, so a search finds it.
+
+| | |
+|---|---|
+| Inputs | `in` (default 0), per channel |
+| Outputs | `out`, the input passed through bit for bit |
+| Parameters | `show`, labelled "Show as": a select list of Note (default), Hz, Value, dB, and Percent |
+| Displays | `value` (Level): the number the readout writes. `connected` (Level): 1 while `in` has a cable, 0 without |
+| Panel | 12 × 4: the select list on top and the readout under it, each 6 wide and centred |
+
+- **What each choice writes:**
+  - **Note:** the input as a pitch, 0.1 per octave with 0.0 as middle C, as a note name and cents, such as "C4" or "A4 +12¢" (the house note text).
+  - **Hz:** the input as a pitch, as a frequency: two decimals below 10 Hz and one from 10 Hz up, such as "0.25 Hz" and "440.0 Hz". *Why two below 10 Hz:* an LFO rate of 0.25 Hz would read "0.3 Hz" with one.
+  - **Value:** the plain number to three decimals, such as "0.250".
+  - **dB:** the peak level in the house gain text, to one decimal with a true minus sign, such as "−6.0 dB" or "+6.0 dB", and "−∞ dB" at silence.
+  - **Percent:** the number times 100, to one decimal, such as "25.0 %".
+- **Note and Hz use 12 equal steps from middle C.** A patch with its own tuning still reads 12-step names and frequencies. *Why:* the readout's text runs on the UI thread from the module's display values and parameters, which do not carry the patch's tuning.
+- **Which value it shows.** Value, Note, Hz, and Percent show the latest sample. dB shows the peak, kept per sample in the module, with the house meter's ballistic: it rises at once and falls 60 dB a second, the whole 60 dB range of the [level meter](panels.md#meter-widget) in about a second. A peak below -120 dB counts as silence and reads "−∞ dB", a second after it passes the meter's floor. *Why a floor:* a peak falling for ever would reach the slow subnormal numbers and never read silence. *Why:* a control signal is read for where it is now, and a level for how loud it got, as a meter is. A peak per sample is the same at any block size.
+- **No cable.** With no cable in `in`, the readout says "Not connected". *Why:* the readout shows an absence, not a made-up 0, so it fits [ADR-0043](../adr/0043-unpatched-means-normalled.md). *Why words, not "--":* a screen reader speaks a readout's text, and "dash dash" tells a listener nothing. The words are clearer to a sighted player too.
+- **Values that are not finite** read "--", and they do not enter the dB peak, so it recovers.
+- **Voices and stereo.** The module runs per voice and per side, and the readout reads voice 1 and the left side, as every display does ([polyphony](polyphony.md), rule 9; [stereo](stereo.md), rule 16).
+- **Not built:** a hold choice that keeps the highest or lowest value.
+- **Acceptance criteria:**
+  - [x] Each choice writes its unit for known values: middle C as "C4", an octave up as "C5", A4 as "A4" and "440.0 Hz", 0.25 Hz as "0.25 Hz", 12 cents sharp as "A4 +12¢", 0.25 as "0.250" and "25.0 %", a peak of 1.0 as "0.0 dB", 0.5 as "−6.0 dB", and 2.0 as "+6.0 dB" (`each_choice_writes_its_unit`).
+  - [x] No cable reads "Not connected" in every choice; a value that is not a number reads "--"; silence reads "−∞ dB" (`absence_and_silence`, `no_cable_reads_as_not_connected`).
+  - [x] The input passes through unchanged, and Value shows the latest sample (`passes_through_and_shows_the_latest_sample`).
+  - [x] The dB peak rises at once, reads -30 dB half a second after a full-scale sample and -60 dB a second after, the same at block sizes 1, 77, and 512 (`the_db_peak_rises_at_once_and_falls_60_db_a_second`).
+  - [x] The peak reaches silence and ignores values that are not finite (`the_peak_reaches_silence_and_ignores_values_that_are_not_finite`).
+
 ### Level history
 
 **Status:** Implemented. Code: `crates/loom-app/src/history.rs`, `WidgetKind::LevelHistory`.
@@ -596,7 +631,7 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 | Toggle | MT-MIX-01 mute, MT-ENV-01 loop, MT-DELAY-04 ping-pong, MT-SRC-01 sync |
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |
 | Range | MT-RAND-01 range, MT-LEVEL-05 limits, MT-LEVEL-03 range map, MT-LOGIC-01 window, MT-NOTE-07 pitch and velocity ranges, MT-SAMPLE-05 zones, MT-SEQ-04 note range |
-| Readout | MT-VIEW-01 number mode, MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-CLOCK-01 position, MT-ROUTE-01 current input, MT-ARR-05 current part |
+| Readout | MT-VIEW-01 number mode (`loom.display.number`), MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-CLOCK-01 position, MT-ROUTE-01 current input, MT-ARR-05 current part |
 | Meter on a display value | MT-DYN-01 gain reduction, MT-ENV-04 level, MT-DYN-02, MT-VIEW-05 and MT-PITCH-04 (centre-zero), MT-ENV-05 |
 | XY scope | MT-VIEW-01 XY mode, MT-MIX-03 stereo width, MT-SRC-04 attractors, MT-SRC-12, MT-FILTER-10 (the two outputs make a circle), MT-PHASE-05 (phase in against phase out shows the warp), MT-RAND-01 walk (its two outputs as X and Y) |
 | Curve, data | MT-ENV-02, MT-MOD-02 (drawn LFOs, section curves for FR-LIB-16, velocity and keytracking curves), MT-SHAPE-01 drawn curve, TR-01 drawn shape (so MT-SRC-01 and MT-MOD-01) |

@@ -1,0 +1,140 @@
+use super::*;
+use loom_core::testing::run;
+
+/// The sample rate of these tests.
+const RATE: f32 = 48_000.0;
+
+/// The readout's text for `value`, with or without a cable, shown as
+/// choice `show`.
+fn shown(value: f32, connected: bool, show: usize) -> String {
+    text(&PanelRead {
+        displays: &[value, if connected { 1.0 } else { 0.0 }],
+        params: &[show as f32],
+        tempo: 120.0,
+        quarters_per_bar: 4.0,
+    })
+}
+
+/// Each choice writes its unit, from known values: middle C and an octave
+/// up as notes, 440 Hz from A4's pitch, a plain value to 3 decimals, a peak
+/// of 1.0 as 0 dB and of 0.5 as about -6 dB, and a percent.
+#[test]
+fn each_choice_writes_its_unit() {
+    assert_eq!(shown(0.0, true, NOTE), "C4");
+    assert_eq!(shown(0.1, true, NOTE), "C5");
+    // A4 is 9 semitones above middle C.
+    let a4 = 0.9 / 12.0;
+    assert_eq!(shown(a4, true, NOTE), "A4");
+    assert_eq!(shown(a4 + 0.1 / 12.0 * 0.12, true, NOTE), "A4 +12¢");
+    assert_eq!(shown(a4, true, HZ), "440.0 Hz");
+    // An LFO rate keeps two decimals below 10 Hz.
+    let quarter_hz = 0.1 * (0.25 / pitch::REFERENCE_HZ).log2();
+    assert_eq!(shown(quarter_hz, true, HZ), "0.25 Hz");
+    // Each side of 10 Hz: two decimals below it, one from it up.
+    let pitch_of = |hz: f32| 0.1 * (hz / pitch::REFERENCE_HZ).log2();
+    assert_eq!(shown(pitch_of(5.0), true, HZ), "5.00 Hz");
+    assert_eq!(shown(pitch_of(20.0), true, HZ), "20.0 Hz");
+    assert_eq!(shown(0.25, true, 2), "0.250");
+    assert_eq!(shown(-1.5, true, 2), "-1.500");
+    assert_eq!(shown(1.0, true, DB), "0.0 dB");
+    assert_eq!(shown(0.5, true, DB), "−6.0 dB");
+    assert_eq!(shown(2.0, true, DB), "+6.0 dB");
+    assert_eq!(shown(0.25, true, PERCENT), "25.0 %");
+}
+
+/// No cable reads "Not connected" in every choice, and a value that is not
+/// a number reads "--". Silence reads as no level in dB.
+#[test]
+fn absence_and_silence() {
+    for show in 0..SHOW_AS.len() {
+        assert_eq!(shown(0.5, false, show), NOT_CONNECTED, "choice {show}");
+    }
+    assert_eq!(shown(f32::NAN, true, 2), "--");
+    assert_eq!(shown(0.0, true, DB), "−∞ dB");
+    assert_eq!(shown(SILENCE * 0.5, true, DB), "−∞ dB");
+}
+
+/// Runs a Number shown as `show` over `input`, with a cable in `in`, in
+/// blocks of `block` frames, and reads its display values after each frame
+/// of the block's end. Returns the output and the value display after each
+/// block, by the frame it was read on.
+fn play(show: usize, input: &[f32], block: usize) -> (Vec<f32>, Vec<(usize, f32)>) {
+    let mut m = Number::new(RATE);
+    m.set_param(Number::SHOW, show as f32);
+    let mut out = vec![0.0; input.len()];
+    let mut reads = Vec::new();
+    let mut values = [0.0; 2];
+    for start in (0..input.len()).step_by(block) {
+        let end = (start + block).min(input.len());
+        run(
+            &mut m,
+            RATE,
+            &[&input[start..end]],
+            &[true],
+            &mut [&mut out[start..end]],
+            &[],
+        );
+        m.displays(&mut values);
+        reads.push((end, values[0]));
+        assert_eq!(values[1], 1.0, "connected");
+    }
+    (out, reads)
+}
+
+/// The input passes through unchanged, and the value display is the last
+/// sample of each call.
+#[test]
+fn passes_through_and_shows_the_latest_sample() {
+    let input: Vec<f32> = (0..300).map(|i| (i as f32 * 0.01).sin()).collect();
+    let (out, reads) = play(2, &input, 77);
+    assert_eq!(out, input);
+    for (end, value) in reads {
+        assert_eq!(value, input[end - 1]);
+    }
+}
+
+/// The dB peak rises at once and falls 60 dB a second: half a second after
+/// a full-scale sample it reads -30 dB, and a second after -60 dB. It is the
+/// same on the same frame at block sizes 1, 77, and 512.
+#[test]
+fn the_db_peak_rises_at_once_and_falls_60_db_a_second() {
+    let frames = 48_000 + 1;
+    let mut input = vec![0.0; frames];
+    input[0] = 1.0;
+    let peak_at = |block: usize, frame: usize| {
+        let (_, reads) = play(DB, &input[..=frame], block);
+        reads.last().unwrap().1
+    };
+    assert_eq!(peak_at(512, 0), 1.0);
+    let db = |peak: f32| 20.0 * peak.log10();
+    assert!((db(peak_at(512, 24_000)) + 30.0).abs() < 0.01);
+    assert!((db(peak_at(512, 48_000)) + 60.0).abs() < 0.01);
+    let whole = play(DB, &input, 512).1.last().unwrap().1;
+    for block in [1, 77] {
+        assert_eq!(play(DB, &input, block).1.last().unwrap().1, whole, "block {block}");
+    }
+}
+
+/// The peak reaches silence 2 s after a full-scale sample (-120 dB), and a
+/// value that is not finite does not enter it, so it recovers.
+#[test]
+fn the_peak_reaches_silence_and_ignores_values_that_are_not_finite() {
+    let mut input = vec![0.0; 2 * 48_000 + 100];
+    input[0] = 1.0;
+    input[10] = f32::INFINITY;
+    input[11] = f32::NAN;
+    let (_, reads) = play(DB, &input, 512);
+    assert_eq!(reads.last().unwrap().1, 0.0);
+}
+
+/// With no cable, the connected display reads 0, so the readout says "Not
+/// connected".
+#[test]
+fn no_cable_reads_as_not_connected() {
+    let mut m = Number::new(RATE);
+    let mut out = [0.0; 8];
+    run(&mut m, RATE, &[&[0.5; 8]], &[false], &mut [&mut out], &[]);
+    let mut values = [0.0; 2];
+    m.displays(&mut values);
+    assert_eq!(values[1], 0.0);
+}

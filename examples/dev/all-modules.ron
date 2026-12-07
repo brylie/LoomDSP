@@ -86,6 +86,7 @@ Patch(
         PatchModule(id: 78, kind: "loom.distort.shaper@1", position: Some((900.0, 5400.0))),
         PatchModule(id: 79, kind: "loom.distort.reducer@1", position: Some((1500.0, 5400.0))),
         PatchModule(id: 99, kind: "loom.clock.transport@1", position: Some((2400.0, 0.0))),
+        PatchModule(id: 100, kind: "loom.display.number@1", position: Some((0.0, 6000.0))),
     ],
     cables: [],
 )

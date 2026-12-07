@@ -372,3 +372,46 @@ fn every_example_scale_loads_on_its_intended_range() {
         .collect();
     assert!(missing.is_empty(), "rows with no Scale: {missing:?}");
 }
+
+/// The Note Readout example names the note a key plays: while middle C is
+/// held, its first Number reads "C4" and its second "261.6 Hz", and its
+/// third shows a level above silence. Each Number has a cable, so none
+/// reads "Not connected" (panel-widgets.md, Number module).
+#[test]
+fn the_note_readout_example_names_the_played_note() {
+    use loom_core::PanelRead;
+    use loom_patch::{FlatIds, ModulePath};
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+    };
+    let mut parts = create_engine(loom_modules::registry(), config);
+    let mut ids = FlatIds::new();
+    common::load_patch(&patch_path("note-readout.ron"))
+        .load_with_ids(&mut parts.controller, &mut ids)
+        .expect("the example loads");
+    // Middle C, held past the end of the render.
+    let note = Note {
+        note: 60,
+        on: 240,
+        off: 9_600,
+    };
+    render(&mut parts, 4_800, 256, &[note]);
+    let text = loom_modules::display::NUMBER.displays[0]
+        .text
+        .expect("Number forms its own text");
+    let shown = |id: u32, show: f32| {
+        let module = ids.get(&ModulePath(vec![id])).expect("a Number in the example");
+        let read = |index| parts.controller.display(module, index).expect("a display value");
+        text(&PanelRead {
+            displays: &[read(0), read(1)],
+            params: &[show],
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+        })
+    };
+    assert_eq!(shown(6, 0.0), "C4");
+    assert_eq!(shown(7, 1.0), "261.6 Hz");
+    let level = shown(8, 3.0);
+    assert!(level.ends_with(" dB") && level != "−∞ dB", "{level}");
+}

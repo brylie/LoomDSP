@@ -1,0 +1,234 @@
+//! `loom.display.number` (MT-VIEW-01): a signal's value as a number on the
+//! module's panel, in the unit "Show as" picks. Spec:
+//! `docs/design/panel-widgets.md`, Number.
+
+use loom_core::signal::pitch;
+use loom_core::{
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+};
+
+/// The choices of "Show as", in their order on the select list.
+const SHOW_AS: &[&str] = &["Note", "Hz", "Value", "dB", "Percent"];
+/// The index of each choice in [`SHOW_AS`].
+const NOTE: usize = 0;
+/// Frequency, from a pitch.
+const HZ: usize = 1;
+/// The peak level in decibels.
+const DB: usize = 3;
+/// The number times 100.
+const PERCENT: usize = 4;
+
+/// How fast the dB peak falls: 60 dB a second, the whole range of the
+/// house meter in about a second (panels.md, Meter widget).
+const FALL_DB_PER_SECOND: f64 = 60.0;
+/// A peak below this, -120 dB, counts as silence and reads as no level.
+/// *Why:* a peak falling for ever would reach the slow subnormal numbers
+/// and never read silence.
+const SILENCE: f32 = 1e-6;
+/// What the readout says with no cable in `in`.
+const NOT_CONNECTED: &str = "Not connected";
+
+/// `loom.display.number`: the input's value as text. Passes the input
+/// through, so it can sit inline or hang off an output.
+pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.display.number",
+    version: 1,
+    name: "Number",
+    category: "Display",
+    family: loom_core::Family::Interface,
+    description: "A readout that shows its input as a number: a value, a pitch as a note or in Hz, or a level in dB. \
+                  Passes the input through unchanged.",
+    inputs: &[PortSpec {
+        name: "in",
+        label: "In",
+        signal: SignalType::Modulation,
+        description: "The signal to read.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        signal: SignalType::Modulation,
+        description: "The input, unchanged.",
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    params: &[ParamSpec {
+        name: "show",
+        label: "Show as",
+        description: "How to write the number: a pitch as a note name or in Hz, the plain value, the peak level in \
+                      dB, or the value as a percent.",
+        min: 0.0,
+        max: (SHOW_AS.len() - 1) as f32,
+        default: NOTE as f32,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()
+    .choices(SHOW_AS)],
+    role: ModuleRole::Dsp(|config| Box::new(Number::new(config.sample_rate))),
+    panel: Panel::new(
+        6,
+        4,
+        &[
+            Widget::select(0, 0, "show"),
+            Widget::readout_text(0, 2, 6, "value", text),
+        ],
+    ),
+    displays: &[
+        DisplaySpec {
+            name: "value",
+            label: "Value",
+            description: "The input's value, in the unit Show as picks. It reads Not connected when no cable reaches \
+                          it.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: -1.0,
+                max: 1.0,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 3 },
+            },
+            text: Some(text),
+        },
+        DisplaySpec {
+            name: "connected",
+            label: "Connected",
+            description: "1 while a cable is in In, 0 without one.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: 1.0,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+    ],
+    data: &[],
+    roles: &[],
+};
+
+/// The readout's text, from the value, whether `in` has a cable, and Show
+/// as. Runs on the UI thread.
+pub(crate) fn text(read: &PanelRead<'_>) -> String {
+    let value = read.displays.first().copied().unwrap_or(f32::NAN);
+    let connected = read.displays.get(1).is_some_and(|c| *c >= 0.5);
+    if !connected {
+        // Words, not "--": a screen reader speaks the readout's text.
+        return NOT_CONNECTED.to_string();
+    }
+    let show = read.params.first().map_or(NOTE, |s| s.round().max(0.0) as usize);
+    let number = |value: f32, decimals: u8, unit: &'static str| {
+        DisplayRange {
+            min: 0.0,
+            max: 1.0,
+            unit,
+            format: DisplayFormat::Number { decimals },
+        }
+        .text(value)
+    };
+    match show {
+        NOTE => DisplayRange {
+            min: 0.0,
+            max: 1.0,
+            unit: "",
+            format: DisplayFormat::Note,
+        }
+        .text(value),
+        HZ => {
+            // Two decimals below 10 Hz, so an LFO rate such as 0.25 Hz reads
+            // as it is set.
+            let hz = pitch::to_hz(value);
+            number(hz, if hz < 10.0 { 2 } else { 1 }, "Hz")
+        }
+        // The house gain text, "−6.0 dB", and "−∞ dB" at silence.
+        DB if value.is_finite() => loom_core::decibel_text(if value < SILENCE { 0.0 } else { value }),
+        DB => "--".to_string(),
+        PERCENT => number(value * 100.0, 1, "%"),
+        // Value, and a choice past the list from an old patch.
+        _ => number(value, 3, ""),
+    }
+}
+
+/// The Number's state: the latest sample, the falling peak, and whether a
+/// cable is in `in`.
+#[derive(Clone)]
+struct Number {
+    /// The latest input sample.
+    last: f32,
+    /// The peak of the input's size, falling at [`FALL_DB_PER_SECOND`].
+    peak: f32,
+    /// What the peak is multiplied by each sample.
+    fall: f32,
+    /// Whether `in` had a cable in the last call.
+    connected: bool,
+    /// The Show as choice.
+    show: usize,
+}
+
+impl Number {
+    /// Index of `in`.
+    const IN: usize = NUMBER.input_index("in").unwrap();
+    /// Index of `show`.
+    const SHOW: usize = NUMBER.param_index("show").unwrap();
+
+    /// A Number at `sample_rate`, reading silence.
+    fn new(sample_rate: f32) -> Self {
+        let fall = 10f64.powf(-FALL_DB_PER_SECOND / 20.0 / f64::from(sample_rate)) as f32;
+        Self {
+            last: 0.0,
+            peak: 0.0,
+            fall,
+            connected: false,
+            show: NOTE,
+        }
+    }
+}
+
+impl Module for Number {
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        self.connected = io.is_connected(Self::IN);
+        let ([input], [out]) = io.split::<1, 1>();
+        out.copy_from_slice(input);
+        for &x in input.iter() {
+            // A peak that rises at once and falls at a fixed rate, sample by
+            // sample, so it is the same at any block size. A value that is
+            // not finite does not enter it, so the peak recovers.
+            let size = if x.is_finite() { x.abs() } else { 0.0 };
+            self.peak = (self.peak * self.fall).max(size);
+            if self.peak < SILENCE {
+                self.peak = 0.0;
+            }
+        }
+        if let Some(&x) = input.last() {
+            self.last = x;
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if index == Self::SHOW {
+            self.show = value.round().max(0.0) as usize;
+        }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = if self.show == DB { self.peak } else { self.last };
+        values[1] = if self.connected { 1.0 } else { 0.0 };
+    }
+
+    fn reset(&mut self) {
+        self.last = 0.0;
+        self.peak = 0.0;
+    }
+}
+
+#[cfg(test)]
+mod tests;
