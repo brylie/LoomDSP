@@ -400,3 +400,41 @@ fn a_group_opened_and_saved_stays_a_group() {
     assert!(app.write_to(again.clone()));
     assert!(Patch::from_ron(&std::fs::read_to_string(again).unwrap()).unwrap().group);
 }
+
+/// Audio in module data is saved beside a group and comes back when the
+/// group is inserted into another patch.
+#[test]
+fn a_group_saved_with_audio_brings_its_audio_back() {
+    use crate::audio_data::tests::{app_with_library, buffer, kick, load};
+    use loom_core::ModuleId;
+    const ONE: &str =
+        "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"test.data@1\", position: Some((0.0, 0.0)))])";
+    let dir = TempDir::new("group-audio");
+    let mut app = app_with_library(ONE, &dir.0);
+    load(&mut app, ModuleId(1), 0, &kick(&dir.0));
+    let path = dir.0.join("Drum.ron");
+    save_selection(&mut app, &[1], &path);
+    assert!(dir.0.join("Drum.audio").is_dir(), "{}", app.alerts.status());
+
+    let mut other = app_with_library("Patch(version: 1, modules: [])", &dir.0);
+    // The insert checks the audio's looks first, as work in the background.
+    let held = crate::dialogs::fake::hold_work();
+    insert(&mut other, &path, BrowserPlacement::Pointer(AT));
+    let _ = other.send(Message::Tick);
+    for _ in 0..8 {
+        if crate::dialogs::fake::held_work() == 0 {
+            break;
+        }
+        assert!(other.run_held_work(0));
+    }
+    drop(held);
+    let &new = other
+        .session
+        .selection
+        .iter()
+        .next()
+        .unwrap_or_else(|| panic!("{}", other.alerts.status()));
+    let audio = buffer(&other, ModuleId(new), 0).expect("the audio came back");
+    let first = buffer(&app, ModuleId(1), 0).unwrap();
+    assert_eq!(audio.frames(), first.frames());
+}

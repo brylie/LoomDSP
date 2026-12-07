@@ -1242,6 +1242,38 @@ fn the_save_command_answers_when_the_save_has_ended() {
     assert!(!app.run_held_work(0));
 }
 
+/// `save_selection` writes the selection as a saved group at a path, with no
+/// dialog, and answers once the file and its audio are written. A selection
+/// with nothing to save is an error, and so is an empty one
+/// (sub-patches.md, Saved groups).
+#[test]
+fn save_selection_writes_a_group_and_answers_when_written() {
+    use crate::audio_data::tests::{app_with_module, kick, load};
+    let dir = TempDir::new("control-save-selection");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let path = dir.join("Drum.ron");
+    let line = serde_json::json!({ "cmd": "save_selection", "path": path }).to_string();
+
+    let refused = run(&mut app, &line).unwrap_err();
+    assert_eq!(refused, "Nothing selected to save");
+    assert!(!path.exists());
+
+    app.session.selection = [module.0].into();
+    let held = crate::dialogs::fake::hold_work();
+    let answer = start(&mut app, &line);
+    show_frames(&mut app);
+    assert!(answer.try_recv().is_err(), "it waits for the audio");
+    assert!(app.run_held_work(0));
+    show_frames(&mut app);
+    assert!(answer.try_recv().unwrap().is_ok());
+    drop(held);
+    let saved = loom_patch::Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(saved.group);
+    assert_eq!(saved.metadata.name, "Drum");
+    assert!(dir.join("Drum.audio").is_dir(), "the audio is beside the file");
+}
+
 /// At most 16 commands wait for one save. One more fails, and the others are answered.
 #[test]
 fn at_most_sixteen_commands_wait_for_a_save() {
