@@ -834,18 +834,41 @@ impl Harness {
             .collect();
         midi_config.begin_block(&prior);
         let mut block_midi = Vec::with_capacity(self.midi.len());
+        // The work of each block is kept small, since the shared checks call
+        // a module once per frame: the pointer tables are reused, the next
+        // change is found by an index, and the layouts are worked out again
+        // only where a change lands.
+        let mut runner = testing::Runner::default();
+        let input_layout = self.input_layout();
+        let maximum = self.output_layout(None);
+        let mut wanted = Vec::new();
+        let mut active = None;
+        let whole_inputs: Vec<&[f32]> = inputs.iter().map(Vec::as_slice).collect();
+        let mut whole_outputs: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
+        let mut next_param = params.partition_point(|&(frame, ..)| frame < span.start);
+        // After a block with no MIDI, the timeline already starts where it
+        // ends, so the next block with none leaves it as it is.
+        let mut midi_settled = false;
         let mut start = span.start;
         while start < frames {
-            for &(_, index, value) in params.iter().filter(|&&(frame, ..)| frame == start) {
+            let first = start == span.start;
+            let mut changed = false;
+            while let Some(&(frame, index, value)) = params.get(next_param) {
+                if frame != start {
+                    break;
+                }
                 module.set_param(index, value);
+                next_param += 1;
+                changed = true;
             }
             // A block ends at the next change, so the change lands on its frame
             // at every block size.
+            let next_transport = transport.partition_point(|span| span.start <= start);
             let next_change = params
-                .iter()
+                .get(next_param)
                 .map(|&(frame, ..)| frame)
-                .chain(transport.iter().map(|span| span.start))
-                .filter(|&frame| frame > start)
+                .into_iter()
+                .chain(transport.get(next_transport).map(|span| span.start))
                 .min()
                 .unwrap_or(frames);
             let len = block.min(next_change.min(frames) - start);
@@ -860,21 +883,28 @@ impl Harness {
                         ..*event
                     }),
             );
-            midi_config.begin_block(&block_midi);
-            let block_inputs: Vec<&[f32]> = inputs.iter().map(|input| &input[start..end]).collect();
+            if !(midi_settled && block_midi.is_empty()) {
+                midi_config.begin_block(&block_midi);
+                midi_settled = block_midi.is_empty();
+            }
             if bundle_aware {
-                let maximum = self.output_layout(None);
-                let active = self.output_layout(Some(start));
-                let mut wanted = vec![false; maximum.channels()];
-                for port in 0..active.ports() {
-                    let width = active.width(port);
-                    for voice in 0..width.voices {
-                        for side in 0..width.sides {
-                            wanted[maximum.index(port, voice, side)] = true;
+                if first || changed {
+                    let layout = self.output_layout(Some(start));
+                    wanted.clear();
+                    wanted.resize(maximum.channels(), false);
+                    for port in 0..layout.ports() {
+                        let width = layout.width(port);
+                        for voice in 0..width.voices {
+                            for side in 0..width.sides {
+                                wanted[maximum.index(port, voice, side)] = true;
+                            }
                         }
                     }
+                    active = Some(layout);
                 }
-                let mut block_outputs: Vec<&mut [f32]> = outputs
+                let active = active.as_ref().expect("worked out on the first block");
+                let block_inputs: Vec<&[f32]> = whole_inputs.iter().map(|input| &input[start..end]).collect();
+                let mut block_outputs: Vec<&mut [f32]> = whole_outputs
                     .iter_mut()
                     .enumerate()
                     .filter(|(index, _)| wanted[*index])
@@ -888,26 +918,24 @@ impl Harness {
                     .with_scale(&tables, &[])
                     .with_midi_config(&midi_config);
                 let block_normals: Vec<_> = normals.iter().map(|normal| &normal[start..end]).collect();
-                testing::run_bundles_with_normals(
+                runner.run_bundles_with_normals(
                     module,
                     &ctx,
-                    &self.input_layout(),
+                    &input_layout,
                     &block_inputs,
                     connected,
                     &block_normals,
-                    &active,
+                    active,
                     &mut block_outputs,
                 );
             } else {
-                let mut block_outputs: Vec<&mut [f32]> =
-                    outputs.iter_mut().map(|output| &mut output[start..end]).collect();
                 let ctx = loom_core::ProcessContext::new(self.sample_rate, len, &block_midi)
                     .with_transport(transport_at_frame(&transport, start))
                     .with_voice(self.voice, self.voice_count)
                     .with_channel(self.channel)
                     .with_data(&self.data)
                     .with_scale(&tables, &[]);
-                testing::run_with_context(module, &ctx, &block_inputs, connected, &mut block_outputs);
+                runner.run_with_context_at(module, &ctx, start, &whole_inputs, connected, &mut whole_outputs);
             }
             start = end;
         }
