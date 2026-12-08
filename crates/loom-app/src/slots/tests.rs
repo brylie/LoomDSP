@@ -174,7 +174,7 @@ fn make_slot_from_the_tile_menu() {
     let (mut app, slot, svf) = with_slot();
     assert_eq!(
         app.alerts.status(),
-        "Filter slot made. The cable from Highpass was removed: a slot has only the Filter role's ports."
+        "Filter slot made. The cable from High-pass was removed: a slot has only the Filter role's ports."
     );
     let snapshot = app.ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == slot).expect("the slot tile");
@@ -264,7 +264,7 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
     };
     assert_eq!(descriptor_id, "loom.filter.ladder");
     assert_eq!(cutoff, 900.0);
-    assert_eq!(resonance, 0.4);
+    assert_eq!(resonance, 0.109482);
     let tile = app
         .ui_snapshot()
         .tiles
@@ -307,7 +307,7 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
     {
         let node = app.session.controller.graph().node(loom_core::ModuleId(svf)).unwrap();
         assert_eq!(node.descriptor.id, "loom.filter.multimode");
-        assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.4);
+        assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.109482);
     }
     app.process(600);
     assert!(app.session.hierarchy.fading_slots().is_empty());

@@ -1007,7 +1007,7 @@ fn a_filled_slot_shows_its_parts_icon() {
 
 /// No built-in tile cuts a port label or caption, and no two pieces of
 /// text on a tile overlap or touch, now that labels may grow into empty space
-/// beside them (#455). Resonance, Bandpass, Highpass, Hysteresis,
+/// beside them (#455). Resonance, Band-pass, High-pass, Hysteresis,
 /// Controller, Smoothing, and Semitones were cut before.
 #[test]
 fn no_built_in_tile_text_is_cut_or_overlaps() {
@@ -1104,13 +1104,14 @@ fn toggles_and_radio_buttons_use_whole_values() {
 
 #[test]
 fn tiles_show_labels_not_names() {
-    // panels.md, Labels and hover text: Clock Divide's `n` knob says
-    // "Division", and its hover text keeps the name, which differs.
+    // panels.md, Labels and hover text: Clock Divide's `division` knob
+    // says "Division", and its hover text gives no name, which reads the
+    // same (ADR-0076: a key comes from its label).
     let divide = &loom_modules::logic::DIVIDE;
     let knob = &panel_view(divide).widgets[0];
     assert_eq!(knob.label, "Division");
-    assert_eq!(knob.hover.description, "Fires on every Nth trigger.");
-    assert_eq!(knob.hover.name.as_deref(), Some("division"));
+    assert_eq!(knob.hover.description, "How many clocks make one firing.");
+    assert_eq!(knob.hover.name, None, "`division` reads the same as \"Division\"");
     let reset = port_view(&divide.inputs[1], loom_core::Width::MONO);
     assert_eq!(reset.label, "Reset");
     assert_eq!(reset.hover.name, None, "`reset` reads the same as \"Reset\"");

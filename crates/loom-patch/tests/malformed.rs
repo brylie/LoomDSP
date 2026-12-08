@@ -133,7 +133,7 @@ fn edge_cases_load_safely() {
             false,
         ),
         (
-            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@2\")], modulation: [PatchModulation(source: (1, \"lowpass\"), target: (1, \"cutoff\"), depth: NaN)])".to_string(),
+            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@2\")], modulation: [PatchModulation(source: (1, \"low_pass\"), target: (1, \"cutoff\"), depth: NaN)])".to_string(),
             true,
         ),
         (

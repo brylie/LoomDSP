@@ -537,6 +537,11 @@ def tracked_files():
 # Written in a test function, before its patch text, to keep that text in
 # the old keys: the test checks that they are refused.
 OLD_ON_PURPOSE = "rename-keys: old on purpose"
+
+
+def old_on_purpose(text, at):
+    """True when the function `at` is in says it keeps old keys or versions on purpose."""
+    return OLD_ON_PURPOSE in text[max(text.rfind("fn ", 0, at), 0) : at]
 RAW = re.compile(r'r(#+)"(.*?)"\1', re.S)
 FENCE = re.compile(r"^```[a-z]*\n(.*?)^```", re.S | re.M)
 
@@ -556,7 +561,7 @@ def patch_texts(path, text):
             body = m.group(2)
             # A test that loads old keys on purpose marks its function, so
             # a rerun never makes the old patch new.
-            if OLD_ON_PURPOSE in text[max(text.rfind("fn ", 0, m.start()), 0) : m.start()]:
+            if old_on_purpose(text, m.start()):
                 continue
             i = body.find("Patch(")
             if i >= 0 and (i == 0 or not body[i - 1].isalnum()):
@@ -591,7 +596,7 @@ def bump_versions(text, mapping):
         pattern = re.compile(re.escape(base) + r"@(\d+)\b")
 
         def bumped(m, base=base, version=version):
-            kept = OLD_ON_PURPOSE in text[max(text.rfind("fn ", 0, m.start()), 0) : m.start()]
+            kept = old_on_purpose(text, m.start())
             return f"{base}@{version}" if int(m.group(1)) < version and not kept else m.group(0)
 
         text = pattern.sub(bumped, text)
@@ -672,7 +677,8 @@ def run(apply=False, mapping_path=MAPPING, out=sys.stdout):
 
 
 def guard(texts, mapping, out):
-    """Fails when a module of a changed set is still at an old version in any patch text."""
+    """Fails when a module of a changed set is still at an old version in any patch text,
+    except in a function marked as old on purpose."""
     failed = False
     for path, text in texts.items():
         if not path.endswith((".ron", ".rs", ".py", ".md")):
@@ -682,7 +688,7 @@ def guard(texts, mapping, out):
             if not version:
                 continue
             for m in re.finditer(re.escape(base) + r"@(\d+)", text):
-                if int(m.group(1)) < version:
+                if int(m.group(1)) < version and not old_on_purpose(text, m.start()):
                     line = text.count("\n", 0, m.start()) + 1
                     print(f"guard: {path}:{line} names {base}@{m.group(1)}", file=out)
                     failed = True

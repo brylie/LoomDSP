@@ -751,8 +751,10 @@ pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
     if !spec.options.choices.is_empty() {
         return crate::param::format(spec, value);
     }
+    if spec.options.percent {
+        return format!("{}%", (value * 100.0).round());
+    }
     match spec.unit {
-        "%" => format!("{}%", value.round()),
         "Hz" => hz_words(value),
         "dB" | "s" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),

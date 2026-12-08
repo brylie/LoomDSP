@@ -679,7 +679,7 @@ fn an_exposed_display_has_a_widget_among_the_controls() {
         )
         .replace(
             "Exposed(name: \"Cutoff\"",
-            "Exposed(name: \"Low\", module: 2, output: \"lowpass\"),\n                Exposed(name: \"Cutoff\"",
+            "Exposed(name: \"Low\", module: 2, output: \"low_pass\"),\n                Exposed(name: \"Cutoff\"",
         );
     let (controller, hierarchy, _) = load(&text);
     let graph = controller.graph();

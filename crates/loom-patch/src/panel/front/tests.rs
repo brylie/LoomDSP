@@ -71,10 +71,11 @@ fn what_stands_for_something_stays() {
 /// loader says: its items stay, with no repair, and are saved.
 #[test]
 fn the_items_of_an_older_module_stay() {
+    // rename-keys: old on purpose. Version 1 of the Multimode is the older one.
     let mut patch = file(r#"exposed: [Exposed(name: "Drive", module: 5, param: "drive")]"#);
     let mut older = patch.modules[0].clone();
     older.id = 5;
-    older.kind = "loom.filter.multimode@2".into();
+    older.kind = "loom.filter.multimode@1".into();
     patch.modules.push(older);
     assert_eq!(settle(&mut patch), []);
     assert_eq!(names(&patch), ["Drive"]);

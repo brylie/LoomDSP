@@ -64,7 +64,7 @@ fn each_phase_ring_says_its_line() {
     let clock = add(&mut c, "loom.clock.clock", &[]);
     assert_eq!(
         line(&c, clock, &out(0.5)),
-        "Clock phase ring, 1/4 rate. Cycle phase 0.50, from the transport."
+        "Clock phase ring, 1/4 note length. Cycle phase 0.50, from the transport."
     );
     let phase = add(&mut c, "loom.phase.generator", &[]);
     assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");

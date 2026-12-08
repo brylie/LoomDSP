@@ -682,6 +682,6 @@ fn a_copy_leaves_an_open_draft_out() {
         .iter()
         .find(|m| m.id == 4)
         .and_then(|m| m.params.get("resonance").copied());
-    assert_eq!(resonance, Some(0.6), "not the 0.5 being typed");
+    assert_eq!(resonance, Some(0.195737), "not the 0.5 being typed");
     assert!(app.session.value_draft.is_some(), "the draft is still open");
 }

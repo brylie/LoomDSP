@@ -109,7 +109,7 @@ fn the_jump_list_is_a_list_box_the_focus_enters_from_the_tree() {
     // Open the filter's connections and follow its output, which branches.
     ui.tap(Key::Right, Modifiers::NONE);
     let _ = ui.redraw();
-    let output = crate::outline::row_id(format!("module-{filter}-output-lowpass"));
+    let output = crate::outline::row_id(format!("module-{filter}-output-low_pass"));
     ui.send(Message::OutlineRow(output));
     let _ = ui.redraw();
     ui.tap(Key::Enter, Modifiers::NONE);

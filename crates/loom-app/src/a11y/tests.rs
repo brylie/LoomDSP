@@ -1376,7 +1376,7 @@ fn ui_with_control(kind: &str, label: &str) -> (crate::ui_test::Ui, u32, usize, 
 /// (ui-layer.md, section 7, rules 3 and 4).
 #[test]
 fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
-    let (mut ui, _, _, rate) = ui_with_control("loom.clock.clock", "Rate");
+    let (mut ui, _, _, rate) = ui_with_control("loom.clock.clock", "Note");
     let names = loom_modules::clock::CLOCK.params[0].options.choices;
     let triplet = names.iter().position(|name| *name == "1/32 triplet").unwrap();
     let set = request(Action::SetValue, rate, Some(ActionData::NumericValue(triplet as f64)));
@@ -1384,7 +1384,7 @@ fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
     act_at(&mut ui, set, now);
     let update = tree(&mut ui);
     let node = node(&update, rate);
-    assert_eq!(node.label(), Some("Rate"));
+    assert_eq!(node.label(), Some("Note length"), "the full label, not the caption");
     assert_eq!(node.description(), Some("1/32 triplet"));
     assert_eq!(node.numeric_value(), Some(triplet as f64));
 }
@@ -5294,7 +5294,7 @@ fn the_delays_face_says_a_new_note_at_once() {
         .and_then(|node| node.descriptor.param_index("note"))
         .expect("the Delay's note");
     // "1/4", a quarter note: 625 ms at 96 BPM.
-    ui.app_mut().set_param(7, note, 6.0);
+    ui.app_mut().set_param(7, note, 12.0);
     let _ = ui.redraw();
     let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
     let after = delay_face_words(&mut ui);

@@ -310,7 +310,7 @@ fn open_branch(ui: &mut Ui) {
             .iter()
             .map(|choice| choice.name.as_str())
             .collect::<BTreeSet<_>>(),
-        BTreeSet::from(["Lowpass to Amplifier In", "Lowpass to Scope In"])
+        BTreeSet::from(["Low-pass to Amplifier In", "Low-pass to Scope In"])
     );
 }
 
@@ -928,13 +928,13 @@ fn outline_cable_choices_reveal_a_destination_in_a_collapsed_section() {
     assert!(!ui.app().outline_rows().iter().any(|r| r.id == row(scope)));
     ui.send(Message::OutlineRow(row(filter)));
     ui.tap(Key::Right, NONE);
-    let output = row_id(format!("module-{filter}-output-lowpass"));
+    let output = row_id(format!("module-{filter}-output-low_pass"));
     ui.send(Message::OutlineRow(output));
     ui.tap(Key::Enter, NONE);
     assert!(ui.app().session.outline.has_jump());
     ui.tap(Key::Down, NONE);
     ui.tap(Key::Up, NONE);
-    assert_eq!(ui.a11y_tree().focused().name(), Some("Lowpass to Scope In"));
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Low-pass to Scope In"));
     ui.tap(Key::Enter, NONE);
     assert_eq!(focused(&mut ui), row(scope));
     assert!(

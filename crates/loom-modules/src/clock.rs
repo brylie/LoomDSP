@@ -255,7 +255,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         gate_row(4) + KNOB_ROWS,
         &[
             Widget::face(0, 0, COLUMNS, crate::phase::RING_ONE_ROWS, &CLOCK_FACE),
-            Widget::knob(0, MAIN_ROW, "note"),
+            Widget::knob(0, MAIN_ROW, "note").captioned("Note"),
             Widget::knob(3, MAIN_ROW, "width"),
             Widget::knob(6, MAIN_ROW, "swing"),
             Widget::light(9, MAIN_ROW, "fired").beside_knobs(),

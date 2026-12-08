@@ -395,8 +395,8 @@ fn restoring_a_snapshot_keeps_implied_ids() {
 fn a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything() {
     let text = VOICE
         .replace(
-            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"cutoff": 1000.0}),"#,
-            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"cutoff": 1000.0}),
+            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
+            r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
                 PatchModule(id: 6, kind: "loom.fx.delay-line@1"),"#,
         )
         .replace(

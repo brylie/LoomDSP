@@ -138,10 +138,10 @@ fn make_slot_moves_role_cables_and_drops_the_rest() {
     let made = hierarchy
         .make_slot(controller.graph(), svf, &roles::FILTER)
         .expect("the SVF fills Filter");
-    assert_eq!(made.removed, ["Highpass"]);
+    assert_eq!(made.removed, ["High-pass"]);
     assert_eq!(
         made_slot_text(&roles::FILTER, &made),
-        "Filter slot made. The cable from Highpass was removed: a slot has only the Filter role's ports."
+        "Filter slot made. The cable from High-pass was removed: a slot has only the Filter role's ports."
     );
     hierarchy.sync(&mut controller).expect("syncs");
     controller.commit().unwrap();
@@ -219,7 +219,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     // Cutoff came across (900 from the instance), resonance too; drive is the default.
     let node = controller.graph().node(ladder).unwrap();
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 900.0);
-    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.4);
+    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.109482);
     // Both parts are fed, and the fade sits between them and the output.
     let flat = cables(&controller);
     assert!(flat.contains(&((1, "out".into()), (svf.0, "in".into()))));
@@ -260,7 +260,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
         .unwrap();
     assert_eq!(
         slot_module.held[&PartKey::Module("loom.filter.multimode@2".into())].params["resonance"],
-        0.4
+        0.109482
     );
     assert!(
         hierarchy
@@ -296,7 +296,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     let svf2 = back.part;
     let node = controller.graph().node(svf2).unwrap();
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 400.0);
-    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.4);
+    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.109482);
     let state = hierarchy.slot(slot).unwrap();
     assert_eq!(
         state.held[&PartKey::Module("loom.filter.ladder@1".into())].params["drive"],

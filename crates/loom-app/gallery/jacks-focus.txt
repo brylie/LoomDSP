@@ -148,18 +148,18 @@ Canvas.text text "Octave" style=TextStyle { size: 9.0, line_height: 1.2, weight:
 Canvas.text text "SVF" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Lowpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Bandpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Highpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Band-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "High-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Notch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Lowpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "1.0 kHz" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "0.20" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "0.05" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "LFO" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -291,7 +291,7 @@ canvas.controls.arcs 765 143.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 
 canvas.controls.arcs 1042.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 1042.5 308.78 11 2.1 -2.3561945 2.668736 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1102.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
-canvas.controls.arcs 1102.5 308.78 11 2.1 -2.3561945 0.9424778 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 1102.5 308.78 11 2.1 -2.3561945 0.22578375 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 112.5 653.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 112.5 653.78 11 2.1 -2.3561945 2.5479467 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 112.5 1838.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
@@ -388,7 +388,7 @@ canvas.controls.shapes 1129.6418 168.5 1 53 #2e333bff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 1034.56 300.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
 canvas.controls.shapes 1043.0582 301.0619 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0.31254148 0 0 0 0
 canvas.controls.shapes 1094.56 300.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
-canvas.controls.shapes 1097.1265 304.70355 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 -1.4137167 0 0 0 0
+canvas.controls.shapes 1097.7687 307.85135 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 -2.1304107 0 0 0 0
 canvas.controls.shapes 5 536.25 215 51.25 #2b2e35ff #777d88ff 3.75 1 1 0 0 0 0 0
 canvas.controls.shapes 18 621 84 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
 canvas.controls.shapes 91 625.875 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
@@ -838,7 +838,7 @@ canvas.controls.over 1081.2343 199.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 1081.2343 205.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 1081.2343 211.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 1081.2343 217.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 1076.9843 205.9 10 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
+canvas.controls.over 1076.9843 213.96063 10 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
 canvas.overlay.cables 495 49 660 75 #9154f2ff 2.4 0 1.2 1
 canvas.overlay.cables 825 49 990 49 #35e6f5ff 2.4 0 1.2 1
 canvas.overlay.shapes 215 399 20 20 #00000000 #7ce08aff 10 1.5 1 0 0 0 0 0

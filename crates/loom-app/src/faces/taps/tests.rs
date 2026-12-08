@@ -211,10 +211,10 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     controller.set_param_named(id, "time_mode", 1.0).unwrap();
     let value = face_value(&controller);
     let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
-    assert_eq!(shown, [false, true, true], "Note and Feedback in Notes");
+    assert_eq!(shown, [false, true, true], "Note length and Feedback in Notes");
     assert_eq!(
         value.readouts[0],
-        ("Note".to_string(), "1/8 dotted, 375 ms".to_string())
+        ("Note length".to_string(), "1/8 dotted, 375 ms".to_string())
     );
     controller.set_param_named(id, "mode", 4.0).unwrap();
     let value = face_value(&controller);
@@ -253,7 +253,7 @@ fn a_held_note_says_held_and_points_past_the_end() {
     let value = crate::faces::value(node.descriptor, face, node, 48_000.0, slow, &|_| false);
     assert_eq!(
         value.readouts[0],
-        ("Note".to_string(), "1 bar, held at 8.0 s".to_string())
+        ("Note length".to_string(), "1 bar, held at 8.0 s".to_string())
     );
     assert!(value.line.contains("Held at 8.0 s, 1 bar."), "{}", value.line);
     let loom_canvas::FacePicture::Taps(picture) = &value.picture else {
@@ -264,7 +264,7 @@ fn a_held_note_says_held_and_points_past_the_end() {
 }
 
 /// The tape echo patch at 100%, the Full step, where a face's handle takes
-/// a press, with its Delay (module 7) at `feedback` percent.
+/// a press, with its Delay (module 7) at `feedback`, a share.
 fn delay_at_full(feedback: f32) -> crate::ui_test::Ui {
     use loom_ui_core::{Key, Modifiers};
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
@@ -299,7 +299,7 @@ fn delay_face(ui: &mut crate::ui_test::Ui) -> crate::snapshot::Widget {
         .clone()
 }
 
-/// The Delay's feedback now, in percent.
+/// The Delay's feedback now, as a share.
 fn feedback_now(ui: &crate::ui_test::Ui) -> f32 {
     let node = ui
         .app()
@@ -324,16 +324,16 @@ fn feedback_handle(ui: &mut crate::ui_test::Ui) -> loom_ui_core::Point {
 /// headless `Ui` test).
 #[test]
 fn the_delays_feedback_handle_moves_up_and_down_only() {
-    let mut ui = delay_at_full(20.0);
+    let mut ui = delay_at_full(0.2);
     let handle = feedback_handle(&mut ui);
     ui.drag(handle, loom_ui_core::Point::new(handle.x, handle.y - 100.0), 8);
-    assert!((feedback_now(&ui) - 70.0).abs() < 0.01, "{}", feedback_now(&ui));
+    assert!((feedback_now(&ui) - 0.7).abs() < 1e-4, "{}", feedback_now(&ui));
     // Past the double-click time, so the second press is no reset.
     let _ = ui.wake_after(std::time::Duration::from_secs(1));
     let handle = feedback_handle(&mut ui);
     ui.drag(handle, loom_ui_core::Point::new(handle.x + 60.0, handle.y), 8);
     assert!(
-        (feedback_now(&ui) - 70.0).abs() < 0.01,
+        (feedback_now(&ui) - 0.7).abs() < 1e-4,
         "sideways: {}",
         feedback_now(&ui)
     );
@@ -346,7 +346,7 @@ fn the_delays_feedback_handle_moves_up_and_down_only() {
 /// Handles that meet; headless `Ui` test).
 #[test]
 fn the_delays_handles_that_meet_take_the_nearest_and_the_later_on_a_tie() {
-    let mut ui = delay_at_full(25.0);
+    let mut ui = delay_at_full(0.25);
     let set = |ui: &mut crate::ui_test::Ui, name: &str, value: f32| {
         let index = DELAY.param_index(name).expect(name);
         ui.app_mut().set_param(7, index, value);
@@ -378,7 +378,7 @@ fn the_delays_handles_that_meet_take_the_nearest_and_the_later_on_a_tie() {
     );
     let from = crate::faces::tests::on_screen(&mut ui, half);
     ui.drag(from, loom_ui_core::Point::new(from.x, from.y - 20.0), 4);
-    assert!(feedback_now(&ui) > 25.0, "Feedback took the tie: {}", feedback_now(&ui));
+    assert!(feedback_now(&ui) > 0.25, "Feedback took the tie: {}", feedback_now(&ui));
     assert_eq!(time_now(&ui), before, "Time stayed");
     // Nearer Time's centre, on its far side from Feedback: Time.
     let _ = ui.wake_after(std::time::Duration::from_secs(1));
@@ -419,7 +419,7 @@ fn the_note_handle_is_a_slider_over_the_choice_index() {
         .set_param(7, DELAY.param_index("note").unwrap(), note_index("1 bar"));
     let _ = ui.redraw();
     let tree = ui.a11y_tree();
-    let slider = tree.node("Note handle");
+    let slider = tree.node("Note length handle");
     let last = DELAY.params[DELAY.param_index("note").unwrap()].options.choices.len() - 1;
     assert_eq!(slider.range(), Some((0.0, last as f64)));
     assert_eq!(slider.numeric_step(), Some(1.0));
@@ -429,9 +429,9 @@ fn the_note_handle_is_a_slider_over_the_choice_index() {
         "{:?}",
         slider.description()
     );
-    ui.a11y_action("Note handle", accesskit::Action::Increment);
+    ui.a11y_action("Note length handle", accesskit::Action::Increment);
     assert_eq!(note_now(&ui), note_index("1 bar dotted"), "in 4/4, the select's next");
-    ui.a11y_set_value("Note handle", 3.0);
+    ui.a11y_set_value("Note length handle", 3.0);
     assert_eq!(note_now(&ui), 3.0, "SetValue takes an index");
 }
 
@@ -455,7 +455,10 @@ fn a_held_handle_says_where_it_is_held() {
     set(&mut ui, "mode", mode_index("Clean"));
     notes_at(&mut ui, 20.0, 4.0, "1 bar");
     let tree = ui.a11y_tree();
-    assert_eq!(tree.node("Note handle").description(), Some("1 bar, held at 8.0 s"));
+    assert_eq!(
+        tree.node("Note length handle").description(),
+        Some("1 bar, held at 8.0 s")
+    );
 }
 
 /// The Feedback handle's description is its value, then what its height
@@ -549,7 +552,7 @@ fn axis_point(ui: &mut crate::ui_test::Ui, seconds: f32) -> loom_ui_core::Point 
 /// handle's twin; headless `Ui` test).
 #[test]
 fn the_note_handle_snaps_to_the_nearest_true_place() {
-    let mut ui = delay_at_full(40.0);
+    let mut ui = delay_at_full(0.4);
     // 3/4 at 96 BPM: "1 bar" is 1.875 s, as is "1/2 dotted".
     notes_at(&mut ui, 96.0, 3.0, "1/4");
     let from = axis_point(&mut ui, 0.625);
@@ -582,7 +585,7 @@ fn the_note_handle_snaps_to_the_nearest_true_place() {
 /// choice as a handle's twin; headless `Ui` test).
 #[test]
 fn a_note_drag_snaps_to_the_places_after_a_tempo_change() {
-    let mut ui = delay_at_full(40.0);
+    let mut ui = delay_at_full(0.4);
     notes_at(&mut ui, 120.0, 4.0, "1/8");
     let at = axis_point(&mut ui, 0.25);
     ui.move_to(at);
@@ -614,7 +617,7 @@ fn a_note_drag_snaps_to_the_places_after_a_tempo_change() {
 /// as a handle's twin).
 #[test]
 fn a_note_drag_puts_back_a_change_made_during_it() {
-    let mut ui = delay_at_full(40.0);
+    let mut ui = delay_at_full(0.4);
     notes_at(&mut ui, 120.0, 4.0, "1/8");
     let at = axis_point(&mut ui, 0.25);
     ui.move_to(at);
@@ -635,7 +638,7 @@ fn a_note_drag_puts_back_a_change_made_during_it() {
 /// value, so Notes mode comes back as it was left (module-faces.md, Modes).
 #[test]
 fn a_note_drag_writes_nothing_once_its_handle_is_hidden() {
-    let mut ui = delay_at_full(40.0);
+    let mut ui = delay_at_full(0.4);
     notes_at(&mut ui, 120.0, 4.0, "1/8");
     let at = axis_point(&mut ui, 0.25);
     let quarter = axis_point(&mut ui, 0.5);
@@ -656,7 +659,7 @@ fn a_note_drag_writes_nothing_once_its_handle_is_hidden() {
 /// Modes; headless `Ui` test).
 #[test]
 fn a_time_drag_writes_nothing_once_its_handle_is_hidden() {
-    let mut ui = delay_at_full(40.0);
+    let mut ui = delay_at_full(0.4);
     ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 0.0);
     let _ = ui.redraw();
     let target = delay_face(&mut ui).handles[0];
@@ -684,9 +687,9 @@ fn the_arrows_step_the_notes_at_the_axis_end_each_with_its_arrow() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     notes_at(&mut ui, 20.0, 4.0, "1 bar");
     let face = DELAY.face().expect("the face").1;
-    let handle: &[&str] = &["Delay, Filters and effects", "Note handle"];
+    let handle: &[&str] = &["Delay, Filters and effects", "Note length handle"];
     ui.a11y_action(handle, accesskit::Action::Focus);
-    assert_eq!(ui.a11y_tree().focused().name(), Some("Note handle"));
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Note length handle"));
     // Inside a face of several handles the arrows move between them, so
     // the handle takes Space, its grab, first (module-faces.md, With
     // several).
@@ -729,7 +732,11 @@ fn the_focus_moves_between_time_and_note_with_the_time_mode() {
     assert_eq!(ui.a11y_tree().focused().name(), Some("Time handle"));
     ui.app_mut().set_param(7, mode, 1.0);
     let _ = ui.redraw();
-    assert_eq!(ui.a11y_tree().focused().name(), Some("Note handle"), "into Notes");
+    assert_eq!(
+        ui.a11y_tree().focused().name(),
+        Some("Note length handle"),
+        "into Notes"
+    );
     ui.app_mut().set_param(7, mode, 0.0);
     let _ = ui.redraw();
     assert_eq!(ui.a11y_tree().focused().name(), Some("Time handle"), "and back");
@@ -997,7 +1004,7 @@ fn the_delays_time_handle_sits_on_its_knob_at_every_setting() {
     controller.set_param_named(id, "time", 0.3).unwrap();
     for mode in 0..6 {
         for taps in 1..=4 {
-            for feedback in [0.0, 50.0, 100.0] {
+            for feedback in [0.0, 0.5, 1.0] {
                 for (name, value) in [("mode", mode as f32), ("taps", taps as f32), ("feedback", feedback)] {
                     controller.set_param_named(id, name, value).unwrap();
                 }
@@ -1165,7 +1172,7 @@ fn an_assignment_on_note_in_notes_mode_shows_a_band_and_says_it() {
         (to - log_position(time_now, axis)).abs() < 1e-3,
         "to {to}, time now {time_now}"
     );
-    let sentence = "1 assignment moves the time 375 to 750 ms.";
+    let sentence = "1 assignment moves the time 375 to 500 ms.";
     let line = app.face_line(id.0, index).expect("its line");
     assert!(line.contains(sentence), "{sentence:?} in {line:?}");
     let text = app.session.values.face_text(id.0, index).expect("its description");
@@ -1303,7 +1310,7 @@ fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
     let right = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Right, Modifiers::NONE);
     let down = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Down, Modifiers::NONE);
     let left = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Left, Modifiers::NONE);
-    assert!(up > 40.0 && down < 40.0, "up {up}, down {down}");
+    assert!(up > 0.4 && down < 0.4, "up {up}, down {down}");
     assert_eq!((right, left), (up, down), "Right as Up, Left as Down");
 }
 
@@ -1525,7 +1532,7 @@ fn a_modulated_tempo_gives_the_face_the_time_the_engine_plays() {
         .and_then(|v| v.face.clone())
         .unwrap();
     let (label, words) = &face.readouts[0];
-    assert_eq!(label, "Note");
+    assert_eq!(label, "Note length");
     let said = loom_core::seconds_text(f64::from(time_now), None);
     assert!(words.ends_with(&said), "{words} against the engine's {said}");
 }

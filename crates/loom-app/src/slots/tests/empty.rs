@@ -548,7 +548,7 @@ fn stacked(copies: u32, part: bool) -> String {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.filter.multimode@2\"),\n",
+            "                PatchModule(id: 3, kind: \"loom.filter.multimode@2\", params: {\"resonance\": 0.0479128}),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -886,6 +886,7 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
 fn stereo_effect(part: bool) -> String {
     let text = stacked(4, true)
         .replace("loom.role.filter@1", "loom.role.effect@1")
+        .replace(r#", params: {"resonance": 0.0479128}"#, "")
         .replace("loom.filter.multimode@2", "loom.fx.dynamics@2");
     if part {
         text

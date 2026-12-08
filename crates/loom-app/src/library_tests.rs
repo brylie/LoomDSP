@@ -1639,7 +1639,10 @@ fn a_library_part_past_the_data_limit_is_refused() {
     let data = crate::tests::unknown_data();
     let comb = COMB_FILE.replace("@1\", params: {\"cutoff\": 500.0}", &format!("@1\", {data}"));
     write(&dir.0, "Filters/Comb.ron", &comb);
-    let host = SLOT_HOST.replace("@1\", params: {\"cutoff\": 300.0}", &format!("@1\", {data}"));
+    let host = SLOT_HOST.replace(
+        "@2\", params: {\"resonance\": 0.0479128, \"cutoff\": 300.0}",
+        &format!("@2\", {data}"),
+    );
     let mut app = app_with(&host, &dir.0);
     let before = app.current_patch();
     let _ = app.send(Message::SwapSlot {

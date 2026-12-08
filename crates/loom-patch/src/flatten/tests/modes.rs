@@ -211,8 +211,8 @@ fn stereo_spread_adds_a_stereo_sum() {
 #[test]
 fn seeds_differ_per_copy() {
     let text = voice_with(r#"mode: Stack, copies: 3,"#).replace(
-        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"cutoff": 1000.0}),"#,
-        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"cutoff": 1000.0}), PatchModule(id: 8, kind: "loom.osc.noise@1", params: {"seed": 65535.0}),"#,
+        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
+        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}), PatchModule(id: 8, kind: "loom.osc.noise@1", params: {"seed": 65535.0}),"#,
     );
     let (flat, ids) = flatten(&text);
     let seeds: Vec<f32> = [vec![7, 8], vec![7, COPY_STEP + 1, 8], vec![7, COPY_STEP + 2, 8]]

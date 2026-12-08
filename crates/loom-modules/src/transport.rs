@@ -184,7 +184,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             Widget::light(3, crate::phase::RING_ONE_ROWS, "beat"),
             Widget::momentary(0, crate::phase::RING_ONE_ROWS + 2, "reset"),
             Widget::number(6, crate::phase::RING_ONE_ROWS, "tempo"),
-            Widget::knob(6, crate::phase::RING_ONE_ROWS + 2, "beats"),
+            Widget::knob(6, crate::phase::RING_ONE_ROWS + 2, "beats").captioned("Beats"),
             Widget::knob(9, crate::phase::RING_ONE_ROWS + 2, "beat_unit"),
         ],
     ),

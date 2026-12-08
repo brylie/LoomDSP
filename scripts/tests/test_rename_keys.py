@@ -96,6 +96,15 @@ class RenameTests(unittest.TestCase):
         self.assertEqual(bumped.count("loom.fx.delay@1"), 1)
         self.assertEqual(bumped.count("loom.fx.delay@2"), 1)
 
+    def test_the_guard_passes_a_test_marked_old_on_purpose(self):
+        import io
+
+        kept = 'fn kept() {\n    // rename-keys: old on purpose\n    "loom.fx.delay@1";\n}\n'
+        out = io.StringIO()
+        self.assertFalse(rk.guard({"x.rs": kept}, MAPPING, out), out.getvalue())
+        changed = 'fn changed() {\n    "loom.fx.delay@1";\n}\n'
+        self.assertTrue(rk.guard({"x.rs": kept + changed}, MAPPING, io.StringIO()))
+
     def test_a_nested_subpatch_maps_its_own_ids(self):
         text = """Patch(
     subpatches: {

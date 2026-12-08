@@ -21,7 +21,7 @@ fn collapsing_three_modules_gives_two_inputs_and_one_output() {
         inputs.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>(),
         ["Pitch", "Cutoff"]
     );
-    assert_eq!(outputs[0].1, "Lowpass");
+    assert_eq!(outputs[0].1, "Low-pass");
     // The members kept their ids and moved inside.
     assert_eq!(hierarchy.level_of(ModuleId(3)), hierarchy.path_of(made.instance));
     assert_eq!(hierarchy.path_of(ModuleId(3)).last(), 3);

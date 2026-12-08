@@ -39,7 +39,14 @@ fn free_knob(ui: &mut Ui) -> (Point, String) {
         });
     let bounds = knob.bounds.expect("its bounds");
     let world = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
-    (on_canvas(ui, world), knob.label.clone())
+    // The tile shows a caption, as "Beats"; the panel exposes the full
+    // label, as "Beats per bar" (panels.md, principle 10).
+    let transport = &loom_modules::transport::TRANSPORT;
+    let full = (transport.panel.widgets.iter())
+        .find(|widget| widget.caption == Some(knob.label.as_str()))
+        .and_then(|widget| transport.params.iter().find(|spec| widget.binds(spec.name)))
+        .map_or_else(|| knob.label.clone(), |spec| spec.label.to_string());
+    (on_canvas(ui, world), full)
 }
 
 /// Where the exposed knob `label` of SVF's tile is in the window.
@@ -820,14 +827,23 @@ fn a_drop_on_a_filled_panel_grows_it_no_more_than_it_needs() {
     assert_eq!(panel_size(&ui), (before.0.max(x + w), before.1.max(y + h)));
 }
 
-/// The UI ID of the Transport tile's widget called `label`, on the canvas.
+/// The UI ID of the Transport tile's widget called `label`, on the canvas:
+/// its caption, or its parameter's full label where the tile shows a
+/// caption in its place.
 fn tile_control_id(ui: &Ui, label: &str) -> UiId {
     let snapshot = ui.app().ui_snapshot();
     let tile = (snapshot.tiles.iter())
         .find(|tile| tile.id == TRANSPORT)
         .expect("the Transport tile");
+    let transport = &loom_modules::transport::TRANSPORT;
+    let full = |widget: &str| {
+        (transport.panel.widgets.iter())
+            .find(|w| w.caption == Some(widget))
+            .and_then(|w| transport.params.iter().find(|spec| w.binds(spec.name)))
+            .is_some_and(|spec| spec.label == label)
+    };
     let widget = (tile.widgets.iter())
-        .position(|widget| widget.label == label)
+        .position(|widget| widget.label == label || full(&widget.label))
         .expect("the widget");
     let ids = ui.app().a11y_widget_ids(&snapshot);
     ids.get(TRANSPORT, widget).expect("a UI ID").clone()

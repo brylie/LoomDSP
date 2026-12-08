@@ -61,7 +61,7 @@ fn the_snapshot_reports_it() {
         ui.app().session.controller.graph(),
         &ui.app().session.hierarchy,
         xy,
-        "display:x_out",
+        "display:x",
     );
     assert_eq!(part, Ok(crate::targets::Part::Display(xy, 0)));
 }
