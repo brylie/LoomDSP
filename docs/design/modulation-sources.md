@@ -3,7 +3,7 @@
 How the Envelope follower, the Function generator, and Note values turn a sound, a trigger, or the notes being played into control signals, and how the built-in Vibrato puts an LFO, an envelope, and a depth together.
 
 - **Kind:** living specification.
-- **Status:** Agreed, M3 (navigator, plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08).
+- **Status:** Implemented, M3 (agreed by the navigator on plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08).
 - **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes as per-voice signals), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory in `loom-theory`), and [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds).
 - **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-03, MT-ENV-04, MT-MOD-03, and MT-MOD-04](../product/module-catalogue.md).
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md), section [Following a level](../learn/dynamics-detection.md#following-a-level), for the follower. [Envelopes](../learn/envelopes.md) for the stages and the curve. [Triggers and gates](../learn/triggers-and-gates.md). [Pitch](../learn/pitch.md) for pitch units.
@@ -138,24 +138,25 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 
 ## Acceptance criteria
 
-- [ ] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`loom-dsp` test).
-- [ ] Follower: in RMS, a full-scale sine settles at 1/√2; in Peak, at 1 (test).
-- [ ] Follower: the gate rises above the threshold and falls only 6 dB below it (test).
-- [ ] Follower: an out-of-phase stereo pair reads as loud as one side (test).
-- [ ] Follower: the filter at High-pass 1 kHz lowers a 100 Hz tone's level by at least 30 dB at steady state (test).
-- [ ] Function generator: a rise from 0 reaches 1 on frame `round(rise × rate)` after the trigger, within one frame (test).
-- [ ] Function generator: the level holds 1 while the trigger is high, then falls to `in` (test).
-- [ ] Function generator: in Hold, the level stays at 1 after the trigger falls, and a new trigger does not move it (test).
-- [ ] Function generator: a retrigger during a fall starts the rise from the present level, with no jump (test).
-- [ ] Function generator: with Loop on and `in` at 0, the period is rise plus fall, within two frames (test).
-- [ ] Function generator: with nothing running, `out` follows a step on `in` at 1 per rise time (test).
-- [ ] Function generator: in Notes, the time follows the tempo (test).
-- [ ] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (test).
-- [ ] Note values: a note in 19-note equal temperament lights the nearest name (test).
+- [x] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`a_step_reaches_its_time_constant_after_one_attack_time`, `a_stopped_step_falls_to_its_time_constant_after_one_release_time` in `loom-dsp`).
+- [x] Follower: in RMS, a full-scale sine settles at 1/√2; in Peak, at 1 (`a_sine_reads_its_rms_and_its_peak`, `a_sine_reads_one_in_peak_and_its_rms_in_rms`).
+- [x] Follower: the gate rises above the threshold and falls only 6 dB below it (`the_gate_closes_six_db_below_the_threshold`).
+- [x] Follower: an out-of-phase stereo pair reads as loud as one side (`an_out_of_phase_pair_reads_as_loud_as_one_side`).
+- [x] Follower: the filter at High-pass 1 kHz lowers a 100 Hz tone's level by at least 30 dB at steady state (`the_high_pass_filter_hides_a_low_tone`).
+- [x] Function generator: a rise from 0 reaches 1 on frame `round(rise × rate)` after the trigger, within one frame (`a_trigger_rises_then_falls_to_the_input`).
+- [x] Function generator: the level holds 1 while the trigger is high, then falls to `in` (`a_held_trigger_holds_the_top`).
+- [x] Function generator: in Hold, the level stays at 1 after the trigger falls, and a new trigger does not move it (`hold_stays_at_the_top`).
+- [x] Function generator: a retrigger during a fall starts the rise from the present level, with no jump (`a_retrigger_rises_from_the_present_level`).
+- [x] Function generator: with Loop on and `in` at 0, the period is rise plus fall, within two frames (`loop_cycles_with_a_period_of_rise_plus_fall`).
+- [x] Function generator: with nothing running, `out` follows a step on `in`, rising by 1 per rise time and falling by 1 per fall time (`the_input_is_slewed_while_nothing_runs`).
+- [x] Function generator: in Notes, the time follows the tempo (`notes_follow_the_tempo`).
+- [x] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (`a_c_major_triad_counts_three_and_lights_c_e_g`).
+- [x] Note values: the readout and the spoken line name no notes, one note, and all 12 with sharps (`the_words_name_the_notes`).
+- [x] Note values: a note in 19-note equal temperament lights the nearest name (`a_note_in_another_tuning_lights_the_nearest_name`).
 - [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
 - [x] Vibrato: Amount sets the width, and a depth input of 0 stops it (`amount_and_depth_set_the_width`).
 - [x] Vibrato: the built-in file and the example's sub-patch are the same (`loom-app` built-in tests).
-- [ ] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (checks).
+- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::envelope_follower`, `function_generator`, `note_values`; `docs/modules/`; sheets looked at; catalogue rows Built).
 
 ## Out of scope
 
