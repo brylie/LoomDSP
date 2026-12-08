@@ -666,9 +666,12 @@ const SWITCH: usize = 1_000;
 const FADE: usize = 240;
 
 /// The largest step a linear crossfade from `from` to `to` over [`FADE`]
-/// frames can take over `frames`, by construction: the largest step either
-/// read takes there, plus the most the mix can add in one frame, the
-/// largest gap between the two reads divided by the fade's length.
+/// frames can take over `frames`: the largest step either read takes
+/// there, plus the most the mix can add in one frame, the largest gap
+/// between the two reads divided by the fade's length. It holds by
+/// construction for the Delay Line, whose output is the mix of the two
+/// reads. In the All-Pass the blended read feeds the loop, so there it is
+/// an observed bound.
 fn crossfade_step_bound(from: &[f32], to: &[f32], frames: std::ops::Range<usize>) -> f32 {
     let gap = frames.clone().map(|i| (to[i] - from[i]).abs()).fold(0.0, f32::max);
     largest_step(from, frames.clone()).max(largest_step(to, frames)) + gap / FADE as f32
@@ -783,7 +786,10 @@ fn a_quality_change_crossfades_the_allpass() {
     assert_eq!(switched[..=SWITCH], standard[..=SWITCH]);
     assert_ne!(switched[SWITCH + FADE..], standard[SWITCH + FADE..]);
     let region = SWITCH - 10..SWITCH + FADE + 10;
-    let bound = crossfade_step_bound(&standard, &high, region.clone());
+    // Observed, not by construction: the blended read feeds the loop, so
+    // the output is not the mix of the two levels' outputs. The margin is
+    // the peak check's.
+    let bound = crossfade_step_bound(&standard, &high, region.clone()) * 1.05;
     assert!(largest_step(&switched, region) <= bound);
     let peak = |out: &[f32]| out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
     assert!(peak(&switched) <= peak(&standard).max(peak(&high)) * 1.05);
