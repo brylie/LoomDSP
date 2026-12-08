@@ -104,6 +104,26 @@ PatchModule(id: 8, kind: "loom.seq.note-cycle@1", data: {
   - A right half of more than 31 points keeps its first 30 and its last.
   - A marker on a point of the left half goes to the new point at the same place, if there is one, and is left out if not.
 
+### Lanes
+
+**Status:** Agreed (2026-12-08, [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md)). Not built: M3.5. The Automation module is the only user ([automation lanes](automation-lanes.md)).
+
+A Lanes slot holds up to 8 lanes of values over song position. It is a kind of its own, `Lanes`, beside `Curve`, `Pattern`, `Buffer`, `Notes`, and `Tuning`.
+
+| Field | Meaning |
+|---|---|
+| `lanes` | A map from the lane's place, 0 to 7, to the lane. A place that is not listed holds no lane. |
+| `label` | The player's name for the lane, up to 64 characters, cleaned as [a name in a message](#names). Left out when empty. |
+| `points` | `(beat, value, bend)`: the position in quarter-note beats from bar 1, as an `f64`, 0 or more; the value from 0 to 1; the bend from -1 to 1 of the segment that starts at the point, so the last point's is 0. In the order of their positions. |
+
+- **A beat is a quarter note,** as in [notes](#notes), in every time signature. A time signature change moves the bar lines, not the points.
+- **Each segment follows the curve's segment rule** (`Curve::value_at`, [panel widgets](panel-widgets.md#curve)). Two points at one beat are a jump.
+- **Up to 4,096 points in a lane.** In memory a point is 16 bytes, so a full slot is 512 KB. Written in full it is at most about 1.5 MB of patch text ([automation lanes](automation-lanes.md#limits-and-sizes)).
+- **A slot that holds no lane is not written,** as a slot at its default.
+- **Lane heights are not data.** They are saved with the patch's view ([automation lanes](automation-lanes.md#in-the-patch-file)).
+- **Cut to fit:** places past 7 are left out. Of more than 4,096 points, the first 4,095 and the last are kept. A point left of the one before it is moved to the same beat. A negative or non-finite beat becomes 0; values and bends are limited to their range. A label is cleaned and cut to 64 characters.
+- **Reaching the audio thread, undo, and copies** are as for curves ([rule 1](#reaching-the-audio-thread)): built on the control thread, swapped at a buffer boundary, one undo step per gesture.
+
 ### Patterns
 
 - Each lane is one variant of a tagged enum: `Steps` or [`Chords`](#chords). A slot declares for each lane which of these it holds, and for a `Steps` lane whether it holds gates, values, or both.

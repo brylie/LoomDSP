@@ -359,6 +359,7 @@ These details were settled while building the module.
 
 - In M1, the jumps are a reset and a time signature change (rule 10). Starting, stopping, and tempo changes are not jumps.
 - A reset sets the position to 0. It counts as a jump at the first frame of the next buffer, whether the transport is running or stopped. A stopped transport stays stopped, and starts from bar 1 later.
+- **Locate** sets the position to a chosen beat, from the Automation dock's ruler. Like a reset, it moves the anchor to the first frame of the next buffer and counts as a jump there, running or stopped, so the position after it is computed from the anchor, never summed. `Controller::locate(beats)` asks for it. With a host or MIDI clock source it does nothing. Agreed, not built: M3.5 ([automation lanes](automation-lanes.md#locate), ADR-0077).
 
 ### `ProcessContext`
 
