@@ -144,7 +144,9 @@ impl Fbm {
     pub fn tick(&mut self, step: f64, layers: u32) -> f64 {
         debug_assert!(step.is_nan() || step >= 0.0, "step must not be negative, got {step}");
         let value = self.value(layers);
-        let along = self.along + step.max(0.0);
+        // A NaN or infinite step moves nothing, so the state stays finite.
+        let step = if step.is_finite() { step.max(0.0) } else { 0.0 };
+        let along = self.along + step;
         let whole = along.floor();
         // Wrapping is the point: the curve repeats after 2^32 points.
         self.point = self.point.wrapping_add(whole as u64 as u32);

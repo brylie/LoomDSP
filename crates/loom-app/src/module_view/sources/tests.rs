@@ -17,11 +17,6 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.gate.step-select", "gate8", "the cycle has four steps"),
     ("loom.math.constant", "out", "a constant, 0 as it comes"),
     ("loom.pitch.constant", "out", "a constant, middle C (0) as it comes"),
-    (
-        "loom.phys.bounce",
-        "end",
-        "the ball is still bouncing when the run ends",
-    ),
     ("loom.struct.input", "out", "at the root nothing feeds a Patch Input"),
     ("loom.io.audio-in", "out", "no audio device in a test"),
     ("loom.io.midi-note", "pressure", "no key pressure in the test message"),

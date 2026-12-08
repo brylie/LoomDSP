@@ -247,7 +247,7 @@ fn panels_follow_the_spec() {
             "loom.clock.counter" => &["wrapped"],
             "loom.gate.shaper" => &["gate"],
             "loom.phase.coupled" => &["fired1", "fired2", "fired3", "fired4"],
-            "loom.phys.bounce" => &["bounce"],
+            "loom.phys.bounce" => &["landed"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);
@@ -355,7 +355,9 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
-            // A ratio and a Q are heard as multiples, as a frequency is.
+            // A ratio and a Q are heard as multiples, as a frequency is, and
+            // so is Brownian's speed: it sets how far the particle moves per
+            // second, a rate over three decades like a frequency.
             let multiple = [
                 ("loom.fx.dynamics", "ratio"),
                 ("loom.filter.eq", "mid_q"),

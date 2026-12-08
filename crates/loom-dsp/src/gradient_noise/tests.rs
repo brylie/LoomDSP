@@ -147,12 +147,14 @@ fn golden_bits() {
 /// The value `golden_bits` checks.
 const GOLDEN: u64 = 4_597_453_446_611_260_976;
 
-/// A step that is not a number moves nothing.
+/// A step that is not a number, or is infinite, moves nothing.
 #[test]
-fn a_nan_step_moves_nothing() {
+fn a_nan_or_infinite_step_moves_nothing() {
     let mut noise = Fbm::new(3);
     noise.tick(0.25, 1);
     let before = noise;
     let _ = noise.tick(f64::NAN, 1);
+    assert_eq!(noise, before);
+    let _ = noise.tick(f64::INFINITY, 1);
     assert_eq!(noise, before);
 }

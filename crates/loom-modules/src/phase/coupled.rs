@@ -3,7 +3,7 @@
 //! (docs/design/living-systems.md). The algorithm is
 //! `loom_dsp::systems::pulse_coupled`, after Mirollo and Strogatz (1990).
 
-use crate::rand::{seed_from, seed_param, stream};
+use crate::rand::{COUPLED_STREAM, seed_from, seed_param, stream};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
@@ -17,13 +17,13 @@ const PHASES: usize = 4;
 /// The largest `f32` below 1, so an output phase never reads 1.
 const BELOW_ONE: f32 = 1.0 - f32::EPSILON / 2.0;
 
-/// One phase output.
-const fn phase_output(name: &'static str, label: &'static str) -> PortSpec {
+/// One phase output, with a description that names which phase it is.
+const fn phase_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
         signal: SignalType::Phase,
-        description: "This phase, from 0 to 1. Each firing of another phase pulls it forward.",
+        description,
         default: PortDefault::Value(0.0),
         range: PortRange::Signal,
         channels: Channels::PerChannel,
@@ -74,10 +74,26 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
         channels: Channels::Downmix,
     }],
     outputs: &[
-        phase_output("phase1", "Phase 1"),
-        phase_output("phase2", "Phase 2"),
-        phase_output("phase3", "Phase 3"),
-        phase_output("phase4", "Phase 4"),
+        phase_output(
+            "phase1",
+            "Phase 1",
+            "The first of the four phases, from 0 to 1. Each firing of another phase pulls it forward.",
+        ),
+        phase_output(
+            "phase2",
+            "Phase 2",
+            "The second of the four phases, from 0 to 1. Each firing of another phase pulls it forward.",
+        ),
+        phase_output(
+            "phase3",
+            "Phase 3",
+            "The third of the four phases, from 0 to 1. Each firing of another phase pulls it forward.",
+        ),
+        phase_output(
+            "phase4",
+            "Phase 4",
+            "The fourth of the four phases, from 0 to 1. Each firing of another phase pulls it forward.",
+        ),
         fire_output("fire1", "Fire 1"),
         fire_output("fire2", "Fire 2"),
         fire_output("fire3", "Fire 3"),
@@ -98,8 +114,8 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "spread",
             label: "Spread",
-            description: "How far the four rates differ. Each phase's rate is the Rate times 1 plus this share \
-                          times its own offset, from -1/2 to 1/2, which the seed picks.",
+            description: "How far apart the four rates are. At 0% all four run at Rate. At 20% they run from 10% \
+                          below to 10% above it. The seed picks where each one falls.",
             min: 0.0,
             max: 1.0,
             default: 0.2,
@@ -124,15 +140,15 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Coupled::new(config))),
     panel: Panel::new(
         12,
-        5,
+        6,
         &[
             Widget::knob(1, 0, "rate"),
             Widget::knob(4, 0, "spread"),
             Widget::knob(7, 0, "pull"),
-            Widget::light(0, 3, "fired1"),
-            Widget::light(3, 3, "fired2"),
-            Widget::light(6, 3, "fired3"),
-            Widget::light(9, 3, "fired4"),
+            Widget::light(0, 4, "fired1"),
+            Widget::light(3, 4, "fired2"),
+            Widget::light(6, 4, "fired3"),
+            Widget::light(9, 4, "fired4"),
         ],
     ),
     displays: &[
@@ -146,9 +162,10 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// The stream number each phase's offset and start come from
-/// (`rand::stream`): phase `i` uses `i`.
+/// (`rand::stream`): phase `i` uses `COUPLED_STREAM + i`, apart from every
+/// other user of `stream`.
 const fn phase_stream(i: usize) -> u32 {
-    i as u32
+    COUPLED_STREAM + i as u32
 }
 
 /// State for `loom.phase.coupled`.

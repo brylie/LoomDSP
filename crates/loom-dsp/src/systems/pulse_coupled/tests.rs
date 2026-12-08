@@ -34,6 +34,30 @@ fn with_no_pull_each_runs_alone() {
     assert_eq!(counts, [16, 32, 64, 128]);
 }
 
+/// At a pull of 0 each phase runs bit for bit as a free phase would, on steps
+/// that are not exact in binary and from starts that differ: a firing moves
+/// no other phase at all.
+#[test]
+fn with_no_pull_each_runs_bit_for_bit_alone() {
+    let steps = [0.0013, 0.0017, 0.0019, 0.0023];
+    let starts = [0.1, 0.37, 0.61, 0.999_999_99];
+    let mut phases = PulseCoupled::new(starts);
+    let mut free = starts;
+    for _ in 0..200_000 {
+        let fired = phases.tick(&steps, 0.0);
+        let mut wrapped = [false; 4];
+        for i in 0..4 {
+            free[i] += steps[i];
+            if free[i] >= 1.0 {
+                free[i] -= free[i].floor();
+                wrapped[i] = true;
+            }
+        }
+        assert_eq!(fired, wrapped);
+        assert_eq!(phases.phases().map(f64::to_bits), free.map(f64::to_bits));
+    }
+}
+
 /// A late phase is pulled further than an early one by the same firing.
 #[test]
 fn a_late_phase_moves_more() {

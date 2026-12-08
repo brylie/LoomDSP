@@ -30,7 +30,7 @@ A ball that keeps a share of its height at each bounce. Its bounces come faster 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Fall** (`fall`) | 0.01 to 10 s, logarithmic | 0.5 s | How long the first fall from the top takes. Each arc after it is shorter. |
-| **Keep** (`keep`) | 0 to 100% | 63% | The share of its height the ball keeps at each bounce. Each arc lasts the square root of this share times the one before. |
+| **Keep** (`keep`) | 0 to 100% | 63% | At 60% each bounce reaches 60% of the last height. Each arc then lasts the square root of that share of the one before, so the bounces come faster. |
 
 ## Panel
 
@@ -38,7 +38,7 @@ A ball that keeps a share of its height at each bounce. Its bounces come faster 
 
 - Knob: **Fall** (`fall`)
 - Knob: **Keep** (`keep`)
-- Light: **Bounce** (`bounce`): Flashes each time the ball hits the floor.
+- Light: **Landed** (`landed`): Flashes each time the ball lands.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -46,7 +46,7 @@ A ball that keeps a share of its height at each bounce. Its bounces come faster 
 
 A ball dropped from the top bounces lower and faster each time until it rests. **Fall** is how long the first fall takes, and **Keep** is the share of height each bounce keeps. **Height** gives the curve, and **Bounce** fires at each landing, so a drum hit or an envelope can follow the ball. **End** fires once when the ball comes to rest.
 
-With **Drop** unpatched, the ball drops when the transport starts. Patch a gate to drop it again on each rising edge. The timing follows the physics: each arc is shorter than the last by the same factor, so the hits speed up toward the end.
+With **Drop** unpatched, the ball drops when the transport starts. To bounce again and again, patch a clock to Drop: each rising edge drops the ball from the top. The timing follows the physics: each arc is shorter than the last by the same factor, so the hits speed up toward the end.
 
 ## Example patch
 

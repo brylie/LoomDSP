@@ -61,7 +61,7 @@ Rules:
 |---|---|---|---|
 | Reset | Gate in | 0 | A rising edge puts the particle in the middle, at rest, and starts its pushes again from the seed. |
 | Position | Out, -1 to 1 | | Where the particle is. |
-| Velocity | Out, -1 to 1 | | How fast it moves and which way, above 0 while rising; 1 is three times Speed, clamped. |
+| Velocity | Out, -1 to 1 | | How fast it moves and which way, above 0 while rising; 1/3 is moving at Speed, and 1 is three times Speed, clamped. |
 
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
@@ -127,7 +127,7 @@ Here `f(p) = p (2 - p)`, so `p = 1 - sqrt(1 - x)`, which needs only exact arithm
 Rules:
 
 1. **A late phase moves most.** Because `f` curves downward, the same rise in state moves a phase near the end of its cycle further than one that has just fired. *Why:* this is what makes the group converge (Mirollo and Strogatz, section 3).
-2. **A phase pulled to the top fires in the same frame,** and starts its next cycle where the first phase to fire that frame did, so a group that fires together stays together. Each phase fires at most once per frame, so a frame takes at most four rounds.
+2. **A phase pulled to the top fires in the same frame,** and starts its next cycle at the smallest remainder of the phases that wrapped on their own that frame (the one nearest the wrap), so a group that fires together stays together. Each phase fires at most once per frame, so a frame takes at most four rounds.
 3. **A phase that wraps on its own keeps what it ran past the wrap,** so with no pull each runs at exactly its rate.
 4. **Four fixed phases, eight jacks.** *Why:* each can be patched apart. A polyphonic form with a count can follow.
 5. **A new seed changes the rates at once; the phases move to their new starts only on a reset.** *Why:* turning the seed should not make the phases jump.

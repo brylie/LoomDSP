@@ -22,7 +22,7 @@ A particle that wanders smoothly between two walls: random pushes move it, and d
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Position** (`position`) | modulation | bipolar | Where the particle is, from -1 to 1. The walls turn it back at both ends. |
-| **Velocity** (`velocity`) | modulation | bipolar | How fast the particle moves and which way: above 0 while it rises. 1 is three times the typical speed. |
+| **Velocity** (`velocity`) | modulation | bipolar | How fast the particle moves and which way, above 0 while it rises. 1/3 is moving at Speed, and 1 is three times Speed or faster. |
 
 ## Parameters
 

@@ -81,9 +81,12 @@ impl<const N: usize> PulseCoupled<N> {
     /// `pull` (0 to 1). Returns which fired.
     ///
     /// A phase that wraps on its own keeps what it ran past the wrap. A phase
-    /// pulled to the top fires and starts its next cycle where the first to
-    /// fire did, so a group that fires together stays together. Each phase
-    /// fires at most once per tick, so a tick takes at most `N` rounds.
+    /// pulled to the top fires and starts its next cycle at the smallest of
+    /// those remainders, the one of the phases that wrapped on their own this
+    /// tick nearest the wrap, so a group that fires together stays together.
+    /// Each phase fires at most once per tick, so a tick takes at most `N`
+    /// rounds. At a pull of 0 no firing moves another phase at all, so each
+    /// runs exactly as it would alone.
     #[inline]
     pub fn tick(&mut self, steps: &[f64; N], pull: f64) -> [bool; N] {
         let pull = if pull.is_finite() { pull.clamp(0.0, 1.0) } else { 0.0 };
@@ -101,6 +104,9 @@ impl<const N: usize> PulseCoupled<N> {
             } else {
                 self.phases[i] = phase;
             }
+        }
+        if pull == 0.0 {
+            return round;
         }
         while round.contains(&true) {
             let count = round.iter().filter(|&&f| f).count() as f64;

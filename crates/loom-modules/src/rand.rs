@@ -43,6 +43,10 @@ pub(crate) const BROWNIAN_STREAM: u32 = 65;
 /// The stream number Fractal Noise takes its slopes from.
 pub(crate) const FRACTAL_NOISE_STREAM: u32 = 66;
 
+/// The first of the four stream numbers Coupled Phases draws its rate offsets
+/// and starts from: phase `i` uses `COUPLED_STREAM + i`, so 67 to 70.
+pub(crate) const COUPLED_STREAM: u32 = 67;
+
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
     ParamSpec {

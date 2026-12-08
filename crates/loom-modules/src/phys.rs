@@ -78,8 +78,8 @@ pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "keep",
             label: "Keep",
-            description: "The share of its height the ball keeps at each bounce. Each arc lasts the square root of \
-                          this share times the one before.",
+            description: "At 60% each bounce reaches 60% of the last height. Each arc then lasts the square root \
+                          of that share of the one before, so the bounces come faster.",
             min: 0.0,
             max: 0.95,
             default: 0.6,
@@ -95,13 +95,13 @@ pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::knob(0, 0, "fall"),
             Widget::knob(3, 0, "keep"),
-            Widget::light(6, 0, "bounce").beside_knobs(),
+            Widget::light(6, 0, "landed").beside_knobs(),
         ],
     ),
     displays: &[DisplaySpec {
-        name: "bounce",
-        label: "Bounce",
-        description: "Flashes each time the ball hits the floor.",
+        name: "landed",
+        label: "Landed",
+        description: "Flashes each time the ball lands.",
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
         text: None,
@@ -217,8 +217,8 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
             name: "velocity",
             label: "Velocity",
             signal: SignalType::Modulation,
-            description: "How fast the particle moves and which way: above 0 while it rises. 1 is three times the \
-                          typical speed.",
+            description: "How fast the particle moves and which way, above 0 while it rises. 1/3 is moving at \
+                          Speed, and 1 is three times Speed or faster.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::PerChannel,

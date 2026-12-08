@@ -137,6 +137,10 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     } else if descriptor.id == SCALE.id {
         // Four scales on different roots, so each step moves every output.
         &[("scales", 4.0), ("root2", 7.0), ("root3", 5.0), ("root4", 2.0)]
+    } else if descriptor.id == loom_modules::phys::BOUNCE.id {
+        // A short fall, so the ball rests (about 0.39 s) and End fires
+        // within the run.
+        &[("fall", 0.05)]
     } else {
         &[]
     }
