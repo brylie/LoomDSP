@@ -40,7 +40,7 @@ A general two-pole, two-zero filter set by its five coefficients, for filters yo
 
 ## Panel
 
-16 by 3 grid units.
+20 by 3 grid units.
 
 - Knob: **Forward 0** (`forward0`)
 - Knob: **Forward 1** (`forward1`)

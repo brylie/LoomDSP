@@ -138,14 +138,14 @@ pub static BIQUAD: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Biquad::new(config))),
     panel: Panel::new(
-        16,
+        20,
         3,
         &[
             Widget::knob(1, 0, "forward0"),
-            Widget::knob(4, 0, "forward1"),
-            Widget::knob(7, 0, "forward2"),
-            Widget::knob(10, 0, "back1"),
-            Widget::knob(13, 0, "back2"),
+            Widget::knob(5, 0, "forward1"),
+            Widget::knob(9, 0, "forward2"),
+            Widget::knob(13, 0, "back1"),
+            Widget::knob(17, 0, "back2"),
         ],
     )
     .spoken(spoken_line),
