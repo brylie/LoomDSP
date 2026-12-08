@@ -2240,6 +2240,27 @@
           }
         }
       },
+      "curve_line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of a curve widget's line (panel-widgets.md, Curve).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "curve_point": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The side of a curve widget's point, drawn as a dot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "cell_strip": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },
