@@ -646,7 +646,8 @@ fn a_muted_mixer_input_stays_silent_at_a_huge_level() {
     assert_eq!(last(mixer), 0.0);
 }
 
-/// Amplifier holds a huge input at a gain above 1, and its gain of 0 is silence.
+/// Amplifier holds a huge input at its top gain, above 1, and its gain of 0
+/// is silence.
 #[test]
 fn the_amplifier_holds_an_overflow() {
     let amp = |gain: f32| {
@@ -655,7 +656,7 @@ fn the_amplifier_holds_an_overflow() {
             .param("gain", gain)
             .input("in", Signal::constant(f32::MAX))
     };
-    assert_eq!(last(amp(4.0)), f32::MAX);
+    assert_eq!(last(amp(2.0)), f32::MAX);
     assert_eq!(last(amp(0.0)), 0.0);
 }
 

@@ -174,7 +174,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
     let bits = REDUCER.params[Reducer::BITS].value_text(params[Reducer::BITS]);
     let rate = rate_words(params[Reducer::RATE]);
-    let jitter = (params[Reducer::JITTER] * 100.0).round() + 0.0;
+    let jitter = loom_core::percent_points(params[Reducer::JITTER]);
     let mut line = format!("Bit Reducer. {bits} at {rate}, jitter {jitter}%");
     if params[Reducer::DITHER] >= 0.5 {
         line.push_str(", dither");
@@ -182,7 +182,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     if params[Reducer::SMOOTH] >= 0.5 {
         line.push_str(", smooth");
     }
-    let mix = (params[Reducer::MIX] * 100.0).round() + 0.0;
+    let mix = loom_core::percent_points(params[Reducer::MIX]);
     line.push_str(&format!(", mix {mix}%."));
     line
 }

@@ -458,13 +458,15 @@ impl ParamSpec {
         };
         // In double precision, rounded once, so "375.1 ms" is the nearest
         // value to 0.3751 s.
-        let value = (digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale) as f32;
+        let value = digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
         let value = if self.options.share_of_range {
-            self.min + value / 100.0 * (self.max - self.min)
+            (f64::from(self.min) + value / 100.0 * f64::from(self.max - self.min)) as f32
         } else if self.options.percent {
-            value / 100.0
+            // Divided in double precision, so "55%" is the nearest value
+            // to 0.55, which reads "55%" again (percent_text).
+            (value / 100.0) as f32
         } else {
-            value
+            value as f32
         };
         // Rust reads "NaN" and "inf" as numbers. A player never means them.
         if value.is_finite() { Ok(value) } else { Err(bad) }
@@ -547,7 +549,7 @@ impl ParamSpec {
             // Adding zero turns -0.0 into 0.0, so it never reads "-0%".
             format!("{}%", share.round() + 0.0)
         } else if self.options.percent {
-            format!("{}%", (f64::from(value) * 100.0).round() + 0.0)
+            super::percent_text(value)
         } else if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
             decibel_text(value)
         } else if self.unit.is_empty() {

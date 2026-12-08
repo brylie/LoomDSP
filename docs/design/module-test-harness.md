@@ -42,12 +42,14 @@ The crate also has the one folder guard for tests, `TempDir`: a fresh folder, re
 | `.sample_rate(hz)` | 48 000 | Sample rate of the render and of the reference file. |
 | `.seconds(s)` or `.frames(n)` | 0.1 s | Length of the render. |
 | `.input(name, signal)` | not connected | Connects an input to a signal. `is_connected` is true for it. |
-| `.param(name, value)` | descriptor default | Sets a parameter before the render, clamped as `Controller::set_param` clamps it. |
+| `.param(name, value)` | descriptor default | Sets a parameter before the render. A value outside the parameter's range panics, so a test that writes a number in an old unit, such as a percent where the range is 0 to 1, fails at once (ADR-0076). |
+| `.param_clamped(name, value)` | descriptor default | Sets a parameter before the render, clamped as `Controller::set_param` clamps it: for a test of what a value out of range does. |
 | `.data(name, value)` | empty | Gives a [data slot](module-data.md) a value for the whole render. |
 | `.midi(events)` | none | MIDI events. Each event's `frame` counts from the start of the render. |
 | `.transport(settings)` | stopped, 120 BPM, 4/4 | The transport the module sees, starting at position 0. |
 | `.scale_tables(tables)` | 12 equal, one chromatic scale | The patch's tuning and scales the module reads ([scale and tuning](scale-and-tuning.md)), with the first scale active. A Scale and Tuning module makes its own tables from its parameters and data, as the compiler does. The tables are built once, before the render, so a `.param_at` change to a parameter that shapes them does not reach them. |
 | `.param_at(seconds, name, value)` | none | Changes a parameter during the render. See [Changes during a render](#changes-during-a-render). |
+| `.param_at_clamped(seconds, name, value)` | none | Changes a parameter during the render, clamped as `.param_clamped` clamps it. |
 | `.transport_at(seconds, settings)` | none | Changes the transport during the render. See [Changes during a render](#changes-during-a-render). |
 | `.voice(i, count)` | voice 1 of 1 | Runs the module as voice `i` of `count`, both counted from 1, as the engine runs one copy for each voice of a bundle. `count` is 1 to 16. A value outside that, or `i` above `count`, panics. |
 | `.channel(c)` | 0 | Runs the module as its left (0) or right (1) copy, as the engine does for stereo. Any other value panics. |
@@ -242,7 +244,7 @@ Known limits, so nobody assumes more than these runs show:
 
 Modules that smooth parameters, or follow tempo and play state, must sound the same at every block size when something changes during a render.
 
-- **`.param_at(seconds, name, value)`** sets a parameter at that time. The value is clamped as `.param` clamps it, and an unknown name fails as `.param` does.
+- **`.param_at(seconds, name, value)`** sets a parameter at that time. A value outside the range panics as in `.param`, and an unknown name fails as `.param` does. `.param_at_clamped` clamps the value instead.
 - **`.transport_at(seconds, settings)`** changes the transport at that time.
 - **Times.** A time becomes a frame by rounding, as `.seconds` does. A time at or past the end of the render fails the test. Changes on the same frame apply in the order they were added.
 - **Blocks split at a change.** A change applies at the start of the frame it names, and the harness ends a block there. So it lands on the same frame at block sizes 1, 77, and 512. *Why:* otherwise the check would compare different renders and test the harness instead of the module.

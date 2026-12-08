@@ -211,7 +211,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     let spec = |index: usize| &SHAPER.params[index];
     let drive = spec(Shaper::DRIVE).value_text(params[Shaper::DRIVE]);
     let bias = spec(Shaper::BIAS).value_text(params[Shaper::BIAS]);
-    let mix = (params[Shaper::MIX] * 100.0).round() + 0.0;
+    let mix = loom_core::percent_points(params[Shaper::MIX]);
     let matched = if params[Shaper::MATCH] >= 0.5 {
         ""
     } else {

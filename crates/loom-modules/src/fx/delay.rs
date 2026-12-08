@@ -41,12 +41,13 @@ const NOTE_NAMES: &[&str] = NOTE_LENGTHS;
 /// "1/8 dotted", the default note.
 const DOTTED_EIGHTH: f32 = 16.0;
 
-/// The feedback as the face and the spoken line read it: through its
-/// percent, worked out in `f32` as the knob shows it, then as a share in
-/// `f64`. So 10% is exactly 0.1, and the stems the face draws are the
-/// echoes the words count (module-faces.md, The taps face).
+/// The feedback as the face and the spoken line read it: the saved share
+/// in `f64`, rounded to the six decimals an `f32` holds, so a saved 0.1 is
+/// exactly 0.1, and the stems the face draws are the echoes the words
+/// count (module-faces.md, The taps face). The percent said comes from
+/// [`loom_core::percent_points`], as the knob's does.
 fn feedback_read(params: &[f32]) -> f64 {
-    f64::from((params[Delay::FEEDBACK] * 100.0).clamp(0.0, 100.0)) / 100.0
+    (f64::from(params[Delay::FEEDBACK].clamp(0.0, 1.0)) * 1e6).round() / 1e6
 }
 
 /// The modes, in the order they are built, so a later mode never moves an

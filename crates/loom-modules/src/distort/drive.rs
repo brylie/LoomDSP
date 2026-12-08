@@ -236,7 +236,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
             .unwrap_or_default()
     };
     let (drive, lowcut) = (text(Drive::DRIVE), text(Drive::LOWCUT));
-    let mix = (params[Drive::MIX] * 100.0).round() + 0.0;
+    let mix = loom_core::percent_points(params[Drive::MIX]);
     let matched = if params[Drive::MATCH] >= 0.5 { "" } else { ", match off" };
     format!("Drive, {mode}. Drive {drive}, low cut {lowcut}, mix {mix}%{matched}.")
 }

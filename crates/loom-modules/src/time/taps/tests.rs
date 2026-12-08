@@ -180,15 +180,18 @@ fn the_all_pass_says_its_time_gain_and_echoes() {
             quarters_per_bar: 4.0,
         })
     };
-    assert_eq!(words(0.5), "All-Pass. 10.0 ms, gain 0.50, 10 echoes above minus 60 dB.");
+    assert_eq!(
+        words(0.5),
+        "All-Pass. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
+    );
     assert_eq!(
         words(-0.5),
-        "All-Pass. 10.0 ms, gain minus 0.50, 10 echoes above minus 60 dB."
+        "All-Pass. 10.0 ms, feedback -50%, 10 echoes above minus 60 dB."
     );
-    assert_eq!(words(0.0), "All-Pass. 10.0 ms, gain 0.00, a plain delay.");
+    assert_eq!(words(0.0), "All-Pass. 10.0 ms, feedback 0%, a plain delay.");
     assert_eq!(
         words(0.95),
-        "All-Pass. 10.0 ms, gain 0.95, 90 echoes above minus 60 dB."
+        "All-Pass. 10.0 ms, feedback 95%, 90 echoes above minus 60 dB."
     );
     let FaceDraw::Taps {
         axis, beats, signed, ..
@@ -253,7 +256,7 @@ fn a_held_time_is_said_held_in_the_words() {
     assert!(held, "the floor of 2 samples holds it");
     let floor = loom_core::seconds_text(t, None);
     assert!(
-        said(pass_words, t, &pass).starts_with(&format!("All-Pass. 0.10 ms, held at {floor}, gain 0.50")),
+        said(pass_words, t, &pass).starts_with(&format!("All-Pass. 0.10 ms, held at {floor}, feedback 50%")),
         "{}",
         said(pass_words, t, &pass)
     );

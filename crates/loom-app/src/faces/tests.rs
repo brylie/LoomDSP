@@ -1667,3 +1667,22 @@ fn a_shared_unit_is_said_once() {
     assert_eq!(span_words("375 ms", "1.5 s"), "375 ms to 1.5 s");
     assert_eq!(span_words("0.25", "0.50"), "0.25 to 0.50");
 }
+
+/// A face's readout says a percent as the knob does, at every value of
+/// every built-in percent parameter: 0.055 is "5%" on both, and a small
+/// negative value is "0%", never "-0%" (module-faces.md, rule 8).
+#[test]
+fn a_percent_readout_reads_as_its_knob() {
+    for d in loom_modules::registry().iter() {
+        for spec in d.params.iter().filter(|spec| spec.options.percent) {
+            for value in [0.055_f32, 0.125, 0.335, -0.001, spec.min, spec.max, spec.default] {
+                let knob = crate::param::format(spec, value);
+                assert_eq!(value_words(spec, value), knob, "{}.{} at {value}", d.id, spec.name);
+            }
+        }
+    }
+    let delay = &loom_modules::fx::delay::DELAY;
+    let feedback = &delay.params[delay.param_index("feedback").expect("the Delay's feedback")];
+    assert_eq!(value_words(feedback, 0.055), "5%");
+    assert_eq!(value_words(feedback, -0.001), "0%");
+}

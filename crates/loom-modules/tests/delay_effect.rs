@@ -565,7 +565,7 @@ fn diffuse_smears_its_echoes() {
     for n in 0..frames - 2_400 {
         assert_eq!(clear[2_400 + n], input[n], "frame {}", 2_400 + n);
     }
-    let smeared = echo(100.0);
+    let smeared = echo(1.0);
     let energy: f32 = smeared.iter().map(|x| x * x).sum();
     let (_, top) = loudest(&smeared, 0, frames);
     assert!(

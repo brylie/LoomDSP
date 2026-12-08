@@ -19,8 +19,8 @@ fn the_end_labels_are_fixed_strings() {
 fn a_modules_words_become_sentences() {
     assert_eq!(sentences("Delay Line. 200 ms."), ["Delay Line.", "200 ms."]);
     assert_eq!(
-        sentences("All-Pass. 10.0 ms, gain 0.50, a plain delay."),
-        ["All-Pass.", "10.0 ms, gain 0.50, a plain delay."]
+        sentences("All-Pass. 10.0 ms, feedback 50%, a plain delay."),
+        ["All-Pass.", "10.0 ms, feedback 50%, a plain delay."]
     );
     assert_eq!(sentences(""), [""]);
 }
@@ -84,7 +84,10 @@ fn the_all_pass_face_shows_its_impulse_response() {
     assert!((value.handles[0].x - picture.stems[1].at).abs() < 1e-6);
     assert_eq!(value.handles[0].y, 0.75);
     assert_eq!(value.readouts, [("Time".to_string(), "10.0 ms".to_string())]);
-    assert_eq!(value.line, "All-Pass. 10.0 ms, gain 0.50, 10 echoes above minus 60 dB.");
+    assert_eq!(
+        value.line,
+        "All-Pass. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
+    );
     let view = crate::faces::view(d, face, 9, 5, &node.params);
     assert_eq!(view.archetype, loom_canvas::Archetype::Taps(true));
     assert_eq!(view.name, "All-Pass taps");

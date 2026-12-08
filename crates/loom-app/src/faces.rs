@@ -752,7 +752,7 @@ pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
         return crate::param::format(spec, value);
     }
     if spec.options.percent {
-        return format!("{}%", (value * 100.0).round());
+        return loom_core::percent_text(value);
     }
     match spec.unit {
         "Hz" => hz_words(value),

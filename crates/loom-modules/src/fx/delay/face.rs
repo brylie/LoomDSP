@@ -113,7 +113,8 @@ pub(super) fn face_line(read: &PanelRead<'_>) -> String {
     if ONE_STEM.contains(&mode) {
         line.push_str(" Repeats follow the mode.");
     }
-    let spread = (read.params[Delay::SPREAD] * 100.0).clamp(0.0, 100.0).round();
+    // The knob's own percent, so the words and the knob agree.
+    let spread = loom_core::percent_points(read.params[Delay::SPREAD].clamp(0.0, 1.0));
     if spread > 0.0 {
         line.push_str(&format!(" Spread {spread}%: {}", spread_words(spread)));
     }
@@ -126,7 +127,7 @@ pub(super) fn face_line(read: &PanelRead<'_>) -> String {
 /// swaps on each repeat, fully at 100%; at 50% it is gone after the first
 /// pass; below 50% the same side stays louder as the repeats move to the
 /// centre.
-fn spread_words(spread: f32) -> &'static str {
+fn spread_words(spread: f64) -> &'static str {
     if spread >= 100.0 {
         "repeats alternate sides."
     } else if spread > 50.0 {

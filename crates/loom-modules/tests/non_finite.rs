@@ -131,7 +131,7 @@ fn voice_assigner_unison_survives_non_finite_values() {
             .frames(1024)
             .param("voices", 8.0)
             .param("mode", 0.0)
-            .param("unison", value)
+            .param_clamped("unison", value)
             .input(
                 "gate",
                 Signal::from_fn(|f| if (100..400).contains(&f) { 1.0 } else { 0.0 }),
