@@ -5,6 +5,7 @@
 mod blend;
 pub mod delay;
 pub mod reverb;
+pub mod subharmonic;
 mod time_text;
 
 /// Words for the shared Tone (shapers.md, rule 6): "Dark 40%", "Flat",

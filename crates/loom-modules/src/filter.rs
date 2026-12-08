@@ -20,7 +20,7 @@ pub mod hilbert;
 pub mod low_pass_gate;
 pub mod slope;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 
 /// A tuned frequency in Hz for a pitch, clamped to 5 Hz and to 0.45 of the
 /// sample rate; a NaN pitch reads 1 kHz for that frame, so it never reaches
