@@ -92,7 +92,7 @@ Patch(
     version: 1,
     metadata: Metadata(
         name: "Panned Drums",
-        description: "A synthesised drum loop, each drum placed left or right by the Stereo Mixer.",
+        description: "A synthesised drum loop placed across the stereo field by the Stereo Mixer: the kick in the centre, the snare a little left, and the hat to the right.",
         tags: ["drums", "stereo", "mixing"],
         license: "CC0-1.0",
     ),
