@@ -486,25 +486,25 @@ pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
 /// Hides the marked widgets and closes the panel up around them, keeping
 /// its width (ADR-0030). A row that loses a widget closes its gap, keeps
 /// the smallest spacing it had between its widgets, and is centred again in
-/// the space the row had. Grid rows that only hidden
-/// widgets used are removed, so the panel gets shorter.
+/// the space the row had. A number one grid row below knobs is in their row
+/// (panels.md, Panel layout, principle 7), so it closes up with them. Grid
+/// rows that only hidden widgets used are removed, so the panel gets
+/// shorter.
 pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     for (widget, &h) in panel.widgets.iter_mut().zip(hidden) {
         widget.hidden |= h;
     }
     // Close up each row that lost a widget: rows are the widgets that start
-    // on the same grid row.
-    let rows: std::collections::BTreeSet<u8> = panel
-        .widgets
+    // on the same grid row, with a number one row below knobs joining them.
+    let row_of: Vec<u8> = panel.widgets.iter().map(|w| layout_row(&panel.widgets, w)).collect();
+    let rows: std::collections::BTreeSet<u8> = row_of
         .iter()
         .zip(hidden)
         .filter(|(_, h)| **h)
-        .map(|(w, _)| w.y)
+        .map(|(&row, _)| row)
         .collect();
     for row in rows {
-        let all: Vec<usize> = (0..panel.widgets.len())
-            .filter(|&i| panel.widgets[i].y == row)
-            .collect();
+        let all: Vec<usize> = (0..panel.widgets.len()).filter(|&i| row_of[i] == row).collect();
         let start = all.iter().map(|&i| panel.widgets[i].x).min().unwrap_or(0);
         let end = all
             .iter()
@@ -551,6 +551,18 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         }
     }
     panel.height -= removed;
+}
+
+/// The layout row of `widget` among `widgets`: its own grid row, except that
+/// a number one grid row below a knob stands beside the knobs and belongs to
+/// their row (panels.md, Panel layout, principle 7). A knob is 3 rows high,
+/// so a number there cannot be under one.
+fn layout_row(widgets: &[WidgetView], widget: &WidgetView) -> u8 {
+    let beside_knobs = matches!(widget.kind, WidgetViewKind::Number { .. })
+        && widgets
+            .iter()
+            .any(|w| matches!(w.kind, WidgetViewKind::Knob { .. }) && w.y + 1 == widget.y);
+    if beside_knobs { widget.y - 1 } else { widget.y }
 }
 
 /// The values the panel layout depends on: each mode parameter that some

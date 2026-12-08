@@ -1413,6 +1413,44 @@ fn a_row_closes_up_keeping_its_spacing() {
     assert_eq!(x(6) - x(4), 3, "touching knobs stay touching");
 }
 
+/// A number one grid row below knobs closes up with them as one row, so a
+/// hidden knob leaves no hole beside the number (panels.md, principle 7):
+/// the Filter Bank's Bands when Spacing hides.
+#[test]
+fn a_number_beside_knobs_closes_up_with_them() {
+    let widget = |kind, x, y| WidgetView {
+        kind,
+        x,
+        y,
+        label: String::new(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        given_size: None,
+        takes_modulation: true,
+    };
+    let knob = |x| widget(WidgetViewKind::Knob { steps: 0 }, x, 2);
+    let number = widget(
+        WidgetViewKind::Number {
+            steps: 15,
+            key_step: 0.0,
+        },
+        13,
+        3,
+    );
+    let mut panel = PanelView {
+        width: 19,
+        height: 5,
+        widgets: vec![knob(1), knob(5), knob(9), number],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[false, true, false, false]);
+    let x = |i: usize| panel.widgets[i].x;
+    assert_eq!((x(2) - x(0), x(3) - x(2)), (4, 4), "the row keeps its 1 unit gaps");
+    assert_eq!(x(0), 19 - (x(3) + 5), "the joined row is centred");
+}
+
 /// Two widgets that share a place leave no gap between them, so they do not
 /// close a spaced row up to touching: the row keeps the 1 unit it had
 /// (panels.md, A shared place).

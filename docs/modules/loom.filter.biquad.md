@@ -32,11 +32,11 @@ A general two-pole, two-zero filter set by its five coefficients, for filters yo
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Forward 0** (`forward0`) | -4 to 4 | 1 | The books' b0: how much of the input passes now. |
-| **Forward 1** (`forward1`) | -4 to 4 | 0 | The books' b1: how much of the input one sample ago. |
-| **Forward 2** (`forward2`) | -4 to 4 | 0 | The books' b2: how much of the input two samples ago. |
-| **Back 1** (`back1`) | -2 to 2 | 0 | The books' a1, subtracted: how much of the output one sample ago. |
-| **Back 2** (`back2`) | -1 to 1 | 0 | The books' a2, subtracted: how much of the output two samples ago. |
+| **Forward 0** (`forward0`) | -4 to 4 | 1 | b0 in the formula: how much of the input passes now. |
+| **Forward 1** (`forward1`) | -4 to 4 | 0 | b1 in the formula: how much of the input one sample ago. |
+| **Forward 2** (`forward2`) | -4 to 4 | 0 | b2 in the formula: how much of the input two samples ago. |
+| **Back 1** (`back1`) | -2 to 2 | 0 | a1 in the formula, subtracted: how much of the output one sample ago. |
+| **Back 2** (`back2`) | -1 to 1 | 0 | a2 in the formula, subtracted: how much of the output two samples ago. |
 
 ## Panel
 

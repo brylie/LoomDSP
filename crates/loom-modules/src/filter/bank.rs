@@ -252,6 +252,16 @@ fn harmonics(base_hz: f32, out: &mut [f32; MOST]) {
     }
 }
 
+/// What a tuning's band frequencies depend on, so they are worked out again
+/// only when it changes: the base pitch, the spacing in Spaced, and the
+/// patch's tuning and scale in Scale.
+#[derive(Clone, Copy, PartialEq)]
+struct BandKey {
+    base: f32,
+    spacing: f32,
+    scale: Option<(loom_theory::tuning::Tuning, loom_theory::scale::Scale)>,
+}
+
 /// The bands of one tuning: their filters, settings, and fade levels.
 #[derive(Clone, Copy)]
 struct Bands {
@@ -355,8 +365,10 @@ struct Bank {
     count: Smoothed,
     tuning: f32,
     count_knob: f32,
-    /// The band frequencies of each tuning for this frame.
+    /// The band frequencies of each tuning, and what they were worked out
+    /// from.
     hz: [[f32; MOST]; 3],
+    keys: [Option<BandKey>; 3],
 }
 
 impl Bank {
@@ -385,6 +397,7 @@ impl Bank {
             tuning,
             count_knob: count,
             hz: [[0.0; MOST]; 3],
+            keys: [None; 3],
         }
     }
 
@@ -403,7 +416,15 @@ impl Bank {
     ) -> f32 {
         let rate = self.sample_rate;
         let scale = (tuning == SCALE).then(|| ctx.scale_at(frame));
-        band_hz(tuning, base, spacing, scale, &mut self.hz[tuning]);
+        let key = Some(BandKey {
+            base,
+            spacing: if tuning == SPACED { spacing } else { 0.0 },
+            scale: scale.map(|view| (*view.tuning, *view.scale)),
+        });
+        if self.keys[tuning] != key {
+            band_hz(tuning, base, spacing, scale, &mut self.hz[tuning]);
+            self.keys[tuning] = key;
+        }
         let step = 1.0 / (GLIDE_SECONDS * rate);
         self.bands[tuning].tick(x, &self.hz[tuning], count, damping, HIGHEST_SHARE * rate, step, rate)
     }
