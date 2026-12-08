@@ -6,7 +6,7 @@
 //! Longer notes and an example patch go below [`MARKER`]; regenerating keeps
 //! everything after it.
 
-use loom_core::{Channels, ModuleDescriptor, Polarity, PortSpec, Registry, RoleDescriptor, Widget, WidgetKind};
+use loom_core::{ModuleDescriptor, PortSpec, Registry, RoleDescriptor, Widget, WidgetKind};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io;
@@ -236,55 +236,52 @@ pub fn page(d: &ModuleDescriptor) -> String {
             .collect::<Vec<_>>();
         let _ = writeln!(out, "| Fills roles | {} |", links.join(", "));
     }
+    // The same reference the app's help view shows (help-pages.md, #451).
+    let reference = d.reference();
     out.push_str("\n## Inputs\n\n");
-    if d.inputs.is_empty() {
+    if reference.inputs.is_empty() {
         out.push_str("None.\n");
     } else {
         out.push_str("| Port | Signal | Unconnected | Description |\n|---|---|---|---|\n");
-        for p in d.inputs {
+        for p in &reference.inputs {
             let _ = writeln!(
                 out,
                 "| {} | {} | {} | {} |",
-                port_name(p),
-                signal(p),
-                p.default.text(),
+                name(p.label, p.name),
+                p.signal_text(),
+                p.unconnected,
                 cell(p.description)
             );
         }
     }
     out.push_str("\n## Outputs\n\n");
-    if d.outputs.is_empty() {
+    if reference.outputs.is_empty() {
         out.push_str("None.\n");
     } else {
         out.push_str("| Port | Signal | Polarity | Description |\n|---|---|---|---|\n");
-        for p in d.outputs {
-            let polarity = match p.polarity() {
-                Polarity::Unipolar => "unipolar",
-                Polarity::Bipolar => "bipolar",
-            };
+        for p in &reference.outputs {
             let _ = writeln!(
                 out,
-                "| {} | {} | {polarity} | {} |",
-                port_name(p),
-                signal(p),
+                "| {} | {} | {} | {} |",
+                name(p.label, p.name),
+                p.signal_text(),
+                p.polarity_text(),
                 cell(p.description)
             );
         }
     }
     out.push_str("\n## Parameters\n\n");
-    if d.params.is_empty() {
+    if reference.params.is_empty() {
         out.push_str("None.\n");
     } else {
         out.push_str("| Parameter | Range | Default | Description |\n|---|---|---|---|\n");
-        // At the defaults, so a value that reads in dB by a choice reads
-        // with the default choice's span.
-        for (index, p) in (0..d.params.len()).filter_map(|index| Some((index, d.spec_at(index, &[])?))) {
+        for p in &reference.params {
             let _ = writeln!(
                 out,
                 "| {} | {} | {} | {} |",
                 name(p.label, p.name),
-                cell(&d.range_text_at_defaults(index).unwrap_or_default()),
-                cell(&p.default_text()),
+                cell(&p.range),
+                cell(&p.default),
                 cell(p.description)
             );
         }
@@ -376,14 +373,6 @@ fn name(label: &str, name: &str) -> String {
 /// A port's label and stable name.
 fn port_name(p: &PortSpec) -> String {
     name(p.label, p.name)
-}
-
-/// A port's signal type, and "stereo" when it handles both sides itself.
-fn signal(p: &PortSpec) -> String {
-    match p.channels {
-        Channels::Stereo => format!("{}, stereo", p.signal.name()),
-        _ => p.signal.name().to_string(),
-    }
 }
 
 /// One panel widget, in words.

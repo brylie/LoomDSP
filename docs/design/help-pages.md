@@ -63,8 +63,8 @@ The index lists every module by family, in the module browser's order ([ADR-0029
 - [x] A page without the marker and a page of an unknown module are kept and reported (`unmarked_and_unknown_pages_are_kept`).
 - [x] A test fails, with the command to run, when a committed page is stale (`committed_pages_are_current`).
 - [x] Every built-in module has hand-written notes with an example patch (FR-LIB-11).
-- [ ] The CLI pages and the in-app help build their port and parameter text from one model, `ModuleDescriptor::reference` (#451; tests in `loom-core` and the existing page and help tests).
-- [ ] The example is the `ron example` block: a page with an earlier plain `ron` block opens the marked one, and a page with an unmarked `ron` block, two example blocks, or an example that does not load fails a test naming it (#451).
+- [x] The CLI pages and the in-app help build their port and parameter text from one model, `ModuleDescriptor::reference` (#451; `descriptor::reference::tests::the_reference_reads_the_descriptor`, and the generated pages came out unchanged).
+- [x] The example is the `ron example` block: a page with an earlier plain `ron` block opens the marked one, and a page with an unmarked `ron` block, two example blocks, or an example that does not load fails a test naming it (#451; `descriptor::reference::tests`, `help_pages::tests::an_unmarked_example_fails_the_page_checks`, `example_patches_in_pages_are_valid`).
 
 ## Help in the app
 

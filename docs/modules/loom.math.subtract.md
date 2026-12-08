@@ -44,7 +44,7 @@ Use Subtract to take one signal away from another: find how far apart two pitche
 
 Subtracts an envelope from a steady value to create an inverted modulation contour. A Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to three octaves (0.1 per octave).
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Inverted Envelope"),

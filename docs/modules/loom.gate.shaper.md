@@ -85,7 +85,7 @@ Up to 512 gates can wait. That is 256 per second for a delay of 2 seconds. With 
 
 A trigger on each quarter note becomes a gate of a sixteenth note, and its end plays a second, quieter sound.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Note And Tail"),

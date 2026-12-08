@@ -44,7 +44,7 @@ Use Pitch Constant when a patch needs a fixed pitch, set in semitones from middl
 
 Sets an oscillator to play a fixed pitch 7 semitones above middle C.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Fixed Fifth Pitch"),

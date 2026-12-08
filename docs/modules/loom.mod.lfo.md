@@ -71,7 +71,7 @@ Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one.
 
 Applies slow sine modulation to filter cutoff. A Scale sets the depth first: the cutoff input adds pitch, 0.1 per octave, so a factor of 0.05 sweeps half an octave each way.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Filter LFO"),

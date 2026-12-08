@@ -68,7 +68,7 @@ Every patch has one Transport, and you cannot add a second or delete it. It is w
 
 Starts and stops the patch from a button: patch a toggle Button into **run** and put the Button on the front panel.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Start and stop"),

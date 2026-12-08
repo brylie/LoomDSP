@@ -9,6 +9,7 @@ mod lint;
 mod panel;
 mod param;
 mod port;
+mod reference;
 mod seconds;
 
 pub use category::{CATEGORIES, Category, category_by_slug};
@@ -33,6 +34,7 @@ pub use param::{
     ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
+pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
 pub use seconds::seconds_text;
 
 use crate::module::Module;

@@ -44,7 +44,7 @@ Use Constant when a patch needs a fixed number: a threshold for Compare, a stead
 
 Supplies a fixed control voltage to open a filter cutoff.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Fixed Offset"),

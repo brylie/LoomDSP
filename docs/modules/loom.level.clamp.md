@@ -49,7 +49,7 @@ It also makes a signal safe: a NaN becomes 0 before the limits apply. If Low is 
 
 Restricts an LFO swing between 0 and 0.8, then a Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to about 2.4 octaves (0.1 per octave).
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Clamped LFO"),

@@ -73,7 +73,7 @@ Changes key every bar: the Transport's bar trigger steps between two scales, roo
 
 The bar trigger also fires on the first beat. That is the first Next, so bar 1 plays scale 1, on C, and bar 2 moves to G. The Transport's **Jump** goes to **Reset**, so after a jump, such as a transport reset, the next bar plays C again. A stop and a start go on counting.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Key change every bar"),

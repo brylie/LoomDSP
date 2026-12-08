@@ -50,7 +50,7 @@ With no cable in In, the readout says Not connected. The input passes through un
 
 Shows the note a keyboard plays.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Note Readout"),
