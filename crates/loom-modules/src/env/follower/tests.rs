@@ -201,3 +201,17 @@ fn the_display_and_spoken_line_follow_the_gate() {
     assert!(line.starts_with("Envelope follower. Peak, attack "), "{line}");
     assert!(line.ends_with(". Gate open."), "{line}");
 }
+
+/// Only Gain and Cutoff glide; another index, or one past the module's
+/// own, reports none, and setting an unknown index changes nothing.
+#[test]
+fn only_gain_and_cutoff_glide() {
+    let mut follower = make(&[]);
+    follower.set_param(EnvelopeFollower::GAIN, 2.0);
+    follower.set_param(EnvelopeFollower::CUTOFF, 200.0);
+    follower.set_param(ENVELOPE_FOLLOWER.params.len(), 1.0);
+    assert!(follower.param_glide(EnvelopeFollower::GAIN).is_some());
+    assert!(follower.param_glide(EnvelopeFollower::CUTOFF).is_some());
+    assert_eq!(follower.param_glide(EnvelopeFollower::ATTACK), None);
+    assert_eq!(follower.param_glide(ENVELOPE_FOLLOWER.params.len()), None);
+}

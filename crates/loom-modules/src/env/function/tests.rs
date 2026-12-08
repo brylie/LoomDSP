@@ -226,6 +226,9 @@ fn the_preview_draws_the_shape() {
     assert!(preview(&params, 1.0).abs() < 1e-6);
     params[FunctionGenerator::AFTER] = 1.0;
     assert_eq!(preview(&params, 1.0), 1.0);
+    // Outside 0 to 1, or with the wrong number of parameters, it draws 0.
+    assert_eq!(preview(&params, 1.5), 0.0);
+    assert_eq!(preview(&params[..2], 0.5), 0.0);
 }
 
 /// The spoken line names the times, what follows the top, and the stage
@@ -251,4 +254,19 @@ fn the_spoken_line_says_what_it_is_doing() {
         read(&params, 0.0),
         "Function generator. Rise 1/16, fall 1/4, holds at the top, loops. At rest."
     );
+    let line = read(&params, f32::NAN);
+    assert!(
+        line.ends_with(". At rest."),
+        "a stage that is not finite reads at rest: {line}"
+    );
+}
+
+/// A parameter index past the module's own is ignored.
+#[test]
+fn an_unknown_parameter_changes_nothing() {
+    let mut generator = make(&[]);
+    generator.set_param(FUNCTION_GENERATOR.params.len(), 1.0);
+    let [level, _, _] = play(&mut generator, &pulse(20), &[0.0; 20]);
+    let [fresh_level, _, _] = play(&mut make(&[]), &pulse(20), &[0.0; 20]);
+    assert_eq!(level, fresh_level);
 }

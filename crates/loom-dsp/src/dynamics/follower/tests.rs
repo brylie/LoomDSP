@@ -106,3 +106,14 @@ fn switching_the_detection_keeps_the_level() {
     follower.switch_detection(Detection::Peak, Detection::Peak);
     assert!((follower.level(Detection::Peak) - 0.25).abs() < 1e-6);
 }
+
+/// A level too small to keep reads as silence after a switch to RMS, where
+/// its square would become a denormal.
+#[test]
+fn a_tiny_level_switched_to_rms_is_silence() {
+    let coefficients = Coefficients::new(0.0, 0.0, RATE);
+    let mut follower = Follower::new();
+    follower.tick(1e-20, Detection::Peak, coefficients);
+    follower.switch_detection(Detection::Peak, Detection::Rms);
+    assert_eq!(follower, Follower::new());
+}

@@ -129,3 +129,43 @@ fn the_words_name_the_notes() {
         "Note values. 12 notes: C, C#, D, D#, E, F, F#, G, G#, A, A#, B."
     );
 }
+
+/// A stereo gate cable holds a voice while either side is high, so a gate
+/// on the right side alone still counts.
+#[test]
+fn a_stereo_gate_holds_on_either_side() {
+    let inputs = BundleLayout::new(vec![Width::MONO, Width::STEREO]);
+    let outputs = BundleLayout::new(vec![Width::MONO; 13]);
+    let pitch = vec![4.0 / 120.0; FRAMES];
+    let (left, right) = (vec![0.0; FRAMES], vec![1.0; FRAMES]);
+    let mut channels: Vec<&[f32]> = vec![&[]; 3];
+    channels[inputs.index(0, 0, 0)] = &pitch;
+    channels[inputs.index(1, 0, 0)] = &left;
+    channels[inputs.index(1, 0, 1)] = &right;
+    let mut out = vec![vec![0.0; FRAMES]; 13];
+    let mut refs: Vec<&mut [f32]> = out.iter_mut().map(Vec::as_mut_slice).collect();
+    run_bundles(
+        &mut fresh(),
+        &ProcessContext::new(RATE, FRAMES, &[]),
+        &inputs,
+        &channels,
+        &[true, true],
+        &outputs,
+        &mut refs,
+    );
+    assert_eq!(out[0][FRAMES - 1], 1.0, "one voice held");
+    assert_eq!(out[1 + 4][FRAMES - 1], 1.0, "E lit");
+}
+
+/// A display value that is not finite reads as nothing held, never a panic.
+#[test]
+fn a_non_finite_display_reads_as_nothing() {
+    assert_eq!(names_of(f32::NAN, " "), "None");
+    let line = spoken_line(&PanelRead {
+        displays: &[f32::NAN, f32::INFINITY],
+        params: &[],
+        tempo: 120.0,
+        quarters_per_bar: 4.0,
+    });
+    assert_eq!(line, "Note values. No notes.");
+}
