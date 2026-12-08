@@ -122,7 +122,7 @@ A Lanes slot holds up to 8 lanes of values over song position. It is a kind of i
 - **A slot that holds no lane is not written,** as a slot at its default.
 - **Lane heights are not data.** They are saved with the patch's view ([automation lanes](automation-lanes.md#in-the-patch-file)).
 - **Cut to fit:** places past 7 are left out. Of more than 4,096 points, the first 4,095 and the last are kept. A point left of the one before it is moved to the same beat. A negative or non-finite beat becomes 0; values and bends are limited to their range. A label is cleaned and cut to 64 characters.
-- **Reaching the audio thread, undo, and copies** are as for curves ([rule 1](#reaching-the-audio-thread)): built on the control thread, swapped at a buffer boundary, one undo step per gesture.
+- **Reaching the audio thread, undo, and copies** are as for curves ([rule 1](#reaching-the-audio-thread)): built on the control thread, swapped at a buffer boundary, one undo step per gesture. Each lane is stored on its own, so a step and a swap copy only the lane that changed, at most 64 KB.
 
 ### Patterns
 
