@@ -700,11 +700,11 @@ fn on_and_off_parameters_are_named() {
 
 /// A count of things is a Number on the tile, never a Knob (module audit
 /// A-30): a whole number with no unit and no choice names. A whole number
-/// with a unit, such as Octave, is an amount and may be a knob. The two
-/// exceptions are the ones panels.md, principle 11, names.
+/// with a unit, such as Octave, is an amount and may be a knob. The
+/// exception is the one panels.md, principle 11, names.
 #[test]
 fn counts_are_numbers_on_the_tile() {
-    let exceptions = [("loom.clock.transport", "numerator"), ("loom.fx.delay", "taps")];
+    let exceptions = [("loom.clock.transport", "numerator")];
     let mut knobs = Vec::new();
     for descriptor in super::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
         for widget in descriptor.panel.widgets {
