@@ -95,6 +95,8 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 - **The defaults make a cycle:** event 1 moves to the next state, and from the last state to State 1. Events 2 to 4 Stay.
 - **A target above `states`** counts as State 1.
 - **At the start and on `reset`,** the machine is in State 1.
+- **When States is lowered below the current state,** the machine is in State 1, without `changed`.
+- **A move to the state it is in** is no change: `changed` does not fire.
 - **On one frame:** `reset` first, then the events in order. The first event that rises and does not Stay moves the machine; the other events on that frame are not used. *Why:* one move per frame gives the same result at any block size, and the result does not depend on the order cables were added.
 - **`changed`** fires on a move, not on a reset.
 - **`gate{s}`** is high while the machine is in state s. Gates above `states` stay low.
