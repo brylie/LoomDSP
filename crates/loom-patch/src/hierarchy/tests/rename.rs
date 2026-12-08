@@ -120,7 +120,7 @@ fn an_assignment_from_outside_follows_a_rename() {
     let text = DESIGNED.replace(
         "        PatchModule(id: 3, kind: \"loom.clock.transport@1\"),\n    ],",
         r#"        PatchModule(id: 3, kind: "loom.clock.transport@1"),
-            PatchModule(id: 4, kind: "loom.env.envelope@1"),
+            PatchModule(id: 4, kind: "loom.mod.envelope@1"),
         ],
         modulation: [PatchModulation(source: (4, "out"), target: (1, "Cutoff"), depth: 0.5)],"#,
     );
@@ -345,13 +345,13 @@ fn comb(filled: bool) -> (Controller, Hierarchy) {
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
             r#"PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.svf@1"),
+                PatchModule(id: 5, kind: "loom.filter.multimode@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
         )
         .replace(r#"SubPatch("comb"): Held(params: {"cutoff": 800.0}),"#, "");
-    assert!(text.contains("id: 5, kind: \"loom.filter.svf@1\""));
+    assert!(text.contains("id: 5, kind: \"loom.filter.multimode@1\""));
     let text = if filled {
         text.replace(
             r#"kind: "loom.filter.ladder@1", params: {"cutoff": 800.0, "drive": 0.3}"#,

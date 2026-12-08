@@ -220,7 +220,7 @@ fn queue_waker() -> (Waker<Message>, mpsc::Receiver<Message>) {
 fn held_envelope(app: &mut crate::App) -> crate::lights::Light {
     let gate = app.session.controller.add_module("loom.math.constant").unwrap();
     app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
     app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
     app.commit();
     level_light(app, env.0)
@@ -275,8 +275,8 @@ fn eventually(what: &str, mut done: impl FnMut() -> bool) {
 /// An app with a Clock Divide and an envelope, each with lights, watching.
 fn two_light_modules() -> (crate::App, u32, u32) {
     let mut app = app();
-    let divide = app.session.controller.add_module("loom.logic.divide").unwrap().0;
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap().0;
+    let divide = app.session.controller.add_module("loom.clock.divide").unwrap().0;
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
     app.commit();
     app.watching = true;
     (app, divide, env)
@@ -402,7 +402,7 @@ fn lights_update_after_new_open_and_a_device_change() {
         &patch,
         r#"Patch(version: 1, modules: [
             PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 1.0}),
-            PatchModule(id: 2, kind: "loom.env.envelope@1"),
+            PatchModule(id: 2, kind: "loom.mod.envelope@1"),
         ], cables: [PatchCable(from: (1, "out"), to: (2, "gate"))])"#,
     )
     .unwrap();

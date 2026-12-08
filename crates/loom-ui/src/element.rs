@@ -50,6 +50,11 @@
 //! on, so a link that wraps is hit on both lines and nowhere between.
 
 use crate::access::Access;
+use crate::field::FieldBlock;
+use crate::flow::Flow;
+pub(crate) use crate::kind::Kind;
+use crate::radio::RadioPart;
+use crate::text::TextBlock;
 use loom_ui_core::{Color, Face, IdKey, Key, Point, Span, TextStyle, UiId, Weight};
 use std::num::NonZeroU16;
 use std::ops::Range;
@@ -288,92 +293,6 @@ pub struct MarkSize {
     pub gap: f32,
 }
 
-/// What kind of element it is.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Kind {
-    /// Children side by side, left to right.
-    Row,
-    /// Children one under another, top to bottom.
-    Column,
-    /// Children on top of each other, the last on top.
-    Stack,
-    /// A piece of text.
-    Text {
-        /// The text.
-        text: String,
-        /// How its pieces differ from `style`, for rich text; empty for
-        /// plain text.
-        spans: Vec<Span>,
-        /// The links in it, in the order of the text.
-        links: Vec<Link>,
-        /// How it is set.
-        style: TextStyle,
-        /// Break lines between words to fit the width it gets.
-        wrap: bool,
-        /// The colour of its letters, or the panel style's.
-        colour: Option<Color>,
-        /// It is a radio's note, in the panel style's quiet colour when it
-        /// sets none of its own.
-        quiet: bool,
-        /// Its words come from the runtime's live value table, by its UI
-        /// ID, and `text` is a sample of the widest it shows, which layout
-        /// measures ([`Element::live_text`]).
-        live: bool,
-    },
-    /// A text field: the app's text, edited in place ([`crate::field`]),
-    /// on one line, or on many for a text area.
-    Field {
-        /// The text the app holds.
-        text: String,
-        /// How it is set.
-        style: TextStyle,
-        /// It shows many lines: it wraps to its width and grows with them.
-        many: bool,
-        /// What it shows while it is empty, and in which colour.
-        placeholder: Option<(String, Color)>,
-        /// How far inside its box the caret stays when it scrolls
-        /// ([`Element::caret_margin`]).
-        caret_margin: f32,
-    },
-    /// A window onto its one child, which scrolls up and down inside it
-    /// ([`Element::scroll`]).
-    Scroll(ScrollStyle),
-    /// A group of radios, one focus stop ([`Element::radio_group`]).
-    RadioGroup,
-    /// One radio of a group ([`Element::radio`]): its mark, then its label
-    /// and its note.
-    Radio,
-    /// A radio's round mark, filled when the radio is chosen.
-    RadioMark {
-        /// The radio is the chosen one.
-        selected: bool,
-    },
-    /// A slider's track and thumb ([`Element::slider`]).
-    Slider(crate::slider::Slider),
-    /// A check box ([`Element::checkbox`]): its box, then its label.
-    CheckBox,
-    /// A check box's box, with its check mark when on.
-    CheckMark {
-        /// The check box is on.
-        on: bool,
-    },
-    /// A select ([`Element::select`]): its chosen label, then its mark.
-    Select(Box<crate::select::Select>),
-    /// A drawn mark: a select's, or a chosen option's tick.
-    Glyph(crate::select::Glyph),
-    /// A vector icon ([`Element::icon`]).
-    Icon(IconLook),
-    /// Boxes the host draws ([`Element::drawing`]).
-    Drawing(Vec<crate::paint::Quad>),
-    /// Empty space.
-    Space,
-    /// The place of another panel, named by its key.
-    Slot(UiId),
-    /// A custom element: its state, drawing, and input are the app's
-    /// ([`Element::custom`]).
-    Custom(crate::CustomKind),
-}
-
 /// Where an overlay's root panel goes (ui-layer.md, section 5, rule 13),
 /// in place of filling the window from its top-left corner.
 #[derive(Debug, Clone, PartialEq)]
@@ -564,18 +483,18 @@ impl Element {
 
     /// `children` side by side, left to right.
     pub fn row(children: impl IntoIterator<Item = Element>) -> Self {
-        Self::new(Kind::Row, children.into_iter().collect())
+        Self::new(Kind::Flow(Flow::Row), children.into_iter().collect())
     }
 
     /// `children` one under another, top to bottom.
     pub fn column(children: impl IntoIterator<Item = Element>) -> Self {
-        Self::new(Kind::Column, children.into_iter().collect())
+        Self::new(Kind::Flow(Flow::Column), children.into_iter().collect())
     }
 
     /// `children` on top of each other, each laid out in the whole stack,
     /// the last on top. The stack is as large as its largest child.
     pub fn stack(children: impl IntoIterator<Item = Element>) -> Self {
-        Self::new(Kind::Stack, children.into_iter().collect())
+        Self::new(Kind::Flow(Flow::Stack), children.into_iter().collect())
     }
 
     /// A piece of text whose words move while audio plays, such as a load
@@ -589,7 +508,7 @@ impl Element {
     /// needs a key.
     pub fn live_text(sample: impl Into<String>, style: TextStyle) -> Self {
         let mut element = Self::text(sample, style);
-        if let Kind::Text { live, .. } = &mut element.kind {
+        if let Kind::Text(TextBlock { live, .. }) = &mut element.kind {
             *live = true;
         }
         element
@@ -614,7 +533,7 @@ impl Element {
     /// `text`, set in `style`, on one line.
     pub fn text(text: impl Into<String>, style: TextStyle) -> Self {
         Self::new(
-            Kind::Text {
+            Kind::Text(TextBlock {
                 text: text.into(),
                 spans: Vec::new(),
                 links: Vec::new(),
@@ -623,7 +542,7 @@ impl Element {
                 colour: None,
                 quiet: false,
                 live: false,
-            },
+            }),
             Vec::new(),
         )
     }
@@ -653,7 +572,7 @@ impl Element {
             }
         }
         Self::new(
-            Kind::Text {
+            Kind::Text(TextBlock {
                 text,
                 spans,
                 links,
@@ -662,7 +581,7 @@ impl Element {
                 colour: None,
                 quiet: false,
                 live: false,
-            },
+            }),
             Vec::new(),
         )
     }
@@ -685,13 +604,13 @@ impl Element {
     /// field is built without one.
     pub fn field(text: impl Into<String>, style: TextStyle, caret_margin: f32) -> Self {
         let mut field = Self::new(
-            Kind::Field {
+            Kind::Field(FieldBlock {
                 text: text.into(),
                 style,
                 many: false,
                 placeholder: None,
                 caret_margin,
-            },
+            }),
             Vec::new(),
         );
         field.focusable = true;
@@ -714,13 +633,13 @@ impl Element {
     /// `caret_margin` is as for [`Element::field`].
     pub fn text_area(text: impl Into<String>, style: TextStyle, caret_margin: f32) -> Self {
         let mut area = Self::new(
-            Kind::Field {
+            Kind::Field(FieldBlock {
                 text: text.into(),
                 style,
                 many: true,
                 placeholder: None,
                 caret_margin,
-            },
+            }),
             Vec::new(),
         );
         area.focusable = true;
@@ -741,7 +660,7 @@ impl Element {
     /// keyboard user can scroll it. Its own sizes size it: give it a fixed
     /// or filling height, or it grows to its child and never scrolls.
     pub fn scroll(child: Element, style: ScrollStyle) -> Self {
-        let room = Self::new(Kind::Column, vec![child]).padding(style.ring);
+        let room = Self::new(Kind::Flow(Flow::Column), vec![child]).padding(style.ring);
         let mut scroll = Self::new(Kind::Scroll(style), vec![room]);
         scroll.look.clip = true;
         scroll
@@ -793,7 +712,7 @@ impl Element {
     pub fn radio_group(label: impl Into<String>, radios: impl IntoIterator<Item = Element>) -> Self {
         let radios: Vec<Element> = radios.into_iter().collect();
         let alone = radios.len() == 1;
-        let mut group = Self::new(Kind::RadioGroup, radios);
+        let mut group = Self::new(Kind::Radio(RadioPart::Group), radios);
         if !alone {
             group.access = Some(Access::new(crate::access::Role::RadioGroup, label));
         }
@@ -803,7 +722,7 @@ impl Element {
     /// The mark of a radio alone, `size` across, for a menu's radio item,
     /// whose row is a menu item and no radio of a group.
     pub fn radio_mark(selected: bool, size: f32) -> Self {
-        Self::new(Kind::RadioMark { selected }, Vec::new())
+        Self::new(Kind::RadioMark(selected), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size))
     }
@@ -825,7 +744,7 @@ impl Element {
             ..Padding::default()
         });
         let words = Self::column([Self::text(label.clone(), style)]);
-        let mut radio = Self::new(Kind::Radio, vec![mark, words]);
+        let mut radio = Self::new(Kind::Radio(RadioPart::Radio { selected }), vec![mark, words]);
         radio.spacing = gap;
         radio.focusable = true;
         radio.access = Some(
@@ -873,7 +792,7 @@ impl Element {
         let (size, gap) = (mark.size, mark.gap);
         // The box sits on the middle of the label's first line.
         let lift = ((style.size * style.line_height - size) / 2.0).max(0.0);
-        let mark = Self::new(Kind::CheckMark { on }, Vec::new())
+        let mark = Self::new(Kind::CheckMark(on), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size));
         let mark = Self::column([mark]).padding(Padding {
@@ -881,7 +800,7 @@ impl Element {
             ..Padding::default()
         });
         let words = Self::column([Self::text(label.clone(), style)]);
-        let mut checkbox = Self::new(Kind::CheckBox, vec![mark, words]);
+        let mut checkbox = Self::new(Kind::Flow(Flow::CheckBox), vec![mark, words]);
         checkbox.spacing = gap;
         checkbox.focusable = true;
         checkbox.access = Some(
@@ -953,7 +872,7 @@ impl Element {
     }
 
     /// A drawn mark, `size` square.
-    pub(crate) fn glyph(glyph: crate::select::Glyph, size: f32) -> Self {
+    pub(crate) fn glyph(glyph: crate::glyph::Glyph, size: f32) -> Self {
         Self::new(Kind::Glyph(glyph), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size))
@@ -973,14 +892,14 @@ impl Element {
     /// the radio's description. Other elements have no note, so a debug
     /// build panics on one.
     pub fn note(mut self, text: impl Into<String>, style: TextStyle) -> Self {
-        if self.kind != Kind::Radio {
+        if !matches!(self.kind, Kind::Radio(RadioPart::Radio { .. })) {
             debug_assert!(false, "only a radio has a note");
             return self;
         }
         let text = text.into();
         if let Some(words) = self.children.last_mut() {
             let mut note = Self::text(text.clone(), style);
-            if let Kind::Text { quiet, .. } = &mut note.kind {
+            if let Kind::Text(TextBlock { quiet, .. }) = &mut note.kind {
                 *quiet = true;
             }
             words.children.push(note);
@@ -998,7 +917,7 @@ impl Element {
     /// nothing.
     #[must_use]
     pub fn placeholder(mut self, text: impl Into<String>, colour: Color) -> Self {
-        if let Kind::Field { placeholder, .. } = &mut self.kind {
+        if let Kind::Field(FieldBlock { placeholder, .. }) = &mut self.kind {
             *placeholder = Some((text.into(), colour));
         }
         self
@@ -1006,7 +925,9 @@ impl Element {
 
     /// Empty space, `width` by `height`.
     pub fn space(width: Length, height: Length) -> Self {
-        Self::new(Kind::Space, Vec::new()).width(width).height(height)
+        Self::new(Kind::Flow(Flow::Space), Vec::new())
+            .width(width)
+            .height(height)
     }
 
     /// The place of the panel keyed `panel`, which is laid out inside it
@@ -1104,7 +1025,7 @@ impl Element {
     /// For a row or a column, starts a new line when the children do not
     /// fit. For text, breaks lines between words to fit the width it gets.
     pub fn wrap(mut self) -> Self {
-        if let Kind::Text { wrap, .. } = &mut self.kind {
+        if let Kind::Text(TextBlock { wrap, .. }) = &mut self.kind {
             *wrap = true;
         } else {
             self.wrap = true;
@@ -1119,7 +1040,7 @@ impl Element {
     /// On any other element it does nothing.
     #[must_use]
     pub fn rich_line(mut self) -> Self {
-        if let Kind::Text { wrap, .. } = &mut self.kind {
+        if let Kind::Text(TextBlock { wrap, .. }) = &mut self.kind {
             *wrap = false;
         }
         self
@@ -1171,7 +1092,7 @@ impl Element {
     /// on one.
     pub fn colour(mut self, colour: Color) -> Self {
         match &mut self.kind {
-            Kind::Text { colour: set, .. } => *set = Some(colour),
+            Kind::Text(TextBlock { colour: set, .. }) => *set = Some(colour),
             _ => debug_assert!(false, "only text has a colour"),
         }
         self

@@ -176,7 +176,7 @@ impl Module for Sum {
     }
 }
 
-/// `loom.struct.spread_sum`: the stereo sum of a stack with stereo spread.
+/// `loom.struct.spread-sum`: the stereo sum of a stack with stereo spread.
 /// Internal.
 pub static SPREAD_SUM: ModuleDescriptor = ModuleDescriptor {
     id: loom_core::cable_fade::SPREAD_SUM_MODULE,

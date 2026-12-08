@@ -28,6 +28,10 @@
 //!   and grows with its lines, so it never scrolls; the panel does
 //!   (section 8, rule 7).
 
+pub(crate) mod block;
+pub(crate) use block::FieldBlock;
+pub(crate) mod keys;
+
 use crate::paint::{editing_contexts, properties};
 use loom_ui_core::{IdKey, ImeEvent, Key, KeyEvent, Platform, Point, Rect, Size, TextStyle, UiId};
 use parley::{FontContext, LayoutContext, PlainEditor, PlainEditorDriver, Selection};

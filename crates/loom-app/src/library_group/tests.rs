@@ -22,13 +22,13 @@ const HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.filter.svf@1", params: {"cutoff": 300.0}, position: Some((870.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
-        PatchModule(id: 6, kind: "loom.level.scale@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
-        PatchModule(id: 7, kind: "loom.env.envelope@1", position: Some((240.0, 435.0))),
-        PatchModule(id: 8, kind: "loom.level.amp@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}, position: Some((870.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
+        PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", position: Some((240.0, 435.0))),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
         PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1320.0, 405.0))),
         PatchModule(id: 10, kind: "loom.clock.transport@1", position: Some((0.0, 285.0))),
     ],
@@ -576,7 +576,7 @@ fn both_saves_say_what_they_save() {
 fn a_renamed_tile_starts_the_dialog_under_its_name() {
     let dir = TempDir::new("group-label");
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 4, kind: "loom.filter.svf@1", label: Some("Bass filter"), position: Some((0.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1", label: Some("Bass filter"), position: Some((0.0, 0.0))),
     ])"#;
     let mut app = app_with(text, &dir.0);
     let _ = fake::asked();
@@ -796,7 +796,7 @@ const LAYERED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
     ],
 )"#;
@@ -864,8 +864,7 @@ fn a_group_holding_a_link_to_the_open_file_is_refused() {
 #[test]
 fn a_group_insert_says_a_range_that_was_not_kept() {
     let dir = TempDir::new("group-range");
-    let module =
-        r#"PatchModule(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})"#;
+    let module = r#"PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})"#;
     let path = dir.0.join("Wide.ron");
     std::fs::write(
         &path,

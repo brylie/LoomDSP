@@ -175,7 +175,7 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
 
 ### Note input (MT-IO-03)
 
-`loom.midi.note` gains voices. Its existing ports keep their names.
+`loom.io.midi-note` gains voices. Its existing ports keep their names.
 
 | | |
 |---|---|

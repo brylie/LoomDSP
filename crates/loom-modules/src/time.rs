@@ -19,12 +19,12 @@ use loom_rt::Smoothed;
 
 mod taps;
 
-/// `loom.time.delay`: interpolated delay line (`MT-DELAY-02`).
+/// `loom.fx.delay-line`: interpolated delay line (`MT-DELAY-02`).
 pub static DELAY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.time.delay",
+    id: "loom.fx.delay-line",
     version: 1,
     name: "Delay Line",
-    category: "Time",
+    category: "Effect",
     family: loom_core::Family::FiltersAndEffects,
     description: "Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob.",
     inputs: &[
@@ -90,12 +90,12 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// `loom.time.allpass`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
+/// `loom.filter.all-pass`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
 pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.time.allpass",
+    id: "loom.filter.all-pass",
     version: 1,
     name: "All-Pass",
-    category: "Time",
+    category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
     description: "A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers.",
     inputs: &[
@@ -311,7 +311,7 @@ impl TimeKnob {
     }
 }
 
-/// Runtime state for `loom.time.delay`.
+/// Runtime state for `loom.fx.delay-line`.
 struct Delay {
     sample_rate: f64,
     time: TimeKnob,
@@ -411,7 +411,7 @@ impl Module for Delay {
     }
 }
 
-/// Runtime state for `loom.time.allpass`.
+/// Runtime state for `loom.filter.all-pass`.
 struct Allpass {
     sample_rate: f64,
     time: TimeKnob,

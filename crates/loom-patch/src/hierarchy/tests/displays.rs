@@ -13,9 +13,9 @@ const SHOWN: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.env.envelope@1"),
+                PatchModule(id: 1, kind: "loom.mod.envelope@1"),
                 PatchModule(id: 2, kind: "loom.display.scope@1"),
-                PatchModule(id: 3, kind: "loom.filter.svf@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
                 PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("env")),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
@@ -32,7 +32,7 @@ const SHOWN: &str = r#"Patch(
         ),
         "env": SubPatch(
             metadata: Metadata(name: "Env"),
-            modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+            modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
             exposed: [Exposed(name: "Level", module: 1, display: "level")],
         ),
     },
@@ -406,7 +406,7 @@ fn unexposing_one_name_keeps_the_other() {
                 copies: 2,
                 modules: [
                     PatchModule(id: 1, kind: "loom.display.meter@1"),
-                    PatchModule(id: 2, kind: "loom.filter.svf@1"),
+                    PatchModule(id: 2, kind: "loom.filter.multimode@1"),
                 ],
                 exposed: [
                     Exposed(name: "Meter A", module: 1, output: "out"),

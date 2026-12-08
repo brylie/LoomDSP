@@ -16,9 +16,9 @@ impl What {
     /// The module and the item it is of.
     fn item(self) -> (&'static str, ItemRef) {
         match self {
-            Self::Knob => ("loom.filter.svf@1", ItemRef::param("cutoff")),
-            Self::Light => ("loom.env.envelope@1", ItemRef::display("level")),
-            Self::Meter => ("loom.filter.svf@1", ItemRef::output("lowpass")),
+            Self::Knob => ("loom.filter.multimode@1", ItemRef::param("cutoff")),
+            Self::Light => ("loom.mod.envelope@1", ItemRef::display("level")),
+            Self::Meter => ("loom.filter.multimode@1", ItemRef::output("lowpass")),
         }
     }
 }

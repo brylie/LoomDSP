@@ -114,7 +114,7 @@ fn nested_displays_are_found_by_an_index() {
             .collect()
     };
     let mut inner = crate::SubPatch::new("Inner");
-    inner.modules.push(crate::PatchModule::new(1, "loom.env.envelope@1"));
+    inner.modules.push(crate::PatchModule::new(1, "loom.mod.envelope@1"));
     inner.exposed = exposed(1, &|_| "level".to_string());
     let mut outer = crate::SubPatch::new("Outer");
     let tile = |id: u32, key: &str| crate::PatchModule {

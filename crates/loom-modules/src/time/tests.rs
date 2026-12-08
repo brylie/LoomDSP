@@ -2,7 +2,7 @@ use super::*;
 use loom_core::testing::run;
 use std::f32::consts::TAU;
 
-/// Builds a `loom.time.delay` instance settled at `time` seconds.
+/// Builds a `loom.fx.delay-line` instance settled at `time` seconds.
 fn make_delay(sample_rate: f32, time: f32) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = DELAY.role else {
         unreachable!()
@@ -16,7 +16,7 @@ fn make_delay(sample_rate: f32, time: f32) -> Box<dyn Module> {
     m
 }
 
-/// Builds a `loom.time.allpass` instance settled at `time` seconds and `gain`.
+/// Builds a `loom.filter.all-pass` instance settled at `time` seconds and `gain`.
 fn make_allpass(sample_rate: f32, time: f32, gain: f32) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = ALLPASS.role else {
         unreachable!()
@@ -176,7 +176,7 @@ fn clamps_limits_and_sanitizes_nan_and_infinity_on_time_input() {
     );
 }
 
-/// Checks that `loom.time.allpass` with `gain = 0` equals `loom.time.delay` for the same delay in samples.
+/// Checks that `loom.filter.all-pass` with `gain = 0` equals `loom.fx.delay-line` for the same delay in samples.
 #[test]
 fn allpass_with_zero_gain_equals_delay_line_for_same_delay_in_samples() {
     // 1. Step level: identical `delay_samples >= 2.0`, including fractional
@@ -342,7 +342,7 @@ fn reset_clears_buffered_echoes_and_settles_smoothers() {
     assert!(out.iter().all(|&x| x == 0.0), "{out:?}");
 }
 
-/// Checks that `loom.time.delay` and `loom.time.allpass` stay finite and bounded under
+/// Checks that `loom.fx.delay-line` and `loom.filter.all-pass` stay finite and bounded under
 /// audio-rate `time` modulation (both via the `time` input port and via parameter
 /// modulation) at extreme feedback gains (`±0.95`), and that the all-pass tail decays
 /// after the input stops.

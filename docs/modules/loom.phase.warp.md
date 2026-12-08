@@ -71,10 +71,10 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 12}),
         PatchModule(id: 2, kind: "loom.phase.warp@1", params: {"shape": 2, "amount": 0.4}),
-        PatchModule(id: 3, kind: "loom.gate.euclid@1", params: {"steps": 2, "hits": 2}),
-        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.06}),
+        PatchModule(id: 3, kind: "loom.gate.euclidean@1", params: {"steps": 2, "hits": 2}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.06}),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
-        PatchModule(id: 6, kind: "loom.level.amp@1"),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1"),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
     cables: [

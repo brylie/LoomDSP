@@ -41,7 +41,7 @@ The inspector shows no row for a transient parameter. A panel widget may be boun
 
 | Module | Transient parameter | Meaning |
 |---|---|---|
-| Button (`loom.ui.button`) | `hold` | The momentary hold. The saved `on` stays the toggle latch. |
+| Button (`loom.control.button`) | `hold` | The momentary hold. The saved `on` stays the toggle latch. |
 | Transport (`loom.clock.transport`) | `reset` | A press resets the transport to bar 1. |
 
 ## Acceptance criteria

@@ -50,7 +50,7 @@ fn undo_removes_an_added_module_and_redo_brings_it_back_with_its_id_and_place() 
 #[test]
 fn a_change_that_ends_where_it_began_is_no_step() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.level.scale").unwrap();
+    let id = c.add_module("loom.level.factor-offset").unwrap();
     let positions = BTreeMap::new();
     let before = snap(&c, &positions);
     let start = c.graph().node(id).unwrap().params[0];
@@ -62,7 +62,7 @@ fn a_change_that_ends_where_it_began_is_no_step() {
 #[test]
 fn a_parameter_drag_is_one_step_that_undo_and_redo_swap() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.level.scale").unwrap();
+    let id = c.add_module("loom.level.factor-offset").unwrap();
     let mut positions = BTreeMap::new();
     let first = c.graph().node(id).unwrap().params.clone();
     let step = record(&mut c, &mut positions, |c| {
@@ -116,7 +116,7 @@ fn removing_a_cable_and_adding_another_is_one_step() {
 #[test]
 fn undo_of_a_learned_mapping_restores_the_mapping_and_the_old_value() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.level.scale").unwrap();
+    let id = c.add_module("loom.level.factor-offset").unwrap();
     let mut positions = BTreeMap::new();
     let param = c.graph().node(id).unwrap().descriptor.param_index("factor").unwrap();
     let old = c.graph().node(id).unwrap().params[param];
@@ -142,7 +142,7 @@ fn undo_of_a_learned_mapping_restores_the_mapping_and_the_old_value() {
 #[test]
 fn removing_and_moving_a_mapping_can_be_undone() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.filter.svf").unwrap();
+    let id = c.add_module("loom.filter.multimode").unwrap();
     let mut positions = BTreeMap::new();
     let control = MidiControl {
         channel: 0,
@@ -166,7 +166,7 @@ fn removing_and_moving_a_mapping_can_be_undone() {
 #[test]
 fn a_hardware_move_of_a_mapped_parameter_is_not_part_of_a_step() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.level.scale").unwrap();
+    let id = c.add_module("loom.level.factor-offset").unwrap();
     let positions = BTreeMap::new();
     c.map_midi(
         MidiControl {
@@ -206,7 +206,7 @@ fn modulated_patch(c: &mut Controller) -> Vec<ModuleId> {
     c.set_param_named(lfo_phase, "tune", 3.0).ok();
     let lfo_a = c.add_module("loom.osc.sine").unwrap();
     let lfo_b = c.add_module("loom.osc.saw").unwrap();
-    let scaled = c.add_module("loom.level.scale").unwrap();
+    let scaled = c.add_module("loom.level.factor-offset").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(phase, "phase", carrier, "phase").unwrap();
     c.connect_named(carrier, "out", scaled, "in").unwrap();
@@ -279,7 +279,7 @@ fn undo_with_no_room_for_the_modules_changes_nothing() {
 #[test]
 fn a_new_step_drops_the_redo_steps_and_the_history_keeps_200() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.level.scale").unwrap();
+    let id = c.add_module("loom.level.factor-offset").unwrap();
     let mut positions = BTreeMap::new();
     let mut history = History::default();
     let mut step_for = |c: &mut Controller, value: f32| {
@@ -304,7 +304,7 @@ fn a_new_step_drops_the_redo_steps_and_the_history_keeps_200() {
 #[test]
 fn undo_of_a_move_leaves_a_mapped_parameter_the_hardware_moved() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.filter.svf").unwrap();
+    let id = c.add_module("loom.filter.multimode").unwrap();
     let cutoff = c.graph().node(id).unwrap().descriptor.param_index("cutoff").unwrap();
     c.map_midi(
         MidiControl {
@@ -330,7 +330,7 @@ fn undo_of_a_move_leaves_a_mapped_parameter_the_hardware_moved() {
 #[test]
 fn a_momentary_button_hold_is_no_edit_and_a_toggle_press_is() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.ui.button").unwrap();
+    let id = c.add_module("loom.control.button").unwrap();
     let mode = c.graph().node(id).unwrap().descriptor.param_index("mode").unwrap();
     let press = CanvasEvent::ButtonPressed {
         module: id.0,
@@ -368,7 +368,7 @@ fn a_momentary_button_hold_is_no_edit_and_a_toggle_press_is() {
 #[test]
 fn a_step_that_spans_a_hold_does_not_hold_again() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.ui.button").unwrap();
+    let id = c.add_module("loom.control.button").unwrap();
     let d = c.graph().node(id).unwrap().descriptor;
     let (mode, hold) = (d.param_index("mode").unwrap(), d.param_index("hold").unwrap());
     let mut positions = BTreeMap::new();
@@ -393,7 +393,7 @@ fn a_step_that_spans_a_hold_does_not_hold_again() {
 #[test]
 fn moving_a_mapping_to_another_parameter_is_named_a_move() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.filter.svf").unwrap();
+    let id = c.add_module("loom.filter.multimode").unwrap();
     let control = MidiControl {
         channel: 0,
         controller: 74,
@@ -409,7 +409,7 @@ fn moving_a_mapping_to_another_parameter_is_named_a_move() {
 #[test]
 fn the_saved_mark_follows_the_history_position() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.level.scale").unwrap();
+    let id = c.add_module("loom.level.factor-offset").unwrap();
     let mut positions = BTreeMap::new();
     let mut step_for = |c: &mut Controller, value: f32| {
         record(c, &mut positions, |c| {
@@ -440,7 +440,7 @@ fn the_saved_mark_follows_the_history_position() {
 #[test]
 fn a_trimmed_history_loses_the_saved_state() {
     let mut c = parts().controller;
-    let id = c.add_module("loom.level.scale").unwrap();
+    let id = c.add_module("loom.level.factor-offset").unwrap();
     let mut positions = BTreeMap::new();
     let mut history = History::default();
     history.mark_saved();
@@ -475,7 +475,7 @@ fn options_of(c: &Controller, id: ModuleId, param: usize) -> Option<loom_core::M
 /// The controller on a new SVF with a mapping on its first parameter.
 fn mapped_svf(options: loom_core::MidiMappingOptions) -> (Controller, ModuleId, MidiControl) {
     let mut c = parts().controller;
-    let id = c.add_module("loom.filter.svf").unwrap();
+    let id = c.add_module("loom.filter.multimode").unwrap();
     let control = MidiControl {
         channel: 0,
         controller: 74,
@@ -643,7 +643,7 @@ fn undo_of_a_depth_change_fades() {
             c.set_param_named(phase, "tune", -4.65).unwrap();
             let sine = c.add_module("loom.osc.sine").unwrap();
             c.connect_named(phase, "phase", sine, "phase").unwrap();
-            let seen = c.add_module("loom.level.scale").unwrap();
+            let seen = c.add_module("loom.level.factor-offset").unwrap();
             let join = c.add_module("loom.mix.join").unwrap();
             let out = c.add_module("loom.io.audio-out").unwrap();
             c.connect_named(seen, "out", join, "left").unwrap();
@@ -807,7 +807,7 @@ const ONE_SLOT: &str = r#"Patch(
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
-        PatchModule(id: 6, kind: "loom.level.amp@1"),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"))),
     ],
     cables: [
@@ -829,7 +829,7 @@ fn an_undo_that_empties_a_slot_leaves_room_for_the_rest_of_its_step() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.svf@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
     );
     let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![5])));
     one_step_since(&mut app, &before);
@@ -842,7 +842,7 @@ fn an_undo_that_empties_a_slot_leaves_room_for_the_rest_of_its_step() {
     );
     assert_eq!(app.session.hierarchy.part_of_slot(ModuleId(9)), None);
     assert_eq!(count_of(&app, "loom.struct.fade"), 0, "the slot ramps over 5 ms");
-    assert_eq!(count_of(&app, "loom.filter.svf"), 0);
+    assert_eq!(count_of(&app, "loom.filter.multimode"), 0);
     assert!(app.redo_hint().is_ok(), "the history stays");
 }
 
@@ -855,7 +855,7 @@ fn a_step_whose_slot_is_gone_is_refused() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.svf@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
     );
     let step = app.session.edits.history.undo_step().cloned().expect("the swap's step");
     app.dissolve_slot(9);
@@ -881,7 +881,7 @@ fn a_swapped_part_is_counted_once() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.svf@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
     );
     swap(&mut app, 9, crate::slots::SwapTarget::Empty);
     // Room for the part and its fade, and no more.
@@ -902,10 +902,10 @@ fn a_swapped_part_is_counted_once() {
 fn one_slot_and_stereo() -> String {
     ONE_SLOT
         .replace(
-            r#"PatchModule(id: 6, kind: "loom.level.amp@1"),"#,
-            r#"PatchModule(id: 6, kind: "loom.level.amp@1"),
+            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),"#,
+            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),
         PatchModule(id: 7, kind: "loom.mix.join@1"),
-        PatchModule(id: 8, kind: "loom.filter.svf@1"),"#,
+        PatchModule(id: 8, kind: "loom.filter.multimode@1"),"#,
         )
         .replace(
             r#"PatchCable(from: (6, "out"), to: (3, "in")),"#,
@@ -927,7 +927,7 @@ fn an_undo_that_restores_a_stereo_module_counts_its_copies() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.svf@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
     );
     let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![8])));
     one_step_since(&mut app, &before);
@@ -951,7 +951,7 @@ const STEREO_STACK: &str = r#"Patch(
             copies: 4,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.svf@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
                 PatchModule(id: 10, kind: "loom.struct.slot@1", label: Some("Tone"), slot: Some(Slot(role: "loom.role.filter@1"))),
@@ -1035,7 +1035,7 @@ fn a_refused_fill_leaves_the_slot_a_step_empties_untouched() {
     swap(
         &mut app,
         first,
-        crate::slots::SwapTarget::Module("loom.filter.svf@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
     );
     swap(&mut app, tone, crate::slots::SwapTarget::Empty);
     one_step_since(&mut app, &before);
@@ -1062,7 +1062,7 @@ const STEREO_INTO_SVF: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
         PatchModule(id: 2, kind: "loom.mix.join@1"),
-        PatchModule(id: 3, kind: "loom.filter.svf@1"),
+        PatchModule(id: 3, kind: "loom.filter.multimode@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -1109,9 +1109,9 @@ fn an_undo_that_widens_a_kept_module_at_the_limit() {
 fn a_removal_yields_its_fade_when_a_width_was_stale() {
     let text = one_slot_and_stereo()
         .replace(
-            r#"PatchModule(id: 8, kind: "loom.filter.svf@1"),"#,
-            r#"PatchModule(id: 8, kind: "loom.filter.svf@1"),
-        PatchModule(id: 10, kind: "loom.level.amp@1"),"#,
+            r#"PatchModule(id: 8, kind: "loom.filter.multimode@1"),"#,
+            r#"PatchModule(id: 8, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 10, kind: "loom.level.amplifier@1"),"#,
         )
         .replace(
             r#"PatchCable(from: (7, "out"), to: (8, "in")),"#,
@@ -1128,7 +1128,7 @@ fn a_removal_yields_its_fade_when_a_width_was_stale() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.svf@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
     );
     let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![8])));
     one_step_since(&mut app, &before);

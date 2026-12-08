@@ -21,8 +21,8 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
                 PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
-                PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}, position: Some((600.0, 0.0))),
-                PatchModule(id: 6, kind: "loom.math.mul@1", position: Some((600.0, 200.0))),
+                PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}, position: Some((600.0, 0.0))),
+                PatchModule(id: 6, kind: "loom.math.multiply@1", position: Some((600.0, 200.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -34,7 +34,7 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
@@ -85,7 +85,7 @@ fn voice_rows(app: &mut App) -> crate::inspector::SubPatchRows {
     }
 }
 
-/// How many flat modules of `id` (such as `loom.filter.svf`) the graph holds.
+/// How many flat modules of `id` (such as `loom.filter.multimode`) the graph holds.
 fn count(app: &App, id: &str) -> usize {
     app.session
         .controller
@@ -110,10 +110,10 @@ fn stack_from_the_inspector_with_copies_that_follow_a_turn() {
         },
     );
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("make stack"));
-    assert_eq!(count(&app, "loom.filter.svf"), 1, "one copy changes nothing");
+    assert_eq!(count(&app, "loom.filter.multimode"), 1, "one copy changes nothing");
     mode(&mut app, Message::SetCopies { tile: 2, copies: 4 });
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("set Copies"));
-    assert_eq!(count(&app, "loom.filter.svf"), 4);
+    assert_eq!(count(&app, "loom.filter.multimode"), 4);
     let rows = voice_rows(&mut app);
     assert_eq!((rows.mode, rows.copies), (Mode::Stack, 4));
     assert_eq!(rows.spread.len(), 1);
@@ -140,7 +140,7 @@ fn stack_from_the_inspector_with_copies_that_follow_a_turn() {
     app.show_level(&ModulePath::root());
     app.undo();
     app.undo();
-    assert_eq!(count(&app, "loom.filter.svf"), 1);
+    assert_eq!(count(&app, "loom.filter.multimode"), 1);
     assert_eq!(at(&app, &[2, 5]), Some(svf), "copy 0 keeps its id");
 }
 
@@ -164,7 +164,9 @@ fn an_edit_inside_reaches_every_copy_as_one_step() {
             .controller
             .graph()
             .cables()
-            .filter(|(_, to)| app.session.controller.graph().node(to.module).unwrap().descriptor.id == "loom.math.mul")
+            .filter(|(_, to)| {
+                app.session.controller.graph().node(to.module).unwrap().descriptor.id == "loom.math.multiply"
+            })
             .count()
     };
     let _ = app.send(AppMessage::Canvas(loom_canvas::CanvasEvent::Connect {
@@ -208,7 +210,7 @@ fn select_members_and_the_member_control() {
     let rows = voice_rows(&mut app);
     let names: Vec<&str> = rows.members.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, vec!["Voice", "Voice 2"]);
-    assert_eq!(count(&app, "loom.filter.svf"), 2);
+    assert_eq!(count(&app, "loom.filter.multimode"), 2);
     // Member 2 from the surface control.
     let member = app.session.hierarchy.member_module(&ModulePath::top(2)).unwrap();
     let target = app
@@ -328,7 +330,7 @@ fn a_tile_with_a_mode_copies_whole() {
     let copy = *top_instances(&app).iter().find(|id| **id != 2).expect("a pasted tile");
     let modes = app.session.hierarchy.modes_of(ModuleId(copy)).unwrap();
     assert_eq!((modes.mode, modes.copy_count()), (Mode::Stack, 3));
-    assert_eq!(count(&app, "loom.filter.svf"), 6);
+    assert_eq!(count(&app, "loom.filter.multimode"), 6);
 
     let mut app = app_with(VOICE);
     mode(
@@ -806,7 +808,10 @@ fn refusing_a_member_edit_leaves_the_whole_document_in_place() {
 #[test]
 fn a_member_past_the_data_limit_is_refused() {
     let data = crate::tests::unknown_data();
-    let text = VOICE.replace("\"loom.math.mul@1\",", &format!("\"loom.math.mul@1\", {data},"));
+    let text = VOICE.replace(
+        "\"loom.math.multiply@1\",",
+        &format!("\"loom.math.multiply@1\", {data},"),
+    );
     let mut app = app_with(&text);
     let tile = 2;
     mode(

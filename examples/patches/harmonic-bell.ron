@@ -21,13 +21,13 @@ Patch(
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.osc.sine@1", params: {"octave": 1.0}, position: Some((240.0, 0.0))),
         // Curve 6 is Harmonic.
         PatchModule(id: 3, kind: "loom.distort.shaper@1", params: {"curve": 6.0, "harmonic": 3.0, "drive": 0.0, "match": 0.0, "mix": 0.5}, position: Some((570.0, 0.0))),
         // A bell's envelope: a quick strike and a long fall, with no sustain.
-        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"attack": 0.002, "decay": 1.5, "sustain": 0.0, "release": 1.5}, position: Some((570.0, 360.0))),
-        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.3}, position: Some((960.0, 240.0))),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 1.5, "sustain": 0.0, "release": 1.5}, position: Some((570.0, 360.0))),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((960.0, 240.0))),
         PatchModule(id: 6, kind: "loom.io.audio-out@1", position: Some((1200.0, 240.0))),
         // The patch transport: 120 BPM, 4/4, running.
         PatchModule(id: 7, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),

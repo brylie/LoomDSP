@@ -777,7 +777,7 @@ impl Stressor {
         let choice = self.random() % 3;
         if choice == 0 || self.chains.is_empty() {
             let noise = c.add_module("loom.osc.noise")?;
-            let gain = c.add_module("loom.level.amp")?;
+            let gain = c.add_module("loom.level.amplifier")?;
             let out = c.add_module("loom.io.audio-out")?;
             c.set_param_named(gain, "gain", 0.0)?;
             c.connect_named(noise, "out", gain, "in")?;

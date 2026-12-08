@@ -18,50 +18,50 @@ One page for each built-in module and slot role, made from its descriptor. After
 
 | Module | ID | Description |
 |---|---|---|
-| [All-Pass](loom.time.allpass.md) | `loom.time.allpass` | A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers. |
+| [All-Pass](loom.filter.all-pass.md) | `loom.filter.all-pass` | A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers. |
 | [Bit Reducer](loom.distort.reducer.md) | `loom.distort.reducer` | Lowers the bit depth and the sample rate for digital grit, like a bit crusher. |
 | [Crossover](loom.filter.crossover.md) | `loom.filter.crossover` | Splits a signal into two or three frequency bands that sum to a flat level. |
 | [Delay](loom.fx.delay.md) | `loom.fx.delay` | Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides. |
-| [Delay Line](loom.time.delay.md) | `loom.time.delay` | Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
+| [Delay Line](loom.fx.delay-line.md) | `loom.fx.delay-line` | Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
 | [Drive](loom.distort.drive.md) | `loom.distort.drive` | Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it. |
-| [Dynamics](loom.dyn.dynamics.md) | `loom.dyn.dynamics` | Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal. |
-| [EQ](loom.eq.eq.md) | `loom.eq.eq` | Shapes the balance of frequencies with two cuts, two shelves, and a mid band. |
+| [Dynamics](loom.fx.dynamics.md) | `loom.fx.dynamics` | Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal. |
+| [EQ](loom.filter.eq.md) | `loom.filter.eq` | Shapes the balance of frequencies with two cuts, two shelves, and a mid band. |
 | [Ladder](loom.filter.ladder.md) | `loom.filter.ladder` | A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
-| [One-Pole](loom.filter.onepole.md) | `loom.filter.onepole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [One-Pole](loom.filter.one-pole.md) | `loom.filter.one-pole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Reverb](loom.fx.reverb.md) | `loom.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch. |
-| [SVF](loom.filter.svf.md) | `loom.filter.svf` | A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [SVF](loom.filter.multimode.md) | `loom.filter.multimode` | A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Shaper](loom.distort.shaper.md) | `loom.distort.shaper` | Bends a signal through a curve to add harmonics. |
 
 ## Modulation
 
 | Module | ID | Description |
 |---|---|---|
-| [Envelope](loom.env.envelope.md) | `loom.env.envelope` | A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop. |
+| [Envelope](loom.mod.envelope.md) | `loom.mod.envelope` | A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop. |
 | [LFO](loom.mod.lfo.md) | `loom.mod.lfo` | A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, and a cable in the phase input drives it in either mode. |
-| [Random](loom.rand.random.md) | `loom.rand.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
-| [Sample and Hold](loom.rand.sample-hold.md) | `loom.rand.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
+| [Random](loom.mod.random.md) | `loom.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
+| [Sample and Hold](loom.mod.sample-hold.md) | `loom.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
 
 ## Time and rhythm
 
 | Module | ID | Description |
 |---|---|---|
-| [Chance](loom.rand.chance.md) | `loom.rand.chance` | Four lanes that pass each trigger or gate to output A with a set chance, and to output B otherwise. |
+| [Chance](loom.gate.chance.md) | `loom.gate.chance` | Four lanes that pass each trigger or gate to output A with a set chance, and to output B otherwise. |
 | [Clock](loom.clock.clock.md) | `loom.clock.clock` | A phase, trigger, and gates at musical rates, locked to the transport's bar 1. |
-| [Clock Divide](loom.logic.divide.md) | `loom.logic.divide` | With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. |
+| [Clock Divide](loom.clock.divide.md) | `loom.clock.divide` | With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. |
 | [Clock to Phase](loom.phase.from-clock.md) | `loom.phase.from-clock` | Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale and Phase Trigger after it to multiply the clock. |
-| [Counter](loom.logic.counter.md) | `loom.logic.counter` | Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase. |
-| [Euclidean Rhythm](loom.gate.euclid.md) | `loom.gate.euclid` | Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. A cable in the phase input drives it in either mode. |
+| [Counter](loom.clock.counter.md) | `loom.clock.counter` | Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase. |
+| [Euclidean Rhythm](loom.gate.euclidean.md) | `loom.gate.euclidean` | Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. A cable in the phase input drives it in either mode. |
 | [Gate Shaper](loom.gate.shaper.md) | `loom.gate.shaper` | Gives each gate a set length, delays it, or both. It also fires when the gate starts and when it ends. |
-| [Phase](loom.phase.generator.md) | `loom.phase.generator` | A ramp from 0 to 1 at a pitch, to share between oscillators or to bend. |
+| [Phase](loom.phase.generator.md) | `loom.phase.generator` | A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend. |
 | [Phase Mirror](loom.phase.mirror.md) | `loom.phase.mirror` | Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed. |
 | [Phase Reset](loom.phase.reset.md) | `loom.phase.reset` | Restarts a phase at zero on a trigger. After that, the phase moves at the input's speed. |
 | [Phase Reverse](loom.phase.reverse.md) | `loom.phase.reverse` | Runs a phase backward, at the same speed. An input of 0 stays 0, so the cycles still line up. |
-| [Phase Scale](loom.phase.scale.md) | `loom.phase.scale` | Runs a phase at multiply / divide times its speed, locked to the input. With no cable it follows the bar. |
+| [Phase Scale](loom.phase.ratio.md) | `loom.phase.ratio` | Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar. |
 | [Phase Shift](loom.phase.shift.md) | `loom.phase.shift` | Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger to fire at a chosen point. |
 | [Phase Trigger](loom.phase.trigger.md) | `loom.phase.trigger` | Fires a trigger each time the phase wraps, forward or backward. |
 | [Phase Warp](loom.phase.warp.md) | `loom.phase.warp` | Speeds a phase up and slows it down inside its cycle. The cycles still line up. |
 | [Phase Wrap and Fold](loom.phase.wrap.md) | `loom.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
-| [Step Select](loom.logic.step-select.md) | `loom.logic.step-select` | Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled. |
+| [Step Select](loom.gate.step-select.md) | `loom.gate.step-select` | Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled. |
 | [Transport](loom.clock.transport.md) | `loom.clock.transport` | The patch's tempo, time signature, and play state. Every patch has exactly one. |
 
 ## Notes and pitch
@@ -81,25 +81,25 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Compare](loom.logic.compare.md) | `loom.logic.compare` | Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter. |
 | [Constant](loom.math.constant.md) | `loom.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
 | [Convert](loom.math.convert.md) | `loom.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
-| [Divide](loom.math.div.md) | `loom.math.div` | Divides signal A by signal B. Outputs 0 while B is near zero. |
+| [Divide](loom.math.divide.md) | `loom.math.divide` | Divides signal A by signal B. Outputs 0 while B is near zero. |
 | [Logic](loom.logic.logic.md) | `loom.logic.logic` | Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not. |
 | [Memory](loom.logic.memory.md) | `loom.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |
-| [Multiply](loom.math.mul.md) | `loom.math.mul` | Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth. |
-| [Subtract](loom.math.sub.md) | `loom.math.sub` | Subtracts signal B from signal A. |
+| [Multiply](loom.math.multiply.md) | `loom.math.multiply` | Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth. |
+| [Subtract](loom.math.subtract.md) | `loom.math.subtract` | Subtracts signal B from signal A. |
 
 ## Level and routing
 
 | Module | ID | Description |
 |---|---|---|
-| [1-Sample Delay](loom.time.delay1.md) | `loom.time.delay1` | Delays the input by one sample. Marks where a feedback loop is broken. |
-| [Amplifier](loom.level.amp.md) | `loom.level.amp` | Scales a signal by a control signal, with a linear or exponential response. |
+| [1-Sample Delay](loom.route.one-sample-delay.md) | `loom.route.one-sample-delay` | Delays the input by one sample. Marks where a feedback loop is broken. |
+| [Amplifier](loom.level.amplifier.md) | `loom.level.amplifier` | Scales a signal by a control signal, with a linear or exponential response. |
 | [Clamp](loom.level.clamp.md) | `loom.level.clamp` | Limits a signal to the range between two limits. NaN becomes 0 first, so Clamp makes a signal safe. |
 | [Crossfade](loom.mix.crossfade.md) | `loom.mix.crossfade` | Blends two signals. Equal power keeps the loudness of audio steady; linear is exact for control signals. |
 | [Join](loom.mix.join.md) | `loom.mix.join` | Combines two signals into a stereo cable. |
 | [Level Constant](loom.level.constant.md) | `loom.level.constant` | Outputs a fixed level, set in decibels. 0 dB is a factor of 1. |
 | [Mixer](loom.mix.mixer.md) | `loom.mix.mixer` | Adds four signals, each with its own level and mute. For pan, use Stereo Mixer. |
 | [Remap](loom.level.remap.md) | `loom.level.remap` | Maps a range of input values onto a range of output values; with the defaults it turns bipolar into unipolar. |
-| [Scale](loom.level.scale.md) | `loom.level.scale` | Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap. |
+| [Scale](loom.level.factor-offset.md) | `loom.level.factor-offset` | Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap. |
 | [Selector](loom.route.selector.md) | `loom.route.selector` | Picks one of up to eight inputs: the next on a trigger, the one a value points at, or one at random. |
 | [Slew](loom.level.slew.md) | `loom.level.slew` | Limits how fast a signal can rise and fall. Times are per 1.0 of change: the same speed on any signal; a larger jump takes longer. |
 | [Split](loom.mix.split.md) | `loom.mix.split` | Separates a stereo cable into its two sides. |
@@ -115,11 +115,11 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Audio In](loom.io.audio-in.md) | `loom.io.audio-in` | Brings a pair of channels from the selected audio input into the patch. |
 | [Audio Out](loom.io.audio-out.md) | `loom.io.audio-out` | Sends a mono or stereo signal to the audio output. |
-| [Button](loom.ui.button.md) | `loom.ui.button` | Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held. |
+| [Button](loom.control.button.md) | `loom.control.button` | Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held. |
 | [Level Meter](loom.display.meter.md) | `loom.display.meter` | Shows the peak and RMS level of its input. Passes the input through unchanged. |
-| [MIDI Controller](loom.midi.controller.md) | `loom.midi.controller` | Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Controllers and aftertouch go from 0 to 1, bend from -1 to 1. |
-| [MIDI Note](loom.midi.note.md) | `loom.midi.note` | Allocates MIDI notes to voices, with pitch bend, pressure, and timbre. |
-| [Macro](loom.ui.macro.md) | `loom.ui.macro` | One knob whose value is a signal. Assign it to many parameters, so one knob shapes a whole sound. |
+| [MIDI Controller](loom.io.midi-controller.md) | `loom.io.midi-controller` | Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Controllers and aftertouch go from 0 to 1, bend from -1 to 1. |
+| [MIDI Note](loom.io.midi-note.md) | `loom.io.midi-note` | Allocates MIDI notes to voices, with pitch bend, pressure, and timbre. |
+| [Macro](loom.control.macro.md) | `loom.control.macro` | One knob whose value is a signal. Assign it to many parameters, so one knob shapes a whole sound. |
 | [Number](loom.display.number.md) | `loom.display.number` | A readout that shows its input as a number: a value, a pitch as a note or in Hz, or a level in dB. Passes the input through unchanged. |
 | [Patch Input](loom.struct.input.md) | `loom.struct.input` | An input port of a sub-patch. Inside a sub-patch, cables into the port continue from here; at the top level it outputs silence. |
 | [Patch Output](loom.struct.output.md) | `loom.struct.output` | An output port of a sub-patch. Inside a sub-patch, the cable into it continues out of the port; at the top level it does nothing. |

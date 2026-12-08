@@ -50,7 +50,7 @@ fn running_filter_keeps_its_state_when_stereo_arrives() {
         let mut parts = create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
         let source = c.add_module("loom.math.constant").unwrap();
-        let filter = c.add_module("loom.filter.svf").unwrap();
+        let filter = c.add_module("loom.filter.multimode").unwrap();
         let join = c.add_module("loom.mix.join").unwrap();
         let split = c.add_module("loom.mix.split").unwrap();
         c.set_param_named(source, "value", 0.5).unwrap();
@@ -99,9 +99,9 @@ fn stereo_svf_matches_two_mono_filters() {
         let left = c.add_module("loom.math.constant").unwrap();
         let right = c.add_module("loom.math.constant").unwrap();
         let join = c.add_module("loom.mix.join").unwrap();
-        let stereo = c.add_module("loom.filter.svf").unwrap();
-        let mono_left = c.add_module("loom.filter.svf").unwrap();
-        let mono_right = c.add_module("loom.filter.svf").unwrap();
+        let stereo = c.add_module("loom.filter.multimode").unwrap();
+        let mono_left = c.add_module("loom.filter.multimode").unwrap();
+        let mono_right = c.add_module("loom.filter.multimode").unwrap();
         let split = c.add_module("loom.mix.split").unwrap();
         c.set_param_named(left, "value", 0.25).unwrap();
         c.set_param_named(right, "value", -0.4).unwrap();

@@ -53,7 +53,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
         PatchModule(id: 2, kind: "loom.level.constant@1", params: {"level": -6}),
-        PatchModule(id: 3, kind: "loom.level.amp@1"),
+        PatchModule(id: 3, kind: "loom.level.amplifier@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -66,6 +66,6 @@ Patch(
 
 ## See also
 
-- [Amplifier](loom.level.amp.md)
+- [Amplifier](loom.level.amplifier.md)
 - [Convert](loom.math.convert.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

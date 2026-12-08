@@ -57,7 +57,7 @@ PatchModule(id: 7, kind: "loom.note.chord@1", data: {
         Chords(chords: {0: Chord(root: Name("C"), shape: "major"), 7: Chord(root: Degree(5), shape: "scale7", inversion: 1)}),
     ]),
 }),
-PatchModule(id: 8, kind: "loom.cycle.notes@1", data: {
+PatchModule(id: 8, kind: "loom.seq.note-cycle@1", data: {
     "clip": Notes(notes: [
         Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 0.8),
         Note(pitch: 0.04, start: 0.5, length: 2.0, velocity: 0.6, chance: 0.5),

@@ -155,7 +155,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     id: "loom.fx.delay",
     version: 1,
     name: "Delay",
-    category: "Effects",
+    category: "Effect",
     family: loom_core::Family::FiltersAndEffects,
     description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides.",
     inputs: &[stereo_port("in", "In", "The sound to echo.", Channels::Stereo)],

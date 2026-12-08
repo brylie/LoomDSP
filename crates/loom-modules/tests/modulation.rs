@@ -95,7 +95,7 @@ fn a_macro_moves_every_parameter_it_is_assigned_to() {
     const DEPTHS: [f32; 3] = [0.1, 0.2, 0.4];
     for (target, depth) in DEPTHS.into_iter().enumerate() {
         let mut parts = engine();
-        let knob = module(&mut parts.controller, "loom.ui.macro", "value", 1.0);
+        let knob = module(&mut parts.controller, "loom.control.macro", "value", 1.0);
         let sinks = DEPTHS.map(|depth| {
             let sink = parts.controller.add_module("test.linear").unwrap();
             parts
@@ -487,7 +487,7 @@ impl Rig {
 fn envelope_returns_to_base_sustain() {
     for how in REMOVALS {
         let mut rig = Rig::new(
-            "loom.env.envelope",
+            "loom.mod.envelope",
             &[("attack", 0.0005), ("decay", 0.0005), ("sustain", 0.5)],
         );
         let gate = module(&mut rig.parts.controller, "test.linear", "level", 1.0);
@@ -512,7 +512,7 @@ fn envelope_returns_to_base_sustain() {
 #[test]
 fn divide_returns_to_base_n_and_offset() {
     fn run(how: Option<Removal>) -> (Vec<f32>, Vec<f32>) {
-        let mut rig = Rig::new("loom.logic.divide", &[("n", 2.0), ("offset", 0.0)]);
+        let mut rig = Rig::new("loom.clock.divide", &[("n", 2.0), ("offset", 0.0)]);
         let controller = &mut rig.parts.controller;
         let phase = controller.add_module("loom.phase.generator").unwrap();
         let triggers = controller.add_module("loom.phase.trigger").unwrap();
@@ -545,7 +545,7 @@ fn divide_returns_to_base_n_and_offset() {
 #[test]
 fn note_in_returns_to_base_channel_and_bend_range() {
     fn run(how: Option<Removal>) -> (Vec<f32>, Vec<f32>) {
-        let mut rig = Rig::new("loom.midi.note", &[("channel", 0.0), ("bend-range", 2.0)]);
+        let mut rig = Rig::new("loom.io.midi-note", &[("channel", 0.0), ("bend-range", 2.0)]);
         if how.is_some() {
             // The channel goes to 2, which ignores channel 1 below, and the
             // bend range goes to 12 semitones.
@@ -603,7 +603,7 @@ fn cable_cycle_is_broken_before_an_assignment_that_needs_no_delay() {
     let mut parts = engine();
     let controller = &mut parts.controller;
     let first = controller.add_module("loom.math.add").unwrap();
-    let second = controller.add_module("loom.level.scale").unwrap();
+    let second = controller.add_module("loom.level.factor-offset").unwrap();
     controller.connect_named(first, "out", second, "in").unwrap();
     controller.connect_named(second, "out", first, "a").unwrap();
     controller
@@ -696,7 +696,7 @@ fn depth_zero_added_during_a_glide_continues_the_glide() {
     assert_close(&with, &without, 1e-5);
 
     let turn = Turn::new("cutoff", 200.0, 8_000.0);
-    let run = |assign| glide_with_depth_zero("loom.filter.svf", &turn, "lowpass", noise_in, assign);
+    let run = |assign| glide_with_depth_zero("loom.filter.multimode", &turn, "lowpass", noise_in, assign);
     assert_close(&run(true), &run(false), 1e-4);
 
     let phase = |rig: &mut Rig| {
@@ -717,7 +717,7 @@ fn depth_zero_added_during_a_glide_continues_the_glide() {
 #[test]
 fn depth_zero_continues_the_glide_in_eq_crossover_and_dynamics() {
     let turn = Turn::new("mid_freq", 200.0, 8_000.0);
-    let run = |assign| glide_with_depth_zero("loom.eq.eq", &turn, "out", noise_through_raised_mid, assign);
+    let run = |assign| glide_with_depth_zero("loom.filter.eq", &turn, "out", noise_through_raised_mid, assign);
     assert_close(&run(true), &run(false), 1e-4);
 
     let turn = Turn::new("low_split", 200.0, 8_000.0);
@@ -725,11 +725,11 @@ fn depth_zero_continues_the_glide_in_eq_crossover_and_dynamics() {
     assert_close(&run(true), &run(false), 1e-4);
 
     let turn = Turn::new("output", 0.0, -12.0);
-    let run = |assign| glide_with_depth_zero("loom.dyn.dynamics", &turn, "out", noise_in, assign);
+    let run = |assign| glide_with_depth_zero("loom.fx.dynamics", &turn, "out", noise_in, assign);
     assert_close(&run(true), &run(false), 1e-4);
 
     let turn = Turn::new("threshold", -18.0, -40.0);
-    let run = |assign| glide_with_depth_zero("loom.dyn.dynamics", &turn, "out", noise_in, assign);
+    let run = |assign| glide_with_depth_zero("loom.fx.dynamics", &turn, "out", noise_in, assign);
     assert_close(&run(true), &run(false), 1e-4);
 }
 
@@ -742,7 +742,7 @@ fn depth_zero_continues_a_logarithmic_glide() {
     assert_close(&run(true), &run(false), 1e-4);
 
     let turn = Turn::new("mid_q", 0.5, 8.0);
-    let run = |assign| glide_with_depth_zero("loom.eq.eq", &turn, "out", noise_through_raised_mid, assign);
+    let run = |assign| glide_with_depth_zero("loom.filter.eq", &turn, "out", noise_through_raised_mid, assign);
     assert_close(&run(true), &run(false), 1e-4);
 }
 
@@ -776,7 +776,8 @@ fn depth_zero_on_a_settled_logarithmic_knob_is_bit_identical() {
         assert!(without.iter().any(|&sample| sample != 0.0));
     }
 
-    let [without, with] = settled_with_depth_zero("loom.eq.eq", &[("mid_q", 0.15)], "mid_q", noise_through_raised_mid);
+    let [without, with] =
+        settled_with_depth_zero("loom.filter.eq", &[("mid_q", 0.15)], "mid_q", noise_through_raised_mid);
     assert_eq!(with, without);
     assert!(without.iter().any(|&sample| sample != 0.0));
 }
@@ -787,8 +788,8 @@ fn depth_zero_on_a_settled_logarithmic_knob_is_bit_identical() {
 #[test]
 fn depth_zero_on_a_settled_delay_time_is_bit_identical() {
     for (kind, times) in [
-        ("loom.time.delay", [0.2, 0.05, 0.3, 0.7]),
-        ("loom.time.allpass", [0.1, 0.05, 0.03, 0.007]),
+        ("loom.fx.delay-line", [0.2, 0.05, 0.3, 0.7]),
+        ("loom.filter.all-pass", [0.1, 0.05, 0.03, 0.007]),
     ] {
         for time in times {
             let [without, with] = settled_with_depth_zero(kind, &[("time", time)], "time", noise_in);
@@ -898,8 +899,8 @@ fn removing_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
 fn removing_the_only_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
     for (kind, param, values) in [
         ("loom.mod.lfo", "rate", [0.15, 0.7, 2.0, 13.0]),
-        ("loom.time.delay", "time", [0.2, 0.05, 0.3, 0.7]),
-        ("loom.time.allpass", "time", [0.1, 0.05, 0.03, 0.007]),
+        ("loom.fx.delay-line", "time", [0.2, 0.05, 0.3, 0.7]),
+        ("loom.filter.all-pass", "time", [0.1, 0.05, 0.03, 0.007]),
     ] {
         for value in values {
             let run = |assigned: bool| {
@@ -958,7 +959,7 @@ fn depth_zero_does_not_reverse_a_mute_fade() {
 fn assignment_to_non_dsp_module_is_rejected() {
     let mut parts = engine();
     let source = parts.controller.add_module("loom.math.constant").unwrap();
-    let delay = parts.controller.add_module("loom.time.delay1").unwrap();
+    let delay = parts.controller.add_module("loom.route.one-sample-delay").unwrap();
     let audio = parts.controller.add_module("loom.io.audio-out").unwrap();
     let source_out = parts.controller.output_ref(source, "out").unwrap();
 
@@ -980,8 +981,8 @@ fn assignment_to_non_dsp_module_is_rejected() {
 fn a_unipolar_source_at_one_turns_an_off_toggle_on() {
     fn run(source_on: f32) -> f32 {
         let mut parts = engine();
-        let source = module(&mut parts.controller, "loom.ui.button", "on", source_on);
-        let target = module(&mut parts.controller, "loom.ui.button", "on", 0.0);
+        let source = module(&mut parts.controller, "loom.control.button", "on", source_on);
+        let target = module(&mut parts.controller, "loom.control.button", "on", 0.0);
         parts
             .controller
             .add_assignment_named(source, "gate", target, "on", 1.0)
@@ -1155,7 +1156,7 @@ fn phase_scale_follows_a_modulated_multiply() {
     let mut parts = engine();
     let phase = module(&mut parts.controller, "test.linear", "level", 0.3);
     let amount = module(&mut parts.controller, "test.linear", "level", 1.0);
-    let scale = parts.controller.add_module("loom.phase.scale").unwrap();
+    let scale = parts.controller.add_module("loom.phase.ratio").unwrap();
     parts.controller.connect_named(phase, "out", scale, "phase").unwrap();
     parts
         .controller

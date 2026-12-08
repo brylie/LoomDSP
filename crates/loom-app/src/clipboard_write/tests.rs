@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 /// A sine into a multiply, both selected, with no undo steps yet.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
     let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let vca = app.session.controller.add_module("loom.math.mul").unwrap();
+    let vca = app.session.controller.add_module("loom.math.multiply").unwrap();
     app.session.controller.connect_named(sine, "out", vca, "a").unwrap();
     app.session.positions.insert(sine.0, (0.0, 0.0));
     app.session.positions.insert(vca.0, (240.0, 0.0));
@@ -91,7 +91,7 @@ fn a_late_answer_never_deletes_a_different_selection() {
 
     app.session.selection = BTreeSet::from([other.0]);
     app.cut().expect("a cut");
-    app.session.controller.add_module("loom.math.mul").unwrap();
+    app.session.controller.add_module("loom.math.multiply").unwrap();
     app.answer_write(ClipboardWritten::Accepted);
     assert!(has(&app, other), "the patch changed meanwhile");
     assert_eq!(app.alerts.status(), CUT_OVERTAKEN);

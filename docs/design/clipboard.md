@@ -97,8 +97,8 @@ Patch(
     version: 1,
     metadata: Metadata(name: ""),
     modules: [
-        (id: 4, kind: "loom.filter.svf@1", params: {"cutoff": 800.0}, position: (240.0, 96.0)),
-        (id: 7, kind: "loom.env.envelope@1", position: (240.0, 0.0)),
+        (id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}, position: (240.0, 96.0)),
+        (id: 7, kind: "loom.mod.envelope@1", position: (240.0, 0.0)),
     ],
     cables: [],
     modulation: [

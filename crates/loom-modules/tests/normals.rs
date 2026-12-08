@@ -24,10 +24,10 @@ const FRAMES: usize = 2_400;
 /// Inputs that switch to another source, or take no part, when nothing
 /// reaches them (ADR-0043, decision 3): `(module id, input name, why)`.
 const SWITCHED: &[(&str, &str, &str)] = &[
-    ("loom.dyn.dynamics", "sidechain", "keys from the module's own input"),
-    ("loom.rand.chance", "trigger2", "follows the lane above"),
-    ("loom.rand.chance", "trigger3", "follows the lane above"),
-    ("loom.rand.chance", "trigger4", "follows the lane above"),
+    ("loom.fx.dynamics", "sidechain", "keys from the module's own input"),
+    ("loom.gate.chance", "trigger2", "follows the lane above"),
+    ("loom.gate.chance", "trigger3", "follows the lane above"),
+    ("loom.gate.chance", "trigger4", "follows the lane above"),
     ("loom.logic.logic", "in1", "an unconnected input does not vote"),
     ("loom.logic.logic", "in2", "an unconnected input does not vote"),
     ("loom.logic.logic", "in3", "an unconnected input does not vote"),
@@ -48,7 +48,7 @@ const SWITCHED: &[(&str, &str, &str)] = &[
     // the record and for `every_mode_source_input_is_switched`.
     ("loom.mod.lfo", "phase", "Free mode runs at the rate while unplugged"),
     (
-        "loom.gate.euclid",
+        "loom.gate.euclidean",
         "phase",
         "Clock mode steps on each clock while unplugged",
     ),

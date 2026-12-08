@@ -89,9 +89,9 @@ Patch(
     metadata: Metadata(name: "Eighth Notes"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 15, "width": 10}),
-        PatchModule(id: 2, kind: "loom.env.envelope@1", params: {"attack": 0.001, "decay": 0.05, "sustain": 0, "release": 0.05}),
+        PatchModule(id: 2, kind: "loom.mod.envelope@1", params: {"attack": 0.001, "decay": 0.05, "sustain": 0, "release": 0.05}),
         PatchModule(id: 3, kind: "loom.osc.noise@1"),
-        PatchModule(id: 4, kind: "loom.level.amp@1"),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -109,5 +109,5 @@ Patch(
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)
 - [Phase Trigger](loom.phase.trigger.md)
-- [Clock Divide](loom.logic.divide.md)
+- [Clock Divide](loom.clock.divide.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

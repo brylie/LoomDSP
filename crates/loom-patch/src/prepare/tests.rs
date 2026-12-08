@@ -11,7 +11,7 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
                 PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
                 PatchModule(id: 2, kind: "loom.math.constant@1", params: {"value": 0.5}),
                 PatchModule(id: 3, kind: "loom.mix.join@1"),
-                PatchModule(id: 4, kind: "loom.level.amp@1"),
+                PatchModule(id: 4, kind: "loom.level.amplifier@1"),
                 PatchModule(id: 5, kind: "loom.io.audio-out@1"),
             ],
             modulation: [

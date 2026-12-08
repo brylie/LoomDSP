@@ -83,7 +83,7 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
                 "outer": SubPatch(
                     modules: [
                         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
-                        PatchModule(id: 2, kind: "loom.env.envelope@1"),
+                        PatchModule(id: 2, kind: "loom.mod.envelope@1"),
                         PatchModule(id: 3, kind: "loom.none.such@1", params: {"x": 1.0}),
                         PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("pick")),
                         PatchModule(id: 5, kind: "loom.struct.slot@1",
@@ -101,7 +101,7 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
                 ),
                 "inner": SubPatch(
                     modules: [
-                        PatchModule(id: 1, kind: "loom.filter.svf@1"),
+                        PatchModule(id: 1, kind: "loom.filter.multimode@1"),
                         PatchModule(id: 2, kind: "loom.display.scope@1"),
                     ],
                     exposed: [
@@ -164,7 +164,7 @@ fn a_loop_of_definitions_ends() {
 /// group.
 #[test]
 fn a_number_shows_as_a_number() {
-    let cutoff = module("loom.filter.svf", &ItemRef::param("cutoff"));
+    let cutoff = module("loom.filter.multimode", &ItemRef::param("cutoff"));
     for kind in [
         PanelKind::Knob,
         PanelKind::Fader,
@@ -189,7 +189,7 @@ fn a_number_shows_as_a_number() {
 /// signal, and a trigger its light only.
 #[test]
 fn a_display_shows_as_a_display() {
-    let level = module("loom.env.envelope", &ItemRef::display("level"));
+    let level = module("loom.mod.envelope", &ItemRef::display("level"));
     for kind in [PanelKind::Light, PanelKind::Readout, PanelKind::Meter] {
         assert!(level.shown_as(kind).is_some(), "{kind:?}");
     }
@@ -293,7 +293,8 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     const COUNT: u32 = 5_000;
     let mut many = crate::SubPatch::new("Many");
     for id in 1..=COUNT {
-        many.modules.push(crate::PatchModule::new(id, "loom.filter.svf@1"));
+        many.modules
+            .push(crate::PatchModule::new(id, "loom.filter.multimode@1"));
         many.exposed.push(Exposed {
             name: format!("Cutoff {id}"),
             module: id,
@@ -306,7 +307,10 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     LOOKED.with(|looked| looked.set(0));
     let items = patch.item_facts(&loom_modules::registry(), "many");
     assert_eq!(items.len(), COUNT as usize);
-    assert_eq!(items[4_999].1, module("loom.filter.svf", &ItemRef::param("cutoff")));
+    assert_eq!(
+        items[4_999].1,
+        module("loom.filter.multimode", &ItemRef::param("cutoff"))
+    );
     let looked = LOOKED.with(std::cell::Cell::get);
     assert!(looked > 0 && looked < 4 * COUNT as usize, "{looked}");
 }

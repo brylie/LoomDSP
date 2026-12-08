@@ -147,7 +147,7 @@ fn the_transport_and_top_level_ports_stay_outside() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "loom.struct.input@1"),
-            PatchModule(id: 2, kind: "loom.math.mul@1"),
+            PatchModule(id: 2, kind: "loom.math.multiply@1"),
             PatchModule(id: 3, kind: "loom.io.audio-out@1"),
             PatchModule(id: 4, kind: "loom.clock.transport@1"),
             PatchModule(id: 5, kind: "loom.osc.sine@1"),
@@ -461,7 +461,7 @@ fn reloaded_cutoff(saved: &Patch) -> f32 {
     let graph = again.graph();
     let (id, node) = graph
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.filter.svf")
+        .find(|(_, node)| node.descriptor.id == "loom.filter.multimode")
         .expect("the filter is still there");
     let index = node.parameter_index("cutoff").unwrap();
     let _ = id;
@@ -488,7 +488,7 @@ fn dissolving_inside_a_sub_patch_keeps_the_outer_exposure() {
     let svf = definition
         .modules
         .iter()
-        .find(|m| m.kind == "loom.filter.svf@1")
+        .find(|m| m.kind == "loom.filter.multimode@1")
         .expect("the filter is in the Voice now");
     assert_eq!(definition.exposed.len(), 1);
     assert_eq!(definition.exposed[0].module, svf.id);
@@ -556,7 +556,12 @@ fn removing_an_exposed_module_drops_its_exposure_at_every_level() {
     let top = saved.modules.iter().find(|m| m.id == 2).unwrap();
     assert!(top.params.is_empty(), "no value for a parameter that is gone");
     let (again, _) = load(&saved);
-    assert!(again.graph().nodes().all(|(_, n)| n.descriptor.id != "loom.filter.svf"));
+    assert!(
+        again
+            .graph()
+            .nodes()
+            .all(|(_, n)| n.descriptor.id != "loom.filter.multimode")
+    );
     // Later edits still work.
     hierarchy
         .collapse(controller.graph(), &ModulePath::root(), &[1])
@@ -844,16 +849,16 @@ const TWINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.filter.svf@1"),
-                PatchModule(id: 2, kind: "loom.filter.svf@1"),
-                PatchModule(id: 3, kind: "loom.env.envelope@1"),
-                PatchModule(id: 4, kind: "loom.filter.svf@1"),
+                PatchModule(id: 1, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 3, kind: "loom.mod.envelope@1"),
+                PatchModule(id: 4, kind: "loom.filter.multimode@1"),
                 PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("part")),
             ],
         ),
         "part": SubPatch(
             metadata: Metadata(name: "Part"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         ),
     },

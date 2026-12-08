@@ -25,7 +25,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Random (MT-RAND-01)
 
-`loom.rand.random`: a new random value on each trigger, within a range, or a random walk.
+`loom.mod.random`: a new random value on each trigger, within a range, or a random walk.
 
 | | |
 |---|---|
@@ -47,7 +47,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Chance (MT-RAND-03)
 
-`loom.rand.chance`: four lanes. Each passes a trigger or gate to output A with a set chance, and to output B otherwise.
+`loom.gate.chance`: four lanes. Each passes a trigger or gate to output A with a set chance, and to output B otherwise.
 
 | | |
 |---|---|
@@ -82,7 +82,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Euclidean rhythm (MT-GATE-02)
 
-`loom.gate.euclid`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
+`loom.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
 
 | | |
 |---|---|
@@ -219,7 +219,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Macro (MT-UI-02)
 
-`loom.ui.macro`: one knob whose value is a signal. Assign its output to many parameters with different depths, so one knob shapes a whole sound ([modulation, Example: a macro](modulation.md#example-a-macro)).
+`loom.control.macro`: one knob whose value is a signal. Assign its output to many parameters with different depths, so one knob shapes a whole sound ([modulation, Example: a macro](modulation.md#example-a-macro)).
 
 | | |
 |---|---|
@@ -229,7 +229,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Panel | One knob |
 
 - The output is `value`, smoothed over 5 ms (M1 rule 3). *Why no polarity setting:* each modulation assignment already sets its own polarity.
-- The ID is in the `ui` category, with Button (MT-UI-01). The issue proposed `loom.mod.macro`; this spec wins.
+- The ID is in the Control category (`control`), with Button (MT-UI-01).
 
 ## Pitch quantiser (MT-PITCH-02)
 

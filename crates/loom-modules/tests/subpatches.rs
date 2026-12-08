@@ -51,7 +51,7 @@ fn three_levels_render_bit_identical_to_the_flat_patch() {
 
 /// A feedback loop that crosses a sub-patch boundary gets a unit delay
 /// where a flat loop would, and none when the definition holds a
-/// `loom.time.delay1` of its own.
+/// `loom.route.one-sample-delay` of its own.
 #[test]
 fn a_loop_across_a_boundary_gets_a_unit_delay() {
     let text = |inside: &str| {
@@ -63,7 +63,7 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
                         metadata: Metadata(name: "Feedback"),
                         modules: [
                             PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                            PatchModule(id: 2, kind: "loom.level.scale@1", params: {{"factor": 0.3}}),
+                            PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {{"factor": 0.3}}),
                             {inside}
                             PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                         ],
@@ -99,7 +99,7 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
     assert!(feedback.modules.contains(&ModuleId(1)) && feedback.modules.contains(&ModuleId(2)));
     assert_eq!(feedback.inserted_delays.len(), 1);
 
-    let delayed = r#"PatchModule(id: 3, kind: "loom.time.delay1@1"),"#;
+    let delayed = r#"PatchModule(id: 3, kind: "loom.route.one-sample-delay@1"),"#;
     let parts = load(&Patch::from_ron(&text(delayed)).unwrap());
     let report = parts.controller.last_report();
     assert_eq!(report.loops.len(), 1);
@@ -125,7 +125,7 @@ fn a_collapse_renders_bit_identical_to_the_flat_patch() {
     let oscillator = flat
         .modules
         .iter()
-        .filter(|m| ["loom.osc.saw@1", "loom.filter.svf@1"].contains(&m.kind.as_str()))
+        .filter(|m| ["loom.osc.saw@1", "loom.filter.multimode@1"].contains(&m.kind.as_str()))
         .map(|m| m.id)
         .collect::<Vec<_>>();
     assert_eq!(oscillator.len(), 2, "the subtractive example has these two");
@@ -175,12 +175,12 @@ const THREE_SOURCES: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Three sources"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.phase.generator@1"),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.svf@1", params: {"cutoff": 800.0, "resonance": 0.5}),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.5}),
         PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 3.0}),
-        PatchModule(id: 6, kind: "loom.env.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0.3}),
+        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0.3}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 10, kind: "loom.clock.transport@1"),
     ],
@@ -375,7 +375,7 @@ fn cutoff_of(parts: &EngineParts) -> (ModuleId, usize) {
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     (svf, node.parameter_index("cutoff").unwrap())
 }

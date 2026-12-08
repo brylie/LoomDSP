@@ -729,7 +729,7 @@ fn the_highlighted_option_stays_on_screen() {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 4, kind: "loom.filter.svf@1"),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1"),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
 {saws}    ],
     cables: [

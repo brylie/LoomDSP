@@ -20,17 +20,17 @@ const OWN_PHASE_PITCH: &str = "A huge pitch runs the own phase at its fastest fo
 
 const EXCEPTIONS: &[(&str, &str, &str)] = &[
     (
-        "loom.dyn.dynamics",
+        "loom.fx.dynamics",
         "in",
         "A huge input is a real 300 dB peak. Its release takes longer than the settling time.",
     ),
     (
-        "loom.dyn.dynamics",
+        "loom.fx.dynamics",
         "sidechain",
         "A huge key is a real 300 dB peak. Its release takes longer than the settling time.",
     ),
     (
-        "loom.env.envelope",
+        "loom.mod.envelope",
         "gate",
         "A huge gate is a real rising edge, so the envelope really plays.",
     ),
@@ -62,22 +62,22 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A huge gate is a real rising edge, so the free wave really restarts from phase 0.",
     ),
     (
-        "loom.rand.random",
+        "loom.mod.random",
         "trigger",
         "A huge trigger is a real rising edge, so it takes a value from the stream early.",
     ),
     (
-        "loom.rand.sample-hold",
+        "loom.mod.sample-hold",
         "in",
         "A trigger during the huge value captures it, and holds it until the next trigger.",
     ),
     (
-        "loom.rand.sample-hold",
+        "loom.mod.sample-hold",
         "trigger",
         "A huge trigger is a real rising edge, so it takes a value at another moment.",
     ),
     (
-        "loom.time.allpass",
+        "loom.filter.all-pass",
         "in",
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
     ),
@@ -94,7 +94,7 @@ const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a
 /// True for an input that swings a delay time up to nearly a second, which
 /// rightly keeps the huge value in the line past the end of the check.
 fn sets_delay_time(descriptor: &ModuleDescriptor, port: &str) -> bool {
-    port == "time" && matches!(descriptor.id, "loom.time.delay" | "loom.time.allpass")
+    port == "time" && matches!(descriptor.id, "loom.fx.delay-line" | "loom.filter.all-pass")
 }
 
 /// The inputs a run uses, as [`AllInputException`] names them.
@@ -217,20 +217,20 @@ const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release 
 /// fail the full check ([`every_all_input_exception_is_needed`]).
 const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
-        module: "loom.dyn.dynamics",
+        module: "loom.fx.dynamics",
         inputs: Inputs::Default,
         setting: None,
         reason: DYNAMICS_RELEASE,
     },
     // Expand, Gate, and Duck recover in time on busy inputs.
     AllInputException {
-        module: "loom.dyn.dynamics",
+        module: "loom.fx.dynamics",
         inputs: Inputs::Busy,
         setting: Some(("mode", 0.0)),
         reason: DYNAMICS_RELEASE,
     },
     AllInputException {
-        module: "loom.dyn.dynamics",
+        module: "loom.fx.dynamics",
         inputs: Inputs::Busy,
         setting: Some(("mode", 1.0)),
         reason: DYNAMICS_RELEASE,
@@ -260,13 +260,13 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: "In Cloud, the long input all-passes ring with the held value, so for about 0.3 s after the hold the lines hold the limit with differing signs, and the late output does not cancel. With those all-passes at gain 0, the run recovers. In Room, Hall, and Plate the lines reach the same value within the settling time, and the late output's signs cancel it.",
     },
     AllInputException {
-        module: "loom.env.envelope",
+        module: "loom.mod.envelope",
         inputs: Inputs::Any,
         setting: Some(("mode", 0.0)),
         reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
     },
     AllInputException {
-        module: "loom.env.envelope",
+        module: "loom.mod.envelope",
         inputs: Inputs::Default,
         setting: Some(("mode", 2.0)),
         reason: "In AR mode, as in ADSR, a huge gate is a real rising edge, so the envelope really plays; a busy gate releases it again.",
@@ -278,7 +278,7 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: DRIVE_LOW_CUT,
     },
     AllInputException {
-        module: "loom.eq.eq",
+        module: "loom.filter.eq",
         inputs: Inputs::Any,
         setting: Some(("low_slope", 2.0)),
         reason: "A 300 dB peak rings down through the 24 dB low cut. At the 40 Hz default its slowest pole falls 96 per second, too slow for the settling time.",
@@ -290,7 +290,7 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: "In Data mode, a huge clock remembers a huge input, and the module's job is to keep it. Busy inputs recover only because A and the clock get the same wave.",
     },
     AllInputException {
-        module: "loom.rand.random",
+        module: "loom.mod.random",
         inputs: Inputs::Default,
         setting: None,
         reason: "A huge trigger is a real rising edge, so it takes a value from the stream early. Busy inputs recover only because the trigger and the reset get the same wave.",
@@ -304,14 +304,14 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
     // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
     AllInputException {
-        module: "loom.rand.sample-hold",
+        module: "loom.mod.sample-hold",
         inputs: Inputs::Busy,
         setting: Some(("mode", 0.0)),
         reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
     },
     // Whole: it has no choice parameter, and all four of its runs fail.
     AllInputException {
-        module: "loom.time.allpass",
+        module: "loom.filter.all-pass",
         inputs: Inputs::Any,
         setting: None,
         reason: "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
@@ -332,7 +332,7 @@ fn all_input_excused(run: &Run) -> bool {
 /// Each entry names the setting it is about, as in [`AllInputException`];
 /// `None` is any setting.
 const HOLDS_UNTIL_NEXT_TRIGGER: &[(&str, Option<(&str, f32)>)] = &[
-    ("loom.rand.sample-hold", None),
+    ("loom.mod.sample-hold", None),
     ("loom.voice.assign", None),
     ("loom.pitch.quantise", Some(("mode", 1.0))),
 ];

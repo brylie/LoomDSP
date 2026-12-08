@@ -602,7 +602,7 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
     let mut ui = changed();
     let mut filter = loom_core::ModuleId(0);
     ui.app_mut().edit(|app| {
-        filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+        filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
         app.commit();
     });
     let module = filter.0;

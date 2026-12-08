@@ -21,7 +21,7 @@ const NOISE_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "Noise slot"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0, "resonance": 0.6}),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.6}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -225,7 +225,7 @@ const LFO_SLOT: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.phase.generator@1"),
         PatchModule(id: 2, kind: "loom.osc.sine@1"),
-        PatchModule(id: 3, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 3, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
         PatchModule(id: 5, kind: "loom.clock.transport@1"),
         PatchModule(id: 6, kind: "loom.mod.lfo@1", params: {"rate": 30.0}),
@@ -307,7 +307,7 @@ const MODULATED_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "Modulated slot"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0, "resonance": 0.6}),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.6}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 3.0}),
@@ -398,7 +398,7 @@ fn a_swap_during_a_fade_fades_the_step_it_leaves() {
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 let finish = parts.controller.commit().expect("commits").cable_fades;
                 hierarchy
-                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.onepole@1")
+                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.one-pole@1")
                     .expect("the one-pole fills Filter");
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 let swap = parts.controller.commit().expect("commits").cable_fades;
@@ -497,7 +497,7 @@ fn a_second_swap_in_one_edit_fades_once() {
             if position == second_at {
                 let mut hierarchy = hierarchy.borrow_mut();
                 hierarchy
-                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.onepole@1")
+                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.one-pole@1")
                     .expect("the one-pole fills Filter");
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 fades = Some(parts.controller.commit().expect("commits").cable_fades);
@@ -548,7 +548,7 @@ fn a_swap_during_a_fade_with_a_block_between_its_commits_has_no_step() {
             }
             if position == second_at + 64 {
                 hierarchy
-                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.onepole@1")
+                    .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.one-pole@1")
                     .expect("the one-pole fills Filter");
                 hierarchy.sync(&mut parts.controller).expect("syncs");
                 assert_eq!(parts.controller.commit().expect("commits").cable_fades, 0);
@@ -777,7 +777,7 @@ fn render_thru(block: usize, remove_at: Option<usize>) -> Vec<f32> {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.svf@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.multimode@1")
                 .expect("the SVF fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -849,7 +849,7 @@ const STACKED_SLOT: &str = r#"Patch(
             spread: {"cutoff": 0.2},
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 2000.0}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 2000.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -943,7 +943,7 @@ fn quiet_stacked_slot(empty: bool) -> String {
         .replace("\"cutoff\": 2000.0", "\"cutoff\": 300.0")
         .replace(
             "PatchModule(id: 4, kind: \"loom.clock.transport@1\"),",
-            "PatchModule(id: 4, kind: \"loom.clock.transport@1\"),\n        PatchModule(id: 5, kind: \"loom.level.amp@1\", params: {\"gain\": 0.3}),",
+            "PatchModule(id: 4, kind: \"loom.clock.transport@1\"),\n        PatchModule(id: 5, kind: \"loom.level.amplifier@1\", params: {\"gain\": 0.3}),",
         )
         .replace(
             "PatchCable(from: (1, \"out\"), to: (2, \"in\")),",
@@ -951,7 +951,7 @@ fn quiet_stacked_slot(empty: bool) -> String {
         );
     if empty {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.filter.svf@1\", params: {\"cutoff\": 300.0}),\n",
+            "                PatchModule(id: 3, kind: \"loom.filter.multimode@1\", params: {\"cutoff\": 300.0}),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -1078,7 +1078,7 @@ fn a_swap_into_an_empty_slot_inside_a_stack_crossfades_every_copy() {
     let swap_in: SlotEdit = |hierarchy, controller, slot| {
         let layout = |_: u32| Layout::default();
         hierarchy
-            .swap_to_module(controller, &layout, slot, "loom.filter.svf@1")
+            .swap_to_module(controller, &layout, slot, "loom.filter.multimode@1")
             .expect("the SVF fills Filter");
     };
     let renders: Vec<Vec<f32>> = [1, 77, 512]
@@ -1103,7 +1103,7 @@ const ENVELOPE_INTO_LEVEL: &str = r#"Patch(
     metadata: Metadata(name: "Envelope into level"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.level.amp@1"),
+        PatchModule(id: 2, kind: "loom.level.amplifier@1"),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.envelope@1"))),
@@ -1136,7 +1136,7 @@ fn a_part_into_an_empty_pulled_cable_slot_ramps_over_5_ms() {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.env.envelope@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.mod.envelope@1")
                 .expect("the envelope fills Envelope");
             assert_eq!(hierarchy.fading_slots(), [], "a pulled-cable slot does not fade");
             hierarchy.sync(&mut parts.controller).expect("syncs");
@@ -1199,7 +1199,7 @@ const THRU_INTO_STACK: &str = r#"Patch(
             copies: 4,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 2, kind: "loom.level.amp@1", params: {"gain": 0.25}),
+                PatchModule(id: 2, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -1210,7 +1210,7 @@ const THRU_INTO_STACK: &str = r#"Patch(
     },
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 20.0}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 20.0}),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
         PatchModule(id: 7, kind: "loom.clock.transport@1"),
@@ -1255,7 +1255,7 @@ fn remove_part_before_a_stack_fades_every_copy() {
             };
             let fades = of_kind("loom.struct.fade");
             assert_eq!(fades.len(), 1, "one fade for the slot's out");
-            let amps = of_kind("loom.level.amp");
+            let amps = of_kind("loom.level.amplifier");
             assert_eq!(amps.len(), 4, "one Amp per copy");
             for amp in amps {
                 let input = graph

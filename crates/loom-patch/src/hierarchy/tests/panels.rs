@@ -14,9 +14,9 @@ pub(super) const DESIGNED: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.env.envelope@1"),
+                PatchModule(id: 1, kind: "loom.mod.envelope@1"),
                 PatchModule(id: 2, kind: "loom.display.scope@1"),
-                PatchModule(id: 3, kind: "loom.filter.svf@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
                 PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("env")),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
@@ -43,7 +43,7 @@ pub(super) const DESIGNED: &str = r#"Patch(
         ),
         "env": SubPatch(
             metadata: Metadata(name: "Env"),
-            modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+            modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
             exposed: [
                 Exposed(name: "Attack", module: 1, param: "attack"),
                 Exposed(name: "Level", module: 1, display: "level"),
@@ -496,7 +496,7 @@ fn a_swap_inside_moves_no_widget_outside() {
         subpatch: Some("voice".into()),
         ..PatchModule::new(1, SUBPATCH_KIND)
     });
-    outer.modules.push(PatchModule::new(2, "loom.filter.svf@1"));
+    outer.modules.push(PatchModule::new(2, "loom.filter.multimode@1"));
     for (name, module, param) in [("A", 1, "cutoff"), ("B", 2, "cutoff")] {
         outer.exposed.push(Exposed {
             name: name.into(),
@@ -529,7 +529,7 @@ fn a_swap_inside_moves_no_widget_outside() {
         .map(|(_, id)| id)
         .unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.onepole@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.one-pole@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     for level in [ModulePath::top(2), ModulePath::top(2).child(1)] {
@@ -578,8 +578,8 @@ fn the_front_panel_travels_with_the_file() {
     let file = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.filter.svf@1"),
-            PatchModule(id: 2, kind: "loom.env.envelope@1"),
+            PatchModule(id: 1, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 2, kind: "loom.mod.envelope@1"),
             PatchModule(id: 3, kind: "loom.clock.transport@1"),
         ],
         exposed: [

@@ -46,13 +46,13 @@ pub(crate) fn seed_from(value: f32) -> u32 {
     value.round().clamp(1.0, 65535.0) as u32
 }
 
-/// `loom.rand.random` (MT-RAND-01): a new random value on each trigger, within
+/// `loom.mod.random` (MT-RAND-01): a new random value on each trigger, within
 /// a range, or a random walk.
 pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.rand.random",
+    id: "loom.mod.random",
     version: 1,
     name: "Random",
-    category: "Random",
+    category: "Modulation source",
     family: loom_core::Family::Modulation,
     description: "A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable.",
     inputs: &[
@@ -249,7 +249,7 @@ fn bounce(position: f32) -> f32 {
     reflected.clamp(0.0, 1.0)
 }
 
-/// State for `loom.rand.random`.
+/// State for `loom.mod.random`.
 #[derive(Clone)]
 struct Random {
     voices: [Voice; 2],
@@ -455,13 +455,13 @@ const fn chance_param(name: &'static str, label: &'static str, description: &'st
     }
 }
 
-/// `loom.rand.chance` (MT-RAND-03): sends each trigger or gate to A or B by
+/// `loom.gate.chance` (MT-RAND-03): sends each trigger or gate to A or B by
 /// chance, in four lanes.
 pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.rand.chance",
+    id: "loom.gate.chance",
     version: 1,
     name: "Chance",
-    category: "Random",
+    category: "Gate",
     family: loom_core::Family::TimeAndRhythm,
     description: "Four lanes that pass each trigger or gate to output A with a set chance, and to output B otherwise.",
     inputs: &[
@@ -561,7 +561,7 @@ struct Lane {
     route: Route,
 }
 
-/// State for `loom.rand.chance`.
+/// State for `loom.gate.chance`.
 #[derive(Clone)]
 struct Chance {
     chances: [f32; CHANCE_LANES],
@@ -689,12 +689,12 @@ impl Module for Chance {
     }
 }
 
-/// `loom.rand.sample-hold` (MT-RAND-02): takes a value and holds it.
+/// `loom.mod.sample-hold` (MT-RAND-02): takes a value and holds it.
 pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.rand.sample-hold",
+    id: "loom.mod.sample-hold",
     version: 1,
     name: "Sample and Hold",
-    category: "Random",
+    category: "Modulation source",
     family: loom_core::Family::Modulation,
     description: "Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values.",
     inputs: &[
@@ -751,7 +751,7 @@ pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.rand.sample-hold`: `track` is the mode, `edge` finds the
+/// State for `loom.mod.sample-hold`: `track` is the mode, `edge` finds the
 /// trigger edges, and `held` is the value on the output.
 #[derive(Clone)]
 struct SampleHold {

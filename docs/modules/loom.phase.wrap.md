@@ -54,7 +54,7 @@ Patch(
     metadata: Metadata(name: "Wavefolder"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.level.amp@1", params: {"gain": 2}),
+        PatchModule(id: 2, kind: "loom.level.amplifier@1", params: {"gain": 2}),
         PatchModule(id: 3, kind: "loom.phase.wrap@1", params: {"mode": 1}),
         PatchModule(id: 4, kind: "loom.osc.sine@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),

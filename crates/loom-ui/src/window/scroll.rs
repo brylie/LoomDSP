@@ -11,7 +11,8 @@
 use super::Window;
 use crate::layout::{BarPart, cut};
 use crate::view::Layer;
-use loom_ui_core::{Point, Rect, UiId, Vector};
+use crate::widget::{Gate, KeyPress};
+use loom_ui_core::{Key, Modifiers, Point, Rect, UiId, Vector};
 
 /// What a press on a container's bar started: a drag of its thumb.
 #[derive(Debug, Clone, PartialEq)]
@@ -290,7 +291,7 @@ impl Window {
     /// line, its page, and the most it can move. A container that cannot
     /// move that way passes the key on to the next. Returns true when one
     /// moved, which takes the key.
-    pub(crate) fn scroll_by_key(&mut self, id: &UiId, change: ScrollChange) -> bool {
+    fn scroll_by_key(&mut self, id: &UiId, change: ScrollChange) -> bool {
         for (key, index) in self.key_containers(id) {
             let layout = &mut self.records.get_mut(&key).expect("its panel").layout;
             let record = &layout.records()[index];
@@ -304,6 +305,36 @@ impl Window {
             }
         }
         false
+    }
+
+    /// The scroll keys on the focused scroll container `id`, which is a
+    /// stop only when nothing inside is (section 5, rule 12). A container
+    /// in the layer taking input takes a scroll key even when it cannot
+    /// move. `gate.off` does not apply: a container is never turned off.
+    /// Returns whether the key was taken, and whether the content moved.
+    pub(crate) fn scroll_key(&mut self, id: &UiId, press: &KeyPress, gate: Gate) -> (bool, bool) {
+        let Some(line) = self.scroll_line(id) else {
+            return (false, false);
+        };
+        if !gate.in_layer {
+            return (false, false);
+        }
+        let Some(change) = scroll_change(press.key, press.modifiers) else {
+            return (false, false);
+        };
+        let moved = self.scroll_container(id, |at, page, most| change(at, line, page, most));
+        (true, moved)
+    }
+
+    /// A scroll key the focused element `id` did not use goes to the
+    /// nearest scroll container around it, or to one that takes its keys
+    /// from it (section 6, rule 6, step 3; section 5, rule 12). Returns
+    /// whether a container moved, which alone takes the key.
+    pub(crate) fn scroll_key_around(&mut self, id: &UiId, press: &KeyPress, gate: Gate) -> bool {
+        if !gate.in_layer {
+            return false;
+        }
+        scroll_change(press.key, press.modifiers).is_some_and(|change| self.scroll_by_key(id, change))
     }
 
     /// One line of the container with UI ID `id`, for its keys: `None` when
@@ -443,7 +474,27 @@ pub(crate) fn edge_row(bounds: Rect, edge: crate::field::Edge) -> Rect {
 
 /// How a scroll key moves a container: from its offset, one line, one page,
 /// and the most it can move, to its new offset.
-pub(crate) type ScrollChange = fn(f32, f32, f32, f32) -> f32;
+type ScrollChange = fn(f32, f32, f32, f32) -> f32;
+
+/// How a scroll key moves a container, from its offset, one line, one page,
+/// and the most it can move (section 5, rule 12; the browsers' keys, as the
+/// APG has no pattern): Up and Down one line, Page Up and Page Down a page
+/// less one line, Space and Shift+Space a page, and Home and End the top and
+/// the bottom. `None` for any other key, or with another modifier.
+fn scroll_change(key: Key, modifiers: Modifiers) -> Option<ScrollChange> {
+    let shift_only = modifiers.shift && !(modifiers.control || modifiers.alt || modifiers.meta);
+    Some(match key {
+        Key::Up if modifiers.none() => |at, line, _, _| at - line,
+        Key::Down if modifiers.none() => |at, line, _, _| at + line,
+        Key::PageUp if modifiers.none() => |at, line, page, _| at - (page - line).max(line),
+        Key::PageDown if modifiers.none() => |at, line, page, _| at + (page - line).max(line),
+        Key::Space if modifiers.none() => |at, _, page, _| at + page,
+        Key::Space if shift_only => |at, _, page, _| at - page,
+        Key::Home if modifiers.none() => |_, _, _, _| 0.0,
+        Key::End if modifiers.none() => |_, _, _, most| most,
+        _ => return None,
+    })
+}
 
 #[cfg(test)]
 pub(crate) mod tests;

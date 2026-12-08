@@ -562,10 +562,14 @@ fn a_modules_column_scrolls_its_rows_and_says_what_shows() {
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let _ = ui.redraw();
     let column = ids::panel(4);
-    let row = ids::row(4, ids::Kind::Param, "resonance");
+    // The first parameter row, so it shows before the scroll. Text is set
+    // in the system's fonts, so the description above it wraps differently
+    // on each OS; a lower row can start just past the window's edge.
+    let row = ids::row(4, ids::Kind::Param, "cutoff");
     let tree = ui.a11y_tree();
     let shown = tree.node_by_id(&column).bounds().expect("the column's bounds");
     let before = tree.node_by_id(&row).bounds().expect("the row's bounds");
+    assert!(before.height() > 0.0, "the row shows before the scroll: {before:?}");
     ui.lay_out_panels();
     let (_, most) = ui.runtime().scroll_offset(&column).expect("the column scrolls");
     assert!(most > 0.0, "the rows are taller than the window leaves them");
@@ -1450,7 +1454,7 @@ fn an_exposed_slider_stores_the_value_over_its_surface_range() {
         let graph = ui.app().session.controller.graph();
         let (svf, node) = graph
             .nodes()
-            .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+            .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
             .expect("the nested filter");
         (
             svf,
@@ -2057,7 +2061,7 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let (euclid, clock) = {
         let app = ui.app_mut();
-        let euclid = app.session.controller.add_module("loom.gate.euclid").unwrap();
+        let euclid = app.session.controller.add_module("loom.gate.euclidean").unwrap();
         let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
         app.session.positions.insert(euclid.0, (900.0, 600.0));
         app.session.positions.insert(clock.0, (600.0, 600.0));

@@ -9,7 +9,7 @@ Four modules that add harmonics and grit: the Shaper (`MT-SHAPE-01`), the Bit Re
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md). The explainer on ring modulation is not written yet ([Help pages and explainers](#help-pages-and-explainers)). The figures come from the research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script.
 - **Prior art:** guitar pedals, tape machines, early digital samplers, and ring modulators, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Issues:** [#991](https://github.com/brylie/LoomDSP/issues/991). Related: [#767](https://github.com/brylie/LoomDSP/issues/767) (empty Shaper slots), [#281](https://github.com/brylie/LoomDSP/issues/281) (curve editor), [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#951](https://github.com/brylie/LoomDSP/issues/951) (faces).
-- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is `crates/loom-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `distort/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `loom-core` ([rule 41](#drive-rules)). The Ring Modulator is not built yet; it goes in `crates/loom-modules/src/fx/ring.rs`, as IDs follow their categories ([M1 modules, rule 1](p1-modules.md#rules-for-all-modules-here)).
+- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is `crates/loom-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `distort/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `loom-core` ([rule 41](#drive-rules)). The Ring Modulator is not built yet; it goes in `crates/loom-modules/src/fx/ring.rs`, as IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -138,7 +138,7 @@ For each sample:
 
 ### Shaper panel
 
-**Sibling: Dynamics** (`loom.dyn.dynamics`). It has the same parts in the same order: a shape preview on top, a row with a list and the Match toggle, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
+**Sibling: Dynamics** (`loom.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row with a list and the Match toggle, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
 Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **14 × 14**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
 
@@ -221,7 +221,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Ring Modulator (MT-SHAPE-03)
 
-`loom.fx.ring`, name "Ring Modulator", category Effects, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
+`loom.fx.ring`, name "Ring Modulator", category Effect, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
 
 | | |
 |---|---|
@@ -257,7 +257,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ### Ring Modulator panel
 
-**Sibling: Multiply** (`loom.math.mul`), whose job it shares, and SVF, for two knobs on one row. The panel is **7 × 3**.
+**Sibling: Multiply** (`loom.math.multiply`), whose job it shares, and SVF, for two knobs on one row. The panel is **7 × 3**.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
@@ -354,7 +354,7 @@ The answers to the [checklist for a new module](visual-system.md#checklist-for-a
 
 1. **Anatomy:** header, ports, a shape preview where the module has one, then controls, as each panel table gives them.
 2. **Face:** "none yet" for all four. The Shaper and Drive take the Transfer curve; the Bit Reducer and the Ring Modulator take the Time trace. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
-3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effects, with the Delay.
+3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effect, with the Delay.
 4. **Spoken line:** written first, in each module's rules, and carried in the tile's description until the face is built.
 5. **Handles:** none until the faces are built.
 6. **Reduced motion:** nothing moves. A shape preview changes only when a parameter changes, so it needs no other form.
@@ -388,7 +388,7 @@ The questions raised while this spec was drafted, and what was decided.
 | Bit Reducer | Smooth is an on and off toggle; the output is not clipped; jitter and dither seeds mix in the channel and the voice. |
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
 | Ring Modulator | `mod` is switched, with its own fade and words; the control is `mix`, filling the Effect role; no `phase` input. |
-| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effects. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
+| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
 | Drive's modes | Six modes, gentle to harsh, as starting values to be tuned by listening. |
 | Drive's value text | One span in dB per mode, resolved from the saved Mode wherever the value is shown ([rule 41](#drive-rules)). |
 | The fade between settings | One linear fade, shared by the Shaper and Drive. |

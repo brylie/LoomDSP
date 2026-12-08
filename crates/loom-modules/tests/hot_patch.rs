@@ -233,14 +233,14 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         // The Amplifier gets the lowest module ID, so the compiler puts its
         // delay on the Amplifier's level input (the lowest ID with the
         // fewest inputs in the loop).
-        let vca = parts.controller.add_module("loom.level.amp").unwrap();
+        let vca = parts.controller.add_module("loom.level.amplifier").unwrap();
         // Half scale, so the output stays below the final clip.
         parts.controller.set_param_named(vca, "gain", 0.5).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.level.scale").unwrap();
+        let scale = c.add_module("loom.level.factor-offset").unwrap();
         c.set_param_named(scale, "factor", 0.3).unwrap();
-        let bias = c.add_module("loom.level.scale").unwrap();
+        let bias = c.add_module("loom.level.factor-offset").unwrap();
         c.set_param_named(bias, "offset", 1.0).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", vca, "in").unwrap();
@@ -248,7 +248,7 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         c.connect_named(scale, "out", bias, "in").unwrap();
         c.connect_named(vca, "out", out, "in").unwrap();
         let delay = explicit.then(|| {
-            let delay = c.add_module("loom.time.delay1").unwrap();
+            let delay = c.add_module("loom.route.one-sample-delay").unwrap();
             c.connect_named(bias, "out", delay, "in").unwrap();
             delay
         });
@@ -292,14 +292,14 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
         let mix = parts.controller.add_module("loom.math.add").unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let scale = c.add_module("loom.level.scale").unwrap();
+        let scale = c.add_module("loom.level.factor-offset").unwrap();
         c.set_param_named(scale, "factor", 0.5).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", mix, "a").unwrap();
         c.connect_named(mix, "out", scale, "in").unwrap();
         c.connect_named(mix, "out", out, "in").unwrap();
         let delay = explicit.then(|| {
-            let delay = c.add_module("loom.time.delay1").unwrap();
+            let delay = c.add_module("loom.route.one-sample-delay").unwrap();
             c.connect_named(scale, "out", delay, "in").unwrap();
             delay
         });
@@ -346,9 +346,9 @@ fn a_delay_that_moves_to_another_cable_does_not_click() {
         let mut parts = engine();
         let c = &mut parts.controller;
         let mix = c.add_module("loom.math.add").unwrap();
-        let feedback = c.add_module("loom.level.scale").unwrap();
+        let feedback = c.add_module("loom.level.factor-offset").unwrap();
         let front = c.add_module("loom.math.add").unwrap();
-        let silent = c.add_module("loom.level.scale").unwrap();
+        let silent = c.add_module("loom.level.factor-offset").unwrap();
         c.set_param_named(feedback, "factor", 0.5).unwrap();
         c.set_param_named(silent, "factor", 0.0).unwrap();
         let source = sine(&mut parts);
@@ -396,7 +396,7 @@ fn an_unrelated_edit_keeps_a_running_loop_bit_identical() {
         let mut parts = engine();
         let c = &mut parts.controller;
         let mix = c.add_module("loom.math.add").unwrap();
-        let feedback = c.add_module("loom.level.scale").unwrap();
+        let feedback = c.add_module("loom.level.factor-offset").unwrap();
         c.set_param_named(feedback, "factor", 0.5).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;

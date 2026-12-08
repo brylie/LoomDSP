@@ -188,8 +188,8 @@ fn an_exposable_row_shows_the_tip_and_the_grab_hand() {
 /// [`patch`] with a meter at the top level, id 6, on nothing of the panel.
 fn with_meter() -> String {
     let meter = r#"PatchModule(id: 6, kind: "loom.display.meter@1", position: Some((600.0, 300.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1","#;
-    patch(false).replacen(r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#, meter, 1)
+        PatchModule(id: 2, kind: "loom.filter.multimode@1","#;
+    patch(false).replacen(r#"PatchModule(id: 2, kind: "loom.filter.multimode@1","#, meter, 1)
 }
 
 /// The meter of [`with_meter`].
@@ -405,7 +405,7 @@ const RANDOM: u32 = 7;
 fn with_random_and_meter() -> String {
     with_meter().replacen(
         r#"PatchModule(id: 4, "#,
-        r#"PatchModule(id: 7, kind: "loom.rand.random@1", position: Some((600.0, 600.0))),
+        r#"PatchModule(id: 7, kind: "loom.mod.random@1", position: Some((600.0, 600.0))),
         PatchModule(id: 4, "#,
         1,
     )

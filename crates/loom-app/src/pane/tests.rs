@@ -29,7 +29,7 @@ const PATCH: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.75}, position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.env.envelope@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.mod.envelope@1", position: Some((200.0, 0.0))),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "gate"))],
             exposed: [
@@ -41,8 +41,8 @@ const PATCH: &str = r#"Patch(
     },
     modules: [
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}, position: Some((300.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.ui.button@1", params: {"mode": 1.0}, position: Some((0.0, 300.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}, position: Some((300.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.control.button@1", params: {"mode": 1.0}, position: Some((0.0, 300.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("empty"), position: Some((600.0, 0.0))),
     ],
@@ -469,9 +469,9 @@ fn the_keys_tell_two_controls_with_one_caption_apart() {
 fn the_keys_never_move_to_a_meter() {
     let with_meter = patch(false)
         .replacen(
-            r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+            r#"PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
             r#"PatchModule(id: 6, kind: "loom.display.meter@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+            PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
             1,
         )
         .replace(
@@ -600,9 +600,9 @@ fn the_scroll_hint_never_covers_what_undo_did() {
 #[test]
 fn arrow_keys_scroll_the_bare_pane() {
     let meters = r#"PatchModule(id: 6, kind: "loom.display.meter@1"),
-        PatchModule(id: 2, kind: "loom.filter.svf@1","#;
+        PatchModule(id: 2, kind: "loom.filter.multimode@1","#;
     let text = patch(false)
-        .replacen(r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#, meters, 1)
+        .replacen(r#"PatchModule(id: 2, kind: "loom.filter.multimode@1","#, meters, 1)
         .replace(
             r#"Exposed(name: "Gate", module: 3, param: "on"),"#,
             r#"Exposed(name: "Gate", module: 3, param: "on"),
@@ -963,9 +963,9 @@ fn a_typed_field_ends_with_its_level_and_with_the_pane() {
 fn only_the_open_pane_reads_its_meter_and_scope() {
     let text = patch(false)
         .replace(
-            "PatchModule(id: 2, kind: \"loom.env.envelope@1\",",
+            "PatchModule(id: 2, kind: \"loom.mod.envelope@1\",",
             "PatchModule(id: 6, kind: \"loom.display.meter@1\"), PatchModule(id: 7, kind: \"loom.display.scope@1\"),
-                PatchModule(id: 2, kind: \"loom.env.envelope@1\",",
+                PatchModule(id: 2, kind: \"loom.mod.envelope@1\",",
         )
         .replace(
             "cables: [PatchCable(from: (1, \"out\"), to: (2, \"gate\"))],",

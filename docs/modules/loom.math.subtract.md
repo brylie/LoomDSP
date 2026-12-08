@@ -1,0 +1,75 @@
+# Subtract
+
+<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+
+Subtracts signal B from signal A.
+
+| | |
+|---|---|
+| ID | `loom.math.subtract` |
+| Version | 1 |
+| Family | Logic and math |
+| Category | Math |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **A** (`a`) | modulation | 0 | The signal to subtract from. |
+| **B** (`b`) | modulation | 0 | The signal to subtract. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Out** (`out`) | modulation | bipolar | A minus B. |
+
+## Parameters
+
+None.
+
+## Panel
+
+11 by 3 grid units.
+
+- Number line face
+
+<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use Subtract to take one signal away from another: find how far apart two pitches are, or remove one part of a mix by subtracting it.
+
+## Example patch
+
+Subtracts an envelope from a steady value to create an inverted modulation contour. A Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to three octaves (0.1 per octave).
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Inverted Envelope"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 1}),
+        PatchModule(id: 2, kind: "loom.mod.envelope@1", params: {"attack": 0.05, "decay": 0.2, "sustain": 0.3, "release": 0.3}),
+        PatchModule(id: 3, kind: "loom.math.subtract@1"),
+        PatchModule(id: 4, kind: "loom.osc.saw@1"),
+        PatchModule(id: 5, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 7, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (3, "a")),
+        PatchCable(from: (2, "out"), to: (3, "b")),
+        PatchCable(from: (3, "out"), to: (7, "in")),
+        PatchCable(from: (7, "out"), to: (5, "cutoff")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "lowpass"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Add](loom.math.add.md)
+- [Scale](loom.level.factor-offset.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

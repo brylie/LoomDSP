@@ -552,7 +552,9 @@ fn audio_that_loads_is_no_change_to_autosave() {
 fn with_front_panel(path: &Path, exposed: &str, panel: &str) {
     let text = std::fs::read_to_string(path).unwrap();
     let mut patch = loom_patch::Patch::from_ron(&text).unwrap();
-    patch.modules.push(loom_patch::PatchModule::new(2, "loom.filter.svf@1"));
+    patch
+        .modules
+        .push(loom_patch::PatchModule::new(2, "loom.filter.multimode@1"));
     patch.exposed = ron::from_str(exposed).unwrap();
     patch.panel = Some(ron::from_str(panel).unwrap());
     std::fs::write(path, patch.to_ron().unwrap()).unwrap();

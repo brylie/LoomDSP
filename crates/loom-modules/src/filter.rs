@@ -57,15 +57,15 @@ const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
 /// tile and has room for its readouts.
 const FACE_COLUMNS: u8 = 11;
 
-/// `loom.filter.svf`: state variable filter with lowpass, bandpass,
+/// `loom.filter.multimode`: state variable filter with lowpass, bandpass,
 /// highpass, and notch outputs.
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.svf",
+    id: "loom.filter.multimode",
     version: 1,
     name: "SVF",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
+    description: "A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -322,10 +322,10 @@ impl Module for Svf {
     }
 }
 
-/// `loom.filter.onepole`: a first-order filter with lowpass and highpass
+/// `loom.filter.one-pole`: a first-order filter with lowpass and highpass
 /// outputs, for smoothing and gentle tone control (MT-FILTER-03).
 pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.onepole",
+    id: "loom.filter.one-pole",
     version: 1,
     name: "One-Pole",
     category: "Filter",
@@ -424,7 +424,7 @@ fn onepole_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f
     one_pole::magnitude_db(response, cutoff.clamp(0.5, sample_rate * 0.49), at_hz, sample_rate)
 }
 
-/// State for `loom.filter.onepole`: the smoothed cutoff and the filter.
+/// State for `loom.filter.one-pole`: the smoothed cutoff and the filter.
 #[derive(Clone)]
 struct OnePole {
     sample_rate: f32,

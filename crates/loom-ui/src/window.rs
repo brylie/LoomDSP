@@ -94,6 +94,8 @@ pub(crate) struct Window {
     /// The select whose list is open, and its highlight (section 5, rule
     /// 18; `select.rs`).
     pub(crate) select: Option<crate::select::Open>,
+    /// The text typed into a select's type-ahead (section 6, rule 12).
+    pub(crate) typed: crate::select::Typed,
     /// The open list opened, closed, or moved its highlight since the
     /// runtime last asked, so the view must be built again.
     pub(crate) select_changed: bool,
@@ -275,6 +277,7 @@ impl Default for Window {
             fields: crate::field::Fields::default(),
             scrolled: false,
             select: None,
+            typed: crate::select::Typed::default(),
             select_changed: false,
             select_reported: false,
             groups: Vec::new(),

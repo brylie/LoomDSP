@@ -331,9 +331,9 @@ struct TestLights {
 /// An app with a Clock Divide and two envelopes on screen, and their lights.
 fn lights_on_screen() -> (crate::App, TestLights) {
     let mut app = crate::tests::app();
-    let divide = app.session.controller.add_module("loom.logic.divide").unwrap();
-    let first = app.session.controller.add_module("loom.env.envelope").unwrap();
-    let second = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let divide = app.session.controller.add_module("loom.clock.divide").unwrap();
+    let first = app.session.controller.add_module("loom.mod.envelope").unwrap();
+    let second = app.session.controller.add_module("loom.mod.envelope").unwrap();
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![divide.0, first.0, second.0]);
     let on = app.watched_lights().expect("lights on screen");
@@ -474,7 +474,7 @@ fn the_frames_read_shows_a_fired_trigger_lit() {
     let mut app = crate::tests::app();
     let gate = app.session.controller.add_module("loom.math.constant").unwrap();
     app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let divide = app.session.controller.add_module("loom.logic.divide").unwrap();
+    let divide = app.session.controller.add_module("loom.clock.divide").unwrap();
     app.session.controller.set_param_named(divide, "n", 1.0).unwrap();
     app.session
         .controller
@@ -496,8 +496,8 @@ fn a_trigger_light_panned_away_comes_back_dark() {
     let mut ui = crate::ui_test::Ui::open("sine.ron");
     let (trigger, level) = {
         let app = ui.app_mut();
-        let divide = app.session.controller.add_module("loom.logic.divide").unwrap().0;
-        let env = app.session.controller.add_module("loom.env.envelope").unwrap().0;
+        let divide = app.session.controller.add_module("loom.clock.divide").unwrap().0;
+        let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
         app.session.positions.insert(divide, (600.0, 0.0));
         app.session.positions.insert(env, (600.0, 200.0));
         app.commit();
@@ -544,7 +544,7 @@ fn a_late_reading_for_a_trigger_light_that_left_is_ignored() {
     let mut ui = crate::ui_test::Ui::open("sine.ron");
     let trigger = {
         let app = ui.app_mut();
-        let divide = app.session.controller.add_module("loom.logic.divide").unwrap().0;
+        let divide = app.session.controller.add_module("loom.clock.divide").unwrap().0;
         app.session.positions.insert(divide, (600.0, 0.0));
         app.commit();
         let d = app
@@ -725,7 +725,7 @@ fn with_reduced_motion_a_meter_keeps_its_ballistics() {
 #[test]
 fn with_reduced_motion_a_faces_read_sends_its_last_seconds_range() {
     let mut app = crate::tests::app();
-    let svf = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![svf.0]);
     let on = app.watched_lights().expect("the face's read");
@@ -764,7 +764,7 @@ fn with_reduced_motion_a_faces_read_sends_its_last_seconds_range() {
 #[test]
 fn full_motion_forgets_a_faces_last_second() {
     let mut app = crate::tests::app();
-    let svf = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     app.set_visible_displays(crate::canvas::View::Canvas, vec![svf.0]);
     let face = app

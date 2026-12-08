@@ -2,6 +2,8 @@
 //! sets.
 
 use super::{Element, Kind, Length, Padding};
+use crate::flow::Flow;
+use crate::text::TextBlock;
 use loom_ui_core::{IdKey, TextStyle, Weight};
 
 /// A text style for the tests.
@@ -27,7 +29,7 @@ fn a_new_element_has_the_defaults() {
 #[test]
 fn wrap_means_lines_for_text_and_children_for_a_row() {
     let text = Element::text("a b", STYLE).wrap();
-    assert!(matches!(text.kind, Kind::Text { wrap: true, .. }));
+    assert!(matches!(text.kind, Kind::Text(TextBlock { wrap: true, .. })));
     assert!(!text.wrap);
     assert!(Element::row([]).wrap().wrap);
 }
@@ -69,10 +71,10 @@ fn the_setters_set_what_they_name() {
 #[test]
 fn space_has_its_sizes_and_no_children() {
     let space = Element::space(Length::FILL, Length::Fixed(4.0));
-    assert_eq!(space.kind, Kind::Space);
+    assert_eq!(space.kind, Kind::Flow(Flow::Space));
     assert_eq!((space.width, space.height), (Length::FILL, Length::Fixed(4.0)));
     assert!(space.children.is_empty());
-    assert_eq!(Element::stack([]).kind, Kind::Stack);
+    assert_eq!(Element::stack([]).kind, Kind::Flow(Flow::Stack));
 }
 
 /// Only text has a colour: a debug build panics on `.colour` for any other
@@ -99,7 +101,7 @@ fn the_look_setters_set_what_they_name() {
     assert!(element.look.clip && element.look.draws_box());
     assert_eq!(element.look.border_width(), 2.0);
     let text = Element::text("a", STYLE).colour(white);
-    assert!(matches!(text.kind, Kind::Text { colour: Some(c), .. } if c == white));
+    assert!(matches!(text.kind, Kind::Text(TextBlock { colour: Some(c), .. }) if c == white));
 }
 
 /// `rich` joins its pieces into one wrapping text, with a span for each
@@ -122,13 +124,13 @@ fn rich_text_keeps_its_pieces_as_spans_and_links() {
         ],
         STYLE,
     );
-    let Kind::Text {
+    let Kind::Text(TextBlock {
         text,
         spans,
         links,
         wrap,
         ..
-    } = element.kind
+    }) = element.kind
     else {
         panic!("a text");
     };

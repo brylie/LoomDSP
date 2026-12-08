@@ -92,7 +92,7 @@ fn an_output_dropped_on_a_toggle_row_uses_one_step() {
 #[test]
 fn a_button_only_parameter_row_rejects_a_drop() {
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.ui.button");
+    let button = select_new(&mut ui, "loom.control.button");
     let row = inspector_row(&mut ui, button.0, "On");
     let from = ui.output(7, "out");
     let before = ui.app().session.controller.graph().assignments().count();
@@ -108,7 +108,7 @@ fn a_button_only_parameter_row_rejects_a_drop() {
 #[test]
 fn an_inspector_only_parameter_accepts_a_drop() {
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.ui.button");
+    let button = select_new(&mut ui, "loom.control.button");
     let row = inspector_row(&mut ui, button.0, "Mode");
     let from = ui.output(7, "out");
     let before = ui.app().session.controller.graph().assignments().count();
@@ -762,7 +762,12 @@ fn select_new(ui: &mut Ui, kind: &str) -> ModuleId {
 fn resizing_scope_with_pointer_and_keyboard() {
     let mut ui = Ui::open("modulation.ron");
     let scope = select_new(&mut ui, "loom.display.scope");
-    let target = ui.app_mut().session.controller.add_module("loom.math.mul").unwrap();
+    let target = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.math.multiply")
+        .unwrap();
     ui.app_mut()
         .session
         .controller
@@ -1050,7 +1055,7 @@ fn dragging_cables_to_unknown_ports_is_refused() {
 fn a_click_on_a_choice_name_in_the_inspector_picks_it() {
     use crate::inspector::ids::{Kind, part, row};
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.ui.button");
+    let button = select_new(&mut ui, "loom.control.button");
     let mode = |ui: &Ui| {
         let node = ui.app().session.controller.graph().node(button).unwrap();
         node.params[node.descriptor.param_index("mode").unwrap()]
@@ -1080,7 +1085,7 @@ fn the_inspector_draws_pick_lists_and_range_selectors() {
     select_new(&mut ui, "loom.mod.lfo");
     assert!(ui.text("Shape").is_some());
     assert!(ui.text("Sine").is_some(), "the shape's value is its name");
-    let scale = select_new(&mut ui, "loom.level.scale");
+    let scale = select_new(&mut ui, "loom.level.factor-offset");
     assert!(ui.text("Factor").is_some());
     let _ = ui.app_mut().send(Message::Inspector(crate::inspector::Message::Range {
         module: scale.0,
@@ -1105,7 +1110,7 @@ fn the_inspector_draws_pick_lists_and_range_selectors() {
 #[test]
 fn a_typed_value_above_the_control_range_selects_a_wider_one() {
     let mut ui = Ui::open("subtractive.ron");
-    let scale = select_new(&mut ui, "loom.level.scale");
+    let scale = select_new(&mut ui, "loom.level.factor-offset");
     let _ = ui.app_mut().send(Message::Inspector(crate::inspector::Message::Range {
         module: scale.0,
         index: 0,
@@ -1365,7 +1370,7 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
 #[test]
 fn a_picked_mode_hides_the_controls_it_does_not_use() {
     let mut ui = Ui::open("sine.ron");
-    let env = select_new(&mut ui, "loom.env.envelope");
+    let env = select_new(&mut ui, "loom.mod.envelope");
     let at = ui.control(env.0, "mode");
     ui.move_to(at);
     ui.press();
@@ -2275,7 +2280,7 @@ fn focus_control(ui: &mut Ui, module: ModuleId, name: &str) {
 fn the_snapshot_shows_the_typed_field() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().pointer = crate::pointer::Pointer::new(true);
-    let id = select_new(&mut ui, "loom.filter.svf");
+    let id = select_new(&mut ui, "loom.filter.multimode");
     focus_control(&mut ui, id, "cutoff");
     ui.redraw();
     assert_eq!(ui.app().ui_snapshot().typed_field, None, "a click opens no field");
@@ -2303,7 +2308,7 @@ fn the_snapshot_shows_the_typed_field() {
 #[test]
 fn the_typed_field_is_null_without_the_control_channel() {
     let mut ui = Ui::open("subtractive.ron");
-    let id = select_new(&mut ui, "loom.filter.svf");
+    let id = select_new(&mut ui, "loom.filter.multimode");
     focus_control(&mut ui, id, "cutoff");
     ui.typewrite("4");
     ui.redraw();
@@ -2782,7 +2787,7 @@ fn test_modules_voice_index() -> usize {
 fn a_button_only_row_keeps_existing_modulation_removable() {
     use crate::inspector::ids;
     let mut ui = Ui::open("subtractive.ron");
-    let button = select_new(&mut ui, "loom.ui.button");
+    let button = select_new(&mut ui, "loom.control.button");
     let assignment = ui
         .app_mut()
         .session

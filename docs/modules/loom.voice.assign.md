@@ -73,11 +73,11 @@ Patch(
     metadata: Metadata(name: "Random melody on 8 voices"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1"),
-        PatchModule(id: 2, kind: "loom.rand.random@1", params: {"low": -0.1, "high": 0.1}),
+        PatchModule(id: 2, kind: "loom.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 3, kind: "loom.voice.assign@1", params: {"voices": 8, "mode": 0}),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
-        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"release": 1.5}),
-        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.2}),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"release": 1.5}),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 7, kind: "loom.voice.merge@1"),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
@@ -98,6 +98,6 @@ Patch(
 ## See also
 
 - [Voices and polyphony](../learn/voices-and-polyphony.md)
-- [MIDI Note](loom.midi.note.md)
+- [MIDI Note](loom.io.midi-note.md)
 - [Voice Merge](loom.voice.merge.md)
 - [Voice Spread](loom.voice.spread.md)

@@ -357,7 +357,7 @@ fn a_clip_in_the_lead_in_lights_the_meter() {
     let c = &mut app.session.controller;
     let gate = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(gate, "value", 1.0).unwrap();
-    let envelope = c.add_module("loom.env.envelope").unwrap();
+    let envelope = c.add_module("loom.mod.envelope").unwrap();
     c.set_param_named(envelope, "mode", 1.0).unwrap(); // AD: once
     let twice = c.add_module("loom.math.add").unwrap();
     let meter = c.add_module("loom.display.meter").unwrap();
@@ -561,7 +561,7 @@ fn a_second_run_replaces_the_first_runs_pictures() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
     let sine = c.add_module("loom.osc.sine").unwrap();
-    let level = c.add_module("loom.level.amp").unwrap();
+    let level = c.add_module("loom.level.amplifier").unwrap();
     let spectrum = c.add_module("loom.display.spectrum").unwrap();
     c.connect_named(sine, "out", level, "in").unwrap();
     c.connect_named(level, "out", spectrum, "in").unwrap();

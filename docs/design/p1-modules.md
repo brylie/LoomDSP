@@ -19,7 +19,7 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 
 ## Rules for all modules here
 
-1. **Names follow the catalogue, IDs follow the category.** A module ID is `loom.<category>.<name>`.
+1. **Names follow the catalogue, IDs follow the category.** A module ID is `loom.<slug>.<name>`, where the slug is the category's from the table in [port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories) (ADR-0075).
 2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in Title Case unless noted.
 3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Scale` do the same).
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
@@ -135,9 +135,9 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Module | `out` | `b` with no cable |
 |---|---|---|
 | Add `loom.math.add` | `a + b` | 0 |
-| Subtract `loom.math.sub` | `a − b` | 0 |
-| Multiply `loom.math.mul` | `a × b` | 1 |
-| Divide `loom.math.div` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
+| Subtract `loom.math.subtract` | `a − b` | 0 |
+| Multiply `loom.math.multiply` | `a × b` | 1 |
+| Divide `loom.math.divide` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
 
 - **Each does its arithmetic and nothing else.** A fixed scale or offset is Scale, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module would be a second copy of each of these, and it leads patches to use Multiply for loudness.
 - `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
@@ -147,7 +147,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-02, MT-LEVEL-03, MT-LEVEL-05)
 
-### Amplifier `loom.level.amp`
+### Amplifier `loom.level.amplifier`
 
 | | |
 |---|---|
@@ -214,7 +214,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **If `low` is above `high`, the limits swap.** *Why:* silence or a stuck value would be a bad surprise, and a modulated limit can cross the other.
 - NaN becomes 0 before clamping. *Why:* Clamp is the tool for making a signal safe.
 
-### Scale `loom.level.scale`
+### Scale `loom.level.factor-offset`
 
 | | |
 |---|---|
@@ -248,7 +248,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Sample and Hold, and Slew (MT-RAND-02, MT-LEVEL-04)
 
-### Sample and Hold `loom.rand.sample-hold`
+### Sample and Hold `loom.mod.sample-hold`
 
 | | |
 |---|---|
@@ -302,13 +302,13 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Envelope (MT-ENV-01)
 
-The Envelope, `loom.env.envelope`, has its own specification: [Envelope](envelope.md). It covers its three modes (ADSR, AD, and AR), its six stages with delay and hold, its loop, its curve, and what happens when the mode changes while it plays.
+The Envelope, `loom.mod.envelope`, has its own specification: [Envelope](envelope.md). It covers its three modes (ADSR, AD, and AR), its six stages with delay and hold, its loop, its curve, and what happens when the mode changes while it plays.
 
 ## Filters (MT-FILTER-02, MT-FILTER-03)
 
-Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
+Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
-### One-Pole `loom.filter.onepole`
+### One-Pole `loom.filter.one-pole`
 
 | | |
 |---|---|
@@ -342,7 +342,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 
 ## Controller input (MT-IO-04)
 
-`loom.midi.controller`: one module for the type, with a `source` setting. *Why one module:* the ports are the same kind and the tile is similar ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
+`loom.io.midi-controller`: one module for the type, with a `source` setting. *Why one module:* the ports are the same kind and the tile is similar ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
 
 | | |
 |---|---|

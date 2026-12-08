@@ -10,7 +10,7 @@ const CC74: MidiControl = MidiControl {
 fn labels_follow_mappings_and_the_armed_control() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let controller = &mut parts.controller;
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     let d = controller.graph().node(filter).unwrap().descriptor;
     let cutoff = d.param_index("cutoff").unwrap();
     let resonance = d.param_index("resonance").unwrap();
@@ -41,7 +41,7 @@ fn labels_follow_mappings_and_the_armed_control() {
 fn the_status_names_the_parameter_a_control_left() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let controller = &mut parts.controller;
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     controller.map_midi_named(CC74, filter, "cutoff").unwrap();
     let (_, removed) = controller.map_midi_named(CC74, filter, "resonance").unwrap();
     let (_, mapping) = controller.graph().midi_mapping_on(CC74).unwrap();
@@ -83,7 +83,7 @@ fn stopping_learn_mode_disarms_and_hides_the_view() {
 fn a_removed_module_disarms_its_parameter() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let controller = &mut parts.controller;
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     let cutoff = controller
         .graph()
         .node(filter)

@@ -39,7 +39,7 @@ Eurorack modules do this with a range switch (for example an offset generator wi
 - The choice is saved in the patch file, next to the parameter values:
 
 ```ron
-PatchModule(id: 5, kind: "loom.level.scale@1", params: {"factor": 0.08}, ranges: {"factor": (-0.1, 0.1)}),
+PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.08}, ranges: {"factor": (-0.1, 0.1)}),
 ```
 
 - To move a signal further than a range allows, the player chooses a wider range, or adds a second Scale after the first.

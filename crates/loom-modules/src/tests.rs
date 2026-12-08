@@ -19,14 +19,14 @@ fn panels_follow_the_spec() {
     // `on` is the button itself. Its `mode` stays in the inspector.
     let inspector_only = [
         ("loom.osc.noise", "seed"),
-        ("loom.rand.chance", "seed"),
-        ("loom.rand.random", "seed"),
+        ("loom.gate.chance", "seed"),
+        ("loom.mod.random", "seed"),
         ("loom.route.selector", "seed"),
         ("loom.route.selector", "repeats"),
         ("loom.voice.spread", "seed"),
-        ("loom.midi.note", "channel"),
-        ("loom.midi.note", "bend-range"),
-        ("loom.ui.button", "mode"),
+        ("loom.io.midi-note", "channel"),
+        ("loom.io.midi-note", "bend-range"),
+        ("loom.control.button", "mode"),
         ("loom.display.scope", "slope"),
         ("loom.display.meter", "view"),
         ("loom.display.meter", "window"),
@@ -58,7 +58,7 @@ fn panels_follow_the_spec() {
         let panel = &descriptor.panel;
         for param in descriptor.params {
             let widget = panel.widgets.iter().find(|w| w.binds(param.name));
-            if descriptor.id == "loom.ui.button" && param.name == "on" {
+            if descriptor.id == "loom.control.button" && param.name == "on" {
                 assert!(
                     matches!(
                         widget.map(|w| w.kind),
@@ -86,7 +86,7 @@ fn panels_follow_the_spec() {
                 continue;
             }
             // The amplifier's response is a list, not a knob.
-            if descriptor.id == "loom.level.amp" && param.name == "response" {
+            if descriptor.id == "loom.level.amplifier" && param.name == "response" {
                 assert!(
                     matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
                     "amp.response"
@@ -103,14 +103,14 @@ fn panels_follow_the_spec() {
             }
             // Choice controls that stand in for a knob on these modules.
             let non_knob = [
-                ("loom.midi.note", "mode"),
+                ("loom.io.midi-note", "mode"),
                 ("loom.voice.assign", "mode"),
                 ("loom.voice.merge", "mode"),
                 ("loom.voice.merge", "handoff"),
                 ("loom.voice.spread", "mode"),
                 ("loom.io.audio-in", "pair"),
                 ("loom.io.audio-in", "mute"),
-                ("loom.gate.euclid", "source"),
+                ("loom.gate.euclidean", "source"),
                 ("loom.route.selector", "mode"),
                 ("loom.phase.wrap", "mode"),
                 ("loom.phase.warp", "shape"),
@@ -127,22 +127,22 @@ fn panels_follow_the_spec() {
                 ("loom.logic.logic", "op"),
                 ("loom.logic.logic", "invert"),
                 ("loom.logic.memory", "mode"),
-                ("loom.rand.sample-hold", "mode"),
-                ("loom.rand.random", "mode"),
-                ("loom.rand.random", "shape"),
+                ("loom.mod.sample-hold", "mode"),
+                ("loom.mod.random", "mode"),
+                ("loom.mod.random", "shape"),
                 ("loom.osc.noise", "colour"),
                 ("loom.mod.lfo", "sync"),
                 ("loom.mod.lfo", "shape"),
-                ("loom.env.envelope", "mode"),
+                ("loom.mod.envelope", "mode"),
                 ("loom.filter.ladder", "slope"),
-                ("loom.midi.controller", "source"),
+                ("loom.io.midi-controller", "source"),
                 ("loom.clock.transport", "run"),
                 ("loom.filter.crossover", "bands"),
-                ("loom.dyn.dynamics", "mode"),
-                ("loom.dyn.dynamics", "detect"),
-                ("loom.dyn.dynamics", "match"),
-                ("loom.eq.eq", "low_slope"),
-                ("loom.eq.eq", "high_slope"),
+                ("loom.fx.dynamics", "mode"),
+                ("loom.fx.dynamics", "detect"),
+                ("loom.fx.dynamics", "match"),
+                ("loom.filter.eq", "low_slope"),
+                ("loom.filter.eq", "high_slope"),
                 ("loom.display.xy", "range"),
                 ("loom.display.xy", "rotate"),
                 ("loom.gate.shaper", "length_mode"),
@@ -165,12 +165,12 @@ fn panels_follow_the_spec() {
                 ("loom.pitch.scale", "mode"),
                 ("loom.pitch.quantise", "mode"),
                 ("loom.pitch.quantise", "scale"),
-                ("loom.env.envelope", "loop"),
+                ("loom.mod.envelope", "loop"),
                 ("loom.note.chord", "read"),
                 ("loom.note.chord", "mode"),
                 ("loom.display.number", "show"),
-                ("loom.time.delay", "quality"),
-                ("loom.time.allpass", "quality"),
+                ("loom.fx.delay-line", "quality"),
+                ("loom.filter.all-pass", "quality"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -188,27 +188,27 @@ fn panels_follow_the_spec() {
             // widget, moves off a knob.
             use loom_core::WidgetKind::{Fader, Number, Range};
             let moved = match (descriptor.id, param.name) {
-                ("loom.midi.note", "voices")
+                ("loom.io.midi-note", "voices")
                 | ("loom.note.chord", "voices" | "division" | "steps" | "inversion" | "spread")
                 | ("loom.distort.shaper", "harmonic")
                 | ("loom.voice.assign", "voices" | "unison")
                 | ("loom.clock.transport", "tempo")
-                | ("loom.gate.euclid", "steps" | "hits" | "rotation")
-                | ("loom.midi.controller", "controller" | "channel")
+                | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
+                | ("loom.io.midi-controller", "controller" | "channel")
                 | ("loom.mod.lfo", "cycles")
                 | ("loom.route.selector", "count")
                 | ("loom.pitch.scale", "scales")
-                | ("loom.logic.divide", "n" | "offset")
-                | ("loom.logic.counter", "steps")
-                | ("loom.logic.step-select", "steps")
-                | ("loom.phase.scale", "multiply" | "divide")
+                | ("loom.clock.divide", "n" | "offset")
+                | ("loom.clock.counter", "steps")
+                | ("loom.gate.step-select", "steps")
+                | ("loom.phase.ratio", "multiply" | "divide")
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
                 ("loom.mix.crossfade", "mix") => Some(Fader { vertical: false }),
-                ("loom.rand.random" | "loom.level.clamp", "low" | "high") => Some(Range {
+                ("loom.mod.random" | "loom.level.clamp", "low" | "high") => Some(Range {
                     high: "high",
                     vertical: false,
                 }),
@@ -229,18 +229,18 @@ fn panels_follow_the_spec() {
             .map(|w| w.bind())
             .collect();
         let expected: &[&str] = match descriptor.id {
-            "loom.midi.note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
+            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
             "loom.io.audio-in" => &["active"],
-            "loom.env.envelope" => &["level"],
+            "loom.mod.envelope" => &["level"],
             "loom.logic.memory" => &["state"],
             // Trigger lights (panels.md, Lights for one-sample triggers).
             // Phase Trigger's face has the lamp instead (module-faces.md,
             // Which phase ring is which; #947 plan, question 12).
-            "loom.logic.divide" => &["fired"],
+            "loom.clock.divide" => &["fired"],
             "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
-            "loom.logic.counter" => &["wrapped"],
+            "loom.clock.counter" => &["wrapped"],
             "loom.gate.shaper" => &["gate"],
             _ => &[],
         };
@@ -253,7 +253,7 @@ fn panels_follow_the_spec() {
             .collect();
         let expected: &[&str] = match descriptor.id {
             "loom.display.meter" => &["out"],
-            "loom.dyn.dynamics" => &["reduction"],
+            "loom.fx.dynamics" => &["reduction"],
             _ => &[],
         };
         assert_eq!(meters, expected, "{}", descriptor.id);
@@ -289,8 +289,8 @@ fn level_trims_read_in_decibels() {
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
 const TIMES_FROM_0: [(&str, &str); 5] = [
     ("loom.route.selector", "fade"),
-    ("loom.midi.controller", "smoothing"),
-    ("loom.rand.random", "glide"),
+    ("loom.io.midi-controller", "smoothing"),
+    ("loom.mod.random", "glide"),
     ("loom.gate.shaper", "delay"),
     ("loom.fx.reverb", "predelay"),
 ];
@@ -336,21 +336,21 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
             // The Envelope's delay and hold start at 0 (instant): linear with
             // a range switch (envelope.md, Ports and parameters), so the short range
             // gives short times the travel.
-            if [("loom.env.envelope", "delay"), ("loom.env.envelope", "hold")].contains(&(descriptor.id, param.name)) {
+            if [("loom.mod.envelope", "delay"), ("loom.mod.envelope", "hold")].contains(&(descriptor.id, param.name)) {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
             // The two Mixers' levels, Amplifier gain, and Audio In gain read in
             // decibels (modulation.md, Parameter mapping).
             let trim =
-                [("loom.level.amp", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
+                [("loom.level.amplifier", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
             let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
             if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
             // A ratio and a Q are heard as multiples, as a frequency is.
-            let multiple = [("loom.dyn.dynamics", "ratio"), ("loom.eq.eq", "mid_q")];
+            let multiple = [("loom.fx.dynamics", "ratio"), ("loom.filter.eq", "mid_q")];
             let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
                 ParamMapping::Logarithmic
             } else {
@@ -453,7 +453,7 @@ fn module_text_follows_the_rules() {
 /// A choice parameter's range and default read as its choice names.
 #[test]
 fn choice_ranges_read_as_names() {
-    let env = crate::registry().resolve("loom.env.envelope").unwrap();
+    let env = crate::registry().resolve("loom.mod.envelope").unwrap();
     let mode = env.params.iter().find(|p| p.name == "mode").unwrap();
     assert_eq!(mode.range_text(), "ADSR, AD, or AR");
     assert_eq!(mode.default_text(), "ADSR");
@@ -508,7 +508,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     // or a Button on its tile.
     let mut switches = vec![
         ("loom.clock.transport", "run"),
-        ("loom.ui.button", "on"),
+        ("loom.control.button", "on"),
         ("loom.mix.mixer", "mute1"),
         ("loom.mix.mixer", "mute2"),
         ("loom.mix.mixer", "mute3"),
@@ -730,5 +730,40 @@ fn frequencies_stop_at_20_khz() {
             }
             assert!(param.max <= 20_000.0, "{} {}: {}", descriptor.id, param.name, param.max);
         }
+    }
+}
+
+/// Every built-in module ID is `loom.<slug>.<name>` (ADR-0075): the slug is a
+/// category in `CATEGORIES`, the descriptor's category is that slug's name,
+/// its family is that slug's family, and the name is lowercase words joined
+/// by hyphens. Every module in `ALL` has an ID that starts with `loom.`; the
+/// `loom.` modules among the test modules (such as the Buffer Reader while it
+/// is a test module) follow the same rule. `loom.internal.*` is outside it.
+#[test]
+fn module_ids_follow_their_category() {
+    for d in super::ALL {
+        assert!(
+            d.id.starts_with("loom."),
+            "{}: a built-in module ID starts with `loom.`",
+            d.id
+        );
+    }
+    let loom_tests = super::test_modules::ALL.iter().filter(|d| d.id.starts_with("loom."));
+    for d in super::ALL.iter().chain(loom_tests) {
+        let rest = &d.id["loom.".len()..];
+        let (slug, name) = rest
+            .split_once('.')
+            .unwrap_or_else(|| panic!("{}: no name after the slug", d.id));
+        if slug == "internal" {
+            continue;
+        }
+        let category =
+            loom_core::category_by_slug(slug).unwrap_or_else(|| panic!("{}: '{slug}' is not a category slug", d.id));
+        assert_eq!(d.category, category.name, "{}: category", d.id);
+        assert_eq!(d.family, category.family, "{}: family", d.id);
+        let words_ok = name
+            .split('-')
+            .all(|w| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
+        assert!(words_ok, "{}: a module name is lowercase words joined by hyphens", d.id);
     }
 }

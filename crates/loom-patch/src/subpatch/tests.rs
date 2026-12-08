@@ -12,7 +12,7 @@ const VOICE: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "loom.osc.saw@1"),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 800.0}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [

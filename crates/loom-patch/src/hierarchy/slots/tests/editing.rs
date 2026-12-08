@@ -94,7 +94,7 @@ const SVF_VOICE: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 800.0, "resonance": 0.4}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.4}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("high")),
                 PatchModule(id: 6, kind: "loom.mod.lfo@1"),
@@ -248,7 +248,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
         voice
             .modules
             .iter()
-            .all(|m| m.kind != "loom.struct.fade@1" && m.kind != "loom.filter.svf@1")
+            .all(|m| m.kind != "loom.struct.fade@1" && m.kind != "loom.filter.multimode@1")
     );
     let slot_module = voice
         .modules
@@ -259,7 +259,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
         .as_ref()
         .unwrap();
     assert_eq!(
-        slot_module.held[&PartKey::Module("loom.filter.svf@1".into())].params["resonance"],
+        slot_module.held[&PartKey::Module("loom.filter.multimode@1".into())].params["resonance"],
         0.4
     );
     assert!(
@@ -289,7 +289,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     controller.set_param(ladder, drive, 0.7).unwrap();
     controller.set_param(ladder, cutoff, 400.0).unwrap();
     let back = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -302,7 +302,11 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
         state.held[&PartKey::Module("loom.filter.ladder@1".into())].params["drive"],
         0.7
     );
-    assert!(!state.held.contains_key(&PartKey::Module("loom.filter.svf@1".into())));
+    assert!(
+        !state
+            .held
+            .contains_key(&PartKey::Module("loom.filter.multimode@1".into()))
+    );
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -332,7 +336,7 @@ fn a_swap_during_a_fade_finishes_the_first_and_a_bad_part_is_refused() {
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
     let second = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.onepole@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.one-pole@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -395,7 +399,7 @@ fn expose_on_a_part_goes_through_the_slot_or_is_refused() {
     let slot = inside(&hierarchy, 9);
     let layout = |_: u32| Layout::default();
     let swapped = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -428,7 +432,7 @@ fn swapping_to_a_held_sub_patch_restores_its_definition() {
     // The comb's one-pole cutoff took the ladder's 1200 Hz.
     let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap();
     let node = controller.graph().node(target.module).unwrap();
-    assert_eq!(node.descriptor.id, "loom.filter.onepole");
+    assert_eq!(node.descriptor.id, "loom.filter.one-pole");
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 1200.0);
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();
@@ -452,7 +456,7 @@ fn swapping_to_a_held_sub_patch_restores_its_definition() {
     assert_eq!(saved.subpatches.len(), 2, "voice and the live comb");
     // Away again: the comb is held whole.
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -623,7 +627,7 @@ fn removing_a_sub_patch_that_holds_a_slot_takes_the_slot_with_it() {
     let slot = inside(&hierarchy, 9);
     let layout = |_: u32| Layout::default();
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -645,7 +649,7 @@ fn removing_a_sub_patch_that_holds_a_slot_takes_the_slot_with_it() {
     );
     assert!(controller.graph().nodes().all(|(_, n)| !matches!(
         n.descriptor.id,
-        "loom.struct.fade" | "loom.filter.ladder" | "loom.filter.svf"
+        "loom.struct.fade" | "loom.filter.ladder" | "loom.filter.multimode"
     )));
 }
 
@@ -711,7 +715,7 @@ fn dissolve_drops_an_exposure_the_part_cannot_carry() {
     assert_eq!(hierarchy.definition_at(&level).unwrap().exposed.len(), 2);
     let layout = |_: u32| Layout::default();
     let svf = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
         .unwrap()
         .part;
     hierarchy.sync(&mut controller).unwrap();

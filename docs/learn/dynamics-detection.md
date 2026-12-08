@@ -4,7 +4,7 @@ Why a compressor cannot just read a sample, why it works in decibels, why attack
 
 - **Kind:** explainer.
 - **Used by:** [Dynamics, EQ, and Crossover specification](../design/dynamics-eq-crossover.md).
-- **Code:** `crates/loom-dsp/src/dynamics.rs`, `crates/loom-dsp/src/loudness.rs`, wrapped by `loom.dyn.dynamics` in `crates/loom-modules/src/dynamics.rs`.
+- **Code:** `crates/loom-dsp/src/dynamics.rs`, `crates/loom-dsp/src/loudness.rs`, wrapped by `loom.fx.dynamics` in `crates/loom-modules/src/dynamics.rs`.
 - **Sources:** D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range Compressor Design: A Tutorial and Analysis", JAES 60(6), 2012. ITU-R BS.1770-5, 2023.
 
 ## A sample is not a level

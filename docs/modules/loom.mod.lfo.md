@@ -9,7 +9,7 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 | ID | `loom.mod.lfo` |
 | Version | 1 |
 | Family | Modulation |
-| Category | Modulation |
+| Category | Modulation source |
 | Fills roles | [Modulator](loom.role.modulator.md) |
 
 ## Inputs
@@ -78,9 +78,9 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"sync": 0, "rate": 0.5, "shape": 0}),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 1200, "resonance": 0.3}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 1200, "resonance": 0.3}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 5, kind: "loom.level.scale@1", params: {"factor": 0.05}),
+        PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.05}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (5, "in")),

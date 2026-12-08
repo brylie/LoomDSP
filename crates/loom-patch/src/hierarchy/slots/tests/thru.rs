@@ -9,7 +9,7 @@ use super::*;
 /// to be moved onto. With `fed` false, nothing feeds the Voice's input.
 fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
     let svf = if part {
-        r#"PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 800.0}),"#
+        r#"PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}),"#
     } else {
         ""
     };
@@ -32,7 +32,7 @@ fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
                 {svf}
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.level.amp@1"),
+                PatchModule(id: 5, kind: "loom.level.amplifier@1"),
                 PatchModule(id: 6, kind: "loom.osc.noise@1"),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"{holds}))),
             ],
@@ -133,7 +133,7 @@ fn remove_part_inside_a_stack_fades_each_copy_to_its_own_thru() {
         let a = fed_by(&controller, fade, "a").expect("a is the leaving copy");
         assert_eq!(
             controller.graph().node(ModuleId(a.0)).unwrap().descriptor.id,
-            "loom.filter.svf"
+            "loom.filter.multimode"
         );
     }
     let saved = written(&hierarchy, &controller).to_ron().unwrap();
@@ -144,7 +144,11 @@ fn remove_part_inside_a_stack_fades_each_copy_to_its_own_thru() {
         assert_eq!(fed_by(&controller, *amp, "in"), Some(sine.clone()), "the thru alone");
     }
     assert_eq!(count_of(&controller, "loom.struct.fade"), 0);
-    assert_eq!(count_of(&controller, "loom.filter.svf"), 0, "every leaving copy went");
+    assert_eq!(
+        count_of(&controller, "loom.filter.multimode"),
+        0,
+        "every leaving copy went"
+    );
 }
 
 /// A swap into an empty Filter slot inside a stack of four fades every
@@ -160,13 +164,17 @@ fn a_swap_into_an_empty_slot_inside_a_stack_fades_each_copy_in() {
     let sine = (module_of(&controller, "loom.osc.sine").0, "out".to_string());
     let amps = amps(&hierarchy);
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
         .unwrap();
     let fading = hierarchy.slot(slot).unwrap().fading.clone().expect("fading");
     assert_eq!(fading.leaving, None, "from the thru signal");
     assert_eq!(fading.copies.len(), 3);
     hierarchy.sync(&mut controller).unwrap();
-    assert_eq!(count_of(&controller, "loom.filter.svf"), 4, "a new part in every copy");
+    assert_eq!(
+        count_of(&controller, "loom.filter.multimode"),
+        4,
+        "a new part in every copy"
+    );
     let mut parts = BTreeSet::new();
     for (amp, fade) in amps.iter().zip(all_fades(&fading)) {
         assert_eq!(fed_by(&controller, *amp, "in"), Some((fade.0, "out".to_string())));
@@ -174,7 +182,7 @@ fn a_swap_into_an_empty_slot_inside_a_stack_fades_each_copy_in() {
         let b = fed_by(&controller, fade, "b").expect("b is the copy's part");
         assert_eq!(
             controller.graph().node(ModuleId(b.0)).unwrap().descriptor.id,
-            "loom.filter.svf"
+            "loom.filter.multimode"
         );
         parts.insert(b.0);
     }
@@ -186,7 +194,7 @@ fn a_swap_into_an_empty_slot_inside_a_stack_fades_each_copy_in() {
         let from = fed_by(&controller, *amp, "in").expect("fed");
         assert_eq!(
             controller.graph().node(ModuleId(from.0)).unwrap().descriptor.id,
-            "loom.filter.svf"
+            "loom.filter.multimode"
         );
     }
 }
@@ -288,7 +296,7 @@ fn a_destination_deleted_during_a_stack_fade_is_not_wired_again() {
         controller.remove_module(*id).unwrap();
     }
     hierarchy.sync(&mut controller).unwrap();
-    assert_eq!(count_of(&controller, "loom.level.amp"), 0, "gone from every copy");
+    assert_eq!(count_of(&controller, "loom.level.amplifier"), 0, "gone from every copy");
     for fade in all_fades(&fading) {
         assert!(
             controller.graph().cables().all(|(from, _)| from.module != fade),
@@ -322,7 +330,7 @@ fn a_sub_patch_part_into_an_empty_slot_in_a_stack_wires_every_copy_s_inner_outpu
         assert_eq!(fed_by(&controller, *amp, "in"), Some((fade.0, "out".to_string())));
         let b = fed_by(&controller, fade, "b").expect("b is fed");
         let node = controller.graph().node(ModuleId(b.0)).unwrap();
-        assert_eq!(node.descriptor.id, "loom.filter.onepole", "the comb's output module");
+        assert_eq!(node.descriptor.id, "loom.filter.one-pole", "the comb's output module");
         if k > 0 {
             let level = &fading.copies[k - 1].level;
             assert!(hierarchy.path_of(ModuleId(b.0)).starts_with(level), "in copy {k}");
@@ -363,7 +371,7 @@ fn remove_part_inside_nested_stacks_fades_every_copy() {
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(count_of(&controller, "loom.struct.fade"), 0);
-    assert_eq!(count_of(&controller, "loom.filter.svf"), 0);
+    assert_eq!(count_of(&controller, "loom.filter.multimode"), 0);
 }
 
 /// `drop_removal_fades` takes back every copy's fade, which never reached
@@ -385,7 +393,7 @@ fn drop_removal_fades_lets_every_copy_go_at_once() {
     assert_eq!(gone.len(), 4, "every copy's SVF goes");
     assert!(
         gone.iter()
-            .all(|id| controller.graph().node(*id).unwrap().descriptor.id == "loom.filter.svf")
+            .all(|id| controller.graph().node(*id).unwrap().descriptor.id == "loom.filter.multimode")
     );
     assert_eq!(
         controller.free_module_slots(),

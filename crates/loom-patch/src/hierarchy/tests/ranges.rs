@@ -375,7 +375,7 @@ fn low_must_be_below_high() {
 #[test]
 fn a_whole_number_is_rounded_first() {
     let exposed = r#"Exposed(name: "Steps", module: 1, param: "steps")"#;
-    let (mut parts, mut hierarchy) = one("loom.gate.euclid", "", exposed);
+    let (mut parts, mut hierarchy) = one("loom.gate.euclidean", "", exposed);
     let item = hierarchy
         .item_range(parts.controller.graph(), &root(), "Steps")
         .unwrap();
@@ -414,7 +414,7 @@ fn a_range_selects_a_control_range_that_holds_it() {
         ((None, None), None),
     ] {
         for mapped in [false, true] {
-            let (mut parts, mut hierarchy) = one("loom.level.scale", "\"factor\": 0.25", exposed);
+            let (mut parts, mut hierarchy) = one("loom.level.factor-offset", "\"factor\": 0.25", exposed);
             let item = hierarchy.item_range(parts.controller.graph(), &root(), "Gain").unwrap();
             if mapped {
                 let control = MidiControl {
@@ -492,9 +492,9 @@ fn some_items_have_no_range() {
     let text = format!(
         r#"Patch(version: 1, metadata: Metadata(name: "None"), modules: [
             PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.env.envelope@1"),
+            PatchModule(id: 2, kind: "loom.mod.envelope@1"),
             PatchModule(id: 3, kind: "com.example.lost@1", params: {{"cutoff": 1.0}}),
-            PatchModule(id: 4, kind: "loom.ui.button@1"),
+            PatchModule(id: 4, kind: "loom.control.button@1"),
         ], exposed: [{exposed}])"#
     );
     let (parts, mut hierarchy) = parts(&Patch::from_ron(&text).unwrap());
@@ -805,7 +805,7 @@ fn a_swap_carries_a_value_into_the_parts_range() {
 /// [`SLOT_FILE`] with a Comb that holds its filter one level further in:
 /// the Comb's item spans `outer`, and the level inside it spans `inner`.
 fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
-    let comb = r#"PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
+    let comb = r#"PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -832,7 +832,7 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
             metadata: Metadata(name: "Inner"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {{"cutoff": 500.0}}),
+                PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {{"cutoff": 500.0}}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -880,7 +880,7 @@ fn gain_patch(amount: &str, ranges: &str, params: &str) -> String {
     let text = r#"Patch(version: 1, metadata: Metadata(name: "Gain"), subpatches: {
         "voice": SubPatch(metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.level.scale@1", RANGES),
+                PatchModule(id: 1, kind: "loom.level.factor-offset@1", RANGES),
                 PatchModule(id: 2, kind: "loom.level.clamp@1"),
             ],
             exposed: [
@@ -977,7 +977,7 @@ fn a_range_written_by_hand_opens_with_a_control_range_that_holds_it() {
         assert_eq!(control_and_sweep(&controller, &hierarchy, "Amount"), expected, "{case}");
     }
     let front = r#"Patch(version: 1, metadata: Metadata(name: "Gain"),
-        modules: [PatchModule(id: 1, kind: "loom.level.scale@1", params: {"factor": 0.25})],
+        modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 0.25})],
         exposed: [Exposed(name: "Amount", module: 1, param: "factor", range: Some((0.0, 4.0)))])"#;
     let (controller, _) = load_text(front);
     let node = controller.graph().node(ModuleId(1)).unwrap();
@@ -1089,7 +1089,7 @@ fn a_range_widget_opens_with_the_control_range_that_was_chosen_last() {
 /// range.
 fn stack_patch(nested: bool, range: &str) -> String {
     let inside = r#""voice": SubPatch(metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
-        modules: [PatchModule(id: 1, kind: "loom.level.scale@1")],
+        modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1")],
         exposed: [Exposed(name: "Amount", module: 1, param: "factor")]),"#;
     let outer = r#""choir": SubPatch(metadata: Metadata(name: "Choir"), mode: Stack, copies: 2,
         modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],

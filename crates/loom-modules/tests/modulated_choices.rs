@@ -291,7 +291,7 @@ fn sample_hold_follows_a_modulated_mode() {
     let ramp = parts.controller.add_module("loom.phase.generator").unwrap();
     let trigger = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let hold = parts.controller.add_module("loom.rand.sample-hold").unwrap();
+    let hold = parts.controller.add_module("loom.mod.sample-hold").unwrap();
     parts.controller.connect_named(ramp, "phase", hold, "in").unwrap();
     parts.controller.connect_named(trigger, "out", hold, "trigger").unwrap();
     parts
@@ -314,7 +314,7 @@ fn a_random_walk_stays_in_a_modulated_range() {
     let clock = parts.controller.add_module("loom.phase.trigger").unwrap();
     parts.controller.connect_named(ramp, "phase", clock, "phase").unwrap();
     let amount = source(&mut parts.controller, 1.0);
-    let random = parts.controller.add_module("loom.rand.random").unwrap();
+    let random = parts.controller.add_module("loom.mod.random").unwrap();
     parts
         .controller
         .connect_named(clock, "trigger", random, "trigger")
@@ -367,8 +367,8 @@ fn seeded_on_a_clock(kind: &str, trigger: &str, output: &str, modulate_seed: boo
 #[test]
 fn a_modulated_seed_picks_another_repeatable_sequence() {
     for (kind, trigger, output) in [
-        ("loom.rand.random", "trigger", "out"),
-        ("loom.rand.chance", "trigger1", "a1"),
+        ("loom.mod.random", "trigger", "out"),
+        ("loom.gate.chance", "trigger1", "a1"),
     ] {
         let base = seeded_on_a_clock(kind, trigger, output, false);
         let modulated = seeded_on_a_clock(kind, trigger, output, true);
@@ -482,7 +482,7 @@ fn modulated_envelope(param: &str, depth: f32, mode: f32) -> EngineParts {
     let mut parts = engine();
     let gate = source(&mut parts.controller, 1.0);
     let amount = source(&mut parts.controller, 1.0);
-    let envelope = parts.controller.add_module("loom.env.envelope").unwrap();
+    let envelope = parts.controller.add_module("loom.mod.envelope").unwrap();
     for (name, value) in [("attack", 0.001), ("decay", 0.001), ("sustain", 0.2), ("mode", mode)] {
         parts.controller.set_param_named(envelope, name, value).unwrap();
     }

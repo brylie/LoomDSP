@@ -155,8 +155,8 @@ fn final_output_is_clipped_and_never_non_finite() {
     // x = 10 * (x + 1) each sample: it would pass f32's range in about 40 samples.
     let c = &mut parts.controller;
     c.remove_module(constant).unwrap();
-    let shift = c.add_module("loom.level.scale").unwrap();
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let shift = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     c.set_param_named(shift, "offset", 1.0).unwrap();
     c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
     c.set_param_named(scale, "factor", 10.0).unwrap();
@@ -220,7 +220,7 @@ fn explicit_and_automatic_delays_sound_the_same() {
 fn self_loop_gets_a_delay() {
     let mut parts = load("sine.ron");
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     c.connect_named(scale, "out", scale, "in").unwrap();
     let report = c.commit().unwrap().clone();
     assert_eq!(report.loops.len(), 1);
@@ -244,7 +244,7 @@ fn edits_during_playback_do_not_change_the_sound() {
         match (position / 128) % 4 {
             0 => {
                 let noise = c.add_module("loom.osc.noise").unwrap();
-                let gain = c.add_module("loom.level.scale").unwrap();
+                let gain = c.add_module("loom.level.factor-offset").unwrap();
                 c.connect_named(noise, "out", gain, "in").unwrap();
                 // A Scale at factor 0 that feeds nothing: the graph
                 // changes, the sound must not.
@@ -437,13 +437,13 @@ fn removing_a_probe_or_its_module_stops_telemetry() {
     assert!(parts.controller.add_probe(missing, ProbeKind::Meter).is_err());
 }
 
-/// Checks that `loom.time.delay` in a feedback loop without an explicit
-/// `loom.time.delay1` gets 1 compiler-inserted unit delay and renders
+/// Checks that `loom.fx.delay-line` in a feedback loop without an explicit
+/// `loom.route.one-sample-delay` gets 1 compiler-inserted unit delay and renders
 /// identically across host buffer sizes 1, 32, 77, and 1024.
 #[test]
 fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
-    // docs/design/delay.md, rule 10: `loom.time.delay` is a normal DSP module,
-    // not a `UnitDelay`. A cable loop without an explicit `loom.time.delay1`
+    // docs/design/delay.md, rule 10: `loom.fx.delay-line` is a normal DSP module,
+    // not a `UnitDelay`. A cable loop without an explicit `loom.route.one-sample-delay`
     // gets a 1-sample unit delay inserted by the compiler, so the loop period
     // is `delay_samples + 1`.
     let build = || {
@@ -455,8 +455,8 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
         let c = &mut parts.controller;
         let trig = c.add_module("loom.phase.trigger").unwrap();
         let add = c.add_module("loom.math.add").unwrap();
-        let delay = c.add_module("loom.time.delay").unwrap();
-        let feedback = c.add_module("loom.level.scale").unwrap();
+        let delay = c.add_module("loom.fx.delay-line").unwrap();
+        let feedback = c.add_module("loom.level.factor-offset").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         // Default `time` is 0.2 s = 200 samples at 1,000 Hz (already settled).
         // With the inserted 1-sample unit delay on the return cable, echoes
@@ -533,10 +533,10 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
             // default `Allpass.time` is 0.01 s (10 samples). With `gain = 0`,
             // the all-pass is a 10-sample delay, so each side is delayed by
             // `200 + 10 = 210` samples.
-            let delay_l = c.add_module("loom.time.delay").unwrap();
-            let ap_l = c.add_module("loom.time.allpass").unwrap();
-            let delay_r = c.add_module("loom.time.delay").unwrap();
-            let ap_r = c.add_module("loom.time.allpass").unwrap();
+            let delay_l = c.add_module("loom.fx.delay-line").unwrap();
+            let ap_l = c.add_module("loom.filter.all-pass").unwrap();
+            let delay_r = c.add_module("loom.fx.delay-line").unwrap();
+            let ap_r = c.add_module("loom.filter.all-pass").unwrap();
             c.set_param_named(ap_l, "gain", 0.0).unwrap();
             c.set_param_named(ap_r, "gain", 0.0).unwrap();
             c.connect_named(sine_l, "out", delay_l, "in").unwrap();
@@ -657,7 +657,7 @@ fn plucked_string_patch_rings_at_a3() {
     );
 }
 
-/// Checks that `loom.time.delay` and `loom.time.allpass` stay bounded and
+/// Checks that `loom.fx.delay-line` and `loom.filter.all-pass` stay bounded and
 /// block-size invariant when modulated at audio rate through both the `time`
 /// input cable and wireless parameter assignments on `time` and `gain`.
 #[test]
@@ -680,14 +680,14 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         let mod_phase = c.add_module("loom.phase.generator").unwrap();
         c.set_param_named(mod_phase, "tune", 9.0).unwrap();
         let mod_osc = c.add_module("loom.osc.sine").unwrap();
-        let mod_scale = c.add_module("loom.level.scale").unwrap();
+        let mod_scale = c.add_module("loom.level.factor-offset").unwrap();
         c.set_param_named(mod_scale, "factor", 0.002).unwrap();
         c.connect_named(mod_phase, "phase", mod_osc, "phase").unwrap();
         c.connect_named(mod_osc, "out", mod_scale, "in").unwrap();
 
-        let delay = c.add_module("loom.time.delay").unwrap();
+        let delay = c.add_module("loom.fx.delay-line").unwrap();
         c.set_param_named(delay, "time", 0.008).unwrap();
-        let allpass = c.add_module("loom.time.allpass").unwrap();
+        let allpass = c.add_module("loom.filter.all-pass").unwrap();
         c.set_param_named(allpass, "time", 0.008).unwrap();
         c.set_param_named(allpass, "gain", 0.9).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
@@ -753,7 +753,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
 #[test]
 fn midi_note_runs_unconnected_and_an_oscillator_does_not() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
-    let note = parts.controller.add_module("loom.midi.note").unwrap();
+    let note = parts.controller.add_module("loom.io.midi-note").unwrap();
     let sine = parts.controller.add_module("loom.osc.sine").unwrap();
     let report = parts.controller.commit().unwrap();
     assert_eq!(report.skipped.iter().copied().collect::<Vec<_>>(), vec![sine]);
@@ -893,7 +893,7 @@ fn offline_events_play_on_their_frames_at_any_block_size() {
         };
         let mut parts = create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let note = c.add_module("loom.midi.note").unwrap();
+        let note = c.add_module("loom.io.midi-note").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(note, "gate", out, "in").unwrap();
         c.commit().unwrap();

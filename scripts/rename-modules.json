@@ -1,0 +1,72 @@
+{
+  "about": "The module ID rename of ADR-0075 (PR A). Read by scripts/rename_modules.py, which takes the categories from loom-core's CATEGORIES. Each list is data; the script holds no names.",
+  "ids": {
+    "loom.eq.eq": "loom.filter.eq",
+    "loom.time.allpass": "loom.filter.all-pass",
+    "loom.filter.svf": "loom.filter.multimode",
+    "loom.dyn.dynamics": "loom.fx.dynamics",
+    "loom.time.delay": "loom.fx.delay-line",
+    "loom.env.envelope": "loom.mod.envelope",
+    "loom.rand.random": "loom.mod.random",
+    "loom.rand.sample-hold": "loom.mod.sample-hold",
+    "loom.rand.chance": "loom.gate.chance",
+    "loom.logic.divide": "loom.clock.divide",
+    "loom.logic.counter": "loom.clock.counter",
+    "loom.logic.step-select": "loom.gate.step-select",
+    "loom.time.delay1": "loom.route.one-sample-delay",
+    "loom.midi.note": "loom.io.midi-note",
+    "loom.midi.controller": "loom.io.midi-controller",
+    "loom.ui.button": "loom.control.button",
+    "loom.ui.macro": "loom.control.macro",
+    "loom.phase.scale": "loom.phase.ratio",
+    "loom.level.scale": "loom.level.factor-offset",
+    "loom.struct.spread_sum": "loom.struct.spread-sum",
+    "loom.filter.allpass": "loom.filter.all-pass",
+    "loom.filter.onepole": "loom.filter.one-pole",
+    "loom.math.mul": "loom.math.multiply",
+    "loom.math.div": "loom.math.divide",
+    "loom.math.sub": "loom.math.subtract",
+    "loom.level.amp": "loom.level.amplifier",
+    "loom.gate.euclid": "loom.gate.euclidean",
+    "loom.route.delay1": "loom.route.one-sample-delay"
+  },
+  "allowed_prefixes": {
+    "role": "slot roles, not modules (ADR-0075)",
+    "internal": "loom.internal.unknown, the graph's placeholder (ADR-0075)",
+    "devtel": "development telemetry attribute names, not module IDs",
+    "test": "development telemetry attributes of test runs (docs/dev/test-runs.md), not module IDs; test modules are `test.*`"
+  },
+  "text_extensions": [
+    "rs",
+    "ron",
+    "md",
+    "py",
+    "dict",
+    "yml",
+    "yaml",
+    "toml",
+    "json",
+    "jsonl",
+    "txt",
+    "sh"
+  ],
+  "frozen": {
+    "docs/adr/": "decisions are frozen once accepted; ADR-0075 names the old IDs on purpose",
+    "docs/research/": "dated snapshots",
+    "docs/plans/": "dated plans",
+    "docs/benchmarks/": "dated measurements",
+    "scripts/rename-modules.json": "this mapping",
+    "scripts/rename_modules.py": "the script",
+    "scripts/tests/test_rename_modules.py": "the script's tests"
+  },
+  "needs_approval": {
+    "AGENTS.md": "edited only on the maintainer's word"
+  },
+  "test_paths": [
+    "/tests/",
+    "/tests.rs",
+    "_tests.rs",
+    "/test_",
+    "fuzz/"
+  ]
+}

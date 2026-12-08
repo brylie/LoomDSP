@@ -404,7 +404,7 @@ const RANDOM: u32 = 7;
 fn with_random() -> String {
     patch(false).replacen(
         r#"PatchModule(id: 4, "#,
-        r#"PatchModule(id: 7, kind: "loom.rand.random@1", position: Some((600.0, 400.0))),
+        r#"PatchModule(id: 7, kind: "loom.mod.random@1", position: Some((600.0, 400.0))),
         PatchModule(id: 4, "#,
         1,
     )
@@ -1353,10 +1353,10 @@ const XY: u32 = 8;
 /// [`SPECTRUM`] and [`XY`].
 fn with_displays() -> String {
     patch(false).replacen(
-        r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+        r#"PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
         r#"PatchModule(id: 7, kind: "loom.display.spectrum@1", position: Some((900.0, 300.0))),
         PatchModule(id: 8, kind: "loom.display.xy@1", position: Some((900.0, 600.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+        PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
         1,
     )
 }

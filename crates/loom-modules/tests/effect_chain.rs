@@ -33,10 +33,10 @@ fn chain(mixes: [f32; 3], edit: impl FnOnce(&mut Patch)) -> Patch {
 /// values) in series, with no chain: what the chain should equal.
 fn flat(effects: &[(&str, &str)]) -> Patch {
     let mut modules = String::from(
-        r#"PatchModule(id: 1, kind: "loom.midi.note@1"),
+        r#"PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1}),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
         PatchModule(id: 7, kind: "loom.clock.transport@1"),"#,
     );
@@ -68,12 +68,12 @@ fn flat(effects: &[(&str, &str)]) -> Patch {
     .unwrap()
 }
 
-const EQ: (&str, &str) = ("loom.eq.eq@1", r#""high_gain": -3.0"#);
+const EQ: (&str, &str) = ("loom.filter.eq@1", r#""high_gain": -3.0"#);
 const DYNAMICS: (&str, &str) = (
-    "loom.dyn.dynamics@1",
+    "loom.fx.dynamics@1",
     r#""threshold": -12.0, "ratio": 2.0, "output": 3.0"#,
 );
-const DELAY: (&str, &str) = ("loom.time.delay@1", r#""time": 0.3"#);
+const DELAY: (&str, &str) = ("loom.fx.delay-line@1", r#""time": 0.3"#);
 
 /// The left channel of `patch` played with [`NOTE`] in buffers of `block`,
 /// output safety off.

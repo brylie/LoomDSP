@@ -9,7 +9,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 | ID | `loom.fx.reverb` |
 | Version | 1 |
 | Family | Filters and effects |
-| Category | Effects |
+| Category | Effect |
 | Fills roles | [Effect](loom.role.effect.md) |
 
 ## Inputs
@@ -87,10 +87,10 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Plucked Hall"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"mode": 1, "decay": 0.2}),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.4}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.2}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.4}),
         PatchModule(id: 5, kind: "loom.fx.reverb@1", params: {"mode": 1, "decay": 3.5, "predelay": 0.03, "mix": 0.35}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],

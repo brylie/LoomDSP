@@ -49,7 +49,7 @@ fn no_light_sits_above_a_knob() {
     }
     let envelope = loom_modules::ALL
         .iter()
-        .find(|d| d.id == "loom.env.envelope")
+        .find(|d| d.id == "loom.mod.envelope")
         .expect("Envelope");
     let widgets = envelope.panel.widgets;
     let shape = widgets
@@ -80,7 +80,7 @@ fn continuous_panel_controls_are_knobs() {
                     "level1" | "level2" | "level3" | "level4"
                 )
                 | ("loom.mix.crossfade", "mix")
-                | ("loom.rand.random" | "loom.level.clamp", "low")
+                | ("loom.mod.random" | "loom.level.clamp", "low")
         )
     };
     for descriptor in loom_modules::ALL {
@@ -223,8 +223,8 @@ fn trigger_lights() -> (EngineParts, ModuleId, ModuleId) {
         loom_core::EngineConfig::with_sample_rate(SAMPLE_RATE),
     );
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
-    let divide = c.add_module("loom.logic.divide").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
+    let divide = c.add_module("loom.clock.divide").unwrap();
     let phase = c.add_module("loom.phase.trigger").unwrap();
     c.set_param_named(divide, "n", 1.0).unwrap();
     c.connect_named(note, "gate", divide, "trigger").unwrap();

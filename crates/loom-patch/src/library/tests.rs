@@ -19,7 +19,7 @@ const ARP: &str = r#"Patch(
         PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((200.0, 0.0))),
         PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((200.0, 100.0))),
-        PatchModule(id: 5, kind: "loom.level.amp@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", position: Some((400.0, 0.0))),
         PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
         PatchModule(id: 7, kind: "loom.pitch.scale@1", position: Some((0.0, 300.0))),
         PatchModule(id: 8, kind: "loom.phase.generator@1", position: Some((200.0, 300.0))),
@@ -52,7 +52,7 @@ const VOICE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
         PatchModule(id: 2, kind: "loom.phase.generator@1"),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
     ],
     cables: [
@@ -77,7 +77,7 @@ const LINKED: &str = r#"Patch(
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.9}),
+                PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.9}),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -94,7 +94,7 @@ const LINKED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.25, "tune": 0.2}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
@@ -772,7 +772,7 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
                     PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                     PatchModule(id: 2, kind: "loom.phase.generator@1"),
                     PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                    PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.9}),
+                    PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.9}),
                     PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
                 ],
                 cables: [
@@ -835,7 +835,7 @@ fn refresh_drops_what_used_a_name_that_became_a_display() {
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+                modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
                 exposed: [Exposed(name: "Level", module: 1, param: "sustain")],
                 library: Some("Voices/Voice.ron"),
             ),
@@ -849,7 +849,7 @@ fn refresh_drops_what_used_a_name_that_became_a_display() {
     let file = r#"Patch(
         version: 1,
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+        modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
         exposed: [Exposed(name: "Level", module: 1, display: "level")],
     )"#;
     let mut nested = patch(text);
@@ -889,7 +889,7 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 4, kind: "loom.level.amp@1")],
+                modules: [PatchModule(id: 4, kind: "loom.level.amplifier@1")],
                 exposed: [Exposed(name: "gain", module: 4, param: "gain")],
                 library: Some("Voices/Voice.ron"),
             ),
@@ -902,7 +902,7 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
     let file = r#"Patch(
         version: 1,
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 4, kind: "loom.level.amp@1")],
+        modules: [PatchModule(id: 4, kind: "loom.level.amplifier@1")],
         exposed: [Exposed(name: "level", module: 4, param: "gain")],
     )"#;
     let mut nested = patch(text);
@@ -926,7 +926,7 @@ fn an_unsettled_library_panel_gives_no_second_note() {
         metadata: Metadata(name: "Outer"),
         subpatches: {"in": SubPatch(
             metadata: Metadata(name: "Inner"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
             panel: Some(Panel(widgets: [Widget(kind: Theremin, at: (-4, 900), bind: "Cutoff")])),
         )},
@@ -977,7 +977,7 @@ fn a_refresh_settles_the_panels_around_it() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
                     exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),
@@ -1045,7 +1045,7 @@ fn from_patch_leaves_out_the_items_of_what_stays_behind() {
     let file = patch(
         r#"Patch(version: 1, metadata: Metadata(name: "Timed"), modules: [
             PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1"),
+            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1078,7 +1078,7 @@ fn from_patch_leaves_out_the_items_of_what_stays_behind() {
 fn a_refresh_settles_the_front_panel() {
     let file = r#"Patch(version: 1, metadata: Metadata(name: "Inner"), modules: [
             PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1"),
+            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1090,7 +1090,7 @@ fn a_refresh_settles_the_front_panel() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 2, kind: "loom.filter.svf@1")],
+                    modules: [PatchModule(id: 2, kind: "loom.filter.multimode@1")],
                     exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),
@@ -1135,7 +1135,7 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
         format!(
             "\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), library: Some(\"{name}.ron\"), modules: [\
              (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"shared\")), \
-             (id: 2, kind: \"loom.level.amp@1\", params: {{\"gain\": {gain}}})])"
+             (id: 2, kind: \"loom.level.amplifier@1\", params: {{\"gain\": {gain}}})])"
         )
     };
     let text = format!(
@@ -1149,7 +1149,7 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
     let item = |name: &str| {
         format!(
             "Patch(version: 1, metadata: Metadata(name: \"{name}\"), modules: [\
-             (id: 2, kind: \"loom.level.amp@1\", params: {{\"gain\": 0.25}})])"
+             (id: 2, kind: \"loom.level.amplifier@1\", params: {{\"gain\": 0.25}})])"
         )
     };
     let refreshed = |names: &[&str]| {

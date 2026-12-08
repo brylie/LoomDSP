@@ -810,7 +810,7 @@ const GAINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
             modules: [
-                PatchModule(id: 1, kind: "loom.level.scale@1"),
+                PatchModule(id: 1, kind: "loom.level.factor-offset@1"),
                 PatchModule(id: 2, kind: "loom.struct.output@1"),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
@@ -1166,7 +1166,7 @@ fn the_range_list_offers_what_holds_a_narrower_range() {
 fn a_span_that_follows_the_mode_is_read_in_it() {
     let drive = patch(false)
         .replace(
-            r#"PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0},"#,
             r#"PatchModule(id: 2, kind: "loom.distort.drive@1", params: {"mode": 5.0},"#,
         )
         .replace(

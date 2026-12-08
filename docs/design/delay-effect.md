@@ -18,11 +18,11 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 
 > I play a short pluck. I want its echoes on the dotted eighth, bouncing left and right, a little darker each time, and I want them to wobble like an old tape when I turn Wobble up. When I turn the time knob while it plays, I want to choose whether the echoes bend in pitch or fade to the new time.
 
-`loom.time.delay` (Delay Line) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
+`loom.fx.delay-line` (Delay Line) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
 
 ## Behaviour
 
-`loom.fx.delay`, name "Delay", category Effects, family Filters and effects.
+`loom.fx.delay`, name "Delay", category Effect, family Filters and effects.
 
 | | |
 |---|---|

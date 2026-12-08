@@ -72,9 +72,9 @@ impl std::fmt::Display for SwapChoice {
 
 impl App {
     /// The parts the slot tile `slot` can swap to: every registered module
-    /// type that declares its role, every library item whose file declares
-    /// it, and every sub-patch the slot holds, the current part marked
-    /// (sub-patches.md, Slots: Swap).
+    /// type that declares its role, sorted by name, every library item whose
+    /// file declares it, and every sub-patch the slot holds, the current part
+    /// marked (sub-patches.md, Slots: Swap).
     pub(crate) fn swap_choices(&self, slot: u32) -> Vec<SwapChoice> {
         let session = &self.session;
         let Some(state) = session.hierarchy.slot(ModuleId(slot)) else {
@@ -96,7 +96,7 @@ impl App {
         let mut choices: Vec<SwapChoice> = session
             .controller
             .registry()
-            .parts_of(state.role.id)
+            .parts_by_name(state.role.id)
             .into_iter()
             .map(|d| SwapChoice {
                 label: d.name.to_string(),

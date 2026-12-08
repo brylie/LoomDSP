@@ -283,8 +283,8 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     assert!(role_page.contains("Cutoff (`cutoff`)"));
     assert!(role_page.contains("| Optional |"));
     assert!(role_page.contains("| Required |"));
-    assert!(role_page.contains("[SVF](loom.filter.svf.md)"));
-    let filter = registry.resolve("loom.filter.svf@1").unwrap();
+    assert!(role_page.contains("[SVF](loom.filter.multimode.md)"));
+    let filter = registry.resolve("loom.filter.multimode@1").unwrap();
     assert!(page(filter).contains("[Filter](loom.role.filter.md)"));
 }
 

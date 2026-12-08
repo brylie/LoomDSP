@@ -63,7 +63,7 @@ It defaults to `examples/patches/subtractive.ron` and module 4. `MODULE` is the 
 When the review is about a module's look, also draw its sheet, for each module in scope. Use a folder outside the repository, as above:
 
 ```sh
-cargo run --release -p loom-app -- --module loom.filter.svf --module-sheet OUT_DIR/loom.filter.svf.png
+cargo run --release -p loom-app -- --module loom.filter.multimode --module-sheet OUT_DIR/loom.filter.multimode.png
 ```
 
 One picture shows the module close up, at each zoom, with focus and hover text, at its lowest and highest values, modulated, with test signals, with reduced motion, and in three kinds of colour vision. It needs a GPU and opens no window. [Looking at one module](../../../docs/dev/module-view.md) says what to look for, and what only the live app shows. A sheet is large, so crop a cell to judge its text.

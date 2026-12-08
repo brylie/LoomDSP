@@ -508,7 +508,7 @@ const BAD_PANEL: &str = r#"Patch(
     metadata: Metadata(name: "Repair"),
     subpatches: {"voice": SubPatch(
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+        modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
         exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         panel: Some(Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "Gone")])),
     )},

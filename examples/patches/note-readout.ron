@@ -16,10 +16,10 @@ Patch(
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((-480.0, -150.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((-480.0, -150.0))),
         PatchModule(id: 2, kind: "loom.osc.sine@1", position: Some((-120.0, -300.0))),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", position: Some((-120.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.3}, position: Some((240.0, -150.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", position: Some((-120.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((240.0, -150.0))),
         PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((570.0, -150.0))),
         // Show as Note.
         PatchModule(id: 6, kind: "loom.display.number@1", params: {"show": 1.0}, position: Some((-480.0, 210.0))),

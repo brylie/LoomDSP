@@ -41,11 +41,11 @@ use crate::hit::Hit;
 use crate::pointer::Pointer;
 use crate::view::{Layer, View};
 use crate::waker::{Wake, Waker};
+use crate::widget::{Cx, GroupSteps, KeyPress};
 use crate::window::Window;
 use accesskit::{Action as KitAction, ActionData, ScrollUnit};
-use loom_ui_core::{
-    Cursor, Event, Key, KeyEvent, Modifiers, Platform, Point, PointerEvent, Rect, Size, TextMeasure, UiId,
-};
+use key_route::{KEY_ROUTE, KeyStep, KeyTurn};
+use loom_ui_core::{Cursor, Event, Key, KeyEvent, Modifiers, Point, PointerEvent, Rect, Size, TextMeasure, UiId};
 use std::collections::VecDeque;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -156,8 +156,6 @@ pub struct Runtime<A: App> {
     /// The app changed outside a turn ([`Runtime::mark_view_stale`], for
     /// tests), so the next turn builds its view again even with no update.
     view_stale: bool,
-    /// The text typed into a select's type-ahead (section 6, rule 12).
-    typed: crate::select::Typed,
     /// The layouts of the panels that have elements.
     panels: Window,
     spec: Option<WindowSpec>,
@@ -218,7 +216,6 @@ impl<A: App> Runtime<A> {
             window,
             view: None,
             view_stale: false,
-            typed: crate::select::Typed::default(),
             panels: Window::default(),
             spec: None,
             deadline: None,
@@ -1022,19 +1019,15 @@ impl<A: App> Runtime<A> {
         driver: &mut impl Driver<A::Message>,
         batch: &mut Vec<A::Message>,
     ) -> (bool, bool) {
-        if !matches!(event, Event::Key(_) | Event::Ime(_)) {
-            return (false, false);
-        }
         // A field in a layer below the one taking input, such as a panel
         // under a question, edits nothing: the key, or the input method's
         // event, goes on.
-        let Some(id) = self.focus.id().cloned().filter(|id| self.field_takes_input(id)) else {
+        let Some(id) = self.focus.id().cloned() else {
             return (false, false);
         };
-        let used = match event {
-            Event::Key(key) => self.panels.fields.key(&id, key, now, Platform::current()),
-            Event::Ime(ime) => self.panels.fields.ime(&id, ime, now),
-            _ => return (false, false),
+        let gate = self.gate_of(&id);
+        let Some(used) = self.panels.field_key(&id, event, now, gate) else {
+            return (false, false);
         };
         // The field's copy or cut: the driver writes the clipboard, and a
         // cut deletes on a later turn, once the clipboard took the text
@@ -1066,33 +1059,7 @@ impl<A: App> Runtime<A> {
         if used.committed {
             batch.extend(self.app.field_event(&id, &FieldEvent::Committed(text())));
         }
-        // Home or End in a multi-line field on a Mac shows its start or end,
-        // and the caret stays; any other edit or caret move shows the caret.
-        // Either waits for a current layout, and the last asked for wins.
-        // Home and End move nothing, so they ask for a redraw, whose layout
-        // then scrolls.
-        if let Some(edge) = used.reveal {
-            self.panels.caret_reveal = Some((id.clone(), crate::window::FieldShow::Edge(edge)));
-        } else if used.edited || used.redraw {
-            self.follow_caret(&id);
-        }
         (used.taken, used.redraw || used.reveal.is_some())
-    }
-
-    /// Asks for the caret of the field `id` to be kept in view after an
-    /// edit or a caret move in it, when it shows many lines: the containers
-    /// around it follow at the next layout, which has the field's new
-    /// height (section 8, rule 7). A single-line field scrolls inside
-    /// itself instead.
-    fn follow_caret(&mut self, id: &UiId) {
-        let many = self
-            .panels
-            .fields
-            .get(id)
-            .is_some_and(|field| field.lines() == crate::field::Lines::Many);
-        if many {
-            self.panels.caret_reveal = Some((id.clone(), crate::window::FieldShow::Caret));
-        }
     }
 
     /// Whether the input method is composing in the focused field, while
@@ -1100,9 +1067,7 @@ impl<A: App> Runtime<A> {
     fn composing(&self) -> bool {
         self.focus
             .id()
-            .filter(|id| self.field_takes_input(id))
-            .and_then(|id| self.panels.fields.get(id))
-            .is_some_and(crate::field::FieldState::composing)
+            .is_some_and(|id| self.panels.field_composing(id, self.gate_of(id)))
     }
 
     /// Whether the field with UI ID `id` takes input now: it is one of the
@@ -1110,15 +1075,7 @@ impl<A: App> Runtime<A> {
     /// below [`App::input`]'s layer (section 5, rule 3). A key and a screen
     /// reader's text action both ask this, so the two follow one rule.
     fn field_takes_input(&self, id: &UiId) -> bool {
-        // Its element must still be in its panel: a rebuild may have
-        // removed it before the layout that drops its state.
-        self.panels.fields.has(id)
-            && self.panels.has_node(id)
-            && !self
-                .panels
-                .access_of(id)
-                .is_some_and(crate::access::Access::is_disabled)
-            && self.in_input_layer(id)
+        self.panels.field_takes_input(id, self.gate_of(id))
     }
 
     /// The element a screen reader's action on `id` acts for: the open
@@ -1237,7 +1194,7 @@ impl<A: App> Runtime<A> {
         };
         let used = self.panels.fields.act(&field, action, now);
         if used.changed {
-            self.follow_caret(&field);
+            self.panels.follow_caret(&field);
         }
         if used.edited {
             let text = self
@@ -1521,141 +1478,43 @@ impl<A: App> Runtime<A> {
         }
     }
 
-    /// The arrows, Space, and Enter on a focused radio of a group (section
-    /// 6, rule 9; the WAI-ARIA radio group pattern). Down and Right move to
-    /// the next radio and choose it, Up and Left to the one before, both
-    /// wrapping; Space chooses the focused radio if it is not chosen; Enter
-    /// is taken and does nothing, so a dialog around the group does not act
-    /// on it. Each choice reaches the app as [`App::clicked`] on the next
-    /// turn. A key the radio takes shows the ring (rule 3). Returns whether
-    /// the key was taken, and whether anything that shows changed.
-    fn radio_key(&mut self, event: &Event) -> (bool, bool) {
-        let Event::Key(KeyEvent::Pressed {
-            key, modifiers, repeat, ..
-        }) = event
-        else {
+    /// A key on the focused element at the key route's early step, when
+    /// it is one of the runtime's own widgets (`widget.rs`): a select's
+    /// keys (section 6, rule 12). Returns whether the key was taken, and
+    /// whether anything that shows changed: a taken key shows the ring,
+    /// and one the widget let go may still have changed something, as Tab
+    /// on an open list chooses before it moves the focus.
+    fn widget_key_first(&mut self, event: &Event, now: Instant) -> (bool, bool) {
+        let Some(press) = KeyPress::of(event) else {
             return (false, false);
         };
         let Some(id) = self.focus.id().cloned() else {
             return (false, false);
         };
-        let Some(chosen) = self.panels.radio_chosen(&id) else {
+        let Some((widget, _)) = self.panels.widget_of(&id) else {
             return (false, false);
         };
-        if !self.in_input_layer(&id) || !plain(*modifiers) {
-            return (false, false);
+        let gate = self.gate_of(&id);
+        let mut cx = Cx::new(&id, Some(now), press.modifiers.shift, gate, self.lasting());
+        let taken = widget.key_first(&mut cx, &press);
+        let effects = cx.effects;
+        let changed = !effects.is_empty();
+        self.apply_widget_effects(effects);
+        if !taken {
+            return (false, changed);
         }
         let ring = !self.focus.ring;
-        match key {
-            Key::Down | Key::Right | Key::Up | Key::Left => {
-                let back = matches!(key, Key::Up | Key::Left);
-                let Some(next) = self.panels.radio_step(&id, back) else {
-                    return (true, false);
-                };
-                // No other radio to move to, in a group of one or one
-                // whose other radios are turned off (no stops, section 6,
-                // rule 2): the arrows are not the radio's, and go on, as to
-                // a scroll container around it, so they never choose it;
-                // Space does (section 6, rule 9).
-                if next == id {
-                    return (false, false);
-                }
-                let moved = self.focus_to(Some(next.clone()));
-                self.click(&next);
-                (true, moved)
-            }
-            Key::Space => {
-                if !chosen && !repeat {
-                    self.click(&id);
-                }
-                self.focus.ring = true;
-                (true, ring)
-            }
-            Key::Enter => {
-                self.focus.ring = true;
-                (true, ring)
-            }
-            _ => (false, false),
-        }
-    }
-
-    /// The WAI-ARIA select-only combobox pattern's keys on a focused select
-    /// (section 6, rule 12). Closed, the keys that open it open its list on
-    /// the chosen, the first, or the last option, or on what type-ahead
-    /// finds. Open, they move the highlight, choose, or close; Tab chooses
-    /// and is not taken, so it moves the focus on after. Returns whether
-    /// the key was taken, and whether anything that shows changed.
-    fn select_key(&mut self, event: &Event, now: Instant) -> (bool, bool) {
-        use crate::select::{Closed, OpenKey, cell_key, closed_key, moved, open_key};
-        let Event::Key(KeyEvent::Pressed {
-            key, modifiers, text, ..
-        }) = event
-        else {
-            return (false, false);
-        };
-        let Some(id) = self.focus.id().cloned() else {
-            return (false, false);
-        };
-        let Some((select, _, _)) = self.panels.select_of(&id) else {
-            return (false, false);
-        };
-        if select.options.is_empty() || !self.in_input_layer(&id) {
-            return (false, false);
-        }
-        let ring = !self.focus.ring;
-        let count = select.options.len();
-        let open = self.panels.select.clone().filter(|open| open.id == id);
-        let text = text.as_deref();
-        match open {
-            None => {
-                let action = if select.in_cell {
-                    cell_key(*key, *modifiers)
-                } else {
-                    closed_key(*key, *modifiers, text)
-                };
-                let Some(action) = action else {
-                    return (false, false);
-                };
-                let at = match action {
-                    Closed::OpenOnChosen => select.start().unwrap_or(0),
-                    Closed::OpenOnFirst => 0,
-                    Closed::OpenOnLast => count - 1,
-                    Closed::Type => {
-                        let from = select.start().unwrap_or(count - 1);
-                        self.typed
-                            .find(&id, text.unwrap_or_default(), now, &select.options, from)
-                            .unwrap_or(from.min(count - 1))
-                    }
-                };
-                self.panels().open_select(&id, select, at);
-            }
-            Some(open) => {
-                let Some(action) = open_key(*key, *modifiers, text) else {
-                    return (false, false);
-                };
-                match action {
-                    OpenKey::Move(by) => self.panels().highlight_option(moved(open.highlight, by, count)),
-                    OpenKey::First => self.panels().highlight_option(0),
-                    OpenKey::Last => self.panels().highlight_option(count - 1),
-                    OpenKey::Choose => self.panels().choose_highlighted(),
-                    OpenKey::ChooseAndTab => {
-                        self.panels().choose_highlighted();
-                        return (false, true);
-                    }
-                    OpenKey::Close => self.panels().close_select(),
-                    OpenKey::Type => {
-                        if let Some(found) =
-                            self.typed
-                                .find(&id, text.unwrap_or_default(), now, &open.select.options, open.highlight)
-                        {
-                            self.panels().highlight_option(found);
-                        }
-                    }
-                }
-            }
-        }
         self.focus.ring = true;
         (true, ring)
+    }
+
+    /// The widgets' lasting state, for a part's `Cx`.
+    fn lasting(&mut self) -> crate::widget::Lasting<'_> {
+        crate::widget::Lasting {
+            slide: &mut self.pointer.slide,
+            typed: &mut self.panels.typed,
+            open: self.panels.select.as_ref(),
+        }
     }
 
     /// A screen reader's action on a select or its open list (section 7,
@@ -1766,50 +1625,65 @@ impl<A: App> Runtime<A> {
         }
     }
 
-    /// The WAI-ARIA slider pattern's keys on a focused slider (section 6,
-    /// rule 10): the arrows by its key step, or its fine step with Shift,
-    /// Home and End to the ends, and Page Up and Page Down by its page
-    /// step. Each reaches the app through [`App::slid`] on the next turn,
-    /// in a group of keys that closes 500 ms after its last. A key it
-    /// takes at an end moves nothing and is still taken. A key it does not
-    /// take, such as Space, goes on to the container around it. Returns
-    /// whether the key was taken, and whether the ring came on.
-    fn slider_key(&mut self, event: &Event, now: Instant) -> (bool, bool) {
-        let Event::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
+    /// A key on the focused element, when it is one of the runtime's own
+    /// widgets (`widget.rs`): a slider's arrows, Home, End, and Page keys
+    /// (section 5, rule 10). Each reaches the app through [`App::slid`] on
+    /// the next turn. A key the widget does not take, such as Space, goes
+    /// on to the container around it. Returns whether the key was taken,
+    /// and whether the ring came on.
+    fn widget_key(&mut self, event: &Event, now: Instant) -> (bool, bool) {
+        let Some(press) = KeyPress::of(event) else {
             return (false, false);
         };
         let Some(id) = self.focus.id().cloned() else {
             return (false, false);
         };
-        let Some((slider, _)) = self.panels.slider_of(&id) else {
+        let Some((widget, _)) = self.panels.widget_of(&id) else {
             return (false, false);
         };
-        let off = self
+        let gate = self.gate_of(&id);
+        let group = self
             .panels
-            .access_of(&id)
-            .is_some_and(crate::access::Access::is_disabled);
-        if off || !self.in_input_layer(&id) {
+            .radio_step(&id, false)
+            .zip(self.panels.radio_step(&id, true))
+            .map(|(next, back)| GroupSteps { next, back });
+        let mut cx = Cx::new(&id, Some(now), press.modifiers.shift, gate, self.lasting());
+        cx.group = group;
+        let taken = widget.key(&mut cx, &press);
+        let effects = cx.effects;
+        let moved = self.apply_widget_effects(effects);
+        if !taken {
             return (false, false);
         }
-        let from = self.pointer.slide.key_base(&id, slider.position());
-        let Some(to) = slider.after_key(from, *key, *modifiers) else {
-            return (false, false);
-        };
-        let reports = self.pointer.slide.key(&id, from, to, slider.position(), now);
-        self.panels().report_slid(reports);
         let ring = !self.focus.ring;
         self.focus.ring = true;
-        (true, ring)
+        (true, ring || moved)
     }
 
-    /// A screen reader's Increment or Decrement on a slider (section 7,
-    /// rules 5 and 30): one key step, joining the group of its steps in
-    /// quick turn, so a run of them is one Start, its Moves, and one End
-    /// (`Sliding::step`). Taken
-    /// even on a slider that is turned off or below the input layer, where
-    /// it does nothing. `None` for any other action, or another element,
-    /// which goes on. Returns whether anything that shows changed.
-    fn slider_action(&mut self, event: &AccessEvent, now: Instant) -> Option<bool> {
+    /// Carries out what a widget's part asked for (`Panels::apply`), and
+    /// moves the focus where it asked. Returns whether the focus changed.
+    fn apply_widget_effects(&mut self, effects: Vec<crate::widget::Effect>) -> bool {
+        let to = self.panels().apply(effects);
+        to.is_some_and(|to| self.focus_to(Some(to)))
+    }
+
+    /// Whether the element `id` is turned off, and whether it is in the
+    /// layer that takes input, for its kind to weigh.
+    fn gate_of(&self, id: &UiId) -> crate::widget::Gate {
+        crate::widget::Gate {
+            off: self
+                .panels
+                .access_of(id)
+                .is_some_and(crate::access::Access::is_disabled),
+            in_layer: self.in_input_layer(id),
+        }
+    }
+
+    /// A screen reader's Increment or Decrement on one of the runtime's
+    /// own widgets (section 7, rules 5 and 30), such as a slider's step.
+    /// `None` for any other action, or an element whose kind takes no
+    /// steps, which goes on. Returns whether anything that shows changed.
+    fn widget_action(&mut self, event: &AccessEvent, now: Instant) -> Option<bool> {
         let AccessEvent::Action(request) = event else {
             return None;
         };
@@ -1819,71 +1693,31 @@ impl<A: App> Runtime<A> {
             _ => return None,
         };
         let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
-        let (slider, _) = self.panels.slider_of(&target)?;
-        let off = self
-            .panels
-            .access_of(&target)
-            .is_some_and(crate::access::Access::is_disabled);
-        if off || !self.in_input_layer(&target) {
-            return Some(false);
-        }
-        // From where an open group of its steps last left it, which the
-        // app may not have laid out yet.
-        let from = self.pointer.slide.key_base(&target, slider.position());
-        let reports = self
-            .pointer
-            .slide
-            .step(&target, from, slider.after_step(from, up), slider.position(), now);
-        self.panels().report_slid(reports);
-        Some(false)
+        let (widget, _) = self.panels.widget_of(&target)?;
+        let gate = self.gate_of(&target);
+        let shift = self.pointer.modifiers.shift;
+        let mut cx = Cx::new(&target, Some(now), shift, gate, self.lasting());
+        let taken = widget.step(&mut cx, up);
+        let effects = cx.effects;
+        self.apply_widget_effects(effects);
+        taken.then_some(false)
     }
 
-    /// The scroll keys on a focused scroll container, which is a stop only
-    /// when nothing inside is (section 5, rule 12; the browsers' keys, as
-    /// the APG has no pattern): Up and Down one line, Page Up and Page Down
-    /// a page less one line, Space and Shift+Space a page, and Home and End
-    /// the top and the bottom. Returns whether the key was taken, and
-    /// whether the content moved.
-    fn scroll_key(&mut self, event: &Event) -> (bool, bool) {
-        let Event::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
+    /// A scroll key on the focused element, for the scroll kind: the
+    /// focused container's own keys, or with `around`, the containers
+    /// around the focus (section 6, rule 6, step 3). Returns whether the
+    /// key was taken, and whether a container moved.
+    fn scroll_key(&mut self, event: &Event, around: bool) -> (bool, bool) {
+        let (Some(press), Some(id)) = (KeyPress::of(event), self.focus.id().cloned()) else {
             return (false, false);
         };
-        let Some(id) = self.focus.id().cloned() else {
-            return (false, false);
-        };
-        let Some(line) = self.panels.scroll_line(&id) else {
-            return (false, false);
-        };
-        if !self.in_input_layer(&id) {
-            return (false, false);
+        let gate = self.gate_of(&id);
+        if around {
+            let moved = self.panels.scroll_key_around(&id, &press, gate);
+            (moved, moved)
+        } else {
+            self.panels.scroll_key(&id, &press, gate)
         }
-        let Some(change) = scroll_change(*key, *modifiers) else {
-            return (false, false);
-        };
-        let moved = self
-            .panels
-            .scroll_container(&id, |at, page, most| change(at, line, page, most));
-        (true, moved)
-    }
-
-    /// A scroll key the focused element did not use goes to the nearest
-    /// scroll container around it, or to one that takes its keys from it
-    /// (section 6, rule 6, step 3; section 5, rule 12). Returns whether a
-    /// container moved, which takes the key.
-    fn bubble_scroll_key(&mut self, event: &Event) -> bool {
-        let Event::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
-            return false;
-        };
-        let Some(id) = self.focus.id().cloned() else {
-            return false;
-        };
-        if !self.in_input_layer(&id) {
-            return false;
-        }
-        let Some(change) = scroll_change(*key, *modifiers) else {
-            return false;
-        };
-        self.panels.scroll_by_key(&id, change)
     }
 
     /// A screen reader's scroll action (section 7, rule 28): ScrollUp,
@@ -2118,93 +1952,24 @@ impl<A: App> Runtime<A> {
                 // key is the input method's, Tab and Space too: the field
                 // takes them before Tab or a button can.
                 let composing = matches!(event, Event::Key(_)) && self.composing();
-                // A focused select's keys come first, so Tab from an open
-                // list chooses before it moves the focus (section 6, rule 12).
-                // Step 1: a key that is always heard, such as Panic, is
-                // asked first, before any element, the Question layer and a
-                // composing field included (section 6, rule 6).
-                let always = match &event {
-                    Event::Key(key @ KeyEvent::Pressed { .. }) => self.app.always_key(key),
-                    _ => None,
+                // The input route, one step at a time until a step takes
+                // the event (`runtime/key_route.rs`).
+                let mut turn = KeyTurn {
+                    composing,
+                    custom: false,
+                    redraw,
+                    reported,
                 };
-                let heard = always.is_some();
-                batch.extend(always);
-                let (mut taken, changed) = if heard {
-                    (true, false)
-                } else if self.escape_drag(&event) {
-                    // Escape cancels a drag from a drag source, and is
-                    // taken (section 5, rule 20).
-                    (true, false)
-                } else if composing {
-                    (false, false)
-                } else {
-                    self.select_key(&event, now)
-                };
-                redraw |= changed;
-                // Escape on hover text comes before the keys an element
-                // takes first (section 5, rule 11).
-                if !taken && !composing {
-                    let (hid, changed) = self.escape_hint(&event);
-                    taken = hid;
-                    redraw |= changed;
-                }
-                // A focused custom element is step 3's focused element: the
-                // keys an element around it takes first (step 2b) come
-                // before it, and it comes before Tab, so Tab moves inside
-                // it until it lets Tab go (section 9, rule 2).
-                let custom = !composing && self.panels().focused_custom().is_some();
-                if !taken && custom {
-                    taken = self.panel_key(&event, &mut batch) || self.panels().key_to_focused(&event);
-                }
-                if !taken {
-                    let (tabbed, moved) = if composing { (false, false) } else { self.tab(&event) };
-                    taken = tabbed;
-                    redraw |= moved;
-                }
-                if !taken && !composing && !custom {
-                    taken = self.panel_key(&event, &mut batch);
-                }
-                if !taken && !composing {
-                    let (activated, changed) = self.activate(&event);
-                    taken = activated;
-                    redraw |= changed;
-                }
-                if !taken && !composing {
-                    let (used, changed) = self.radio_key(&event);
-                    taken = used;
-                    redraw |= changed;
-                }
-                if !taken && !composing {
-                    let (used, changed) = self.slider_key(&event, now);
-                    taken = used;
-                    redraw |= changed;
-                }
-                if !taken && !composing {
-                    let (used, changed) = self.scroll_key(&event);
-                    taken = used;
-                    redraw |= changed;
-                }
-                if !taken {
-                    let (used, changed) = self.field_key(&event, now, driver, &mut batch);
-                    redraw |= changed;
-                    reported |= changed;
-                    if used {
-                        // A key a field took is the field's alone.
-                    } else if self.bubble_scroll_key(&event) {
-                        // A scroll key the focused element left moved a
-                        // container around it, and goes no further.
-                        redraw = true;
-                    } else if let Event::Key(key @ KeyEvent::Pressed { .. }) = &event
-                        && self.app.input().layer == Layer::Question
-                    {
-                        // An open question has every key (section 6, rule
-                        // 6, step 2): the app's question keys, or Panic,
-                        // and none goes further.
-                        batch.extend(self.app.question_key(key));
-                    } else {
-                        redraw |= self.route(&event, pointer, &mut batch);
+                for step in KEY_ROUTE {
+                    if turn.composing && !step.while_composing() {
+                        continue;
+                    }
+                    if self.key_step(step, &event, pointer, now, &mut turn, driver, &mut batch) {
+                        break;
                     }
                 }
+                redraw = turn.redraw;
+                reported = turn.reported;
                 // A focus the event moved is the first thing the app hears
                 // this turn, so no update reads a focus it was not told of.
                 if let Some(report) = self.panels().focus_report() {
@@ -2224,7 +1989,7 @@ impl<A: App> Runtime<A> {
                 None => match self
                     .custom_action(&event)
                     .or_else(|| self.select_action(&event))
-                    .or_else(|| self.slider_action(&event, now))
+                    .or_else(|| self.widget_action(&event, now))
                     .or_else(|| self.context_action(&event))
                 {
                     Some(changed) => redraw |= changed,
@@ -2472,6 +2237,99 @@ impl<A: App> Runtime<A> {
         redraw
     }
 
+    /// Runs one step of the input route on `event` (`KEY_ROUTE`), and
+    /// returns true when the step took it, so it goes no further.
+    #[allow(clippy::too_many_arguments)]
+    fn key_step(
+        &mut self,
+        step: KeyStep,
+        event: &Event,
+        pointer: Option<Point>,
+        now: Instant,
+        turn: &mut KeyTurn,
+        driver: &mut impl Driver<A::Message>,
+        batch: &mut Vec<A::Message>,
+    ) -> bool {
+        match step {
+            KeyStep::Always => {
+                let always = match event {
+                    Event::Key(key @ KeyEvent::Pressed { .. }) => self.app.always_key(key),
+                    _ => None,
+                };
+                let heard = always.is_some();
+                batch.extend(always);
+                heard
+            }
+            KeyStep::EscapeDrag => self.escape_drag(event),
+            KeyStep::WidgetFirst => {
+                let (taken, changed) = self.widget_key_first(event, now);
+                turn.redraw |= changed;
+                taken
+            }
+            KeyStep::EscapeHint => {
+                let (hid, changed) = self.escape_hint(event);
+                turn.redraw |= changed;
+                hid
+            }
+            KeyStep::FocusedCustom => {
+                turn.custom = self.panels().focused_custom().is_some();
+                turn.custom && (self.panel_key(event, batch) || self.panels().key_to_focused(event))
+            }
+            KeyStep::Tab => {
+                let (tabbed, moved) = self.tab(event);
+                turn.redraw |= moved;
+                tabbed
+            }
+            KeyStep::TakenFirst => !turn.custom && self.panel_key(event, batch),
+            KeyStep::Activate => {
+                let (activated, changed) = self.activate(event);
+                turn.redraw |= changed;
+                activated
+            }
+            KeyStep::Widget => {
+                let (used, changed) = self.widget_key(event, now);
+                turn.redraw |= changed;
+                used
+            }
+            KeyStep::Scroll => {
+                let (used, changed) = self.scroll_key(event, false);
+                turn.redraw |= changed;
+                used
+            }
+            KeyStep::Field => {
+                // A key a field took is the field's alone.
+                let (used, changed) = self.field_key(event, now, driver, batch);
+                turn.redraw |= changed;
+                turn.reported |= changed;
+                used
+            }
+            KeyStep::ScrollAround => {
+                // A scroll key the focused element left moved a container
+                // around it, and goes no further.
+                let (moved, _) = self.scroll_key(event, true);
+                turn.redraw |= moved;
+                moved
+            }
+            KeyStep::Question => {
+                // An open question has every key (section 6, rule 6, step
+                // 2): the app's question keys, or Panic, and none goes
+                // further.
+                let Event::Key(key @ KeyEvent::Pressed { .. }) = event else {
+                    return false;
+                };
+                if self.app.input().layer != Layer::Question {
+                    return false;
+                }
+                batch.extend(self.app.question_key(key));
+                true
+            }
+            KeyStep::Elsewhere => {
+                turn.redraw |= self.route(event, pointer, batch);
+                true
+            }
+        }
+    }
+
     /// Routes one input event that Tab did not take (section 5, rule 10).
     /// A pointer event goes to the runtime's layers from the top down; a
     /// key nothing took goes to the window's home element, then to the
@@ -2629,7 +2487,7 @@ impl<A: App> Runtime<A> {
             let used = self.panels.fields.finish_cut(&field, cut, now);
             changed |= used.redraw;
             if used.redraw {
-                self.follow_caret(&field);
+                self.panels.follow_caret(&field);
             }
             if used.edited {
                 let text = self
@@ -2679,7 +2537,7 @@ impl<A: App> Runtime<A> {
             let used = self.panels.fields.paste(&field, &text, now);
             changed |= used.redraw;
             if used.redraw {
-                self.follow_caret(&field);
+                self.panels.follow_caret(&field);
             }
             if used.edited {
                 let text = self
@@ -3016,11 +2874,6 @@ pub(crate) fn shown_ring<A: App>(
     Some((id.clone(), window.bounds(id)?))
 }
 
-/// True when no modifier but Shift is held.
-fn plain(modifiers: Modifiers) -> bool {
-    !(modifiers.control || modifiers.alt || modifiers.meta)
-}
-
 /// True when the element with UI ID `id` in `window` is in a layer that
 /// takes input now, by `app`'s input state: the one taking input or one
 /// above it.
@@ -3089,25 +2942,7 @@ pub(crate) fn live_arm<A: App>(window: &Window, app: &A, focus: &Focus, pointer:
     (unmoved && activatable(window, app, armed).is_some_and(Activation::on_space)).then(|| armed.clone())
 }
 
-/// How a scroll key moves a container, from its offset, one line, one page,
-/// and the most it can move (section 5, rule 12; the browsers' keys, as the
-/// APG has no pattern): Up and Down one line, Page Up and Page Down a page
-/// less one line, Space and Shift+Space a page, and Home and End the top and
-/// the bottom. `None` for any other key, or with another modifier.
-fn scroll_change(key: Key, modifiers: Modifiers) -> Option<crate::window::scroll::ScrollChange> {
-    let shift_only = modifiers.shift && plain(modifiers);
-    Some(match key {
-        Key::Up if modifiers.none() => |at, line, _, _| at - line,
-        Key::Down if modifiers.none() => |at, line, _, _| at + line,
-        Key::PageUp if modifiers.none() => |at, line, page, _| at - (page - line).max(line),
-        Key::PageDown if modifiers.none() => |at, line, page, _| at + (page - line).max(line),
-        Key::Space if modifiers.none() => |at, _, page, _| at + page,
-        Key::Space if shift_only => |at, _, page, _| at - page,
-        Key::Home if modifiers.none() => |_, _, _, _| 0.0,
-        Key::End if modifiers.none() => |_, _, _, most| most,
-        _ => return None,
-    })
-}
+mod key_route;
 
 #[cfg(test)]
 mod tests;

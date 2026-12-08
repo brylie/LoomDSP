@@ -1,5 +1,6 @@
 //! Static module descriptions.
 
+mod category;
 mod data;
 mod display;
 mod face;
@@ -10,6 +11,7 @@ mod param;
 mod port;
 mod seconds;
 
+pub use category::{CATEGORIES, Category, category_by_slug};
 pub(crate) use data::WAVETABLE_FRAME_LENGTHS;
 pub use data::{
     BufferSpec, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS,

@@ -128,7 +128,7 @@ impl Preview {
 /// and the solid one stays at the knobs.
 #[test]
 fn the_live_shape_is_the_sampler_at_the_played_values() {
-    let mut p = Preview::of("loom.env.envelope");
+    let mut p = Preview::of("loom.mod.envelope");
     p.modulate("sustain", -0.5);
     p.modulate("decay", 0.2);
     p.play();
@@ -176,7 +176,7 @@ fn a_parameter_the_shape_does_not_use_draws_no_line() {
 /// refresh.
 #[test]
 fn no_line_without_a_live_value() {
-    let mut p = Preview::of("loom.env.envelope");
+    let mut p = Preview::of("loom.mod.envelope");
     let id = p.modulate("sustain", -0.5);
     p.parts.controller.commit().unwrap();
     p.refresh();
@@ -200,7 +200,7 @@ fn no_line_without_a_live_value() {
 fn a_parameter_with_no_cell_keeps_its_knobs_value() {
     let with_cells = |max_live_values| {
         let mut p = Preview::with(
-            "loom.env.envelope",
+            "loom.mod.envelope",
             EngineConfig {
                 max_live_values,
                 ..EngineConfig::default()
@@ -302,7 +302,7 @@ fn a_preview_out_of_scope_is_not_sampled() {
 /// A module is sampled once in a frame, however many of its parameters move.
 #[test]
 fn every_moved_parameter_is_in_the_one_line() {
-    let mut p = Preview::of("loom.env.envelope");
+    let mut p = Preview::of("loom.mod.envelope");
     for param in ["attack", "decay", "sustain", "release", "curve"] {
         p.modulate(param, 0.1);
     }
@@ -321,7 +321,7 @@ fn every_moved_parameter_is_in_the_one_line() {
 #[test]
 fn dynamics_draws_its_live_curve_in_every_mode() {
     for mode in 0..5_u8 {
-        let mut p = Preview::of("loom.dyn.dynamics");
+        let mut p = Preview::of("loom.fx.dynamics");
         p.set("mode", f32::from(mode));
         p.modulate("threshold", 0.2);
         p.play();
@@ -338,7 +338,7 @@ fn dynamics_draws_its_live_curve_in_every_mode() {
 /// AD, and Dynamics' other curve.
 #[test]
 fn a_modulated_mode_draws_the_shape_of_the_played_mode() {
-    let mut p = Preview::of("loom.env.envelope");
+    let mut p = Preview::of("loom.mod.envelope");
     let base = p.node().params[p.param("mode")];
     // Depth is a share of the whole range, ADSR to AR, so a half reaches
     // the next mode.
@@ -348,7 +348,7 @@ fn a_modulated_mode_draws_the_shape_of_the_played_mode() {
     assert_ne!(played, base, "the other mode");
     assert_eq!(p.shown().live_shape, p.shape_at(&[("mode", 1.0 - base)]));
 
-    let mut p = Preview::of("loom.dyn.dynamics");
+    let mut p = Preview::of("loom.fx.dynamics");
     p.set("threshold", -30.0);
     p.modulate("mode", 0.5);
     p.play();
@@ -362,7 +362,7 @@ fn a_modulated_mode_draws_the_shape_of_the_played_mode() {
 /// line, because the shape does not use it: Sustain in Envelope's AD mode.
 #[test]
 fn a_hidden_parameter_draws_no_line() {
-    let mut p = Preview::of("loom.env.envelope");
+    let mut p = Preview::of("loom.mod.envelope");
     let mode = 1.0;
     p.set("mode", mode);
     p.modulate("sustain", -0.5);
@@ -393,7 +393,7 @@ fn app_with_envelope(reduced: bool) -> (crate::App, ModuleId, ModuleId) {
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let c = &mut app.session.controller;
-    let envelope = c.add_module("loom.env.envelope").unwrap();
+    let envelope = c.add_module("loom.mod.envelope").unwrap();
     let source = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(source, "value", 0.5).unwrap();
     c.add_assignment_named(source, "out", envelope, "sustain", -0.5)
@@ -582,7 +582,7 @@ fn a_part_in_a_slot_shows_its_live_shape_on_the_slots_tile() {
     let dynamics = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.dyn.dynamics")
+        .find(|(_, node)| node.descriptor.id == "loom.fx.dynamics")
         .unwrap()
         .0;
     let source = c.add_module("loom.math.constant").unwrap();

@@ -67,7 +67,7 @@ fn a_full_midi_queue_still_releases_the_right_key() {
     let pad = loom_core::MidiInputId(2);
     controller.open_midi_input(keys).unwrap();
     controller.open_midi_input(pad).unwrap();
-    let source = controller.add_module("loom.midi.note").unwrap();
+    let source = controller.add_module("loom.io.midi-note").unwrap();
     let out = controller.add_module("loom.io.audio-out").unwrap();
     controller.connect_named(source, "gate", out, "in").unwrap();
     controller.commit().unwrap();
@@ -459,7 +459,7 @@ fn closing_an_input_releases_its_held_notes() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(note, "gate", out, "in").unwrap();
     c.commit().unwrap();
@@ -626,7 +626,7 @@ fn mpe_pitch_engine() -> (EngineParts, loom_core::ModuleId) {
     );
     let c = &mut parts.controller;
     c.open_midi_input(loom_core::MidiInputId(1)).unwrap();
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(note, "pitch", out, "in").unwrap();
     c.commit().unwrap();
@@ -669,7 +669,7 @@ fn mpe_zone_survives_engine_replacement_and_new_modules() {
     play();
     let expected = 24.0 * loom_core::signal::pitch::PER_SEMITONE;
     assert_eq!(mpe_pitch(&mut next.engine), expected);
-    let later = next.controller.add_module("loom.midi.note").unwrap();
+    let later = next.controller.add_module("loom.io.midi-note").unwrap();
     next.controller.connect_named(later, "pitch", out, "in").unwrap();
     next.controller.commit().unwrap();
     play();
@@ -732,7 +732,7 @@ fn mpe_snapshot_survives_tracking_after_the_first_audio_callback() {
                 ..EngineConfig::default()
             },
         );
-        let note = next.controller.add_module("loom.midi.note").unwrap();
+        let note = next.controller.add_module("loom.io.midi-note").unwrap();
         next.controller.set_param_named(note, "channel", listen).unwrap();
         let out = next.controller.add_module("loom.io.audio-out").unwrap();
         next.controller.connect_named(note, "pitch", out, "in").unwrap();

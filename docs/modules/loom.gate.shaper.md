@@ -92,12 +92,12 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 12}),
         PatchModule(id: 2, kind: "loom.gate.shaper@1", params: {"length_mode": 1, "length_note": 18}),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.005, "sustain": 1, "release": 0.02}),
-        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "sustain": 1, "release": 0.02}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.triangle@1"),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
-        PatchModule(id: 7, kind: "loom.level.amp@1"),
-        PatchModule(id: 8, kind: "loom.level.amp@1"),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1"),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1"),
         PatchModule(id: 9, kind: "loom.mix.mixer@1", params: {"level1": 0.5, "level2": 0.2}),
         PatchModule(id: 10, kind: "loom.io.audio-out@1"),
     ],
@@ -120,4 +120,4 @@ Patch(
 
 - [Triggers and gates](../learn/triggers-and-gates.md)
 - [Clock](loom.clock.clock.md)
-- [Euclidean Rhythm](loom.gate.euclid.md)
+- [Euclidean Rhythm](loom.gate.euclidean.md)

@@ -34,7 +34,7 @@ fn an_id_that_cannot_open_exits_with_1() {
 fn drive_cables_the_module() {
     let result = run(&[
         "--module",
-        "loom.filter.svf",
+        "loom.filter.multimode",
         "--drive",
         "--dump-ui",
         "--frames",
@@ -57,7 +57,7 @@ fn a_sheet_refuses_a_path_of_the_wrong_kind() {
     std::fs::write(&file, "text").expect("a file");
     let file = file.to_str().expect("a path");
     for (id, path, says) in [
-        ("loom.filter.svf", folder, "is a folder"),
+        ("loom.filter.multimode", folder, "is a folder"),
         ("all", file, "is a file"),
         ("loom.filter.svff", "unused.png", "loom.filter.ladder"),
     ] {

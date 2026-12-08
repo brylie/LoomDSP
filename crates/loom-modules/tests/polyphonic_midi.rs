@@ -189,13 +189,13 @@ fn synth(voices: usize, channel: u8) -> loom_core::EngineParts {
         },
     );
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     c.set_param_named(note, "voices", voices as f32).unwrap();
     c.set_param_named(note, "channel", f32::from(channel)).unwrap();
     let saw = c.add_module("loom.osc.saw").unwrap();
-    let filter = c.add_module("loom.filter.svf").unwrap();
-    let envelope = c.add_module("loom.env.envelope").unwrap();
-    let amp = c.add_module("loom.level.amp").unwrap();
+    let filter = c.add_module("loom.filter.multimode").unwrap();
+    let envelope = c.add_module("loom.mod.envelope").unwrap();
+    let amp = c.add_module("loom.level.amplifier").unwrap();
     let merge = c.add_module("loom.voice.merge").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(amp, "gain", 0.03).unwrap();

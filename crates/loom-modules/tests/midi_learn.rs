@@ -183,7 +183,7 @@ fn other_channels_and_controllers_do_not_move_it() {
 #[test]
 fn values_follow_the_parameter_mapping() {
     let registry = loom_modules::registry();
-    let svf = registry.resolve("loom.filter.svf").unwrap();
+    let svf = registry.resolve("loom.filter.multimode").unwrap();
     let cutoff = &svf.params[svf.param_index("cutoff").unwrap()];
     let control_value = |value: u8| cutoff.denormalize(f32::from(value) / 127.0);
     assert_eq!(control_value(0), cutoff.min);
@@ -896,7 +896,7 @@ fn quality_render(change: QualityChange) -> Vec<f32> {
     let mut parts = engine();
     let c = &mut parts.controller;
     let noise = c.add_module("loom.osc.noise").unwrap();
-    let line = c.add_module("loom.time.delay").unwrap();
+    let line = c.add_module("loom.fx.delay-line").unwrap();
     c.connect_named(noise, "out", line, "in").unwrap();
     c.set_param_named(line, "time", 0.000_237).unwrap();
     let out = c.output_ref(line, "out").unwrap();

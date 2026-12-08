@@ -246,7 +246,7 @@ fn no_scale_module_gives_twelve_equal_divisions_chromatic() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let follower = c.add_module("test.follow").unwrap();
-    let scaled = c.add_module("loom.level.scale").unwrap();
+    let scaled = c.add_module("loom.level.factor-offset").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(scaled, "factor", 0.01).unwrap();
     c.connect_named(follower, "notes", scaled, "in").unwrap();
@@ -292,7 +292,7 @@ fn a_scales_edit_reaches_the_tables_in_the_same_block() {
     let c = &mut parts.controller;
     let scale = c.add_module("loom.pitch.scale").unwrap();
     let follower = c.add_module("test.follow").unwrap();
-    let scaled = c.add_module("loom.level.scale").unwrap();
+    let scaled = c.add_module("loom.level.factor-offset").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(scaled, "factor", 0.01).unwrap();
     c.connect_named(follower, "notes", scaled, "in").unwrap();
@@ -434,7 +434,7 @@ fn a_data_edit_to_an_unused_scale_module_changes_nothing() {
     let _used = c.add_module("loom.pitch.scale").unwrap();
     let unused = c.add_module("loom.pitch.scale").unwrap();
     let follower = c.add_module("test.follow").unwrap();
-    let scaled = c.add_module("loom.level.scale").unwrap();
+    let scaled = c.add_module("loom.level.factor-offset").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(scaled, "factor", 0.01).unwrap();
     c.connect_named(follower, "notes", scaled, "in").unwrap();

@@ -160,7 +160,7 @@ fn moving_a_fading_slot_requires_the_swap_to_finish() {
     let (mut controller, mut hierarchy) = load(&Patch::from_ron(SLOT_FILE).unwrap());
     let slot = inside(&hierarchy, 9);
     hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.multimode@1")
         .unwrap();
     let level = ModulePath::top(2);
     let before = hierarchy.clone();
@@ -208,7 +208,7 @@ fn an_empty_slot_can_be_reexposed_and_resolves_when_filled() {
     invalid.subpatches.get_mut("voice").unwrap().exposed[0].item.name = "made up".to_string();
     assert!(invalid.flatten(controller.registry(), &mut FlatIds::new()).is_err());
     let part = hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.onepole@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.one-pole@1")
         .unwrap()
         .part;
     hierarchy.sync(&mut controller).unwrap();

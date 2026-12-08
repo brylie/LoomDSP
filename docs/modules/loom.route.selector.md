@@ -9,7 +9,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 | ID | `loom.route.selector` |
 | Version | 1 |
 | Family | Level and routing |
-| Category | Routing |
+| Category | Route |
 
 ## Inputs
 
@@ -76,7 +76,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.pitch.constant@1", params: {"semitones": 7}),
         PatchModule(id: 5, kind: "loom.route.selector@1", params: {"count": 3, "fade": 0.0}),
         PatchModule(id: 6, kind: "loom.osc.saw@1"),
-        PatchModule(id: 7, kind: "loom.level.amp@1", params: {"gain": 0.2}),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [

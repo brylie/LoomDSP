@@ -188,7 +188,7 @@ fn nested_cutoff(controller: &Controller) -> (ModuleId, usize) {
     let (svf, node) = controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     (svf, node.parameter_index("cutoff").unwrap())
 }
@@ -241,7 +241,7 @@ const VOICE_FILE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
     cables: [

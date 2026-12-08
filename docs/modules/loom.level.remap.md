@@ -66,7 +66,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 4}),
         PatchModule(id: 2, kind: "loom.level.remap@1", params: {"out_low": 0.3, "out_high": 1}),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.level.amp@1"),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -80,6 +80,6 @@ Patch(
 
 ## See also
 
-- [Scale](loom.level.scale.md)
+- [Scale](loom.level.factor-offset.md)
 - [Clamp](loom.level.clamp.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A ramp from 0 to 1 at a pitch, to share between oscillators or to bend.
+A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend.
 
 | | |
 |---|---|

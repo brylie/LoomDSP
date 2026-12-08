@@ -324,3 +324,32 @@ fn a_slider_turned_off_does_nothing() {
     step(&mut harness, release(over(0.35)));
     assert!(harness.app().slid.is_empty());
 }
+
+/// A slider below the layer that takes input, here under an overlay
+/// raised after it took the focus, hears neither its keys nor a screen
+/// reader's step: neither moves it.
+#[test]
+fn a_slider_below_the_input_layer_does_nothing() {
+    let mut harness = showing(one);
+    tab_in(&mut harness);
+    harness.send(Message::Describe);
+    let nodes = harness.app().nodes.clone().expect("the nodes");
+    let (node, _) = nodes
+        .nodes
+        .iter()
+        .find(|(_, node)| node.label() == Some("Level"))
+        .cloned()
+        .expect("the slider's node");
+    harness.send(Message::Raise(Layer::Overlays));
+    step(&mut harness, key(Key::Right));
+    step(
+        &mut harness,
+        DriverEvent::Accessibility(AccessEvent::Action(ActionRequest {
+            action: accesskit::Action::Increment,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node: node,
+            data: None,
+        })),
+    );
+    assert!(harness.app().slid.is_empty(), "{:?}", harness.app().slid);
+}

@@ -17,7 +17,7 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),
+                PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -29,7 +29,7 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 10, kind: "loom.clock.transport@1"),
@@ -395,9 +395,9 @@ fn restoring_a_snapshot_keeps_implied_ids() {
 fn a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything() {
     let text = VOICE
         .replace(
-            r#"PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),"#,
-            r#"PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),
-                PatchModule(id: 6, kind: "loom.time.delay@1"),"#,
+            r#"PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),"#,
+            r#"PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
+                PatchModule(id: 6, kind: "loom.fx.delay-line@1"),"#,
         )
         .replace(
             r#"exposed: [Exposed(name: "cutoff", module: 5, param: "cutoff")],"#,

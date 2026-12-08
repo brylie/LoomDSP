@@ -54,8 +54,8 @@ fn wide_panels_do_not_overlap_the_next_column() {
     let mut parts = create_engine(crate::registry(true), EngineConfig::default());
     let c = &mut parts.controller;
     let wide = c.add_module("test.panel").unwrap();
-    let next = c.add_module("loom.math.mul").unwrap();
-    let after = c.add_module("loom.math.mul").unwrap();
+    let next = c.add_module("loom.math.multiply").unwrap();
+    let after = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(wide, "uni", next, "a").unwrap();
     c.connect_named(next, "out", after, "a").unwrap();
     c.commit().unwrap();
@@ -82,10 +82,10 @@ fn place(controller: &Controller) -> BTreeMap<u32, (f32, f32)> {
 fn a_chain_sits_on_one_row() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let saw = c.add_module("loom.osc.saw").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     c.connect_named(note, "pitch", phase, "pitch").unwrap();
     c.connect_named(phase, "phase", saw, "phase").unwrap();
     c.connect_named(saw, "out", svf, "in").unwrap();
@@ -103,8 +103,8 @@ fn a_loop_opens_where_the_signal_enters() {
     let mut parts = engine();
     let c = &mut parts.controller;
     // Made first, so they have the lowest IDs.
-    let delay = c.add_module("loom.time.delay").unwrap();
-    let back = c.add_module("loom.time.delay1").unwrap();
+    let delay = c.add_module("loom.fx.delay-line").unwrap();
+    let back = c.add_module("loom.route.one-sample-delay").unwrap();
     let add = c.add_module("loom.math.add").unwrap();
     let noise = c.add_module("loom.osc.noise").unwrap();
     c.connect_named(noise, "out", add, "a").unwrap();
@@ -125,7 +125,7 @@ fn a_loop_opens_where_the_signal_enters() {
 fn the_audio_output_goes_last() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let saw = c.add_module("loom.osc.saw").unwrap();
@@ -148,8 +148,8 @@ fn a_tile_sits_beside_its_source() {
     let upper = c.add_module("loom.math.constant").unwrap();
     let lower = c.add_module("loom.math.constant").unwrap();
     // The lower source's target has the lower ID.
-    let from_lower = c.add_module("loom.math.mul").unwrap();
-    let from_upper = c.add_module("loom.math.mul").unwrap();
+    let from_lower = c.add_module("loom.math.multiply").unwrap();
+    let from_upper = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(lower, "out", from_lower, "a").unwrap();
     c.connect_named(upper, "out", from_upper, "a").unwrap();
     c.commit().unwrap();
@@ -170,11 +170,11 @@ fn tiles_that_tie_follow_their_targets() {
     let shared = c.add_module("loom.math.constant").unwrap();
     let bottom = c.add_module("loom.math.constant").unwrap();
     // Both fed by `shared` alone, so their sources tie.
-    let to_low = c.add_module("loom.math.mul").unwrap();
-    let to_high = c.add_module("loom.math.mul").unwrap();
+    let to_low = c.add_module("loom.math.multiply").unwrap();
+    let to_high = c.add_module("loom.math.multiply").unwrap();
     // One target is pulled down by `bottom`, the other up by `top`.
-    let low = c.add_module("loom.math.mul").unwrap();
-    let high = c.add_module("loom.math.mul").unwrap();
+    let low = c.add_module("loom.math.multiply").unwrap();
+    let high = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(shared, "out", to_low, "a").unwrap();
     c.connect_named(shared, "out", to_high, "a").unwrap();
     c.connect_named(to_low, "out", low, "a").unwrap();
@@ -198,11 +198,11 @@ fn targets_never_override_sources() {
     let upper = c.add_module("loom.math.constant").unwrap();
     let lower = c.add_module("loom.math.constant").unwrap();
     let bottom = c.add_module("loom.math.constant").unwrap();
-    let from_upper = c.add_module("loom.math.mul").unwrap();
-    let from_lower = c.add_module("loom.math.mul").unwrap();
+    let from_upper = c.add_module("loom.math.multiply").unwrap();
+    let from_lower = c.add_module("loom.math.multiply").unwrap();
     // The upper tile's target is pulled down, the lower one's up.
-    let low = c.add_module("loom.math.mul").unwrap();
-    let high = c.add_module("loom.math.mul").unwrap();
+    let low = c.add_module("loom.math.multiply").unwrap();
+    let high = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(upper, "out", from_upper, "a").unwrap();
     c.connect_named(lower, "out", from_lower, "a").unwrap();
     c.connect_named(bottom, "out", low, "a").unwrap();
@@ -223,7 +223,7 @@ fn a_tile_with_no_target_goes_last() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let transport = c.add_module("loom.clock.transport").unwrap();
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let saw = c.add_module("loom.osc.saw").unwrap();
     c.connect_named(note, "pitch", phase, "pitch").unwrap();
@@ -250,7 +250,7 @@ fn the_amp_envelope_sits_beside_its_multiply() {
     let graph = parts.controller.graph();
     let envelopes: Vec<ModuleId> = graph
         .nodes()
-        .filter(|(_, node)| node.descriptor.id == "loom.env.envelope")
+        .filter(|(_, node)| node.descriptor.id == "loom.mod.envelope")
         .map(|(id, _)| id)
         .collect();
     let cabled = |id: &ModuleId| graph.cables().any(|(from, _)| from.module == *id);
@@ -271,7 +271,7 @@ fn placed_modules_stay_and_new_ones_go_below() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let a = c.add_module("loom.math.constant").unwrap();
-    let b = c.add_module("loom.math.mul").unwrap();
+    let b = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(a, "out", b, "a").unwrap();
     c.commit().unwrap();
     let mut positions = BTreeMap::from([(a.0, (240.0, 480.0))]);
@@ -447,7 +447,7 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
             .collect::<Vec<_>>()
     };
     let lfo = *of("loom.mod.lfo").first().expect("an LFO");
-    let filters = of("loom.filter.svf");
+    let filters = of("loom.filter.multimode");
     for svf in &filters {
         assert!(
             graph.cables().any(|(from, to)| from.module == lfo && to.module == *svf),

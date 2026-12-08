@@ -268,3 +268,69 @@ fn a_press_in_the_fields_list_leaves_the_focus_in_the_field() {
     );
     assert_eq!(harness.runtime().focused(), Some(&id("search")));
 }
+
+/// A window showing ten stops, `s0` to `s9`, in the container `rows`,
+/// laid out, for the scroll kind's key parts with no runtime.
+fn rows_window() -> crate::window::Window {
+    let mut window = crate::window::Window::default();
+    let stops = (0..10).map(|n| stop(&format!("s{n}"))).collect();
+    window.sync(
+        list_panel(container("rows", 100.0, stops))
+            .into_iter()
+            .map(|(id, layer, element)| (id, layer, Some(element)))
+            .collect(),
+    );
+    window.lay_out(loom_ui_core::Size::new(300.0, 200.0), &mut Mono::default());
+    window
+}
+
+/// A plain press of `key`.
+fn press(key: Key) -> crate::widget::KeyPress<'static> {
+    crate::widget::KeyPress {
+        key,
+        modifiers: Modifiers::default(),
+        repeat: false,
+        text: None,
+    }
+}
+
+/// The gate of an element in the layer taking input, or below it.
+fn gate(in_layer: bool) -> crate::widget::Gate {
+    crate::widget::Gate { off: false, in_layer }
+}
+
+/// The offset of the container `rows`.
+fn rows_offset(window: &crate::window::Window) -> f32 {
+    window.scroll_of(&id("rows")).expect("a container").0
+}
+
+/// A focused container takes a scroll key even when it cannot move, so
+/// Up at the top goes no further; it moves on Down. Below the layer
+/// taking input it takes nothing and stays.
+#[test]
+fn a_focused_container_takes_its_keys_moved_or_not_in_its_layer() {
+    let mut window = rows_window();
+    let rows = id("rows");
+    assert_eq!(window.scroll_key(&rows, &press(Key::Up), gate(true)), (true, false));
+    assert_eq!(window.scroll_key(&rows, &press(Key::Down), gate(false)), (false, false));
+    assert_eq!(rows_offset(&window), 0.0);
+    assert_eq!(window.scroll_key(&rows, &press(Key::Down), gate(true)), (true, true));
+    assert_eq!(rows_offset(&window), SCROLL.line);
+}
+
+/// A scroll key around the focus moves the container around it only in
+/// the layer taking input, and is taken only when the container moved:
+/// Up at the top goes on.
+#[test]
+fn a_container_around_the_focus_moves_only_in_its_layer() {
+    let mut window = rows_window();
+    let s0 = id("rows").with("s0");
+    assert!(!window.scroll_key_around(&s0, &press(Key::Down), gate(false)));
+    assert_eq!(rows_offset(&window), 0.0, "below the layer, it stays");
+    assert!(
+        !window.scroll_key_around(&s0, &press(Key::Up), gate(true)),
+        "at the top, Up goes on"
+    );
+    assert!(window.scroll_key_around(&s0, &press(Key::Down), gate(true)));
+    assert_eq!(rows_offset(&window), SCROLL.line);
+}

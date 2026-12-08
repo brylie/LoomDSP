@@ -116,11 +116,11 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Warm Bass"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1", params: {"octave": -1.0}),
         PatchModule(id: 3, kind: "loom.distort.shaper@1", params: {"drive": 0.5, "bias": 0.15}),
-        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"release": 0.15}),
-        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"release": 0.15}),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -137,5 +137,5 @@ Patch(
 ## See also
 
 - [Distortion and aliasing](../learn/distortion-and-aliasing.md)
-- [Dynamics](loom.dyn.dynamics.md), whose Match is for comparing before and after
+- [Dynamics](loom.fx.dynamics.md), whose Match is for comparing before and after
 - [Remap](loom.level.remap.md), for bending a control signal

@@ -41,7 +41,7 @@ None.
 
 Use it when a clock arrives as triggers, from a drum machine or from another module, and you want more than its triggers. As a phase it can be multiplied, shifted, bent, and read by anything with a phase input.
 
-To multiply a clock, patch **Phase** into [Phase Scale](loom.phase.scale.md), then into [Phase Trigger](loom.phase.trigger.md). Multiply by 4, and it fires four times per trigger.
+To multiply a clock, patch **Phase** into [Phase Scale](loom.phase.ratio.md), then into [Phase Trigger](loom.phase.trigger.md). Multiply by 4, and it fires four times per trigger.
 
 ## It needs a steady clock
 
@@ -72,11 +72,11 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 2, "shape": 4}),
         PatchModule(id: 2, kind: "loom.phase.from-clock@1"),
-        PatchModule(id: 3, kind: "loom.phase.scale@1", params: {"multiply": 4}),
+        PatchModule(id: 3, kind: "loom.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 4, kind: "loom.phase.trigger@1"),
-        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
-        PatchModule(id: 7, kind: "loom.level.amp@1"),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1"),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -94,6 +94,6 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase Scale](loom.phase.scale.md)
+- [Phase Scale](loom.phase.ratio.md)
 - [Phase Trigger](loom.phase.trigger.md)
 - [Clock](loom.clock.clock.md), for the patch's own tempo

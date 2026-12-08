@@ -45,7 +45,7 @@ fn euclid(
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
     let transport = c.add_module("loom.clock.transport").unwrap();
-    let euclid = c.add_module("loom.gate.euclid").unwrap();
+    let euclid = c.add_module("loom.gate.euclidean").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(euclid, port, out, "in").unwrap();
     c.commit().unwrap();
@@ -189,7 +189,7 @@ fn an_unpatched_phase_scale_restarts_on_a_transport_reset() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
     let transport = c.add_module("loom.clock.transport").unwrap();
-    let scale = c.add_module("loom.phase.scale").unwrap();
+    let scale = c.add_module("loom.phase.ratio").unwrap();
     c.set_param_named(scale, "divide", 4.0).unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(scale, "phase", out, "in").unwrap();
@@ -227,7 +227,7 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     let c = &mut parts.controller;
     let clock = c.add_module("loom.clock.clock").unwrap();
     c.set_param_named(clock, "rate", 0.0).unwrap();
-    let difference = c.add_module("loom.math.sub").unwrap();
+    let difference = c.add_module("loom.math.subtract").unwrap();
     c.connect_named(clock, "phase", difference, "a").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(difference, "out", out, "in").unwrap();
@@ -236,7 +236,7 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     let (left, _) = render_with(&mut parts, added + 2 * BAR, 64, &[], |frame, parts| {
         if frame == added {
             let c = &mut parts.controller;
-            let scale = c.add_module("loom.phase.scale").unwrap();
+            let scale = c.add_module("loom.phase.ratio").unwrap();
             c.set_param_named(scale, "divide", 4.0).unwrap();
             c.connect_named(scale, "phase", difference, "b").unwrap();
             c.commit().unwrap();
@@ -275,10 +275,10 @@ fn a_pulled_cable_hands_phase_scale_to_the_bar() {
     };
     let four = clock(c, 0.0);
     let two = clock(c, 3.0);
-    let scale = c.add_module("loom.phase.scale").unwrap();
+    let scale = c.add_module("loom.phase.ratio").unwrap();
     c.set_param_named(scale, "divide", 4.0).unwrap();
     c.connect_named(two, "phase", scale, "phase").unwrap();
-    let difference = c.add_module("loom.math.sub").unwrap();
+    let difference = c.add_module("loom.math.subtract").unwrap();
     c.connect_named(four, "phase", difference, "a").unwrap();
     c.connect_named(scale, "phase", difference, "b").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();

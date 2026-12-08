@@ -588,11 +588,6 @@ impl Access {
         &self.name
     }
 
-    /// True when its value is on: a chosen radio, a checked box.
-    pub(crate) fn is_on(&self) -> bool {
-        matches!(self.value, Some(Value::On(true)))
-    }
-
     /// True for the roles whose one action is a click that acts at once: a
     /// menu item and a button. Only they can stay focus stops while turned
     /// off ([`Element::focusable_while_off`](crate::Element::focusable_while_off)).

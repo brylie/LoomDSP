@@ -25,7 +25,7 @@ const NESTED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
@@ -262,7 +262,7 @@ const FLAT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Flat"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((195.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((390.0, 0.0))),
         PatchModule(id: 4, kind: "loom.io.audio-out@1", position: Some((585.0, 0.0))),
@@ -828,7 +828,7 @@ fn nested_example_ui() -> (Ui, ModuleId, usize) {
     let graph = ui.app().session.controller.graph();
     let (svf, node) = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .expect("the filter two levels down");
     let cutoff = node.parameter_index("cutoff").unwrap();
     (ui, svf, cutoff)
@@ -930,7 +930,7 @@ fn an_exposed_range_clamps_writes_from_both_sides() {
     let graph = ui.app().session.controller.graph();
     let (svf, node) = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     let cutoff = node.parameter_index("cutoff").unwrap();
     let default = node.descriptor.params[cutoff].default;
@@ -1228,7 +1228,7 @@ fn midi_learn_on_a_surface_control_maps_the_inner_parameter_within_its_range() {
     let graph = app.session.controller.graph();
     let (svf, node) = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     let cutoff = node.parameter_index("cutoff").unwrap();
 
@@ -1314,7 +1314,7 @@ fn svf_cutoff(app: &App) -> (ModuleId, usize) {
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     (svf, node.parameter_index("cutoff").unwrap())
 }
@@ -1475,7 +1475,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
             subpatches: {
                 "amp": SubPatch(
                     metadata: Metadata(name: "Amp"),
-                    modules: [PatchModule(id: 1, kind: "loom.level.scale@1")],
+                    modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1")],
                     exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-1.0, 1.0)))],
                 ),
             },
@@ -1488,7 +1488,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.level.scale")
+        .find(|(_, n)| n.descriptor.id == "loom.level.factor-offset")
         .unwrap();
     let gain = node.parameter_index("factor").unwrap();
     let spec = node.descriptor.params[gain];
@@ -1885,7 +1885,7 @@ fn an_exposed_button_plays_and_saves_like_the_inner_button() {
             r#"Patch(version: 1, subpatches: {{
             "switch": SubPatch(metadata: Metadata(name: "Switch"),
                 exposed: [Exposed(name: "Gate", module: 1, param: "on")],
-                modules: [PatchModule(id: 1, kind: "loom.ui.button@1", params: {{"mode": {mode}.0}})]),
+                modules: [PatchModule(id: 1, kind: "loom.control.button@1", params: {{"mode": {mode}.0}})]),
         }}, modules: [
             PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("switch"), position: Some((200.0, 0.0))),
             PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),

@@ -22,7 +22,7 @@ const VOICE_FILE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
     cables: [
@@ -61,7 +61,7 @@ pub(crate) const HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 3, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
     ],
@@ -1211,7 +1211,7 @@ const COMB_FILE: &str = r#"Patch(
     metadata: Metadata(name: "Comb"),
     modules: [
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-        PatchModule(id: 2, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
+        PatchModule(id: 2, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
         PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
     ],
     cables: [
@@ -1228,7 +1228,7 @@ const SLOT_HOST: &str = r#"Patch(
     metadata: Metadata(name: "Host"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0}, position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}, position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2))), position: Some((200.0, 0.0))),
@@ -1347,7 +1347,7 @@ fn pasting_a_bad_panel_says_what_was_put_right() {
         version: 1,
         subpatches: {"amp": SubPatch(
             metadata: Metadata(name: "Amp"),
-            modules: [PatchModule(id: 1, kind: "loom.level.amp@1")],
+            modules: [PatchModule(id: 1, kind: "loom.level.amplifier@1")],
             exposed: [Exposed(name: "gain", module: 1, param: "gain")],
             panel: Some(Panel(size: (300, 4))),
         )},

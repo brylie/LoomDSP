@@ -52,12 +52,12 @@ Patch(
     metadata: Metadata(name: "Restarted Wave"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.phase.scale@1", params: {"multiply": 4}),
+        PatchModule(id: 2, kind: "loom.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 3, kind: "loom.phase.trigger@1"),
         PatchModule(id: 4, kind: "loom.phase.generator@1"),
         PatchModule(id: 5, kind: "loom.phase.reset@1"),
         PatchModule(id: 6, kind: "loom.osc.sine@1"),
-        PatchModule(id: 7, kind: "loom.level.amp@1", params: {"gain": 0.3}),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [

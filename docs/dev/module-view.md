@@ -8,8 +8,8 @@ How to see one module alone, so you can check that it looks finished before you 
 ## Open it in the app
 
 ```sh
-cargo run --release -p loom-app -- --module loom.filter.svf
-cargo run --release -p loom-app -- --module loom.filter.svf --drive
+cargo run --release -p loom-app -- --module loom.filter.multimode
+cargo run --release -p loom-app -- --module loom.filter.multimode --drive
 ```
 
 The window holds the module as number 1, as large as it fits. With `--drive`, test signals run into each input, so the face, lights, and meters move. The sources are far from the module: press Home to see them. A driven view plays no sound.
@@ -19,14 +19,14 @@ Add `--fake-audio` to run the engine with no sound. Add `--test-modules` for a t
 The same flags work with the still pictures:
 
 ```sh
-cargo run --release -p loom-app -- --module loom.filter.svf --screenshot /tmp/svf.png --focus 1:cutoff --zoom 2
-cargo run --release -p loom-app -- --module loom.filter.svf --drive --dump-ui --frames 48000
+cargo run --release -p loom-app -- --module loom.filter.multimode --screenshot /tmp/svf.png --focus 1:cutoff --zoom 2
+cargo run --release -p loom-app -- --module loom.filter.multimode --drive --dump-ui --frames 48000
 ```
 
 ## Draw all its states
 
 ```sh
-cargo run --release -p loom-app -- --module loom.filter.svf --module-sheet /tmp/svf.png
+cargo run --release -p loom-app -- --module loom.filter.multimode --module-sheet /tmp/svf.png
 cargo run --release -p loom-app -- --module all --module-sheet /tmp/sheets
 mise run module-sheets   # all of them, in target/module-sheets, with the commit in each header
 ```

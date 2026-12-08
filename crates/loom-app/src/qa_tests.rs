@@ -45,7 +45,7 @@ fn example(name: &str) -> PathBuf {
 /// Full-scale noise scaled by 4 into both outputs.
 const NOISE_GAIN_4: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise gain 4"), modules: [
     PatchModule(id: 1, kind: "loom.osc.noise@1"),
-    PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 4.0}),
+    PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 4.0}),
     PatchModule(id: 3, kind: "loom.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (2, "in")),
@@ -644,7 +644,7 @@ fn a_late_audio_failure_keeps_an_over_budget_edit_repairable() {
     .start();
     let c = &mut run.app.session.controller;
     let join = c.add_module("loom.mix.join").unwrap();
-    let mul = c.add_module("loom.math.mul").unwrap();
+    let mul = c.add_module("loom.math.multiply").unwrap();
     while c.free_module_slots() > 0 {
         c.add_module("loom.math.constant").unwrap();
     }
@@ -1322,7 +1322,7 @@ fn a_new_patch_ends_the_loss_of_a_system_default() {
 /// the player would swap it on stage.
 const NOISE_SLOT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise slot"), modules: [
     PatchModule(id: 1, kind: "loom.osc.noise@1"),
-    PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0, "resonance": 0.5}),
+    PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.5}),
     PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     PatchModule(id: 4, kind: "loom.clock.transport@1"),
     PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -1397,7 +1397,7 @@ const NOISE_SELECT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
             metadata: Metadata(name: "Low"),
             modules: [
                 PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 1.0}),
-                PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0, "resonance": 0.5}),
+                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.5}),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -1409,7 +1409,7 @@ const NOISE_SELECT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
             metadata: Metadata(name: "High"),
             modules: [
                 PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 2.0}),
-                PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 900.0, "resonance": 0.5}),
+                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 900.0, "resonance": 0.5}),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -1594,7 +1594,7 @@ fn swap_the_voice_filter(run: &mut Run) {
         (node.descriptor.id, node.params[node.parameter_index("cutoff").unwrap()])
     };
     let (svf, cutoff) = cutoff_of(&run.app);
-    assert_eq!(svf, "loom.filter.svf");
+    assert_eq!(svf, "loom.filter.multimode");
     let swap = run
         .app
         .tile_menu_items(VOICE_TILE)
@@ -1690,7 +1690,7 @@ fn the_synth_voice_stacks_for_unison() {
         .filter(|(_, a)| {
             graph
                 .node(a.target)
-                .is_some_and(|n| n.descriptor.id == "loom.level.scale")
+                .is_some_and(|n| n.descriptor.id == "loom.level.factor-offset")
                 && run.app.session.hierarchy.path_of(a.target).last() == 5
         })
         .map(|(_, a)| {
@@ -1815,8 +1815,8 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
 /// output feeds the first back and plays. It grows until it holds at the largest
 /// finite value (ADR-0037).
 const RUNAWAY_LOOP: &str = r#"Patch(version: 1, metadata: Metadata(name: "Runaway loop"), modules: [
-    PatchModule(id: 1, kind: "loom.level.scale@1", params: {"offset": 1.0}),
-    PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 4.0}),
+    PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"offset": 1.0}),
+    PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 4.0}),
     PatchModule(id: 3, kind: "loom.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (2, "in")),

@@ -68,7 +68,7 @@ fn each_phase_ring_says_its_line() {
     );
     let phase = add(&mut c, "loom.phase.generator", &[]);
     assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");
-    let scale = add(&mut c, "loom.phase.scale", &[("multiply", 3.0), ("divide", 2.0)]);
+    let scale = add(&mut c, "loom.phase.ratio", &[("multiply", 3.0), ("divide", 2.0)]);
     assert_eq!(
         line(&c, scale, &both(0.37, true, 0.56)),
         "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
@@ -97,7 +97,7 @@ fn each_phase_ring_says_its_line() {
         line(&c, trigger, &input),
         "Phase Trigger phase ring. Input: bar phase 0.80, fires at the wrap."
     );
-    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
     let step = RingInputs {
         step: Some(5.0),
         ..RingInputs::default()
@@ -154,7 +154,7 @@ fn each_phase_ring_says_its_line() {
 #[test]
 fn an_unpatched_phase_input_shows_the_bar_phase() {
     let mut c = controller();
-    let scale = add(&mut c, "loom.phase.scale", &[]);
+    let scale = add(&mut c, "loom.phase.ratio", &[]);
     let readings = crate::faces::FaceReadings {
         bar: Some(0.37),
         ..Default::default()
@@ -216,7 +216,7 @@ fn clock_to_phase_reads_whether_it_runs() {
 #[test]
 fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
     let mut c = controller();
-    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
     let clock = add(&mut c, "loom.clock.clock", &[]);
     let phase = c.output_ref(clock, "phase").unwrap();
     let form = form_of(&c, euclid);
@@ -244,11 +244,11 @@ fn which_rings_the_transport_drives() {
     let clock = add(&mut c, "loom.clock.clock", &[]);
     let phase = add(&mut c, "loom.phase.generator", &[]);
     let shift = add(&mut c, "loom.phase.shift", &[]);
-    let scale = add(&mut c, "loom.phase.scale", &[]);
+    let scale = add(&mut c, "loom.phase.ratio", &[]);
     let reverse = add(&mut c, "loom.phase.reverse", &[]);
     let lfo = add(&mut c, "loom.mod.lfo", &[]);
-    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
-    let cabled_euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
+    let cabled_euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
     let unpatched = add(&mut c, "loom.phase.reset", &[]);
     c.connect_named(clock, "phase", cabled_euclid, "phase").unwrap();
     c.connect_named(clock, "phase", shift, "phase").unwrap();
@@ -442,7 +442,7 @@ fn a_driven_trigger_that_fires_mid_beat_lights_at_once() {
 #[test]
 fn a_step_past_the_count_is_not_shown() {
     let mut c = controller();
-    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0), ("steps", 8.0)]);
+    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0), ("steps", 8.0)]);
     let node = c.graph().node(euclid).unwrap();
     let now = RingInputs {
         step: Some(12.0),
@@ -470,7 +470,7 @@ fn a_rings_live_places_follow_its_phases() {
     let (shown, handles) = live(&form_of(&c, shift), node, &now);
     assert_eq!(shown.shift, Some([0.5, 0.75]));
     assert_eq!(handles[0].x, 0.75);
-    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0), ("steps", 8.0)]);
+    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0), ("steps", 8.0)]);
     let node = c.graph().node(euclid).unwrap();
     let now = RingInputs {
         step: Some(3.0),
@@ -533,7 +533,7 @@ fn a_polyphonic_ring_says_voice_1() {
         words(&ui)
     );
     let app = ui.app_mut();
-    let note = app.session.controller.add_module("loom.midi.note").unwrap();
+    let note = app.session.controller.add_module("loom.io.midi-note").unwrap();
     app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
     app.session
         .controller
@@ -558,7 +558,7 @@ fn phase_scale_says_where_its_rings_meet() {
         let now = inputs_now(c, id, 0, &form, &readings);
         live_words(&form, c.graph().node(id).unwrap(), &now).join(" ")
     };
-    let scale = add(&mut c, "loom.phase.scale", &[("multiply", 3.0), ("divide", 2.0)]);
+    let scale = add(&mut c, "loom.phase.ratio", &[("multiply", 3.0), ("divide", 2.0)]);
     assert_eq!(says(&c, scale), "Both meet at 0 every 2 bars.", "with no reading yet");
     c.set_param_named(scale, "divide", 4.0).unwrap();
     c.set_param_named(scale, "multiply", 6.0).unwrap();
@@ -577,7 +577,7 @@ fn phase_scale_says_where_its_rings_meet() {
 #[test]
 fn a_clocked_euclid_asks_for_no_bar_probe() {
     let mut c = controller();
-    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let euclid = add(&mut c, "loom.gate.euclidean", &[("source", 1.0)]);
     assert!(!crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Clock mode");
     c.set_param_named(euclid, "source", 0.0).unwrap();
     assert!(crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Phase mode");

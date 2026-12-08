@@ -34,7 +34,7 @@ fn family_and_category_names_both_match() {
     assert!(
         search(&all, "filters and effects")
             .iter()
-            .any(|d| d.id == "loom.time.delay")
+            .any(|d| d.id == "loom.fx.delay-line")
     );
     assert!(search(&all, "oscillator").iter().any(|d| d.id == "loom.osc.sine"));
 }
@@ -51,7 +51,7 @@ fn a_name_that_starts_with_the_query_comes_first() {
             "loom.phase.mirror",
             "loom.phase.reset",
             "loom.phase.reverse",
-            "loom.phase.scale",
+            "loom.phase.ratio",
             "loom.phase.shift",
             "loom.phase.trigger",
             "loom.phase.warp"

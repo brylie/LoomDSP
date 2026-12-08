@@ -30,7 +30,7 @@ fn a_modules_words_become_sentences() {
 /// and "Delay Line. 200 ms." (module-faces.md, The taps face, by module).
 #[test]
 fn the_delay_lines_face_shows_its_time() {
-    let (controller, id) = one("loom.time.delay");
+    let (controller, id) = one("loom.fx.delay-line");
     let node = controller.graph().node(id).unwrap();
     let d = node.descriptor;
     let (_, face) = d.face().expect("the Delay Line has a face");
@@ -64,7 +64,7 @@ fn the_delay_lines_face_shows_its_time() {
 /// handle; and its words (module-faces.md, The taps face, by module).
 #[test]
 fn the_all_pass_face_shows_its_impulse_response() {
-    let (controller, id) = one("loom.time.allpass");
+    let (controller, id) = one("loom.filter.all-pass");
     let node = controller.graph().node(id).unwrap();
     let d = node.descriptor;
     let (_, face) = d.face().expect("the All-Pass has a face");
@@ -96,7 +96,7 @@ fn the_all_pass_face_shows_its_impulse_response() {
 /// modulation).
 #[test]
 fn the_delay_lines_band_runs_from_its_time_to_time_now() {
-    let (controller, line) = one("loom.time.delay");
+    let (controller, line) = one("loom.fx.delay-line");
     let node = controller.graph().node(line).unwrap();
     let face = node.descriptor.face().unwrap().1;
     let (anchor, axis, spec) = crate::faces::band_terms(face, node, 0, 48_000.0, TEMPO).unwrap();
@@ -140,7 +140,7 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
     use loom_canvas::CanvasEvent;
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let line = c.add_module("loom.time.delay").unwrap();
+    let line = c.add_module("loom.fx.delay-line").unwrap();
     let up = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(up, "value", 0.14).unwrap();
     app.commit();
@@ -773,7 +773,7 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
         quarters_per_bar: 4.0,
     };
     assert_eq!(beats_at("loom.fx.delay", slow), places(&[0.75, 1.5, 3.0, 6.0]));
-    for module in ["loom.time.delay", "loom.time.allpass"] {
+    for module in ["loom.fx.delay-line", "loom.filter.all-pass"] {
         assert!(beats_at(module, TEMPO).is_empty(), "{module} has no tempo");
     }
 }
@@ -797,7 +797,7 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
     let delay = key("loom.fx.delay", TEMPO);
     assert_ne!(delay, key("loom.fx.delay", faster));
     assert_ne!(delay, key("loom.fx.delay", three));
-    assert_eq!(key("loom.time.delay", TEMPO), key("loom.time.delay", faster));
+    assert_eq!(key("loom.fx.delay-line", TEMPO), key("loom.fx.delay-line", faster));
 }
 
 /// The Delay's face under a tempo ramp, an LFO at 8 Hz on the Transport's

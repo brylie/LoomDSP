@@ -25,8 +25,9 @@
 use super::Window;
 use crate::field::run_id;
 use crate::focus::AccessNodes;
-use crate::layout::RadioPart;
+use crate::radio::{RadioPart, group_around};
 use crate::view::Layer;
+use crate::widget::Widget;
 use accesskit::{Node, NodeId};
 use loom_ui_core::{IdTable, Point, Rect, UiId};
 
@@ -34,7 +35,7 @@ use loom_ui_core::{IdTable, Point, Rect, UiId};
 /// change without dropping the order of a different panel's thousands of stops.
 #[derive(PartialEq, Eq)]
 pub(super) enum FocusPart {
-    Stop(UiId, bool, Option<RadioPart>),
+    Stop(UiId, bool, Option<(RadioPart, Option<usize>)>),
     Slot(UiId),
 }
 
@@ -45,7 +46,11 @@ pub(super) fn focus_parts(layout: &crate::Layout) -> Vec<FocusPart> {
         if record.focusable
             && let Some(id) = &record.id
         {
-            parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab, record.radio));
+            let radio = match &record.widget {
+                Some(Widget::Radio(part)) => Some((*part, group_around(layout.records(), record.parent))),
+                _ => None,
+            };
+            parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab, radio));
         }
         if let Some(slot) = &record.slot {
             parts.push(FocusPart::Slot(slot.clone()));
@@ -110,11 +115,12 @@ impl Window {
             .map(|stop| {
                 let panel = self.panel_of(stop)?;
                 let layout = &self.records[panel].layout;
-                match layout.records()[layout.index_of(stop)?].radio {
-                    Some(RadioPart::Radio {
-                        group: Some(group),
-                        selected,
-                    }) => Some((panel.clone(), group, selected)),
+                let record = &layout.records()[layout.index_of(stop)?];
+                match &record.widget {
+                    Some(Widget::Radio(RadioPart::Radio { selected })) => {
+                        let group = group_around(layout.records(), record.parent)?;
+                        Some((panel.clone(), group, *selected))
+                    }
                     _ => None,
                 }
             })
@@ -204,13 +210,6 @@ impl Window {
         Some(radios[next].clone())
     }
 
-    /// Whether the radio with UI ID `id` is the chosen one of its group:
-    /// `None` when it is no radio in a group.
-    pub(crate) fn radio_chosen(&self, id: &UiId) -> Option<bool> {
-        let at = self.stops.iter().position(|stop| stop == id)?;
-        self.groups.get(at).cloned().flatten().map(|(_, _, selected)| selected)
-    }
-
     /// Adds the focus stops of the panel keyed `key` to `stops`, in build
     /// order, with each slot's panel at the slot's place.
     fn panel_stops(&self, key: &UiId, stops: &mut Vec<UiId>) {
@@ -278,17 +277,19 @@ impl Window {
             .as_ref()
     }
 
-    /// The settings of the slider with UI ID `id`, and where it is in the
-    /// window, as last laid out: `None` for any other element.
-    pub(crate) fn slider_of(&self, id: &UiId) -> Option<(crate::slider::Slider, loom_ui_core::Rect)> {
+    /// The widget with UI ID `id`, one of the runtime's own kinds, and
+    /// where it is in the window, as last laid out: `None` for any other
+    /// element.
+    pub(crate) fn widget_of(&self, id: &UiId) -> Option<(crate::widget::Widget, loom_ui_core::Rect)> {
         let panel = self.panel_of(id)?;
-        let slider = self.records[panel]
+        let widget = self.records[panel]
             .layout
             .records()
             .iter()
             .find(|element| element.id.as_ref() == Some(id))?
-            .slider?;
-        Some((slider, self.bounds(id)?))
+            .widget
+            .clone()?;
+        Some((widget, self.bounds(id)?))
     }
 
     /// What the select with UI ID `id` shows, where it is in the window,
@@ -302,7 +303,10 @@ impl Window {
             .records()
             .iter()
             .find(|element| element.id.as_ref() == Some(id))?;
-        let select = element.select.as_deref()?.clone();
+        let crate::widget::Widget::Select(select) = element.widget.as_ref()? else {
+            return None;
+        };
+        let select = (**select).clone();
         // Scrolled out of view: nothing of it is left once it is cut by the
         // clip around it in its panel, then by its panel's own clip in the
         // window, as in a slot a container scrolled away. Both cuts go on one

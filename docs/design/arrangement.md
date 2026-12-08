@@ -32,11 +32,11 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
 ### Counter details
 
-**Status:** Implemented ([#175](https://github.com/brylie/LoomDSP/issues/175)). Code: `loom.logic.counter` in `loom-modules/src/logic/counter.rs`.
+**Status:** Implemented ([#175](https://github.com/brylie/LoomDSP/issues/175)). Code: `loom.clock.counter` in `loom-modules/src/logic/counter.rs`.
 
 | | |
 |---|---|
-| ID | `loom.logic.counter` (MT-LOGIC-04) |
+| ID | `loom.clock.counter` (MT-LOGIC-04) |
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
 | Parameters | `steps`, 1 to 64, default 4 |
@@ -61,11 +61,11 @@ Acceptance criteria:
 
 ### Step Select details
 
-**Status:** Implemented ([#49](https://github.com/brylie/LoomDSP/issues/49)). Code: `loom.logic.step-select` in `loom-modules/src/logic/step_select.rs`.
+**Status:** Implemented ([#49](https://github.com/brylie/LoomDSP/issues/49)). Code: `loom.gate.step-select` in `loom-modules/src/logic/step_select.rs`.
 
 | | |
 |---|---|
-| ID | `loom.logic.step-select` (MT-LOGIC-05) |
+| ID | `loom.gate.step-select` (MT-LOGIC-05) |
 | Inputs | `phase` (default bar phase), `enable` (gate, default high) |
 | Outputs | `gate1` to `gate8` (gates) |
 | Parameters | `steps`, 2 to 8, default 4 |

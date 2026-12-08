@@ -185,8 +185,8 @@ fn polarity_follows_the_source_unless_overridden() {
     use loom_core::{EngineConfig, OutputRef, create_engine};
 
     let mut controller = create_engine(loom_modules::registry(), EngineConfig::default()).controller;
-    let env = controller.add_module("loom.env.envelope").unwrap();
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let env = controller.add_module("loom.mod.envelope").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     let cutoff = controller
         .graph()
         .node(filter)
@@ -214,9 +214,9 @@ fn an_exposed_name_uses_the_name_the_tile_shows() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.filter.svf@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1"),
-            PatchModule(id: 3, kind: "loom.env.envelope@1"),
+            PatchModule(id: 1, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 3, kind: "loom.mod.envelope@1"),
             PatchModule(id: 4, kind: "other.thing@1"),
             PatchModule(id: 5, kind: "other.thing@1"),
             PatchModule(id: 6, kind: "other.single@1", label: Some("Mine")),

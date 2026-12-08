@@ -61,12 +61,12 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Ladder Sweep"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.2, "curve": 0.5}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.2, "curve": 0.5}),
         PatchModule(id: 4, kind: "loom.filter.ladder@1", params: {"cutoff": 300, "resonance": 0.7}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 6, kind: "loom.level.scale@1", params: {"factor": 0.3}),
+        PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
@@ -83,5 +83,5 @@ Patch(
 
 - [How a ladder filter sings](../learn/ladder-filter.md)
 - [Pitch at 0.1 per octave](../learn/pitch.md)
-- [SVF](loom.filter.svf.md)
-- [One-Pole](loom.filter.onepole.md)
+- [SVF](loom.filter.multimode.md)
+- [One-Pole](loom.filter.one-pole.md)
