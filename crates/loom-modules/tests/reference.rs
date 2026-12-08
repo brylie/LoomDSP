@@ -1092,6 +1092,32 @@ fn struct_select() {
         .check(reference!("struct_select"));
 }
 
+/// Note Variation: twelve notes over a slow pitch wave in C major, each
+/// with a chance to drop, up to 4 ms late, up to half as loud, and up to 2
+/// scale steps away.
+#[test]
+fn note_variation() {
+    Harness::new(&loom_modules::note::VARIATION)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .scale_tables(c_major_tables())
+        .param("chance", 0.8)
+        .param("delay", 0.004)
+        .param("velocity", 0.5)
+        .param("scale_steps", 2.0)
+        .param("seed", 11.0)
+        .input(
+            "pitch",
+            Signal::from_fn(|frame| 0.05 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
+        )
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if frame % 400 < 250 { 1.0 } else { 0.0 }),
+        )
+        .input("velocity", Signal::constant(0.9))
+        .check(reference!("note_variation"));
+}
+
 /// Note Filter: six notes climbing an octave each half-step of the range,
 /// with soft and loud velocities, split by a range around middle C and a
 /// velocity range from 50 %.
@@ -1174,6 +1200,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::voice::ASSIGN,
         &loom_modules::note::CHORD,
         &loom_modules::note::FILTER,
+        &loom_modules::note::VARIATION,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,
@@ -1197,6 +1224,7 @@ fn every_dsp_module_has_a_reference_test() {
         &transport::TRANSPORT,
         &pitch::SCALE,
         &pitch::QUANTISE,
+        &pitch::MATH,
         &display::SPECTRUM,
         &display::XY,
         &structure::INPUT,
@@ -1931,6 +1959,28 @@ fn pitch_quantise() {
             Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
         )
         .check(reference!("pitch_quantise"));
+}
+
+/// Reference render for `loom.pitch.math`: a slow wave over two octaves
+/// moved 2 steps up C major, a fifth up by the ratio 3 over 2, with an
+/// octave down and a 50-cent spread, and a stepped pitch added.
+#[test]
+fn pitch_math() {
+    Harness::new(&pitch::MATH)
+        .reference_outputs(&["pitch", "low", "high"])
+        .frames(4_800)
+        .scale_tables(c_major_tables())
+        .param("scale_steps", 2.0)
+        .param("ratio_top", 3.0)
+        .param("ratio_bottom", 2.0)
+        .param("octave", -1.0)
+        .param("spread", 50.0)
+        .input(
+            "pitch",
+            Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
+        )
+        .input("add", Signal::from_fn(|frame| (frame / 1_200) as f32 / 120.0))
+        .check(reference!("pitch_math"));
 }
 
 /// Reference render for `loom.pitch.quantise` in On trigger mode: the same

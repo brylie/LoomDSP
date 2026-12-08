@@ -26,6 +26,11 @@ pub(crate) fn stream(seed: u32, channel: usize, number: u32) -> Rng {
 /// it to this list.
 pub(crate) const VOICE_SPREAD_STREAM: u32 = 64;
 
+/// The first of the four stream numbers Note variation draws from, 65 to
+/// 68: chance, delay, velocity, and pitch (`docs/design/note-effects.md`,
+/// Note variation).
+pub(crate) const VARIATION_STREAMS: u32 = 65;
+
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
     ParamSpec {

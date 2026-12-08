@@ -90,6 +90,8 @@ Patch(
         PatchModule(id: 99, kind: "loom.clock.transport@1", position: Some((2400.0, 0.0))),
         PatchModule(id: 100, kind: "loom.display.number@1", position: Some((0.0, 6180.0))),
         PatchModule(id: 102, kind: "loom.note.filter@1", position: Some((0.0, 6780.0))),
+        PatchModule(id: 103, kind: "loom.pitch.math@1", position: Some((600.0, 6780.0))),
+        PatchModule(id: 104, kind: "loom.note.variation@1", position: Some((1500.0, 6780.0))),
     ],
     cables: [],
 )

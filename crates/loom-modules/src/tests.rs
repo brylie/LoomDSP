@@ -46,6 +46,8 @@ fn panels_follow_the_spec() {
         // Chord, Panel).
         ("loom.note.chord", "scale"),
         ("loom.note.chord", "root"),
+        ("loom.pitch.math", "scale"),
+        ("loom.note.variation", "scale"),
     ];
     for descriptor in super::ALL {
         // The modules the editor and the flattener add have no panel: they
@@ -203,7 +205,9 @@ fn panels_follow_the_spec() {
                 | ("loom.gate.step-select", "steps")
                 | ("loom.phase.ratio", "multiply" | "divide")
                 | ("loom.voice.split", "first")
-                | ("loom.fx.delay", "taps") => Some(Number),
+                | ("loom.fx.delay", "taps")
+                | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
+                | ("loom.note.variation", "scale_steps" | "seed") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }

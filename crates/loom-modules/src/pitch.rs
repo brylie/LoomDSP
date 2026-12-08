@@ -5,8 +5,10 @@
 
 use loom_core::{DataDefault, DataKind, DataSlotSpec, LaneKind, ParamOptions, ParamSpec, PatternSpec, PortIo};
 
+mod math;
 mod quantise;
 mod scale;
+pub use math::MATH;
 pub use quantise::QUANTISE;
 pub use scale::{IMPORTED, SCALE};
 

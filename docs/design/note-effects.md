@@ -3,7 +3,7 @@
 Modules that change notes on their way to a synth, and modules a player plays or reads to check a setup: pitch math, note filters, random variation, and the shared rules they follow.
 
 - **Kind:** living specification.
-- **Status:** Agreed with the M3 navigator on 2026-12-08 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)): the shared rules, Pitch math, Note filter, and Note variation.
+- **Status:** Implemented: the shared rules, the shared halves of a note source, Pitch math, Note filter, and Note variation. Agreed with the M3 navigator on 2026-12-08 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
 - **Decision behind it:** [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes are per-voice signals), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals).
 - **Use case and requirements:** UC2 (live play), UC10 (sequence chords and note clips). FR-LIB-13, FR-VOICE-02 to FR-VOICE-04.
 - **Background:** [Voices and polyphony](../learn/voices-and-polyphony.md), [Notes and chords](../learn/notes-and-chords.md), [Pitch](../learn/pitch.md), [Repeatable randomness](../learn/repeatable-randomness.md).
@@ -34,7 +34,7 @@ These hold for every module in this specification, unless its own section says o
 2. **Gates switch with hysteresis:** high above 0.2, low again below 0.1, and NaN is low ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). A rising edge is a note-on and a falling edge its note-off. A voice that a source upstream steals is low for one sample and rises again ([polyphony](polyphony.md), rule 21), so it is a note-off and a new note-on here too. *Why:* the module cannot tell a steal from a new key, and both start a new note on the synth.
 3. **A note keeps its settings.** What a module decides about a note (a chance, a delay, an offset, a range test) is decided on the frame of its rise and kept until the note ends. Later changes reach the next note. *Why:* a turned knob never cuts or moves a note that sounds, as on [Gate shaper](p2-modules.md#gate-shaper-mt-gate-01).
 4. **Times are whole samples,** rounded once, when the note is decided. A module counts its own frames, so the same input gives the same output at every block size (hard rule 2).
-5. **Scale steps follow the patch scale** read on that frame (`ctx.scale_at(i)`, [scale and tuning](scale-and-tuning.md#following-the-scale)), with the tuning's classes and period. A scale with no notes in counts as chromatic. *Why only the patch scale:* the steps here are small moves of a note already in a key, and one scale for the whole patch is what keeps parts in key together. A module of its own scale is the [Pitch quantiser](p2-modules.md#pitch-quantiser-mt-pitch-02)'s job.
+5. **Scale steps are scale-aware** as every pitch module is (TR-08, [scale and tuning](scale-and-tuning.md#following-the-scale)): a `scale` setting, 0 Patch (default) or 1 Own, with a one-lane `scale` data slot of one cell per class of the tuning, which a slot never set fills with every class. Patch reads the patch scale on that frame (`ctx.scale_at(i)`); Own reads the slot over the patch tuning. Either way the steps use the tuning's classes and period, and a scale with no notes in counts as chromatic. There is no `root`: a step here is counted from the note itself, not numbered from the scale's root, so a root would change nothing. *Why the same setting as Chord and the Quantiser:* there is one way to be scale-aware, so a player who knows one module knows them all.
 6. **A non-finite note value keeps its last finite value,** and a non-finite parameter reads its default ([module test harness](module-test-harness.md), rule 8).
 7. **A seeded module** follows the [rules for random modules](p2-modules.md#rules-for-all-modules-here) (rules 1 and 2): a `seed` parameter, and a `reset` trigger that restarts the sequence. Each copy mixes its voice and side into its streams ([polyphony](polyphony.md), rule 16), so eight voices vary apart.
 
@@ -56,8 +56,9 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 |---|---|
 | Inputs | `pitch` (pitch, default 0), `add` (pitch, default 0). Both `Downmix`. |
 | Outputs | `pitch`, `low`, `high` (pitch). |
-| Parameters | `scale_steps`: whole −24 to 24, default 0. `octave`: whole −4 to 4, unit `oct`, default 0. `semitones`: whole −12 to 12, unit `st`, default 0. `ratio_top` and `ratio_bottom`: whole 1 to 16, default 1. `spread`: 0 to 1,200 cents, default 0, 5 ms glide. |
-| Panel | Numbers for `scale_steps`, `octave`, and `semitones` in a row; numbers for `ratio_top` and `ratio_bottom` below them, with a knob for `spread`. 9 × 6. |
+| Parameters | `scale_steps`: whole −24 to 24, default 0. `octave`: whole −4 to 4, unit `oct`, default 0. `semitones`: whole −12 to 12, unit `st`, default 0. `ratio_top` and `ratio_bottom`: whole 1 to 16, default 1. `spread`: 0 to 1,200 cents, default 0, 5 ms glide. `scale`: 0 Patch (default), 1 Own (rule 5). |
+| Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
+| Panel | Numbers for `scale_steps`, `octave`, and `semitones` in a row; numbers for `ratio_top` and `ratio_bottom` below them, with a knob for `spread` centred in the third column. 15 × 5, since a number is 5 units wide. `scale` in the inspector, as on Chord. |
 
 - **The order:** `pitch = steps(input, scale_steps) + octave × 0.1 + semitones × 0.1 / 12 + log2(top / bottom) / 10 + add`. `low` is `pitch − spread / 24,000` and `high` is `pitch + spread / 24,000`, so the two are `spread` cents apart, centred on `pitch`. *Why scale steps first:* a scale step is counted on the input's own note. After a move by semitones the note would sit between scale notes and count from another anchor.
 - **Scale steps** follow rule 5, read on every frame, so a scale switch moves the output on its sample.
@@ -65,7 +66,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 - **`add`** is a second pitch summed in, 0.1 per octave, so a Pitch constant or an LFO patched there moves every voice.
 - **`spread`** glides over 5 ms, as a continuous control does; the whole-number parameters do not.
 - A non-finite `pitch` or `add` reads as 0 for that frame (rule 6 for a per-voice module with no note to keep).
-- **Words** (ADR-0016): module "Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitch, and gives a pair spread around it." `scale_steps` "Moves the pitch along the patch scale by this many notes." `ratio_top` "The top of a frequency ratio: 3 over 2 is a fifth." `spread` "How far apart the Low and High outputs are, centred on the pitch."
+- **Words** (ADR-0016): module "Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitch, and gives a pair spread around it." `scale_steps` "Moves the pitch along the scale by this many notes." `ratio_top` "The top of a frequency ratio: 3 over 2 is a fifth." `spread` "How far apart the Low and High outputs are, centred on the pitch."
 
 *Not a duplicate:* Pitch quantiser snaps a pitch to a scale; Pitch constant makes a pitch; Add sums two signals but knows no scale or ratio.
 
@@ -96,19 +97,21 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 |---|---|
 | Inputs | `pitch` (pitch, default 0), `gate` (gate, default 0), `velocity` (modulation, 0 to 1, default 1), `reset` (trigger, default 0). All `Downmix`. |
 | Outputs | `pitch`, `gate`, `velocity`. |
-| Parameters | `chance`: 0 to 1, shown as a percent, default 1. `delay`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0. `velocity`: 0 to 1, shown as a percent, default 0. `scale_steps`: whole 0 to 7, default 0. `seed` ([rule 7](#rules)). |
-| Panel | Knobs for `chance`, `delay`, and `velocity` in a row; `scale_steps` and `seed` as numbers below. 9 × 6. |
+| Parameters | `chance`: 0 to 1, shown as a percent, default 1. `delay`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0. `velocity`: 0 to 1, shown as a percent, default 0. `scale_steps`: whole 0 to 7, default 0. `seed` ([rule 7](#rules)). `scale`: 0 Patch (default), 1 Own (rule 5). |
+| Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
+| Panel | Knobs for `chance`, `delay`, and `velocity` in a row; `scale_steps` and `seed` as numbers below. 10 × 5, since two numbers are 10 units wide. `scale` in the inspector, as on Chord. |
 
 - **Each rise draws four numbers,** one from each of four streams, in the order chance, delay, velocity, pitch, on every rise, whether the note plays or not. *Why every draw every time:* the sequence stays in step with the notes, so lowering `chance` does not reshuffle the pitches and delays of the notes that still play.
 - **`chance`:** the note plays when its draw is below `chance`. At 1 every note plays; at 0 none does. A note that does not play changes no output: its gate stays low and its fall does nothing.
-- **`delay`:** the note starts `draw × delay` later, rounded to whole samples, and ends the same time after its input ends, so it keeps its length. If the output was high on the frame before the note starts (an earlier late note still sounding), that earlier note ends at the new note's rise, and the new note starts no earlier than the next frame, so the gate has its low sample ([polyphony](polyphony.md), rule 21). A note always lasts at least one sample. *Why only later:* a module cannot play a note before it arrives.
-- **`velocity`:** the output velocity is the input's times `1 − velocity × draw`, read at the rise and clamped to 0 to 1. *Why only softer:* a loud note pushed louder would stop at 1, so the variation would not be even.
-- **`scale_steps`:** the note moves by a whole number of scale steps from −`scale_steps` to +`scale_steps`, each equally likely, with the patch scale of the rise frame (rule 5). The move is kept as an offset for the whole note: the `pitch` output is the input pitch plus that offset, so a glide on the input still glides.
+- **`delay`:** the note starts `draw × delay` later, rounded to whole samples, and ends the same time after its input ends, so it keeps its length. If the output was high on the frame before the note starts (an earlier late note still sounding), that earlier note ends at the new note's rise, and the new note starts no earlier than the next frame, so the gate has its low sample ([polyphony](polyphony.md), rule 21). A note always lasts at least one sample. Notes start in the order they arrived: a note due before an earlier late note has started waits for it, and then starts after its low sample. At most 32 notes wait at once; a rise that would be one more does not play, though it still draws its four numbers. *Why only later:* a module cannot play a note before it arrives. *Why a limit:* the notes wait in a fixed list, so nothing is allocated while the module runs, and 32 notes inside a quarter of a second on one voice is far past any played part.
+- **The gate output** is 1 while a note that plays sounds and 0 otherwise, as Note filter's are.
+- **`velocity`:** the output velocity is the input's, frame by frame, times `1 − velocity × draw`, with the draw made at the rise, clamped to 0 to 1. A factor of exactly 1 passes the input as it is. *Why only softer:* a loud note pushed louder would stop at 1, so the variation would not be even.
+- **`scale_steps`:** the note moves by a whole number of scale steps from −`scale_steps` to +`scale_steps`, each equally likely, with the scale of the rise frame (rule 5). The move is kept as an offset for the whole note: the `pitch` output is the input pitch plus that offset, so a glide on the input still glides.
 - **Before a note plays,** the `pitch` output already carries the new note's offset from its rise frame, so an envelope that starts late reads the right pitch. After the note ends, the outputs hold (rule 24 of [polyphony](polyphony.md)).
 - **`reset`** restarts the four streams from the seed, before any rise on the same frame (M2 rule 2). It does not end a note.
 - **With every amount at its default,** chance 1 and the rest 0, the outputs are the inputs, sample for sample. *Why say it:* a player can leave the module in a patch and turn it up during a set.
 - **Seeds:** stream numbers 65 to 68 of `crate::rand::stream`, listed with the others there.
-- **Words:** module "Small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch." `chance` "How likely each note is to play." `delay` "Each note starts up to this much later." `velocity` "Lowers each note's velocity by up to this share." `scale_steps` "Moves each note by up to this many notes of the patch scale, up or down."
+- **Words:** module "Small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch." `chance` "How likely each note is to play." `delay` "Each note starts up to this much later." `velocity` "Lowers each note's velocity by up to this share." `scale_steps` "Moves each note by up to this many notes of the scale, up or down."
 
 *Not a duplicate:* Chance passes triggers, and Random makes values; this changes a note as a note, so its pitch, gate, and velocity stay together.
 
@@ -123,21 +126,20 @@ Voice assigner uses both, and its reference renders are unchanged by the move.
 
 ## Acceptance criteria
 
-- [ ] Pitch math: 2 scale steps in C major move E4 to G4, and E4 bent 20 cents up to G4 plus 20 cents. 0 steps leaves any pitch unchanged to the last bit.
-- [ ] Pitch math: ratio 3 over 2 adds log2(1.5) / 10; `spread` 100 gives `low` and `high` 100 cents apart around `pitch`.
-- [ ] Pitch math: a scale switch moves the output on its sample.
-- [ ] Note filter: a note decided in range stays on `gate` while its pitch glides out of range; the next note goes to `rest`.
-- [ ] Note filter: a crossed range reads the lower value as the low end.
-- [ ] Note variation: chance 1 with every amount at 0 is the input, bit for bit.
-- [ ] Note variation: chance 0 plays nothing; changing `chance` keeps the delays and pitches of the notes that still play.
-- [ ] Note variation: a late note keeps its length; a new rise while a late note sounds gives a one-sample low first.
-- [ ] Note variation: the same seed gives the same notes at block sizes 1, 77, and 512, and two voices of one bundle vary apart.
-- [ ] Voice assigner's reference renders are bit-identical after the move to the shared halves.
+- [x] Pitch math: 2 scale steps in C major move E4 to G4, and E4 bent 20 cents up to G4 plus 20 cents. 0 steps leaves any pitch unchanged to the last bit (`two_scale_steps_move_e_to_g_and_keep_a_bend`, `no_moves_leave_the_pitch_unchanged_to_the_bit`).
+- [x] Pitch math: ratio 3 over 2 adds log2(1.5) / 10; `spread` 100 gives `low` and `high` 100 cents apart around `pitch` (`a_ratio_of_three_over_two_adds_a_just_fifth`, `spread_sets_low_and_high_apart_around_the_pitch`).
+- [x] Pitch math and Note variation: a patch scale switch reaches both on its sample; with `scale` Own, the slot's scale is used and the patch scale is not (`a_key_change_reaches_pitch_math_on_its_sample`, `a_key_change_reaches_note_variation_on_its_sample`, and `own_uses_the_slot_and_not_the_patch_scale` in each module's tests).
+- [x] Note filter: a note decided in range stays on `gate` while its pitch glides out of range; the next note goes to `rest` (`a_note_keeps_its_output_while_it_glides`).
+- [x] Note filter: a crossed range reads the lower value as the low end (`a_crossed_range_reads_the_lower_end_as_low`).
+- [x] Note variation: chance 1 with every amount at 0 is the input, bit for bit, for a gate of 0 and 1 (`every_amount_at_its_default_passes_the_notes_through`).
+- [x] Note variation: chance 0 plays nothing; changing `chance` keeps the delays and pitches of the notes that still play (`chance_zero_plays_nothing`, `a_lower_chance_keeps_the_notes_that_still_play`).
+- [x] Note variation: a late note keeps its length; a new rise while a late note sounds gives a one-sample low first (`a_late_note_keeps_its_length`, `a_note_due_while_a_late_one_sounds_gets_a_low_sample`).
+- [x] Note variation: the same seed gives the same notes at block sizes 1, 77, and 512, and two voices of one bundle vary apart (`two_voices_vary_apart`, and every test at three block sizes).
+- [x] Voice assigner's reference renders are bit-identical after the move to the shared halves (checked at tolerance 0 in the commit that moved them).
 - [ ] Each module has a reference render, a help page, a module sheet, and its catalogue status.
 
 ## Out of scope
 
-- **An own scale** on Pitch math and Note variation (rule 5).
 - **Keeping a pitch inside a register** (Pitch math, proposed in the catalogue).
 - **Dropping a note that repeats one still sounding** (Note filter, proposed in the catalogue).
 - **Routing by MIDI channel** (Note filter, above).
