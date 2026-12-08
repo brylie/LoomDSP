@@ -126,9 +126,9 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
         12,
         5,
         &[
-            Widget::knob(0, 0, "rate"),
-            Widget::knob(3, 0, "spread"),
-            Widget::knob(6, 0, "pull"),
+            Widget::knob(1, 0, "rate"),
+            Widget::knob(4, 0, "spread"),
+            Widget::knob(7, 0, "pull"),
             Widget::light(0, 3, "fired1"),
             Widget::light(3, 3, "fired2"),
             Widget::light(6, 3, "fired3"),
