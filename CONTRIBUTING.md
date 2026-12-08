@@ -223,13 +223,13 @@ Every pull request runs these checks. All must pass before merging: the main bra
 
 Checks that share their setup run as steps of one job, each step also after a failed one, so one push shows every failure. **Lint and policy** runs Format, Spelling, ADR status, Test placement, Portable crates, Worktree target scripts, Licences, and Security advisories; it builds nothing. **Build checks** runs Clippy, Docs, WebAssembly, UI runtime without a toolkit, and MSRV, with one cache.
 
-CI tests on Linux only during the early alpha, to keep each run near 10 minutes. The macOS and Windows test jobs come back before the first release build. Until then, the macOS-only paths (Metal drawing, reduced motion through objc2-app-kit, CoreMIDI and CoreAudio) are tested only by `mise run check` on a Mac, and the Windows-only paths not at all. The weekly run also writes the code metrics report for the architecture review (`mise run metrics`).
+CI tests on Linux only during the early alpha, to keep each run near 10 minutes. The macOS and Windows test jobs come back before the first release build. Until then, the macOS-only paths (Metal drawing, reduced motion through objc2-app-kit, CoreMIDI and CoreAudio) are tested only by `mise run check` on a Mac, and the Windows-only paths not at all. The shards test the pull request's head commit, not the merge commit, and the ruleset does not require a branch to be up to date with `main`. So two pull requests that pass alone can break `main` together. Every push to `main` runs the full suite, so that shows there at once; if it happens, turn on "Require branches to be up to date before merging" in the ruleset. The weekly run also writes the code metrics report for the architecture review (`mise run metrics`).
 
 | Check | What it checks | Run it locally |
 |---|---|---|
 | Format | `rustfmt` style | `mise run fmt` |
 | Clippy | Lint groups set in the workspace `Cargo.toml`: correctness, suspicious, complexity, perf, style, cargo | `mise run clippy` |
-| Coverage tests (1/4 to 4/4) | All tests on Linux, run with [nextest](https://nexte.st) with line coverage, in four shards side by side (`--partition count:K/4`). Each writes its lcov report, also after a failed test | `mise run coverage-tests` with `LOOM_COVERAGE_PARTITION=count:1/4`, then `mise run coverage-lcov` |
+| Coverage tests (1/4 to 4/4) | All tests on Linux, run with [nextest](https://nexte.st) with line coverage, in four shards side by side (`--partition slice:K/4`). Each writes its lcov report, also after a failed test | `mise run coverage-tests` with `LOOM_COVERAGE_PARTITION=slice:1/4`, then `mise run coverage-lcov` |
 | Coverage | Merges the shards' reports (`scripts/coverage_merge.py`), fails under the minimum or when a shard's report is missing or differs, and sends coverage and test results to Codecov, also after a failed test, and coverage to GitHub when every shard passed | `mise run coverage` (one run, no shards) |
 | Doc tests and benchmarks | The doc tests, and the benchmarks build | `mise run doctest`, `cargo bench -p loom-modules -p loom-codecs --no-run` |
 | Docs | API docs build without warnings | `mise run docs` |

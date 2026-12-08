@@ -16,6 +16,7 @@ Without RUN_ID it reads the latest finished run of ci.yml on main. It needs
 """
 
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime
@@ -26,6 +27,12 @@ SETUP = ("checkout", "mise-action", "apt-get", "rust-cache", "Set up job", "Comp
 def gh_json(*args):
     """Runs `gh` and parses its JSON output."""
     return json.loads(subprocess.run(["gh", *args], capture_output=True, text=True, check=True).stdout)
+
+
+def clean(text):
+    """A job or step name without control characters, which could change
+    the terminal (names come from the workflow file of any branch)."""
+    return re.sub(r"[\x00-\x1f\x7f]", "", text)
 
 
 def when(text):
@@ -69,8 +76,8 @@ def main():
             if any(word in step["name"] for word in SETUP):
                 setup += took
             if took >= 8:
-                steps.append(f"{step['name'][:40]} {took:.0f}s")
-        print(f"{seconds(job) / 60:4.1f} {wait / 60:5.1f}  {job['name']} | {', '.join(steps)}")
+                steps.append(f"{clean(step['name'])[:40]} {took:.0f}s")
+        print(f"{seconds(job) / 60:4.1f} {wait / 60:5.1f}  {clean(job['name'])} | {', '.join(steps)}")
     print(f"\nSetup steps (checkout, mise, apt, cache, runner set-up), all jobs: {setup / 60:.1f} min")
 
 

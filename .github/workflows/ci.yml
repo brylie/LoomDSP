@@ -38,6 +38,7 @@ jobs:
   # push shows every failure.
   lint:
     name: Lint and policy
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -103,13 +104,20 @@ jobs:
   # job with one cache. Each step runs after a failed one too.
   build:
     name: Build checks
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-libasound2-dev
+      - run: sh scripts/ci-apt-install.sh libasound2-dev
       - uses: Swatinem/rust-cache@v2
       # Lint groups are configured in the workspace Cargo.toml.
       - name: Clippy
@@ -144,11 +152,14 @@ jobs:
   # `mise run check` on a Mac, and the Windows-only paths not at all.
   coverage-shard:
     name: Coverage tests (${{ matrix.shard }}/4)
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Keep LOOM_COVERAGE_SHARDS in the coverage job equal to this count.
+        # The one place that sets the number of shards. Each shard writes
+        # the count (strategy.job-total) beside its report, and the Coverage
+        # job checks that it got that many reports.
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
@@ -163,7 +174,13 @@ jobs:
       # and GPU buffers. It is the only Vulkan device here, so wgpu picks it
       # with no setting; if a runner ever has a second,
       # WGPU_ADAPTER_NAME=llvmpipe picks this one.
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev mesa-vulkan-drivers
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-libasound2-dev-mesa-vulkan-drivers
+      - run: sh scripts/ci-apt-install.sh libasound2-dev mesa-vulkan-drivers
       # One cache for every shard: they build the same thing.
       - uses: Swatinem/rust-cache@v2
         with:
@@ -175,7 +192,7 @@ jobs:
       - name: Tests with line coverage
         run: mise run coverage-tests
         env:
-          LOOM_COVERAGE_PARTITION: count:${{ matrix.shard }}/4
+          LOOM_COVERAGE_PARTITION: slice:${{ matrix.shard }}/${{ strategy.job-total }}
           # The drawing tests (crates/loom-app/tests/screenshot.rs, the
           # harness's captures, and the layout comparison) must draw and
           # compile canvas.wgsl, and fail, naming the cause, if no adapter is
@@ -191,11 +208,17 @@ jobs:
       - name: Coverage report
         if: ${{ !cancelled() }}
         run: mise run coverage-lcov
+      # Always written, so the artifact's root is always target/ and the
+      # Coverage job finds each file at the same path.
+      - name: Shard count
+        if: ${{ !cancelled() }}
+        run: echo "${{ strategy.job-total }}" > target/coverage-shards
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: coverage-shard-${{ matrix.shard }}
           path: |
+            target/coverage-shards
             target/lcov.info
             target/nextest/ci/junit.xml
           retention-days: 1
@@ -211,6 +234,7 @@ jobs:
     name: Coverage
     needs: coverage-shard
     if: ${{ !cancelled() }}
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -238,9 +262,15 @@ jobs:
       # or lists other files or lines.
       - name: Merge the shards
         id: merge
-        run: mise run coverage-merge shards/*/lcov.info
-        env:
-          LOOM_COVERAGE_SHARDS: "4"
+        run: |
+          # Every shard wrote the same count; a missing shard leaves fewer
+          # reports than that, and the merge fails.
+          total="$(cat shards/*/coverage-shards 2>/dev/null | sort -u)"
+          if [ -z "$total" ] || [ "$(printf '%s\n' "$total" | wc -l)" -ne 1 ]; then
+            echo "The shards' counts are missing or differ: '$total'" >&2
+            exit 1
+          fi
+          LOOM_COVERAGE_SHARDS="$total" mise run coverage-merge shards/*/lcov.info
       - name: Coverage summary
         if: ${{ !cancelled() && hashFiles('target/coverage/coverage.txt') != '' }}
         run: |
@@ -250,13 +280,14 @@ jobs:
             echo "Minimum line coverage: ${LOOM_COVERAGE_MIN}%"
             echo
             echo '```'
-            tail -n 1 target/coverage/coverage.txt
+            # A backtick in a file name would end the code block early.
+            tail -n 1 target/coverage/coverage.txt | tr '`' "'"
             echo '```'
             echo
             echo '<details><summary>Every file</summary>'
             echo
             echo '```'
-            cat target/coverage/coverage.txt
+            tr '`' "'" < target/coverage/coverage.txt
             echo '```'
             echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -295,7 +326,7 @@ jobs:
       - name: Test result files
         id: junit
         if: ${{ !cancelled() }}
-        run: echo "files=$(find shards -path '*/nextest/ci/junit.xml' | sort | paste -sd, -)" >> "$GITHUB_OUTPUT"
+        run: echo "files=$(find shards -name junit.xml | sort | paste -sd, -)" >> "$GITHUB_OUTPUT"
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && steps.junit.outputs.files != '' }}
         uses: codecov/codecov-action@v7
@@ -337,13 +368,20 @@ jobs:
   # system shows a build break.
   doctest:
     name: Doc tests and benchmarks
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-libasound2-dev
+      - run: sh scripts/ci-apt-install.sh libasound2-dev
       - uses: Swatinem/rust-cache@v2
       - name: Doc tests
         run: mise run doctest
@@ -354,6 +392,7 @@ jobs:
 
   loopback:
     name: Loopback capture (audio QA, device capture)
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -369,7 +408,13 @@ jobs:
       # PipeWire with its ALSA plugin, which is how cpal reaches it. A null
       # sink is the loopback: the tests play into it and capture its
       # monitor (docs/design/audio-qa.md, Device capture).
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-libasound2-dev-pipewire-pipewire-alsa-pipewire-pulse-wireplumber-pulseaudio-utils
+      - run: sh scripts/ci-apt-install.sh libasound2-dev pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
       - name: Null sink
         run: |
           systemctl --user start pipewire pipewire-pulse wireplumber
@@ -435,6 +480,7 @@ jobs:
   metrics:
     name: Code metrics (architecture review)
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -459,6 +505,7 @@ jobs:
     if: always()
     needs: [lint, build, coverage-shard, coverage, doctest, loopback]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check all jobs passed
         run: |

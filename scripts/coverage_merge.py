@@ -8,18 +8,21 @@ coverage-lcov`). CI runs the tests in shards, each with a part of the tests
 (the Coverage jobs in .github/workflows/ci.yml); locally there is one file.
 
 Every shard builds the same test binaries, so every report lists the same
-files and the same lines; only the hit counts differ. The script checks
+files, lines, and functions; only the hit counts differ. The script checks
 that, so a missing or partial shard fails instead of lowering the total
 quietly. With `--shards N` it also checks that there are exactly N files.
-A line is covered when any shard ran it, as in one unsharded run.
+A line or a function is covered when any shard ran it, as in one unsharded
+run: the hits of the shards add up.
 
 It writes into the `--out` folder:
 
-- `lcov.info`: the merged report, for Codecov;
+- `lcov.info`: the merged report, lines (`DA`) and functions (`FN`,
+  `FNDA`), for Codecov and the test review's unrun public functions;
 - `cobertura.xml`: the same lines, for GitHub's code coverage;
 - `coverage.txt`: lines, missed lines, and percent per file, and the total.
 
-It exits with status 1 if the total line coverage is under `--min` percent.
+It exits with status 1 if the total line coverage is under `--min` percent,
+if the reports hold no lines at all, or if a report cannot be read.
 
 The total counts the `DA` records: one per line that has code. Codecov and
 GitHub (and so the "Restrict code coverage" rule of the main branch
@@ -36,39 +39,63 @@ from xml.sax.saxutils import quoteattr
 
 
 class MergeError(Exception):
-    """The reports cannot be merged: a shard is missing or differs."""
+    """The reports cannot be merged: a shard is missing, unreadable, or
+    differs from the others."""
 
 
 def read_lcov(path):
-    """Reads an lcov file. Returns {source file: {line number: hits}}, in
-    the order of the file."""
+    """Reads an lcov file. Returns {source file: record}, in the order of the
+    file. A record holds "lines", {line number: hits}, and "functions",
+    {function name: [first line, hits]}."""
     files = {}
-    lines = None
-    with open(path, encoding="utf-8") as report:
-        for raw in report:
-            line = raw.rstrip("\n")
-            if line.startswith("SF:"):
-                name = line[3:]
-                if name in files:
-                    raise MergeError(f"{path}: {name} is listed twice")
-                lines = files[name] = {}
-            elif line.startswith("DA:"):
-                if lines is None:
-                    raise MergeError(f"{path}: a DA record before any SF record")
-                number, hits = line[3:].split(",")[:2]
-                lines[int(number)] = lines.get(int(number), 0) + int(hits)
-            elif line == "end_of_record":
-                lines = None
+    record = None
+    try:
+        with open(path, encoding="utf-8") as report:
+            for number, raw in enumerate(report, 1):
+                line = raw.rstrip("\n")
+                try:
+                    if line.startswith("SF:"):
+                        name = line[3:]
+                        if name in files:
+                            raise MergeError(f"{path}: {name} is listed twice")
+                        record = files[name] = {"lines": {}, "functions": {}}
+                    elif line == "end_of_record":
+                        record = None
+                    elif line.startswith(("DA:", "FN:", "FNDA:")):
+                        if record is None:
+                            raise MergeError(f"{path}:{number}: a record before any SF record")
+                        if line.startswith("DA:"):
+                            at, hits = line[3:].split(",")[:2]
+                            lines = record["lines"]
+                            lines[int(at)] = lines.get(int(at), 0) + int(hits)
+                        elif line.startswith("FN:"):
+                            at, function = line[3:].split(",", 1)
+                            record["functions"].setdefault(function, [int(at), 0])[0] = int(at)
+                        else:
+                            hits, function = line[5:].split(",", 1)
+                            record["functions"].setdefault(function, [None, 0])[1] += int(hits)
+                except ValueError as error:
+                    raise MergeError(f"{path}:{number}: cannot read {line!r} ({error})") from error
+    except OSError as error:
+        raise MergeError(f"cannot read {path}: {error}") from error
+    for name, record in files.items():
+        for function, (at, _) in record["functions"].items():
+            if at is None:
+                raise MergeError(f"{path}: {name} has FNDA for {function} but no FN")
     return files
 
 
 def merge(reports):
-    """Merges the reports of `read_lcov`, adding the hits of each line.
-    Raises MergeError if the reports do not list the same files and lines."""
+    """Merges the reports of `read_lcov`, adding the hits of each line and
+    each function. Raises MergeError if the reports do not list the same
+    files, lines, and functions."""
     if not reports:
         raise MergeError("no reports to merge")
-    (first_path, merged), rest = reports[0], reports[1:]
-    merged = {name: dict(lines) for name, lines in merged.items()}
+    (first_path, first), rest = reports[0], reports[1:]
+    merged = {
+        name: {"lines": dict(record["lines"]), "functions": {f: list(v) for f, v in record["functions"].items()}}
+        for name, record in first.items()
+    }
     for path, files in rest:
         if set(files) != set(merged):
             only_here = sorted(set(files) - set(merged))[:3]
@@ -77,11 +104,17 @@ def merge(reports):
                 f"{path} and {first_path} list different files"
                 f" (only in {path}: {only_here}; only in {first_path}: {only_first})"
             )
-        for name, lines in files.items():
-            if set(lines) != set(merged[name]):
+        for name, record in files.items():
+            into = merged[name]
+            if set(record["lines"]) != set(into["lines"]):
                 raise MergeError(f"{path} and {first_path} list different lines of {name}")
-            for number, hits in lines.items():
-                merged[name][number] += hits
+            functions = {f: at for f, (at, _) in record["functions"].items()}
+            if functions != {f: at for f, (at, _) in into["functions"].items()}:
+                raise MergeError(f"{path} and {first_path} list different functions of {name}")
+            for at, hits in record["lines"].items():
+                into["lines"][at] += hits
+            for function, (_, hits) in record["functions"].items():
+                into["functions"][function][1] += hits
     return merged
 
 
@@ -96,11 +129,18 @@ def percent(found, hit):
 
 
 def write_lcov(files, path):
-    """Writes the merged lines as an lcov file."""
+    """Writes the merged lines and functions as an lcov file."""
     with open(path, "w", encoding="utf-8") as out:
-        for name, lines in files.items():
+        for name, record in files.items():
+            lines, functions = record["lines"], record["functions"]
             found, hit = totals(lines)
             out.write(f"SF:{name}\n")
+            for function, (at, _) in functions.items():
+                out.write(f"FN:{at},{function}\n")
+            for function, (_, hits) in functions.items():
+                out.write(f"FNDA:{hits},{function}\n")
+            run = sum(1 for _, hits in functions.values() if hits > 0)
+            out.write(f"FNF:{len(functions)}\nFNH:{run}\n")
             for number in sorted(lines):
                 out.write(f"DA:{number},{lines[number]}\n")
             out.write(f"LF:{found}\nLH:{hit}\nend_of_record\n")
@@ -121,6 +161,7 @@ def rate(found, hit):
 def write_cobertura(files, path, root):
     """Writes the merged lines as a Cobertura XML file, one package per
     folder and one class per file, with paths under `root`."""
+    files = {name: record["lines"] for name, record in files.items()}
     found = sum(len(lines) for lines in files.values())
     hit = sum(totals(lines)[1] for lines in files.values())
     packages = {}
@@ -159,7 +200,9 @@ def write_cobertura(files, path, root):
 
 
 def summary(files, root):
-    """A table of lines, missed lines, and percent per file, then the total."""
+    """A table of lines, missed lines, and percent per file, then the total.
+    Returns the table, the total percent, and the number of lines."""
+    files = {name: record["lines"] for name, record in files.items()}
     rows = []
     all_found = all_hit = 0
     for name in sorted(files, key=lambda n: relative(n, root)):
@@ -171,7 +214,7 @@ def summary(files, root):
     width = max(len(row[0]) for row in rows)
     text = [f"{'File':<{width}}  {'Lines':>8}  {'Missed':>8}  {'Cover':>7}"]
     text += [f"{name:<{width}}  {found:>8}  {missed:>8}  {cover:>6.2f}%" for name, found, missed, cover in rows]
-    return "\n".join(text) + "\n", percent(all_found, all_hit)
+    return "\n".join(text) + "\n", percent(all_found, all_hit), all_found
 
 
 def main(argv=None):
@@ -190,13 +233,21 @@ def main(argv=None):
     except MergeError as error:
         print(f"coverage_merge: {error}", file=sys.stderr)
         return 1
-    os.makedirs(args.out, exist_ok=True)
-    write_lcov(files, os.path.join(args.out, "lcov.info"))
-    write_cobertura(files, os.path.join(args.out, "cobertura.xml"), args.root)
-    text, total = summary(files, args.root)
-    with open(os.path.join(args.out, "coverage.txt"), "w", encoding="utf-8") as out:
-        out.write(text)
+    text, total, found = summary(files, args.root)
+    try:
+        os.makedirs(args.out, exist_ok=True)
+        write_lcov(files, os.path.join(args.out, "lcov.info"))
+        write_cobertura(files, os.path.join(args.out, "cobertura.xml"), args.root)
+        with open(os.path.join(args.out, "coverage.txt"), "w", encoding="utf-8") as out:
+            out.write(text)
+    except OSError as error:
+        print(f"coverage_merge: cannot write the reports: {error}", file=sys.stderr)
+        return 1
     print(text.splitlines()[-1])
+    if found == 0:
+        # No lines at all would read as 100%: a broken report, not a pass.
+        print("coverage_merge: the reports hold no lines with code", file=sys.stderr)
+        return 1
     if total < args.min:
         print(f"coverage_merge: line coverage {total:.2f}% is under the minimum of {args.min:g}%", file=sys.stderr)
         return 1

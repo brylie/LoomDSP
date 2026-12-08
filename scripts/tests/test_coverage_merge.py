@@ -5,9 +5,13 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, SCRIPTS)
+sys.path.insert(0, os.path.join(os.path.dirname(SCRIPTS), ".claude", "skills", "review-tests", "scripts"))
 import coverage_merge
+import measure_tests
 
 ROOT = "/work/loom"
 
@@ -16,6 +20,9 @@ ROOT = "/work/loom"
 # not read (it counts the DA records).
 SHARD_A = f"""SF:{ROOT}/crates/a/src/lib.rs
 FN:1,f
+FN:4,g
+FNDA:2,f
+FNDA:0,g
 DA:1,3
 DA:2,0
 DA:4,0
@@ -29,6 +36,10 @@ end_of_record
 """
 
 SHARD_B = f"""SF:{ROOT}/crates/a/src/lib.rs
+FN:1,f
+FN:4,g
+FNDA:1,f
+FNDA:0,g
 DA:1,0
 DA:2,5
 DA:4,0
@@ -69,8 +80,54 @@ class Merge(unittest.TestCase):
         files = coverage_merge.merge(
             [("a", coverage_merge.read_lcov(self.write("a", SHARD_A))), ("b", coverage_merge.read_lcov(self.write("b", SHARD_B)))]
         )
-        self.assertEqual(files[f"{ROOT}/crates/a/src/lib.rs"], {1: 3, 2: 5, 4: 0})
-        self.assertEqual(files[f"{ROOT}/crates/b/src/lib.rs"], {10: 1, 11: 0})
+        self.assertEqual(files[f"{ROOT}/crates/a/src/lib.rs"]["lines"], {1: 3, 2: 5, 4: 0})
+        self.assertEqual(files[f"{ROOT}/crates/b/src/lib.rs"]["lines"], {10: 1, 11: 0})
+
+    def test_function_hits_add_up_over_the_shards(self):
+        files = coverage_merge.merge(
+            [("a", coverage_merge.read_lcov(self.write("a", SHARD_A))), ("b", coverage_merge.read_lcov(self.write("b", SHARD_B)))]
+        )
+        self.assertEqual(files[f"{ROOT}/crates/a/src/lib.rs"]["functions"], {"f": [1, 3], "g": [4, 0]})
+
+    def test_a_function_run_in_either_shard_counts_as_run(self):
+        only_b = SHARD_B.replace("FNDA:0,g", "FNDA:7,g")
+        self.run_merge(self.write("a", SHARD_A), self.write("b", only_b))
+        with open(self.out("lcov.info"), encoding="utf-8") as text:
+            merged = text.read()
+        self.assertIn("FN:4,g\n", merged)
+        self.assertIn("FNDA:7,g\n", merged)
+        self.assertIn("FNF:2\nFNH:2\n", merged)
+
+    def test_a_shard_with_other_functions_fails(self):
+        other = SHARD_B.replace("FN:4,g", "FN:5,g")
+        self.assertEqual(self.run_merge(self.write("a", SHARD_A), self.write("b", other), minimum=0), 1)
+
+    def test_reports_with_no_lines_fail(self):
+        empty = f"SF:{ROOT}/crates/a/src/lib.rs\nend_of_record\n"
+        self.assertEqual(self.run_merge(self.write("a", empty), self.write("b", empty), minimum=0), 1)
+
+    def test_a_missing_report_fails(self):
+        self.assertEqual(self.run_merge(self.write("a", SHARD_A), os.path.join(self.folder.name, "none.info"), minimum=0), 1)
+
+    def test_a_malformed_record_fails(self):
+        broken = SHARD_B.replace("DA:1,0", "DA:one,0")
+        self.assertEqual(self.run_merge(self.write("a", SHARD_A), self.write("b", broken), minimum=0), 1)
+
+    def test_the_test_review_finds_an_unrun_public_function_in_the_merged_report(self):
+        # The review reads FN and FNDA from the merged file and the source
+        # under its root: `g` ran in no shard, `f` in both.
+        root = os.path.join(self.folder.name, "repo")
+        os.makedirs(os.path.join(root, "crates", "a", "src"))
+        with open(os.path.join(root, "crates", "a", "src", "lib.rs"), "w", encoding="utf-8") as source:
+            source.write("pub fn f() {\n    one();\n}\npub fn g() {\n    two();\n}\n")
+        a = SHARD_A.replace(ROOT, root).replace("DA:4,0", "DA:5,0")
+        b = SHARD_B.replace(ROOT, root).replace("DA:4,0", "DA:5,0")
+        self.assertEqual(self.run_merge(self.write("a", a), self.write("b", b), minimum=0), 0)
+        measure_tests._SOURCES.clear()
+        report = measure_tests.coverage(Path(root), None, Path(self.out("lcov.info")))
+        unrun = report["unrun_pub_fns"]["a"]
+        self.assertEqual(len(unrun), 1, unrun)
+        self.assertIn("crates/a/src/lib.rs:4 g", unrun[0])
 
     def test_the_total_counts_the_da_lines(self):
         # 5 lines with code, 3 run in one shard or the other: 60%.
@@ -102,7 +159,7 @@ class Merge(unittest.TestCase):
     def test_the_merged_lcov_reads_back_the_same(self):
         self.run_merge(self.write("a", SHARD_A), self.write("b", SHARD_B))
         merged = coverage_merge.read_lcov(self.out("lcov.info"))
-        self.assertEqual(merged[f"{ROOT}/crates/a/src/lib.rs"], {1: 3, 2: 5, 4: 0})
+        self.assertEqual(merged[f"{ROOT}/crates/a/src/lib.rs"]["lines"], {1: 3, 2: 5, 4: 0})
         with open(self.out("lcov.info"), encoding="utf-8") as text:
             self.assertIn("LF:3\nLH:2\nend_of_record", text.read())
 

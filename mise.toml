@@ -100,7 +100,7 @@ description = "Run every test with line coverage, and write no report (coverage-
 # builds it just restored (about 2 minutes to build again). Doc tests are not
 # measured; the `doctest` task runs them.
 # LOOM_COVERAGE_PARTITION runs one part of the tests, as nextest's
-# `--partition` takes it (`count:2/4` is the second of four parts). CI sets it
+# `--partition` takes it (`slice:2/4` is the second of four parts). CI sets it
 # for each coverage shard. Unset, every test runs.
 run = [
   # A mise template, not a shell `if`, so the line runs in any shell,
