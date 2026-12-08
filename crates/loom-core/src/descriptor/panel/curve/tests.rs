@@ -1,0 +1,165 @@
+use super::*;
+use crate::descriptor::fixtures::*;
+use crate::descriptor::{DataDefault, DataSlotSpec, DisplayRange, DisplaySpec, LaneKind, PatternSpec};
+use crate::{CurveSpec, Panel};
+
+/// A curve slot called `curve`, and a pattern slot called `pattern`.
+static SLOTS: [DataSlotSpec; 2] = [
+    DataSlotSpec {
+        name: "curve",
+        label: "Shape",
+        description: "A drawn shape.",
+        kind: DataKind::Curve(CurveSpec {
+            wrap: false,
+            odd: false,
+            markers: &[],
+        }),
+        saved: true,
+        default: DataDefault::Empty,
+    },
+    DataSlotSpec {
+        name: "pattern",
+        label: "Pattern",
+        description: "Lanes of steps.",
+        kind: DataKind::Pattern(PatternSpec {
+            lanes: &[LaneKind::Gates],
+            steps: 16,
+            attributes: false,
+        }),
+        saved: true,
+        default: DataDefault::Empty,
+    },
+];
+
+/// A place from 0 to 1 and a trigger.
+static DISPLAYS: [DisplaySpec; 2] = [
+    DisplaySpec {
+        name: "place",
+        label: "Place",
+        description: "Where the curve is read.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+    DisplaySpec {
+        name: "hit",
+        label: "Hit",
+        description: "A trigger.",
+        kind: DisplayKind::Trigger,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+];
+
+/// A module with `widgets` on a panel 20 units wide and 14 high.
+fn module(widgets: &'static [Widget]) -> ModuleDescriptor {
+    ModuleDescriptor {
+        displays: &DISPLAYS,
+        data: &SLOTS,
+        panel: Panel::new(20, 14, widgets),
+        ..NAMED
+    }
+}
+
+/// `widgets`, kept for the rest of the test run, as a panel's widgets are.
+fn panel(widgets: Vec<Widget>) -> &'static [Widget] {
+    Box::leak(widgets.into_boxed_slice())
+}
+
+/// A curve edits its data slot and is no control: it binds no name, reads
+/// no display of its slot's name, takes no modulation, and is the size it
+/// declares.
+#[test]
+fn a_curve_binds_its_slot_and_no_parameter() {
+    static PANEL: [Widget; 1] = [Widget::curve(0, 0, "curve", 12, 7, Some("place"))];
+    let module = module(&PANEL);
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    let curve = &PANEL[0];
+    assert!(!curve.is_control());
+    assert!(!curve.reads_display());
+    assert!(!curve.binds("curve") && !curve.binds("place"));
+    assert_eq!(curve.data_slot(), Some("curve"));
+    assert_eq!(curve.params().count(), 0);
+    assert!(!curve.kind.takes_modulation());
+    assert_eq!(module.widget_size(curve), (12, 7));
+    assert_eq!(
+        curve.kind,
+        WidgetKind::Curve {
+            width: 12,
+            height: 7,
+            position: Some("place"),
+        }
+    );
+    assert_ne!(
+        curve.kind,
+        WidgetKind::Curve {
+            width: 12,
+            height: 7,
+            position: None,
+        }
+    );
+}
+
+/// The registry refuses each kind of bad curve, with a message that names
+/// the curve and its slot.
+#[test]
+fn the_registry_refuses_each_bad_curve() {
+    let on = |slot, position| panel(vec![Widget::curve(0, 0, slot, 9, 6, position)]);
+    let cases: [(&'static [Widget], &str); 8] = [
+        (on("nothing", None), "no such data slot"),
+        (on("pattern", None), "needs a curve slot"),
+        (
+            panel(vec![Widget::curve(0, 0, "curve", 8, 6, None)]),
+            "at least 9 units wide and 6 high",
+        ),
+        (
+            panel(vec![Widget::curve(0, 0, "curve", 9, 5, None)]),
+            "at least 9 units wide and 6 high",
+        ),
+        (
+            panel(vec![Widget::curve(0, 0, "curve", 9, 6, None).captioned("Shape")]),
+            "no caption of its own",
+        ),
+        (
+            panel(vec![
+                Widget::curve(0, 0, "curve", 9, 6, None),
+                Widget::curve(10, 0, "curve", 9, 6, None),
+            ]),
+            "one curve on a panel",
+        ),
+        (on("curve", Some("nothing")), "a display value of this module"),
+        (on("curve", Some("hit")), "cannot be a trigger"),
+    ];
+    for (widgets, expected) in cases {
+        let error = module(widgets).check_panel().unwrap_err();
+        assert!(error.contains("panel widget `"), "{error}");
+        assert!(error.contains("(curve)"), "{error}");
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+}
+
+/// A slot that makes no sense is left to the slot check, which names it
+/// better: the curve on it adds no message of its own.
+#[test]
+fn a_bad_curve_slot_is_the_slot_checks_to_name() {
+    static BAD: [DataSlotSpec; 1] = [DataSlotSpec {
+        name: "bad",
+        label: "Bad",
+        description: "Too many markers.",
+        kind: DataKind::Curve(CurveSpec {
+            wrap: false,
+            odd: false,
+            markers: &["a", "a"],
+        }),
+        saved: true,
+        default: DataDefault::Empty,
+    }];
+    static PANEL: [Widget; 1] = [Widget::curve(0, 0, "bad", 9, 6, None)];
+    let module = ModuleDescriptor {
+        data: &BAD,
+        panel: Panel::new(9, 6, &PANEL),
+        ..NAMED
+    };
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    assert!(BAD[0].problem().is_some());
+}

@@ -880,6 +880,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Shape { .. }
             | WidgetKind::Face { .. }
             | WidgetKind::Grid { .. }
+            | WidgetKind::Curve { .. }
             | WidgetKind::GridShow
             | WidgetKind::ChordField { .. }
             | WidgetKind::Button { .. } => false,
@@ -929,6 +930,11 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             hold: "hold",
         },
         WidgetKind::Grid { spec: &GRID },
+        WidgetKind::Curve {
+            width: 9,
+            height: 6,
+            position: None,
+        },
     ] {
         assert_eq!(kind.takes_modulation(), chosen(&kind), "{kind:?}");
     }
