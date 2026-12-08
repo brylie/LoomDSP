@@ -116,12 +116,21 @@ fn gain_scales_the_level() {
     assert!((level.last().unwrap() - 0.5).abs() < 1e-3, "{}", level.last().unwrap());
 }
 
-/// The `level` display reads the level in dB.
+/// The `gate` display lights with the gate, and the spoken line says so.
 #[test]
-fn the_display_reads_the_level_in_db() {
+fn the_display_and_spoken_line_follow_the_gate() {
     let mut follower = make(&[("attack", 0.0001)]);
     play(&mut follower, &[0.5; 4_800], &[0.5; 4_800]);
     let mut values = [0.0];
     follower.displays(&mut values);
-    assert!((values[0] - 20.0 * 0.5f32.log10()).abs() < 0.01, "{}", values[0]);
+    assert_eq!(values[0], 1.0);
+    let params: Vec<f32> = ENVELOPE_FOLLOWER.params.iter().map(|p| p.default).collect();
+    let line = spoken_line(&PanelRead {
+        displays: &values,
+        params: &params,
+        tempo: 120.0,
+        quarters_per_bar: 4.0,
+    });
+    assert!(line.starts_with("Envelope follower. Peak, attack "), "{line}");
+    assert!(line.ends_with(". Gate open."), "{line}");
 }

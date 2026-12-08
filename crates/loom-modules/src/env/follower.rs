@@ -4,9 +4,10 @@
 
 use crate::cached::Cached;
 use crate::mix::stereo_port;
+use loom_core::signal::pitch;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::dynamics::Detection;
 use loom_dsp::dynamics::follower::{Coefficients, Follower};
@@ -16,10 +17,15 @@ use loom_rt::Smoothed;
 /// The filter choices that use the cutoff: all but Off.
 const FILTERED: &[u32] = &[1, 2, 3];
 
+/// The largest sample the detector reads, +24 dB: a full-scale sound at the
+/// top of Gain. A larger one is held here, so a huge peak leaves a level the
+/// release brings down (rule 9).
+const MAX_LEVEL: f32 = 15.848_932;
+
 /// How far below the threshold the gate falls back, in dB (rule 7).
 const GATE_GAP_DB: f32 = 6.0;
 
-/// The level that reads as silence on the `level` display, in dB.
+/// The level in dB that silence reads as, below any threshold.
 const FLOOR_DB: f32 = -120.0;
 
 /// The filter's damping, 1/Q for a Q of 0.707 (rule 2).
@@ -145,32 +151,32 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(EnvelopeFollower::new(config))),
     panel: Panel::new(
-        18,
+        21,
         6,
         &[
             Widget::select(0, 0, "detect"),
             Widget::select(6, 0, "filter"),
             // The meter at the end, beside the controls that set what it
-            // shows (panels.md, Panel layout, rule 4).
-            Widget::meter(15, 0, "level"),
+            // shows (panels.md, Panel layout, rule 4). It meters `out`, so
+            // it reads the level in dB from the bottom, as an output meter.
+            Widget::meter(18, 0, "out"),
             Widget::knob(0, 2, "attack"),
             Widget::knob(3, 2, "release"),
             Widget::knob(6, 2, "gain"),
             Widget::knob(9, 2, "threshold").captioned("Thresh"),
             Widget::knob(12, 2, "cutoff"),
+            // The gate's light ends the row of knobs, beside the threshold
+            // and cutoff that move it.
+            Widget::light(15, 2, "gate").beside_knobs(),
         ],
-    ),
+    )
+    .spoken(spoken_line),
     displays: &[DisplaySpec {
-        name: "level",
-        label: "Level",
-        description: "The level being followed.",
+        name: "gate",
+        label: "Gate",
+        description: "Lit while the level is above the threshold.",
         kind: DisplayKind::Level,
-        range: DisplayRange {
-            format: loom_core::DisplayFormat::Number { decimals: 1 },
-            min: -60.0,
-            max: 0.0,
-            unit: "dB",
-        },
+        range: DisplayRange::UNIT,
         text: None,
     }],
     data: &[],
@@ -234,8 +240,6 @@ struct EnvelopeFollower {
     threshold: f32,
     /// Whether the gate is high, kept between frames for its two thresholds.
     open: bool,
-    /// The last level, in dB, for the display.
-    level_db: f32,
 }
 
 impl EnvelopeFollower {
@@ -267,16 +271,36 @@ impl EnvelopeFollower {
             coefficients: Cached::new(times, shares),
             filter_coefficients: Cached::new((params[Self::CUTOFF].default, rate), filter_coefficients),
             gain: smoothed(Self::GAIN),
-            cutoff: smoothed(Self::CUTOFF),
+            // Smoothed in the pitch domain, so a sweep moves evenly per
+            // octave, as the engine glides a logarithmic knob.
+            cutoff: Smoothed::new(
+                pitch::from_hz(params[Self::CUTOFF].default),
+                rate,
+                params[Self::CUTOFF].options.smooth_seconds,
+            ),
             detect: params[Self::DETECT].default,
             attack: times.attack,
             release: times.release,
             filter: params[Self::FILTER].default,
             threshold: params[Self::THRESHOLD].default,
             open: false,
-            level_db: FLOOR_DB,
         }
     }
+}
+
+/// "Envelope follower. Peak, attack 10.0 ms, release 150 ms. Gate open."
+fn spoken_line(read: &PanelRead<'_>) -> String {
+    let params = read.params;
+    let detect = ENVELOPE_FOLLOWER.params[EnvelopeFollower::DETECT]
+        .choice_name(params[EnvelopeFollower::DETECT])
+        .unwrap_or("Peak");
+    let time = |index: usize| loom_core::seconds_text(f64::from(params[index]), None);
+    let gate = if read.displays[0] >= 0.5 { "open" } else { "closed" };
+    format!(
+        "Envelope follower. {detect}, attack {}, release {}. Gate {gate}.",
+        time(EnvelopeFollower::ATTACK),
+        time(EnvelopeFollower::RELEASE)
+    )
 }
 
 /// A linear level in dB, floored at [`FLOOR_DB`].
@@ -324,10 +348,12 @@ impl Module for EnvelopeFollower {
                 shares,
             );
             let gain = gain.at_or(i, self.gain.tick()).max(0.0);
-            // Rule 9: a bad sample never reaches the filters.
-            let sides = [loom_dsp::guard(left_in[i]) * gain, loom_dsp::guard(right_in[i]) * gain];
+            // Rule 9: a bad sample never reaches the filters, and a sample
+            // past +24 dB is held there.
+            let side = |x: f32| (loom_dsp::guard(x) * gain).clamp(-MAX_LEVEL, MAX_LEVEL);
+            let sides = [side(left_in[i]), side(right_in[i])];
             let filter = Filter::of(filter.at_or(i, self.filter));
-            let cutoff = cutoff.at_or(i, self.cutoff.tick());
+            let cutoff = cutoff.at_or(i, pitch::to_hz(self.cutoff.tick()));
             let key = if filter == Filter::Off {
                 sides[0].abs().max(sides[1].abs())
             } else {
@@ -357,7 +383,6 @@ impl Module for EnvelopeFollower {
             }
             out[i] = level;
             gate_out[i] = f32::from(u8::from(self.open));
-            self.level_db = level_db;
         }
     }
 
@@ -368,7 +393,7 @@ impl Module for EnvelopeFollower {
             Self::RELEASE => self.release = value,
             Self::GAIN => self.gain.set_target(value),
             Self::FILTER => self.filter = value,
-            Self::CUTOFF => self.cutoff.set_target(value),
+            Self::CUTOFF => self.cutoff.set_target(pitch::from_hz(value)),
             Self::THRESHOLD => self.threshold = value,
             _ => {}
         }
@@ -377,7 +402,7 @@ impl Module for EnvelopeFollower {
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::GAIN => self.gain.gliding(),
-            Self::CUTOFF => self.cutoff.gliding(),
+            Self::CUTOFF => self.cutoff.gliding().map(pitch::to_hz),
             _ => None,
         }
     }
@@ -390,11 +415,10 @@ impl Module for EnvelopeFollower {
         self.gain.reset(self.gain.target());
         self.cutoff.reset(self.cutoff.target());
         self.open = false;
-        self.level_db = FLOOR_DB;
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.level_db;
+        values[0] = f32::from(u8::from(self.open));
     }
 }
 

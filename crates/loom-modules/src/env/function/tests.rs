@@ -177,3 +177,28 @@ fn the_preview_draws_the_shape() {
     params[FunctionGenerator::AFTER] = 1.0;
     assert_eq!(preview(&params, 1.0), 1.0);
 }
+
+/// The spoken line names the times, what follows the top, and the stage
+/// from the `stage` display.
+#[test]
+fn the_spoken_line_says_what_it_is_doing() {
+    let mut params: Vec<f32> = FUNCTION_GENERATOR.params.iter().map(|p| p.default).collect();
+    let read = |params: &[f32], stage: f32| {
+        spoken_line(&PanelRead {
+            displays: &[stage],
+            params,
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+        })
+    };
+    let line = read(&params, 1.0);
+    assert!(line.starts_with("Function generator. Rise "), "{line}");
+    assert!(line.ends_with(", falls after the rise. Rising."), "{line}");
+    params[FunctionGenerator::TIME_MODE] = 1.0;
+    params[FunctionGenerator::AFTER] = 1.0;
+    params[FunctionGenerator::LOOP] = 1.0;
+    assert_eq!(
+        read(&params, 0.0),
+        "Function generator. Rise 1/16, fall 1/4, holds at the top, loops. At rest."
+    );
+}

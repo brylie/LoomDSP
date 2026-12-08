@@ -19,6 +19,8 @@ use loom_test::{EXTREME_RENDER, Harness, Signal};
 const OWN_PHASE_PITCH: &str = "A huge pitch runs the own phase at its fastest for a while, so the wave comes back at another point in its cycle, as a Phase module's output does.";
 
 const EXCEPTIONS: &[(&str, &str, &str)] = &[
+    ("loom.mod.envelope-follower", "in", FOLLOWER_RELEASE),
+    ("loom.mod.function-generator", "in", FUNCTION_SLEW),
     (
         "loom.fx.dynamics",
         "in",
@@ -208,6 +210,8 @@ impl AllInputException {
 const DRIVE_LOW_CUT: &str = "A 300 dB peak rings down through Low cut, a 12 dB/octave high-pass at the 30 Hz default, whose tail decays as e^(-133 t): about 0.06 is left 0.28 s later, and the drive gain lifts that tail into the curve, too slow for the settling time. A linear filter's tail of that size passes; a curve after it makes the tail audible.";
 
 /// Why Dynamics still turns down after a huge peak, in its modes that do so.
+const FOLLOWER_RELEASE: &str = "A huge input is a real peak, held at +24 dB. The level falls from it at the release, 0.15 s by default, which takes longer than the settling time.";
+const FUNCTION_SLEW: &str = "A huge input is a real target. While nothing runs the output slews toward it at 1 per fall time, 0.2 s by default, so it climbs during the hold and comes back down more slowly than the settling time.";
 const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release takes longer than the settling time.";
 
 /// Where every input being huge at once rightly leaves a module different from a
@@ -216,6 +220,30 @@ const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release 
 /// in another mode, or with other inputs, still fails. Every run it excuses must
 /// fail the full check ([`every_all_input_exception_is_needed`]).
 const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
+    AllInputException {
+        module: "loom.mod.envelope-follower",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: FOLLOWER_RELEASE,
+    },
+    AllInputException {
+        module: "loom.mod.function-generator",
+        inputs: Inputs::Default,
+        setting: Some(("after", 1.0)),
+        reason: "In Hold, the huge trigger's rise rightly holds at 1 until the next trigger, which default inputs never send.",
+    },
+    AllInputException {
+        module: "loom.mod.function-generator",
+        inputs: Inputs::Default,
+        setting: Some(("loop", 1.0)),
+        reason: "With Loop on, a huge trigger starts a rise at another time than the clean render's loop, so the cycle comes back at another point. Each cycle still runs between the input and 1.",
+    },
+    AllInputException {
+        module: "loom.mod.function-generator",
+        inputs: Inputs::Default,
+        setting: Some(("time_mode", 1.0)),
+        reason: "In Notes the fall takes a 1/4 note, 0.5 s at 120 BPM, longer than the settling time, after the huge trigger's rise.",
+    },
     AllInputException {
         module: "loom.fx.dynamics",
         inputs: Inputs::Default,

@@ -79,6 +79,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &env::ENVELOPE,
     &env::ENVELOPE_FOLLOWER,
     &env::FUNCTION_GENERATOR,
+    &note::NOTE_VALUES,
     &math::ADD,
     &math::MUL,
     &math::SUB,

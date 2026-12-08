@@ -5,8 +5,8 @@
 use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
 use loom_core::signal::GateReader;
 use loom_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::envelope::{fall, power};
 use loom_dsp::slew::Slew;
@@ -195,11 +195,65 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
             Widget::select(6, 9, "fall_note"),
             Widget::knob(12, 9, "curve"),
         ],
-    ),
-    displays: &[],
+    )
+    .spoken(spoken_line),
+    displays: &[DisplaySpec {
+        name: "stage",
+        label: "Stage",
+        description: "What the level is doing: at rest, rising or at the top, or falling.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 2.0,
+            unit: "",
+            format: loom_core::DisplayFormat::Choices(&STAGES),
+        },
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
+
+/// The `stage` display's names, by value.
+const STAGES: [&str; 3] = ["At rest", "Rising", "Falling"];
+
+/// "Function generator. Rise 10.0 ms, fall 200 ms, falls after the rise.
+/// Rising." In Notes the times are note names; Hold says it holds at the
+/// top, and Loop adds "loops".
+fn spoken_line(read: &PanelRead<'_>) -> String {
+    let params = read.params;
+    let name = |index: usize| {
+        FUNCTION_GENERATOR.params[index]
+            .choice_name(params[index])
+            .unwrap_or("")
+    };
+    let (rise, fall) = if params[FunctionGenerator::TIME_MODE] >= 0.5 {
+        (
+            name(FunctionGenerator::RISE_NOTE).to_string(),
+            name(FunctionGenerator::FALL_NOTE).to_string(),
+        )
+    } else {
+        let time = |index: usize| loom_core::seconds_text(f64::from(params[index]), None);
+        (time(FunctionGenerator::RISE), time(FunctionGenerator::FALL))
+    };
+    let after = if params[FunctionGenerator::AFTER] >= 0.5 {
+        "holds at the top"
+    } else {
+        "falls after the rise"
+    };
+    let looping = if params[FunctionGenerator::LOOP] >= 0.5 {
+        ", loops"
+    } else {
+        ""
+    };
+    let stage = read.displays[0];
+    let stage = STAGES[if stage.is_finite() {
+        stage.round().clamp(0.0, 2.0) as usize
+    } else {
+        0
+    }];
+    format!("Function generator. Rise {rise}, fall {fall}, {after}{looping}. {stage}.")
+}
 
 /// The shape for the panel's preview: the rise, a short top, and the fall,
 /// or the rise and a flat top in Hold. Each stage takes at least a fifth of
@@ -479,6 +533,14 @@ impl Module for FunctionGenerator {
         self.start = 0.0;
         self.progress = 0.0;
         self.slew.set(0.0);
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = match self.stage {
+            Stage::Idle => 0.0,
+            Stage::Rise | Stage::Top => 1.0,
+            Stage::Fall => 2.0,
+        };
     }
 }
 

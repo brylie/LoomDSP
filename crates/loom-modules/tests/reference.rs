@@ -8,8 +8,8 @@
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
-    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc,
-    phase, pitch, rand, route, structure, time, transport, ui,
+    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
+    osc, phase, pitch, rand, route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -307,6 +307,21 @@ fn function_generator() {
         .param("curve", 0.4)
         .param("loop", 1.0)
         .check(reference!("function_generator"));
+}
+
+/// Reference render for `loom.mod.note-values`: one voice climbing a
+/// semitone every 10 ms with its gate pulsing, so each name's gate lights
+/// in turn and the count follows the gate.
+#[test]
+fn note_values() {
+    Harness::new(&note::NOTE_VALUES)
+        .seconds(0.13)
+        .input("pitch", Signal::from_fn(|frame| (frame / 480) as f32 / 120.0))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if frame % 480 < 360 { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("note_values"));
 }
 
 /// Reference render for `loom.mod.envelope` in AD mode with loop: cycles
@@ -1231,6 +1246,9 @@ fn every_dsp_module_has_a_reference_test() {
         &structure::modes::SPREAD_SUM,
         &structure::modes::MEMBER,
         &structure::modes::SELECT,
+        &env::ENVELOPE_FOLLOWER,
+        &env::FUNCTION_GENERATOR,
+        &note::NOTE_VALUES,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {

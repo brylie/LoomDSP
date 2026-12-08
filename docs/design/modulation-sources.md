@@ -13,7 +13,7 @@ How the Envelope follower, the Function generator, and Note values turn a sound,
 
 ## Goal
 
-> I cable a drum loop into an Envelope follower and let its level open a filter on a pad, so the pad breathes with the drums. A Function generator rises when I hit a pad and falls back to wherever its input sits, or loops on its own as an LFO with a slow rise and a fast fall. Note values gives me key tracking for a filter, how many keys I hold, and a gate for each note name I play, so a chord can switch things on.
+> I cable a drum loop into an Envelope follower and let its level open a filter on a pad, so the pad breathes with the drums. A Function generator rises when I hit a pad and falls back to wherever its input sits, or loops on its own as an LFO with a slow rise and a fast fall. Note values tells me how many keys I hold and gives a gate for each note name I play, so a chord can switch things on.
 
 ## Envelope follower (MT-ENV-04)
 
@@ -23,7 +23,7 @@ How the Envelope follower, the Function generator, and Note values turn a sound,
 |---|---|
 | Input | `in` (audio, `Channels::Stereo`, default 0) |
 | Outputs | `out` (modulation, unipolar): the level as a linear amplitude. `gate` (gate): high while the level is above the threshold. |
-| Display | `level`: the level in dB, for the meter light |
+| Display | `gate`: 1 while the gate is high, for its light and the spoken line |
 
 | Parameter | Range | Default | Shown |
 |---|---|---|---|
@@ -45,13 +45,13 @@ How the Envelope follower, the Function generator, and Note values turn a sound,
 6. **`out` is linear,** so a full-scale sine reads 1 in Peak. **`level` is in dB,** floored at −120 dB, as Dynamics' detector is.
 7. **`gate` has two thresholds,** as a gate input does (ADR-0068): it goes high when the level rises above `threshold` and low when it falls below `threshold − 6 dB`. *Why:* a level that hovers near one threshold would make the gate chatter.
 8. **Times are not smoothed.** A modulated attack or release takes effect on the frame it arrives, as Envelope's times do. `gain` and `cutoff` glide over 5 ms and report their glide.
-9. **A non-finite input reads as 0,** and a non-finite state is cleared, so a NaN never stays.
+9. **A non-finite input reads as 0,** and a non-finite state is cleared, so a NaN never stays. A sample past +24 dB after Gain, the most Gain gives a full-scale sound, is held at +24 dB, so a huge peak leaves a level the release brings down.
 
 **The Sidechain trait** (TR-09) is the module itself: it only detects, so whatever is cabled to `in` is its sidechain. It has no second input.
 
 ### Panel
 
-A meter light on `level`, select lists for Detect and Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
+A light on `gate`, a meter on `out` (an output meter, so it reads the level in dB from the bottom), select lists for Detect and Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
 
 ## Function generator (MT-ENV-03)
 
@@ -61,6 +61,7 @@ A meter light on `level`, select lists for Detect and Filter, knobs for Attack, 
 |---|---|
 | Inputs | `trigger` (gate, default 0). `in` (modulation, default 0): where a fall goes, and what the output follows while nothing runs. |
 | Outputs | `out` (modulation): the level. `rising` (gate): high during a rise and while it holds the top. `end` (trigger): one frame when a fall reaches its target. |
+| Display | `stage`: At rest, Rising (a rise or the top), or Falling, for the spoken line |
 
 | Parameter | Range | Default | Shown |
 |---|---|---|---|
@@ -89,33 +90,29 @@ A meter light on `level`, select lists for Detect and Filter, knobs for Attack, 
 
 ### Panel
 
-A shape preview from the parameters, as Envelope's ([panel widgets](panel-widgets.md#read-only-shape-preview)): the rise, a short hold at the top, then the fall, or a flat top in Hold. Select lists for Time, After, and the toggle Loop; knobs for Rise, Fall, and Curve, or Rise note and Fall note in Notes. Face: none yet; it takes the Transfer curve archetype. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." Reduced motion: no change needed, the preview is still.
+A shape preview from the parameters, as Envelope's ([panel widgets](panel-widgets.md#read-only-shape-preview)): the rise, a short hold at the top, then the fall, or a flat top in Hold. Select lists for Time, After, and the toggle Loop; knobs for Rise, Fall, and Curve, or Rise note and Fall note in Notes. Face: none yet; it takes the Transfer curve archetype. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: no change needed, the preview is still.
 
 ## Note values (MT-MOD-03)
 
-`loom.mod.note-values`, category Modulation source.
+`loom.mod.note-values`, category Modulation source. It reads the whole chord: how many keys are held, and which note names they are on.
 
 | | |
 |---|---|
 | Inputs | `pitch` (pitch, `Channels::Voices`, default 0). `gate` (gate, `Channels::Voices`, default 0). |
-| Outputs | `key` (pitch, `Channels::Voices`): key tracking, one value per voice. `count` (modulation): how many voices are held. `c`, `c_sharp`, `d`, `d_sharp`, `e`, `f`, `f_sharp`, `g`, `g_sharp`, `a`, `a_sharp`, `b` (gates): one per note name. |
-
-| Parameter | Range | Default |
-|---|---|---|
-| `centre` | pitch −0.5 to 0.5 (five octaves each way), shown as a note | 0 (middle C) |
-| `track` | 0 to 2 | 1 |
+| Outputs | `count` (modulation): how many voices are held. `c`, `c_sharp`, `d`, `d_sharp`, `e`, `f`, `f_sharp`, `g`, `g_sharp`, `a`, `a_sharp`, `b` (gates): one per note name. |
+| Parameters | None. |
 
 ### Rules
 
-1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). A voice past a narrower cable reads its port default, so its gate is low.
-2. **`key` is `(pitch − centre) × track`,** per voice. At `track` 1 into a filter's cutoff input, which takes pitch at 0.1 per octave, the cutoff moves an octave for each octave played: full key tracking. At 0.5 it moves half an octave. *Why pitch units:* a frequency's input adds pitch, so the output fits every cutoff and rate input with no scaling.
-3. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
-4. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `round(pitch × 120) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
-5. **A non-finite pitch** reads as 0.
+1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). A voice past a narrower cable reads its port default, so its gate is low. Every output is one value for the whole chord.
+2. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
+3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `round(pitch × 120) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
+4. **A non-finite pitch** reads as 0, so it lights C.
+5. **Keytracking is not this module's job.** Keytracking runs once per voice, and this module reads all voices at once. For keytracking, patch the pitch through Factor and Offset (`loom.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C. The help page says so. *Why no `key` output:* a per-voice output needs a structural voice count ([polyphony](polyphony.md#rules)), and Factor and Offset already does the job in each voice.
 
 ### Panel
 
-A row of 12 lamps for the note names, a readout of `count`, and knobs for Centre and Track. Face: none yet; it takes the step grid's keys layout, read-only ([panel widgets](panel-widgets.md#step-grid)). Spoken line: "Note values. 3 notes: C, E, G." Reduced motion: a lamp holds 250 ms after it goes dark, with no fade, as event lamps do.
+A readout of the note names held, such as "C, E, G" (or "None"), and a readout of `count`. *Why not twelve lamps:* a module publishes at most four display values ([telemetry](telemetry.md)), so the names travel as one value with a bit for each name, C in bit 0, and the readout writes them as words. The engine stores a display value's exact bits and the app passes a module's text values on whole, with no averaging, so the mask is never blended between two chords. The names are spelled with sharps, as the app's note readouts are; a patch has no spelling of its own, and Chord keeps each name as written. Face: none yet; it takes the step grid's keys layout, read-only ([panel widgets](panel-widgets.md#step-grid)). Spoken line: "Note values. 3 notes: C, E, G." With nothing held: "Note values. No notes."
 
 ## Vibrato (MT-MOD-04)
 
@@ -153,7 +150,6 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - [ ] Function generator: with Loop on and `in` at 0, the period is rise plus fall, within two frames (test).
 - [ ] Function generator: with nothing running, `out` follows a step on `in` at 1 per rise time (test).
 - [ ] Function generator: in Notes, the time follows the tempo (test).
-- [ ] Note values: `key` is `(pitch − centre) × track` per voice (test).
 - [ ] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (test).
 - [ ] Note values: a note in 19-note equal temperament lights the nearest name (test).
 - [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
