@@ -1118,6 +1118,40 @@ fn note_variation() {
         .check(reference!("note_variation"));
 }
 
+/// Arpeggiator: C, E, and G held, then A added, Up and down over two
+/// octaves, one note per clock every 300 frames, Gate length 60 %.
+#[test]
+fn arpeggiator() {
+    Harness::new(&loom_modules::note::ARPEGGIATOR)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .param("read", 1.0)
+        .param("pattern", 2.0)
+        .param("octaves", 2.0)
+        .param("gate_length", 0.6)
+        .bundle_input(
+            "pitch",
+            [0, 4, 7, 9]
+                .map(|semitones| Signal::constant(semitones as f32 / 120.0))
+                .into(),
+        )
+        .bundle_input(
+            "gate",
+            (0..4)
+                .map(|v| Signal::from_fn(move |frame| if v < 3 || frame >= 2_400 { 1.0 } else { 0.0 }))
+                .collect(),
+        )
+        .bundle_input(
+            "velocity",
+            (0..4).map(|v| Signal::constant(0.4 + v as f32 * 0.15)).collect(),
+        )
+        .input(
+            "clock",
+            Signal::from_fn(|frame| if frame % 300 < 20 { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("arpeggiator"));
+}
+
 /// Note hold: a climbing line of short keys on two input voices, Scaled by
 /// 1.5, with `hold` high over the middle third, into 8 voices.
 #[test]
@@ -1255,6 +1289,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::note::VARIATION,
         &loom_modules::note::STRUM,
         &loom_modules::note::HOLD,
+        &loom_modules::note::ARPEGGIATOR,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,

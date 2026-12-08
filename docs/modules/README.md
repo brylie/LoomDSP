@@ -68,6 +68,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 
 | Module | ID | Description |
 |---|---|---|
+| [Arpeggiator](loom.note.arpeggiator.md) | `loom.note.arpeggiator` | Plays the held notes one at a time, in a pattern, at a rate. |
 | [Chord](loom.note.chord.md) | `loom.note.chord` | Plays a progression of chords from its own lane, as notes on several voices. |
 | [Note Filter](loom.note.filter.md) | `loom.note.filter` | Passes notes inside a pitch and velocity range on one gate, and the rest on another. |
 | [Note Hold](loom.note.hold.md) | `loom.note.hold` | Sets or scales how long notes last, or keeps them sounding after the keys are released. |

@@ -10,6 +10,7 @@
 
 mod common;
 
+mod arpeggiator;
 mod audio_input;
 mod buffer_reader;
 mod cable_fade;

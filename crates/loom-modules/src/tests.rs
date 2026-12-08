@@ -175,6 +175,9 @@ fn panels_follow_the_spec() {
                 ("loom.note.hold", "length_mode"),
                 ("loom.note.hold", "latch"),
                 ("loom.note.hold", "mode"),
+                ("loom.note.arpeggiator", "read"),
+                ("loom.note.arpeggiator", "pattern"),
+                ("loom.note.arpeggiator", "mode"),
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
@@ -214,7 +217,8 @@ fn panels_follow_the_spec() {
                 | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
                 | ("loom.note.variation", "scale_steps" | "seed")
                 | ("loom.note.strum", "voices" | "seed")
-                | ("loom.note.hold", "voices") => Some(Number),
+                | ("loom.note.hold", "voices")
+                | ("loom.note.arpeggiator", "division" | "octaves" | "voices" | "seed") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
@@ -248,7 +252,7 @@ fn panels_follow_the_spec() {
             .map(|w| w.bind())
             .collect();
         let expected: &[&str] = match descriptor.id {
-            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
+            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" | "loom.note.arpeggiator" => &["gate"],
             "loom.io.audio-in" => &["active"],
             "loom.mod.envelope" => &["level"],
             "loom.logic.memory" => &["state"],

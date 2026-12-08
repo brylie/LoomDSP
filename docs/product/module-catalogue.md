@@ -246,7 +246,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-NOTE-01 | Arpeggiator | Plays held notes one at a time in a pattern. | Timebase, Seed | M3 | FR-LIB-13 | Planned |
+| MT-NOTE-01 | Arpeggiator | Plays held notes one at a time in a pattern. | Timebase, Seed | M3 | FR-LIB-13 | Built (`loom.note.arpeggiator`) |
 | MT-NOTE-02 | Chord | A source first: plays a progression of chords from a lane of its own, as notes on several voices. Each step holds a chord written by name or as a step of the patch scale, with a voicing. Later, a mode that adds notes at set intervals, or scale steps, to each incoming note, with the shape from a control input. | Timebase, Scale awareness | M3 | FR-LIB-13 | Built (`loom.note.chord`; [spec](../design/p2-modules.md#chord-mt-note-02)), with its step grid and chord picker ([spec](../design/p2-modules.md#the-chord-picker)) |
 | MT-NOTE-03 | Strum | Spreads the notes of a chord in time. | | M3 | FR-LIB-13 | Built (`loom.note.strum`) |
 | MT-NOTE-04 | Note repeat | Repeats notes: as fading echoes, at a steady rate while held, or speeding up or slowing down like a bouncing ball. It repeats the notes it is given; Bounce (MT-MOD-05) makes the triggers and a height value itself. | Timebase, Scale awareness | M3 | FR-LIB-13 | Planned |

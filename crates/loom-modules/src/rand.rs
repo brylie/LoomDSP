@@ -35,6 +35,10 @@ pub(crate) const VARIATION_STREAMS: u32 = 65;
 /// (`docs/design/note-effects.md`, Strum).
 pub(crate) const STRUM_STREAM: u32 = 69;
 
+/// The stream number the Arpeggiator's Random pattern draws from
+/// (`docs/design/note-effects.md`, Arpeggiator).
+pub(crate) const ARPEGGIATOR_STREAM: u32 = 70;
+
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
     ParamSpec {

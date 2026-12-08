@@ -108,6 +108,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &note::VARIATION,
     &note::STRUM,
     &note::HOLD,
+    &note::ARPEGGIATOR,
     &midi::CONTROLLER_IN,
     &display::METER,
     &display::NUMBER,
