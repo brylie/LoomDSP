@@ -30,7 +30,7 @@ Every other command (tests, reference files, help pages, reports, the command-li
 One line per part. Read its full description in [docs/dev/architecture.md](docs/dev/architecture.md) or its spec before you change the part.
 
 - **Two threads** (ADR-0001): the controller compiles the graph on a control thread, and the engine only runs it, on the audio thread ([Threads](docs/dev/architecture.md#threads)).
-- **Compilation** (ADR-0002). The graph becomes a `Schedule`; feedback loops run one sample at a time, broken by a unit delay module. A new schedule swaps in at a buffer boundary and module state survives ([Life of an edit](docs/dev/architecture.md#life-of-an-edit), [live patching](docs/design/live-patching.md)).
+- **Compilation** (ADR-0002). The graph becomes a `Schedule`; feedback loops run one sample at a time, broken by a one-sample delay. A new schedule swaps in at a buffer boundary and module state survives ([Life of an edit](docs/dev/architecture.md#life-of-an-edit), [live patching](docs/design/live-patching.md)).
 - **Telemetry**: bounded queues to the UI that drop and count, never wait ([spec](docs/design/telemetry.md)).
 - **Algorithms** (ADR-0035): plain DSP code with no ports, which a module wraps ([spec](docs/design/dsp-algorithms.md)).
 - **Modules**: [Describing a module](docs/dev/architecture.md#describing-a-module), [Adding a module](CONTRIBUTING.md#adding-a-module).
