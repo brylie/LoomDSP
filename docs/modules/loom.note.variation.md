@@ -41,7 +41,7 @@ Small random changes to each note: whether it plays, how late it starts, its vel
 
 ## Panel
 
-10 by 6 grid units.
+12 by 6 grid units.
 
 - Knob: **Chance** (`chance`)
 - Knob: **Delay** (`delay`)
