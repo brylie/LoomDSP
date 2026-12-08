@@ -383,31 +383,34 @@ fn the_fallback_threshold_and_blend_are_pinned() {
     assert_eq!(line.read_with(4.5, Interpolation::Lagrange6), lagrange(4.5));
 }
 
-/// A fine scan of the delay on a frozen line of unit noise finds no step
+/// A fine scan of the delay on frozen lines of unit noise finds no step
 /// anywhere from 2 to 6 samples, across the whole fallback range: the
 /// largest slope between neighbouring reads 1e-5 apart is at most 10 per
-/// sample. A correct read's is about 1.2 on this line; a blend that jumps
-/// to the Lagrange read at 3.9 samples gives about 255.
-/// The value pins see the blend's law at three points; this sees a step at
-/// any point between them.
+/// sample, so it sees any step above about 1e-4. A correct read's is about
+/// 1.2; a blend that jumps to the Lagrange read at 3.9 samples gives about
+/// 255. One line has blind spots where the Lagrange and Catmull-Rom reads
+/// cross, and a step there is too small to see (seed 0: 3.063 to 3.072
+/// samples), so the scan runs on the bend test's five lines, whose blind
+/// spots do not overlap. The value pins see the blend's law at three
+/// points; this sees a step at any point between them.
 #[test]
 fn a_high_read_has_no_step_from_2_to_6_samples() {
-    let line = noisy_line();
     let h = 1e-5_f64;
     let steps = ((6.0 - 2.0) / h).round() as usize;
-    // Each read against the one before, so no point between them is
-    // skipped, even where rounding puts two delays a hair apart.
-    let reads: Vec<(f64, f32)> = (0..=steps)
-        .map(|i| {
+    for seed in 0..5u32 {
+        let line = noisy_line_from(0x1234_5678 ^ (seed * 7919));
+        // Each read against the one before, so no point between them is
+        // skipped, even where rounding puts two delays a hair apart.
+        let mut last = (2.0, line.read_with(2.0, Interpolation::Lagrange6));
+        let mut steepest = 0.0f32;
+        for i in 1..=steps {
             let d = 2.0 + i as f64 * h;
-            (d, line.read_with(d, Interpolation::Lagrange6))
-        })
-        .collect();
-    let steepest = reads
-        .windows(2)
-        .map(|w| (w[1].1 - w[0].1).abs() / (w[1].0 - w[0].0) as f32)
-        .fold(0.0, f32::max);
-    assert!(steepest <= 10.0, "a slope of {steepest} per sample");
+            let read = line.read_with(d, Interpolation::Lagrange6);
+            steepest = steepest.max((read - last.1).abs() / (d - last.0) as f32);
+            last = (d, read);
+        }
+        assert!(steepest <= 10.0, "seed {seed}: a slope of {steepest} per sample");
+    }
 }
 
 /// At gain 0 the all-pass is the delay line, from 2 samples up, at both

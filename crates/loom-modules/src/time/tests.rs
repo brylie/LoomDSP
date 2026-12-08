@@ -764,8 +764,9 @@ fn at_the_shortest_delay_quality_changes_nothing() {
 }
 
 /// The All-pass crossfades too: the first frame after a change is the
-/// Standard read, no step across the switch is larger than the largest
-/// step either level takes there, and it never gains: its output stays
+/// Standard read, no step across the switch is more than 5% larger than
+/// the crossfade bound of the two levels there (an observed bound, as the
+/// blended read feeds the loop), and it never gains: its output stays
 /// within the size a level-1 noise can reach through an all-pass of gain
 /// 0.5, as at either level alone. The output is the same at block sizes 1,
 /// 77, and 512.
