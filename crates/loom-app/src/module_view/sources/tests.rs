@@ -21,6 +21,46 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.io.audio-in", "out", "no audio device in a test"),
     ("loom.io.midi-note", "pressure", "no key pressure in the test message"),
     ("loom.io.midi-note", "timbre", "no timbre message in the test message"),
+    (
+        "loom.mod.function-generator",
+        "end",
+        "the clock triggers again before the 0.2 s fall ends",
+    ),
+    (
+        "loom.mod.note-values",
+        "b",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "d",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "e",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "f",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "f_sharp",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "g",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "g_sharp",
+        "the driven pitch never lands on this note name",
+    ),
     ("loom.note.chord", "pressure", "Chord sends no key pressure"),
     ("loom.note.chord", "timbre", "Chord sends no timbre"),
     ("loom.voice.split", "out2", "one voice comes in"),
@@ -51,6 +91,11 @@ const STEADY: &[(&str, &str, &str)] = &[
     ("loom.level.constant", "out", "a constant, 1 as it comes"),
     ("loom.io.midi-controller", "out", "one control change, held"),
     ("loom.io.midi-note", "gate", "one note, held"),
+    (
+        "loom.mod.envelope-follower",
+        "gate",
+        "the driven noise stays above the -30 dB threshold",
+    ),
     ("loom.io.midi-note", "pitch", "one note, held"),
     ("loom.io.midi-note", "velocity", "one note, held"),
     (
