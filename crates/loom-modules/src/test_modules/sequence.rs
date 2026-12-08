@@ -1,10 +1,10 @@
 //! `test.sequence`: reads curves, patterns, and notes.
 
 use loom_core::{
-    Channels, ChordRoot, CurvePoint, CurveSpec, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind,
-    DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole,
-    NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, Widget, roles,
+    Channels, ChordRoot, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
+    DisplayKind, DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor,
+    ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`] but the Rows slot, and the
@@ -85,7 +85,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 36, &WIDGETS),
+    panel: Panel::new(37, 46, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
         slot(
@@ -162,14 +162,24 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
 /// one lane, as long as `length` says, with its knob, and the Rows slot's
 /// eight lanes under them. A unit of room on each side keeps the cells and
 /// names off the tile's edges, and a unit between a grid and what is above
-/// or below it keeps the grid's focus ring off its neighbours.
-static WIDGETS: [Widget; 5] = [
+/// or below it keeps the grid's focus ring off its neighbours. Under them,
+/// the two curves side by side: `curve` read over time, and `shape`, a
+/// cycle read by phase.
+static WIDGETS: [Widget; 7] = [
     Widget::grid_show(1, 0, "pattern"),
     Widget::grid(1, 3, "pattern", &PATTERN_GRID),
     Widget::grid(1, 12, "scale", &SCALE_GRID),
     Widget::knob(33, 13, "length"),
     Widget::grid(1, 17, "length", &ROWS_GRID),
+    Widget::curve(1, 37, "curve", &TIME_CURVE),
+    Widget::curve(19, 37, "shape", &PHASE_CURVE),
 ];
+
+/// The curve of `curve`, read over time.
+static TIME_CURVE: CurveWidget = CurveWidget::new(17, 8, "time", "level");
+
+/// The curve of `shape`, a cycle read by phase.
+static PHASE_CURVE: CurveWidget = CurveWidget::new(17, 8, "phase", "level");
 
 /// The display values of [`SEQUENCE`]: the step `pattern` plays.
 static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {

@@ -175,6 +175,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         fader_bar_away: 9.75,
         cell_inset: 1.5,
         cell_radius: 2.5,
+        curve_line: 2.0,
+        curve_point: 6.0,
         cell_strip: 4.0,
         cell_pressed: hex(0x777D88),
         cell_segment_gap: 2.0,

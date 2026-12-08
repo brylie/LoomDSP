@@ -75,6 +75,9 @@ pub(crate) enum WidgetKey {
     /// its pieces (panel-widgets.md, Step grid, Screen reader). It holds no
     /// live value, so it can hold the focus.
     Grid,
+    /// A curve, keyed by its slot (panel-widgets.md, Curve). It holds no
+    /// live value, so it can hold the focus.
+    Curve,
     /// A step grid's attribute picker, keyed `show` and its grid's slot: an
     /// app list, not a parameter or a display (panel-widgets.md, Step
     /// attributes).
@@ -94,6 +97,7 @@ impl WidgetKey {
             Self::Display(_) => "display",
             Self::Face => "face",
             Self::Grid => "grid",
+            Self::Curve => "curve",
             Self::Show => "show",
             Self::Chord(_) => "chord",
         }
@@ -381,7 +385,12 @@ impl WidgetIds {
                 let id = under.clone().with(kind.word());
                 let id = match kind {
                     WidgetKey::Display(word) | WidgetKey::Chord(word) => id.with(word),
-                    WidgetKey::Param | WidgetKey::Exposed | WidgetKey::Face | WidgetKey::Grid | WidgetKey::Show => id,
+                    WidgetKey::Param
+                    | WidgetKey::Exposed
+                    | WidgetKey::Face
+                    | WidgetKey::Grid
+                    | WidgetKey::Curve
+                    | WidgetKey::Show => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two

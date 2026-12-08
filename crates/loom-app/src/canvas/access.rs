@@ -22,8 +22,8 @@ use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, list_id, piece_id, 
 use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use loom_canvas::{
-    CanvasList, CanvasTyped, CanvasView, ControlPart, FocusedCell, GridAttribute, GridView, LaneForm, WidgetViewKind,
-    arrow_share, option_bounds, part_bounds,
+    CanvasList, CanvasTyped, CanvasView, ControlPart, CurveData, CurveView, FocusedCell, GridAttribute, GridView,
+    LaneForm, WidgetViewKind, arrow_share, option_bounds, part_bounds,
 };
 use loom_core::ParamSpec;
 use loom_ui::CustomNodes;
@@ -625,6 +625,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         WidgetViewKind::Grid(view) => {
             return grid_access(&detail.name, view, detail.grid.as_ref());
         }
+        // A curve is a group named by its slot, its points read in its
+        // axis words as its description (panel-widgets.md, Curve, Screen
+        // reader).
+        WidgetViewKind::Curve(_) => {
+            return Access::new(Role::Group, detail.name.clone()).description(widget.text.clone());
+        }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
         }
@@ -849,6 +855,24 @@ pub(crate) fn grid_text(view: &GridView, cells: &GridCells) -> String {
         .map(|(lane, lane_view)| format!("{}: {}", lane_view.label, lane_summary(lane_view.form, cells, lane)))
         .collect();
     sentences(&lanes)
+}
+
+/// A curve's points as text, for the UI snapshot and a screen reader, in
+/// its axis words with two decimals: "point 3 of 7, time 0.25, level
+/// 0.80", each point after the one before (panel-widgets.md, Curve).
+pub(crate) fn curve_text(view: &CurveView, data: &CurveData) -> String {
+    let count = data.points.len();
+    let points: Vec<String> = (data.points.iter().enumerate())
+        .map(|(i, [x, y])| {
+            format!(
+                "point {} of {count}, {} {x:.2}, {} {y:.2}",
+                i + 1,
+                view.x_word,
+                view.y_word
+            )
+        })
+        .collect();
+    points.join("; ")
 }
 
 /// Which of lane `lane`'s steps are in view, when not all are: "Showing

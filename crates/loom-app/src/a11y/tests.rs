@@ -6374,6 +6374,54 @@ fn a_step_grid_is_named_by_its_slots_label_or_its_caption() {
     assert_eq!(name(on("scale")).as_deref(), Some("Scale"), "its caption");
 }
 
+/// A curve is a group named by its slot's label, and its points read in its
+/// axis words with two decimals, alike in the UI snapshot and in the screen
+/// reader's description (panel-widgets.md, Curve, Screen reader).
+#[test]
+fn a_curve_reads_its_points_in_its_axis_words() {
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module("test.sequence").unwrap();
+    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let slot = descriptor.data_index("curve").unwrap();
+    let places = [0.0, 0.1, 0.25, 0.25, 0.5, 0.75, 1.0];
+    let points = places
+        .iter()
+        .zip([0.0, 0.5, 0.8, 0.1, 0.3, 0.9, 1.0])
+        .map(|(&x, y)| loom_core::CurvePoint { x, y, bend: 0.0 })
+        .collect();
+    let (curve, _) = loom_core::Curve::new(points, []);
+    app.session
+        .controller
+        .set_data(id, slot, loom_core::SlotData::Curve(std::sync::Arc::new(curve)))
+        .unwrap();
+    app.commit();
+    app.refresh_values();
+    let index = descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("curve"))
+        .unwrap();
+    let snapshot = app.ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == id.0).unwrap();
+    let widget = &tile.widgets[index];
+    assert_eq!(widget.kind, "curve");
+    assert!(
+        widget
+            .text
+            .contains("; point 3 of 7, time 0.25, level 0.80; point 4 of 7, time 0.25, level 0.10;"),
+        "{}",
+        widget.text
+    );
+    assert!(widget.text.starts_with("point 1 of 7, time 0.00, level 0.00"));
+    let ids = app.a11y_widget_ids(&snapshot);
+    let update = canvas_update(&mut app, &snapshot, &ids);
+    let node = node(&update, bare_widget_node(&app, id.0, index));
+    assert_eq!(node.role(), Role::Group);
+    assert_eq!(node.label(), Some("curve"), "its slot's label");
+    assert_eq!(node.description(), Some(widget.text.as_str()));
+}
+
 /// The Delay's face description in tape-echo.ron, read each 33 ms frame
 /// for two seconds while an LFO at 8 Hz moves `param` on `module`, with
 /// `notes` choosing its time mode: each change, in ms from the start, with

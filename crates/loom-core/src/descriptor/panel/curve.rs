@@ -19,15 +19,24 @@ pub struct CurveWidget {
     /// curve, drawn as a line across it (panel-widgets.md, Curve, Live
     /// position). `None` draws no line.
     pub position: Option<&'static str>,
+    /// What `x` means, in lowercase plain words, for hover text and a
+    /// screen reader: "time" in "point 3 of 7, time 0.25, level 0.80"
+    /// (panel-widgets.md, Curve, Screen reader).
+    pub x_word: &'static str,
+    /// What `y` means, in the same form: "level".
+    pub y_word: &'static str,
 }
 
 impl CurveWidget {
-    /// A curve `width` by `height` grid units with no live position.
-    pub const fn new(width: u8, height: u8) -> Self {
+    /// A curve `width` by `height` grid units with no live position, whose
+    /// axes read as `x_word` and `y_word`.
+    pub const fn new(width: u8, height: u8, x_word: &'static str, y_word: &'static str) -> Self {
         Self {
             width,
             height,
             position: None,
+            x_word,
+            y_word,
         }
     }
 
@@ -91,6 +100,9 @@ impl ModuleDescriptor {
         if widgets[..index].iter().any(|w| w.data_slot() == Some(slot_name)) {
             return Err("a slot has one curve on a panel");
         }
+        if !plain_word(spec.x_word) || !plain_word(spec.y_word) {
+            return Err("a curve's axis words are one or two plain lowercase words, as \"time\" and \"level\"");
+        }
         if let Some(position) = position {
             let Some(display) = self.displays.iter().find(|d| d.name == position) else {
                 return Err("a curve's live position is a display value of this module");
@@ -102,6 +114,32 @@ impl ModuleDescriptor {
         }
         Ok(())
     }
+}
+
+/// True for one or two words of lowercase letters, joined by a space or a
+/// hyphen, at most 16 characters: text read in the middle of a sentence,
+/// never a code (port-and-parameter-text.md).
+const fn plain_word(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.is_empty() || bytes.len() > 16 {
+        return false;
+    }
+    let mut breaks = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b' ' || b == b'-' {
+            // A break between two letters only.
+            if i == 0 || i + 1 == bytes.len() || !bytes[i - 1].is_ascii_lowercase() {
+                return false;
+            }
+            breaks += 1;
+        } else if !b.is_ascii_lowercase() {
+            return false;
+        }
+        i += 1;
+    }
+    breaks <= 1
 }
 
 #[cfg(test)]

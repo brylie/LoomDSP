@@ -13,8 +13,10 @@ use loom_patch::Hierarchy;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod curves;
 mod pickers;
 mod playing;
+pub(crate) use curves::curve_view;
 pub(crate) use pickers::{picker_view, picker_words};
 pub(crate) use playing::fill_playing;
 
@@ -374,6 +376,8 @@ pub(crate) struct DataWidgets {
     /// view's chords.
     spoken: HashMap<(u32, usize), Vec<Vec<Option<String>>>>,
     sources: HashMap<(u32, usize), GridSource>,
+    /// What each curve's data was worked out from.
+    curve_sources: HashMap<(u32, usize), curves::CurveSource>,
     /// The last step each grid's first column can show: its longest drawn
     /// lane less the steps it draws across, or 0 for a grid that does not
     /// scroll (panel-widgets.md, Step grid, Scrolling).
@@ -431,6 +435,18 @@ impl DataWidgets {
         let mut seen = HashSet::new();
         for (id, node) in controller.graph().nodes() {
             for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
+                if let loom_core::WidgetKind::Curve { .. } = widget.kind {
+                    let key = (crate::surface::drawn_tile(hierarchy, id.0), index);
+                    seen.insert(key);
+                    let source = curves::CurveSource::of(id.0, node, widget);
+                    if self.curve_sources.get(&key) != Some(&source) {
+                        self.builds += 1;
+                        let data = source.curve().map(curves::curve_data).unwrap_or_default();
+                        self.views.set_curve(key.0, key.1, data);
+                        self.curve_sources.insert(key, source);
+                    }
+                    continue;
+                }
                 let loom_core::WidgetKind::Grid { spec } = widget.kind else {
                     continue;
                 };
@@ -468,6 +484,7 @@ impl DataWidgets {
         self.views.retain(|module, widget| seen.contains(&(module, widget)));
         self.spoken.retain(|key, _| seen.contains(key));
         self.sources.retain(|key, _| seen.contains(key));
+        self.curve_sources.retain(|key, _| seen.contains(key));
         self.last_firsts.retain(|key, _| seen.contains(key));
         self.shows.retain(|key, _| seen.contains(key));
     }

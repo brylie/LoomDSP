@@ -62,7 +62,7 @@ fn module(widgets: &'static [Widget]) -> ModuleDescriptor {
 }
 
 /// The smallest curve a panel takes.
-static SMALLEST: CurveWidget = CurveWidget::new(9, 6);
+static SMALLEST: CurveWidget = CurveWidget::new(9, 6, "time", "level");
 
 /// `spec`, kept for the rest of the test run, as a panel's spec is.
 fn kept(spec: CurveWidget) -> &'static CurveWidget {
@@ -79,7 +79,7 @@ fn panel(widgets: Vec<Widget>) -> &'static [Widget] {
 /// declares.
 #[test]
 fn a_curve_binds_its_slot_and_no_parameter() {
-    static SPEC: CurveWidget = CurveWidget::new(12, 7).position("place");
+    static SPEC: CurveWidget = CurveWidget::new(12, 7, "time", "level").position("place");
     static PANEL: [Widget; 1] = [Widget::curve(0, 0, "curve", &SPEC)];
     let module = module(&PANEL);
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
@@ -92,7 +92,7 @@ fn a_curve_binds_its_slot_and_no_parameter() {
     assert!(!curve.kind.takes_modulation());
     assert_eq!(module.widget_size(curve), (12, 7));
     assert_eq!(curve.kind, WidgetKind::Curve { spec: &SPEC });
-    static PLAIN: CurveWidget = CurveWidget::new(12, 7);
+    static PLAIN: CurveWidget = CurveWidget::new(12, 7, "time", "level");
     assert_ne!(curve.kind, WidgetKind::Curve { spec: &PLAIN });
 }
 
@@ -102,14 +102,21 @@ fn a_curve_binds_its_slot_and_no_parameter() {
 fn the_registry_refuses_each_bad_curve() {
     let spec = |width, height, position| {
         kept(CurveWidget {
-            width,
-            height,
             position,
+            ..CurveWidget::new(width, height, "time", "level")
         })
+    };
+    let words = |x_word, y_word| {
+        panel(vec![Widget::curve(
+            0,
+            0,
+            "curve",
+            kept(CurveWidget::new(9, 6, x_word, y_word)),
+        )])
     };
     let on = |slot, position| panel(vec![Widget::curve(0, 0, slot, spec(9, 6, position))]);
     let sized = |width, height| panel(vec![Widget::curve(0, 0, "curve", spec(width, height, None))]);
-    let cases: [(&'static [Widget], &str); 8] = [
+    let cases: [(&'static [Widget], &str); 14] = [
         (on("nothing", None), "no such data slot"),
         (on("pattern", None), "needs a curve slot"),
         (sized(8, 6), "at least 9 units wide and 6 high"),
@@ -127,12 +134,27 @@ fn the_registry_refuses_each_bad_curve() {
         ),
         (on("curve", Some("nothing")), "a display value of this module"),
         (on("curve", Some("hit")), "cannot be a trigger"),
+        (words("", "level"), "axis words"),
+        (words("time", " "), "axis words"),
+        (words("Time", "level"), "axis words"),
+        (words("time_s", "level"), "axis words"),
+        (words("time", "level 2"), "axis words"),
+        (words("time of the note", "level"), "axis words"),
     ];
     for (widgets, expected) in cases {
         let error = module(widgets).check_panel().unwrap_err();
         assert!(error.contains("panel widget `"), "{error}");
         assert!(error.contains("(curve)"), "{error}");
         assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+    // One or two words, as a shaper's "in" and "out" or "cut-off".
+    for (x_word, y_word) in [("in", "out"), ("phase", "cut-off"), ("note time", "level")] {
+        let module = module(words(x_word, y_word));
+        assert!(
+            module.check_panel().is_ok(),
+            "{x_word} {y_word}: {:?}",
+            module.check_panel()
+        );
     }
 }
 

@@ -893,7 +893,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         lanes: &[GridLane::new("Kick")],
         across: 4,
     };
-    static CURVE: crate::CurveWidget = crate::CurveWidget::new(9, 6);
+    static CURVE: crate::CurveWidget = crate::CurveWidget::new(9, 6, "time", "level");
     // A face needs a face description of its own; its arm above still
     // makes it choose.
     for kind in [
