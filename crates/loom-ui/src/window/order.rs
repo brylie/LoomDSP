@@ -25,7 +25,7 @@
 use super::Window;
 use crate::field::run_id;
 use crate::focus::AccessNodes;
-use crate::radio::RadioPart;
+use crate::radio::{RadioPart, group_around};
 use crate::view::Layer;
 use crate::widget::Widget;
 use accesskit::{Node, NodeId};
@@ -35,7 +35,7 @@ use loom_ui_core::{IdTable, Point, Rect, UiId};
 /// change without dropping the order of a different panel's thousands of stops.
 #[derive(PartialEq, Eq)]
 pub(super) enum FocusPart {
-    Stop(UiId, bool, Option<RadioPart>),
+    Stop(UiId, bool, Option<(RadioPart, Option<usize>)>),
     Slot(UiId),
 }
 
@@ -47,7 +47,7 @@ pub(super) fn focus_parts(layout: &crate::Layout) -> Vec<FocusPart> {
             && let Some(id) = &record.id
         {
             let radio = match &record.widget {
-                Some(Widget::Radio(part)) => Some(*part),
+                Some(Widget::Radio(part)) => Some((*part, group_around(layout.records(), record.parent))),
                 _ => None,
             };
             parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab, radio));
@@ -115,11 +115,12 @@ impl Window {
             .map(|stop| {
                 let panel = self.panel_of(stop)?;
                 let layout = &self.records[panel].layout;
-                match &layout.records()[layout.index_of(stop)?].widget {
-                    Some(Widget::Radio(RadioPart::Radio {
-                        group: Some(group),
-                        selected,
-                    })) => Some((panel.clone(), *group, *selected)),
+                let record = &layout.records()[layout.index_of(stop)?];
+                match &record.widget {
+                    Some(Widget::Radio(RadioPart::Radio { selected })) => {
+                        let group = group_around(layout.records(), record.parent)?;
+                        Some((panel.clone(), group, *selected))
+                    }
                     _ => None,
                 }
             })

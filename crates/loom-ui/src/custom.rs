@@ -30,6 +30,7 @@ use std::time::{Duration, Instant};
 /// section 7, rule 7).
 pub const LIVE_INTERVAL: Duration = Duration::from_millis(250);
 
+pub(crate) mod block;
 mod frame;
 #[cfg(feature = "gpu")]
 mod gpu;

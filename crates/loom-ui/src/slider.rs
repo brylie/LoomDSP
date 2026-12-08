@@ -344,6 +344,11 @@ pub(crate) fn key(slider: &Slider, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> boo
     true
 }
 
+/// A leaf: it draws its own track and thumb.
+pub(crate) fn arrange(_slider: &Slider) -> crate::layout::Arrange {
+    crate::layout::Arrange::Leaf
+}
+
 /// Takes no key at the key route's early step: a slider's keys come at
 /// the later one, after activation.
 pub(crate) fn key_first(_slider: &Slider, _cx: &mut Cx<'_>, _press: &KeyPress<'_>) -> bool {

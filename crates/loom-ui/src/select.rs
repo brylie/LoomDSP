@@ -640,6 +640,11 @@ pub(crate) fn key_first(select: &Select, cx: &mut Cx<'_>, press: &KeyPress<'_>) 
     true
 }
 
+/// Its label and its V side by side, at the top.
+pub(crate) fn arrange(_select: &Select) -> crate::layout::Arrange {
+    crate::layout::Arrange::Labelled
+}
+
 /// Takes no key at the later step: its keys come at the early one.
 pub(crate) fn key(_select: &Select, _cx: &mut Cx<'_>, _press: &KeyPress<'_>) -> bool {
     false

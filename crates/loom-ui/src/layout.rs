@@ -41,7 +41,7 @@
 //! this crate's API.
 
 use crate::access::{Access, Problem};
-use crate::element::{Align, Element, Kind, Length, Link, Look, Padding};
+use crate::element::{Align, Element, Length, Link, Look, Padding, ScrollStyle};
 use loom_ui_core::{Color, IdKey, Key, Point, Rect, Size, Span, TextMeasure, TextStyle, UiId, Vector};
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
@@ -51,7 +51,7 @@ use taffy::{
     LengthPercentageAuto, NodeId, Overflow, Style, TaffyTree,
 };
 
-mod scroll;
+pub(crate) mod scroll;
 
 pub(crate) use scroll::{BarPart, ScrollState};
 
@@ -473,6 +473,125 @@ enum Parent {
     Scroll,
     /// A stack, or no parent: both sizes stretch.
     Stack,
+}
+
+/// How an element arranges its children, as its kind says: what it asks
+/// of taffy, and how its children lay out inside it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Arrange {
+    /// A row, aligned as the element says.
+    Row,
+    /// A column, aligned as the element says.
+    Column,
+    /// A stack: its children on top of one another, aligned as the
+    /// element says.
+    Stack,
+    /// A scroll container: a column that runs past its bounds, with room
+    /// for its thumb at the right.
+    Scroll(ScrollStyle),
+    /// A radio group: a column of its radios.
+    Choices,
+    /// A mark beside its label, at the top of the label's first line, as
+    /// a check box, a radio, or a select.
+    Labelled,
+    /// A leaf: what it shows is its own.
+    Leaf,
+}
+
+impl Arrange {
+    /// How its children lay out inside it.
+    fn inside(self) -> Parent {
+        match self {
+            Self::Row | Self::Labelled => Parent::Row,
+            Self::Column | Self::Choices => Parent::Column,
+            Self::Scroll(_) => Parent::Scroll,
+            Self::Stack | Self::Leaf => Parent::Stack,
+        }
+    }
+}
+
+/// What a block kind's `grow` part may use and fill in while the layout
+/// adds its element: the lists the layout keeps of some kinds' records, and
+/// what the element's record keeps of its kind.
+pub(crate) struct Grow<'a> {
+    /// The index its record will have.
+    pub(crate) index: usize,
+    /// Its padding and border across, for a text's width.
+    pub(crate) inset: f32,
+    /// Its width and its height shrink to their content.
+    pub(crate) shrinks: (bool, bool),
+    /// The live labels' records.
+    pub(crate) live_labels: &'a mut Vec<usize>,
+    /// The fields' records.
+    pub(crate) fields: &'a mut Vec<usize>,
+    /// The slots, by panel key and record.
+    pub(crate) slots: &'a mut Vec<(UiId, usize)>,
+    /// A scroll container's style, for its record.
+    pub(crate) scroll: Option<ScrollStyle>,
+    /// A custom element's kind, for its record.
+    pub(crate) custom: Option<crate::CustomKind>,
+    /// The panel a slot holds, for its record.
+    pub(crate) slot: Option<UiId>,
+    /// A text's links, added after its record.
+    pub(crate) links: Vec<Link>,
+}
+
+/// What a text or a field gives its measured leaf.
+pub(crate) struct TextSource {
+    /// The text.
+    pub(crate) text: String,
+    /// How its pieces are set and painted.
+    pub(crate) spans: Vec<Span>,
+    /// How it is set.
+    pub(crate) style: TextStyle,
+    /// Lines break to fit the width.
+    pub(crate) wrap: bool,
+    /// Its colour, or `None` for the panel style's.
+    pub(crate) colour: Option<Color>,
+    /// It is a radio's note.
+    pub(crate) quiet: bool,
+    /// Its words are the live value table's.
+    pub(crate) live: bool,
+    /// It is a text field's.
+    pub(crate) field: bool,
+    /// A field's placeholder and its colour.
+    pub(crate) placeholder: Option<(String, Color)>,
+    /// How far inside a field's box its caret stays when it scrolls.
+    pub(crate) caret_margin: f32,
+}
+
+impl TextLeaf {
+    /// A leaf for `source`, inside `inset` of padding and border across,
+    /// measured when taffy first asks.
+    pub(crate) fn new(source: TextSource, inset: f32) -> Self {
+        let TextSource {
+            text,
+            spans,
+            style,
+            wrap,
+            colour,
+            quiet,
+            live,
+            field,
+            placeholder,
+            caret_margin,
+        } = source;
+        Self {
+            text,
+            spans,
+            style,
+            wrap,
+            colour,
+            quiet,
+            live,
+            field,
+            placeholder,
+            caret_margin,
+            line: None,
+            wrapped: [None; WRAPPED_SIZES],
+            inset,
+        }
+    }
 }
 
 impl Layout {
@@ -991,25 +1110,10 @@ impl Layout {
     /// earlier element had: nothing in there gets a UI ID, since each would
     /// name a place inside the earlier element.
     fn add(&mut self, element: Element, parent: Option<usize>, scope: &UiId, around: Parent, lost: bool) -> NodeId {
-        let style = style(&element, around);
         let shrinks = (element.width == Length::Shrink, element.height == Length::Shrink);
-        let inside = match element.kind {
-            Kind::Row | Kind::Radio | Kind::CheckBox | Kind::Select(_) => Parent::Row,
-            Kind::Column | Kind::RadioGroup => Parent::Column,
-            Kind::Scroll(_) => Parent::Scroll,
-            _ => Parent::Stack,
-        };
-        let scrollbar = match element.kind {
-            Kind::Scroll(bar) => Some(bar),
-            _ => None,
-        };
-        let on = matches!(&element.access, Some(access) if access.is_on());
-        let widget =
-            crate::widget::Widget::of_kind(&element.kind, on, || crate::radio::group_around(&self.records, parent));
-        let custom = match element.kind {
-            Kind::Custom(kind) => Some(kind),
-            _ => None,
-        };
+        let arrange = element.kind.arrange();
+        let style = style(&element, around, arrange);
+        let inside = arrange.inside();
         let passive = element.passive;
         let inset = element.padding.left + element.padding.right + 2.0 * element.look.border_width();
         let Element {
@@ -1033,86 +1137,37 @@ impl Layout {
             children,
             ..
         } = element;
-        let slot = match &kind {
-            Kind::Slot(panel) => Some(panel.clone()),
-            _ => None,
+        let index = self.records.len();
+        let mut grow = Grow {
+            index,
+            inset,
+            shrinks,
+            live_labels: &mut self.live_labels,
+            fields: &mut self.fields,
+            slots: &mut self.slots,
+            scroll: None,
+            custom: None,
+            slot: None,
+            links: Vec::new(),
         };
-        let mut links = Vec::new();
-        let node = match kind {
-            Kind::Text {
-                text,
-                spans,
-                links: inline,
-                style: text_style,
-                wrap,
-                colour,
-                quiet,
-                live,
-            } => {
-                links = inline;
-                if live {
-                    self.live_labels.push(self.records.len());
-                }
-                let leaf = Leaf::Text(TextLeaf {
-                    text,
-                    spans,
-                    style: text_style,
-                    wrap,
-                    colour,
-                    quiet,
-                    live,
-                    field: false,
-                    placeholder: None,
-                    caret_margin: 0.0,
-                    line: None,
-                    wrapped: [None; WRAPPED_SIZES],
-                    inset,
-                });
-                self.tree.new_leaf_with_context(style, leaf)
-            }
-            Kind::Field {
-                text,
-                style: text_style,
-                many,
-                placeholder,
-                caret_margin,
-            } => {
-                // A text area wraps to its width, as a wrapping text does, so
-                // it grows with its lines.
-                self.fields.push(self.records.len());
-                let leaf = Leaf::Text(TextLeaf {
-                    text,
-                    spans: Vec::new(),
-                    style: text_style,
-                    wrap: many,
-                    colour: None,
-                    quiet: false,
-                    live: false,
-                    field: true,
-                    placeholder,
-                    caret_margin,
-                    line: None,
-                    wrapped: [None; WRAPPED_SIZES],
-                    inset,
-                });
-                self.tree.new_leaf_with_context(style, leaf)
-            }
-            Kind::Slot(panel) => {
-                let index = self.slots.len();
-                self.slots.push((panel.clone(), self.records.len()));
-                let leaf = Leaf::Slot {
-                    panel,
-                    index,
-                    shrink_width: shrinks.0,
-                    shrink_height: shrinks.1,
-                };
-                self.tree.new_leaf_with_context(style, leaf)
-            }
-            _ => self.tree.new_leaf(style),
+        // The kind's data moves to its family, with no copy.
+        let (widget, leaf) = match kind.split() {
+            crate::kind::Part::Widget(widget) => (Some(widget), None),
+            crate::kind::Part::Block(block) => (None, block.grow(&mut grow)),
+        };
+        let Grow {
+            scroll: scrollbar,
+            custom,
+            slot,
+            links,
+            ..
+        } = grow;
+        let node = match leaf {
+            Some(leaf) => self.tree.new_leaf_with_context(style, leaf),
+            None => self.tree.new_leaf(style),
         }
         .expect("a new node always fits");
 
-        let index = self.records.len();
         let defer_value = access.as_ref().is_some_and(|a| {
             (bound_description.is_some() && TextUse::Description.supplies_value(a))
                 || (bound_text.is_some() && TextUse::Label.supplies_value(a))
@@ -1339,27 +1394,27 @@ fn root_size(length: Length, space: Space) -> Dimension {
 /// The taffy style for `element`, inside a parent that lays out as
 /// `around`. Only what `element` sets is set; the rest is flexbox's
 /// default.
-fn style(element: &Element, around: Parent) -> Style {
+fn style(element: &Element, around: Parent, arrange: Arrange) -> Style {
     let mut style = Style::default();
-    match element.kind {
-        Kind::Row => {
+    match arrange {
+        Arrange::Row => {
             style.display = Display::Flex;
             style.flex_direction = FlexDirection::Row;
             style.justify_content = element.align_x.map_or(AlignContent::NORMAL, content);
             style.align_items = element.align_y.map_or(AlignItems::NORMAL, items);
         }
-        Kind::Column => {
+        Arrange::Column => {
             style.display = Display::Flex;
             style.flex_direction = FlexDirection::Column;
             style.justify_content = element.align_y.map_or(AlignContent::NORMAL, content);
             style.align_items = element.align_x.map_or(AlignItems::NORMAL, items);
         }
-        Kind::Stack => {
+        Arrange::Stack => {
             style.display = Display::Grid;
             style.justify_items = element.align_x.map_or(AlignItems::NORMAL, items);
             style.align_items = element.align_y.map_or(AlignItems::NORMAL, items);
         }
-        Kind::Scroll(bar) => {
+        Arrange::Scroll(bar) => {
             // A column whose child keeps its own height: taffy lets it run
             // past the container, keeps room at the right for the
             // scrollbar, and gives how far it can scroll.
@@ -1371,27 +1426,17 @@ fn style(element: &Element, around: Parent) -> Style {
             };
             style.scrollbar_width = bar.gutter();
         }
-        Kind::RadioGroup => {
+        Arrange::Choices => {
             style.display = Display::Flex;
             style.flex_direction = FlexDirection::Column;
         }
-        Kind::Radio | Kind::CheckBox | Kind::Select(_) => {
+        Arrange::Labelled => {
             // The mark at the top, beside the label's first line.
             style.display = Display::Flex;
             style.flex_direction = FlexDirection::Row;
             style.align_items = AlignItems::START;
         }
-        Kind::Text { .. }
-        | Kind::Field { .. }
-        | Kind::Space
-        | Kind::Slot(_)
-        | Kind::Custom(_)
-        | Kind::RadioMark { .. }
-        | Kind::Slider(_)
-        | Kind::CheckMark { .. }
-        | Kind::Glyph(_)
-        | Kind::Icon(_)
-        | Kind::Drawing(_) => {}
+        Arrange::Leaf => {}
     }
     if element.wrap {
         style.flex_wrap = FlexWrap::Wrap;

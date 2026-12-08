@@ -16,9 +16,28 @@
 //! - the **thumb**, inside the gutter, as long as the viewport is in
 //!   proportion to the content, and only when the content overflows.
 
-use super::{Layout, Record};
+use super::{Arrange, Grow, Layout, Leaf, Record};
 use crate::element::ScrollStyle;
 use loom_ui_core::{Point, Rect, Size, UiId};
+
+/// A scroll container's part as a block kind (`kind.rs`): a column that
+/// runs past its bounds, with room for its thumb.
+pub(crate) fn arrange(bar: &ScrollStyle) -> Arrange {
+    Arrange::Scroll(*bar)
+}
+
+/// No content of its own; its style goes on its record, where its offset
+/// lives from then on.
+pub(crate) fn grow(bar: ScrollStyle, grow: &mut Grow<'_>) -> Option<Leaf> {
+    grow.scroll = Some(bar);
+    None
+}
+
+/// A scroll container, for the tests that check every block kind.
+#[cfg(test)]
+pub(crate) fn sample() -> ScrollStyle {
+    crate::window::scroll::tests::SCROLL
+}
 
 /// How a scroll container is set up and how far it is scrolled.
 #[derive(Debug, Clone, Copy, PartialEq)]

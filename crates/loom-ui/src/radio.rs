@@ -21,18 +21,17 @@ use loom_ui_core::{Key, Point, Rect};
 pub(crate) enum RadioPart {
     /// The group.
     Group,
-    /// One radio: the record of the group around it, if any, and whether
-    /// it is the chosen one.
+    /// One radio, and whether it is the chosen one. Its group is the
+    /// nearest group around it ([`group_around`]).
     Radio {
-        /// The group's record.
-        group: Option<usize>,
         /// It is chosen.
         selected: bool,
     },
 }
 
 /// The record of the radio group around the record `parent`, or `parent`
-/// itself: the nearest one.
+/// itself: the nearest one. The focus order asks it for each radio that
+/// is a stop.
 pub(crate) fn group_around(records: &[Record], parent: Option<usize>) -> Option<usize> {
     let mut at = parent;
     while let Some(index) = at {
@@ -70,14 +69,7 @@ pub(crate) fn key_first(_part: &RadioPart, _cx: &mut Cx<'_>, _press: &KeyPress<'
 /// with its neighbours in `Cx::group`: a turned-off radio is no stop, so
 /// its keys go on.
 pub(crate) fn key(part: &RadioPart, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bool {
-    let (
-        RadioPart::Radio {
-            group: Some(_),
-            selected,
-        },
-        Some(steps),
-    ) = (*part, &cx.group)
-    else {
+    let (RadioPart::Radio { selected }, Some(steps)) = (*part, &cx.group) else {
         return false;
     };
     let modifiers = press.modifiers;
@@ -109,6 +101,15 @@ pub(crate) fn key(part: &RadioPart, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bo
     }
 }
 
+/// A group is a column of its radios; a radio sits its mark beside its
+/// label, at the top.
+pub(crate) fn arrange(part: &RadioPart) -> crate::layout::Arrange {
+    match part {
+        RadioPart::Group => crate::layout::Arrange::Choices,
+        RadioPart::Radio { .. } => crate::layout::Arrange::Labelled,
+    }
+}
+
 /// Takes no Increment or Decrement: a radio is chosen, not stepped.
 pub(crate) fn step(_part: &RadioPart, _cx: &mut Cx<'_>, _up: bool) -> bool {
     false
@@ -124,12 +125,9 @@ pub(crate) fn grabs(_part: &RadioPart) -> bool {
     false
 }
 
-/// A radio that is not chosen, in the group at record 0, for the tests
-/// that check every widget kind.
+/// A radio that is not chosen, for the tests that check every widget
+/// kind.
 #[cfg(test)]
 pub(crate) fn sample() -> RadioPart {
-    RadioPart::Radio {
-        group: Some(0),
-        selected: false,
-    }
+    RadioPart::Radio { selected: false }
 }

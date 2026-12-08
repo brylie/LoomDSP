@@ -1,14 +1,13 @@
 //! Tests that hold for every widget kind in the list (ADR-0073): each one
-//! is in `Widget::samples`, because the `widgets!` macro builds that list
+//! is in `Widget::samples`, because the `kinds!` registry builds that list
 //! from the same lines as the enum, so these tests reach a new kind with
-//! no change, except `of_kind_finds_each_sample`, whose `match` the
-//! compiler makes name the new kind.
+//! no change.
 
 use super::*;
 use crate::draw::tests::PANEL;
 use crate::paint::testing::{Painted, Recorder};
 use crate::select::Typed;
-use loom_ui_core::Size;
+use loom_ui_core::{Point, Rect, Size};
 
 /// Where each sample is laid out for these tests.
 fn bounds() -> Rect {
@@ -119,31 +118,6 @@ fn a_kind_that_grabs_takes_the_press() {
     }
 }
 
-/// Each sample is its element kind's widget again: `Widget::of_kind` and the
-/// list agree on which element kinds are widgets.
-#[test]
-fn of_kind_finds_each_sample() {
-    use crate::element::Kind;
-    for widget in Widget::samples() {
-        let kind = match &widget {
-            Widget::Slider(slider) => Kind::Slider(*slider),
-            Widget::CheckMark(on) => Kind::CheckMark { on: *on },
-            Widget::RadioMark(selected) => Kind::RadioMark { selected: *selected },
-            Widget::Glyph(glyph) => Kind::Glyph(*glyph),
-            Widget::Icon(look) => Kind::Icon(*look),
-            Widget::Drawing(quads) => Kind::Drawing(quads.clone()),
-            Widget::Select(select) => Kind::Select(select.clone()),
-            Widget::Radio(crate::radio::RadioPart::Group) => Kind::RadioGroup,
-            Widget::Radio(crate::radio::RadioPart::Radio { .. }) => Kind::Radio,
-        };
-        let (on, group) = match widget {
-            Widget::Radio(crate::radio::RadioPart::Radio { group, selected }) => (selected, group),
-            _ => (false, None),
-        };
-        assert_eq!(Widget::of_kind(&kind, on, || group), Some(widget));
-    }
-}
-
 /// A slider turned off still takes a screen reader's step, and does
 /// nothing with it, so the step goes to no other handler.
 #[test]
@@ -217,10 +191,7 @@ fn a_radios_keys_move_and_choose() {
 /// A chosen radio takes Space and chooses nothing again.
 #[test]
 fn space_on_a_chosen_radio_chooses_nothing() {
-    let chosen = Widget::Radio(crate::radio::RadioPart::Radio {
-        group: Some(0),
-        selected: true,
-    });
+    let chosen = Widget::Radio(crate::radio::RadioPart::Radio { selected: true });
     let (taken, effects) = run(LIVE, |cx| {
         radio_in_group(cx);
         chosen.key(cx, &press(Key::Space))
@@ -229,7 +200,7 @@ fn space_on_a_chosen_radio_chooses_nothing() {
 }
 
 /// With no other radio to move to, an arrow is not the radio's, so it goes
-/// on to a scroll container around it; a radio with no group, one that is
+/// on to a scroll container around it; a radio that is
 /// no stop of the focus order (no neighbours, as a turned-off radio), one
 /// below the input layer, or a key with Control held, takes nothing.
 #[test]
@@ -242,11 +213,6 @@ fn a_radio_lets_some_keys_go() {
         Widget::Radio(crate::radio::sample()).key(cx, &press(Key::Down))
     };
     assert_eq!(run(LIVE, alone), (false, Vec::new()));
-    let loose = Widget::Radio(crate::radio::RadioPart::Radio {
-        group: None,
-        selected: false,
-    });
-    assert_eq!(run(LIVE, |cx| loose.key(cx, &press(Key::Space))), (false, Vec::new()));
     let control = KeyPress {
         modifiers: Modifiers {
             control: true,

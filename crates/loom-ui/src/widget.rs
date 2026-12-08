@@ -1,4 +1,5 @@
-//! The runtime's own widget kinds, as one closed list (ADR-0073).
+//! The widget family of the kind registry (`kind.rs`, ADR-0073): the
+//! kinds the runtime runs itself, and what their parts share.
 //!
 //! A widget kind keeps its data and its behaviour in its own module. That
 //! module gives the same set of parts, as functions:
@@ -18,12 +19,16 @@
 //!   when it took the press, so the press is no click and no drag start.
 //! - `grabs(data) -> bool`: true when a left press on it is always its
 //!   own, so it is never the start of a drag from a drag source.
+//! - `arrange(data) -> Arrange`: how it arranges the elements inside it,
+//!   a part every kind in the registry has: a select and a radio sit
+//!   beside their labels, and a radio group is a column of its radios.
 //! - `sample() -> data`: one of it, for the test that checks every kind.
 //!
-//! The [`widgets!`] list below names each kind once, with its data type
-//! and its module. The macro builds the [`Widget`] enum and one forwarding
+//! The registry in `kind.rs` names each kind once, with its data type and
+//! its module. Its macro builds the [`Widget`] enum and one forwarding
 //! `match` per part from that list. So a kind whose module lacks a part
-//! fails to compile, and a new kind is one module and one line here. A kind
+//! fails to compile, and a new kind is one module and one line in the
+//! registry. A kind
 //! that has nothing to do for a part says so in its own module: there are
 //! no default parts. A kind that only draws says so with one line,
 //! `draws_only!(Data)`, which writes its key, step, press, and grabs parts
@@ -34,11 +39,10 @@
 //! the runtime's key route, not any one kind's, and which radio comes after
 //! another in a group is the focus order's (`window/order.rs`).
 
-use crate::paint::{PanelStyle, TextPainter};
-pub(crate) use crate::radio::RadioPart;
+pub(crate) use crate::kind::Widget;
 use crate::select::{Open, Select, Typed};
 use crate::slider::{Slid, Sliding};
-use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
+use loom_ui_core::{Key, Modifiers, UiId};
 use std::time::Instant;
 
 /// A key press, as a widget's key parts hear it.
@@ -178,94 +182,6 @@ impl<'a> Cx<'a> {
     }
 }
 
-/// Declares the widget kinds: each line is the variant, its data, and the
-/// module that holds its parts.
-macro_rules! widgets {
-    ($( $(#[$doc:meta])* $variant:ident($data:ty) => $module:ident, )*) => {
-        /// One of the runtime's own widget kinds, with what it shows, as a
-        /// laid-out element holds it.
-        #[derive(Debug, Clone, PartialEq)]
-        pub(crate) enum Widget {
-            $( $(#[$doc])* $variant($data), )*
-        }
-
-        impl Widget {
-            /// Draws it in `bounds`, cut to `clip`.
-            pub(crate) fn paint(&self, bounds: Rect, clip: Rect, painter: &mut dyn TextPainter, style: &PanelStyle) {
-                match self {
-                    $( Self::$variant(data) => crate::$module::paint(data, bounds, clip, painter, style), )*
-                }
-            }
-
-            /// A key while it has the focus, at the key route's early step.
-            /// True when it took the key.
-            pub(crate) fn key_first(&self, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bool {
-                match self {
-                    $( Self::$variant(data) => crate::$module::key_first(data, cx, press), )*
-                }
-            }
-
-            /// A key while it has the focus, at the key route's later step.
-            /// True when it took the key.
-            pub(crate) fn key(&self, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bool {
-                match self {
-                    $( Self::$variant(data) => crate::$module::key(data, cx, press), )*
-                }
-            }
-
-            /// A screen reader's Increment (`up`) or Decrement. True when
-            /// the kind takes these actions.
-            pub(crate) fn step(&self, cx: &mut Cx<'_>, up: bool) -> bool {
-                match self {
-                    $( Self::$variant(data) => crate::$module::step(data, cx, up), )*
-                }
-            }
-
-            /// A left press at `point` on it, laid out in `bounds`. True
-            /// when it took the press.
-            pub(crate) fn press(&self, cx: &mut Cx<'_>, bounds: Rect, point: Point) -> bool {
-                match self {
-                    $( Self::$variant(data) => crate::$module::press(data, cx, bounds, point), )*
-                }
-            }
-
-            /// True when a left press on it is its own, never a drag
-            /// source's drag.
-            pub(crate) fn grabs(&self) -> bool {
-                match self {
-                    $( Self::$variant(data) => crate::$module::grabs(data), )*
-                }
-            }
-
-            /// One of each kind, for the tests that check every kind.
-            #[cfg(test)]
-            pub(crate) fn samples() -> Vec<Self> {
-                vec![$( Self::$variant(crate::$module::sample()), )*]
-            }
-        }
-    };
-}
-
-widgets! {
-    /// A slider (ui-layer.md, section 5, rule 16).
-    Slider(crate::slider::Slider) => slider,
-    /// A check box's box, on or off.
-    CheckMark(bool) => check,
-    /// A radio's mark, chosen or not.
-    RadioMark(bool) => radio_mark,
-    /// A radio group, or one radio and its place in its group
-    /// (ui-layer.md, section 6, rule 9).
-    Radio(RadioPart) => radio,
-    /// A select's V, or a chosen option's tick.
-    Glyph(crate::glyph::Glyph) => glyph,
-    /// One of the host's vector icons.
-    Icon(crate::element::IconLook) => icon,
-    /// Boxes the app places by hand.
-    Drawing(Vec<crate::paint::Quad>) => drawing,
-    /// A select: a closed list of named choices (section 5, rule 18).
-    Select(Box<Select>) => select,
-}
-
 /// Writes the key, step, press, and grabs parts of a kind that only draws:
 /// each takes nothing. Its module calls it with its data type, so the
 /// choice is written in the kind's own module, never assumed.
@@ -308,47 +224,14 @@ macro_rules! draws_only {
         pub(crate) fn grabs(_data: &$data) -> bool {
             false
         }
+
+        /// A leaf: it only draws.
+        pub(crate) fn arrange(_data: &$data) -> crate::layout::Arrange {
+            crate::layout::Arrange::Leaf
+        }
     };
 }
 pub(crate) use draws_only;
-
-impl Widget {
-    /// The widget an element of `kind` shows, if it is one, `on` when its
-    /// accessible state is on, with `group` the record of the radio group
-    /// around it, asked only for a radio. Every kind of element is named,
-    /// so a new one needs a decision here.
-    pub(crate) fn of_kind(
-        kind: &crate::element::Kind,
-        on: bool,
-        group: impl FnOnce() -> Option<usize>,
-    ) -> Option<Self> {
-        use crate::element::Kind;
-        match kind {
-            Kind::RadioGroup => Some(Self::Radio(RadioPart::Group)),
-            Kind::Radio => Some(Self::Radio(RadioPart::Radio {
-                group: group(),
-                selected: on,
-            })),
-            Kind::Slider(slider) => Some(Self::Slider(*slider)),
-            Kind::CheckMark { on } => Some(Self::CheckMark(*on)),
-            Kind::RadioMark { selected } => Some(Self::RadioMark(*selected)),
-            Kind::Glyph(glyph) => Some(Self::Glyph(*glyph)),
-            Kind::Icon(look) => Some(Self::Icon(*look)),
-            Kind::Drawing(quads) => Some(Self::Drawing(quads.clone())),
-            Kind::Select(select) => Some(Self::Select(select.clone())),
-            Kind::Row
-            | Kind::Column
-            | Kind::Stack
-            | Kind::Text { .. }
-            | Kind::Field { .. }
-            | Kind::Scroll(_)
-            | Kind::CheckBox
-            | Kind::Space
-            | Kind::Slot(_)
-            | Kind::Custom(_) => None,
-        }
-    }
-}
 
 impl<A: crate::App> crate::Panels<'_, A> {
     /// Carries out what a widget's part asked for, in order: a slider's
