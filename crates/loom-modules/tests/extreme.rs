@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{choice_options, dsp_modules, failure};
+use common::{choice_options, dsp_modules, failure, in_part, in_parts};
 use loom_core::{ModuleDescriptor, TransportSettings};
 use loom_modules::{ALL, level, math, mix};
 use loom_test::{EXTREME_RENDER, Harness, Signal};
@@ -392,12 +392,12 @@ fn turned_up(descriptor: &'static ModuleDescriptor, harness: Harness) -> Harness
         .fold(harness, |h, spec| h.param(spec.name, spec.max))
 }
 
-/// Every input of every DSP module, on `running` and `busy`: one with an
-/// exception stays bounded, and any other recovers. Panics with all that fail,
-/// not only the first.
-fn check_all(running: bool, busy: bool) {
+/// Every input of every DSP module in part `part` ([`in_part`]), on
+/// `running` and `busy`: one with an exception stays bounded, and any other
+/// recovers. Panics with all that fail, not only the first.
+fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in dsp_modules() {
+    for descriptor in in_part(dsp_modules(), part) {
         let harness = harness(descriptor, running, busy);
         for port in descriptor.inputs {
             let excused = EXCEPTIONS
@@ -413,36 +413,37 @@ fn check_all(running: bool, busy: bool) {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// Each input on its port default, on a stopped transport.
-#[test]
-fn every_module_survives_with_default_inputs_when_stopped() {
-    check_all(false, false);
-}
+in_parts!(
+    /// Each input on its port default, on a stopped transport.
+    every_module_survives_with_default_inputs_when_stopped,
+    |part| check_all(part, false, false)
+);
 
-/// Each input on its port default, on a playing transport.
-#[test]
-fn every_module_survives_with_default_inputs_when_playing() {
-    check_all(true, false);
-}
+in_parts!(
+    /// Each input on its port default, on a playing transport.
+    every_module_survives_with_default_inputs_when_playing,
+    |part| check_all(part, true, false)
+);
 
-/// Each input on a busy signal, on a stopped transport.
-#[test]
-fn every_module_survives_with_busy_inputs_when_stopped() {
-    check_all(false, true);
-}
+in_parts!(
+    /// Each input on a busy signal, on a stopped transport.
+    every_module_survives_with_busy_inputs_when_stopped,
+    |part| check_all(part, false, true)
+);
 
-/// Each input on a busy signal, on a playing transport.
-#[test]
-fn every_module_survives_with_busy_inputs_when_playing() {
-    check_all(true, true);
-}
+in_parts!(
+    /// Each input on a busy signal, on a playing transport.
+    every_module_survives_with_busy_inputs_when_playing,
+    |part| check_all(part, true, true)
+);
 
-/// Every input of every DSP module takes the huge value together, on `running`
-/// and `busy`, at the defaults and in each option of each choice parameter. An
-/// excused run stays bounded, and any other recovers. Panics with all that fail.
-fn check_all_at_once(running: bool, busy: bool) {
+/// Every input of every DSP module in part `part` ([`in_part`]) takes the
+/// huge value together, on `running` and `busy`, at the defaults and in each
+/// option of each choice parameter. An excused run stays bounded, and any
+/// other recovers. Panics with all that fail.
+fn check_all_at_once(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in dsp_modules() {
+    for descriptor in in_part(dsp_modules(), part) {
         for run in Run::each(descriptor, running, busy) {
             let message = failure(descriptor.id, || {
                 if run.holds() {
@@ -459,36 +460,37 @@ fn check_all_at_once(running: bool, busy: bool) {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// Every input at once on its port default's run, on a stopped transport.
-#[test]
-fn every_module_survives_every_input_huge_with_default_inputs_when_stopped() {
-    check_all_at_once(false, false);
-}
+in_parts!(
+    /// Every input at once on its port default's run, on a stopped transport.
+    every_module_survives_every_input_huge_with_default_inputs_when_stopped,
+    |part| check_all_at_once(part, false, false)
+);
 
-/// Every input at once on its port default's run, on a playing transport.
-#[test]
-fn every_module_survives_every_input_huge_with_default_inputs_when_playing() {
-    check_all_at_once(true, false);
-}
+in_parts!(
+    /// Every input at once on its port default's run, on a playing transport.
+    every_module_survives_every_input_huge_with_default_inputs_when_playing,
+    |part| check_all_at_once(part, true, false)
+);
 
-/// Every input at once on a busy signal, on a stopped transport.
-#[test]
-fn every_module_survives_every_input_huge_with_busy_inputs_when_stopped() {
-    check_all_at_once(false, true);
-}
+in_parts!(
+    /// Every input at once on a busy signal, on a stopped transport.
+    every_module_survives_every_input_huge_with_busy_inputs_when_stopped,
+    |part| check_all_at_once(part, false, true)
+);
 
-/// Every input at once on a busy signal, on a playing transport.
-#[test]
-fn every_module_survives_every_input_huge_with_busy_inputs_when_playing() {
-    check_all_at_once(true, true);
-}
+in_parts!(
+    /// Every input at once on a busy signal, on a playing transport.
+    every_module_survives_every_input_huge_with_busy_inputs_when_playing,
+    |part| check_all_at_once(part, true, true)
+);
 
-/// Each module on `busy` with its continuous parameters at their maximum stays
-/// finite, each input in turn and every input at once. A gain above 1 overflows
-/// on one huge input. Panics with all that fail.
-fn check_turned_up(busy: bool) {
+/// Each module in part `part` ([`in_part`]) on `busy` with its continuous
+/// parameters at their maximum stays finite, each input in turn and every
+/// input at once. A gain above 1 overflows on one huge input. Panics with all
+/// that fail.
+fn check_turned_up(part: usize, busy: bool) {
     let mut failed = Vec::new();
-    for descriptor in dsp_modules() {
+    for descriptor in in_part(dsp_modules(), part) {
         let harness = turned_up(descriptor, harness(descriptor, true, busy));
         failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
         failed.extend(failure(descriptor.id, || harness.check_extreme_finite_all()));
@@ -496,29 +498,26 @@ fn check_turned_up(busy: bool) {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// Parameters at their maximum, with inputs on their port defaults.
-#[test]
-fn every_module_stays_finite_turned_up_with_default_inputs() {
-    check_turned_up(false);
-}
+in_parts!(
+    /// Parameters at their maximum, with inputs on their port defaults.
+    every_module_stays_finite_turned_up_with_default_inputs,
+    |part| check_turned_up(part, false)
+);
 
-/// Parameters at their maximum, with inputs on a busy signal.
-#[test]
-fn every_module_stays_finite_turned_up_with_busy_inputs() {
-    check_turned_up(true);
-}
+in_parts!(
+    /// Parameters at their maximum, with inputs on a busy signal.
+    every_module_stays_finite_turned_up_with_busy_inputs,
+    |part| check_turned_up(part, true)
+);
 
 /// The stopped and playing, default and busy runs of the check.
 const RUNS: [(bool, bool); 4] = [(false, false), (false, true), (true, false), (true, true)];
 
-/// Every run an all-input exception excuses fails the full check, so the table
-/// cannot go stale, or cover a run that passes, and hide a later bug. Runs of a
-/// module in [`HOLDS_UNTIL_NEXT_TRIGGER`] on port defaults take another check, so
-/// they do not count.
-#[test]
-fn every_all_input_exception_is_needed() {
+/// The entries of [`ALL_INPUT_EXCEPTIONS`] in part `part` ([`in_part`]):
+/// every run each excuses fails the full check.
+fn check_exceptions_needed(part: usize) {
     let mut unneeded = Vec::new();
-    for entry in ALL_INPUT_EXCEPTIONS {
+    for entry in in_part(ALL_INPUT_EXCEPTIONS.iter(), part) {
         let descriptor = ALL
             .iter()
             .find(|descriptor| descriptor.id == entry.module)
@@ -542,6 +541,15 @@ fn every_all_input_exception_is_needed() {
     }
     assert!(unneeded.is_empty(), "{}", unneeded.join("\n"));
 }
+
+in_parts!(
+    /// Every run an all-input exception excuses fails the full check, so the table
+    /// cannot go stale, or cover a run that passes, and hide a later bug. Runs of a
+    /// module in [`HOLDS_UNTIL_NEXT_TRIGGER`] on port defaults take another check, so
+    /// they do not count.
+    every_all_input_exception_is_needed,
+    check_exceptions_needed
+);
 
 /// Each module that keeps the huge value on port defaults still does, in
 /// every run its entry names, so [`HOLDS_UNTIL_NEXT_TRIGGER`] cannot go
