@@ -50,3 +50,65 @@ Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitc
 - Knob: **Spread** (`spread`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Put a pitch through it to move it in ways a player means: a third up in key, an octave down, a just fifth, or a pair of pitches a few cents apart for a thick sound. It runs once per voice, so a whole chord moves at once.
+
+- **Scale steps** move the pitch along the scale, so 2 steps make a third that stays in key: E becomes G in C major. Steps are counted from the note itself, and a note bent off the scale keeps its bend. With no Scale and Tuning module, every note of 12 equal is in, so a step is a semitone.
+- **Scale**: Patch follows the patch's [Scale and Tuning](loom.pitch.scale.md) module and moves with a key change on the same sample. Own keeps a scale of its own over the patch tuning, set in the patch file for now. A new Own scale has every note on.
+- **Octave** and **Semitones** add whole octaves and semitones. **Ratio top** over **Ratio bottom** adds a frequency ratio: 3 over 2 is a just fifth, 5 over 4 a just third.
+- **Add** sums a second pitch in, so an LFO or a Pitch Constant there moves every voice.
+- **Low** and **High** are the pitch less and plus half the **Spread**, in cents. Two oscillators on them give a detuned pair.
+- For keytracking, use [Scale](loom.level.factor-offset.md) after a pitch, not this module.
+
+## Example patch
+
+A random melody snapped to C major, played on a saw, with Pitch Math adding a third above it in key on a slightly detuned pair.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Thirds in key"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.clock@1"),
+        PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
+            "scales": Pattern(lanes: [
+                Steps(on: [0, 2, 4, 5, 7, 9, 11]),
+            ]),
+        }),
+        PatchModule(id: 3, kind: "loom.mod.random@1", params: {"low": -0.05, "high": 0.1}),
+        PatchModule(id: 4, kind: "loom.pitch.quantise@1"),
+        PatchModule(id: 5, kind: "loom.pitch.math@1", params: {"scale_steps": 2, "spread": 12}),
+        PatchModule(id: 6, kind: "loom.osc.saw@1"),
+        PatchModule(id: 7, kind: "loom.osc.saw@1"),
+        PatchModule(id: 8, kind: "loom.osc.saw@1"),
+        PatchModule(id: 9, kind: "loom.mix.mixer@1"),
+        PatchModule(id: 10, kind: "loom.mod.envelope@1", params: {"release": 0.4}),
+        PatchModule(id: 11, kind: "loom.level.amplifier@1", params: {"gain": 0.15}),
+        PatchModule(id: 12, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "trigger"), to: (3, "trigger")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
+        PatchCable(from: (4, "out"), to: (6, "pitch")),
+        PatchCable(from: (4, "out"), to: (5, "pitch")),
+        PatchCable(from: (5, "low"), to: (7, "pitch")),
+        PatchCable(from: (5, "high"), to: (8, "pitch")),
+        PatchCable(from: (6, "out"), to: (9, "in1")),
+        PatchCable(from: (7, "out"), to: (9, "in2")),
+        PatchCable(from: (8, "out"), to: (9, "in3")),
+        PatchCable(from: (9, "out"), to: (11, "in")),
+        PatchCable(from: (1, "gate"), to: (10, "gate")),
+        PatchCable(from: (10, "out"), to: (11, "level")),
+        PatchCable(from: (11, "out"), to: (12, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Note effects spec](../design/note-effects.md#pitch-math-mt-pitch-01)
+- [Pitch Quantiser](loom.pitch.quantise.md)
+- [Scale and Tuning](loom.pitch.scale.md)
+- [Pitch](../learn/pitch.md)

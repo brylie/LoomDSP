@@ -43,3 +43,58 @@ Passes notes inside a pitch and velocity range on one gate, and the rest on anot
 - Range: **Lowest velocity** (`lowest_velocity`) to **Highest velocity** (`highest_velocity`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Put it after a note source to send some notes one way and the rest another: low notes to a bass and high ones to a lead, or soft notes to one sound and hard ones to another. It runs once per voice, so a whole chord is split note by note.
+
+- **A note is tested when its gate rises,** on its pitch and its velocity, and keeps its output until the gate falls. A note that glides out of the range while it sounds stays where it went.
+- **Gate** is high for a note inside both ranges, and **Rest** for a note outside either. The pitch and velocity cables go to both sounds unchanged; only the gates differ.
+- **Notes** is the pitch range, in semitones from middle C, and **Velocity** the velocity range. Their defaults pass every note. A turned range reaches the next note.
+- Note input gives one bundle per MIDI channel, so to split by channel use one Note input for each.
+
+## Example patch
+
+A random melody over two octaves: notes below middle C play a sine bass, and the rest a saw.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Bass and lead split"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.clock@1"),
+        PatchModule(id: 2, kind: "loom.mod.random@1", params: {"low": -0.1, "high": 0.1}),
+        PatchModule(id: 3, kind: "loom.note.filter@1", params: {"lowest_note": -60, "highest_note": -1}),
+        PatchModule(id: 4, kind: "loom.osc.sine@1"),
+        PatchModule(id: 5, kind: "loom.osc.saw@1"),
+        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"release": 0.2}),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"release": 0.2}),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
+        PatchModule(id: 9, kind: "loom.level.amplifier@1", params: {"gain": 0.15}),
+        PatchModule(id: 10, kind: "loom.mix.mixer@1"),
+        PatchModule(id: 11, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "trigger"), to: (2, "trigger")),
+        PatchCable(from: (1, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "out"), to: (3, "pitch")),
+        PatchCable(from: (2, "out"), to: (4, "pitch")),
+        PatchCable(from: (2, "out"), to: (5, "pitch")),
+        PatchCable(from: (3, "gate"), to: (6, "gate")),
+        PatchCable(from: (3, "rest"), to: (7, "gate")),
+        PatchCable(from: (4, "out"), to: (8, "in")),
+        PatchCable(from: (6, "out"), to: (8, "level")),
+        PatchCable(from: (5, "out"), to: (9, "in")),
+        PatchCable(from: (7, "out"), to: (9, "level")),
+        PatchCable(from: (8, "out"), to: (10, "in1")),
+        PatchCable(from: (9, "out"), to: (10, "in2")),
+        PatchCable(from: (10, "out"), to: (11, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Note effects spec](../design/note-effects.md#note-filter-mt-note-07)
+- [MIDI Note](loom.io.midi-note.md)
+- [Voices and polyphony](../learn/voices-and-polyphony.md)
