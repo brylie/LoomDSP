@@ -484,11 +484,13 @@ impl<'a> PortIo<'a> {
     }
 
     /// Width of a bundle input. An unconnected input has one mono default voice.
+    #[inline]
     pub fn input_width(&self, port: usize) -> crate::Width {
         self.bundle_width(port, false)
     }
 
     /// Authoritative output capacity, including the source's structural voice count.
+    #[inline]
     pub fn output_width(&self, port: usize) -> crate::Width {
         self.bundle_width(port, true)
     }
@@ -498,6 +500,7 @@ impl<'a> PortIo<'a> {
     /// Mono cables feed every voice. A voice past a wider cable's last voice
     /// reads the port's normal. Voice indices are zero-based and below 16;
     /// mono sides share one buffer.
+    #[inline]
     pub fn voice_input(&self, port: usize, voice: usize, side: usize) -> &'a [f32] {
         let width = self.input_width(port);
         assert!(voice < 16 && side < 2, "bundle input index out of range");
@@ -515,6 +518,7 @@ impl<'a> PortIo<'a> {
     }
 
     /// Writes one zero-based voice and side. Indices must be inside output width.
+    #[inline]
     pub fn voice_output(&mut self, port: usize, voice: usize, side: usize) -> &mut [f32] {
         let width = self.output_width(port);
         assert!(
@@ -531,6 +535,7 @@ impl<'a> PortIo<'a> {
     }
 
     /// Reads the compiler's per-port width without searching channel metadata.
+    #[inline]
     fn bundle_width(&self, port: usize, output: bool) -> crate::Width {
         let index = port + if output { self.inputs.len() } else { 0 };
         self.bundles.get(index).map_or(crate::Width::MONO, |entry| entry.width)
@@ -976,6 +981,7 @@ pub mod testing {
     }
 
     /// Like `run_bundles`, with each input's normal supplied for padded voices.
+    /// Makes a new [`Runner`] for the one call.
     #[allow(clippy::too_many_arguments)]
     pub fn run_bundles_with_normals(
         module: &mut dyn Module,
@@ -987,73 +993,225 @@ pub mod testing {
         output_layout: &BundleLayout,
         outputs: &mut [&mut [f32]],
     ) {
-        assert_eq!(normals.len(), input_layout.ports());
-        assert!(normals.iter().all(|buffer| buffer.len() == ctx.frames));
-        assert_eq!(inputs.len(), input_layout.channels());
-        assert_eq!(outputs.len(), output_layout.channels());
-        assert_eq!(connected.len(), input_layout.ports());
-        assert!(inputs.iter().all(|buffer| buffer.len() == ctx.frames));
-        assert!(outputs.iter().all(|buffer| buffer.len() == ctx.frames));
-        let inputs: Vec<_> = inputs.iter().map(|buffer| buffer.as_ptr()).collect();
-        let outputs: Vec<_> = outputs.iter_mut().map(|buffer| buffer.as_mut_ptr()).collect();
-        let mut bundles = Vec::new();
-        let mut right = Vec::new();
-        for (layout, output) in [(input_layout, false), (output_layout, true)] {
-            for port in 0..layout.ports() {
-                let width = layout.width(port);
-                let mut channels = Vec::with_capacity(width.voices * width.sides);
-                for voice in 0..width.voices {
-                    for side in 0..width.sides {
-                        let index = layout.index(port, voice, side);
-                        let ptr = if output {
-                            outputs[index]
-                        } else {
-                            inputs[index] as *mut f32
-                        };
-                        channels.push(ptr);
-                        if voice == 0 && side == 1 {
-                            right.push(RightPtr {
-                                port: port as u16,
-                                output,
-                                ptr,
-                                stereo: true,
-                            });
-                        }
-                    }
+        Runner::default().run_bundles_with_normals(
+            module,
+            ctx,
+            input_layout,
+            inputs,
+            connected,
+            normals,
+            output_layout,
+            outputs,
+        );
+    }
+
+    /// The pointer tables and right-hand buffers a call to `process` needs,
+    /// kept from one call to the next. A test that calls a module once per
+    /// frame, as a feedback loop does, then allocates nothing per call: with
+    /// a new table and buffer for every call, the allocations took most of
+    /// the time of the shared checks over every module.
+    ///
+    /// The tables hold raw pointers into the buffers of the last call. They
+    /// are rewritten before each call and only read during it.
+    #[derive(Default)]
+    pub struct Runner {
+        inputs: Vec<*const f32>,
+        outputs: Vec<*mut f32>,
+        right: Vec<RightPtr>,
+        right_buffers: Vec<Vec<f32>>,
+        bundles: Vec<BundlePort>,
+    }
+
+    impl Runner {
+        /// [`run_with_context`] through this runner's tables.
+        pub fn run_with_context(
+            &mut self,
+            module: &mut dyn Module,
+            ctx: &ProcessContext<'_>,
+            inputs: &[&[f32]],
+            connected: &[bool],
+            outputs: &mut [&mut [f32]],
+        ) {
+            let frames = ctx.frames;
+            assert!(inputs.iter().all(|i| i.len() == frames));
+            assert!(outputs.iter().all(|o| o.len() == frames));
+            self.run_with_context_at(module, ctx, 0, inputs, connected, outputs);
+        }
+
+        /// Like [`Runner::run_with_context`], over frames `offset` to
+        /// `offset + ctx.frames` of whole buffers, as the engine calls a
+        /// module part of the way into a buffer. The pointer tables then stay
+        /// the same from one call to the next.
+        ///
+        /// Every input and output slice must hold at least `offset +
+        /// ctx.frames` frames.
+        pub fn run_with_context_at(
+            &mut self,
+            module: &mut dyn Module,
+            ctx: &ProcessContext<'_>,
+            offset: usize,
+            inputs: &[&[f32]],
+            connected: &[bool],
+            outputs: &mut [&mut [f32]],
+        ) {
+            let end = offset + ctx.frames;
+            assert!(inputs.iter().all(|i| i.len() >= end));
+            assert!(outputs.iter().all(|o| o.len() >= end));
+            self.inputs.clear();
+            self.inputs.extend(inputs.iter().map(|i| i.as_ptr()));
+            self.outputs.clear();
+            self.outputs.extend(outputs.iter_mut().map(|o| o.as_mut_ptr()));
+            // The isolation harness exposes the left output to its caller. Give
+            // each output a separate right buffer so stereo modules can run
+            // too. Each call finds its frames of it at 0, as a new buffer.
+            self.right_buffers.resize_with(outputs.len(), Vec::new);
+            self.right.clear();
+            for (port, buffer) in self.right_buffers.iter_mut().enumerate() {
+                if buffer.len() < end {
+                    buffer.resize(end, 0.0);
                 }
-                let normal = if output {
-                    channels[0] as *const f32
-                } else {
-                    normals.get(port).expect("each input has a normal buffer").as_ptr()
-                };
-                bundles.push(BundlePort {
-                    width,
-                    channels: channels.into_boxed_slice(),
-                    normal,
+                buffer[offset..end].fill(0.0);
+                self.right.push(RightPtr {
+                    port: u16::try_from(port).expect("port index fits in u16"),
+                    output: true,
+                    ptr: buffer.as_mut_ptr(),
+                    stereo: true,
                 });
             }
+            let mask = connected
+                .iter()
+                .enumerate()
+                .fold(0u64, |mask, (i, &c)| if c { mask | (1 << i) } else { mask });
+            // SAFETY: the pointers come from distinct slices that hold at
+            // least `offset + frames` floats and outlive this call (checked
+            // above); `&mut [&mut [f32]]` guarantees outputs are unique and
+            // cannot alias the shared input slices. The right buffers are this
+            // runner's own, distinct, and hold `offset + frames` floats.
+            let mut io = unsafe {
+                PortIo::new(
+                    &self.inputs,
+                    &self.outputs,
+                    &[],
+                    &self.right,
+                    &[],
+                    mask,
+                    offset,
+                    ctx.frames,
+                )
+            }
+            .with_data(ctx.data);
+            module.process(ctx, &mut io);
         }
-        let mask = connected
-            .iter()
-            .enumerate()
-            .fold(0, |mask, (i, &connected)| mask | if connected { 1 << i } else { 0 });
-        // SAFETY: buffer sizes are checked above. Shared inputs outlive the call;
-        // mutable output slices prove that all outputs are distinct from each
-        // other and the inputs. Metadata only names these same validated buffers.
-        let mut io = unsafe {
-            PortIo::new(
-                &inputs[..input_layout.ports()],
-                &outputs[..output_layout.ports()],
-                &[],
-                &right,
-                &bundles,
-                mask,
-                0,
-                ctx.frames,
-            )
-            .with_data(ctx.data)
-        };
-        module.process(ctx, &mut io);
+
+        /// [`run_bundles_with_normals`] through this runner's tables. While
+        /// the layouts stay the same, the bundle table is rewritten in place.
+        #[allow(clippy::too_many_arguments)]
+        pub fn run_bundles_with_normals(
+            &mut self,
+            module: &mut dyn Module,
+            ctx: &ProcessContext<'_>,
+            input_layout: &BundleLayout,
+            inputs: &[&[f32]],
+            connected: &[bool],
+            normals: &[&[f32]],
+            output_layout: &BundleLayout,
+            outputs: &mut [&mut [f32]],
+        ) {
+            assert_eq!(normals.len(), input_layout.ports());
+            assert!(normals.iter().all(|buffer| buffer.len() == ctx.frames));
+            assert_eq!(inputs.len(), input_layout.channels());
+            assert_eq!(outputs.len(), output_layout.channels());
+            assert_eq!(connected.len(), input_layout.ports());
+            assert!(inputs.iter().all(|buffer| buffer.len() == ctx.frames));
+            assert!(outputs.iter().all(|buffer| buffer.len() == ctx.frames));
+            self.inputs.clear();
+            self.inputs.extend(inputs.iter().map(|buffer| buffer.as_ptr()));
+            self.outputs.clear();
+            self.outputs
+                .extend(outputs.iter_mut().map(|buffer| buffer.as_mut_ptr()));
+            let ports = input_layout.ports() + output_layout.ports();
+            let widths = (0..input_layout.ports())
+                .map(|port| input_layout.width(port))
+                .chain((0..output_layout.ports()).map(|port| output_layout.width(port)));
+            let same = self.bundles.len() == ports
+                && self
+                    .bundles
+                    .iter()
+                    .zip(widths)
+                    .all(|(bundle, width)| bundle.width == width);
+            if !same {
+                self.bundles.clear();
+                for layout in [input_layout, output_layout] {
+                    for port in 0..layout.ports() {
+                        let width = layout.width(port);
+                        self.bundles.push(BundlePort {
+                            width,
+                            channels: vec![core::ptr::null_mut(); width.voices * width.sides].into_boxed_slice(),
+                            normal: core::ptr::null(),
+                        });
+                    }
+                }
+            }
+            self.right.clear();
+            for (layout, output, start) in [(input_layout, false, 0), (output_layout, true, input_layout.ports())] {
+                // Where each port's extra channels start in the flat buffer
+                // list, as `BundleLayout::index` counts, in one pass.
+                let mut extra = layout.ports();
+                for port in 0..layout.ports() {
+                    let width = layout.width(port);
+                    let bundle = &mut self.bundles[start + port];
+                    for voice in 0..width.voices {
+                        for side in 0..width.sides {
+                            let channel = voice * width.sides + side;
+                            let index = if channel == 0 { port } else { extra + channel - 1 };
+                            let ptr = if output {
+                                self.outputs[index]
+                            } else {
+                                self.inputs[index] as *mut f32
+                            };
+                            bundle.channels[voice * width.sides + side] = ptr;
+                            if voice == 0 && side == 1 {
+                                self.right.push(RightPtr {
+                                    port: port as u16,
+                                    output,
+                                    ptr,
+                                    stereo: true,
+                                });
+                            }
+                        }
+                    }
+                    extra += width.voices * width.sides - 1;
+                    bundle.normal = if output {
+                        bundle.channels[0] as *const f32
+                    } else {
+                        normals.get(port).expect("each input has a normal buffer").as_ptr()
+                    };
+                }
+            }
+            let mask = connected
+                .iter()
+                .enumerate()
+                .fold(0, |mask, (i, &connected)| mask | if connected { 1 << i } else { 0 });
+            // SAFETY: buffer sizes are checked above. Shared inputs outlive the
+            // call; mutable output slices prove that all outputs are distinct
+            // from each other and the inputs. Every pointer in the tables was
+            // written above from this call's buffers, so metadata only names
+            // these same validated buffers.
+            let mut io = unsafe {
+                PortIo::new(
+                    &self.inputs[..input_layout.ports()],
+                    &self.outputs[..output_layout.ports()],
+                    &[],
+                    &self.right,
+                    &self.bundles,
+                    mask,
+                    0,
+                    ctx.frames,
+                )
+                .with_data(ctx.data)
+            };
+            module.process(ctx, &mut io);
+        }
     }
 
     /// Like [`run_with_transport`], with the channel supplied to the module.
@@ -1092,35 +1250,7 @@ pub mod testing {
         connected: &[bool],
         outputs: &mut [&mut [f32]],
     ) {
-        let frames = ctx.frames;
-        assert!(inputs.iter().all(|i| i.len() == frames));
-        assert!(outputs.iter().all(|o| o.len() == frames));
-        let input_ptrs: Vec<*const f32> = inputs.iter().map(|i| i.as_ptr()).collect();
-        let output_ptrs: Vec<*mut f32> = outputs.iter_mut().map(|o| o.as_mut_ptr()).collect();
-        // The isolation harness exposes the left output to its caller. Give
-        // each output a separate right buffer so stereo modules can run too.
-        let mut right_buffers = vec![vec![0.0; frames]; outputs.len()];
-        let right_ptrs: Vec<RightPtr> = right_buffers
-            .iter_mut()
-            .enumerate()
-            .map(|(port, buffer)| RightPtr {
-                port: u16::try_from(port).expect("port index fits in u16"),
-                output: true,
-                ptr: buffer.as_mut_ptr(),
-                stereo: true,
-            })
-            .collect();
-        let mask = connected
-            .iter()
-            .enumerate()
-            .fold(0u64, |mask, (i, &c)| if c { mask | (1 << i) } else { mask });
-        // SAFETY: the pointers come from distinct slices of length `frames`
-        // that outlive this call; `&mut [&mut [f32]]` guarantees outputs are
-        // unique and cannot alias the shared input slices. The separate
-        // right buffers are also distinct and outlive the call.
-        let mut io = unsafe { PortIo::new(&input_ptrs, &output_ptrs, &[], &right_ptrs, &[], mask, 0, frames) }
-            .with_data(ctx.data);
-        module.process(ctx, &mut io);
+        Runner::default().run_with_context(module, ctx, inputs, connected, outputs);
     }
 
     /// Like [`run`], with parameter assignments: each entry is a parameter
