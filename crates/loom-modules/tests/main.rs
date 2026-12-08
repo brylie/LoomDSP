@@ -55,6 +55,7 @@ mod scale_phase;
 mod selector_stereo;
 mod shapers;
 mod slots;
+mod stereo_mixer;
 mod stereo_tools;
 mod subpatches;
 mod synth_voice;

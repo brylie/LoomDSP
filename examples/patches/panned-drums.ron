@@ -1,0 +1,70 @@
+// A drum loop placed across the stereo field by the Stereo Mixer.
+// This patch plays on its own. If the transport is stopped, turn on Run.
+//
+// Three Euclidean Rhythms follow the bar: the kick on every beat, the
+// snare on beats 2 and 4, and the hat on the offbeat eighths. Each drum is
+// mono, so its Pan knob places it: the kick in the centre, the snare a
+// little left, and the hat to the right.
+//
+// A mono input in the centre is 3 dB lower on each side than through the
+// Mixer, so the kick's level is raised to make up for it. Turn a Pan knob
+// to move a drum. Patch a stereo cable into In 4 (nothing is patched there
+// yet), such as a Join, and its Pan knob becomes a balance: it passes both
+// sides at unity in the centre.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Panned Drums",
+        description: "A synthesised drum loop placed across the stereo field by the Stereo Mixer: the kick in the centre, the snare a little left, and the hat to the right.",
+        tags: ["drums", "stereo", "mixing"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        // The patch transport: 120 BPM, 4/4, running.
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+        // Kick: every beat.
+        PatchModule(id: 2, kind: "loom.gate.euclid@1", label: Some("Kick"), params: {"hits": 4.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((480.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((480.0, -500.0))),
+        PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((960.0, -500.0))),
+        PatchModule(id: 6, kind: "loom.level.amp@1", label: Some("Kick amp"), params: {"gain": 0.7}, position: Some((1440.0, 0.0))),
+        // Snare: beats 2 and 4.
+        PatchModule(id: 7, kind: "loom.gate.euclid@1", label: Some("Snare"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 500.0))),
+        PatchModule(id: 8, kind: "loom.mod.envelope@1", label: Some("Snare level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((480.0, 500.0))),
+        PatchModule(id: 9, kind: "loom.osc.noise@1", params: {"seed": 7.0}, position: Some((960.0, 500.0))),
+        PatchModule(id: 10, kind: "loom.filter.multimode@1", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.35}, position: Some((1440.0, 500.0))),
+        PatchModule(id: 11, kind: "loom.level.amp@1", label: Some("Snare amp"), params: {"gain": 0.6}, position: Some((1920.0, 500.0))),
+        // Hat: the offbeat eighths.
+        PatchModule(id: 12, kind: "loom.gate.euclid@1", label: Some("Hat"), params: {"hits": 4.0, "rotation": 2.0}, position: Some((0.0, 1000.0))),
+        PatchModule(id: 13, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((480.0, 1000.0))),
+        PatchModule(id: 14, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((960.0, 1000.0))),
+        PatchModule(id: 15, kind: "loom.filter.multimode@1", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.2}, position: Some((1440.0, 1000.0))),
+        PatchModule(id: 16, kind: "loom.level.amp@1", label: Some("Hat amp"), params: {"gain": 0.35}, position: Some((1920.0, 1000.0))),
+        // The mix: the kick centred at +3 dB, the snare 30% left, the hat
+        // 60% right.
+        PatchModule(id: 17, kind: "loom.mix.stereo@1", params: {"level1": 1.41, "pan2": -0.3, "pan3": 0.6}, position: Some((2400.0, 500.0))),
+        PatchModule(id: 18, kind: "loom.io.audio-out@1", position: Some((2880.0, 500.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "gate")),
+        PatchCable(from: (2, "trigger"), to: (4, "gate")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (3, "out"), to: (6, "level")),
+        PatchCable(from: (7, "trigger"), to: (8, "gate")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+        PatchCable(from: (10, "bandpass"), to: (11, "in")),
+        PatchCable(from: (8, "out"), to: (11, "level")),
+        PatchCable(from: (12, "trigger"), to: (13, "gate")),
+        PatchCable(from: (14, "out"), to: (15, "in")),
+        PatchCable(from: (15, "highpass"), to: (16, "in")),
+        PatchCable(from: (13, "out"), to: (16, "level")),
+        PatchCable(from: (6, "out"), to: (17, "in1")),
+        PatchCable(from: (11, "out"), to: (17, "in2")),
+        PatchCable(from: (16, "out"), to: (17, "in3")),
+        PatchCable(from: (17, "out"), to: (18, "in")),
+    ],
+    modulation: [
+        // The kick's pitch falls two octaves in its first 50 ms.
+        PatchModulation(source: (4, "out"), target: (5, "tune"), depth: 0.25),
+    ],
+)

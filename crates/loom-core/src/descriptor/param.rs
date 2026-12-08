@@ -135,8 +135,8 @@ pub struct ParamOptions {
     /// The gain in dB that the parameter's top stands for, when a value
     /// from 0 to 1 reads as a gain in whole dB, such as the Shaper's Drive,
     /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
-    /// [`ParamSpec::reads_in_db`].
-    pub db_span: Option<f32>,
+    /// [`ParamSpec::reads_in_db`] and [`ParamSpec::reads_in_db_per`].
+    pub db_span: Option<DbSpan>,
     /// The unit's word for one, when a value that moves smoothly reads in
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
@@ -161,6 +161,33 @@ pub struct Centred {
     pub centre: &'static str,
     /// The word above 0, such as "Thin".
     pub above: &'static str,
+    /// A longer word a player may also type for the side below 0, where
+    /// `below` is short, such as "Left" for "L". Empty for none.
+    pub below_typed: &'static str,
+    /// A longer word a player may also type for the side above 0, such as
+    /// "Right" for "R". Empty for none.
+    pub above_typed: &'static str,
+}
+
+/// The gain in dB that the top of a value from 0 to 1 stands for
+/// ([`ParamSpec::reads_in_db`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DbSpan {
+    /// The same span always, such as the Shaper's Drive, +36 dB.
+    Fixed(f32),
+    /// One span for each choice of another parameter of the same module,
+    /// such as Drive's, +30 dB in Overdrive and +48 dB in Fuzz
+    /// (shapers.md, Drive). [`ModuleDescriptor::spec_at`] turns it into the
+    /// [`DbSpan::Fixed`] span of the choice the module holds, so only a
+    /// resolved spec reads in dB.
+    ///
+    /// [`ModuleDescriptor::spec_at`]: crate::ModuleDescriptor::spec_at
+    PerChoice {
+        /// The choice parameter's name.
+        param: &'static str,
+        /// The span for each choice, by index from 0.
+        spans: &'static [f32],
+    },
 }
 
 /// A condition on one choice parameter of the same module (ADR-0030).
@@ -371,7 +398,7 @@ impl ParamSpec {
         if let Some(centred) = self.options.centred {
             return self.read_centred(centred, &lower).ok_or(bad);
         }
-        if let Some(span) = self.options.db_span {
+        if let Some(span) = self.db_span() {
             let number = lower.replace('−', "-");
             let number = number.strip_suffix("db").unwrap_or(&number).trim_end();
             let db = number.parse::<f32>().map_err(|_| bad)?;
@@ -421,7 +448,9 @@ impl ParamSpec {
 
     /// A typed value of a centred parameter: a plain number, the centre's
     /// word, or a side's word with a share of the way to its end, such as
-    /// "dark 40%" or "thin 40". `text` is trimmed and in lower case.
+    /// "dark 40%" or "thin 40". A side's longer typed word reads as its
+    /// word, so "left 40" and "l 40" are the same. `text` is trimmed and in
+    /// lower case.
     fn read_centred(&self, centred: &Centred, text: &str) -> Option<f32> {
         if text == centred.centre.to_lowercase() {
             return Some(0.0);
@@ -435,9 +464,16 @@ impl ParamSpec {
                 .filter(|share| share.is_finite())
                 .map(|share| share / 100.0)
         };
-        let value = if let Some(rest) = text.strip_prefix(centred.below.to_lowercase().as_str()) {
+        // The longer word first: "left" starts with "l".
+        let side = |typed: &str, word: &str| {
+            [typed, word]
+                .into_iter()
+                .filter(|word| !word.is_empty())
+                .find_map(|word| text.strip_prefix(word.to_lowercase().as_str()))
+        };
+        let value = if let Some(rest) = side(centred.below_typed, centred.below) {
             -share(rest)? * self.min.abs()
-        } else if let Some(rest) = text.strip_prefix(centred.above.to_lowercase().as_str()) {
+        } else if let Some(rest) = side(centred.above_typed, centred.above) {
             share(rest)? * self.max.abs()
         } else {
             text.parse::<f32>().ok()?
@@ -478,7 +514,7 @@ impl ParamSpec {
     pub fn value_text(&self, value: f32) -> String {
         if let Some(centred) = self.options.centred {
             self.centred_text(centred, value)
-        } else if let Some(span) = self.options.db_span {
+        } else if let Some(span) = self.db_span() {
             whole_decibel_text(span * value)
         } else if let Some(one) = self.options.whole_one {
             self.whole_text(one, value.round())
@@ -503,10 +539,7 @@ impl ParamSpec {
         let mut text = if self.options.choices.is_empty() {
             let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
                 "−∞".to_string()
-            } else if self.options.centred.is_some()
-                || self.options.db_span.is_some()
-                || self.options.whole_one.is_some()
-            {
+            } else if self.options.centred.is_some() || self.db_span().is_some() || self.options.whole_one.is_some() {
                 self.value_text(self.min)
             } else {
                 number_text(self.min)
@@ -554,8 +587,59 @@ impl ParamSpec {
     /// "0 dB", "+9 dB", "+36 dB". A typed number is in dB too. The value
     /// itself stays 0 to 1, as a role's `drive` is.
     pub const fn reads_in_db(mut self, span: f32) -> Self {
-        self.options.db_span = Some(span);
+        self.options.db_span = Some(DbSpan::Fixed(span));
         self
+    }
+
+    /// Reads a value from 0 to 1 as a gain in whole dB, as
+    /// [`ParamSpec::reads_in_db`] does, with the span of the choice that
+    /// parameter `param` holds: `spans[i]` dB at 1 for choice `i`. The
+    /// registry checks that `param` is a choice of the same module with one
+    /// span for each choice.
+    pub const fn reads_in_db_per(mut self, param: &'static str, spans: &'static [f32]) -> Self {
+        self.options.db_span = Some(DbSpan::PerChoice { param, spans });
+        self
+    }
+
+    /// The same parameter, reading in dB with `span` dB at 1: a
+    /// [`DbSpan::PerChoice`] spec resolved to one choice's span.
+    pub const fn with_db_span(mut self, span: f32) -> Self {
+        self.options.db_span = Some(DbSpan::Fixed(span));
+        self
+    }
+
+    /// This parameter as each choice's span reads it, for a measure that
+    /// takes no module's values, such as the widest text a control can
+    /// show: one spec for each span of a [`DbSpan::PerChoice`], or this spec
+    /// alone.
+    pub fn each_db_span(&self) -> impl Iterator<Item = ParamSpec> + '_ {
+        let spans = match self.options.db_span {
+            Some(DbSpan::PerChoice { spans, .. }) => spans,
+            _ => &[],
+        };
+        let own = spans.is_empty().then_some(*self);
+        own.into_iter().chain(spans.iter().map(|&span| self.with_db_span(span)))
+    }
+
+    /// The span in dB a value of 1 reads as, when the parameter reads in
+    /// dB, or `None`. A [`DbSpan::PerChoice`] that was not resolved through
+    /// [`ModuleDescriptor::spec_at`] has no span: a debug build stops there,
+    /// so a path that skips the module's values is found in a test, and a
+    /// release build reads the value as a plain number.
+    ///
+    /// [`ModuleDescriptor::spec_at`]: crate::ModuleDescriptor::spec_at
+    pub fn db_span(&self) -> Option<f32> {
+        match self.options.db_span? {
+            DbSpan::Fixed(span) => Some(span),
+            DbSpan::PerChoice { param, .. } => {
+                debug_assert!(
+                    false,
+                    "parameter `{}` reads in dB by `{param}`: resolve it with ModuleDescriptor::spec_at",
+                    self.name
+                );
+                None
+            }
+        }
     }
 
     /// Reads a value that moves smoothly in whole units of its `unit`:
@@ -829,11 +913,15 @@ impl ParamSpec {
                 );
             }
         }
-        if let Some(span) = self.options.db_span {
+        if let Some(db_span) = self.options.db_span {
             if self.min != 0.0 || self.max != 1.0 {
                 return problem("a value that reads in dB needs a range from 0 to 1");
             }
-            if !(span.is_finite() && span > 0.0) {
+            let spans = match &db_span {
+                DbSpan::Fixed(span) => core::slice::from_ref(span),
+                DbSpan::PerChoice { spans, .. } => spans,
+            };
+            if spans.is_empty() || !spans.iter().all(|span| span.is_finite() && *span > 0.0) {
                 return problem("a value that reads in dB needs a span that is finite and above 0");
             }
             if self.options.centred.is_some()
@@ -855,6 +943,18 @@ impl ParamSpec {
                 .any(|word| is_blank(word))
             {
                 return problem("a centred word is empty");
+            }
+            // A typed word is a longer form of its side's word, "Left" for
+            // "L", so the shown word and the typed one name the same side.
+            for (typed, word) in [
+                (centred.below_typed, centred.below),
+                (centred.above_typed, centred.above),
+            ] {
+                if !typed.is_empty()
+                    && !(typed.len() > word.len() && typed.to_lowercase().starts_with(&word.to_lowercase()))
+                {
+                    return problem("a centred typed word must start with its side's word and be longer");
+                }
             }
         }
         let names = self.options.choices;

@@ -353,6 +353,16 @@ fn help_details_read_as_words_with_units() {
     }
 }
 
+/// Drive's drive reads in the default mode's span and names it, as its
+/// help page does (shapers.md, rule 41).
+#[test]
+fn help_names_the_choice_a_span_follows() {
+    let drive = loom_modules::registry().resolve("loom.distort.drive").unwrap();
+    let help = Help::new(drive);
+    let entry = help.model.params.iter().find(|p| p.name == "drive").unwrap();
+    assert_eq!(entry.details, "0 dB to +30 dB in Overdrive. Default +12 dB.");
+}
+
 /// Help text wraps inside the overlay, and a click on the dimmed
 /// backdrop closes help while a click inside it does not (#457).
 #[test]

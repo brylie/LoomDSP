@@ -861,3 +861,34 @@ fn an_added_transport_never_takes_an_instances_id() {
     assert_eq!(ids.path_of(transport), Some(&ModulePath::top(transport.0)));
     assert_eq!(ids.path_of(ModuleId(2)), Some(&ModulePath::top(2)));
 }
+
+/// A saved value past its parameter's range is noted in the span of the
+/// module's own values: Drive's `drive` saved at 1.5 in Fuzz reads "+72 dB"
+/// and loads at "+48 dB" (shapers.md, rule 41).
+#[test]
+fn a_moved_value_reads_in_the_saved_mode_s_span() {
+    let (flat, _) = flatten(
+        r#"Patch(
+    version: 1,
+    modules: [
+        PatchModule(id: 1, kind: "loom.distort.drive@1", params: {"mode": 5.0, "drive": 1.5}),
+    ],
+    cables: [],
+    exposed: [
+        Exposed(name: "Push", module: 1, param: "drive"),
+    ],
+)"#,
+    );
+    let [LoadWarning::ValuesMoved(moved)] = &flat.warnings[..] else {
+        panic!("{:?}", flat.warnings);
+    };
+    assert_eq!(
+        moved[..],
+        [crate::MovedValue {
+            name: "Push".into(),
+            saved: "+72 dB".into(),
+            loaded: "+48 dB".into(),
+            above: true,
+        }]
+    );
+}

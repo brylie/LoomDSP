@@ -461,6 +461,8 @@ fn tone() -> ParamSpec {
         below: "Dark",
         centre: "Flat",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     })
 }
 
@@ -482,6 +484,56 @@ fn centred_words_follow_the_value() {
     assert_eq!(spec.value_text(-0.0), "Flat");
     assert_eq!(spec.default_text(), "Flat");
     assert_eq!(spec.range_text(), "Dark 100% to Thin 100%");
+}
+
+/// The words of a pan, short on the panel, with a longer word to type.
+fn pan() -> ParamSpec {
+    tone().centred(&Centred {
+        below: "L",
+        centre: "Centre",
+        above: "R",
+        below_typed: "Left",
+        above_typed: "Right",
+    })
+}
+
+/// A side's longer typed word reads as its short word, in any case: "left
+/// 40" and "l 40" are the same. A word that only starts with the letter is
+/// refused, and the shown text keeps the short word.
+#[test]
+fn a_centred_side_types_in_as_its_word_or_its_longer_word() {
+    let spec = pan();
+    assert_eq!(spec.parse_value_text("left 40"), Ok(-0.4));
+    assert_eq!(spec.parse_value_text("l 40"), Ok(-0.4));
+    assert_eq!(spec.parse_value_text("Right 25%"), Ok(0.25));
+    assert_eq!(spec.parse_value_text("R 25"), Ok(0.25));
+    assert!(spec.parse_value_text("lots 40").is_err());
+    assert_eq!(spec.value_text(-0.4), "L 40%");
+}
+
+/// A typed word must be empty, or a longer word that starts with its own
+/// side's word, so it can never name the other side.
+#[test]
+fn a_centred_typed_word_starts_with_its_sides_word() {
+    assert_eq!(pan().check_choices(), Ok(()));
+    let words = |below_typed, above_typed| {
+        tone()
+            .centred(Box::leak(Box::new(Centred {
+                below: "L",
+                centre: "Centre",
+                above: "R",
+                below_typed,
+                above_typed,
+            })))
+            .check_choices()
+    };
+    assert_eq!(words("left", "RIGHT"), Ok(()), "case is ignored");
+    for (below, above) in [("Right", "Right"), ("L", "Right"), ("Left", "Left"), ("Left", "R")] {
+        assert!(
+            words(below, above).unwrap_err().contains("typed word"),
+            "{below} and {above}"
+        );
+    }
 }
 
 /// A typed number still works, and so do the words.
@@ -509,6 +561,8 @@ fn centred_words_need_a_centre() {
         below: "Dark",
         centre: " ",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     });
     assert!(empty.check_choices().unwrap_err().contains("empty"));
 }
@@ -547,6 +601,8 @@ fn a_value_in_db_is_checked() {
         below: "Dark",
         centre: "Flat",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     };
     let mut centred = drive();
     centred.options.centred = Some(words);
@@ -667,6 +723,8 @@ fn a_whole_value_is_checked() {
         below: "Low",
         centre: "Mid",
         above: "High",
+        below_typed: "",
+        above_typed: "",
     };
     let mut centred = depth();
     centred.options.centred = Some(words);

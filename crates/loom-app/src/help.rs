@@ -122,14 +122,15 @@ impl Help {
             description: d.description,
             inputs: d.inputs.iter().map(|p| port(p, true)).collect(),
             outputs: d.outputs.iter().map(|p| port(p, false)).collect(),
-            params: d
-                .params
-                .iter()
-                .map(|p| Entry {
+            // At the defaults, so a value that reads in dB by a choice
+            // reads with the default choice's span, as the help page does.
+            params: (0..d.params.len())
+                .filter_map(|index| Some((d.range_text_at_defaults(index)?, d.spec_at(index, &[])?)))
+                .map(|(range, p)| Entry {
                     name: p.name,
                     label: p.label,
                     description: p.description,
-                    details: format!("{}. Default {}.", p.range_text(), p.default_text()),
+                    details: format!("{range}. Default {}.", p.default_text()),
                 })
                 .collect(),
             notes: notes.clone(),

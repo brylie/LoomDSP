@@ -577,6 +577,21 @@ fn meter() {
     assert_eq!(render.output("out"), expected.as_slice());
 }
 
+/// The Number passes its input through, whatever Show as says: the choice
+/// only changes the text on its panel. The reference is its input, a 220 Hz
+/// sine at half level, shown in dB.
+#[test]
+fn number() {
+    let sine = |frame: usize| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin();
+    let render = Harness::new(&display::NUMBER)
+        .seconds(0.02)
+        .input("in", Signal::from_fn(sine))
+        .param("show", 3.0)
+        .check(reference!("number"));
+    let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
+    assert_eq!(render.output("out"), expected.as_slice());
+}
+
 #[test]
 fn xy() {
     // Two pass-throughs, whatever the parameters: they only tell the app how
@@ -1098,12 +1113,14 @@ fn every_dsp_module_has_a_reference_test() {
         &level::SCALE,
         &level::REMAP,
         &mix::MIXER,
+        &mix::STEREO_MIXER,
         &mix::CROSSFADE,
         &mix::JOIN,
         &mix::SPLIT,
         &dynamics::DYNAMICS,
         &distort::shaper::SHAPER,
         &distort::reducer::REDUCER,
+        &distort::drive::DRIVE,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &eq::EQ,
@@ -1135,6 +1152,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::note::CHORD,
         &midi::CONTROLLER_IN,
         &display::METER,
+        &display::NUMBER,
         &display::SCOPE,
         &logic::DIVIDE,
         &logic::COUNTER,
@@ -1286,6 +1304,22 @@ fn mixer() {
         .param("level2", 2.0)
         .param("mute3", 1.0)
         .check(reference!("mixer"));
+}
+
+/// Reference render for `loom.mix.stereo`: a stereo pair balanced to the
+/// right, a mono tone panned half left, and a third input muted.
+#[test]
+fn stereo_mixer() {
+    Harness::new(&mix::STEREO_MIXER)
+        .seconds(0.02)
+        .stereo_input("in1", [Signal::phase(100.0), Signal::phase(150.0)])
+        .input("in2", Signal::from_fn(|frame| (frame as f32 * 0.03).sin()))
+        .input("in3", Signal::constant(0.5))
+        .param("pan1", 0.5)
+        .param("pan2", -0.5)
+        .param("level2", 0.5)
+        .param("mute3", 1.0)
+        .check(reference!("stereo_mixer"));
 }
 
 /// Reference render for `loom.mix.crossfade`: equal power at mix 0.25.
@@ -1627,6 +1661,27 @@ fn shaper() {
             .param("curve", curve)
             .param("drive", 0.5)
             .param("bias", 0.1)
+            .check(path);
+    }
+}
+
+/// Every mode of Drive, on a falling tone at the default drive, with Low
+/// cut raised so it plays too (shapers.md, Modes).
+#[test]
+fn drive() {
+    for (mode, path) in [
+        (0.0, reference!("drive_warm")),
+        (1.0, reference!("drive_tape")),
+        (2.0, reference!("drive_tube")),
+        (3.0, reference!("drive_overdrive")),
+        (4.0, reference!("drive_distortion")),
+        (5.0, reference!("drive_fuzz")),
+    ] {
+        Harness::new(&distort::drive::DRIVE)
+            .seconds(0.1)
+            .input("in", Signal::from_fn(falling_tone))
+            .param("mode", mode)
+            .param("lowcut", 120.0)
             .check(path);
     }
 }

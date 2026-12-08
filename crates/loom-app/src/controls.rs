@@ -453,7 +453,8 @@ impl App {
             loom_canvas::ControlPart::Main,
         )?;
         let node = self.session.controller.graph().node(target.module)?;
-        let typed = *typing_spec(&target.spec, node.descriptor.params.get(target.index)?);
+        let full = node.descriptor.spec_at(target.index, &node.params)?;
+        let typed = *typing_spec(&target.spec, &full);
         Some((target, typed))
     }
 
@@ -610,12 +611,12 @@ impl App {
     /// percent takes a percent.
     fn field_spec(&self, module: u32, index: usize) -> Option<loom_core::ParamSpec> {
         let node = self.session.controller.graph().node(ModuleId(module))?;
-        let spec = node.descriptor.params.get(index)?;
+        let spec = node.descriptor.spec_at(index, &node.params)?;
         let rows = self.parameter_rows();
         let row = rows
             .iter()
             .find(|(m, row)| (*m, row.index) == (module, index) && row.field.is_some());
-        Some(row.map_or(*spec, |(_, row)| *typing_spec(&row.spec, spec)))
+        Some(row.map_or(spec, |(_, row)| *typing_spec(&row.spec, &spec)))
     }
 
     /// The part of this parameter's value field, as the inspector shows it,

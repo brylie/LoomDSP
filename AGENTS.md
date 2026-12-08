@@ -38,7 +38,7 @@ Every other command, for coverage, reference files, reports, the command-line to
 One line per part, with a link to its full description in [docs/dev/architecture.md](docs/dev/architecture.md) or its spec. Read that before you change the part.
 
 - **Two threads** (ADR-0001). The `Controller` owns and compiles the `Graph` on a control thread; the `Engine` only executes, on the audio thread. They talk through bounded SPSC queues, and memory is allocated and freed on the control thread ([Threads](docs/dev/architecture.md#threads)).
-- **Compilation** (ADR-0002). The graph becomes a `Schedule`; feedback loops run one sample at a time, broken by `loom.time.delay1`. A new schedule swaps in at a buffer boundary and module state survives ([Life of an edit](docs/dev/architecture.md#life-of-an-edit), [live patching](docs/design/live-patching.md)).
+- **Compilation** (ADR-0002). The graph becomes a `Schedule`; feedback loops run one sample at a time, broken by a one-sample delay. A new schedule swaps in at a buffer boundary and module state survives ([Life of an edit](docs/dev/architecture.md#life-of-an-edit), [live patching](docs/design/live-patching.md)).
 - **Telemetry**: bounded queues to the UI that drop and count, never wait ([spec](docs/design/telemetry.md)).
 - **Algorithms** (ADR-0035, `loom-dsp`): plain structs with no ports, which a module wraps ([spec](docs/design/dsp-algorithms.md)).
 - **Modules**: `Module::process` over a `PortIo`, described by a static `ModuleDescriptor` ([Describing a module](docs/dev/architecture.md#describing-a-module), [Adding a module](CONTRIBUTING.md#adding-a-module)).

@@ -1,0 +1,39 @@
+// A lead line pushed through Drive's Overdrive mode. Play it from a
+// keyboard: the saw goes through Drive, then the amplitude envelope.
+//
+// Overdrive is a soft clip with a lift in the middle before it and a
+// low-pass after it, so the edge is warm and the top is not fizzy. Drive
+// sits at +17 dB. Low cut at 120 Hz takes the bass out before the curve, so
+// low notes stay tight and do not turn to mud. Match keeps the level the
+// same as you turn Drive or change Mode, so you hear the sound change and
+// not the loudness. Try Tube for a rounder lead, or Distortion and Fuzz for
+// more bite. Tone a little toward Dark tames the top; Mix below 100% blends
+// the clean saw back in.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Overdriven Lead",
+        description: "A saw lead through Drive's Overdrive mode.",
+        tags: ["lead", "distortion", "drive"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.distort.drive@1", params: {"mode": 3.0, "drive": 0.55, "lowcut": 120.0, "tone": -0.15}, position: Some((570.0, 0.0))),
+        // Amplitude envelope and VCA.
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.2, "sustain": 0.8, "release": 0.2}, position: Some((570.0, 360.0))),
+        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.6}, position: Some((930.0, 240.0))),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1", position: Some((1170.0, 240.0))),
+        // The patch transport: 120 BPM, 4/4, running.
+        PatchModule(id: 7, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (1, "gate"), to: (4, "gate")),
+        PatchCable(from: (3, "out"), to: (5, "in")),
+        PatchCable(from: (4, "out"), to: (5, "level")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)

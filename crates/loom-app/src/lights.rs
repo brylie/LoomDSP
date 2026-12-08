@@ -208,6 +208,8 @@ struct Kept {
 #[derive(Debug, Default)]
 pub struct Tracker {
     kept: HashMap<Light, Kept>,
+    /// The values each module's own texts read, held together by module.
+    texts: HashMap<u32, TextsHold>,
 }
 
 /// What one read shows, when it differs from what was sent.
@@ -230,6 +232,7 @@ impl Tracker {
     pub fn read(&mut self, lights: &[Entry], readings: &[f32], now: Instant) -> Option<Change> {
         let listed: HashMap<Light, DisplaySource> = lights.iter().map(|entry| (entry.light, entry.source)).collect();
         self.kept.retain(|light, kept| listed.get(light) == Some(&kept.source));
+        let texts = self.hold_texts(lights, readings, now);
         let mut values = Vec::with_capacity(lights.len());
         let mut last = Vec::with_capacity(lights.len());
         let mut ranges = Vec::new();
@@ -279,7 +282,14 @@ impl Tracker {
                     range_moved |= kept.last_range != Some(range);
                 }
             } else if let Some(range) = &entry.readout {
-                value = kept.hold.held(value, range, now);
+                // A module's own text may change where the range's number
+                // does not, such as a note's cents or a peak falling to
+                // silence, so any change of a value it reads counts.
+                value = if entry.light.1 == TEXTS {
+                    texts.get(&(entry.light.0, entry.light.2)).copied().unwrap_or(value)
+                } else {
+                    kept.hold.held(value, range, now)
+                };
             }
             values.push(value);
             last.push(kept.last);
@@ -298,6 +308,34 @@ impl Tracker {
             },
             steps,
         })
+    }
+
+    /// The values each module's own texts show after this read, by module
+    /// and display index. A module's values are held together, so its text
+    /// never joins a value from one interval with a value from another,
+    /// such as a new held state beside an old time. A module whose text
+    /// lights are new, or read a new source, starts a fresh hold, as each
+    /// light does, so a module restored by undo shows its reading at once.
+    /// Called after `kept` forgets the lights whose source changed.
+    fn hold_texts(&mut self, lights: &[Entry], readings: &[f32], now: Instant) -> HashMap<(u32, usize), f32> {
+        let mut fresh: HashMap<u32, Vec<(usize, f32)>> = HashMap::new();
+        for (entry, &reading) in lights.iter().zip(readings) {
+            if entry.light.1 == TEXTS && entry.readout.is_some() {
+                fresh.entry(entry.light.0).or_default().push((entry.light.2, reading));
+                if !self.kept.contains_key(&entry.light) {
+                    self.texts.remove(&entry.light.0);
+                }
+            }
+        }
+        // Only frees the holds of modules no longer listed: one that comes
+        // back has new lights, and starts fresh above.
+        self.texts.retain(|id, _| fresh.contains_key(id));
+        let mut held = HashMap::new();
+        for (id, reads) in fresh {
+            let shown = self.texts.entry(id).or_default().held(reads, now);
+            held.extend(shown.iter().map(|&(index, value)| ((id, index), value)));
+        }
+        held
     }
 
     /// `change` reached the app: its steps are what the lights show now.
@@ -343,6 +381,38 @@ impl ReadoutHold {
             self.at = Some(now);
         }
         self.value
+    }
+}
+
+/// What one module's own texts last read: every display value they read,
+/// taken together. Any change of any value counts, once
+/// [`READOUT_INTERVAL`] has passed, because only the module's text function
+/// knows how a value is written, and the range's number can stay the same
+/// while the text changes.
+#[derive(Debug, Clone, Default)]
+pub struct TextsHold {
+    values: Vec<(usize, f32)>,
+    at: Option<Instant>,
+}
+
+impl TextsHold {
+    /// The values to show at `now`, after a read of `reads`, by display
+    /// index: the held ones until any value changes and the interval has
+    /// passed, then all of `reads` at once.
+    pub fn held(&mut self, reads: Vec<(usize, f32)>, now: Instant) -> &[(usize, f32)] {
+        let too_soon = self
+            .at
+            .is_some_and(|at| now.saturating_duration_since(at) < READOUT_INTERVAL);
+        let same = reads.len() == self.values.len()
+            && reads
+                .iter()
+                .zip(&self.values)
+                .all(|(a, b)| a.0 == b.0 && a.1.to_bits() == b.1.to_bits());
+        if self.at.is_none() || (!too_soon && !same) {
+            self.values = reads;
+            self.at = Some(now);
+        }
+        &self.values
     }
 }
 

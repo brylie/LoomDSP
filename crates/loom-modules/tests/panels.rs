@@ -75,7 +75,10 @@ fn continuous_panel_controls_are_knobs() {
         matches!(
             (id, name),
             ("loom.clock.transport", "tempo")
-                | ("loom.mix.mixer", "level1" | "level2" | "level3" | "level4")
+                | (
+                    "loom.mix.mixer" | "loom.mix.stereo",
+                    "level1" | "level2" | "level3" | "level4"
+                )
                 | ("loom.mix.crossfade", "mix")
                 | ("loom.mod.random" | "loom.level.clamp", "low")
         )

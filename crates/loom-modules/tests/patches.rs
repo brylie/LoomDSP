@@ -152,6 +152,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1 s holds two beats at 120 BPM: the kick on each, the snare on the
         // second, and the hat between.
         Some("crushed-drums") => (48_000, &[]),
+        // 1 s holds two beats of the same loop, each drum at its place in
+        // the stereo field.
+        Some("panned-drums") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -377,4 +380,53 @@ fn every_example_scale_loads_on_its_intended_range() {
         .map(|(f, p, ..)| format!("{f} {p:?}"))
         .collect();
     assert!(missing.is_empty(), "rows with no Scale: {missing:?}");
+}
+
+/// The Note Readout example names the note a key plays: while middle C is
+/// held, its first Number reads "C4" and its second "261.6 Hz", and its
+/// third shows a level above silence. Each Number has a cable, so none
+/// reads "Not connected" (panel-widgets.md, Number module).
+#[test]
+fn the_note_readout_example_names_the_played_note() {
+    use loom_core::PanelRead;
+    use loom_patch::{FlatIds, ModulePath};
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+    };
+    let mut parts = create_engine(loom_modules::registry(), config);
+    let mut ids = FlatIds::new();
+    common::load_patch(&patch_path("note-readout.ron"))
+        .load_with_ids(&mut parts.controller, &mut ids)
+        .expect("the example loads");
+    // Middle C, held past the end of the render.
+    let note = Note {
+        note: 60,
+        on: 240,
+        off: 9_600,
+    };
+    render(&mut parts, 4_800, 256, &[note]);
+    let text = loom_modules::display::NUMBER.displays[0]
+        .text
+        .expect("Number forms its own text");
+    // The text as the app forms it: from the display table alone, with the
+    // choice the module played, `shown_as`, as its third value. The knob's
+    // choice is 0 (Value) here, so a Number that read it would write a
+    // number, not its saved choice.
+    let shown = |id: u32, show: f32| {
+        let module = ids.get(&ModulePath(vec![id])).expect("a Number in the example");
+        let read = |index| parts.controller.display(module, index).expect("a display value");
+        assert_eq!(read(2), show, "Number {id} plays its saved Show as");
+        text(&PanelRead {
+            displays: &[read(0), read(1), read(2)],
+            params: &[0.0],
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+        })
+    };
+    // The saved Show as values: Note is 1, Pitch in Hz 2, Peak dB 3.
+    assert_eq!(shown(6, 1.0), "C4");
+    assert_eq!(shown(7, 2.0), "261.6 Hz");
+    let level = shown(8, 3.0);
+    assert!(level.ends_with(" dB") && level != "−∞ dB", "{level}");
 }
