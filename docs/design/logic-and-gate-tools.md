@@ -65,8 +65,8 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 | Inputs | `in` (signal, default 0), `clock` (gate, default 0), `reset` (gate, default 0) |
 | Outputs | `out1` to `out8` (stages 1 to 8), `stepped` |
 | Parameters | `mode` ("Mode"): Gates (default) or Values. `source` ("Source"): Loop (default) or Input. `length` ("Length"): whole number 1 to 16, default 8. `change` ("Change"): a share, saved 0 to 1 and shown as a percent, default 0. `seed` ("Seed"): in the inspector only. |
-| Displays | `stage1` to `stage8`: lights, lit while their stage is high. |
-| Panel | Select lists for `mode` and `source`, a number for `length`, a knob for `change`, and the eight lights. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+| Display | `stages`: stages 1 to 8 as one readout. In Gates mode it reads the eight bits, stage 1 first, in two groups of four ("1011 0010"); in Values mode it reads the stepped value. |
+| Panel | Select lists for `mode` and `source`, a number for `length`, a knob for `change`, and the `stages` readout. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)), which shows each stage. |
 
 - **Sixteen stages.** On each rising edge of `clock`, every stage takes the value of the one before, and stage 1 takes a new value:
   - **Input:** the input. In Gates mode it is read as a gate, high or low with the gate thresholds (ADR-0068). In Values mode it is the input's value. `change` is not used.
@@ -89,8 +89,8 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 | Inputs | `event1` to `event4` (gate, default 0), `reset` (gate, default 0) |
 | Outputs | `gate1` to `gate8` (gate), `state` (the state as a count), `changed` (trigger) |
 | Parameters | `states` ("States"): whole number 2 to 8, default 4. For each state s and event e, `state{s}_event{e}` ("State s, event e"): Stay, or State 1 to State 8. |
-| Displays | `state1` to `state8`: lights, lit on the current state. |
-| Panel | A number for `states` and the eight lights. The 32 moves are in the inspector. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+| Displays | `state`: the current state, counted from 1. `changed`: a trigger light. |
+| Panel | A number for `states`, a readout of `state`, and the `changed` light. The 32 moves are in the inspector. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
 
 - **The defaults make a cycle:** event 1 moves to the next state, and from the last state to State 1. Events 2 to 4 Stay.
 - **A target above `states`** counts as State 1.
@@ -164,3 +164,4 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, and r
 - A face for each module. Function's number line face and the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) come later.
 - Named states and a table editor for the State Machine: they wait for a table kind of module data.
 - A Shift Register with more than eight outputs.
+- A light per stage or per state. A module publishes at most four display values (`MAX_DISPLAYS`), so the Shift Register and the State Machine each show one readout; the Event lanes face shows each stage and state.

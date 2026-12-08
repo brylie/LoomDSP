@@ -20,6 +20,7 @@ mod delay_effect;
 mod dynamics_eq_crossover;
 mod effect_chain;
 mod engine;
+mod euclidean_rings;
 mod extreme;
 mod faces;
 mod first_step;

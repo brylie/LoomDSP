@@ -4,8 +4,8 @@
 
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
 };
 use loom_dsp::phase::fraction;
 
@@ -60,18 +60,6 @@ const fn transition(name: &'static str, label: &'static str, default: f32) -> Pa
     }
     .integer()
     .choices(TARGETS)
-}
-
-/// One state's light.
-const fn state_light(name: &'static str, label: &'static str) -> DisplaySpec {
-    DisplaySpec {
-        name,
-        label,
-        description: "Lit while the machine is in this state.",
-        kind: DisplayKind::Level,
-        range: DisplayRange::UNIT,
-        text: None,
-    }
 }
 
 /// `loom.logic.state-machine`: numbered states, moved by four events.
@@ -177,28 +165,35 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(StateMachine::new())),
     panel: Panel::new(
         12,
-        6,
+        2,
         &[
             Widget::number(0, 0, "states"),
-            Widget::light(0, 2, "state1"),
-            Widget::light(3, 2, "state2"),
-            Widget::light(6, 2, "state3"),
-            Widget::light(9, 2, "state4"),
-            Widget::light(0, 4, "state5"),
-            Widget::light(3, 4, "state6"),
-            Widget::light(6, 4, "state7"),
-            Widget::light(9, 4, "state8"),
+            Widget::readout(5, 0, 3, "state"),
+            Widget::light(9, 0, "changed"),
         ],
     ),
     displays: &[
-        state_light("state1", "State 1"),
-        state_light("state2", "State 2"),
-        state_light("state3", "State 3"),
-        state_light("state4", "State 4"),
-        state_light("state5", "State 5"),
-        state_light("state6", "State 6"),
-        state_light("state7", "State 7"),
-        state_light("state8", "State 8"),
+        DisplaySpec {
+            name: "state",
+            label: "State",
+            description: "The state the machine is in, counted from 1.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: STATES as f32,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+        DisplaySpec {
+            name: "changed",
+            label: "Changed",
+            description: "Flashes when the machine moves to another state.",
+            kind: DisplayKind::Trigger,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
@@ -214,6 +209,8 @@ struct StateMachine {
     moves: [[f32; EVENTS]; STATES],
     events: [EdgeDetector; EVENTS],
     reset_in: EdgeDetector,
+    /// Whether the machine moved since the light last read it.
+    moved: TriggerFlag,
 }
 
 impl StateMachine {
@@ -231,6 +228,7 @@ impl StateMachine {
             moves: std::array::from_fn(|s| std::array::from_fn(|e| params[Self::move_index(s, e)].default)),
             events: std::array::from_fn(|_| EdgeDetector::new()),
             reset_in: EdgeDetector::new(),
+            moved: TriggerFlag::default(),
         }
     }
 
@@ -293,6 +291,7 @@ impl Module for StateMachine {
                 changed = next != self.state;
                 self.state = next;
             }
+            self.moved.record(changed);
             for (s, out) in outs.iter_mut().take(STATES).enumerate() {
                 out[i] = trigger(s + 1 == self.state);
             }
@@ -302,9 +301,8 @@ impl Module for StateMachine {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        for (s, light) in values.iter_mut().enumerate().take(STATES) {
-            *light = trigger(s + 1 == self.state);
-        }
+        values[0] = self.state as f32;
+        values[1] = self.moved.take();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -323,6 +321,7 @@ impl Module for StateMachine {
         self.state = 1;
         self.events.iter_mut().for_each(EdgeDetector::reset);
         self.reset_in.reset();
+        self.moved.clear();
     }
 }
 

@@ -13,7 +13,7 @@ use loom_dsp::random::Rng;
 /// How many stages the chain holds: the longest loop.
 pub(crate) const STAGES: usize = 16;
 
-/// How many stages have an output, a light, and a bit in `stepped`.
+/// How many stages have an output and a bit in `stepped`.
 pub(crate) const OUTPUTS: usize = 8;
 
 /// The stream number of Shift Register's draws. Numbers 0 to 3 are Random's,
@@ -46,16 +46,18 @@ const fn stage_output(name: &'static str, label: &'static str, description: &'st
     }
 }
 
-/// One stage's light.
-const fn stage_light(name: &'static str, label: &'static str) -> DisplaySpec {
-    DisplaySpec {
-        name,
-        label,
-        description: "Lit while this stage is high, and as bright as its value in Values mode.",
-        kind: DisplayKind::Level,
-        range: DisplayRange::UNIT,
-        text: None,
+/// The first eight stages as one readout: the bits in Gates mode, stage 1
+/// first, and the stepped value in Values mode.
+fn stages_text(read: &loom_core::PanelRead<'_>) -> String {
+    let stepped = read.displays.first().copied().unwrap_or(0.0);
+    let values = read.params.get(ShiftRegister::MODE).is_some_and(|&mode| mode >= 0.5);
+    if values {
+        return format!("{stepped:.3}");
     }
+    let bits = (stepped * 256.0).round().clamp(0.0, 255.0) as u32;
+    let bit = |k: u32| if bits & (0x80 >> k) != 0 { '1' } else { '0' };
+    let (high, low): (String, String) = ((0..4).map(bit).collect(), (4..8).map(bit).collect());
+    format!("{high} {low}")
 }
 
 /// `loom.logic.shift-register`: a chain of 16 stages, shifted on each clock.
@@ -151,32 +153,23 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ShiftRegister::new())),
     panel: Panel::new(
         12,
-        9,
+        7,
         &[
             Widget::select(0, 0, "mode"),
             Widget::select(6, 0, "source"),
             Widget::number(0, 2, "length"),
             Widget::knob(6, 2, "change"),
-            Widget::light(0, 5, "stage1"),
-            Widget::light(3, 5, "stage2"),
-            Widget::light(6, 5, "stage3"),
-            Widget::light(9, 5, "stage4"),
-            Widget::light(0, 7, "stage5"),
-            Widget::light(3, 7, "stage6"),
-            Widget::light(6, 7, "stage7"),
-            Widget::light(9, 7, "stage8"),
+            Widget::readout_text(0, 5, 12, "stages", stages_text),
         ],
     ),
-    displays: &[
-        stage_light("stage1", "Stage 1"),
-        stage_light("stage2", "Stage 2"),
-        stage_light("stage3", "Stage 3"),
-        stage_light("stage4", "Stage 4"),
-        stage_light("stage5", "Stage 5"),
-        stage_light("stage6", "Stage 6"),
-        stage_light("stage7", "Stage 7"),
-        stage_light("stage8", "Stage 8"),
-    ],
+    displays: &[DisplaySpec {
+        name: "stages",
+        label: "Stages",
+        description: "Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: Some(stages_text),
+    }],
     data: &[],
     roles: &[],
 };
@@ -348,9 +341,9 @@ impl Module for ShiftRegister {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        for (stage, light) in values.iter_mut().enumerate().take(OUTPUTS) {
-            *light = self.output(stage, self.values).clamp(0.0, 1.0);
-        }
+        values[0] = (0..OUTPUTS)
+            .map(|stage| self.output(stage, self.values) * 0.5_f32.powi(stage as i32 + 1))
+            .sum();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

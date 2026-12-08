@@ -1,0 +1,129 @@
+// This patch plays on its own. If the transport is stopped, turn on Run.
+// The built-in Euclidean rings (MT-GATE-04) plays four rhythms from one
+// phase into four drum sounds: a kick on every beat, a snare on beats 2
+// and 4, a hat on 7 of 16 steps, and a blip on 3 of 16. With no cable in
+// its phase input, every ring reads the bar phase, so the hits that land
+// together line up. Its definition is the same as
+// crates/loom-app/library/Euclidean rings.ron, which a test checks.
+//
+// Turn a ring's hits, steps, or rotation on the tile, or open it to see the
+// four Euclidean Rhythm modules. Patch a Phase Scale into its phase input to
+// play all four rings at another speed together.
+//
+// The four amplifiers sum to at most 0.9, under -1 dBFS (0.891) only when
+// all four peaks meet, which their envelopes' short decays make rare.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Euclidean rings",
+        description: "Four Euclidean rhythms from one phase play a kick, a snare, a hat, and a blip.",
+        tags: ["drums", "rhythm"],
+        license: "CC0-1.0",
+    ),
+    subpatches: {
+        "euclidean rings": SubPatch(
+            metadata: Metadata(
+                name: "Euclidean rings",
+                description: "Four Euclidean rhythms read from one phase, each with its own steps, hits, and rotation, so the hits that land together line up.",
+                authors: ["LoomDSP contributors"],
+                license: "CC0-1.0",
+            ),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("phase"), position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.gate.euclidean@1", label: Some("Ring 1"), params: {"steps": 16.0, "hits": 4.0}, position: Some((360.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.gate.euclidean@1", label: Some("Ring 2"), params: {"steps": 16.0, "hits": 2.0, "rotation": 4.0}, position: Some((360.0, 360.0))),
+                PatchModule(id: 4, kind: "loom.gate.euclidean@1", label: Some("Ring 3"), params: {"steps": 16.0, "hits": 7.0}, position: Some((360.0, 720.0))),
+                PatchModule(id: 5, kind: "loom.gate.euclidean@1", label: Some("Ring 4"), params: {"steps": 16.0, "hits": 3.0, "rotation": 2.0}, position: Some((360.0, 1080.0))),
+                PatchModule(id: 7, kind: "loom.struct.output@1", label: Some("trigger1"), position: Some((840.0, 0.0))),
+                PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("gate1"), position: Some((840.0, 120.0))),
+                PatchModule(id: 9, kind: "loom.struct.output@1", label: Some("trigger2"), position: Some((840.0, 360.0))),
+                PatchModule(id: 10, kind: "loom.struct.output@1", label: Some("gate2"), position: Some((840.0, 480.0))),
+                PatchModule(id: 11, kind: "loom.struct.output@1", label: Some("trigger3"), position: Some((840.0, 720.0))),
+                PatchModule(id: 12, kind: "loom.struct.output@1", label: Some("gate3"), position: Some((840.0, 840.0))),
+                PatchModule(id: 13, kind: "loom.struct.output@1", label: Some("trigger4"), position: Some((840.0, 1080.0))),
+                PatchModule(id: 14, kind: "loom.struct.output@1", label: Some("gate4"), position: Some((840.0, 1200.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (2, "phase")),
+                PatchCable(from: (1, "out"), to: (3, "phase")),
+                PatchCable(from: (1, "out"), to: (4, "phase")),
+                PatchCable(from: (1, "out"), to: (5, "phase")),
+                PatchCable(from: (2, "trigger"), to: (7, "in")),
+                PatchCable(from: (2, "gate"), to: (8, "in")),
+                PatchCable(from: (3, "trigger"), to: (9, "in")),
+                PatchCable(from: (3, "gate"), to: (10, "in")),
+                PatchCable(from: (4, "trigger"), to: (11, "in")),
+                PatchCable(from: (4, "gate"), to: (12, "in")),
+                PatchCable(from: (5, "trigger"), to: (13, "in")),
+                PatchCable(from: (5, "gate"), to: (14, "in")),
+            ],
+            exposed: [
+                Exposed(name: "ring 1 steps", module: 2, param: "steps"),
+                Exposed(name: "ring 1 hits", module: 2, param: "hits"),
+                Exposed(name: "ring 1 rotation", module: 2, param: "rotation"),
+                Exposed(name: "ring 2 steps", module: 3, param: "steps"),
+                Exposed(name: "ring 2 hits", module: 3, param: "hits"),
+                Exposed(name: "ring 2 rotation", module: 3, param: "rotation"),
+                Exposed(name: "ring 3 steps", module: 4, param: "steps"),
+                Exposed(name: "ring 3 hits", module: 4, param: "hits"),
+                Exposed(name: "ring 3 rotation", module: 4, param: "rotation"),
+                Exposed(name: "ring 4 steps", module: 5, param: "steps"),
+                Exposed(name: "ring 4 hits", module: 5, param: "hits"),
+                Exposed(name: "ring 4 rotation", module: 5, param: "rotation"),
+            ],
+        ),
+    },
+    modules: [
+        // The patch transport: 120 BPM, 4/4, running.
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("euclidean rings"), position: Some((0.0, 0.0))),
+        // Kick: ring 1.
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((480.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((480.0, -500.0))),
+        PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((960.0, -500.0))),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.35}, position: Some((1440.0, 0.0))),
+        // Snare: ring 2.
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", label: Some("Snare level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((480.0, 500.0))),
+        PatchModule(id: 8, kind: "loom.osc.noise@1", params: {"seed": 7.0}, position: Some((960.0, 500.0))),
+        PatchModule(id: 9, kind: "loom.filter.multimode@1", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.35}, position: Some((1440.0, 500.0))),
+        PatchModule(id: 10, kind: "loom.level.amplifier@1", label: Some("Snare amp"), params: {"gain": 0.25}, position: Some((1920.0, 500.0))),
+        // Hat: ring 3.
+        PatchModule(id: 11, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((480.0, 1000.0))),
+        PatchModule(id: 12, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((960.0, 1000.0))),
+        PatchModule(id: 13, kind: "loom.filter.multimode@1", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.2}, position: Some((1440.0, 1000.0))),
+        PatchModule(id: 14, kind: "loom.level.amplifier@1", label: Some("Hat amp"), params: {"gain": 0.15}, position: Some((1920.0, 1000.0))),
+        // Blip: ring 4.
+        PatchModule(id: 15, kind: "loom.mod.envelope@1", label: Some("Blip level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.08, "curve": 0.6}, position: Some((480.0, 2000.0))),
+        PatchModule(id: 16, kind: "loom.osc.sine@1", params: {"octave": 1.0}, position: Some((960.0, 2000.0))),
+        PatchModule(id: 17, kind: "loom.level.amplifier@1", label: Some("Blip amp"), params: {"gain": 0.15}, position: Some((1440.0, 2000.0))),
+        // The mix.
+        PatchModule(id: 18, kind: "loom.mix.mixer@1", position: Some((2400.0, 500.0))),
+        PatchModule(id: 19, kind: "loom.io.audio-out@1", position: Some((2880.0, 500.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger1"), to: (3, "gate")),
+        PatchCable(from: (2, "trigger1"), to: (4, "gate")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (3, "out"), to: (6, "level")),
+        PatchCable(from: (2, "trigger2"), to: (7, "gate")),
+        PatchCable(from: (8, "out"), to: (9, "in")),
+        PatchCable(from: (9, "bandpass"), to: (10, "in")),
+        PatchCable(from: (7, "out"), to: (10, "level")),
+        PatchCable(from: (2, "trigger3"), to: (11, "gate")),
+        PatchCable(from: (12, "out"), to: (13, "in")),
+        PatchCable(from: (13, "highpass"), to: (14, "in")),
+        PatchCable(from: (11, "out"), to: (14, "level")),
+        PatchCable(from: (2, "trigger4"), to: (15, "gate")),
+        PatchCable(from: (16, "out"), to: (17, "in")),
+        PatchCable(from: (15, "out"), to: (17, "level")),
+        PatchCable(from: (6, "out"), to: (18, "in1")),
+        PatchCable(from: (10, "out"), to: (18, "in2")),
+        PatchCable(from: (14, "out"), to: (18, "in3")),
+        PatchCable(from: (17, "out"), to: (18, "in4")),
+        PatchCable(from: (18, "out"), to: (19, "in")),
+    ],
+    modulation: [
+        // The kick's pitch falls two octaves in its first 50 ms.
+        PatchModulation(source: (4, "out"), target: (5, "tune"), depth: 0.25),
+    ],
+)
