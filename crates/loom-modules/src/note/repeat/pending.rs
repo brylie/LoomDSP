@@ -20,6 +20,19 @@ pub(crate) struct Event {
     pub length: u64,
 }
 
+/// What [`Pending::add`] did with an event.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Added {
+    /// The event waits in the list.
+    Waits,
+    /// The list was full, and the event was the start due last: it never
+    /// plays.
+    Dropped,
+    /// The list was full of ends, so this end, the one due last, is taken
+    /// now: its note ends on this frame.
+    EndNow(Event),
+}
+
 /// The future events, in a fixed array sorted from the one due last to the
 /// one due first, so the next due is taken from the end. On one frame, ends
 /// come before starts, and events of one kind in the order they were added.
@@ -59,9 +72,11 @@ impl Pending {
     }
 
     /// Adds `event`. When the list is full, the start due last is dropped,
-    /// which may be `event` itself; an end is dropped only when the list
-    /// holds no start. Returns false when `event` was the one dropped.
-    pub(crate) fn add(&mut self, event: Event) -> bool {
+    /// which may be `event` itself. When it holds only ends and one more
+    /// comes, the end due last, which may be `event` itself, is given back to
+    /// be taken now, so no note is left without its end.
+    pub(crate) fn add(&mut self, event: Event) -> Added {
+        let mut added = Added::Waits;
         self.serial += 1;
         let key = Self::key(&event, self.serial);
         if self.len == PENDING {
@@ -72,12 +87,13 @@ impl Pending {
                     self.events.copy_within(place + 1..self.len, place);
                     self.len -= 1;
                 }
-                Some(_) => return false,
-                None if event.start => return false,
+                Some(_) => return Added::Dropped,
+                None if event.start => return Added::Dropped,
                 None => {
                     if key > Self::key(&self.events[0].1, self.events[0].0) {
-                        return false;
+                        return Added::EndNow(event);
                     }
+                    added = Added::EndNow(self.events[0].1);
                     self.events.copy_within(1..self.len, 0);
                     self.len -= 1;
                 }
@@ -88,7 +104,7 @@ impl Pending {
         self.events.copy_within(place..self.len, place + 1);
         self.events[place] = (self.serial, event);
         self.len += 1;
-        true
+        added
     }
 
     /// Takes the next event due at or before `now`.

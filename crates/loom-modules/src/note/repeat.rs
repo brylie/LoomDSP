@@ -23,7 +23,7 @@ use loom_core::{
     ProcessContext, Widget,
 };
 use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
-use pending::{Event, Pending};
+use pending::{Added, Event, Pending};
 
 /// A whole-number parameter of Note repeat.
 const fn whole(
@@ -360,12 +360,21 @@ impl Repeat {
     /// Starts `note` now, lasting `length` frames.
     fn start(&mut self, note: Note, length: u64) {
         self.writer.allocator().note_on(note);
-        self.pending.add(Event {
-            due: self.now + length,
+        self.end_later(note, self.now + length);
+    }
+
+    /// Ends `note` on frame `due`, or now if the list is full of ends and
+    /// this end, or another due later, has to make room.
+    fn end_later(&mut self, note: Note, due: u64) {
+        let end = Event {
+            due,
             start: false,
             note,
             length: 0,
-        });
+        };
+        if let Added::EndNow(event) = self.pending.add(end) {
+            self.writer.allocator().note_off(event.note.id);
+        }
     }
 }
 
@@ -444,12 +453,7 @@ impl Module for Repeat {
                 match pattern {
                     Pattern::Roll => {
                         // The input note lasts a copy's length, or to its key's release.
-                        self.pending.add(Event {
-                            due: now + settings.length,
-                            start: false,
-                            note: input,
-                            length: 0,
-                        });
+                        self.end_later(input, now + settings.length);
                         self.rolls[voice] = Some(Roll {
                             serial,
                             copy: 1,
