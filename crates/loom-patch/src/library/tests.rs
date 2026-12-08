@@ -1387,10 +1387,12 @@ fn refresh_says_once_that_data_became_the_default() {
 
 /// A patch can link one item very often, with nested definitions that all want the same
 /// key. The refresh looks at each level a few times, however many there are, and gives
-/// the keys that a refresh of a few gives.
+/// the keys that a refresh of a few gives. The test counts steps, not time, so 2,000
+/// links show it as well as 20,000 would: the count is 11 and 15 steps a link at both,
+/// and a refresh that went over every link for each link would take 2,000 a link.
 #[test]
 fn a_refresh_of_many_links_takes_few_steps() {
-    const LINKS: u32 = 20_000;
+    const LINKS: u32 = 2_000;
     let item = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.subpatch@1", subpatch: Some("core"))],
         subpatches: {"core": SubPatch(metadata: Metadata(name: "Core"),
             modules: [PatchModule(id: 1, kind: "loom.osc.sine@1")])})"#;

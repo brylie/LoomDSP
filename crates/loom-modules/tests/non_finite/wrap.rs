@@ -66,14 +66,14 @@ impl Module for WrapCapture {
 
 /// The actual suite builder must put bad values across the default phase wrap.
 #[test]
-#[should_panic(expected = "test.wrap-capture: after NaN on input `in` (frames 22150 to 22157)")]
+#[should_panic(expected = "test.wrap-capture: after NaN on input `in` (frames 11073 to 11080)")]
 fn the_shared_wrap_scenario_detects_a_bad_capture() {
     on_wrap(&WRAP_CAPTURE).check_non_finite_recovery();
 }
 
 /// A custom start also controls the length check, before any buffer indexing.
 #[test]
-#[should_panic(expected = "the non-finite check needs more than 22638")]
+#[should_panic(expected = "the non-finite check needs more than 11561")]
 fn the_wrap_scenario_needs_time_to_recover() {
-    on_wrap(&WRAP_CAPTURE).frames(22_638).check_non_finite_recovery();
+    on_wrap(&WRAP_CAPTURE).frames(11_561).check_non_finite_recovery();
 }

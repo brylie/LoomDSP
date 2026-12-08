@@ -90,6 +90,13 @@ impl Clipboard {
     /// through, and one to read through, opened again only after a read
     /// failed hard. The thread ends when the last handle goes.
     pub fn new<B: Backend>(open: impl FnMut() -> B + Send + 'static) -> Self {
+        Self::with_read_limit(open, BACKEND_READ_LIMIT)
+    }
+
+    /// [`Clipboard::new`] with its own limit on one read, in place of
+    /// [`BACKEND_READ_LIMIT`]. *Why:* a test that holds a read waits out the
+    /// limit each time, so its tests set a shorter one.
+    fn with_read_limit<B: Backend>(open: impl FnMut() -> B + Send + 'static, limit: Duration) -> Self {
         let (jobs, queue) = mpsc::channel::<Job>();
         let mut open = open;
         // A failed spawn leaves the queue dropped, so every read answers
@@ -106,7 +113,7 @@ impl Clipboard {
                         } else {
                             ClipboardWritten::Refused
                         }),
-                        Job::Read(answer) => answer(reader.read(&mut open, BACKEND_READ_LIMIT)),
+                        Job::Read(answer) => answer(reader.read(&mut open, limit)),
                     }
                 }
             });
