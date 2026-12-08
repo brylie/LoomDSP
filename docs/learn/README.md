@@ -52,6 +52,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Chords and voicings](chords-and-voicings.md) | What inversion and spread do, why a chord change keeps the notes it shares with the chord before, why a stolen note stays silent, and how a Rest differs from an empty step. |
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 | [Distortion and aliasing](distortion-and-aliasing.md) | Why a curve adds harmonics, why symmetry decides odd or even, why harmonics above half the sample rate fold back, how the antiderivative method cuts it, why oversampling waits, and how a Chebyshev curve picks one harmonic. |
+| [Ring and amplitude modulation](ring-modulation.md) | Why multiplying two sines gives their sum and difference, why ring modulation removes the input's pitch and amplitude modulation keeps it, and why a slow modulator is tremolo and a fast one metallic. |
 
 ## Reading for module authors
 

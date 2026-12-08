@@ -29,6 +29,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Ladder](loom.filter.ladder.md) | `loom.filter.ladder` | A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [One-Pole](loom.filter.one-pole.md) | `loom.filter.one-pole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Reverb](loom.fx.reverb.md) | `loom.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch. |
+| [Ring Modulator](loom.fx.ring.md) | `loom.fx.ring` | Multiplies the input by a second signal, from tremolo to metallic ring tones. |
 | [SVF](loom.filter.multimode.md) | `loom.filter.multimode` | A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Shaper](loom.distort.shaper.md) | `loom.distort.shaper` | Bends a signal through a curve to add harmonics. |
 

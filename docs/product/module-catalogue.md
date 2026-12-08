@@ -114,7 +114,7 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 |---|---|---|---|---|---|---|
 | MT-SHAPE-01 | Shaper | Bends a signal through a transfer curve to add harmonics. Curves include soft and hard clipping, saturation, folding, rectifying, polynomial curves that pick a harmonic of a sine, and a user-drawn curve. | Character, Quality, Mix and output | M3 | FR-LIB-09 | Built in part (`loom.distort.shaper`: every curve but the user-drawn one, which waits for #281, [shapers](../design/shapers.md); oversampling, the Quality trait, waits for #538) |
 | MT-SHAPE-02 | Bit and rate reducer | Lowers bit depth and sample rate on purpose, for digital grit. | Mix and output | M3 | New | Built (`loom.distort.reducer`, [shapers](../design/shapers.md#bit-reducer-mt-shape-02)) |
-| MT-SHAPE-03 | Ring and amplitude modulator | Multiplies two signals, with a blend from dry through amplitude modulation to ring modulation. | | M3 | New | Planned |
+| MT-SHAPE-03 | Ring and amplitude modulator | Multiplies two signals, with a blend from dry through amplitude modulation to ring modulation. | | M3 | New | Built (`loom.fx.ring`, [shapers](../design/shapers.md#ring-modulator-mt-shape-03)) |
 | MT-SHAPE-04 | Subharmonic generator | Derives tones at whole-number fractions of the input frequency. | | M3 | New | Planned |
 
 ## Level, mixing, and routing
@@ -470,7 +470,7 @@ A role is a contract: a set of port names and core parameter names that a module
 | Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
 | Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. Later: Segment envelope, Function generator |
 | Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO. Later: Curve reader |
-| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive. Later: Modulated delay, Ring and amplitude modulator |
+| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |
 | Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 
 Sound source takes a pitch, a phase that replaces the source's own, and a `pm` that moves where the wave is read: an oscillator plays at its pitch with no phase cable, any phase can drive it, and `pm` adds to whichever phase it reads ([oscillators](../design/oscillators.md)). All three are optional, because Noise has none of them. Voice takes the per-voice signals of ADR-0038 in place of a "note in". Most core parameters are optional because the built-in modules do not all have them, and every one has a built-in part behind it. Modulator has no inputs, so only a module that moves with nothing patched fills it: Random, which moves on a trigger, does not ([sub-patches](../design/sub-patches.md#roles)).

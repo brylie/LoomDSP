@@ -25,6 +25,8 @@ const FRAMES: usize = 2_400;
 /// reaches them (ADR-0043, decision 3): `(module id, input name, why)`.
 const SWITCHED: &[(&str, &str, &str)] = &[
     ("loom.fx.dynamics", "sidechain", "keys from the module's own input"),
+    // Frequency sets what `mod` plays unplugged (ADR-0076).
+    ("loom.fx.ring", "mod", "plays the module's own sine at Frequency"),
     ("loom.gate.chance", "trigger2", "follows the lane above"),
     ("loom.gate.chance", "trigger3", "follows the lane above"),
     ("loom.gate.chance", "trigger4", "follows the lane above"),
@@ -45,7 +47,7 @@ const SWITCHED: &[(&str, &str, &str)] = &[
     // A mode picks the source only while `phase` is unplugged; a cable
     // always drives the module (ADR-0066). Their default is the bar
     // phase, which the check below does not test, so they are listed for
-    // the record and for `every_mode_source_input_is_switched`.
+    // the record and for `every_unplugged_source_input_is_switched`.
     ("loom.mod.lfo", "phase", "Free mode runs at the rate while unplugged"),
     (
         "loom.gate.euclidean",
@@ -205,10 +207,11 @@ fn every_switched_input_exists() {
     }
 }
 
-/// Every input whose unplugged source a mode picks (ADR-0066) is listed as
-/// switched, so the list names every module that does it.
+/// Every input whose unplugged source a mode picks (ADR-0066), or a
+/// parameter with no choices sets (ADR-0076), is listed as switched, so the
+/// list names every module that does it.
 #[test]
-fn every_mode_source_input_is_switched() {
+fn every_unplugged_source_input_is_switched() {
     for descriptor in loom_modules::registry().iter() {
         for param in descriptor.params {
             if let Some(unplugged) = param.options.unplugged {

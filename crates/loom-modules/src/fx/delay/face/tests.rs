@@ -117,6 +117,7 @@ fn reverse_and_shimmer_draw_one_stem_and_the_hollow_mark() {
             params: &values,
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
         });
         assert!(line.ends_with("Feedback 50%. Repeats follow the mode."), "{line}");
     }
@@ -161,6 +162,7 @@ fn the_stems_and_the_words_count_the_same_echoes() {
             params: &one,
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
         });
         let words = if echoes == 1 {
             ", 1 echo.".to_string()
@@ -183,6 +185,7 @@ fn the_line_says_the_spread() {
         params: &tape,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
     });
     assert_eq!(
         line,
@@ -199,6 +202,7 @@ fn the_line_says_the_spread() {
             params: &set,
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
         });
         assert!(line.ends_with(words), "{line}");
     }
@@ -208,6 +212,7 @@ fn the_line_says_the_spread() {
         params: &none,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
     });
     assert!(!line.contains("Spread"), "{line}");
 }

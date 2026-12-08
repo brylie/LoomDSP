@@ -568,7 +568,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             {
                 key.push((id.0, count, node.params[count].round() as i64));
             }
-            if p.options.shapes_graph || p.options.unplugged.is_some() {
+            // A parameter with no choices that sets an input's source
+            // says the same words at every value (ADR-0076), so only a
+            // mode's choice is part of the key.
+            if p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty()) {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
             if let Some(when) = p.options.shown_when
@@ -1455,7 +1458,7 @@ pub fn update_panel_values_dragging(
         // The spoken line, from the same text values as the readout
         // (canvas-accessibility.md, rule 19).
         if let Some(line) = d.panel.spoken {
-            values.set_spoken(id.0, panel_text(controller, node, line, texts.get(&id.0)));
+            values.set_spoken(id.0, panel_text(controller, (id, node), line, texts.get(&id.0)));
         }
     }
     crate::surface::surface_values(
@@ -1487,7 +1490,12 @@ pub fn display_value(
         // A readout's own text (panel-widgets.md, Readout).
         return WidgetValue {
             position: stored,
-            text: panel_text(controller, display.node, text, texts.get(&display.module.0)),
+            text: panel_text(
+                controller,
+                (display.module, display.node),
+                text,
+                texts.get(&display.module.0),
+            ),
             ..WidgetValue::default()
         };
     }
@@ -1583,18 +1591,23 @@ fn meter_reading(
 /// reads 0, because reading one takes it.
 pub(crate) fn panel_text(
     controller: &Controller,
-    node: &loom_core::Node,
+    (module, node): (ModuleId, &loom_core::Node),
     text: loom_core::PanelText,
     stored: Option<&[f32; loom_core::MAX_DISPLAYS]>,
 ) -> String {
     let d = node.descriptor;
     let values = stored.copied().unwrap_or_default();
     let tempo = tempo_now(controller);
+    let graph = controller.graph();
+    let inputs_cabled = (0..d.inputs.len().min(64))
+        .filter(|&port| graph.source_of(loom_core::InputRef { module, port }).is_some())
+        .fold(0u64, |mask, port| mask | 1 << port);
     text(&loom_core::PanelRead {
         displays: &values[..d.displays.len().min(values.len())],
         params: &node.params,
         tempo: tempo.bpm,
         quarters_per_bar: tempo.quarters_per_bar,
+        inputs_cabled,
     })
 }
 

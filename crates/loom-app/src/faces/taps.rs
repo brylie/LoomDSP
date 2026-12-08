@@ -123,6 +123,8 @@ pub(crate) fn value(
         params,
         tempo: tempo.bpm,
         quarters_per_bar: tempo.quarters_per_bar,
+        // A taps face's line speaks of its taps, never of a cable.
+        inputs_cabled: 0,
     }));
     FaceValue {
         curves: Vec::new(),

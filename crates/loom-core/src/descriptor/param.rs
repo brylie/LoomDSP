@@ -132,6 +132,10 @@ pub struct ParamOptions {
     /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
     /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
     pub centred: Option<&'static Centred>,
+    /// Words for a mix from one signal to another with a named point in
+    /// the middle, such as the Ring Modulator's "Dry", "AM", "70% ring",
+    /// and "Ring", or `None`. Set with [`ParamSpec::mix_words`].
+    pub mix_words: Option<&'static MixWords>,
     /// The gain in dB that the parameter's top stands for, when a value
     /// from 0 to 1 reads as a gain in whole dB, such as the Shaper's Drive,
     /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
@@ -169,6 +173,25 @@ pub struct Centred {
     pub above_typed: &'static str,
 }
 
+/// The words for a mix from one signal to another, with a point in the
+/// middle that has a name of its own, such as the Ring Modulator's Mix
+/// (shapers.md, Ring Modulator): "Dry" at the bottom, "AM" around the
+/// middle, "Ring" at the top, and the share of the way to the top
+/// between, "70% ring".
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MixWords {
+    /// The word at the bottom of the range, such as "Dry".
+    pub dry: &'static str,
+    /// The word at the middle, such as "AM".
+    pub middle: &'static str,
+    /// The word at the top, such as "Ring". Between the ends a value reads
+    /// as its share of the range and this word in lower case, "70% ring".
+    pub wet: &'static str,
+    /// How far either side of the middle `middle` reads, as a share of
+    /// the range: 0.02 reads "AM" from 0.48 to 0.52.
+    pub middle_width: f32,
+}
+
 /// The gain in dB that the top of a value from 0 to 1 stands for
 /// ([`ParamSpec::reads_in_db`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -199,10 +222,15 @@ pub struct ShownWhen {
     pub choices: &'static [u32],
 }
 
-/// What an input plays with no cable, by the choice of a mode parameter
-/// (ADR-0066): a module whose mode picks the source of an input while the
-/// input is unplugged, such as an LFO that runs at its rate in Free mode.
-/// Build it with [`ParamSpec::unplugged`].
+/// What a cable in an input does when a mode picks the input's unplugged
+/// source (ADR-0066).
+const MODE_CABLED: &str = "drives the module in every mode";
+
+/// What an input plays with no cable: by the choice of a mode parameter
+/// (ADR-0066), such as an LFO that runs at its rate in Free mode, or set
+/// by a parameter with no choices (ADR-0076), such as the Ring
+/// Modulator's own sine at its Frequency. Build it with
+/// [`ParamSpec::unplugged`] or [`ParamSpec::sets_unplugged`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Unplugged {
@@ -210,8 +238,14 @@ pub struct Unplugged {
     pub input: &'static str,
     /// For each choice, from the first: what the module plays with no
     /// cable, in words that follow "Not connected, ", such as "runs at the
-    /// rate". Empty where the input reads its default.
+    /// rate". Empty where the input reads its default. One entry on a
+    /// parameter with no choice names ([`ParamSpec::sets_unplugged`]).
     pub plays: &'static [&'static str],
+    /// What a cable in `input` does, in words that follow "Connected, ":
+    /// "drives the module in every mode" for a mode
+    /// ([`ParamSpec::unplugged`], ADR-0066), or the parameter's own words,
+    /// such as "replaces the own sine" (ADR-0076).
+    pub cabled: &'static str,
     /// The other inputs and parameters, by name, that a cable in `input`
     /// leaves unused, such as an LFO's rate. The mode parameter itself is
     /// always one.
@@ -267,6 +301,7 @@ impl ParamOptions {
         key_step: None,
         percent: false,
         centred: None,
+        mix_words: None,
         db_span: None,
         whole_one: None,
         transient: false,
@@ -413,6 +448,9 @@ impl ParamSpec {
         if let Some(centred) = self.options.centred {
             return self.read_centred(centred, &lower).ok_or(bad);
         }
+        if let Some(words) = self.options.mix_words {
+            return self.read_mix(words, &lower).ok_or(bad);
+        }
         if let Some(span) = self.db_span() {
             let number = lower.replace('−', "-");
             let number = number.strip_suffix("db").unwrap_or(&number).trim_end();
@@ -498,6 +536,54 @@ impl ParamSpec {
         value.is_finite().then_some(value)
     }
 
+    /// A typed value of a parameter with mix words: a plain number, a word
+    /// for an end or the middle, or a share of the way to the top, with or
+    /// without the top's word, such as "70% ring", "70 ring", or "70%".
+    /// `text` is trimmed and in lower case.
+    fn read_mix(&self, words: &MixWords, text: &str) -> Option<f32> {
+        let span = self.max - self.min;
+        if text == words.dry.to_lowercase() {
+            return Some(self.min);
+        }
+        if text == words.wet.to_lowercase() {
+            return Some(self.max);
+        }
+        if text == words.middle.to_lowercase() {
+            return Some(self.min + 0.5 * span);
+        }
+        let wet = words.wet.to_lowercase();
+        let rest = text.strip_suffix(wet.as_str()).unwrap_or(text).trim_end();
+        let value = match rest.strip_suffix('%') {
+            Some(digits) => self.min + digits.trim_end().parse::<f32>().ok()? / 100.0 * span,
+            // A bare number with the word is a share too: "70 ring".
+            None if rest.len() < text.len() => self.min + rest.parse::<f32>().ok()? / 100.0 * span,
+            None => rest.parse::<f32>().ok()?,
+        };
+        value.is_finite().then_some(value)
+    }
+
+    /// A value with mix words in words: the bottom's word at the bottom,
+    /// the top's at the top, the middle's within `middle_width` of the
+    /// middle, and between them the share of the way to the top, in whole
+    /// percents from 1 to 99, with the top's word: "70% ring". Only the
+    /// ends themselves read as the ends, as a centred value's centre does.
+    fn mix_text(&self, words: &MixWords, value: f32) -> String {
+        if value <= self.min {
+            return words.dry.to_string();
+        }
+        if value >= self.max {
+            return words.wet.to_string();
+        }
+        let share = f64::from(value - self.min) / f64::from(self.max - self.min);
+        // A small allowance, so 0.48 and 0.52 typed in `f32` read as the
+        // middle, as the spec's bounds say.
+        if (share - 0.5).abs() <= f64::from(words.middle_width) + 1e-6 {
+            return words.middle.to_string();
+        }
+        let percent = (share * 100.0).round().clamp(1.0, 99.0);
+        format!("{percent}% {}", words.wet.to_lowercase())
+    }
+
     /// A centred parameter's value in words: "Dark 40%", "Flat", or
     /// "Thin 40%", the share of the way from 0 to that side's end, in
     /// whole percents. Only exactly 0 reads as the centre: any other value
@@ -531,6 +617,8 @@ impl ParamSpec {
     pub fn value_text(&self, value: f32) -> String {
         if let Some(centred) = self.options.centred {
             self.centred_text(centred, value)
+        } else if let Some(words) = self.options.mix_words {
+            self.mix_text(words, value)
         } else if let Some(span) = self.db_span() {
             whole_decibel_text(span * value)
         } else if let Some(one) = self.options.whole_one {
@@ -556,7 +644,11 @@ impl ParamSpec {
         let mut text = if self.options.choices.is_empty() {
             let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
                 "−∞".to_string()
-            } else if self.options.centred.is_some() || self.db_span().is_some() || self.options.whole_one.is_some() {
+            } else if self.options.centred.is_some()
+                || self.options.mix_words.is_some()
+                || self.db_span().is_some()
+                || self.options.whole_one.is_some()
+            {
                 self.value_text(self.min)
             } else {
                 number_text(self.min)
@@ -607,6 +699,16 @@ impl ParamSpec {
     /// parameter whose range does not run from below 0 to above it.
     pub const fn centred(mut self, words: &'static Centred) -> Self {
         self.options.centred = Some(words);
+        self
+    }
+
+    /// Reads the parameter as a mix from one signal to another, with a
+    /// named middle, such as "Dry", "AM", "70% ring", and "Ring"
+    /// ([`MixWords`]). The registry refuses it beside choice names or any
+    /// other kind of value text, with a word empty, or with a middle width
+    /// not between 0 and 0.5.
+    pub const fn mix_words(mut self, words: &'static MixWords) -> Self {
+        self.options.mix_words = Some(words);
         self
     }
 
@@ -787,7 +889,38 @@ impl ParamSpec {
         plays: &'static [&'static str],
         unused: &'static [&'static str],
     ) -> Self {
-        self.options.unplugged = Some(Unplugged { input, plays, unused });
+        self.options.unplugged = Some(Unplugged {
+            input,
+            plays,
+            cabled: MODE_CABLED,
+            unused,
+        });
+        self
+    }
+
+    /// Says what `input` plays while unplugged, for a parameter with no
+    /// choice names that sets that source, such as the Ring Modulator's
+    /// Frequency, which sets its own sine (ADR-0076). `plays` has one
+    /// entry, in words that follow "Not connected, ", such as "plays its
+    /// own sine". `cabled` says what a cable does, in words that follow
+    /// "Connected, ", such as "replaces the own sine". `unused` names the
+    /// other inputs and parameters a cable leaves unused; this parameter
+    /// is always one. The registry refuses an input the module does not
+    /// have, a parameter with choice names, a `plays` that is not one
+    /// entry, empty words, and an unused name the module does not have.
+    pub const fn sets_unplugged(
+        mut self,
+        input: &'static str,
+        plays: &'static [&'static str],
+        cabled: &'static str,
+        unused: &'static [&'static str],
+    ) -> Self {
+        self.options.unplugged = Some(Unplugged {
+            input,
+            plays,
+            cabled,
+            unused,
+        });
         self
     }
 
@@ -989,6 +1122,25 @@ impl ParamSpec {
                 {
                     return problem("a centred typed word must start with its side's word and be longer");
                 }
+            }
+        }
+        if let Some(words) = self.options.mix_words {
+            if self.options.centred.is_some()
+                || self.options.db_span.is_some()
+                || self.options.whole_one.is_some()
+                || self.options.percent
+                || matches!(self.options.mapping, ParamMapping::Decibels { .. })
+                || !self.options.choices.is_empty()
+            {
+                return problem(
+                    "mix words have no centred words, dB span, whole units, percent, decibel mapping, or names",
+                );
+            }
+            if [words.dry, words.middle, words.wet].iter().any(|word| is_blank(word)) {
+                return problem("a mix word is empty");
+            }
+            if !(words.middle_width > 0.0 && words.middle_width < 0.5) {
+                return problem("a mix middle width must be above 0 and below 0.5");
             }
         }
         let names = self.options.choices;

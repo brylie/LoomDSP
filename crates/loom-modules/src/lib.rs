@@ -73,6 +73,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &dynamics::DYNAMICS,
     &fx::delay::DELAY,
     &fx::reverb::REVERB,
+    &fx::ring::RING,
     &distort::shaper::SHAPER,
     &distort::reducer::REDUCER,
     &distort::drive::DRIVE,

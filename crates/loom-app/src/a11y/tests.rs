@@ -5224,6 +5224,25 @@ fn a_bit_reducer_tile_says_its_spoken_line_after_its_neighbours() {
     assert!(words[..line].contains("Mixer"), "{words}");
 }
 
+/// The Ring Modulator's tile, whose face is not built yet, says its
+/// spoken line after its neighbours: the mix in words, then its own sine
+/// (shapers.md, rule 34).
+#[test]
+fn a_ring_modulator_tile_says_its_spoken_line_after_its_neighbours() {
+    let mut ui = crate::ui_test::Ui::open("ring-pad.ron");
+    let tree_update = ui.a11y_update();
+    for (id, spoken) in [
+        (4, "Ring Modulator, AM mix. Own sine 5 Hz."),
+        (5, "Ring Modulator, 40% ring mix. Own sine 740 Hz."),
+    ] {
+        let ring = ui.node_of(&tile_id(id));
+        let words = node(&tree_update, ring).description().unwrap().to_string();
+        assert!(words.ends_with(spoken), "{words}");
+        let line = words.find(spoken).expect("the spoken line is in the description");
+        assert!(line > 0, "the neighbours come first: {words}");
+    }
+}
+
 /// A cabled module with nothing on its panel says its neighbours first,
 /// then what it is, and never its name twice (module-faces.md, A module
 /// with nothing to show; canvas-accessibility.md, rule 19).

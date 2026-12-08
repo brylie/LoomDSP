@@ -1725,7 +1725,23 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         ),
         (
             with!(&[param("plain", 0.0, 1.0, 0.0, "").unplugged("phase", &[], &[])]).1,
-            "needs a parameter with choice names",
+            "no choice names needs one entry",
+        ),
+        (
+            with!(&[param("plain", 0.0, 1.0, 0.0, "").sets_unplugged("phase", &[" "], "x", &[])]).1,
+            "no choice names needs one entry, not empty",
+        ),
+        (
+            with!(&[param("plain", 0.0, 1.0, 0.0, "").sets_unplugged("phase", &["x", "y"], "x", &[])]).1,
+            "no choice names needs one entry",
+        ),
+        (
+            with!(&[param("plain", 0.0, 1.0, 0.0, "").sets_unplugged("phase", &["x"], "", &[])]).1,
+            "needs words for what a cable does",
+        ),
+        (
+            with!(&[MODE.sets_unplugged("phase", &["x"], "y", &[])]).1,
+            "needs one entry for each choice name",
         ),
         (
             with!(&[MODE.unplugged("phase", &["", "x"], &["nope"])]).1,
@@ -1755,6 +1771,58 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         let error = result.unwrap_err();
         assert!(error.contains(expected), "{error}");
     }
+}
+
+/// A parameter with no choices that sets an input's unplugged source
+/// (ADR-0076): its one entry is read at every value, a cable says the
+/// parameter's own words, and the parameter and each unused name it lists
+/// read "Not used" while the input has a cable.
+#[test]
+fn a_source_parameter_says_what_an_unplugged_input_plays() {
+    static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
+        id: "test.source",
+        version: 1,
+        name: "Source",
+        category: "Test",
+        family: crate::Family::Interface,
+        description: "",
+        inputs: &[
+            port("in", crate::SignalType::Audio),
+            port("mod", crate::SignalType::Audio),
+        ],
+        outputs: &[],
+        params: &[
+            param("frequency", 0.1, 20_000.0, 100.0, "Hz")
+                .logarithmic()
+                .sets_unplugged("mod", &["plays its own sine"], "replaces the own sine", &["shape"]),
+            param("shape", 0.0, 1.0, 0.0, ""),
+            param("mix", 0.0, 1.0, 1.0, ""),
+        ],
+        role: ModuleRole::Dsp(|_| unreachable!("never created")),
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data: &[],
+        roles: &[],
+    };
+    assert_eq!(
+        Registry::new().register(&DESCRIPTOR).map_err(|error| error.to_string()),
+        Ok(())
+    );
+    for values in [&[][..], &[0.1], &[440.0], &[20_000.0]] {
+        assert_eq!(DESCRIPTOR.unplugged_text(1, values), "plays its own sine", "{values:?}");
+    }
+    assert_eq!(DESCRIPTOR.unplugged_text(0, &[]), "reads 0", "the input's own default");
+    assert_eq!(DESCRIPTOR.cabled_text(1), Some("replaces the own sine"));
+    assert_eq!(DESCRIPTOR.cabled_text(0), None);
+    for name in ["frequency", "shape"] {
+        assert_eq!(
+            DESCRIPTOR.cable_unused_text(name, |i| i == 1).as_deref(),
+            Some("Not used while a mod cable is connected"),
+            "{name}"
+        );
+        assert_eq!(DESCRIPTOR.cable_unused_text(name, |_| false), None, "{name}, unplugged");
+    }
+    assert_eq!(DESCRIPTOR.cable_unused_text("mix", |_| true), None, "not listed");
 }
 
 /// A wavetable slot of `channels` with `frame_length`, and `default`.

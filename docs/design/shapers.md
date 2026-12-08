@@ -4,12 +4,12 @@ Four modules that add harmonics and grit: the Shaper (`MT-SHAPE-01`), the Bit Re
 
 - **Kind:** living specification.
 - **Status:** Agreed, M3. Every question raised in review is settled under [Decisions](#decisions).
-- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals and switched inputs), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (what an unplugged input says). No new ADR.
+- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals and switched inputs), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (what an unplugged input says), [ADR-0076](../adr/0076-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) (the Ring Modulator's Frequency says it).
 - **Use case and requirements:** [FR-LIB-09](../product/requirements.md#5-module-library-lib), [NFR-RT-01](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-SND-04](../product/non-functional-requirements.md#sound-quality-and-determinism-snd). Catalogue: MT-SHAPE-01, MT-SHAPE-02, MT-SHAPE-03, MT-FX-14; traits Character, Quality, Mix and output.
-- **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md). The explainer on ring modulation is not written yet ([Help pages and explainers](#help-pages-and-explainers)). The figures come from the research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script.
+- **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md) and [Ring and amplitude modulation](../learn/ring-modulation.md). The figures come from the research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script.
 - **Prior art:** guitar pedals, tape machines, early digital samplers, and ring modulators, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Issues:** [#991](https://github.com/brylie/LoomDSP/issues/991). Related: [#767](https://github.com/brylie/LoomDSP/issues/767) (empty Shaper slots), [#281](https://github.com/brylie/LoomDSP/issues/281) (curve editor), [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#951](https://github.com/brylie/LoomDSP/issues/951) (faces).
-- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is `crates/loom-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `distort/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `loom-core` ([rule 41](#drive-rules)). The Ring Modulator is not built yet; it goes in `crates/loom-modules/src/fx/ring.rs`, as IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
+- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is `crates/loom-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `distort/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `loom-core` ([rule 41](#drive-rules)). The Ring Modulator is `crates/loom-modules/src/fx/ring.rs`, as IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -232,8 +232,8 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 | Parameter | Label | Range | Default | Mapping and notes |
 |---|---|---|---|---|
-| `mix` | Mix | 0 to 1 | 1 | Linear. 0 is the input alone, 0.5 amplitude modulation, 1 ring modulation. Value text: "Dry" at 0, "AM" from 0.48 to 0.52, "Ring" at 1, and "70% ring" between. A double-click resets it to 1 |
-| `frequency` | Frequency | 0.1 Hz to 20 kHz | 100 Hz | Logarithmic. The own sine's frequency. Description: "The frequency of the module's own sine." Shown always ([rule 31](#ring-modulator-rules)) |
+| `mix` | Mix | 0 to 1 | 1 | Linear. 0 is the input alone, 0.5 amplitude modulation, 1 ring modulation. Value text: "Dry" at 0, "AM" from 0.48 to 0.52, "Ring" at 1, and "70% ring" between, in whole percents from 1% to 99% (`MixWords` in `loom-core`). A player may type a number, a word, or a share: "0.7", "AM", "70% ring", "70 ring", or "70%". A double-click resets it to 1 |
+| `frequency` | Frequency | 0.1 Hz to 20 kHz | 100 Hz | Logarithmic, and glides in pitch, as the Bit Reducer's Rate does. The own sine's frequency. Description: "The frequency of the module's own sine." Shown always ([rule 31](#ring-modulator-rules)) |
 
 ### Ring Modulator rules
 
@@ -246,14 +246,14 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
     - **The switch fades over 5 ms in the module.** When `uses_default` changes, `m` moves in a straight line from the old source to the new one over 5 ms, with both running. The own sine keeps running while a cable is in, so it is ready. *Why its own fade:* the engine's fade on a cable change ([live patching, rule 9](live-patching.md#rules)) moves the input's value from the cable to the port's default, 0. The module would then step from that ramp to the own sine.
     - **The first call after `new` and `reset`** takes its source with no fade, so a patch that loads with a cable in `mod` does not fade in from the own sine. Live patching has no fade on the first schedule either.
     - **The words:** unplugged, the inspector and the hover say "Not connected, plays its own sine." for `mod`. With a cable they say "Connected, replaces the own sine.", and Frequency says "Not used while a modulator cable is connected", the sentence other modules' unused controls already give.
-    - **The descriptor change:** `ParamSpec::unplugged` is keyed by a mode's choices (ADR-0066), and the registry refuses it on a parameter with no choice names. This module has no mode. So an input's `PortSpec` gains its own optional declaration: what the input plays unplugged ("plays its own sine"), what a cable does ("replaces the own sine"), and which parameters a cable leaves unused (`frequency`). `unplugged_text`, `cabled_text`, and `cable_unused_text` read it before the mode's, and the registry checks that every name it lists exists, and that no input has both the port's own declaration and a mode parameter's `ParamSpec::unplugged` naming it. The const helpers that build a `PortSpec` give the new field its empty default, so the existing ports do not change.
+    - **The descriptor change** (ADR-0076): `ParamSpec::unplugged` is keyed by a mode's choices (ADR-0066), and this module has no mode. So Frequency, the parameter that sets the source, says it with `ParamSpec::sets_unplugged`: what `mod` plays unplugged ("plays its own sine"), in one entry, and what a cable does ("replaces the own sine"). A cable leaves Frequency itself unused, as it leaves a mode unused. `unplugged_text`, `cabled_text`, and `cable_unused_text` read it as they read a mode's. The registry refuses a parameter with no choices that gives other than one non-empty entry, and empty words for a cable. *Why not a field on `PortSpec`:* about 300 ports are struct literals, and each would need the field; one declaration on the parameter that sets the source serves both cases.
     - The registry-wide normals test lists `mod` with its reason, and [Normals](../learn/normals.md), "Inputs that switch", lists it. *Why:* the catalogue asks for a ring modulator that works with one cable, and a slow sine on it is tremolo. *Why not an own-phase `phase` input:* the registry refuses `PortDefault::OwnPhase` on any input that is not a phase, and nothing else here reads a phase. A cable from an oscillator is the way to follow a note.
 29. **The own sine's phase starts at 0** at `new` and `reset`, in each copy. So two runs are identical. A voice's copy does not restart on a note: it runs freely, as an oscillator does.
 30. **No output knob.** With the own sine the output is never louder than the input.
 31. **`frequency` stays shown with a cable in `mod`.** A panel cannot hide a control by a cable's presence (ADR-0030 hides only by a mode). The inspector, the hover, and the spoken line say it is not used.
 32. **Bound:** `|out| ≤ |in| × (|1 - mix| + mix × |m|)`. With the own sine it is at most `|in|`.
 33. **No anti-aliasing.** A product of two signals has the sum of their frequencies. If `f_in + f_mod` passes `f_s / 2`, it folds back. With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds. *Why:* the fix is oversampling, which waits for #538 ([rule 1](#rules-for-all-four)).
-34. **Spoken line:** "Ring Modulator, ring mix. Own sine 100 Hz." The words after the name are the mix's value text in lower case, then "mix": "AM mix", "ring mix", or "70% ring mix". At mix 0 the line is "Ring Modulator, dry mix.", with no own sine, which is not heard there. With a cable in `mod`: "Ring Modulator, AM mix. Modulated by a cable. Frequency not used." The face is "none yet": it takes the Time trace archetype, as Multiply does. The tile's description carries the line after its neighbours.
+34. **Spoken line:** "Ring Modulator, ring mix. Own sine 100 Hz." The words after the name are the mix's value text in lower case, with "AM" kept as a name, then "mix": "AM mix", "ring mix", or "70% ring mix". At mix 0 the line is "Ring Modulator, dry mix.", with no own sine, which is not heard there. With a cable in `mod`: "Ring Modulator, AM mix. Modulated by a cable. Frequency not used." The line reads the cable from `PanelRead::inputs_cabled`, which the app fills from the graph. The face is "none yet": it takes the Time trace archetype, as Multiply does. The tile's description carries the line after its neighbours.
 
 ### Ring Modulator panel
 
@@ -369,7 +369,7 @@ The answers to the [checklist for a new module](visual-system.md#checklist-for-a
   - **Drive:** what each mode sounds like, and that its voicings are starting values from theory, to be tuned by listening.
 - **Example patches:** one per module: a saturated bass, and a bell from a full-scale sine through the Shaper at Harmonic 3 with Drive at 0 dB, as the Goal has it (Shaper); a crushed drum loop (Bit Reducer); a pad with a slow own sine for tremolo and a fast one for a metallic ring (Ring Modulator); and an overdriven lead (Drive).
 - **Explainer, "[Distortion and aliasing](../learn/distortion-and-aliasing.md)"**: why a curve makes harmonics, odd and even harmonics and symmetry, why harmonics above half the sample rate fold back, the antiderivative method and oversampling with this spec's numbers, Chebyshev curves, and bit and rate reduction with dither.
-- **Explainer, "Ring and amplitude modulation"** (`docs/learn/ring-modulation.md`, not written yet): sum and difference frequencies, why ring modulation removes the input's own pitch, and how amplitude modulation keeps it.
+- **Explainer, "[Ring and amplitude modulation](../learn/ring-modulation.md)":** sum and difference frequencies, why ring modulation removes the input's own pitch, and how amplitude modulation keeps it.
 - Both are linked from this spec's header and from the code.
 
 ## Decisions
@@ -388,6 +388,7 @@ The questions raised while this spec was drafted, and what was decided.
 | Bit Reducer | Smooth is an on and off toggle; the output is not clipped; jitter and dither seeds mix in the channel and the voice. |
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
 | Ring Modulator | `mod` is switched, with its own fade and words; the control is `mix`, filling the Effect role; no `phase` input. |
+| The words for `mod` | Frequency says them, with `ParamSpec::sets_unplugged`, not a new field on `PortSpec` (ADR-0076). |
 | Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
 | Drive's modes | Six modes, gentle to harsh, as starting values to be tuned by listening. |
 | Drive's value text | One span in dB per mode, resolved from the saved Mode wherever the value is shown ([rule 41](#drive-rules)). |
@@ -399,19 +400,19 @@ The questions raised while this spec was drafted, and what was decided.
 
 **All four**
 
-- [ ] Each module registers in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, fills its roles, and builds for `wasm32-unknown-unknown`. (test)
-- [ ] Each panel matches its table: every widget at its place and size, and the rows that close up land where the spec says. (registry test on the descriptor)
-- [ ] Every curve name, mode name, and value text fits its widget without a cut word, at the widest values, the focused value included: Tone's "Thin 100%" at the panel's edge. (test)
-- [ ] Value text: Drive in dB on the Shaper and in each Drive mode, Tone's "Dark", "Flat", and "Thin", Bits in whole bits, and the Ring Modulator's Mix as "Dry", "AM", "Ring", and "70% ring". (unit test)
-- [ ] Each spoken line matches its sentence exactly, in each variant this spec gives. The shape preview is not in the accessibility tree, and each tile's description holds its spoken line after its neighbours. (unit test)
-- [ ] A parameter hidden in a mode is still listed in the inspector with its reason. (unit test)
-- [ ] One reference render per curve and per mode, and one for each of the Bit Reducer and the Ring Modulator, identical at block sizes 1, 77, and 512. (test)
-- [ ] `tests/no_alloc.rs`: every module, while every parameter changes, allocates nothing. (test)
-- [ ] `param_glide`, `copy_state_from`, and the normals tests pass for each module. (test)
+- [x] Each module registers in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, fills its roles, and builds for `wasm32-unknown-unknown`. (test)
+- [x] Each panel matches its table: every widget at its place and size, and the rows that close up land where the spec says. (registry test on the descriptor)
+- [x] Every curve name, mode name, and value text fits its widget without a cut word, at the widest values, the focused value included: Tone's "Thin 100%" at the panel's edge. (test)
+- [x] Value text: Drive in dB on the Shaper and in each Drive mode, Tone's "Dark", "Flat", and "Thin", Bits in whole bits, and the Ring Modulator's Mix as "Dry", "AM", "Ring", and "70% ring". (unit test)
+- [x] Each spoken line matches its sentence exactly, in each variant this spec gives. The shape preview is not in the accessibility tree, and each tile's description holds its spoken line after its neighbours. (unit test)
+- [x] A parameter hidden in a mode is still listed in the inspector with its reason. (unit test)
+- [x] One reference render per curve and per mode, and one for each of the Bit Reducer and the Ring Modulator, identical at block sizes 1, 77, and 512. (test)
+- [x] `tests/no_alloc.rs`: every module, while every parameter changes, allocates nothing. (test)
+- [x] `param_glide`, `copy_state_from`, and the normals tests pass for each module. (test)
 - [x] The Delay's reference renders are bit-identical after Tone and the curves move into `loom-dsp`, or the rewritten ones are listed in the pull request. (test)
-- [ ] Silence: zeros in give exact zeros out from the Shaper for every curve at every bias, including a bias swept, or assigned to a 1 kHz sine, and the first frame after `reset`; from Drive in every mode, the first frame after `reset` included; from the Bit Reducer with dither off; and from the Ring Modulator. (unit test)
+- [x] Silence: zeros in give exact zeros out from the Shaper for every curve at every bias, including a bias swept, or assigned to a 1 kHz sine, and the first frame after `reset`; from Drive in every mode, the first frame after `reset` included; from the Bit Reducer with dither off; and from the Ring Modulator. (unit test)
 - [ ] For each build pull request, the module's sheet and its sibling's sheet are drawn at the head sent for review and judged in the picture review ([module view](../dev/module-view.md)). (check)
-- [ ] A help page for each, the catalogue status, and the example patches. (checks)
+- [x] A help page for each, the catalogue status, and the example patches. (checks)
 
 **The curves and the method**
 
@@ -442,10 +443,10 @@ The questions raised while this spec was drafted, and what was decided.
 
 **Ring Modulator**
 
-- [ ] With sines at 300 Hz in and 1 kHz on `mod`: mix 1 gives 700 Hz and 1.3 kHz with every other component at least 80 dB down; mix 0.5 gives 300 Hz at -6 dB and the sidebands at -12 dB, within 0.1 dB; mix 0 gives the input exactly. (unit test)
-- [ ] With only `in` patched, the module makes sound: `m` is the own sine. A voice past a narrower `mod` bundle plays the own sine. (unit test)
-- [ ] Plugging and pulling a cable on `mod` while a note plays, at 48 kHz, gives no step larger than the larger of the two products' own largest steps, plus 1/240 of the largest difference between the two products. A patch that loads with a cable in `mod` starts with no fade. (unit test)
-- [ ] The inspector says "Not connected, plays its own sine." for an unplugged `mod`, "Connected, replaces the own sine." with a cable, and "Not used while a modulator cable is connected" for Frequency then. The registry refuses a port declaration that names a parameter the module lacks, and an input with both declarations. The normals check (`tests/normals.rs`, with the switched-input list of ADR-0066) walks port declarations as well as modes. [Normals](../learn/normals.md) lists `mod` under "Inputs that switch", and the normals test lists it with its reason. (test and check)
+- [x] With sines at 300 Hz in and 1 kHz on `mod`: mix 1 gives 700 Hz and 1.3 kHz with every other component at least 80 dB down; mix 0.5 gives 300 Hz at -6 dB and the sidebands at -12 dB, within 0.1 dB; mix 0 gives the input exactly. The test notes the margin: at mix 1 the rest is about 155 dB down. (unit test)
+- [x] With only `in` patched, the module makes sound: `m` is the own sine. A voice past a narrower `mod` bundle plays the own sine. (unit test)
+- [x] Plugging and pulling a cable on `mod` while a note plays, at 48 kHz, gives no step larger than the larger of the two products' own largest steps, plus 1/240 of the largest difference between the two products. A patch that loads with a cable in `mod` starts with no fade. (unit test)
+- [x] The inspector says "Not connected, plays its own sine." for an unplugged `mod`, "Connected, replaces the own sine." with a cable, and "Not used while a modulator cable is connected" for Frequency then. The registry refuses a port declaration that names a parameter the module lacks, and an input with both declarations. The normals check (`tests/normals.rs`, with the switched-input list of ADR-0066) walks port declarations as well as modes. [Normals](../learn/normals.md) lists `mod` under "Inputs that switch", and the normals test lists it with its reason. (test and check)
 
 ## Out of scope
 

@@ -23,6 +23,7 @@ fn read<'a>(displays: &'a [f32], params: &'a [f32]) -> PanelRead<'a> {
         params,
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
     }
 }
 
@@ -147,6 +148,7 @@ fn reverse_says_no_count() {
             params,
             tempo: 100.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
         })
     };
     let half = params(&[(Delay::MODE, 4.0), (Delay::FEEDBACK, 50.0)]);
@@ -192,6 +194,7 @@ fn shimmer_says_its_interval() {
             params,
             tempo: 100.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
         })
     };
     let half = params(&[(Delay::MODE, 5.0), (Delay::FEEDBACK, 50.0)]);

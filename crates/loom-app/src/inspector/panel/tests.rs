@@ -1875,6 +1875,79 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     assert_eq!(param_unused(&mut ui, lfo.0, "sync").0, None, "the pull");
 }
 
+/// The Ring Modulator's Modulator says it plays the own sine while
+/// unplugged and that a cable replaces it, and Frequency says a cable
+/// leaves it unused (shapers.md, rule 28; ADR-0076). The inspector, the
+/// port's hover text, and the screen reader say the same, the tile's
+/// spoken line follows the cable (rule 34), and all follow a plug and a
+/// pull.
+#[test]
+fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
+    let mut ui = Ui::open("subtractive.ron");
+    let (ring, sine) = {
+        let app = ui.app_mut();
+        let ring = app.session.controller.add_module("loom.fx.ring").unwrap();
+        let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.session.positions.insert(ring.0, (900.0, 600.0));
+        app.session.positions.insert(sine.0, (600.0, 600.0));
+        app.commit();
+        (ring, sine)
+    };
+    let tile_line = |ui: &mut Ui| {
+        let tile = crate::a11y::tree::tile_id(ring.0);
+        ui.a11y_tree()
+            .node_by_id(&tile)
+            .description()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let own = "Not connected, plays its own sine";
+    assert_eq!(
+        port_said(&mut ui, ring.0, "mod"),
+        (format!("{own}."), format!("Audio input. {own}."), own.to_string())
+    );
+    assert_eq!(
+        param_unused(&mut ui, ring.0, "frequency"),
+        (None, "Frequency".to_string())
+    );
+    let words = tile_line(&mut ui);
+    assert!(words.ends_with("Ring Modulator, ring mix. Own sine 100 Hz."), "{words}");
+
+    ui.app_mut()
+        .session
+        .controller
+        .connect_named(sine, "out", ring, "mod")
+        .unwrap();
+    ui.app_mut().commit();
+    let (line, hover, spoken) = port_said(&mut ui, ring.0, "mod");
+    let replaces = ", replaces the own sine";
+    assert!(line.ends_with(&format!("{replaces}.")), "{line}");
+    assert_eq!(hover, format!("Audio input. Connected{replaces}."));
+    assert!(spoken.ends_with(replaces), "{spoken}");
+    let unused = "Not used while a modulator cable is connected";
+    let (shown, spoken) = param_unused(&mut ui, ring.0, "frequency");
+    assert_eq!(shown.as_deref(), Some(unused));
+    assert!(spoken.ends_with(&format!(", {unused}")), "{spoken}");
+    assert_eq!(param_unused(&mut ui, ring.0, "mix").0, None, "the mix still acts");
+    let words = tile_line(&mut ui);
+    assert!(
+        words.ends_with("Ring Modulator, ring mix. Modulated by a cable. Frequency not used."),
+        "{words}"
+    );
+
+    let port = loom_core::ModuleId(ring.0);
+    ui.app_mut()
+        .session
+        .controller
+        .disconnect(loom_core::InputRef { module: port, port: 1 })
+        .unwrap();
+    ui.app_mut().commit();
+    assert_eq!(port_said(&mut ui, ring.0, "mod").1, format!("Audio input. {own}."));
+    assert_eq!(param_unused(&mut ui, ring.0, "frequency").0, None, "the pull");
+    let words = tile_line(&mut ui);
+    assert!(words.ends_with("Own sine 100 Hz."), "{words}");
+}
+
 /// Euclidean rhythm's ports follow its Source as it is set on the tile,
 /// which rebuilds no panel (`mode_key`), and a phase cable leaves its
 /// clock and reset unused (ADR-0066).

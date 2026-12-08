@@ -62,11 +62,12 @@ pub use descriptor::{
     CountChoices, CurveSpec, DataDefault, DataKind, DataSlotSpec, DbSpan, DisplayFormat, DisplayKind, DisplayRange,
     DisplaySpec, FaceDraw, FaceKind, FaceSpec, Family, GridLane, GridSpec, Handle, LABEL_UNITS, LaneKind, LineForm,
     LineValue, MAX_ACROSS, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS, MAX_DISPLAYS, MAX_MARKERS, MAX_SELECT_VALUES,
-    MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, Magnitude, MissingText, ModuleConfig, ModuleDescriptor, ModuleRole,
-    NotANumber, Panel, PanelRead, PanelText, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec,
-    PatternSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, Stem,
-    StepPattern, TIME_FLOOR, Tail, TapsPicture, TapsStems, TapsTime, Tempo, Undocumented, Unplugged, Widget,
-    WidgetKind, assert_documented, category_by_slug, control_takes_modulation, decibel_text, number_text, seconds_text,
+    MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, Magnitude, MissingText, MixWords, ModuleConfig, ModuleDescriptor,
+    ModuleRole, NotANumber, Panel, PanelRead, PanelText, ParamMapper, ParamMapping, ParamOptions, ParamRange,
+    ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen,
+    SpecKind, Stem, StepPattern, TIME_FLOOR, Tail, TapsPicture, TapsStems, TapsTime, Tempo, Undocumented, Unplugged,
+    Widget, WidgetKind, assert_documented, category_by_slug, control_takes_modulation, decibel_text, number_text,
+    seconds_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};
