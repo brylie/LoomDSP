@@ -6415,7 +6415,7 @@ fn a_curve_reads_its_points_in_its_axis_words() {
     );
     assert!(
         widget.text.starts_with(
-            "7 points, time 0.00 to 1.00, level 0.00 to 1.00, highest 1.00 at time 1.00: \
+            "7 points, time 0.00 to 1.00, level 0.00 to 1.00, highest at time 1.00: \
              point 1 of 7, time 0.00, level 0.00;"
         ),
         "{}",

@@ -113,7 +113,7 @@ fn split(curve: &Curve, from: [f32; 2], to: [f32; 2], left: u32, line: &mut Vec<
 
 /// What a screen reader and the hover text say of a curve of `points`, in
 /// its axis words with two decimals: a summary, "7 points, time 0.00 to
-/// 1.00, level 0.00 to 0.80, highest 0.80 at time 0.25", then each point,
+/// 1.00, level 0.00 to 0.80, highest at time 0.25", then each point,
 /// "point 3 of 7, time 0.25, level 0.80", when there are at most
 /// [`LISTED`]. Worked out when the data changes, not on each read.
 pub(crate) fn curve_words(x_word: &str, y_word: &str, points: &[[f32; 2]]) -> String {
@@ -131,7 +131,7 @@ pub(crate) fn curve_words(x_word: &str, y_word: &str, points: &[[f32; 2]]) -> St
     let noun = if count == 1 { "point" } else { "points" };
     let mut words = format!(
         "{count} {noun}, {x_word} {first:.2} to {last:.2}, {y_word} {low:.2} to {high:.2}, \
-         highest {high:.2} at {x_word} {high_x:.2}"
+         highest at {x_word} {high_x:.2}"
     );
     if count <= LISTED {
         let listed: Vec<String> = (points.iter().enumerate())

@@ -98,7 +98,7 @@ fn a_curve_says_its_summary_then_its_few_points() {
     let few = [[0.0, 0.0], [0.25, 0.8], [0.25, 0.1], [1.0, 0.8]];
     assert_eq!(
         curve_words("time", "level", &few),
-        "4 points, time 0.00 to 1.00, level 0.00 to 0.80, highest 0.80 at time 0.25: \
+        "4 points, time 0.00 to 1.00, level 0.00 to 0.80, highest at time 0.25: \
          point 1 of 4, time 0.00, level 0.00; point 2 of 4, time 0.25, level 0.80; \
          point 3 of 4, time 0.25, level 0.10; point 4 of 4, time 1.00, level 0.80"
     );
@@ -107,7 +107,7 @@ fn a_curve_says_its_summary_then_its_few_points() {
     let many: Vec<[f32; 2]> = (0..9).map(|i| [i as f32 / 8.0, i as f32 / 8.0]).collect();
     assert_eq!(
         curve_words("phase", "level", &many),
-        "9 points, phase 0.00 to 1.00, level 0.00 to 1.00, highest 1.00 at phase 1.00"
+        "9 points, phase 0.00 to 1.00, level 0.00 to 1.00, highest at phase 1.00"
     );
 }
 
