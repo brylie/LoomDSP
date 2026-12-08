@@ -100,7 +100,7 @@ pub static ALL_PASS_STAGE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(AllPassStage::new(config))),
     panel: Panel::new(
-        10,
+        7,
         5,
         &[
             Widget::select(0, 0, "order"),

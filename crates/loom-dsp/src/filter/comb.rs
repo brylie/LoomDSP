@@ -11,7 +11,9 @@
 //! exactly the identity at `p = 0`. Its phase delay at the comb's lowest
 //! peak (or notch) is taken off the line's delay, so the loop's whole delay
 //! there is exactly `f_s / f`, and the comb stays in tune as it darkens. The
-//! line reads between samples with [`Interpolation::Lagrange6`].
+//! line reads between samples with [`Interpolation::Lagrange6`]. In Peaks,
+//! what goes into the loop passes a soft limit that is exact up to
+//! [`LOOP_KNEE`] and never passes [`LOOP_CEILING`].
 //!
 //! Sources: J. O. Smith III, *Physical Audio Signal Processing*, 2010,
 //! "Feedforward Comb Filters" and "Feedback Comb Filters". The tuning of the
@@ -28,12 +30,21 @@
 //! ```
 
 use crate::delay::{DelayLine, Interpolation, LAGRANGE6_LOWEST};
+use crate::echo::bend;
 
 /// The largest loop gain in Peaks, so the loop always decays.
 pub const MAX_FEEDBACK: f32 = 0.99;
 
 /// The damping filter's pole at a damping of 1.
 pub const MAX_POLE: f32 = 0.9;
+
+/// Where the Peaks loop's soft limit starts to bend: 4, +12 dBFS, far above
+/// what the loop holds for a normal input, whose highest peak is at 0 dB.
+pub const LOOP_KNEE: f32 = 4.0;
+
+/// The size the Peaks loop never passes, so a huge input rings down from a
+/// normal level instead of from the guard's limit.
+pub const LOOP_CEILING: f32 = 8.0;
 
 /// A state smaller than this is set to 0, so the comb reaches exact silence
 /// and never runs on subnormal numbers (rule 6).
@@ -169,7 +180,7 @@ impl Comb {
         self.damper = if damped.abs() < FLUSH { 0.0 } else { damped };
         match form {
             Form::Peaks => {
-                let y = scale * input + gain * self.damper;
+                let y = bend(scale * input + gain * self.damper, LOOP_KNEE, LOOP_CEILING);
                 let y = if y.abs() < FLUSH { 0.0 } else { y };
                 self.line.write(y);
                 y

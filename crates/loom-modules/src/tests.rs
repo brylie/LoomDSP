@@ -171,6 +171,11 @@ fn panels_follow_the_spec() {
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
+                ("loom.filter.slope", "response"),
+                ("loom.filter.slope", "slope"),
+                ("loom.filter.comb", "form"),
+                ("loom.filter.low-pass-gate", "mode"),
+                ("loom.filter.all-pass-stage", "order"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(

@@ -209,6 +209,7 @@ struct LowPassGate {
     fade: MemberFade,
     mode: f32,
     open: Smoothed,
+    /// Decay as its natural log, so it glides as a logarithmic knob turns.
     decay: Smoothed,
     resonance: Smoothed,
 }
@@ -235,7 +236,7 @@ impl LowPassGate {
             fade: MemberFade::new((GLIDE_SECONDS * rate).round() as u32, mode_index(mode)),
             mode,
             open: smoothed(Self::OPEN),
-            decay: smoothed(Self::DECAY),
+            decay: Smoothed::new(params[Self::DECAY].default.ln(), rate, GLIDE_SECONDS),
             resonance: smoothed(Self::RESONANCE),
         }
     }
@@ -298,7 +299,7 @@ impl Module for LowPassGate {
             let x = loom_dsp::guard(input[i]);
             let open = finite_in(open_p.at_or(i, self.open.tick()), 0.0, 1.0, 0.0);
             let decay = finite_in(
-                decay_p.at_or(i, self.decay.tick()),
+                decay_p.at_or(i, self.decay.tick().exp()),
                 decay_spec.min,
                 decay_spec.max,
                 decay_spec.default,
@@ -336,7 +337,7 @@ impl Module for LowPassGate {
         match index {
             Self::MODE => self.mode = value,
             Self::OPEN => self.open.set_target(value),
-            Self::DECAY => self.decay.set_target(value),
+            Self::DECAY => self.decay.set_target(value.ln()),
             Self::RESONANCE => self.resonance.set_target(value),
             _ => {}
         }
@@ -345,7 +346,7 @@ impl Module for LowPassGate {
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::OPEN => self.open.gliding(),
-            Self::DECAY => self.decay.gliding(),
+            Self::DECAY => self.decay.gliding().map(f32::exp),
             Self::RESONANCE => self.resonance.gliding(),
             _ => None,
         }

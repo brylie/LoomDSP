@@ -34,7 +34,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
     name: "Comb Filter",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A short tuned delay that boosts or cuts a series of harmonics. With feedback near 1 it rings like a string. The frequency input adds pitch: each +0.1 raises it one octave.",
+    description: "A short tuned delay that boosts or cuts a series of harmonics; with feedback near 100% it rings like a string. The frequency input adds pitch: each +0.1 raises it one octave.",
     inputs: &[
         PortSpec {
             name: "in",

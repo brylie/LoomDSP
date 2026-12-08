@@ -141,3 +141,18 @@ fn silence_reset_and_copy() {
     comb.reset();
     assert_eq!(comb, Comb::new(20.0, RATE));
 }
+
+/// A huge input is held by the Peaks loop's soft limit: the output never
+/// passes the ceiling, and normal levels pass the limit untouched.
+#[test]
+fn the_peaks_loop_holds_a_huge_input() {
+    let mut comb = Comb::new(20.0, RATE);
+    let settings = Settings::new(Form::Peaks, 220.0, 0.99, 0.0, RATE);
+    let mut peak = 0.0f32;
+    for n in 0..48_000 {
+        let x = if n < 100 { 1e15 } else { 0.0 };
+        peak = peak.max(comb.tick(x, settings).abs());
+    }
+    assert!(peak <= LOOP_CEILING, "{peak}");
+    assert_eq!(bend(LOOP_KNEE, LOOP_KNEE, LOOP_CEILING), LOOP_KNEE);
+}
