@@ -12,7 +12,7 @@
 use crate::pitch::{own_bits, own_scale_slot, scale_param};
 use crate::rand::{VARIATION_STREAMS, seed_from, seed_param, stream};
 use loom_core::scale::Scale;
-use loom_core::signal::{EdgeDetector, GateReader};
+use loom_core::signal::{EdgeDetector, GateReader, hold_finite};
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
     PortSpec, ProcessContext, SignalType, Widget,
@@ -431,7 +431,7 @@ impl Module for Variation {
             io.output(Self::PITCH_OUT)[frame] = if self.offset == 0.0 {
                 pitch
             } else {
-                (f64::from(pitch) + self.offset) as f32
+                hold_finite((f64::from(pitch) + self.offset) as f32)
             };
             io.output(Self::GATE_OUT)[frame] = if gate { 1.0 } else { 0.0 };
             io.output(Self::VELOCITY_OUT)[frame] = if self.factor == 1.0 {

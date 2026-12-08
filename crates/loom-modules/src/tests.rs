@@ -299,8 +299,9 @@ fn level_trims_read_in_decibels() {
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 5] = [
+const TIMES_FROM_0: [(&str, &str); 6] = [
     ("loom.route.selector", "fade"),
+    ("loom.note.variation", "delay"),
     ("loom.io.midi-controller", "smoothing"),
     ("loom.mod.random", "glide"),
     ("loom.gate.shaper", "delay"),

@@ -9,6 +9,7 @@
 
 use super::{own_bits, own_scale_slot, scale_param};
 use loom_core::scale::Scale;
+use loom_core::signal::hold_finite;
 use loom_core::{
     Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
     PortSpec, ProcessContext, SignalType, Widget,
@@ -251,9 +252,10 @@ impl Module for PitchMath {
             let pitch = if add == 0.0 { moved } else { moved + add };
             let spread = spread_param.at_or(frame, self.spread.tick());
             let half = f64::from(spread.max(0.0)) / 2.0 / CENTS_PER_PITCH;
-            io.output(Self::PITCH_OUT)[frame] = pitch as f32;
-            io.output(Self::LOW_OUT)[frame] = (pitch - half) as f32;
-            io.output(Self::HIGH_OUT)[frame] = (pitch + half) as f32;
+            // A sum past the largest f32 is held there (`hold_finite`).
+            io.output(Self::PITCH_OUT)[frame] = hold_finite(pitch as f32);
+            io.output(Self::LOW_OUT)[frame] = hold_finite((pitch - half) as f32);
+            io.output(Self::HIGH_OUT)[frame] = hold_finite((pitch + half) as f32);
         }
     }
 
