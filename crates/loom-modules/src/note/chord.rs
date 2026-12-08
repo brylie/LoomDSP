@@ -22,7 +22,7 @@
 //! same pitch on the next chord is kept, and a stolen pitch stays silent until
 //! the next rise.
 
-use crate::pitch::{CLASSES, EVERY_CLASS};
+use crate::pitch::{own_bits, own_scale_slot, scale_param};
 use crate::steps::{Enter, Input, LaneEntry, Source, StepReader};
 use crate::voice::{
     OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode, assign_port, mode_param, stereo_mean, voices_param,
@@ -39,9 +39,6 @@ use loom_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
 
 /// The most steps a chord lane holds.
 const MAX_STEPS: usize = 64;
-
-/// The own scale's one lane starts with every class in.
-static OWN_DEFAULT: [&[usize]; 1] = [&EVERY_CLASS];
 
 /// A `Downmix` input of Chord.
 const fn input(
@@ -229,17 +226,7 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             ..voices_param(8.0)
         },
         mode_param(OLDEST),
-        whole(
-            "scale",
-            "Scale",
-            "Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale.",
-            0.0,
-            1.0,
-            0.0,
-        )
-        .shapes_graph()
-        .patch_scale()
-        .choices(&["Patch", "Own"]),
+        scale_param("Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale."),
         whole(
             "root",
             "Scale root",
@@ -317,18 +304,9 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             saved: true,
             default: DataDefault::Empty,
         },
-        DataSlotSpec {
-            name: "scale",
-            label: "Scale notes",
-            description: "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
-            kind: DataKind::Pattern(PatternSpec {
-                lanes: &[LaneKind::Gates],
-                steps: CLASSES,
-                attributes: false,
-            }),
-            saved: true,
-            default: DataDefault::Gates(&OWN_DEFAULT),
-        },
+        own_scale_slot(
+            "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
+        ),
     ],
     roles: &[],
 };
@@ -455,15 +433,6 @@ impl ChordPlayer {
         value.round().clamp(spec.min, spec.max) as i32
     }
 
-    /// The module's own scale bits, from its data: a cell that is on puts its
-    /// class in.
-    fn own_bits(io: &PortIo<'_>) -> u64 {
-        let pattern = io.pattern(Self::SCALE_DATA);
-        (0..CLASSES).fold(0u64, |bits, class| {
-            bits | (u64::from(pattern.step(0, class).on) << class)
-        })
-    }
-
     /// The pitches of `entry`: none for a Rest or no entry.
     fn resolve(entry: Option<ChordEntry>, voicing: Voicing, tuning: &Tuning, scale: Scale) -> Pitches {
         let Some(chord) = entry.and_then(ChordEntry::chord) else {
@@ -546,7 +515,7 @@ impl Module for ChordPlayer {
         let count = tuning.count();
         let transport = *ctx.transport();
         let pattern = io.pattern(Self::CHORDS_DATA);
-        let own_bits = self.own.then(|| Self::own_bits(io));
+        let own_bits = self.own.then(|| own_bits(io, Self::SCALE_DATA));
         let level_patched = !io.uses_default(Self::LEVEL_IN);
         let cabled = !io.uses_default(Self::PHASE_IN);
         let [read, division, steps, octave, inversion, spread, mode, root] = [

@@ -9,17 +9,14 @@
 //! reset, a key change, a tuning change, an empty scale, and an input that
 //! is not a number do.
 
-use super::{CLASSES, EVERY_CLASS};
+use super::{own_bits, own_scale_slot, scale_param};
 use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DataDefault, DataKind, DataSlotSpec, LaneKind, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget,
 };
 use loom_theory::snap::{self, Note, cents_of_pitch};
-
-/// The own scale's one lane starts with every class in.
-static OWN_DEFAULT: [&[usize]; 1] = [&EVERY_CLASS];
 
 /// `loom.pitch.quantise`: snaps a pitch to the nearest note of a scale.
 pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
@@ -82,36 +79,16 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Continuous", "On trigger"]),
-        ParamSpec {
-            name: "scale",
-            label: "Scale",
-            description: "Patch: the notes follow the patch's scale. Own: this module's own notes, over the patch tuning, with every note on until you edit them.",
-            min: 0.0,
-            max: 1.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer()
-        .shapes_graph()
-        .patch_scale()
-        .choices(&["Patch", "Own"]),
+        scale_param(
+            "Patch: the notes follow the patch's scale. Own: this module's own notes, over the patch tuning, with every note on until you edit them.",
+        ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantiser::new())),
     panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "scale")]),
     displays: &[],
-    data: &[DataSlotSpec {
-        name: "scale",
-        label: "Scale notes",
-        description: "The module's own scale, used when Scale is Own: one cell per step of the tuning. A cell that is on puts that step in the scale. It starts with every note on.",
-        kind: DataKind::Pattern(PatternSpec {
-            lanes: &[LaneKind::Gates],
-            steps: CLASSES,
-            attributes: false,
-        }),
-        saved: true,
-        default: DataDefault::Gates(&OWN_DEFAULT),
-    }],
+    data: &[own_scale_slot(
+        "The module's own scale, used when Scale is Own: one cell per step of the tuning. A cell that is on puts that step in the scale. It starts with every note on.",
+    )],
     roles: &[],
 };
 
@@ -196,11 +173,7 @@ impl Quantiser {
     /// on, until the slot is edited. The scale counts no steps, so its root
     /// is 0.
     fn own_scale(io: &PortIo<'_>, count: usize) -> Scale {
-        let pattern = io.pattern(SCALE_DATA);
-        let bits = (0..CLASSES).fold(0u64, |bits, class| {
-            bits | (u64::from(pattern.step(0, class).on) << class)
-        });
-        Scale::new(0, bits).fit(count)
+        Scale::new(0, own_bits(io, SCALE_DATA)).fit(count)
     }
 
     /// Holds `note` and its band in `scale`, and says whether `changed`
