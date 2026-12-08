@@ -93,6 +93,10 @@ Patch(
         PatchModule(id: 106, kind: "loom.filter.comb@1", position: Some((600.0, 6780.0))),
         PatchModule(id: 107, kind: "loom.filter.low-pass-gate@1", position: Some((1200.0, 6780.0))),
         PatchModule(id: 108, kind: "loom.filter.all-pass-stage@1", position: Some((1800.0, 6780.0))),
+        PatchModule(id: 109, kind: "loom.filter.biquad@1", position: Some((0.0, 7380.0))),
+        PatchModule(id: 110, kind: "loom.filter.hilbert@1", position: Some((600.0, 7380.0))),
+        PatchModule(id: 111, kind: "loom.filter.bank@1", position: Some((1200.0, 7380.0))),
+        PatchModule(id: 112, kind: "loom.fx.subharmonic@1", position: Some((1800.0, 7380.0))),
     ],
     cables: [],
 )
