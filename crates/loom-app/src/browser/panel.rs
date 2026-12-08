@@ -55,7 +55,9 @@ struct Looks {
 /// One row as the list shows it.
 #[derive(Debug, Clone, PartialEq)]
 struct Row {
-    /// The key of the group it is in: its kind (`module`, `library`, ...).
+    /// The key of the group it is in: its kind (`module`, `library`, ...),
+    /// or, for a module while the search is empty, its family's icon name
+    /// (`browser/list/<family icon name>/<type id>`).
     group: IdKey,
     /// Its own key in the group.
     key: IdKey,
@@ -353,7 +355,9 @@ fn build_contents(panel: &Panel) -> Element {
 }
 
 /// The list box: the rows, in a group per kind so each row's UI ID is
-/// `browser/list/<kind>/<name>`, scrolling under the field's keys. While
+/// `browser/list/<kind>/<name>` (`browser/list/<family icon name>/<type
+/// id>` for a module while the search is empty), scrolling under the
+/// field's keys. While
 /// the search is empty each group has a heading, on a line of its own,
 /// and is a group a screen reader finds by the heading's name, as the
 /// grouped options of the WAI-ARIA Listbox pattern are
@@ -382,7 +386,8 @@ fn list(panel: &Panel) -> Element {
             .colour(looks.quiet)
             .padding(loom_ui::Padding::symmetric(0.0, style::SPACE_ROW))
             .width(Length::FILL)
-            .height(Length::Fixed(HEADING_HEIGHT));
+            .height(Length::Fixed(HEADING_HEIGHT))
+            .key(super::HEADING_KEY);
         Element::column(std::iter::once(line).chain(rows))
             .spacing(style::SPACE_SMALL)
             .width(Length::FILL)

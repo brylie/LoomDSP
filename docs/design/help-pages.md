@@ -53,7 +53,7 @@ The index lists every module by family, in the module browser's order ([ADR-0029
    ```
    ````
 
-   It lives in the hand-written notes, below the marker line, so the person who writes a module's notes writes it, and `loom modules --markdown` keeps it as it keeps the rest of the notes. Markdown viewers read the first word, `ron`, so the block still shows as RON. A page has at most one example block. Other `ron` blocks are shown as code and never opened. A test fails, naming the page, when a page's notes have a `ron` block but no `ron example` block, two example blocks, or an example that does not parse, hold the module, and load with the registry (`help_pages.rs` tests; the app's `bundled_help_examples_load`). *Why:* the app used to open the first RON block anywhere in the notes, so a snippet written above the example would have opened instead, and nothing would have failed.
+   It lives in the hand-written notes, below the marker line, so the person who writes a module's notes writes it, and `loom modules --markdown` keeps it as it keeps the rest of the notes. Markdown viewers read the first word, `ron`, so the block still shows as RON. A page has at most one example block. Other `ron` blocks are shown as code and never opened. A test fails, naming the page, when a page's notes have a `ron` block but no `ron example` block, two example blocks, or an example that does not parse, hold the module, and load with the registry (`help_pages.rs` tests; the app's `bundled_help_examples_load`). Fences are backtick fences at the start of a line. *Why:* a first-block rule would open a snippet written above the example, and nothing would fail.
 
 ## Acceptance criteria
 
@@ -63,7 +63,7 @@ The index lists every module by family, in the module browser's order ([ADR-0029
 - [x] A page without the marker and a page of an unknown module are kept and reported (`unmarked_and_unknown_pages_are_kept`).
 - [x] A test fails, with the command to run, when a committed page is stale (`committed_pages_are_current`).
 - [x] Every built-in module has hand-written notes with an example patch (FR-LIB-11).
-- [x] The CLI pages and the in-app help build their port and parameter text from one model, `ModuleDescriptor::reference` (#451; `descriptor::reference::tests::the_reference_reads_the_descriptor`, and the generated pages came out unchanged).
+- [x] The CLI pages and the in-app help build their port and parameter text from one model, `ModuleDescriptor::reference` (#451; `descriptor::reference::tests::the_reference_reads_the_descriptor`).
 - [x] The example is the `ron example` block: a page with an earlier plain `ron` block opens the marked one, and a page with an unmarked `ron` block, two example blocks, or an example that does not load fails a test naming it (#451; `descriptor::reference::tests`, `help_pages::tests::an_unmarked_example_fails_the_page_checks`, `example_patches_in_pages_are_valid`).
 
 ## Help in the app

@@ -124,8 +124,13 @@ fn arrows_move_the_highlight_and_stop_at_the_ends() {
     assert_eq!(browser.highlight(), last);
     let _ = browser.update(Message::Key(Nav::Down));
     assert_eq!(browser.highlight(), last);
+    // A page is the list's height; with no heading in it, that is the
+    // nearest whole number of rows and the spacing under them.
     let _ = browser.update(Message::Key(Nav::PageUp));
-    assert_eq!(browser.highlight(), last.saturating_sub(ROWS));
+    let rows = (LIST_HEIGHT / (ROW_HEIGHT + crate::style::SPACE_SMALL)).round() as usize;
+    let headings = browser.model().headings.iter().filter(|h| h.row > last - rows).count();
+    assert_eq!(headings, 0, "the last page holds no heading, so it counts rows only");
+    assert_eq!(browser.highlight(), last - rows);
     // A new query highlights the first result again.
     let _ = browser.update(Message::Query("a".into()));
     assert_eq!(browser.highlight(), 0);

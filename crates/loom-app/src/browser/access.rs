@@ -25,7 +25,7 @@ pub(crate) fn label(row: &BrowserRow) -> String {
         label.push_str(", ");
         label.push_str(word);
     }
-    if !row.mark.is_empty() && !row.name.to_lowercase().ends_with(&row.mark.to_lowercase()) {
+    if !row.name.to_lowercase().ends_with(&row.mark.to_lowercase()) {
         label.push_str(", ");
         label.push_str(row.mark);
     }

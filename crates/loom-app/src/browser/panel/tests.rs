@@ -601,3 +601,47 @@ fn the_snapshot_shows_the_browsers_headings() {
     );
     assert_eq!(browser["rows"][0]["group"], "Built in");
 }
+
+/// Paging back up to a group's first row shows its heading too, and
+/// paging down onto one shows both the heading and the row
+/// (module-browser.md, Headings).
+#[test]
+fn a_groups_first_row_shows_with_its_heading() {
+    let mut ui = open();
+    let key = |ui: &mut Ui, nav: super::super::Nav| {
+        ui.send(crate::Message::Browser(Message::Key(nav)));
+        let _ = ui.redraw();
+    };
+    key(&mut ui, super::super::Nav::PageDown);
+    key(&mut ui, super::super::Nav::PageDown);
+    while highlight(&ui) != Some(0) {
+        key(&mut ui, super::super::Nav::PageUp);
+    }
+    let list = bounds(&mut ui, &list_id());
+    let heading = super::super::heading_id("builtin".into());
+    let shown = ui.runtime().shown_bounds(&heading).expect("the Built in heading shows");
+    // Shown bounds are clipped to the list, so the whole line shows only
+    // when its shown height is its full height.
+    let full = crate::style::PANELS.browser_heading;
+    assert!(shown.height >= full - 0.5, "{shown:?} in {list:?}");
+    // Down to the first row of a later group, far below: its heading and
+    // the row both show.
+    let headings = model(&ui).headings.clone();
+    let later = headings
+        .iter()
+        .find(|heading| heading.row > 12)
+        .expect("a group further down")
+        .clone();
+    while highlight(&ui) != Some(later.row) {
+        key(&mut ui, super::super::Nav::Down);
+    }
+    let row = model(&ui).rows[later.row].clone();
+    let group = row.id.keys()[row.id.keys().len() - 2].clone();
+    for (id, full) in [
+        (super::super::heading_id(group), crate::style::PANELS.browser_heading),
+        (row.id.clone(), crate::style::PANELS.browser_row),
+    ] {
+        let shown = ui.runtime().shown_bounds(&id).unwrap_or_else(|| panic!("{id} shows"));
+        assert!(shown.height >= full - 0.5, "{id}: {shown:?} is cut");
+    }
+}

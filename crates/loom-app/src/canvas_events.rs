@@ -500,12 +500,11 @@ impl App {
                 // The list leaves out what the patch would refuse, asked of
                 // the same function adding asks (module-browser.md, Rows
                 // that cannot be added).
-                let controller = &self.session.controller;
                 let modules = self
                     .modules
                     .iter()
                     .copied()
-                    .filter(|d| controller.refuses(d).is_none())
+                    .filter(|d| self.refuses(d).is_none())
                     .collect();
                 self.overlays.open(Overlay::Browser(
                     browser::Browser::open(modules, placement, at, area)

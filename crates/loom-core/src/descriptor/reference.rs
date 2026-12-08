@@ -82,10 +82,7 @@ impl PortRef {
 
     /// The polarity in words: `unipolar` or `bipolar`.
     pub fn polarity_text(&self) -> &'static str {
-        match self.polarity {
-            Polarity::Unipolar => "unipolar",
-            Polarity::Bipolar => "bipolar",
-        }
+        self.polarity.text()
     }
 }
 

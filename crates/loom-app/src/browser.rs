@@ -201,7 +201,8 @@ pub struct Heading {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BrowserRow {
     /// Its UI ID: `browser/list/module/<type id>`, `browser/list/library/<path>`,
-    /// and so on by kind.
+    /// and so on by kind. While the search is empty, a module's is
+    /// `browser/list/<family icon name>/<type id>`, in its family's group.
     #[serde(serialize_with = "crate::snapshot::display")]
     pub id: UiId,
     /// The module's or the sub-patch's name.
@@ -651,11 +652,20 @@ impl Browser {
     }
 
     /// Scrolls the list just enough to show the highlighted row: the
-    /// runtime's scroll container moves only as far as it must.
+    /// runtime's scroll container moves only as far as it must. On the
+    /// first row of a group under a heading, the heading is shown first
+    /// and then the row, so both show, from above or from below
+    /// (module-browser.md, Headings).
     fn reveal(&self) -> Effects<crate::Message> {
-        match self.model.rows.get(self.highlight()) {
-            Some(row) => Effects::scroll_into_view(row.id.clone()),
-            None => Effects::none(),
+        let at = self.highlight();
+        let Some(row) = self.model.rows.get(at) else {
+            return Effects::none();
+        };
+        let row_shown = Effects::scroll_into_view(row.id.clone());
+        let first = self.model.headings.iter().any(|heading| heading.row == at);
+        match row.id.keys() {
+            [.., group, _] if first => Effects::scroll_into_view(heading_id(group.clone())).and(row_shown),
+            _ => row_shown,
         }
     }
 }
@@ -683,11 +693,12 @@ fn headings(rows: &[BrowserRow]) -> Vec<Heading> {
 }
 
 /// How far down the list the top of `row` is, with the headings above it.
-/// The spacing between rows is left out on both sides of a page, so it
-/// cancels.
+/// Each row and each heading line takes its height and the spacing under
+/// it, as the list lays them out.
 fn top_of(headings: &[Heading], row: usize) -> f32 {
+    let step = crate::style::SPACE_SMALL;
     let above = headings.iter().filter(|heading| heading.row <= row).count();
-    row as f32 * ROW_HEIGHT + above as f32 * HEADING_HEIGHT
+    row as f32 * (ROW_HEIGHT + step) + above as f32 * (HEADING_HEIGHT + step)
 }
 
 /// The row a page `by` (negative for up) from `at` lands on: the row whose
@@ -723,6 +734,16 @@ pub(crate) fn field_message(event: &loom_ui::FieldEvent) -> Option<crate::Messag
 pub(crate) fn search_id() -> UiId {
     browser_id().with("search")
 }
+
+/// The UI ID of the heading line over the group keyed `group`. No row
+/// has the key `heading`: rows are keyed by type IDs, role IDs, file
+/// stems, and library paths, which all differ from it.
+pub(crate) fn heading_id(group: loom_ui_core::IdKey) -> UiId {
+    list_id().with(group).with(HEADING_KEY)
+}
+
+/// The key of a heading line inside its group.
+pub(crate) const HEADING_KEY: &str = "heading";
 
 /// The UI ID of the browser's list.
 pub(crate) fn list_id() -> UiId {

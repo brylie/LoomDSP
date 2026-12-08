@@ -1976,3 +1976,56 @@ fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
     assert_eq!(app.ui_snapshot().status, super::ONE_SCALE);
     assert_eq!(scales(&app), 1);
 }
+
+/// The modules the open browser lists, after opening it at the shown level.
+fn listed(ui: &mut Ui) -> Vec<&'static str> {
+    ui.send(Message::OpenBrowser);
+    let ids = ui
+        .app()
+        .overlays
+        .browser()
+        .expect("the browser opens")
+        .results()
+        .iter()
+        .map(|d| d.id)
+        .collect();
+    ui.send(Message::Browser(crate::browser::Message::Close));
+    ids
+}
+
+/// The browser leaves out what adding refuses, asked of the same
+/// `App::refuses`: the Transport always, a Scale and Tuning module once the
+/// patch has one, and both inside a sub-patch. A refused add shows the
+/// refusal's own words (module-browser.md, Rows that cannot be added).
+#[test]
+fn the_browser_leaves_out_what_adding_refuses() {
+    let mut ui = Ui::with_app(nested_app());
+    let all = ui.app().modules.len();
+    let scale = ui
+        .app()
+        .modules
+        .iter()
+        .copied()
+        .find(|d| d.id == "loom.pitch.scale")
+        .unwrap();
+    let transport = loom_modules::transport::TRANSPORT.id;
+    let top = listed(&mut ui);
+    assert_eq!(top.len(), all - 1, "only the Transport is left out");
+    assert!(!top.contains(&transport));
+    assert!(top.contains(&scale.id), "the patch has no Scale and Tuning yet");
+
+    ui.app_mut().add_module(scale, Point::new(0.0, 600.0));
+    let top = listed(&mut ui);
+    assert_eq!(top.len(), all - 2, "the Transport and the Scale and Tuning");
+    assert!(!top.contains(&scale.id));
+
+    ui.app_mut().show_level(&voice());
+    let inside = listed(&mut ui);
+    assert_eq!(inside.len(), all - 2, "neither inside a sub-patch");
+    assert!(!inside.contains(&scale.id) && !inside.contains(&transport));
+
+    ui.app_mut().show_level(&ModulePath::root());
+    ui.app_mut()
+        .add_module(&loom_modules::transport::TRANSPORT, Point::new(0.0, 800.0));
+    assert_eq!(ui.app().ui_snapshot().status, "This patch already has a Transport.");
+}
