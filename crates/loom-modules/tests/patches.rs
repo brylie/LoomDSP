@@ -403,12 +403,17 @@ fn the_note_readout_example_names_the_played_note() {
     let text = loom_modules::display::NUMBER.displays[0]
         .text
         .expect("Number forms its own text");
+    // The text as the app forms it: from the display table alone, with the
+    // choice the module played, `shown_as`, as its third value. The knob's
+    // choice is 0 (Value) here, so a Number that read it would write a
+    // number, not its saved choice.
     let shown = |id: u32, show: f32| {
         let module = ids.get(&ModulePath(vec![id])).expect("a Number in the example");
         let read = |index| parts.controller.display(module, index).expect("a display value");
+        assert_eq!(read(2), show, "Number {id} plays its saved Show as");
         text(&PanelRead {
-            displays: &[read(0), read(1)],
-            params: &[show],
+            displays: &[read(0), read(1), read(2)],
+            params: &[0.0],
             tempo: 120.0,
             quarters_per_bar: 4.0,
         })
