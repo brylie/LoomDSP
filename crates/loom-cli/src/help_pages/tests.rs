@@ -202,6 +202,77 @@ fn example_patches_in_pages_are_valid() {
     }
 }
 
+/// The words that mark a help page's example as a copy of a shipped patch:
+/// "This is the example patch [Name](../../examples/patches/name.ron)."
+const COPY_OF: &str = "This is the example patch [";
+
+/// The shipped patch a page's example copies, as a path from the
+/// repository root, when the notes say "This is the example patch" and
+/// link it. None for an example written for the page alone.
+fn copied_patch(notes: &str) -> Option<&str> {
+    let after = &notes[notes.find(COPY_OF)? + COPY_OF.len()..];
+    let link = &after[after.find("](")? + 2..];
+    let path = &link[..link.find(')')?];
+    path.strip_prefix("../../")
+}
+
+/// The first line where a page's example differs from the shipped patch
+/// it copies, given that patch's text, or None when it is an exact copy.
+fn stale_copy(notes: &str, shipped: &str) -> Option<String> {
+    let snippet = extract_ron_snippet(notes)?;
+    let shipped = shipped.replace("\r\n", "\n");
+    (snippet != shipped).then(|| {
+        let line = snippet
+            .lines()
+            .zip(shipped.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or(snippet.lines().count().min(shipped.lines().count()));
+        format!("line {}", line + 1)
+    })
+}
+
+/// A page whose example says it is a shipped patch holds an exact copy of
+/// that patch, so the page never drifts from the file. The help-page
+/// generator keeps the notes as written, so only this test sees a stale
+/// copy.
+#[test]
+fn an_example_that_copies_a_shipped_patch_matches_it() {
+    let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut copies = 0;
+    for d in loom_modules::registry().browsable() {
+        let path = root.join("docs/modules").join(file_name(d));
+        let Some(text) = read_normalized(&path).ok().flatten() else {
+            continue;
+        };
+        let Some(notes) = notes_of(&text) else { continue };
+        let Some(patch) = copied_patch(&notes) else { continue };
+        let shipped = std::fs::read_to_string(root.join(patch))
+            .unwrap_or_else(|e| panic!("{} links {patch}, which cannot be read: {e}", path.display()));
+        if let Some(why) = stale_copy(&notes, &shipped) {
+            panic!(
+                "{}: the example differs from {patch} at {why}. Copy the file into the page again.",
+                path.display()
+            );
+        }
+        copies += 1;
+    }
+    assert!(
+        copies > 0,
+        "no page copies a shipped patch, so this test checks nothing"
+    );
+}
+
+/// A copy that differs from its patch by one line is stale, and says where.
+#[test]
+fn a_stale_copy_of_a_shipped_patch_is_found() {
+    let notes =
+        "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron\nPatch(\n  a: 1,\n)\n```\n";
+    assert_eq!(copied_patch(notes), Some("examples/patches/drums.ron"));
+    assert_eq!(stale_copy(notes, "Patch(\n  a: 1,\n)\n"), None);
+    assert_eq!(stale_copy(notes, "Patch(\n  a: 2,\n)\n").as_deref(), Some("line 2"));
+    assert_eq!(copied_patch("```ron\nPatch()\n```\n"), None);
+}
+
 /// Role help names limitations and links in both directions.
 #[test]
 fn role_help_lists_ports_and_modules_with_reciprocal_links() {
