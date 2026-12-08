@@ -1230,6 +1230,8 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 
 ### Acceptance criteria: default panels
 
+These wait for Default panels to be Agreed, in M4.
+
 - [ ] Each built-in module except Button and Level Meter gets its panel derived, with "inspector only" hints where M1 keeps a parameter in the inspector. Its widgets, bindings, and focus order equal today's hand-written panel (test). Positions may change.
 - [ ] Deriving the panel twice from one descriptor gives equal panels (test).
 - [ ] The registry refuses a hint outside its parameter's group, with a message that names the parameter (test).
