@@ -130,8 +130,10 @@ description = "Merge lcov reports into target/coverage (lcov, Cobertura, a per-f
 # the total quietly. LOOM_COVERAGE_SHARDS, when set, is the number of
 # reports it must get. The lcov file goes to Codecov, the Cobertura file to
 # GitHub's code coverage.
-usage = 'arg "<lcov>" var=#true help="The lcov report of each shard"'
-run = """python scripts/coverage_merge.py --min {{env.LOOM_COVERAGE_MIN}} --out target/coverage{% if get_env(name="LOOM_COVERAGE_SHARDS", default="") != "" %} --shards {{ get_env(name="LOOM_COVERAGE_SHARDS") }}{% endif %} ${usage_lcov}"""
+# The lcov files are the task's arguments (`mise run coverage-merge A B`):
+# mise appends them to the command itself, so the line works in any shell,
+# cmd on Windows included.
+run = """python scripts/coverage_merge.py --min {{env.LOOM_COVERAGE_MIN}} --out target/coverage{% if get_env(name="LOOM_COVERAGE_SHARDS", default="") != "" %} --shards {{ get_env(name="LOOM_COVERAGE_SHARDS") }}{% endif %}"""
 
 [tasks.doctest]
 description = "Run the examples in the API docs (coverage does not run them)"

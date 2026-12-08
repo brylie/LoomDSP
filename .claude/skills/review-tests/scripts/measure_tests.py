@@ -335,6 +335,25 @@ def ci(run_id: str | None) -> dict:
             whole["tests"] += parsed["tests"]
             for status, count in parsed["statuses"].items():
                 whole["statuses"][status] = whole["statuses"].get(status, 0) + count
+            # Each shard starts its own part of the tests, so the started
+            # counts add up. A shard counts every test outside its part as
+            # skipped, so its started plus skipped is the whole list, the
+            # same in every shard; the run skipped what no shard started.
+            # Every shard lists the same binaries.
+            if whole.get("start") and parsed.get("start"):
+                listed = max(
+                    whole["start"]["listed"] if "listed" in whole["start"] else whole["start"]["tests"] + whole["start"]["skipped"],
+                    parsed["start"]["tests"] + parsed["start"]["skipped"],
+                )
+                tests = whole["start"]["tests"] + parsed["start"]["tests"]
+                whole["start"] = {
+                    "tests": tests,
+                    "binaries": max(whole["start"]["binaries"], parsed["start"]["binaries"]),
+                    "skipped": listed - tests,
+                    "listed": listed,
+                }
+            elif parsed.get("start"):
+                whole["start"] = dict(parsed["start"])
             whole["run_seconds"] = max(filter(None, (whole["run_seconds"], parsed["run_seconds"])), default=None)
             parsed = whole
         shards[name] = parsed

@@ -8,8 +8,9 @@ Without RUN_ID it reads the latest finished run of ci.yml on main. It needs
 
 - the run's wall time, from its creation to the end of its last job (the
   number the project's 10-minute target is about);
-- every job, slowest first, with its minutes, its queue wait, and each step
-  of 8 seconds or more;
+- every job, slowest first, with its minutes, its start offset (minutes
+  from the run's creation to the job's start: queue wait plus the jobs it
+  `needs`), and each step of 8 seconds or more;
 - the runner minutes of all jobs together (what the run costs);
 - the setup each job pays (checkout, mise, apt, cache restore and save), in
   total, since a job merged into another stops paying it.
@@ -21,7 +22,7 @@ import subprocess
 import sys
 from datetime import datetime
 
-SETUP = ("checkout", "mise-action", "apt-get", "rust-cache", "Set up job", "Complete job")
+SETUP = ("checkout", "mise-action", "apt-get", "ci-apt-install", "actions/cache", "rust-cache", "Set up job", "Complete job")
 
 
 def gh_json(*args):
@@ -65,9 +66,9 @@ def main():
     print(f"Wall time, created to last job: {wall / 60:.1f} min")
     print(f"Runner minutes, all jobs: {sum(seconds(job) for job in jobs) / 60:.1f}")
     setup = 0.0
-    print("\nmin   wait  job | steps of 8 s or more")
+    print("\nmin  start  job | steps of 8 s or more (start: minutes from the run's creation)")
     for job in sorted(jobs, key=lambda job: -seconds(job)):
-        wait = (when(job["startedAt"]) - when(run["createdAt"])).total_seconds()
+        offset = (when(job["startedAt"]) - when(run["createdAt"])).total_seconds()
         steps = []
         for step in job.get("steps", []):
             took = seconds(step)
@@ -77,8 +78,8 @@ def main():
                 setup += took
             if took >= 8:
                 steps.append(f"{clean(step['name'])[:40]} {took:.0f}s")
-        print(f"{seconds(job) / 60:4.1f} {wait / 60:5.1f}  {clean(job['name'])} | {', '.join(steps)}")
-    print(f"\nSetup steps (checkout, mise, apt, cache, runner set-up), all jobs: {setup / 60:.1f} min")
+        print(f"{seconds(job) / 60:4.1f} {offset / 60:5.1f}  {clean(job['name'])} | {', '.join(steps)}")
+    print(f"\nSetup steps (checkout, mise, apt, caches, runner set-up), all jobs: {setup / 60:.1f} min")
 
 
 if __name__ == "__main__":
