@@ -96,6 +96,7 @@ mod layout;
 mod live;
 pub mod paint;
 mod pointer;
+mod radio;
 mod radio_mark;
 mod runtime;
 mod select;

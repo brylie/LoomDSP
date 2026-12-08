@@ -36,7 +36,7 @@ pub use sliding::SlidePhase;
 pub(crate) use sliding::{Slid, Sliding};
 
 use crate::paint::{PanelStyle, Quad, TextPainter};
-use crate::widget::{Cx, Effect};
+use crate::widget::{Cx, Effect, KeyPress};
 use loom_ui_core::{Color, Key, Modifiers, Point, Rect, Size};
 
 /// A slider's sizes, in logical pixels, which the host gives from its
@@ -330,7 +330,8 @@ pub(crate) fn paint(slider: &Slider, bounds: Rect, _clip: Rect, painter: &mut dy
 /// end moves nothing and is still taken. A key it does not take, such as
 /// Space, goes on to the container around it. With no moment known it takes
 /// nothing.
-pub(crate) fn key(slider: &Slider, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers) -> bool {
+pub(crate) fn key(slider: &Slider, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bool {
+    let (key, modifiers) = (press.key, press.modifiers);
     let (true, Some(now)) = (cx.live(), cx.now) else {
         return false;
     };
@@ -345,13 +346,7 @@ pub(crate) fn key(slider: &Slider, cx: &mut Cx<'_>, key: Key, modifiers: Modifie
 
 /// Takes no key at the key route's early step: a slider's keys come at
 /// the later one, after activation.
-pub(crate) fn key_first(
-    _slider: &Slider,
-    _cx: &mut Cx<'_>,
-    _key: Key,
-    _modifiers: Modifiers,
-    _text: Option<&str>,
-) -> bool {
+pub(crate) fn key_first(_slider: &Slider, _cx: &mut Cx<'_>, _press: &KeyPress<'_>) -> bool {
     false
 }
 

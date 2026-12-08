@@ -229,8 +229,6 @@ pub(crate) struct Record {
     pub(crate) keys_from: Option<UiId>,
     /// The stop's unused scroll keys move it ([`Element::scrolls_from`]).
     pub(crate) scrolls_from_keys: bool,
-    /// For a radio group or a radio: which.
-    pub(crate) radio: Option<RadioPart>,
     /// The keys it takes before the focused element inside it
     /// ([`Element::takes_first`]). Only an element with a UI ID has them.
     pub(crate) keys_first: Vec<Key>,
@@ -257,21 +255,6 @@ pub(crate) struct Record {
     /// For a link: where its words are, one rectangle per line, in the
     /// panel. Its bounds hold them all. Empty for any other element.
     pub(crate) pieces: Vec<Rect>,
-}
-
-/// The part of a radio group a record is (ui-layer.md, section 6, rule 9).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RadioPart {
-    /// The group.
-    Group,
-    /// One radio: the record of the group around it, if any, and whether
-    /// it is the chosen one.
-    Radio {
-        /// The group's record.
-        group: Option<usize>,
-        /// It is chosen.
-        selected: bool,
-    },
 }
 
 impl Record {
@@ -1020,15 +1003,9 @@ impl Layout {
             Kind::Scroll(bar) => Some(bar),
             _ => None,
         };
-        let radio = match element.kind {
-            Kind::RadioGroup => Some(RadioPart::Group),
-            Kind::Radio => Some(RadioPart::Radio {
-                group: self.group_around(parent),
-                selected: matches!(&element.access, Some(access) if access.is_on()),
-            }),
-            _ => None,
-        };
-        let widget = crate::widget::Widget::of_kind(&element.kind);
+        let on = matches!(&element.access, Some(access) if access.is_on());
+        let widget =
+            crate::widget::Widget::of_kind(&element.kind, on, || crate::radio::group_around(&self.records, parent));
         let custom = match element.kind {
             Kind::Custom(kind) => Some(kind),
             _ => None,
@@ -1225,7 +1202,6 @@ impl Layout {
             }),
             keys_from,
             scrolls_from_keys: scrolls_from_keys && keys_from_kept,
-            radio,
             keys_first,
             reports_hover,
             context_menu,
@@ -1264,19 +1240,6 @@ impl Layout {
             }
         }
         node
-    }
-
-    /// The record of the radio group around the record `parent`, or
-    /// itself: the nearest one.
-    fn group_around(&self, parent: Option<usize>) -> Option<usize> {
-        let mut at = parent;
-        while let Some(index) = at {
-            if self.records[index].radio == Some(RadioPart::Group) {
-                return Some(index);
-            }
-            at = self.records[index].parent;
-        }
-        None
     }
 }
 
@@ -1334,7 +1297,6 @@ impl Layout {
             scroll: None,
             keys_from: None,
             scrolls_from_keys: false,
-            radio: None,
             keys_first: Vec::new(),
             reports_hover: false,
             context_menu: false,

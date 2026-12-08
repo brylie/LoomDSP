@@ -311,7 +311,8 @@ impl<A: App> Panels<'_, A> {
         let mut cx = crate::widget::Cx::new(id, now, shift, gate, lasting);
         let taken = widget.press(&mut cx, bounds, point);
         let effects = cx.effects;
-        self.apply(effects);
+        let focus = self.apply(effects);
+        debug_assert!(focus.is_none(), "a press moves no focus through an effect");
         taken
     }
 

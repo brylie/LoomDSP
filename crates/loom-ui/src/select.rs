@@ -21,7 +21,7 @@
 use crate::access::{Access, Action, Role, States, Value};
 use crate::element::{Element, Length, Padding, Placement, ScrollStyle, ShadowStyle};
 use crate::glyph::Glyph;
-use crate::widget::{Cx, Effect};
+use crate::widget::{Cx, Effect, KeyPress};
 use loom_ui_core::{Color, Key, Modifiers, Point, Rect, TextStyle, UiId};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -570,7 +570,8 @@ pub(crate) fn paint(
 /// move the highlight, choose, or close; Tab chooses and is not taken, so
 /// it moves the focus on after. Asks only that the select is in the layer
 /// that takes input, and has options.
-pub(crate) fn key_first(select: &Select, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers, text: Option<&str>) -> bool {
+pub(crate) fn key_first(select: &Select, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bool {
+    let (key, modifiers, text) = (press.key, press.modifiers, press.text);
     let (Some(now), true) = (cx.now, cx.gate.in_layer) else {
         return false;
     };
@@ -640,7 +641,7 @@ pub(crate) fn key_first(select: &Select, cx: &mut Cx<'_>, key: Key, modifiers: M
 }
 
 /// Takes no key at the later step: its keys come at the early one.
-pub(crate) fn key(_select: &Select, _cx: &mut Cx<'_>, _key: Key, _modifiers: Modifiers) -> bool {
+pub(crate) fn key(_select: &Select, _cx: &mut Cx<'_>, _press: &KeyPress<'_>) -> bool {
     false
 }
 

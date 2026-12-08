@@ -5,13 +5,13 @@
 //!
 //! - `paint(data, bounds, clip, painter, style)`: draws it in `bounds`,
 //!   cut to `clip`.
-//! - `key_first(data, cx, key, modifiers, text) -> bool`: a key while it
-//!   has the focus, at the early step of the key route, before hover text,
-//!   Tab, and the keys an element around it takes first. A select's keys
-//!   come here. True when it took the key.
-//! - `key(data, cx, key, modifiers) -> bool`: a key while it has the focus,
-//!   at the later step, after activation. A slider's keys come here. True
-//!   when it took the key.
+//! - `key_first(data, cx, press) -> bool`: a key while it has the focus,
+//!   at the early step of the key route, before hover text, Tab, and the
+//!   keys an element around it takes first. A select's keys come here.
+//!   True when it took the key.
+//! - `key(data, cx, press) -> bool`: a key while it has the focus, at the
+//!   later step, after activation. A radio's and a slider's keys come
+//!   here. True when it took the key.
 //! - `step(data, cx, up) -> bool`: a screen reader's Increment (`up`) or
 //!   Decrement. True when the kind takes these actions at all.
 //! - `press(data, cx, bounds, point) -> bool`: a left press on it. True
@@ -30,14 +30,62 @@
 //! as ones that take nothing.
 //!
 //! What a widget does not decide is here too: the order in which the
-//! runtime offers a key to a widget, a field, a radio group, and a scroll
-//! container is the runtime's key route, not any one kind's.
+//! runtime offers a key to a widget, a field, and a scroll container is
+//! the runtime's key route, not any one kind's, and which radio comes after
+//! another in a group is the focus order's (`window/order.rs`).
 
 use crate::paint::{PanelStyle, TextPainter};
+pub(crate) use crate::radio::RadioPart;
 use crate::select::{Open, Select, Typed};
 use crate::slider::{Slid, Sliding};
 use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
 use std::time::Instant;
+
+/// A key press, as a widget's key parts hear it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct KeyPress<'a> {
+    /// The key.
+    pub(crate) key: Key,
+    /// The modifiers held with it.
+    pub(crate) modifiers: Modifiers,
+    /// True when the key is held and this press repeats it.
+    pub(crate) repeat: bool,
+    /// The text it types, if any.
+    pub(crate) text: Option<&'a str>,
+}
+
+impl<'a> KeyPress<'a> {
+    /// The press `event` is, if it is a key press.
+    pub(crate) fn of(event: &'a loom_ui_core::Event) -> Option<Self> {
+        let loom_ui_core::Event::Key(loom_ui_core::KeyEvent::Pressed {
+            key,
+            modifiers,
+            repeat,
+            text,
+            ..
+        }) = event
+        else {
+            return None;
+        };
+        Some(Self {
+            key: *key,
+            modifiers: *modifiers,
+            repeat: *repeat,
+            text: text.as_deref(),
+        })
+    }
+}
+
+/// The stops on either side of a focused element in its focus group, as
+/// the focus order has them: the radios of its radio group, wrapping at
+/// the ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GroupSteps {
+    /// The stop after it.
+    pub(crate) next: UiId,
+    /// The stop before it.
+    pub(crate) back: UiId,
+}
 
 /// Whether an element hears an event: two facts, which each kind combines
 /// as its rules say. A slider hears a key only when both allow it; a
@@ -83,6 +131,10 @@ pub(crate) enum Effect {
     Choose,
     /// Close the open list with no choice.
     Close,
+    /// Move the focus to this element, with the ring.
+    Focus(UiId),
+    /// Click this element, as a press and release on it would.
+    Click(UiId),
 }
 
 /// What a widget's parts may use and change while they run: the element's
@@ -100,6 +152,8 @@ pub(crate) struct Cx<'a> {
     pub(crate) gate: Gate,
     /// The widgets' lasting state.
     pub(crate) lasting: Lasting<'a>,
+    /// Its neighbours in its focus group, for a key; `None` outside one.
+    pub(crate) group: Option<GroupSteps>,
     /// What the runtime does after the part returns.
     pub(crate) effects: Vec<Effect>,
 }
@@ -113,6 +167,7 @@ impl<'a> Cx<'a> {
             shift,
             gate,
             lasting,
+            group: None,
             effects: Vec::new(),
         }
     }
@@ -144,17 +199,17 @@ macro_rules! widgets {
 
             /// A key while it has the focus, at the key route's early step.
             /// True when it took the key.
-            pub(crate) fn key_first(&self, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers, text: Option<&str>) -> bool {
+            pub(crate) fn key_first(&self, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bool {
                 match self {
-                    $( Self::$variant(data) => crate::$module::key_first(data, cx, key, modifiers, text), )*
+                    $( Self::$variant(data) => crate::$module::key_first(data, cx, press), )*
                 }
             }
 
             /// A key while it has the focus, at the key route's later step.
             /// True when it took the key.
-            pub(crate) fn key(&self, cx: &mut Cx<'_>, key: Key, modifiers: Modifiers) -> bool {
+            pub(crate) fn key(&self, cx: &mut Cx<'_>, press: &KeyPress<'_>) -> bool {
                 match self {
-                    $( Self::$variant(data) => crate::$module::key(data, cx, key, modifiers), )*
+                    $( Self::$variant(data) => crate::$module::key(data, cx, press), )*
                 }
             }
 
@@ -198,6 +253,9 @@ widgets! {
     CheckMark(bool) => check,
     /// A radio's mark, chosen or not.
     RadioMark(bool) => radio_mark,
+    /// A radio group, or one radio and its place in its group
+    /// (ui-layer.md, section 6, rule 9).
+    Radio(RadioPart) => radio,
     /// A select's V, or a chosen option's tick.
     Glyph(crate::glyph::Glyph) => glyph,
     /// One of the host's vector icons.
@@ -217,9 +275,7 @@ macro_rules! draws_only {
         pub(crate) fn key_first(
             _data: &$data,
             _cx: &mut crate::widget::Cx<'_>,
-            _key: loom_ui_core::Key,
-            _modifiers: loom_ui_core::Modifiers,
-            _text: Option<&str>,
+            _press: &crate::widget::KeyPress<'_>,
         ) -> bool {
             false
         }
@@ -228,8 +284,7 @@ macro_rules! draws_only {
         pub(crate) fn key(
             _data: &$data,
             _cx: &mut crate::widget::Cx<'_>,
-            _key: loom_ui_core::Key,
-            _modifiers: loom_ui_core::Modifiers,
+            _press: &crate::widget::KeyPress<'_>,
         ) -> bool {
             false
         }
@@ -258,11 +313,22 @@ macro_rules! draws_only {
 pub(crate) use draws_only;
 
 impl Widget {
-    /// The widget an element of `kind` shows, if it is one. Every kind of
-    /// element is named, so a new one needs a decision here.
-    pub(crate) fn of_kind(kind: &crate::element::Kind) -> Option<Self> {
+    /// The widget an element of `kind` shows, if it is one, `on` when its
+    /// accessible state is on, with `group` the record of the radio group
+    /// around it, asked only for a radio. Every kind of element is named,
+    /// so a new one needs a decision here.
+    pub(crate) fn of_kind(
+        kind: &crate::element::Kind,
+        on: bool,
+        group: impl FnOnce() -> Option<usize>,
+    ) -> Option<Self> {
         use crate::element::Kind;
         match kind {
+            Kind::RadioGroup => Some(Self::Radio(RadioPart::Group)),
+            Kind::Radio => Some(Self::Radio(RadioPart::Radio {
+                group: group(),
+                selected: on,
+            })),
             Kind::Slider(slider) => Some(Self::Slider(*slider)),
             Kind::CheckMark { on } => Some(Self::CheckMark(*on)),
             Kind::RadioMark { selected } => Some(Self::RadioMark(*selected)),
@@ -276,8 +342,6 @@ impl Widget {
             | Kind::Text { .. }
             | Kind::Field { .. }
             | Kind::Scroll(_)
-            | Kind::RadioGroup
-            | Kind::Radio
             | Kind::CheckBox
             | Kind::Space
             | Kind::Slot(_)
@@ -288,9 +352,12 @@ impl Widget {
 
 impl<A: crate::App> crate::Panels<'_, A> {
     /// Carries out what a widget's part asked for, in order: a slider's
-    /// reports go to the app together, as one batch.
-    pub(crate) fn apply(&mut self, effects: Vec<Effect>) {
+    /// reports go to the app together, as one batch. Returns the element
+    /// the focus should move to, which is the runtime's to move.
+    #[must_use]
+    pub(crate) fn apply(&mut self, effects: Vec<Effect>) -> Option<UiId> {
         let mut slid = Vec::new();
+        let mut focus = None;
         for effect in effects {
             match effect {
                 Effect::Slid(report) => slid.push(report),
@@ -298,9 +365,16 @@ impl<A: crate::App> crate::Panels<'_, A> {
                 Effect::Highlight(index) => self.highlight_option(index),
                 Effect::Choose => self.choose_highlighted(),
                 Effect::Close => self.close_select(),
+                Effect::Click(id) => {
+                    if let Some(message) = self.app.clicked(&id) {
+                        self.waker.send(message);
+                    }
+                }
+                Effect::Focus(id) => focus = Some(id),
             }
         }
         self.report_slid(slid);
+        focus
     }
 }
 

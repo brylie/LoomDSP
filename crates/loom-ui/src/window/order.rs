@@ -25,8 +25,9 @@
 use super::Window;
 use crate::field::run_id;
 use crate::focus::AccessNodes;
-use crate::layout::RadioPart;
+use crate::radio::RadioPart;
 use crate::view::Layer;
+use crate::widget::Widget;
 use accesskit::{Node, NodeId};
 use loom_ui_core::{IdTable, Point, Rect, UiId};
 
@@ -45,7 +46,11 @@ pub(super) fn focus_parts(layout: &crate::Layout) -> Vec<FocusPart> {
         if record.focusable
             && let Some(id) = &record.id
         {
-            parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab, record.radio));
+            let radio = match &record.widget {
+                Some(Widget::Radio(part)) => Some(*part),
+                _ => None,
+            };
+            parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab, radio));
         }
         if let Some(slot) = &record.slot {
             parts.push(FocusPart::Slot(slot.clone()));
@@ -110,11 +115,11 @@ impl Window {
             .map(|stop| {
                 let panel = self.panel_of(stop)?;
                 let layout = &self.records[panel].layout;
-                match layout.records()[layout.index_of(stop)?].radio {
-                    Some(RadioPart::Radio {
+                match &layout.records()[layout.index_of(stop)?].widget {
+                    Some(Widget::Radio(RadioPart::Radio {
                         group: Some(group),
                         selected,
-                    }) => Some((panel.clone(), group, selected)),
+                    })) => Some((panel.clone(), *group, *selected)),
                     _ => None,
                 }
             })
@@ -202,13 +207,6 @@ impl Window {
             (here + 1) % count
         };
         Some(radios[next].clone())
-    }
-
-    /// Whether the radio with UI ID `id` is the chosen one of its group:
-    /// `None` when it is no radio in a group.
-    pub(crate) fn radio_chosen(&self, id: &UiId) -> Option<bool> {
-        let at = self.stops.iter().position(|stop| stop == id)?;
-        self.groups.get(at).cloned().flatten().map(|(_, _, selected)| selected)
     }
 
     /// Adds the focus stops of the panel keyed `key` to `stops`, in build

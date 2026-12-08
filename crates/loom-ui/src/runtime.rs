@@ -41,7 +41,7 @@ use crate::hit::Hit;
 use crate::pointer::Pointer;
 use crate::view::{Layer, View};
 use crate::waker::{Wake, Waker};
-use crate::widget::Cx;
+use crate::widget::{Cx, GroupSteps, KeyPress};
 use crate::window::Window;
 use accesskit::{Action as KitAction, ActionData, ScrollUnit};
 use loom_ui_core::{
@@ -1519,64 +1519,6 @@ impl<A: App> Runtime<A> {
         }
     }
 
-    /// The arrows, Space, and Enter on a focused radio of a group (section
-    /// 6, rule 9; the WAI-ARIA radio group pattern). Down and Right move to
-    /// the next radio and choose it, Up and Left to the one before, both
-    /// wrapping; Space chooses the focused radio if it is not chosen; Enter
-    /// is taken and does nothing, so a dialog around the group does not act
-    /// on it. Each choice reaches the app as [`App::clicked`] on the next
-    /// turn. A key the radio takes shows the ring (rule 3). Returns whether
-    /// the key was taken, and whether anything that shows changed.
-    fn radio_key(&mut self, event: &Event) -> (bool, bool) {
-        let Event::Key(KeyEvent::Pressed {
-            key, modifiers, repeat, ..
-        }) = event
-        else {
-            return (false, false);
-        };
-        let Some(id) = self.focus.id().cloned() else {
-            return (false, false);
-        };
-        let Some(chosen) = self.panels.radio_chosen(&id) else {
-            return (false, false);
-        };
-        if !self.in_input_layer(&id) || !plain(*modifiers) {
-            return (false, false);
-        }
-        let ring = !self.focus.ring;
-        match key {
-            Key::Down | Key::Right | Key::Up | Key::Left => {
-                let back = matches!(key, Key::Up | Key::Left);
-                let Some(next) = self.panels.radio_step(&id, back) else {
-                    return (true, false);
-                };
-                // No other radio to move to, in a group of one or one
-                // whose other radios are turned off (no stops, section 6,
-                // rule 2): the arrows are not the radio's, and go on, as to
-                // a scroll container around it, so they never choose it;
-                // Space does (section 6, rule 9).
-                if next == id {
-                    return (false, false);
-                }
-                let moved = self.focus_to(Some(next.clone()));
-                self.click(&next);
-                (true, moved)
-            }
-            Key::Space => {
-                if !chosen && !repeat {
-                    self.click(&id);
-                }
-                self.focus.ring = true;
-                (true, ring)
-            }
-            Key::Enter => {
-                self.focus.ring = true;
-                (true, ring)
-            }
-            _ => (false, false),
-        }
-    }
-
     /// A key on the focused element at the key route's early step, when
     /// it is one of the runtime's own widgets (`widget.rs`): a select's
     /// keys (section 6, rule 12). Returns whether the key was taken, and
@@ -1584,10 +1526,7 @@ impl<A: App> Runtime<A> {
     /// and one the widget let go may still have changed something, as Tab
     /// on an open list chooses before it moves the focus.
     fn widget_key_first(&mut self, event: &Event, now: Instant) -> (bool, bool) {
-        let Event::Key(KeyEvent::Pressed {
-            key, modifiers, text, ..
-        }) = event
-        else {
+        let Some(press) = KeyPress::of(event) else {
             return (false, false);
         };
         let Some(id) = self.focus.id().cloned() else {
@@ -1597,11 +1536,11 @@ impl<A: App> Runtime<A> {
             return (false, false);
         };
         let gate = self.widget_gate(&id);
-        let mut cx = Cx::new(&id, Some(now), modifiers.shift, gate, self.lasting());
-        let taken = widget.key_first(&mut cx, *key, *modifiers, text.as_deref());
+        let mut cx = Cx::new(&id, Some(now), press.modifiers.shift, gate, self.lasting());
+        let taken = widget.key_first(&mut cx, &press);
         let effects = cx.effects;
         let changed = !effects.is_empty();
-        self.panels().apply(effects);
+        self.apply_widget_effects(effects);
         if !taken {
             return (false, changed);
         }
@@ -1734,7 +1673,7 @@ impl<A: App> Runtime<A> {
     /// on to the container around it. Returns whether the key was taken,
     /// and whether the ring came on.
     fn widget_key(&mut self, event: &Event, now: Instant) -> (bool, bool) {
-        let Event::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
+        let Some(press) = KeyPress::of(event) else {
             return (false, false);
         };
         let Some(id) = self.focus.id().cloned() else {
@@ -1744,16 +1683,29 @@ impl<A: App> Runtime<A> {
             return (false, false);
         };
         let gate = self.widget_gate(&id);
-        let mut cx = Cx::new(&id, Some(now), modifiers.shift, gate, self.lasting());
-        let taken = widget.key(&mut cx, *key, *modifiers);
+        let group = self
+            .panels
+            .radio_step(&id, false)
+            .zip(self.panels.radio_step(&id, true))
+            .map(|(next, back)| GroupSteps { next, back });
+        let mut cx = Cx::new(&id, Some(now), press.modifiers.shift, gate, self.lasting());
+        cx.group = group;
+        let taken = widget.key(&mut cx, &press);
         let effects = cx.effects;
-        self.panels().apply(effects);
+        let moved = self.apply_widget_effects(effects);
         if !taken {
             return (false, false);
         }
         let ring = !self.focus.ring;
         self.focus.ring = true;
-        (true, ring)
+        (true, ring || moved)
+    }
+
+    /// Carries out what a widget's part asked for (`Panels::apply`), and
+    /// moves the focus where it asked. Returns whether the focus changed.
+    fn apply_widget_effects(&mut self, effects: Vec<crate::widget::Effect>) -> bool {
+        let to = self.panels().apply(effects);
+        to.is_some_and(|to| self.focus_to(Some(to)))
     }
 
     /// Whether the widget `id` is turned off, and whether it is in the
@@ -1788,7 +1740,7 @@ impl<A: App> Runtime<A> {
         let mut cx = Cx::new(&target, Some(now), shift, gate, self.lasting());
         let taken = widget.step(&mut cx, up);
         let effects = cx.effects;
-        self.panels().apply(effects);
+        self.apply_widget_effects(effects);
         taken.then_some(false)
     }
 
@@ -2121,11 +2073,6 @@ impl<A: App> Runtime<A> {
                 if !taken && !composing {
                     let (activated, changed) = self.activate(&event);
                     taken = activated;
-                    redraw |= changed;
-                }
-                if !taken && !composing {
-                    let (used, changed) = self.radio_key(&event);
-                    taken = used;
                     redraw |= changed;
                 }
                 if !taken && !composing {
