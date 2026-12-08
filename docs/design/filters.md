@@ -258,10 +258,10 @@ The navigator's rulings on the review questions, 2026-12-08.
 
 ## Acceptance criteria
 
-- [ ] Slope Filter: each slope is 3.01 dB down at the cutoff within 0.01 dB, and matches `butterworth::magnitude_db` (the analogue Butterworth `1 / sqrt(1 + w^(2N))` at the warped frequency `w`) within 0.05 dB from 20 Hz to `0.45 f_s`, at 44.1 and 48 kHz and cutoffs from 100 Hz to 5 kHz. The all-pass is flat within 0.01 dB, and its phase at the cutoff is `-N × 90°` within 0.5 degree. (unit test, loom-dsp)
-- [ ] Comb Filter: in Peaks with positive Feedback, the peaks are at the harmonics of `f` within 1 cent with Damping 0 and 0.5, from 55 Hz to 2 kHz, and the largest peak is 0 dB within 0.1 dB; in Notches at Depth 1, the notches are at the odd harmonics of `f / 2` and reach -60 dB or less. (unit test)
-- [ ] Low-Pass Gate: Open 0 settles to exact zeros in Both and Amplifier only; a strike rises within 5 ms and falls to -60 dB at Decay within 10%; at Open 0.5 settled, the level is -12 dB within 0.1 dB in Amplifier only. (unit test)
-- [ ] All-Pass Stage: flat within 0.01 dB; phase at Frequency is -90 and -180 degrees within 0.5 degree. (unit test)
+- [x] Slope Filter: each slope is 3.01 dB down at the cutoff within 0.01 dB, and matches `butterworth::magnitude_db` (the analogue Butterworth `1 / sqrt(1 + w^(2N))` at the warped frequency `w`) within 0.05 dB from 20 Hz to `0.45 f_s`, at 44.1 and 48 kHz and cutoffs from 100 Hz to 5 kHz. The all-pass is flat within 0.01 dB, and its phase at the cutoff is `-N × 90°` within 0.5 degree. (unit test, loom-dsp)
+- [x] Comb Filter: in Peaks with positive Feedback, the peaks are at the harmonics of `f` within 1 cent with Damping 0 and 0.5, from 55 Hz to 2 kHz, and the largest peak is 0 dB within 0.1 dB; in Notches at Depth 1, the notches are at the odd harmonics of `f / 2` and reach -60 dB or less. (unit test)
+- [x] Low-Pass Gate: Open 0 settles to exact zeros in Both and Amplifier only; a strike rises within 5 ms and falls to -60 dB at Decay within 10%; at Open 0.5 settled, the level is -12 dB within 0.1 dB in Amplifier only. (unit test)
+- [x] All-Pass Stage: flat within 0.01 dB; phase at Frequency is -90 and -180 degrees within 0.5 degree. (unit test)
 - [ ] Formant Filter: at each whole vowel and voice, the three peaks are within 3% of the table's frequencies. (unit test)
 - [ ] Filter Bank: in each tuning the bands peak where rule 35 says within 1%; in Scale they follow a change of scale. (unit test)
 - [ ] Hilbert Pair: the phase difference is 90 degrees, within the figure rule 42 records, from 20 Hz to `0.45 f_s` at 44.1, 48, 96, and 192 kHz; both outputs are flat within 0.01 dB; the envelope of a 1 kHz sine of amplitude 0.5 is 0.5 within 1% after settling. (unit test)

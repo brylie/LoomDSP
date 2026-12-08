@@ -129,15 +129,16 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Comb::new(config))),
+    // A unit of margin each side, so the edge knobs' labels fit.
     panel: Panel::new(
-        11,
+        13,
         5,
         &[
             Widget::select(0, 0, "form"),
-            Widget::knob(0, 2, "frequency"),
-            Widget::knob(4, 2, "feedback"),
-            Widget::knob(4, 2, "depth"),
-            Widget::knob(8, 2, "damping"),
+            Widget::knob(1, 2, "frequency"),
+            Widget::knob(5, 2, "feedback"),
+            Widget::knob(5, 2, "depth"),
+            Widget::knob(9, 2, "damping"),
         ],
     )
     .spoken(spoken_line),

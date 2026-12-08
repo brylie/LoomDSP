@@ -147,14 +147,16 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", FILTERING),
     ],
     role: ModuleRole::Dsp(|config| Box::new(LowPassGate::new(config))),
+    // A unit of margin each side, so the edge knobs' labels fit, and the
+    // select is wide enough for "Amplifier only".
     panel: Panel::new(
-        11,
+        13,
         5,
         &[
-            Widget::select(0, 0, "mode"),
-            Widget::knob(0, 2, "open"),
-            Widget::knob(4, 2, "decay"),
-            Widget::knob(8, 2, "resonance"),
+            Widget::select(0, 0, "mode").wide(8),
+            Widget::knob(1, 2, "open"),
+            Widget::knob(5, 2, "decay"),
+            Widget::knob(9, 2, "resonance"),
         ],
     )
     .spoken(spoken_line),
