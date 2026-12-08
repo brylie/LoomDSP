@@ -9,7 +9,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 | ID | `loom.fx.reverb` |
 | Version | 1 |
 | Family | Filters and effects |
-| Category | Effects |
+| Category | Effect |
 | Fills roles | [Effect](loom.role.effect.md) |
 
 ## Inputs

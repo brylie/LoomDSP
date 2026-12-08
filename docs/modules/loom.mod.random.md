@@ -9,7 +9,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 | ID | `loom.mod.random` |
 | Version | 1 |
 | Family | Modulation |
-| Category | Random |
+| Category | Modulation source |
 
 ## Inputs
 

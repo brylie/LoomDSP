@@ -9,7 +9,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 | ID | `loom.route.selector` |
 | Version | 1 |
 | Family | Level and routing |
-| Category | Routing |
+| Category | Route |
 
 ## Inputs
 

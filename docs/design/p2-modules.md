@@ -229,7 +229,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Panel | One knob |
 
 - The output is `value`, smoothed over 5 ms (M1 rule 3). *Why no polarity setting:* each modulation assignment already sets its own polarity.
-- The ID is in the `ui` category, with Button (MT-UI-01). The issue proposed `loom.mod.macro`; this spec wins.
+- The ID is in the Control category (`control`), with Button (MT-UI-01).
 
 ## Pitch quantiser (MT-PITCH-02)
 

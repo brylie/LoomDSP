@@ -9,7 +9,7 @@ Four lanes that pass each trigger or gate to output A with a set chance, and to 
 | ID | `loom.gate.chance` |
 | Version | 1 |
 | Family | Time and rhythm |
-| Category | Random |
+| Category | Gate |
 
 ## Inputs
 

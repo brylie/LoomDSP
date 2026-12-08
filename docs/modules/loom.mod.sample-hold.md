@@ -9,7 +9,7 @@ Takes the input's value on a trigger and holds it. With noise on the input, it m
 | ID | `loom.mod.sample-hold` |
 | Version | 1 |
 | Family | Modulation |
-| Category | Random |
+| Category | Modulation source |
 
 ## Inputs
 

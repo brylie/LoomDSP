@@ -9,7 +9,7 @@ Plays its input back after a set time, for echoes, chorus, and feedback. The tim
 | ID | `loom.fx.delay-line` |
 | Version | 1 |
 | Family | Filters and effects |
-| Category | Time |
+| Category | Effect |
 | Fills roles | [Effect](loom.role.effect.md) |
 
 ## Inputs

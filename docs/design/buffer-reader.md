@@ -27,7 +27,7 @@ How a player loads a recording into a module and plays it: looped by a phase, or
 
 ### The module
 
-`loom.sample.reader` ("Buffer Reader") is in the category Samples, in the Sources family. It fills the Sound source role, so it can stand in an instrument's Source slot in place of an oscillator.
+`loom.sample.reader` ("Buffer Reader") is in the category Sample, in the Sources family. It fills the Sound source role, so it can stand in an instrument's Source slot in place of an oscillator.
 
 Its description is: "A simple sampler: plays a recording loaded from a file, looped by a phase or once from a trigger." The module browser matches every word of a query against the name, ID, category, and family first, and then against the description ([`search`](../../crates/loom-app/src/browser.rs)). So "sample" finds the reader by its ID and category, and ranks it with those matches. "sampler" is in none of those fields, so it finds the reader by its description, ranked after the modules that match in a field. *Why:* the first play test searched for "sampler" and found nothing. Search words of their own are not needed for this.
 

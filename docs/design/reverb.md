@@ -20,7 +20,7 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 
 ## Behaviour
 
-`loom.fx.reverb`, name "Reverb", category Effects, family Filters and effects.
+`loom.fx.reverb`, name "Reverb", category Effect, family Filters and effects.
 
 | | |
 |---|---|

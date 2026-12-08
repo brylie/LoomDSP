@@ -9,7 +9,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 | ID | `loom.fx.delay` |
 | Version | 1 |
 | Family | Filters and effects |
-| Category | Effects |
+| Category | Effect |
 | Fills roles | [Effect](loom.role.effect.md) |
 
 ## Inputs

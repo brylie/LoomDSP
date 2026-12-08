@@ -689,3 +689,30 @@ fn frequencies_stop_at_20_khz() {
         }
     }
 }
+
+/// Every built-in module ID is `loom.<slug>.<name>` (ADR-0075): the slug is a
+/// category in `CATEGORIES`, the descriptor's category is that slug's name,
+/// its family is that slug's family, and the name is lowercase words joined
+/// by hyphens. `loom.internal.*` and IDs outside `loom.` are outside the rule.
+#[test]
+fn module_ids_follow_their_category() {
+    for d in super::ALL {
+        let Some(rest) = d.id.strip_prefix("loom.") else {
+            continue;
+        };
+        let (slug, name) = rest
+            .split_once('.')
+            .unwrap_or_else(|| panic!("{}: no name after the slug", d.id));
+        if slug == "internal" {
+            continue;
+        }
+        let category =
+            loom_core::category_by_slug(slug).unwrap_or_else(|| panic!("{}: '{slug}' is not a category slug", d.id));
+        assert_eq!(d.category, category.name, "{}: category", d.id);
+        assert_eq!(d.family, category.family, "{}: family", d.id);
+        let words_ok = name
+            .split('-')
+            .all(|w| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
+        assert!(words_ok, "{}: a module name is lowercase words joined by hyphens", d.id);
+    }
+}

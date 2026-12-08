@@ -9,7 +9,7 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 | ID | `loom.filter.eq` |
 | Version | 1 |
 | Family | Filters and effects |
-| Category | EQ |
+| Category | Filter |
 | Fills roles | [Effect](loom.role.effect.md) |
 
 ## Inputs

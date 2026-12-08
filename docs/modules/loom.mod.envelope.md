@@ -9,7 +9,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 | ID | `loom.mod.envelope` |
 | Version | 1 |
 | Family | Modulation |
-| Category | Envelope |
+| Category | Modulation source |
 | Fills roles | [Envelope](loom.role.envelope.md) |
 
 ## Inputs
