@@ -30,18 +30,18 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Level 1** (`level1`) | −∞ to +6.0 dB | 0.0 dB | How loud this input is in the mix. |
-| **Level 2** (`level2`) | −∞ to +6.0 dB | 0.0 dB | How loud this input is in the mix. |
-| **Level 3** (`level3`) | −∞ to +6.0 dB | 0.0 dB | How loud this input is in the mix. |
-| **Level 4** (`level4`) | −∞ to +6.0 dB | 0.0 dB | How loud this input is in the mix. |
+| **Level 1** (`level1`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
+| **Level 2** (`level2`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
+| **Level 3** (`level3`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
+| **Level 4** (`level4`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this input is in the mix. |
 | **Mute 1** (`mute1`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 2** (`mute2`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 3** (`mute3`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
 | **Mute 4** (`mute4`) | Off or On | Off | Silences this input. The input fades out over 5 ms. |
-| **Pan 1** (`pan1`) | L 100% to R 100% | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
-| **Pan 2** (`pan2`) | L 100% to R 100% | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
-| **Pan 3** (`pan3`) | L 100% to R 100% | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
-| **Pan 4** (`pan4`) | L 100% to R 100% | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
+| **Pan 1** (`pan1`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
+| **Pan 2** (`pan2`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
+| **Pan 3** (`pan3`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
+| **Pan 4** (`pan4`) | -1 to 1 (shown as L 100% to R 100%) | Centre | Where this input sits between left and right. Pan for a mono cable, balance for a stereo cable. |
 
 ## Panel
 

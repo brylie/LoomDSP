@@ -15,8 +15,8 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Trigger** (`trigger`) | gate | 0 | Each rising edge moves one step. The first after the start or a reset plays step 1. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to step 1, and the next trigger plays it. |
+| **Clock** (`clock`) | gate | 0 | Each rising edge moves one step. The first after the start or a reset plays step 1. |
+| **Reset** (`reset`) | gate | 0 | A rising edge goes back to step 1, and the next clock plays it. |
 
 ## Outputs
 

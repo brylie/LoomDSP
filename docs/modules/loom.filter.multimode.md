@@ -7,7 +7,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 | | |
 |---|---|
 | ID | `loom.filter.multimode` |
-| Version | 1 |
+| Version | 2 |
 | Family | Filters and effects |
 | Category | Filter |
 | Fills roles | [Filter](loom.role.filter.md) |
@@ -23,9 +23,9 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Lowpass** (`lowpass`) | audio | bipolar | Keeps the frequencies below the cutoff. |
-| **Bandpass** (`bandpass`) | audio | bipolar | Keeps the frequencies near the cutoff. |
-| **Highpass** (`highpass`) | audio | bipolar | Keeps the frequencies above the cutoff. |
+| **Low-pass** (`low_pass`) | audio | bipolar | Keeps the frequencies below the cutoff. |
+| **Band-pass** (`band_pass`) | audio | bipolar | Keeps the frequencies near the cutoff. |
+| **High-pass** (`high_pass`) | audio | bipolar | Keeps the frequencies above the cutoff. |
 | **Notch** (`notch`) | audio | bipolar | Cuts a narrow band around the cutoff and passes the rest. |
 
 ## Parameters

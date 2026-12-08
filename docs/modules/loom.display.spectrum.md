@@ -28,7 +28,7 @@ Shows the frequency content of its input. Passes the input through unchanged.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Tilt** (`tilt`) | Flat or +4.5 dB per octave | Flat | Lifts the high frequencies on the display, so a full mix reads closer to level. |
-| **Hold** (`hold`) | Off or On | Off | Keeps a line at each recent peak for two seconds. |
+| **Peak hold** (`peak_hold`) | Off or On | Off | Keeps a line at each recent peak for two seconds. |
 
 ## Panel
 

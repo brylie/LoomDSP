@@ -7,7 +7,7 @@ A phase, trigger, and gates at musical rates, locked to the transport's bar 1.
 | | |
 |---|---|
 | ID | `loom.clock.clock` |
-| Version | 1 |
+| Version | 2 |
 | Family | Time and rhythm |
 | Category | Clock |
 
@@ -30,22 +30,22 @@ None.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Rate** (`rate`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/4 | The length of one cycle: 4 bars to 1/32, straight, dotted, or triplet. |
-| **Width** (`width`) | 1 to 99 % | 50 % | How much of each cycle every gate is high. |
-| **Swing** (`swing`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
-| **Ratio 2** (`ratio2`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 2 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate. |
-| **Swing 2** (`swing2`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts on Gate 2: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
-| **Ratio 3** (`ratio3`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 3 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate. |
-| **Swing 3** (`swing3`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts on Gate 3: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
-| **Ratio 4** (`ratio4`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 4 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate. |
-| **Swing 4** (`swing4`) | 50 to 80 % | 50 % | How late the second cycle of each pair starts on Gate 4: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
+| **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/4 | The length of one cycle: 4 bars to 1/32, straight, dotted, or triplet. |
+| **Width** (`width`) | 0.01 to 0.99 (shown as 1% to 99%) | 50% | How much of each cycle every gate is high. |
+| **Swing** (`swing`) | 0.5 to 0.8 (shown as 50% to 80%) | 50% | How late the second cycle of each pair starts: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
+| **Ratio 2** (`ratio2`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 2 runs compared with Note length. From 1/16 (slower) to 16 times (faster). Same follows Note length. |
+| **Swing 2** (`swing2`) | 0.5 to 0.8 (shown as 50% to 80%) | 50% | How late the second cycle of each pair starts on Gate 2: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
+| **Ratio 3** (`ratio3`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 3 runs compared with Note length. From 1/16 (slower) to 16 times (faster). Same follows Note length. |
+| **Swing 3** (`swing3`) | 0.5 to 0.8 (shown as 50% to 80%) | 50% | How late the second cycle of each pair starts on Gate 3: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
+| **Ratio 4** (`ratio4`) | 1/16, 1/15, 1/14, 1/13, 1/12, 1/11, 1/10, 1/9, 1/8, 1/7, 1/6, 1/5, 1/4, 1/3, 1/2, Same, 2 times, 3 times, 4 times, 5 times, 6 times, 7 times, 8 times, 9 times, 10 times, 11 times, 12 times, 13 times, 14 times, 15 times, or 16 times | Same | How fast Gate 4 runs compared with Note length. From 1/16 (slower) to 16 times (faster). Same follows Note length. |
+| **Swing 4** (`swing4`) | 0.5 to 0.8 (shown as 50% to 80%) | 50% | How late the second cycle of each pair starts on Gate 4: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung. |
 
 ## Panel
 
 12 by 16 grid units.
 
 - Phase ring face
-- Knob: **Rate** (`rate`)
+- Knob: **Note length** (`note`)
 - Knob: **Width** (`width`)
 - Knob: **Swing** (`swing`)
 - Light: **Fired** (`fired`): Flashes on each trigger.

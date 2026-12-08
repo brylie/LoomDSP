@@ -23,8 +23,8 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Lowpass** (`lowpass`) | audio | bipolar | Keeps the frequencies below the cutoff. |
-| **Highpass** (`highpass`) | audio | bipolar | Keeps the frequencies above the cutoff. |
+| **Low-pass** (`low_pass`) | audio | bipolar | Keeps the frequencies below the cutoff. |
+| **High-pass** (`high_pass`) | audio | bipolar | Keeps the frequencies above the cutoff. |
 
 ## Parameters
 

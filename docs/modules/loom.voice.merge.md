@@ -30,14 +30,14 @@ Sums or averages voices, or follows one voice selected by its gate.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Sum, Average, Last, Lowest, or Highest | Sum | Sum or average all voices, or select the last, lowest, or highest playing voice. |
-| **Gate hand-off** (`handoff`) | Legato or Retrigger | Legato | When the selected voice changes between held voices: keep the gate high, or drop it for one sample so an envelope starts again. |
+| **Hand-off** (`hand_off`) | Legato or Retrigger | Legato | When the selected voice changes between held voices: keep the gate high, or drop it for one sample so an envelope starts again. |
 
 ## Panel
 
 6 by 4 grid units.
 
 - Select: **Mode** (`mode`)
-- Select: **Gate hand-off** (`handoff`)
+- Select: **Hand-off** (`hand_off`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

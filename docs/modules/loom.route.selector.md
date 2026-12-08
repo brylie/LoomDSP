@@ -23,7 +23,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 | **In 6** (`in6`) | audio | 0 | A signal to pick. |
 | **In 7** (`in7`) | audio | 0 | A signal to pick. |
 | **In 8** (`in8`) | audio | 0 | A signal to pick. |
-| **Step** (`step`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
+| **Clock** (`clock`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the input. 0 is the first. With N inputs, 1 / N is the second, and so on. |
 | **Reset** (`reset`) | gate | 0 | A rising edge goes to input 1 and restarts the random picks from the seed. |
 

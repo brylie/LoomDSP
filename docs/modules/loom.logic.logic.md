@@ -30,14 +30,14 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Operation** (`op`) | And, Or, or Xor | And | And: all connected inputs are high. Or: any is high. Xor: an odd number are high. |
+| **Mode** (`mode`) | And, Or, or Xor | And | And: all connected inputs are high. Or: any is high. Xor: an odd number are high. |
 | **Invert** (`invert`) | Off or On | Off | Flips the result. |
 
 ## Panel
 
 9 by 2 grid units.
 
-- Select: **Operation** (`op`)
+- Select: **Mode** (`mode`)
 - Toggle: **Invert** (`invert`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

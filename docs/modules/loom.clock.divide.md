@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger.
+With Offset 0 it fires on the first clock after the start or a reset, then once every Division clocks. Offset makes each firing later: with Division 4 and Offset 3 it fires on the 4th, 8th, and 12th clock.
 
 | | |
 |---|---|
@@ -15,27 +15,27 @@ With Offset 0 it fires on the first trigger after the start or a reset, then eve
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Trigger** (`trigger`) | gate | 0 | The triggers to count. |
-| **Reset** (`reset`) | gate | 0 | Starts the count again, so the next trigger is the first. |
+| **Clock** (`clock`) | gate | 0 | The clock to count. |
+| **Reset** (`reset`) | gate | 0 | Starts the count again, so the next clock is the first. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Trigger** (`trigger`) | gate | unipolar | Fires on every Nth trigger. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires once every Division clocks. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Division** (`n`) | 1 to 64, whole numbers | 2 | Fires on every Nth trigger. |
-| **Offset** (`offset`) | 0 to 63, whole numbers | 0 | Makes each firing this many triggers later. Offset N minus 1 fires on the Nth trigger, once per whole group. A larger offset counts as N minus 1. |
+| **Division** (`division`) | 1 to 64, whole numbers | 2 | How many clocks make one firing. |
+| **Offset** (`offset`) | 0 to 63, whole numbers | 0 | Makes each firing this many clocks later. Offset Division minus 1 fires on the last clock of each group. A larger offset counts as Division minus 1. |
 
 ## Panel
 
 13 by 2 grid units.
 
-- Number: **Division** (`n`)
+- Number: **Division** (`division`)
 - Number: **Offset** (`offset`)
 - Light: **Fired** (`fired`): Flashes each time the output fires.
 

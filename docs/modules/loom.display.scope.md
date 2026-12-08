@@ -29,8 +29,8 @@ Shows its input over time. Passes the input through unchanged.
 |---|---|---|---|
 | **Window** (`window`) | 0.001 to 1 s, logarithmic | 0.02 s | The time shown across the display. |
 | **Auto** (`auto`) | Off or On | On | Triggers halfway between the signal's lowest and highest values. |
-| **Level** (`level`) | -10 to 10. Control ranges -1 to 1, -10 to 10 (default -1 to 1) | 0 | The trigger level while Auto is Off. |
-| **Slope** (`slope`) | Rising or Falling | Rising | Which edge starts the trace. |
+| **Threshold** (`threshold`) | -10 to 10. Control ranges -1 to 1, -10 to 10 (default -1 to 1) | 0 | The level that starts the trace while Auto is Off. |
+| **Edge** (`edge`) | Rising or Falling | Rising | Which edge starts the trace. |
 
 ## Panel
 
@@ -39,7 +39,7 @@ Shows its input over time. Passes the input through unchanged.
 - Scope: **Out** (`out`)
 - Knob: **Window** (`window`)
 - Toggle: **Auto** (`auto`)
-- Knob: **Level** (`level`)
+- Knob: **Threshold** (`threshold`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

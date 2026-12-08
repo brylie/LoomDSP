@@ -30,7 +30,7 @@ A delay-based filter that passes every frequency at the same level but smears th
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Time** (`time`) | 0.0001 to 0.2 s, logarithmic | 0.01 s | Delay time of the all-pass loop. |
-| **Gain** (`gain`) | -0.95 to 0.95 | 0.5 | Feedback and feed-forward coefficient. 0 is a plain delay. |
+| **Feedback** (`feedback`) | -0.95 to 0.95 (shown as -95% to 95%) | 50% | How much of the loop comes back, as a share that may be negative. It is fed forward too, so 0 is a plain delay. |
 | **Quality** (`quality`) | Standard or High | Standard | How finely the all-pass reads between samples. High keeps a little more treble when the time moves, and costs more CPU. Standard is fine for a fixed time. |
 
 ## Panel
@@ -40,7 +40,7 @@ A delay-based filter that passes every frequency at the same level but smears th
 - Taps face, with handles on **Time** (`time`)
 - Select: **Quality** (`quality`)
 - Knob: **Time** (`time`)
-- Knob: **Gain** (`gain`)
+- Knob: **Feedback** (`feedback`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

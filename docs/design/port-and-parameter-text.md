@@ -198,13 +198,13 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 
 ### Acceptance criteria: levels and saved values
 
-- [ ] Every key of every built-in module follows the key rules: the form, and every word is a whole word or on the allowed list (test over the registry).
-- [ ] Every label and choice name is in sentence case, with the allowed acronyms and symbols (test over the registry).
-- [ ] No parameter has the unit "%"; every percent parameter lies within -1 to 1, except a listed factor shown past 100% (test over the registry).
-- [ ] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry).
-- [ ] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test).
-- [ ] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`).
-- [ ] A patch that names an old key fails to load with an error that names it, and so does a control-channel set (test).
+- [x] Every key of every built-in module follows the key rules: the form, and every word is a whole word or on the allowed list (test over the registry). Implemented: `keys_follow_the_name_rule`.
+- [x] Every label and choice name is in sentence case, with the allowed acronyms and symbols (test over the registry). Implemented: `labels_are_in_sentence_case`.
+- [x] No parameter has the unit "%"; every percent parameter lies within -1 to 1, except a listed factor shown past 100% (test over the registry). Implemented: `saved_values_follow_their_unit`, and `literal_shares_and_trims_are_in_their_saved_unit` for numbers written in the source.
+- [x] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry). Implemented: `saved_values_follow_their_unit`.
+- [x] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test). Implemented: `a_percent_reads_the_value_times_100`.
+- [x] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`). Implemented: `decibel_text_reads_as_the_spec_shows`, `centred_words_follow_the_value` (a percent), and `help_names_the_choice_a_span_follows`.
+- [x] A patch that names an old key fails to load with an error that names it, and so does a control-channel set (test). Implemented: `an_old_key_or_an_old_version_does_not_load_as_the_new_one`.
 
 ## Out of scope
 
