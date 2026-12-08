@@ -124,6 +124,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &logic::MEMORY,
     &logic::COUNTER,
     &logic::STEP_SELECT,
+    &logic::SHIFT_REGISTER,
     &rand::SAMPLE_HOLD,
     &rand::CHANCE,
     &rand::RANDOM,

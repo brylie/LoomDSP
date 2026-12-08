@@ -11,9 +11,11 @@ use loom_core::{
 };
 
 mod counter;
+mod shift_register;
 mod step_select;
 
 pub use counter::COUNTER;
+pub use shift_register::SHIFT_REGISTER;
 pub use step_select::STEP_SELECT;
 
 /// `loom.clock.divide`: fires on the first trigger after a reset, then on
