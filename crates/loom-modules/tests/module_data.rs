@@ -361,8 +361,10 @@ fn read(port: &str, position: f32, data: &[(&str, SlotData)]) -> f32 {
 /// as its default, at any block size.
 #[test]
 fn a_module_reads_curves_and_patterns() {
-    // The straight curve, and the triangle that the other slot declares.
-    assert_eq!(read("out", 0.5, &[]), 1.0 + 1.0);
+    // The straight curve, read between its points, and the triangle that the
+    // other slot declares, at its peak.
+    assert_eq!(read("out", 0.5, &[]), 0.5 + 1.0);
+    assert_eq!(read("out", 0.25, &[]), 0.25 + 0.5);
     assert_eq!(read("out", 0.0, &[]), 0.0);
     let drawn = curve(&[(0.0, 0.25), (0.5, 0.5), (1.0, 0.0)], Some(1));
     assert_eq!(read("out", 0.0, &[("curve", drawn)]), 0.25 + 0.0 + 0.5);

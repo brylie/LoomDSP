@@ -477,6 +477,8 @@ The frequency content of a signal ([#109](https://github.com/brylie/LoomDSP/issu
 
 ### Curve
 
+**Status:** Agreed. Implemented: the curve data kind, its checks, and reading it (`loom-core/src/data/curve.rs`, `loom-dsp/src/phase/warp.rs`). The widget is not built yet ([#281](https://github.com/brylie/LoomDSP/issues/281)).
+
 One widget draws and edits every curve: envelope shapes, transfer curves, drawn LFO shapes, and curves over bars.
 
 **Binds to one of two sources:**
@@ -488,6 +490,9 @@ One widget draws and edits every curve: envelope shapes, transfer curves, drawn 
 
 - Points from left to right. Each has `x` from 0 to 1 and `y` from 0 to 1. The first point is at `x = 0` and the last at `x = 1`. Up to 64 points.
 - Each segment between two points has a **bend** from -1 to 1. At 0 it is straight; positive bends toward its upper side, negative toward its lower side.
+- **The bend's shape.** Between points (x₀, y₀) and (x₁, y₁), with `t` the place from 0 to 1 along the segment, the curve is y₀ + (y₁ − y₀) · g(t). `g` is the phase warps' bend ([phase and cycles](../learn/phase-and-cycles.md)): Schlick's bias function (C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994), steepest at 8 times the straight line's slope at a bend of ±1. Its amount is the bend turned by the sign of y₁ − y₀, so a positive bend lies above the straight line whether the segment rises or falls. A bend of 0 is the straight line exactly, opposite bends are the same shape turned half a turn about the segment's middle, and each end is its point's value exactly. Equal heights are flat at any bend. *Why the phase warps' function:* a drawn segment and a bent phase then bend alike, so a player learns one shape, and the code has one function (`loom_dsp::phase::warp::bend_within`). *Why above the line for a positive bend, while the phase warp's positive amount starts slowly:* on a curve the player sees the line and pushes it up or down; a phase has no up side.
+- **Two points at one `x`** are a jump. A reader at that `x` takes the right point's value. *Why:* the jump is where the new value starts, as a gate's edge is.
+- **Reading.** `Curve::value_at(x)` gives the value at `x` and may be called on the audio thread: it takes no memory and keeps no state. A reader whose `x` mostly rises uses `Curve::value_from(x, &mut hint)`, which walks on from the last segment and gives the same bits.
 - The module maps the axes to what they mean. An envelope maps `x` to time through a length parameter and `y` to level. A shaper maps both axes to -1 to 1. *Why 0 to 1 and a separate length:* the shape and the time stay apart, so a length parameter can be modulated or synced to the transport while the shape stays put.
 - **Options set by the module, not the user:**
   - **Wrap:** the curve repeats (an LFO shape). The last point's `y` is kept equal to the first's, and the editor draws a little of the next cycle at each end.

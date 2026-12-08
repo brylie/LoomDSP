@@ -26,8 +26,9 @@ const ROWS_STEPS: usize = 64;
 /// | `clip` | notes |
 /// | `length` | "Rows": eight gate lanes of 64 steps, the most a slot holds, for measuring and scrolling; named as the `length` parameter is, so a name is shared |
 ///
-/// `position`, from 0 to 1, picks a point and a step. `out` is the sum of
-/// the two curves' points there, and of the `hold` point. `steps` is the first
+/// `position`, from 0 to 1, is where the curves are read and picks a step.
+/// `out` is the sum of the two curves' values there (`Curve::value_at`), and
+/// of the `hold` point's. `steps` is the first
 /// three lanes' step in `pattern` as one number, and the step in `scale`.
 /// `chord` is the chord there as one number.
 ///
@@ -280,11 +281,7 @@ impl Module for Sequence {
         let mut playing = self.player.with(io.notes(Self::CLIP), LOOP);
         for frame in 0..io.frames() {
             let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
-            let at = |curve: &loom_core::Curve| {
-                let last = curve.points().len() - 1;
-                curve.points()[(position * last as f32).round() as usize].y
-            };
-            io.output(Self::OUT)[frame] = at(curve) + at(shape) + hold;
+            io.output(Self::OUT)[frame] = curve.value_at(position) + shape.value_at(position) + hold;
 
             let step = ((position * STEPS as f32) as usize).min(STEPS - 1);
             let one = |lane| {

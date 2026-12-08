@@ -255,3 +255,146 @@ fn markers_move_with_their_points() {
     assert_eq!(fitted.markers(), [set("hold", 31)]);
     assert_eq!(fitted.points()[31], many.points()[1]);
 }
+
+/// Bends for the reading tests, both signs and the ends.
+const BENDS: [f32; 7] = [-1.0, -0.6, -0.1, 0.0, 0.1, 0.6, 1.0];
+
+/// The places a reading test reads at: 0 to 1 in steps of 1/200.
+fn places() -> impl Iterator<Item = f32> {
+    (0..=200).map(|step| step as f32 / 200.0)
+}
+
+/// At bend 0 a segment is exactly the straight line between its points, rounded
+/// once (panel-widgets.md, Curve, The bend's shape).
+#[test]
+fn bend_0_is_exactly_the_straight_line() {
+    let line = curve(&[(0.0, 0.2, 0.0), (0.3, 0.9, 0.0), (0.7, 0.1, 0.0), (1.0, 0.6, 0.0)]);
+    let points = line.points();
+    for x in places() {
+        let at = points.iter().rposition(|point| point.x <= x).unwrap();
+        let (a, b) = (points[at], points[(at + 1).min(points.len() - 1)]);
+        let expected = if at + 1 == points.len() {
+            a.y
+        } else {
+            let t = (f64::from(x) - f64::from(a.x)) / (f64::from(b.x) - f64::from(a.x));
+            (f64::from(a.y) + (f64::from(b.y) - f64::from(a.y)) * t) as f32
+        };
+        assert_eq!(line.value_at(x).to_bits(), expected.to_bits(), "{x}");
+    }
+}
+
+/// A positive bend lies above the straight line, rising or falling, and a
+/// negative one below. Opposite bends are the same shape turned half a turn
+/// about the segment's middle.
+#[test]
+fn opposite_bends_mirror_each_other() {
+    for (from, to) in [(0.0, 1.0), (1.0, 0.0), (0.25, 0.75)] {
+        for bend in BENDS {
+            let bent = curve(&[(0.0, from, bend), (1.0, to, 0.0)]);
+            let other = curve(&[(0.0, from, -bend), (1.0, to, 0.0)]);
+            for x in places() {
+                let line = from + (to - from) * x;
+                let (value, back) = (bent.value_at(x), other.value_at(1.0 - x));
+                // The half turn about the middle of the segment.
+                let mirrored = from + to - back;
+                assert!((value - mirrored).abs() < 1e-6, "{from}->{to} {bend} at {x}");
+                if bend > 0.0 && x > 0.0 && x < 1.0 {
+                    assert!(value > line, "{from}->{to} {bend} at {x}: above");
+                } else if bend < 0.0 && x > 0.0 && x < 1.0 {
+                    assert!(value < line, "{from}->{to} {bend} at {x}: below");
+                }
+            }
+        }
+    }
+}
+
+/// At each point's `x` the value is that point's `y`, bit for bit, at every bend,
+/// on rising, falling, and flat segments. Past the ends it is held.
+#[test]
+fn the_ends_are_exact() {
+    for bend in BENDS {
+        let drawn = curve(&[
+            (0.0, 0.1, bend),
+            (0.2, 0.83, -bend),
+            (0.45, 0.83, bend),
+            (0.6, 0.07, bend),
+            (1.0, 0.99, 0.0),
+        ]);
+        for point in drawn.points() {
+            assert_eq!(drawn.value_at(point.x).to_bits(), point.y.to_bits(), "{bend} {point:?}");
+        }
+        assert_eq!(drawn.value_at(-3.0), 0.1);
+        assert_eq!(drawn.value_at(7.0), 0.99);
+        assert_eq!(drawn.value_at(f32::NAN), 0.1);
+        // A flat segment stays flat, whatever its bend.
+        assert_eq!(drawn.value_at(0.3), 0.83);
+    }
+}
+
+/// Two points at one `x` are a jump: a reader there takes the right point's value,
+/// and just before it the left one's.
+#[test]
+fn a_jump_takes_the_right_point() {
+    let step = curve(&[(0.0, 0.0, 0.0), (0.5, 0.2, 0.0), (0.5, 0.9, 0.5), (1.0, 1.0, 0.0)]);
+    assert_eq!(step.value_at(0.5), 0.9);
+    let before = step.value_at(0.499_999);
+    assert!((before - 0.2).abs() < 1e-5, "{before}");
+    let mut hint = 0;
+    assert_eq!(step.value_from(0.5, &mut hint), 0.9);
+    assert_eq!(hint, 2);
+}
+
+/// The walk from a hint gives the same bits as the search by halves, for rising
+/// places, jumps back, and any hint.
+#[test]
+fn value_from_agrees_with_value_at() {
+    let drawn = curve(&[
+        (0.0, 0.5, 0.3),
+        (0.1, 0.9, -0.8),
+        (0.1, 0.2, 0.0),
+        (0.4, 0.6, 1.0),
+        (0.75, 0.0, -0.4),
+        (1.0, 1.0, 0.0),
+    ]);
+    // A small seeded generator, so the test is the same on every run.
+    let mut seed: u32 = 0x9e37_79b9;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed
+    };
+    let mut hint = 0;
+    let mut x = 0.0_f32;
+    for _ in 0..5_000 {
+        let roll = next();
+        x = if roll % 50 == 0 {
+            (roll >> 8) as f32 / (1 << 24) as f32
+        } else {
+            (x + 0.003) % 1.0
+        };
+        assert_eq!(
+            drawn.value_from(x, &mut hint).to_bits(),
+            drawn.value_at(x).to_bits(),
+            "{x}"
+        );
+        let mut any = (roll >> 3) as usize % 80;
+        assert_eq!(
+            drawn.value_from(x, &mut any).to_bits(),
+            drawn.value_at(x).to_bits(),
+            "{x} any hint"
+        );
+    }
+}
+
+/// An odd curve reads as the same turned upside down around its centre.
+#[test]
+fn an_odd_curve_reads_the_same_turned_around() {
+    let spec = CurveSpec { odd: true, ..PLAIN };
+    let drawn = curve(&[(0.0, 0.5, 0.0), (0.5, 0.5, 0.6), (0.8, 0.95, -0.3), (1.0, 1.0, 0.0)]);
+    let (odd, _) = drawn.fitted(&spec).unwrap();
+    for x in places() {
+        let turned = 1.0 - odd.value_at(1.0 - x);
+        assert!((odd.value_at(x) - turned).abs() < 1e-6, "{x}");
+    }
+}

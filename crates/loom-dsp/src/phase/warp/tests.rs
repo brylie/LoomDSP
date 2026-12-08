@@ -201,3 +201,35 @@ fn skew_at_corner_is_skew_with_its_corner() {
     assert!((skew_at_corner(5.0 / 6.0, third) - 0.75).abs() < 1e-15);
     assert!(skew_at_corner(1.0_f64.next_down(), third) < 1.0);
 }
+
+/// `bend_within` keeps both ends exact at every amount, gives `t` itself at amount 0,
+/// and is `bend` inside the cycle, where `bend` does not wrap.
+#[test]
+fn bend_within_keeps_both_ends() {
+    for amount in AMOUNTS {
+        assert_eq!(bend_within(0.0, amount), 0.0, "{amount}");
+        assert_eq!(bend_within(1.0, amount), 1.0, "{amount}");
+        assert_eq!(bend_within(2.0, amount), 1.0, "held at the end");
+        assert_eq!(bend_within(f64::NAN, amount), 0.0);
+        for t in [0.001_f32, 0.25, 0.5, 0.75, 0.999] {
+            let inside = bend_within(f64::from(t), amount);
+            assert_eq!(out(inside), bend(t, amount), "{t} {amount}");
+        }
+    }
+    for t in [0.1, 1.0 / 3.0, 0.999_999] {
+        assert_eq!(bend_within(t, 0.0).to_bits(), t.to_bits(), "bit for bit");
+    }
+}
+
+/// Opposite amounts are the same shape turned half a turn: the one is 1 less the
+/// other read backward (Schlick's bias with its slope inverted).
+#[test]
+fn opposite_amounts_of_bend_within_mirror_each_other() {
+    for amount in AMOUNTS {
+        for step in 0..=100 {
+            let t = f64::from(step) / 100.0;
+            let mirrored = 1.0 - bend_within(1.0 - t, amount);
+            assert!((bend_within(t, -amount) - mirrored).abs() < 1e-12, "{t} {amount}");
+        }
+    }
+}
