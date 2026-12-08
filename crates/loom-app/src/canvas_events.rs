@@ -497,8 +497,18 @@ impl App {
             CanvasEvent::OpenBrowser { placement, at, area } => {
                 self.close_slider_gesture();
                 let roles = self.session.controller.registry().roles().collect();
+                // The list leaves out what the patch would refuse, asked of
+                // the same function adding asks (module-browser.md, Rows
+                // that cannot be added).
+                let controller = &self.session.controller;
+                let modules = self
+                    .modules
+                    .iter()
+                    .copied()
+                    .filter(|d| controller.refuses(d).is_none())
+                    .collect();
                 self.overlays.open(Overlay::Browser(
-                    browser::Browser::open(self.modules.clone(), placement, at, area)
+                    browser::Browser::open(modules, placement, at, area)
                         .with_builtins(&crate::builtin::ALL)
                         .with_roles(roles),
                 ));

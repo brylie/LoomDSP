@@ -397,44 +397,46 @@ fn enter_while_composing_confirms_the_text_and_picks_nothing() {
 }
 
 /// Each module row shows its family's icon, 12 px in the icon colour,
-/// before its name, and the family word after it, with no swatch; a
-/// library row shows the sub-patch's icon. Each row's accessible name
-/// includes the family word, and the icon adds no node (module-browser.md,
-/// criterion 127; visual-system.md, Family icons).
+/// before its name, with no swatch; a library row shows the sub-patch's
+/// icon. With the search empty, a module row stands under its family's
+/// heading and shows no family word; with a query, the family word is
+/// after its name. Each row's accessible name says the family word where
+/// no heading does, and the icon adds no node (module-browser.md,
+/// criterion 127 and Headings; visual-system.md, Family icons).
 #[test]
 fn each_row_shows_its_family_icon_and_word() {
     let mut ui = with_library();
     ui.send(crate::Message::Browser(Message::Query(String::new())));
     let _ = ui.redraw();
     let rows = model(&ui).rows.clone();
-    for row in rows
-        .iter()
-        .filter(|row| !row.library && row.mark != super::super::BUILTIN_MARK)
-    {
-        if row.mark == super::super::SLOT_MARK {
-            assert_eq!(row.icon, None, "a slot has no family");
-            continue;
-        }
+    for row in rows.iter().filter(|row| {
+        !row.library && ![Some(super::super::BUILTIN_MARK), Some(super::super::SLOTS_HEADING)].contains(&row.group)
+    }) {
         let family = loom_core::Family::ALL
             .into_iter()
-            .find(|family| family.label() == row.mark)
-            .unwrap_or_else(|| panic!("{} names a family", row.name));
+            .find(|family| Some(family.label()) == row.group)
+            .unwrap_or_else(|| panic!("{} stands under a family", row.name));
         assert_eq!(row.icon, Some(family.icon()), "{}", row.name);
+        assert_eq!(row.mark, "", "{}: the heading says the family", row.name);
+    }
+    for slot in rows.iter().filter(|row| row.group == Some(super::super::SLOTS_HEADING)) {
+        assert_eq!(slot.icon, None, "a slot has no family");
     }
     let pad = rows.iter().find(|row| row.library).expect("a library row");
     assert_eq!(pad.icon, Some(crate::scene::SUB_PATCH_ICON));
+    assert_eq!(pad.mark, super::super::LIBRARY_MARK, "a library row keeps its mark");
     // A built-in sub-patch shows the sub-patch's icon, and its name says
-    // both what it is and that it is built in.
+    // what it is; its heading says it is built in.
     let builtin = rows
         .iter()
-        .find(|row| row.mark == super::super::BUILTIN_MARK)
+        .find(|row| row.group == Some(super::super::BUILTIN_MARK))
         .expect("a built-in sub-patch row")
         .clone();
     assert_eq!(builtin.icon, Some(crate::scene::SUB_PATCH_ICON));
     let tree = ui.a11y_tree();
     assert_eq!(
         tree.node_by_id(&builtin.id).name(),
-        Some(format!("{}, Sub-patch, Built in", builtin.name).as_str())
+        Some(format!("{}, Sub-patch", builtin.name).as_str())
     );
 
     let painted = ui.painted(loom_ui::Layer::Overlays);
@@ -475,4 +477,127 @@ fn each_row_shows_its_family_icon_and_word() {
     let node = tree.node_by_id(&svf);
     assert_eq!(node.name(), Some("SVF, Filters and effects"));
     assert!(node.children().is_empty(), "the icon adds no node");
+}
+
+/// A screen reader finds each heading as a group in the list box, named
+/// by the heading and holding its rows, as the grouped options of the
+/// WAI-ARIA Listbox pattern are; a heading is never an option
+/// (module-browser.md, Headings).
+#[test]
+fn headings_are_named_groups_holding_their_rows() {
+    let mut ui = with_library();
+    ui.send(crate::Message::Browser(Message::Query(String::new())));
+    let _ = ui.redraw();
+    let headings = model(&ui).headings.clone();
+    let rows = model(&ui).rows.clone();
+    let tree = ui.a11y_tree();
+    let list = tree.node_by_id(&list_id());
+    let groups = list.children();
+    assert_eq!(
+        groups.iter().map(|group| group.name()).collect::<Vec<_>>(),
+        headings.iter().map(|heading| Some(heading.text)).collect::<Vec<_>>(),
+        "one group per heading, in order"
+    );
+    for (group, heading) in groups.iter().zip(&headings) {
+        assert_eq!(group.role(), accesskit::Role::Group, "{}", heading.text);
+        let options = group.children();
+        assert!(!options.is_empty(), "{} holds its rows", heading.text);
+        for option in &options {
+            assert_eq!(option.role(), accesskit::Role::ListBoxOption, "{}", heading.text);
+            assert_ne!(option.name(), Some(heading.text), "a heading is no option");
+        }
+        assert_eq!(
+            options[0].name(),
+            Some(super::super::access::label(&rows[heading.row]).as_str())
+        );
+    }
+    // The SVF in its family's group is named without the family word.
+    let svf = rows.iter().find(|row| row.name == "SVF").expect("the SVF row");
+    assert_eq!(svf.group, Some("Filters and effects"));
+    assert_eq!(tree.node_by_id(&svf.id).name(), Some("SVF"));
+    // While searching there are no groups, and the name keeps the word.
+    ui.typewrite("svf");
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    let list = tree.node_by_id(&list_id());
+    assert!(
+        list.children()
+            .iter()
+            .all(|node| node.role() == accesskit::Role::ListBoxOption),
+        "no groups while searching"
+    );
+    let svf = model(&ui)
+        .rows
+        .iter()
+        .find(|row| row.name == "SVF")
+        .expect("the SVF row")
+        .id
+        .clone();
+    assert_eq!(tree.node_by_id(&svf).name(), Some("SVF, Filters and effects"));
+}
+
+/// A heading is a line of its own above its first row, in the small quiet
+/// text, and the first row, not a heading, is highlighted when the
+/// browser opens (module-browser.md, Headings).
+#[test]
+fn a_heading_is_a_quiet_line_above_its_group() {
+    let mut ui = open();
+    let first = model(&ui).rows[0].clone();
+    assert_eq!(highlight(&ui), Some(0));
+    let heading = model(&ui).headings[0].clone();
+    assert_eq!(heading.row, 0);
+    let text = ui.text(heading.text).expect("the heading is drawn");
+    let row = bounds(&mut ui, &first.id);
+    assert!(text.y + text.height <= row.y, "the heading is above its first row");
+}
+
+/// The rows named `name`, by their index.
+fn rows_named(ui: &Ui, name: &str) -> Vec<usize> {
+    model(ui)
+        .rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| row.name == name)
+        .map(|(at, _)| at)
+        .collect()
+}
+
+/// The browser leaves out the Transport, since the patch has one and
+/// would refuse a second; the list asks `Controller::refuses`, as adding
+/// does (module-browser.md, Rows that cannot be added). A patch saved
+/// without one gets one as it loads, so it is left out there too.
+#[test]
+fn the_transport_is_left_out_while_the_patch_has_one() {
+    let transport = loom_modules::transport::TRANSPORT.name;
+    let mut ui = open();
+    assert!(ui.app().session.controller.transport_module().is_some());
+    ui.typewrite("transport");
+    let _ = ui.redraw();
+    assert_eq!(rows_named(&ui, transport), Vec::<usize>::new(), "left out");
+    // Every other module is listed.
+    ui.send(crate::Message::Browser(Message::Query(String::new())));
+    let listed = ui.app().overlays.browser().expect("open").results().len();
+    let registered = ui.app().modules.len();
+    assert_eq!(listed, registered - 1, "only the Transport is left out");
+}
+
+/// The snapshot shows the browser's query, rows, highlight, and each
+/// heading with the row it stands over (module-browser.md, Headings).
+#[test]
+fn the_snapshot_shows_the_browsers_headings() {
+    let ui = open();
+    let snapshot = ui.snapshot_json();
+    let browser = &snapshot["browser"];
+    assert_eq!(browser["query"], "");
+    assert_eq!(browser["highlight"], 0);
+    assert!(browser["rows"].as_array().is_some_and(|rows| !rows.is_empty()));
+    let headings = browser["headings"].as_array().expect("headings");
+    assert_eq!(headings[0]["text"], "Built in");
+    assert_eq!(headings[0]["row"], 0);
+    let first_family = loom_core::Family::ALL[0].label();
+    assert!(
+        headings.iter().any(|heading| heading["text"] == first_family),
+        "{headings:?}"
+    );
+    assert_eq!(browser["rows"][0]["group"], "Built in");
 }

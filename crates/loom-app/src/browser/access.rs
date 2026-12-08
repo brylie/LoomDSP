@@ -12,15 +12,20 @@ use super::BrowserRow;
 /// word is read: a built-in sub-patch is "Synth voice, Sub-patch, Built
 /// in". A word the mark already says (a module's family, a library item's
 /// "Sub-patch") is not read twice, nor a mark the name already ends with
-/// (`Filter slot`).
+/// (`Filter slot`). Under a heading, the word the heading says is left
+/// out, since the row's group is named by it: `SVF` in the group `Filters
+/// and effects` (module-browser.md, Headings).
 pub(crate) fn label(row: &BrowserRow) -> String {
     let mut label = row.name.clone();
+    let said = |word: &str| {
+        word.eq_ignore_ascii_case(row.mark) || row.group.is_some_and(|group| word.eq_ignore_ascii_case(group))
+    };
     let word = row.icon.and_then(crate::scene::family_word);
-    if let Some(word) = word.filter(|word| !word.eq_ignore_ascii_case(row.mark)) {
+    if let Some(word) = word.filter(|word| !said(word)) {
         label.push_str(", ");
         label.push_str(word);
     }
-    if !row.name.to_lowercase().ends_with(&row.mark.to_lowercase()) {
+    if !row.mark.is_empty() && !row.name.to_lowercase().ends_with(&row.mark.to_lowercase()) {
         label.push_str(", ");
         label.push_str(row.mark);
     }
