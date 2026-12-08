@@ -162,10 +162,13 @@ const RIGHT_LONGER: f64 = 1.07;
 /// The longest pre-delay, in seconds.
 const MOST_PREDELAY: f32 = 0.25;
 /// How fast the pre-delay's read point may move, in seconds of delay per
-/// second: 1 ms per ms. The time mapping goes from 0 straight to 1 ms, and an
-/// assignment can cross that step, so the read point moves at this rate
-/// instead of jumping, and a change never clicks (reverb.md, Parameters).
-const PREDELAY_RATE: f32 = 1.0;
+/// second: 0.5 ms per ms. The time mapping goes from 0 straight to 1 ms, and
+/// an assignment can cross that step, so the read point moves at this rate
+/// instead of jumping, and a change never clicks. Below 1 ms per ms, the read
+/// point never stands still while the time rises: it moves at least half a
+/// sample per frame, so the tail never takes one held sample as its input
+/// (reverb.md, Parameters).
+const PREDELAY_RATE: f32 = 0.5;
 /// The time constant of each of the two one-poles in series that glide the
 /// lengths on a size or mode change, in seconds (rules 13 and 14). Two in
 /// series start from rest, so the pitch never steps, and settle to within 1%

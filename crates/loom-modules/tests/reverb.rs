@@ -631,7 +631,7 @@ fn tone() -> Signal {
 
 /// The pre-delay goes from 20 ms to 0 and back without a click. The time
 /// mapping goes from 0 straight to 1 ms, so the read point would jump 48
-/// samples in one; it moves at 1 ms per ms instead (reverb.md, Parameters).
+/// samples in one; it moves at 0.5 ms per ms instead (reverb.md, Parameters).
 /// In Room, Mix 1, on a 220 Hz tone, the largest second difference after
 /// each change stays under 0.03, at block sizes 1, 77, and 512.
 #[test]

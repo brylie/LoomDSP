@@ -979,3 +979,48 @@ fn shimmer_comes_in_empty() {
     assert_eq!(a.state.returned, [0.0; 2]);
     assert_eq!(a.state.path_high_pass, [one_pole::OnePole::new(); 2]);
 }
+
+/// While the pre-delay rises from 0 to 250 ms, its read point moves forward
+/// at least half a sample per frame, so the tail is never fed one held
+/// sample; the change still lands (reverb.md, Parameters).
+#[test]
+fn the_predelay_read_point_never_stands_still() {
+    for block in [1, 77, 512] {
+        let mut reverb = reverb_at(RATE, &[(Reverb::PREDELAY, 0.0)]);
+        let silence = vec![0.0; RATE as usize];
+        play_with(&mut reverb, &silence[..512], &silence[..512], block, |_| {});
+        reverb.set_param(Reverb::PREDELAY, MOST_PREDELAY);
+        let mut before = reverb.state.predelay_read.value();
+        let mut fastest: f32 = 0.0;
+        play_with(&mut reverb, &silence, &silence, block, |reverb| {
+            let now = reverb.state.predelay_read.value();
+            // Delay gained per frame, in samples: the read point moves
+            // forward by 1 less this.
+            let gained = (now - before) * RATE / block as f32;
+            assert!(
+                gained <= 0.5 + 1e-3,
+                "block {block}: the read point moved {} samples a frame",
+                1.0 - gained
+            );
+            fastest = fastest.max(gained);
+            before = now;
+        });
+        assert!(fastest > 0.45, "block {block}: the rate never bound ({fastest})");
+        assert_eq!(reverb.state.predelay_read.value(), MOST_PREDELAY, "block {block}");
+    }
+}
+
+/// A reset while the pre-delay's read point is still moving lands it on the
+/// new time at once, with no ramp from the old one (rule 20).
+#[test]
+fn a_reset_lands_the_predelay_at_once() {
+    let mut reverb = reverb_at(RATE, &[(Reverb::PREDELAY, 0.0)]);
+    let silence = [0.0; 512];
+    play(&mut reverb, &silence, &silence);
+    reverb.set_param(Reverb::PREDELAY, MOST_PREDELAY);
+    play(&mut reverb, &silence, &silence);
+    assert!(reverb.state.predelay_read.value() < MOST_PREDELAY, "still moving");
+    reverb.reset();
+    play_with(&mut reverb, &silence[..1], &silence[..1], 1, |_| {});
+    assert_eq!(reverb.state.predelay_read.value(), MOST_PREDELAY);
+}
