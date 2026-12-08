@@ -276,31 +276,58 @@ fn level_trims_read_in_decibels() {
     }
 }
 
+/// The times that must reach 0, so they are on the time mapping: 0 at the
+/// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
+const TIMES_FROM_0: [(&str, &str); 5] = [
+    ("loom.route.selector", "fade"),
+    ("loom.midi.controller", "smoothing"),
+    ("loom.rand.random", "glide"),
+    ("loom.gate.shaper", "delay"),
+    ("loom.fx.reverb", "predelay"),
+];
+
+/// Every time that reaches 0 is on the time mapping, and the short times a
+/// player wants get the travel: 10 ms sits at 20% or more of each knob, and
+/// Fade's and Smoothing's defaults sit between 10% and 50% (module audit
+/// A-28; modulation.md, Parameter mapping). Reverb's pre-delay is left out
+/// of the default check: its 20 ms default is a room's gap, not a short
+/// smoothing time.
+#[test]
+fn times_that_reach_0_use_the_time_mapping() {
+    use loom_core::ParamMapping;
+    for (id, name) in TIMES_FROM_0 {
+        let descriptor = super::ALL.iter().find(|d| d.id == id).expect(id);
+        let param = &descriptor.params[descriptor.param_index(name).expect(name)];
+        assert_eq!(
+            param.options.mapping,
+            ParamMapping::Time {
+                floor: loom_core::TIME_FLOOR
+            },
+            "{id}.{name}"
+        );
+        let ten_ms = param.normalize(0.01);
+        assert!(ten_ms >= 0.2, "{id}.{name}: 10 ms at {ten_ms}");
+        if matches!(name, "fade" | "smoothing") {
+            let default = param.normalize(param.default);
+            assert!((0.1..=0.5).contains(&default), "{id}.{name}: default at {default}");
+        }
+    }
+}
+
 #[test]
 fn parameters_in_hz_and_seconds_are_logarithmic() {
     use loom_core::ParamMapping;
     for descriptor in super::ALL {
         for param in descriptor.params {
-            // The controller's smoothing starts at 0 (none), and a
-            // logarithmic range needs a minimum above 0 (p1-modules.md,
-            // Controller input).
-            if (descriptor.id, param.name) == ("loom.midi.controller", "smoothing") {
-                assert_eq!(param.options.mapping, ParamMapping::Linear);
+            // The times that reach 0 are on the time mapping, checked by
+            // `times_that_reach_0_use_the_time_mapping`.
+            if TIMES_FROM_0.contains(&(descriptor.id, param.name)) {
                 continue;
             }
-            // Random's glide, Selector's fade, Gate Shaper's delay, Reverb's
-            // pre-delay, and the Envelope's delay and hold start at 0
-            // (instant), for the same reason.
-            if [
-                ("loom.rand.random", "glide"),
-                ("loom.route.selector", "fade"),
-                ("loom.gate.shaper", "delay"),
-                ("loom.env.envelope", "delay"),
-                ("loom.env.envelope", "hold"),
-                ("loom.fx.reverb", "predelay"),
-            ]
-            .contains(&(descriptor.id, param.name))
-            {
+            // The Envelope's delay and hold start at 0 (instant): linear with
+            // a range switch (envelope.md, Ports and parameters), so the short range
+            // gives short times the travel.
+            if [("loom.env.envelope", "delay"), ("loom.env.envelope", "hold")].contains(&(descriptor.id, param.name)) {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }

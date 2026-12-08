@@ -46,7 +46,15 @@ The stored value stays a linear gain. A module still multiplies by it, and a sav
 
 Modulation does work in position, so it does change: a modulated level now swings evenly in dB, not in gain. That is the better behaviour, and it is the one case where a new mapping changes how a saved patch sounds.
 
+## Why a short time has a floor too
+
+Times are heard as ratios too: 5 ms against 10 ms is as big a change as 50 ms against 100 ms. So a time knob, like an attack, is logarithmic, and equal travel gives equal ratios. But some times must reach 0: a fade, a glide, or a pre-delay of 0 means "none", and it is a common setting. A logarithmic knob cannot reach 0, and a linear one gives the short times almost none of its travel: on a 0 to 1 s knob, 1 to 30 ms is the first 3%.
+
+The time mapping solves it as the decibel mapping does. The bottom of the travel is exactly 0, and the very next position is a **floor** of 1 ms. Above it the knob is logarithmic up to its top. On a 0 to 0.5 s Smoothing knob, 10 ms then sits at about 37% of the travel.
+
+A time between 0 and 1 ms has no place on such a knob, so it becomes 0, where a gain below the decibel floor keeps its value. A knob at 0 that read "0.5 ms", or played it, would say one thing and do another. Below 1 ms a fade or a glide is a click anyway.
+
 ## Where this lives
 
 - Specification: [MIDI learn: Mapping modes](../design/midi-learn.md#mapping-modes-fr-midi-09), [Modulation: Parameter mapping](../design/modulation.md#parameter-mapping).
-- Code: `ControlState` in `crates/loom-core/src/midi_map.rs`, and `ParamMapping::Decibels` in `crates/loom-core/src/descriptor/param.rs`.
+- Code: `ControlState` in `crates/loom-core/src/midi_map.rs`, and `ParamMapping::Decibels` and `ParamMapping::Time` in `crates/loom-core/src/descriptor/param.rs`.

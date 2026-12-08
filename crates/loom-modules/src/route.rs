@@ -104,7 +104,8 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer(),
-        // Not logarithmic: 0 must be reachable, and it means an instant switch.
+        // 0 means an instant switch, so the time mapping keeps it on the knob
+        // (modulation.md, Parameter mapping).
         ParamSpec {
             name: "fade",
             label: "Fade",
@@ -114,7 +115,8 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
             default: 0.005,
             unit: "s",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .time(),
         ParamSpec {
             name: "repeats",
             label: "Repeats",

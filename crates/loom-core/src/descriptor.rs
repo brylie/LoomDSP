@@ -28,7 +28,7 @@ pub use panel::{
 };
 pub use param::{
     Centred, CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen,
-    Unplugged,
+    TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use seconds::seconds_text;

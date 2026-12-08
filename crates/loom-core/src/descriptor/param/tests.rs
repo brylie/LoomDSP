@@ -710,3 +710,68 @@ fn a_percent_descriptor_stays_a_percent_on_a_panel() {
     assert!(narrow.options.percent);
     assert_eq!(narrow.value_text(0.25), "50%", "a share of its own range");
 }
+
+/// A smoothing time that reaches 0, as the Controller's: 0 to 0.5 s.
+const SMOOTHING: ParamSpec = param("smoothing", 0.0, 0.5, 0.005, "s").time();
+
+/// The time mapping's ends are exactly 0 and the maximum, and the floor is
+/// the first stop above 0 (modulation.md, Parameter mapping).
+#[test]
+fn a_time_mapping_runs_from_0_to_its_maximum() {
+    assert_eq!(SMOOTHING.denormalize(0.0), 0.0);
+    assert_eq!(SMOOTHING.denormalize(1.0), 0.5);
+    assert_eq!(SMOOTHING.normalize(0.0), 0.0);
+    assert_eq!(SMOOTHING.normalize(0.5), 1.0);
+    assert_eq!(SMOOTHING.normalize(TIME_FLOOR), 0.0);
+    // Just above the bottom, the travel has jumped to the floor.
+    let first = SMOOTHING.denormalize(1e-6);
+    assert!((TIME_FLOOR..TIME_FLOOR * 1.001).contains(&first), "{first}");
+    // Equal steps above it are equal ratios: the middle is the geometric
+    // middle of the floor and the maximum.
+    let middle = SMOOTHING.denormalize(0.5);
+    assert!((middle - (TIME_FLOOR * 0.5).sqrt()).abs() < 1e-6, "{middle}");
+}
+
+/// The time mapping rises at every step of the travel, so no two
+/// positions give one time.
+#[test]
+fn a_time_mapping_rises_strictly() {
+    let mut last = SMOOTHING.denormalize(0.0);
+    for step in 1..=10_000 {
+        let value = SMOOTHING.denormalize(step as f32 / 10_000.0);
+        assert!(value > last, "step {step}: {value} after {last}");
+        last = value;
+    }
+}
+
+/// A time maps to its position and back, from just above the floor to the
+/// maximum, within a millionth.
+#[test]
+fn a_time_mapping_round_trips_above_its_floor() {
+    for value in [TIME_FLOOR * 1.0001, 0.002, 0.005, 0.01, 0.1, 0.3, 0.5] {
+        let back = SMOOTHING.denormalize(SMOOTHING.normalize(value));
+        assert!((back - value).abs() <= value * 1e-6, "{value} -> {back}");
+    }
+}
+
+/// A time between 0 and the floor is 0: it clamps and normalises to 0, so
+/// 0.0005 s shows "0 ms". The floor itself stays the floor (modulation.md,
+/// Parameter mapping; control-ranges.md, rule 3).
+#[test]
+fn a_time_below_its_floor_is_0() {
+    assert_eq!(SMOOTHING.clamp(0.0005), 0.0);
+    assert_eq!(SMOOTHING.clamp(TIME_FLOOR * 0.999), 0.0);
+    assert_eq!(SMOOTHING.clamp(-1.0), 0.0);
+    assert_eq!(SMOOTHING.clamp(TIME_FLOOR), TIME_FLOOR);
+    assert_eq!(SMOOTHING.clamp(0.002), 0.002);
+    assert_eq!(SMOOTHING.clamp(9.0), 0.5);
+    assert_eq!(SMOOTHING.clamp(f32::NAN), 0.005);
+    assert_eq!(SMOOTHING.normalize(0.0005), 0.0);
+    assert_eq!(SMOOTHING.read_value_text("0.5 ms").map(|v| SMOOTHING.clamp(v)), Ok(0.0));
+}
+
+/// The range names the mapping, as "logarithmic" is named.
+#[test]
+fn a_time_mappings_range_names_it() {
+    assert_eq!(SMOOTHING.range_text(), "0 to 0.5 s, logarithmic from 1.0 ms");
+}

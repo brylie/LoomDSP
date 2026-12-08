@@ -1230,10 +1230,13 @@ fn gate_shaper_burst() {
     let rate = gate_shaper_edges(RATE);
     assert!((23_400.0..23_600.0).contains(&rate), "{rate} gates per second");
     // The module that moves the delay, with a parameter of it and the depth.
+    // The delay is on the time mapping, so a depth is a share of its
+    // logarithmic travel: noise at 0.1 moves 20 ms between about 9 and 43 ms,
+    // and the ramp at 0.5 from the top moves 2 s down to about 45 ms.
     let cases = [
         ("one delay", 0.02, None),
-        ("random delay", 0.02, Some(("loom.osc.noise", None, 0.01))),
-        ("falling delay", 1.0, Some(("loom.mod.lfo", Some(("shape", 3.0)), 0.5))),
+        ("random delay", 0.02, Some(("loom.osc.noise", None, 0.1))),
+        ("falling delay", 2.0, Some(("loom.mod.lfo", Some(("shape", 3.0)), 0.5))),
     ];
     for (name, delay, source) in cases {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(RATE));

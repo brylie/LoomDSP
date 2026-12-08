@@ -150,6 +150,20 @@ impl Registry {
                     return Err(invalid("a parameter in decibels needs a floor below its maximum"));
                 }
             }
+            if let ParamMapping::Time { floor } = param.options.mapping {
+                if param.options.integer {
+                    return Err(invalid("a whole-number parameter cannot be a time mapping"));
+                }
+                if param.min != 0.0 {
+                    return Err(invalid("a time mapping needs a minimum of 0"));
+                }
+                if !param.options.ranges.is_empty() {
+                    return Err(invalid("a time mapping cannot have control ranges"));
+                }
+                if !(floor.is_finite() && floor > 0.0 && param.max.is_finite() && floor < param.max) {
+                    return Err(invalid("a time mapping needs a floor above 0 and below its maximum"));
+                }
+            }
             if !param.min.is_finite() || !param.max.is_finite() || param.min > param.max {
                 return Err(invalid(&format!(
                     "parameter `{}`: the minimum and maximum must be finite and in order",

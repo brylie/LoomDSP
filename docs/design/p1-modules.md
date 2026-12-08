@@ -330,7 +330,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 | | |
 |---|---|
 | Output | `out` |
-| Parameters | `source`: 0 Controller (default), 1 Pitch bend, 2 Aftertouch. `controller`: whole number 0 to 127, default 1. `channel`: whole number 0 to 16, default 0 (all). `smoothing`: 0 to 0.5 s, default 0.005 |
+| Parameters | `source`: 0 Controller (default), 1 Pitch bend, 2 Aftertouch. `controller`: whole number 0 to 127, default 1. `channel`: whole number 0 to 16, default 0 (all). `smoothing`: 0 to 0.5 s, default 0.005, on the [time mapping](modulation.md#parameter-mapping) |
 | Panel | A select list for `source` and a number for `controller` in one row; a number for `channel` and a knob for `smoothing` in the next ([panels](panels.md), principle 11) |
 
 | Source | Output |
@@ -343,7 +343,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 - **Bend is not scaled to semitones here.** The MIDI Note module already applies its bend range to pitch. This module gives the raw wheel.
 - A value change takes effect at the event's sample offset; smoothing then runs from that sample, so the output is the same at any block size. Before any message arrives the output is 0 (bend centred).
 - `channel` works as on MIDI Note: 0 listens to all 16, 1 to 16 to one.
-- **Smoothing** is a one-pole glide that gets about 99% of the way to a new value in `smoothing` seconds, the same law as parameter smoothing. 0 jumps at once. The knob is linear, not logarithmic, because a logarithmic range cannot start at 0.
+- **Smoothing** is a one-pole glide that gets about 99% of the way to a new value in `smoothing` seconds, the same law as parameter smoothing. 0 jumps at once. The knob is on the [time mapping](modulation.md#parameter-mapping): 0 at the bottom, then logarithmic from 1 ms, so the short times get most of the travel.
 - The module keeps the last value of all 128 controller numbers, so turning `controller` shows that controller's last value at once.
 - Per-note expression is [MT-IO-05](../product/module-catalogue.md), M2.
 

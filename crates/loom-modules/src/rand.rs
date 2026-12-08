@@ -154,7 +154,8 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             unit: "",
             options: ParamOptions::DEFAULT,
         },
-        // Not logarithmic: 0 must be reachable, and it means no glide.
+        // 0 means no glide, so the time mapping keeps it on the knob
+        // (modulation.md, Parameter mapping).
         ParamSpec {
             name: "glide",
             label: "Glide",
@@ -164,7 +165,8 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             default: 0.0,
             unit: "s",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .time(),
         seed_param("Picks the sequence of values. The same seed gives the same values."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Random::new(config))),

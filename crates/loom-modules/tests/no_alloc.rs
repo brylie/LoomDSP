@@ -178,18 +178,21 @@ fn a_gate_shaper_burst_never_allocates() {
     let shaper = c.add_module("loom.gate.shaper").unwrap();
     c.connect_named(edges, "out", shaper, "gate").unwrap();
     c.set_param_named(shaper, "length_mode", 2.0).unwrap();
-    c.set_param_named(shaper, "delay", 1.0).unwrap();
+    c.set_param_named(shaper, "delay", 2.0).unwrap();
     c.add_assignment_named(lfo, "out", shaper, "delay", 0.5).unwrap();
     let gate = c.output_ref(shaper, "gate").unwrap();
     c.add_probe(gate, ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     let (mut kept, mut dropped) = (0, 0);
-    // The ramp starts at 0, so the delay falls from 1 s to 0 in the first half
-    // second, and a gate that rises later starts earlier. Only the last 512
-    // fit, and all of them start before 0.65 s. The ones before them, which
-    // would start after that, are dropped. Then the delay jumps to 2 s and falls
-    // again, so no later gate starts before 1 s.
+    // The delay is on the time mapping, with the knob at 2 s, the top of its
+    // travel. The ramp starts at 0, so the delay falls from 2 s to about
+    // 45 ms in the first half second, and a gate that rises later starts
+    // earlier. Only 512 gates fit, the ones that start first, and all of
+    // them start before 0.65 s. The ones before them, which would start
+    // after that, are dropped: with room for 8192 gates, they play there.
+    // Then the delay jumps to 2 s and stays there, so no later gate starts
+    // before 1 s.
     for block in 0..(2.0 * SAMPLE_RATE) as usize / 512 {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
         let high = parts.telemetry.meters().any(|reading| reading.peak > 0.0);

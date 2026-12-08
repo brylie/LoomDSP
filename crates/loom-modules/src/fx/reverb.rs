@@ -267,6 +267,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             unit: "s",
             options: ParamOptions::DEFAULT,
         }
+        .time()
         .smooth(0.05),
         percent(
             "diffusion",
@@ -447,7 +448,9 @@ struct State {
     mode_value: f32,
     size_value: f32,
     decay: TimeKnob,
-    predelay: Smoothed,
+    /// Glides in the knob's position, as the engine does, because the time
+    /// mapping is logarithmic above 1 ms (modulation.md, rule 9).
+    predelay: TimeKnob,
     diffusion: Smoothed,
     damping: Smoothed,
     modulation: Smoothed,
@@ -598,7 +601,7 @@ impl Reverb {
                 mode_value: params[Self::MODE].default,
                 size_value: params[Self::SIZE].default,
                 decay: TimeKnob::new(&params[Self::DECAY], sample_rate),
-                predelay: smoothed(Self::PREDELAY),
+                predelay: TimeKnob::new(&params[Self::PREDELAY], sample_rate),
                 diffusion: smoothed(Self::DIFFUSION),
                 damping: smoothed(Self::DAMPING),
                 modulation: smoothed(Self::MODULATION),
@@ -1223,8 +1226,8 @@ impl Module for Reverb {
         state.size = f32::NAN;
         state.settle = true;
         state.decay.settle();
+        state.predelay.settle();
         for smoothed in [
-            &mut state.predelay,
             &mut state.diffusion,
             &mut state.damping,
             &mut state.modulation,

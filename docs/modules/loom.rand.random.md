@@ -34,7 +34,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 | **High** (`high`) | -10 to 10. Control ranges -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 1 | The other end of the range. |
 | **Shape** (`shape`) | Uniform or Centred | Uniform | Uniform: every value is equally likely. Centred: values near the middle are more likely. |
 | **Step** (`step`) | 0 to 1 | 0.1 | The largest move of a walk, as a fraction of the range. |
-| **Glide** (`glide`) | 0 to 5 s | 0 s | The time each output takes to reach a new value, in a straight line. At 0 it steps. |
+| **Glide** (`glide`) | 0 to 5 s, logarithmic from 1.0 ms | 0 s | The time each output takes to reach a new value, in a straight line. At 0 it steps. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sequence of values. The same seed gives the same values. |
 
 ## Panel

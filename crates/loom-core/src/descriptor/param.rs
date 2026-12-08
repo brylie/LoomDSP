@@ -277,10 +277,25 @@ pub enum ParamMapping {
         /// The dB value just above the bottom of the control's travel.
         floor: f32,
     },
+    /// A time that reaches 0: 0 at the bottom of the travel, then
+    /// logarithmic from `floor` seconds to the maximum. A value between 0
+    /// and the floor is 0: [`ParamSpec::clamp`] snaps it there, so the knob,
+    /// the engine, and a saved patch all hold 0. Needs a minimum of 0, a
+    /// floor above 0 and below the maximum, not a whole number, and no
+    /// control ranges; the registry refuses others.
+    Time {
+        /// The shortest time above 0, in seconds: the first stop of the
+        /// travel above its bottom.
+        floor: f32,
+    },
 }
 
 /// The floor of a decibel mapping unless a parameter sets another.
 pub const DEFAULT_DECIBEL_FLOOR: f32 = -60.0;
+
+/// The floor of a time mapping, 1 ms: the first stop above 0
+/// (modulation.md, Parameter mapping).
+pub const TIME_FLOOR: f32 = 0.001;
 
 /// Why typed text is not a value of a parameter. Its text is what the field
 /// shows: "Type a number". It names no unit, since a descriptor holds only
@@ -518,6 +533,12 @@ impl ParamSpec {
             if self.options.mapping == ParamMapping::Logarithmic {
                 text.push_str(", logarithmic");
             }
+            if let ParamMapping::Time { floor } = self.options.mapping {
+                text.push_str(&format!(
+                    ", logarithmic from {}",
+                    crate::seconds_text(f64::from(floor), None)
+                ));
+            }
             text
         } else {
             list_text(self.options.choices)
@@ -600,6 +621,13 @@ impl ParamSpec {
     /// with the floor at `floor` dB.
     pub const fn decibels_from(mut self, floor: f32) -> Self {
         self.options.mapping = ParamMapping::Decibels { floor };
+        self
+    }
+
+    /// Maps a time in seconds that must reach 0: 0 at the bottom of the
+    /// travel, then logarithmic from 1 ms ([`TIME_FLOOR`]) to the maximum.
+    pub const fn time(mut self) -> Self {
+        self.options.mapping = ParamMapping::Time { floor: TIME_FLOOR };
         self
     }
 
@@ -913,12 +941,18 @@ impl ParamSpec {
     }
 
     /// Clamps a value into range, rounding whole-number parameters.
-    /// NaN becomes the default.
+    /// NaN becomes the default. A time mapping snaps a value between 0 and
+    /// its floor to 0 ([`ParamMapping::Time`]). It only compares, so the
+    /// engine may call it on every sample.
     pub fn clamp(&self, value: f32) -> f32 {
         if value.is_nan() {
             self.default
         } else if self.options.integer {
             value.round().clamp(self.min, self.max)
+        } else if let ParamMapping::Time { floor } = self.options.mapping
+            && value < floor
+        {
+            self.min
         } else {
             value.clamp(self.min, self.max)
         }
@@ -936,6 +970,10 @@ impl ParamSpec {
             ParamMapping::Logarithmic => (value / self.min).ln() / (self.max / self.min).ln(),
             // A gain of 0 reads as negative infinity, so it clamps to 0 below.
             ParamMapping::Decibels { floor } => (gain_to_db(value) - floor) / (gain_to_db(self.max) - floor),
+            // The clamp above made any value below the floor 0, and 0 is
+            // the bottom; the floor itself is the bottom's next stop.
+            ParamMapping::Time { .. } if value == 0.0 => 0.0,
+            ParamMapping::Time { floor } => (value / floor).ln() / (self.max / floor).ln(),
         };
         position.clamp(0.0, 1.0)
     }
@@ -960,6 +998,7 @@ impl ParamSpec {
                 ParamMapping::Linear => f64::from(self.max - self.min),
                 ParamMapping::Logarithmic => (f64::from(self.max) / f64::from(self.min)).log2(),
                 ParamMapping::Decibels { floor } => f64::from(gain_to_db(self.max) - floor),
+                ParamMapping::Time { floor } => (f64::from(self.max) / f64::from(floor)).log2(),
             },
         }
     }
@@ -973,7 +1012,8 @@ pub struct ParamMapper {
     /// The parameter, with the bounds of its selected range.
     spec: ParamSpec,
     /// The whole travel: in the parameter's units for a linear mapping, in octaves
-    /// for a logarithmic one, and in dB for a decibel one. Octaves need the
+    /// for a logarithmic one and a time one (from its floor), and in dB for a
+    /// decibel one. Octaves need the
     /// double precision: a rounding step there is multiplied by the value, so a
     /// wide range in single precision is off by more than a millionth. The other
     /// two hold an `f32` exactly.
@@ -1005,6 +1045,9 @@ impl ParamMapper {
             ParamMapping::Decibels { .. } if t == 0.0 => 0.0,
             ParamMapping::Decibels { .. } if t == 1.0 => spec.max,
             ParamMapping::Decibels { floor } => db_to_gain(floor + t * self.span as f32),
+            ParamMapping::Time { .. } if t == 0.0 => 0.0,
+            ParamMapping::Time { .. } if t == 1.0 => spec.max,
+            ParamMapping::Time { floor } => floor * ((f64::from(t) * self.span) as f32).exp2(),
         };
         spec.clamp(value)
     }
