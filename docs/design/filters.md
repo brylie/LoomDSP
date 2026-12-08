@@ -46,7 +46,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
     - The sections are ordered from the highest damping to the lowest, so the section with a peak comes last. *Why:* the level inside the chain then never rises far above the output's, which keeps the state small and easy to check.
 12. **The all-pass output of a section** is `x - 2 k × band` for the SVF and `low - high` for the one-pole. Both are the bilinear transform of the analogue all-pass with the same poles. They have a magnitude of exactly 1, and at the cutoff the chain's phase is `-N × 90°`.
 13. **No resonance.** The response is fixed at Butterworth. *Why:* the SVF and the Ladder are the resonant filters; this one is the clean, steep one. A blend of its stages to give other response shapes is out of scope, as the catalogue marks it proposed.
-14. **Face:** none yet; it takes the Response curve, from `butterworth::magnitude_db`. **Spoken line:** "Slope Filter, low-pass, 24 dB per octave. Cutoff 1.0 kHz."
+14. **Face:** none yet; it takes the Response curve, from `butterworth::magnitude_db`. **Spoken line:** "Slope Filter, low-pass, 24 dB per octave. Cutoff 1000 Hz."
 
 ## Comb Filter (MT-FILTER-05)
 
@@ -117,7 +117,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 26. **First** is the first-order all-pass of a `one_pole::OnePole`, `low - high`; **Second** is the second-order all-pass of an `svf::Svf`, `x - 2 k × band` (rule 12). Their magnitude is exactly 1, and their phases are `-2 atan(w)` and `-2 atan2(k w, 1 - w²)` of the warped frequency `w` (Zavalishin, as `one_pole.rs` and `svf.rs` cite; Smith, *Introduction to Digital Filters*, "Allpass Filter Sections").
 27. **A phaser:** the help page and the example patch chain four stages, sum them with the dry signal at equal level in a Mixer, and move all four Frequency jacks from one LFO. Each First stage then gives one notch per two stages.
-28. **Face:** none yet; it takes the Response curve, drawing the phase instead of the magnitude. **Spoken line:** "All-Pass Stage, first order. Frequency 1.0 kHz."
+28. **Face:** none yet; it takes the Response curve, drawing the phase instead of the magnitude. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz."
 
 ## Formant Filter (MT-FILTER-08)
 
