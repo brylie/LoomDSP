@@ -14,8 +14,8 @@ use loom_rt::Smoothed;
 
 /// The `voices` parameter that the note sources share: how many output voices
 /// the module has, starting at `default`. It shapes the graph, so it is not
-/// modulated. Every source starts at 1 voice except Chord, at 8 (polyphony,
-/// rule 12).
+/// modulated. Every source starts at 1 voice except Chord and the note effects
+/// that play several notes at once, at 8 (polyphony, rule 12).
 pub(crate) const fn voices_param(default: f32) -> ParamSpec {
     ParamSpec {
         name: "voices",
