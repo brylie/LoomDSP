@@ -3,5 +3,7 @@
 //! source is built from (`docs/design/note-effects.md`).
 
 mod chord;
+mod filter;
 pub(crate) mod stream;
 pub use chord::CHORD;
+pub use filter::FILTER;

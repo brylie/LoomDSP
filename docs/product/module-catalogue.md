@@ -252,7 +252,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-NOTE-04 | Note repeat | Repeats notes: as fading echoes, at a steady rate while held, or speeding up or slowing down like a bouncing ball. It repeats the notes it is given; Bounce (MT-MOD-05) makes the triggers and a height value itself. | Timebase, Scale awareness | M3 | FR-LIB-13 | Planned |
 | MT-NOTE-05 | Note variation | Small random changes to timing, velocity, and pitch, and a chance that a note plays at all. | Seed, Scale awareness | M3 | FR-LIB-13 | Planned |
 | MT-NOTE-06 | Note hold | Sets or scales note lengths, or holds notes after the keys are released. | | M3 | FR-LIB-13 | Planned |
-| MT-NOTE-07 | Note filter and split | Passes or routes notes by pitch, velocity, or channel. Proposed: dropping a note that repeats one still sounding. | | M3 | New | Planned |
+| MT-NOTE-07 | Note filter and split | Passes or routes notes by pitch or velocity. A voice's MIDI channel is not on a note bundle, so one Note input per channel routes by channel. Proposed: dropping a note that repeats one still sounding. | | M3 | New | Built (`loom.note.filter`, [spec](../design/note-effects.md#note-filter-mt-note-07)) |
 
 ## Time effects
 

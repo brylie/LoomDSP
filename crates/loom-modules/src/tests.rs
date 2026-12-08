@@ -212,6 +212,14 @@ fn panels_follow_the_spec() {
                     high: "high",
                     vertical: false,
                 }),
+                ("loom.note.filter", "lowest_note" | "highest_note") => Some(Range {
+                    high: "highest_note",
+                    vertical: false,
+                }),
+                ("loom.note.filter", "lowest_velocity" | "highest_velocity") => Some(Range {
+                    high: "highest_velocity",
+                    vertical: false,
+                }),
                 _ => None,
             };
             if let Some(kind) = moved {

@@ -1,0 +1,101 @@
+//! Note Filter acceptance checks (#997). Spec: `docs/design/note-effects.md`,
+//! Note filter. Every test runs at block sizes 1, 77, and 512.
+use loom_modules::note::FILTER;
+use loom_test::{Harness, Render, Signal};
+
+/// A gate high from `on` up to, not including, `off`.
+fn gate(on: usize, off: usize) -> Signal {
+    Signal::from_fn(move |f| if (on..off).contains(&f) { 1.0 } else { 0.0 })
+}
+
+/// Two notes: frames 10 to 100 and 200 to 300.
+fn two_notes() -> Signal {
+    Signal::from_fn(|f| {
+        if (10..100).contains(&f) || (200..300).contains(&f) {
+            1.0
+        } else {
+            0.0
+        }
+    })
+}
+
+/// Whether `port` is high at `frame`.
+fn high(render: &Render, port: &str, frame: usize) -> bool {
+    render.output(port)[frame] > 0.5
+}
+
+/// A note inside the range goes to `gate`, and one outside to `rest`, never
+/// both at once.
+#[test]
+fn notes_go_to_one_output_by_range() {
+    // Middle C (0) is in, an octave up (12 semitones, pitch 0.1) is out.
+    let render = Harness::new(&FILTER)
+        .frames(400)
+        .param("lowest_note", -5.0)
+        .param("highest_note", 5.0)
+        .input("pitch", Signal::from_fn(|f| if f < 150 { 0.0 } else { 0.1 }))
+        .input("gate", two_notes())
+        .check_block_sizes();
+    assert!(high(&render, "gate", 50) && !high(&render, "rest", 50));
+    assert!(high(&render, "rest", 250) && !high(&render, "gate", 250));
+    assert!(!high(&render, "gate", 150) && !high(&render, "rest", 150));
+}
+
+/// The test is made on the rise: a note decided in range stays on `gate`
+/// while its pitch glides out, and the next note goes to `rest`.
+#[test]
+fn a_note_keeps_its_output_while_it_glides() {
+    let render = Harness::new(&FILTER)
+        .frames(400)
+        .param("lowest_note", -5.0)
+        .param("highest_note", 5.0)
+        .input("pitch", Signal::from_fn(|f| f as f32 * 0.001))
+        .input("gate", two_notes())
+        .check_block_sizes();
+    // At frame 90 the pitch is 0.09, 10.8 semitones: out of range, still on gate.
+    assert!((10..100).all(|f| high(&render, "gate", f)));
+    assert!((10..100).all(|f| !high(&render, "rest", f)));
+    assert!((200..300).all(|f| high(&render, "rest", f)));
+}
+
+/// Velocity is tested too: a soft note is out of a range that starts at 50 %.
+#[test]
+fn velocity_is_a_second_range() {
+    let render = Harness::new(&FILTER)
+        .frames(400)
+        .param("lowest_velocity", 0.5)
+        .input("velocity", Signal::from_fn(|f| if f < 150 { 0.8 } else { 0.2 }))
+        .input("gate", two_notes())
+        .check_block_sizes();
+    assert!(high(&render, "gate", 50));
+    assert!(high(&render, "rest", 250));
+}
+
+/// A crossed range reads the lower value as the low end.
+#[test]
+fn a_crossed_range_reads_the_lower_end_as_low() {
+    let render = Harness::new(&FILTER)
+        .frames(200)
+        .param("lowest_note", 5.0)
+        .param("highest_note", -5.0)
+        .input("pitch", Signal::constant(0.0))
+        .input("gate", gate(10, 100))
+        .check_block_sizes();
+    assert!(high(&render, "gate", 50));
+}
+
+/// A range turned during a note does not move it; the next note reads the
+/// new range.
+#[test]
+fn a_turned_range_reaches_the_next_note() {
+    let render = Harness::new(&FILTER)
+        .frames(400)
+        .param("highest_note", 67.0)
+        .param_at(0.0005, "highest_note", -10.0)
+        .input("pitch", Signal::constant(0.0))
+        .input("gate", two_notes())
+        .sample_rate(48_000.0)
+        .check_block_sizes();
+    assert!((10..100).all(|f| high(&render, "gate", f)));
+    assert!((200..300).all(|f| high(&render, "rest", f)));
+}

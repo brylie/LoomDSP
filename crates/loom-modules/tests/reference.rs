@@ -1092,6 +1092,29 @@ fn struct_select() {
         .check(reference!("struct_select"));
 }
 
+/// Note Filter: six notes climbing an octave each half-step of the range,
+/// with soft and loud velocities, split by a range around middle C and a
+/// velocity range from 50 %.
+#[test]
+fn note_filter() {
+    Harness::new(&loom_modules::note::FILTER)
+        .reference_outputs(&["gate", "rest"])
+        .seconds(0.1)
+        .param("lowest_note", -7.0)
+        .param("highest_note", 7.0)
+        .param("lowest_velocity", 0.5)
+        .input("pitch", Signal::from_fn(|frame| ((frame / 800) as f32 - 2.5) * 0.04))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if frame % 800 < 500 && frame < 4800 { 1.0 } else { 0.0 }),
+        )
+        .input(
+            "velocity",
+            Signal::from_fn(|frame| if (frame / 800) % 3 == 0 { 0.3 } else { 0.9 }),
+        )
+        .check(reference!("note_filter"));
+}
+
 #[test]
 fn every_dsp_module_has_a_reference_test() {
     // Add a test above when you add a module to `ALL`.
@@ -1150,6 +1173,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::voice::SPREAD,
         &loom_modules::voice::ASSIGN,
         &loom_modules::note::CHORD,
+        &loom_modules::note::FILTER,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,
