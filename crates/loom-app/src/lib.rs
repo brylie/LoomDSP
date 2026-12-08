@@ -72,6 +72,7 @@ mod lights;
 mod live;
 mod matrix;
 mod menus;
+mod message_class;
 mod modes;
 mod modulation;
 mod module_sheet;
@@ -772,45 +773,6 @@ fn transport_running(controller: &Controller) -> Option<bool> {
 }
 
 impl Message {
-    /// True for the frequent messages that never change the patch: live
-    /// readings, timers, and frames. Every other message may, so autosave
-    /// looks again after it. Telling them apart lets the autosave timer
-    /// stop in an idle app (#90).
-    fn keeps_patch(&self) -> bool {
-        matches!(
-            self,
-            Self::Audio(audio_watch::Event::Stats { .. })
-                | Self::InputAudio(_)
-                | Self::Tick
-                | Self::Meters(_)
-                | Self::Telemetry(_)
-                | Self::Lights(_)
-                | Self::Autosave
-                | Self::Frame(_)
-                | Self::LiveFrame
-                | Self::MidiPoll
-                | Self::BenchDone
-                | Self::Inspector(inspector::Message::UnknownLabelDraft { .. })
-                | Self::FocusMoved(_)
-                | Self::AskRecovery
-                | Self::AudioChecked(_)
-                | Self::AudioLooked(..)
-                | Self::AudioCheckLimit(_)
-                | Self::AudioMade(..)
-                | Self::QuitLimit
-                | Self::ControlReply
-                | Self::StartWatching
-                | Self::RetryCommit(_)
-                | Self::WindowRescaled
-                | Self::SystemMotion
-                | Self::ToolbarMeasured(_)
-                // Only says a refused paste in the status line.
-                | Self::FieldPasteRefused
-                | Self::FieldCopyRefused
-                | Self::Graphics(_)
-        )
-    }
-
     /// The view whose text field sent this message, for a message only a
     /// focused text field sends (its typing, or Enter in it): the main
     /// view's inspector and patch info (`InputOwner::Canvas`), Preferences,
@@ -931,26 +893,6 @@ impl Message {
             // No other message comes from a view's text field.
             _ => None,
         }
-    }
-
-    /// True for what no player asked for: a check on a clock, or news from
-    /// the engine, a device, or another thread. A problem it finds again is
-    /// no new message (ui-layer.md, section 7, rule 33).
-    fn is_background(&self) -> bool {
-        // The player dropped the files a `DropsDone` collects.
-        let check = timers::Timer::of(self).is_some() && !matches!(self, Self::DropsDone);
-        check
-            || matches!(
-                self,
-                Self::InputAudio(_)
-                    | Self::Audio(_)
-                    | Self::Lights(_)
-                    | Self::Meters(_)
-                    | Self::Telemetry(_)
-                    | Self::Midi
-                    | Self::RetryCommit(_)
-                    | Self::Graphics(_)
-            )
     }
 
     /// True for what still runs while a question is open: the question
@@ -2339,7 +2281,6 @@ impl App {
 
     /// [`App::apply_at`], between marking where the message came from.
     fn apply_message(&mut self, message: Message, now: Instant) {
-        use loom_canvas::stats::FrameCause;
         // First, before anything can return: a watcher's message is taken.
         // A reading queued from an engine that a new patch, New, or a device
         // change replaced is for another patch: a meter's peak would latch
@@ -2348,27 +2289,7 @@ impl App {
         if !self.watched_message_taken(&message) {
             return;
         }
-        let cause = match &message {
-            Message::Tick => FrameCause::Tick,
-            Message::LiveFrame => FrameCause::Live,
-            Message::Meters(_) | Message::Telemetry(_) => FrameCause::Meters,
-            Message::Lights(_) => FrameCause::Lights,
-            Message::Control(_)
-            | Message::ControlReply
-            | Message::ControlFrame(_)
-            | Message::Located { .. }
-            | Message::Captured { .. } => FrameCause::Control,
-            Message::Canvas(_)
-            | Message::Pane(_)
-            | Message::RowDrag(..)
-            | Message::Key(_)
-            | Message::File(FileAction::Close)
-            | Message::WindowRescaled => FrameCause::Input,
-            Message::Audio(_) | Message::InputAudio(_) | Message::AudioPoll => FrameCause::Audio,
-            Message::StartWatching | Message::BenchDone => FrameCause::Lifecycle,
-            Message::Frame(_) => FrameCause::Forced,
-            _ => FrameCause::Other,
-        };
+        let cause = message.class().frame;
         loom_canvas::stats::request_frame(cause);
         if self.overlays.question.is_some() && !message.allowed_during_question() {
             return;
