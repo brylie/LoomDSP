@@ -3,7 +3,7 @@
 Every port and parameter carries a short label and a one-sentence description, so users can learn what a control does where they use it.
 
 - **Kind:** living specification.
-- **Status:** Implemented, for ports, parameters, and display values ([#118](https://github.com/brylie/LoomDSP/issues/118)). [Module names and summaries](#module-names-and-summaries): Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). [Module IDs and categories](#module-ids-and-categories): Agreed and implemented, M3 (ADR-0075).
+- **Status:** Implemented, for ports, parameters, and display values ([#118](https://github.com/brylie/LoomDSP/issues/118)). [Module names and summaries](#module-names-and-summaries): Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). [Module IDs and categories](#module-ids-and-categories): Agreed and implemented, M3 (ADR-0075). [Levels and saved values](#levels-and-saved-values): Agreed and implemented, M3 (ADR-0076).
 - **Decision behind it:** [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md)
 - **Use case and requirements:** FR-LIB-11, FR-SDK-01, NFR-UX-04
 - **Issues:** #115 (fields and checks), #43 (help pages), [#118](https://github.com/brylie/LoomDSP/issues/118) (display values)
@@ -11,7 +11,7 @@ Every port and parameter carries a short label and a one-sentence description, s
 
 ## Goal
 
-A user hovers over the `n` knob on Clock Divide and wants to know what it does. The knob should say "Division", and the tooltip "Fires on every Nth trigger."
+A user hovers over the `division` knob on Clock Divide and wants to know what it does. The knob should say "Division", and the tooltip "Fires on every Nth trigger."
 
 ## Behaviour
 
@@ -19,7 +19,7 @@ A port or parameter has three texts:
 
 | Field | Example | Stored in patches | Can change |
 |---|---|---|---|
-| `name` | `n` | Yes | Never, once released |
+| `name` | `division` | Yes | Never, once released |
 | `label` | Division | No | Any time |
 | `description` | Fires on every Nth trigger. | No | Any time |
 
@@ -28,7 +28,7 @@ Write each spec as a struct literal:
 ```rust
 params: &[
     ParamSpec {
-        name: "n",
+        name: "division",
         label: "Division",
         description: "Fires on every Nth trigger.",
         min: 1.0,
@@ -48,7 +48,7 @@ params: &[
 1. **Every field is named and required.** There is no `new()`. *Why:* a missing field is then a compile error, and rust-analyzer shows it while typing. With five positional numbers, it was hard to tell the minimum from the default.
 2. **Optional parameter settings live in `ParamOptions`.** Start from `ParamOptions::DEFAULT` and change them with builder methods such as `.integer()` and `.logarithmic()`. *Why:* a new option later then breaks no module. `ParamSpec` as a whole has no default, because the label and description must always be written. It is a constant, not `Default::default()`, because descriptors are `static`.
 3. **Labels and descriptions are not stable IDs.** Reword them whenever it helps. *Why:* patch files store only names, so a new text never breaks a patch. Translation can look text up by module ID plus name.
-4. **A label is a short display name in Title Case**, usually one or two words. *Why:* it sits under a knob on a tile.
+4. **A label is a short display name in sentence case**, usually one or two words: "Bend range", "Low cut". Acronyms, symbols, and units keep their capitals (MIDI, LFO, Q, dB, Hz). Choice names follow the same rule. Text that names a label copies it as shown. *Why:* it sits under a knob on a tile, and one rule for labels and choices reads calmly (ADR-0075).
 5. **A description is one short sentence that fits a tooltip.** Follow the writing style in AGENTS.md: plain words, no em dashes. Longer theory goes in an explainer in `docs/learn/` and in the help page. *Why:* many readers use English as a second language, and a tooltip has little room.
 6. **Missing text is checked in three places.** Text that is empty or only spaces counts as missing.
    - Built-in modules: `const _: () = loom_core::assert_documented(ALL);` in `loom-modules`, so a missing text is a compile error that names the module and port.
@@ -155,6 +155,56 @@ The table, in family order. It matches `CATEGORIES`.
 - [x] Every built-in module ID's prefix is a slug in `CATEGORIES`, its `category` is that slug's name, its `family` is that slug's family, and its name is lowercase words joined by hyphens (test over the registry).
 - [x] Category names and slugs are unique, and every family holds at least one category (test).
 - [x] The rename mapping's category table matches `CATEGORIES` (test in `scripts/tests`).
+
+## Levels and saved values
+
+**Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, and `saved_values_follow_their_unit` in `crates/loom-modules/src/tests.rs`.
+
+A patch file saves each parameter as one number. These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
+
+### Names for level and gain
+
+For the parameters of modules a player can add, the label says what the control is:
+
+| Label | The control reads | Saved as | Used for |
+|---|---|---|---|
+| **Gain** | dB | a linear factor, with the decibel mapping | A fixed trim on a signal that passes through: Amplifier, Audio In. An EQ band's boost or cut ("Low gain") is a number of dB, saved as dB. |
+| **Level** | dB | a linear factor, with the decibel mapping; dB on Level Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Level Constant. |
+| **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because it is Dynamics' only make-up gain. |
+| **Factor** | a plain number, which may be negative | the number | A multiplier: Factor and Offset, Sum, Dynamics' Factor output. |
+| **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, All-Pass. |
+| **Drive** | 0 to 1; the text may show the gain in dB | 0 to 1 | How hard a signal is pushed into a curve. |
+| **Mix** | a share | 0 to 1 | The share of the processed signal. |
+
+"Gain" never names a plain multiplier. An input jack carries a signal, not a control reading: the Amplifier's Level jack multiplies by a linear factor while its Gain knob reads in dB.
+
+### Rules
+
+1. **A share of a whole is saved 0 to 1, or -1 to 1 where it has a sign.** `.percent()` shows it as the value times 100: 0.55 reads "55%", and a typed "55%" sets 0.55. A parameter never has the unit "%". *Why:* a saved 0.5 then means half on every module (audit A-02).
+2. **A trim on a signal is saved as a linear factor** and uses the decibel mapping ([modulation](modulation.md#parameter-mapping)), so its knob reaches silence at the bottom. *Why:* the gain modules multiply, and one form for every trim means `"output": 0.5` is −6 dB everywhere (audit A-03).
+3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Level Constant's level. It is read as written.
+4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
+5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `loom check` fails, instead of loading a wrong number in silence.
+6. **The help page gives the saved range, then how it reads,** such as "0 to 3.98 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0 to 100%)". `ParamSpec::range_text` writes it from the descriptor.
+
+### Keys
+
+A key is a port, parameter, display, or data-slot name (ADR-0075).
+
+- **Lower case words joined by underscores,** a number right after its word (`level1`, `out90`).
+- **A key splits where its label splits, and uses the label's words:** "Low cut" is `low_cut`, "Pre-delay" is `pre_delay`, "Low-pass" is `low_pass`.
+- **Words are spelled out,** except the allowed short words `lfo`, `svf`, `midi`, `adsr`, `mod`, and `freq`, and the symbol `q`. Never a bare letter or abbreviation such as `n` or `op`.
+- **Keys join words with underscores, module IDs with hyphens.** A key and an ID then never look alike. Neither is changed to match the other.
+
+### Acceptance criteria: levels and saved values
+
+- [ ] Every key of every built-in module follows the key rules: the form, and every word is a whole word or on the allowed list (test over the registry).
+- [ ] Every label and choice name is in sentence case, with the allowed acronyms and symbols (test over the registry).
+- [ ] No parameter has the unit "%"; every percent parameter lies within -1 to 1 (test over the registry).
+- [ ] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry).
+- [ ] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test).
+- [ ] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`).
+- [ ] A patch that names an old key fails to load with an error that names it, and so does a control-channel set (test).
 
 ## Out of scope
 
