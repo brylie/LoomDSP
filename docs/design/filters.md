@@ -95,10 +95,11 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
     - The filter is the SVF's low-pass (12 dB per octave) at `20 Hz × 1000^r`, so `r` of 0 is 20 Hz and 1 is 20 kHz.
     - The amplifier multiplies by `r²`. *Why squared:* at half open the sound is 12 dB down and noticeably darker, the shared fall of loudness and brightness that is the point of the module. With `r` alone, the level falls too slowly against the brightness.
     - Both uses both; Filter only keeps the amplifier at 1; Amplifier only keeps the filter open (bypassed, not at 20 kHz).
+    - The filter runs in every mode, so a change of mode crossfades (rule 7) between outputs of one running filter, and none starts from rest.
 22. **The response** is a one-pole follower with a rise time constant of 1 ms and a fall time constant of 30 ms. *Why:* the slow fall is the soft, natural close of an optically coupled gate (a lamp and a light-dependent resistor), and the fast rise keeps a strike's attack. It is also what keeps a stepped control from clicking. The rise and fall are fixed, and Decay sets the strike's own fall.
 23. **A strike** is a rising edge on `trigger`, found by `loom_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -60 dB (0.001) over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
 24. **Silence and closing:** in Both and Amplifier only, `c` of 0 settled gives exact zeros. A closed gate passes nothing.
-25. **Face:** none yet; it takes the Time trace, with the control under the audio. **Spoken line:** "Low-Pass Gate, both, closed. Decay 400 ms." With Open above 0: "Low-Pass Gate, both, 40% open."
+25. **Face:** none yet; it takes the Time trace, with the control under the audio. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
 
 ## All-Pass Stage (MT-FILTER-12)
 
