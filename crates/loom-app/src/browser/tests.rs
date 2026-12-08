@@ -45,7 +45,7 @@ fn a_name_that_starts_with_the_query_comes_first() {
     // "Phase" starts with "phase"; so do "Phase Mirror", "Phase Reset", and
     // the others, and they sort after it by name.
     assert_eq!(
-        ids(&search(&modules(), "phase"))[..8],
+        ids(&search(&modules(), "phase"))[..9],
         [
             "loom.phase.generator",
             "loom.phase.mirror",
@@ -53,6 +53,7 @@ fn a_name_that_starts_with_the_query_comes_first() {
             "loom.phase.reverse",
             "loom.phase.ratio",
             "loom.phase.shift",
+            "loom.phase.split",
             "loom.phase.trigger",
             "loom.phase.warp"
         ]
