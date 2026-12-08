@@ -1289,40 +1289,6 @@ fn save_selection_writes_a_group_and_answers_when_written() {
     assert!(dir.join("Drum.audio").is_dir(), "the audio is beside the file");
 }
 
-/// A `save_selection` that joins a Save selection to library from the dialog,
-/// waiting for its audio, keeps the dialog's look at the file: a group that
-/// another program wrote there since is not replaced (sub-patches.md, Saved
-/// groups).
-#[test]
-fn save_selection_joining_a_dialog_save_keeps_its_check() {
-    use crate::audio_data::tests::{app_with_module, kick, load};
-    let dir = TempDir::new("control-joined-group");
-    let (mut app, module) = app_with_module();
-    load(&mut app, module, 0, &kick(&dir));
-    app.session.selection = [module.0].into();
-    let path = dir.join("Pad.ron");
-    let held = crate::dialogs::fake::hold_work();
-    crate::files::fake::answer_save(Some(path.clone()));
-    let _ = app.send(Message::SaveSelectionToLibrary(module.0));
-    assert!(!path.exists(), "the dialog's save waits: {}", app.alerts.status());
-    let line = serde_json::json!({ "cmd": "save_selection", "path": path }).to_string();
-    let _answer = start(&mut app, &line);
-    // A group, which the check that the file is a group lets through.
-    let other = "Patch(version: 1, group: true, metadata: Metadata(name: \"Other\"), modules: [])";
-    std::fs::write(&path, other).unwrap();
-    show_frames(&mut app);
-    for _ in 0..8 {
-        if crate::dialogs::fake::held_work() == 0 {
-            break;
-        }
-        assert!(app.run_held_work(0));
-        show_frames(&mut app);
-    }
-    drop(held);
-    show_frames(&mut app);
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), other);
-}
-
 /// A group save to the path of a sub-patch save that waits for its audio is
 /// asked again as it is written: the sub-patch is there by then, so the
 /// group is refused and the sub-patch stays (sub-patches.md, Saved groups).

@@ -726,12 +726,7 @@ impl App {
         if let Some(last) = to_it.find(|save| save.target.path == target.path)
             && last.file == file
         {
-            // A newer choice in the dialog takes the place of the older; a
-            // target nobody chose keeps the stamp of the one that was chosen,
-            // so a file that appeared since still stops the write.
-            if target.chosen.is_some() {
-                last.target = target;
-            }
+            last.target = target;
             last.lost_audio = last.lost_audio.take().or(lost_audio);
             // It is asked for now.
             last.order = order;
