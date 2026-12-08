@@ -6,7 +6,16 @@
 use super::MODULE;
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType};
 use loom_modules::{
-    clock::CLOCK, display, lfo::LFO, math, midi, note::CHORD, osc, pitch::SCALE, rand::RANDOM, transport::TRANSPORT, ui,
+    clock::{CLOCK, START_RESET},
+    display,
+    lfo::LFO,
+    math, midi,
+    note::CHORD,
+    osc,
+    pitch::SCALE,
+    rand::RANDOM,
+    transport::TRANSPORT,
+    ui,
 };
 use loom_patch::{Patch, PatchCable, PatchModule};
 
@@ -144,7 +153,8 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 
 /// Whether an input gets a source. A reset would restart its sequence each
 /// time, and a low gate on the Transport's run would stop it for good. The
-/// Transport's reset is driven, so that its position jumps. Chord reads its
+/// Transport's reset is driven, so that its position jumps, and the Start and
+/// Reset Hub's, since passing resets on is its job. Chord reads its
 /// velocity only when a note starts, where a sine source can be below 0 each
 /// time, so it keeps its default of 1. The Buffer Reader ignores its trigger
 /// while its phase has a cable, so a trigger cable would show an input at
@@ -154,6 +164,8 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "run"
     } else if descriptor.id == loom_modules::sample::READER.id {
         input.name != "trigger"
+    } else if descriptor.id == START_RESET.id {
+        true
     } else if descriptor.id == CHORD.id {
         !matches!(input.name, "reset" | "velocity")
     } else {

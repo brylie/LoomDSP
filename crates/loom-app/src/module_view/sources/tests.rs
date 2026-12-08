@@ -23,6 +23,12 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.io.midi-note", "timbre", "no timbre message in the test message"),
     ("loom.note.chord", "pressure", "Chord sends no key pressure"),
     ("loom.note.chord", "timbre", "Chord sends no timbre"),
+    ("loom.phase.span", "bar", "the run stays in the first bar of the span"),
+    ("loom.phase.span", "trigger", "a span of 4 bars outlasts the run"),
+    ("loom.phase.split", "phase5", "the cycle has four parts"),
+    ("loom.phase.split", "phase6", "the cycle has four parts"),
+    ("loom.phase.split", "phase7", "the cycle has four parts"),
+    ("loom.phase.split", "phase8", "the cycle has four parts"),
     ("loom.voice.split", "out2", "one voice comes in"),
     ("loom.voice.split", "out3", "one voice comes in"),
     ("loom.voice.split", "out4", "one voice comes in"),
@@ -49,6 +55,11 @@ const QUIET: &[(&str, &str, &str)] = &[
 const STEADY: &[(&str, &str, &str)] = &[
     ("loom.clock.transport", "playing", "the Transport runs throughout"),
     ("loom.level.constant", "out", "a constant, 1 as it comes"),
+    (
+        "loom.clock.quantise",
+        "gate",
+        "a rise comes in every grid step, so the gate holds high",
+    ),
     ("loom.io.midi-controller", "out", "one control change, held"),
     ("loom.io.midi-note", "gate", "one note, held"),
     ("loom.io.midi-note", "pitch", "one note, held"),
@@ -240,8 +251,10 @@ fn every_input_gets_a_source_of_its_own() {
             let transport = descriptor.id == "loom.clock.transport";
             let chord = descriptor.id == "loom.note.chord";
             let reader = descriptor.id == "loom.sample.reader";
+            let hub = descriptor.id == "loom.clock.start-reset";
             let left_out: &[&str] = match (transport, chord, reader) {
                 (true, ..) => &["run"],
+                _ if hub => &[],
                 (_, true, _) => &["reset", "velocity"],
                 (.., true) => &["trigger"],
                 _ => &["reset"],
