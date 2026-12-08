@@ -658,11 +658,12 @@ pub(crate) fn step(_select: &Select, _cx: &mut Cx<'_>, _up: bool) -> bool {
 }
 
 /// Opens the list for a left press on the select, on its chosen option,
-/// unless it has no options. Asks neither whether it is turned off nor its
-/// layer, as the pointer's hit test already chose it. A press on an open
-/// select never comes here: it is outside the list, which closes.
+/// unless it is turned off or has no options, when the press goes on. It
+/// does not ask its layer, as the pointer's hit test already chose it. A
+/// press on an open select never comes here: it is outside the list,
+/// which closes.
 pub(crate) fn press(select: &Select, cx: &mut Cx<'_>, _bounds: Rect, _point: Point) -> bool {
-    if select.options.is_empty() {
+    if cx.gate.off || select.options.is_empty() {
         return false;
     }
     cx.effects.push(Effect::Open {

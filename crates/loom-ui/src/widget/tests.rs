@@ -134,16 +134,25 @@ fn a_slider_turned_off_still_takes_a_step() {
     assert!(effects.is_empty());
 }
 
-/// A turned-off slider takes no press; a select's press asks neither
-/// whether it is turned off nor its layer, so it opens its list as it did
-/// before it was a widget kind.
+/// A turned-off slider or select takes no press, and the press goes on.
+/// A press asks only whether it is turned off, not its layer, as the
+/// pointer's hit test already chose it: a select on, in any layer, opens.
 #[test]
 fn a_press_on_a_turned_off_widget() {
     let at = bounds().center();
     let slider = Widget::Slider(crate::slider::sample());
     assert_eq!(run(DEAD, |cx| slider.press(cx, bounds(), at)), (false, Vec::new()));
     let select = Widget::Select(crate::select::sample());
-    let (taken, effects) = run(DEAD, |cx| select.press(cx, bounds(), at));
+    let off = Gate {
+        off: true,
+        in_layer: true,
+    };
+    assert_eq!(run(off, |cx| select.press(cx, bounds(), at)), (false, Vec::new()));
+    let on = Gate {
+        off: false,
+        in_layer: false,
+    };
+    let (taken, effects) = run(on, |cx| select.press(cx, bounds(), at));
     assert!(taken);
     assert!(
         matches!(effects.as_slice(), [Effect::Open { at: 1, .. }]),

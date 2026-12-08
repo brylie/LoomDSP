@@ -93,7 +93,8 @@ pub(crate) struct GroupSteps {
 
 /// Whether an element hears an event: two facts, which each kind combines
 /// as its rules say. A slider hears a key only when both allow it; a
-/// select's keys ask only for the input layer, and its press for neither.
+/// select's keys ask only for the input layer, and a press only whether
+/// it is turned off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Gate {
     /// The element is turned off.
