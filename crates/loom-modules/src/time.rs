@@ -253,7 +253,7 @@ fn time_now_text(read: &loom_core::PanelRead<'_>) -> String {
     loom_core::seconds_text(f64::from(seconds), None)
 }
 
-/// A logarithmic time knob, shared with the Reverb's Decay. It glides in its
+/// A logarithmic time knob, shared with the Reverb's Decay and Pre-delay. It glides in its
 /// 0 to 1 position, as the engine's fill does, and at rest it is the knob's
 /// exact value, not one that went through the position and back
 /// (modulation.md, rule 9).

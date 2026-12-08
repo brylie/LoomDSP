@@ -1828,3 +1828,36 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
     };
     assert_eq!(frames.kept_frames(3_000, 48_000.0), 2_816);
 }
+
+/// The registry refuses what a time mapping cannot do (modulation.md,
+/// Parameter mapping).
+#[test]
+fn refuses_impossible_time_parameters() {
+    let refused = |result: Result<(), LoomError>, text: &str| {
+        let error = result.unwrap_err();
+        assert!(error.to_string().contains(text), "{error}");
+    };
+    let whole = with_params!(param("time", 0.0, 2.0, 0.0, "s").integer().time());
+    refused(Registry::new().register(whole).map(drop), "whole-number");
+    let above = with_params!(param("time", 0.01, 2.0, 0.1, "s").time());
+    refused(Registry::new().register(above).map(drop), "minimum of 0");
+    let short = with_params!(param("time", 0.0, 0.0005, 0.0, "s").time());
+    refused(Registry::new().register(short).map(drop), "floor");
+    let at_floor = with_params!(param("time", 0.0, 0.001, 0.0, "s").time());
+    refused(Registry::new().register(at_floor).map(drop), "floor");
+    let ranged = with_params!(
+        param("time", 0.0, 2.0, 0.0, "s")
+            .ranges(
+                &[crate::ParamRange::new(0.0, 1.0), crate::ParamRange::new(0.0, 2.0)],
+                crate::ParamRange::new(0.0, 2.0)
+            )
+            .time()
+    );
+    refused(Registry::new().register(ranged).map(drop), "control ranges");
+    let short_default = with_params!(param("time", 0.0, 2.0, 0.0005, "s").time());
+    refused(Registry::new().register(short_default).map(drop), "default");
+    let fine = with_params!(param("time", 0.0, 2.0, 0.0, "s").time());
+    assert!(Registry::new().register(fine).is_ok());
+    let at_floor = with_params!(param("time", 0.0, 2.0, 0.001, "s").time());
+    assert!(Registry::new().register(at_floor).is_ok());
+}

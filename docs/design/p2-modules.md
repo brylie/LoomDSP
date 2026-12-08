@@ -31,7 +31,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 |---|---|
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `out`, `out2` |
-| Parameters | `mode`: 0 Step (default), 1 Walk. `low`: −10 to 10, default 0. `high`: −10 to 10, default 1. `shape`: 0 Uniform (default), 1 Centred. `step`: 0 to 1, default 0.1. `glide`: 0 to 5 s, default 0. `seed` (rule 1) |
+| Parameters | `mode`: 0 Step (default), 1 Walk. `low`: −10 to 10, default 0. `high`: −10 to 10, default 1. `shape`: 0 Uniform (default), 1 Centred. `step`: 0 to 1, default 0.1. `glide`: 0 to 5 s, default 0, on the [time mapping](modulation.md#parameter-mapping). `seed` (rule 1) |
 | Panel | `low` and `high` on one [range](panel-widgets.md#range) widget. Select lists for `mode` and `shape`. Knobs for `step` and `glide`. `seed` in the inspector only. |
 
 - **Position inside the range.** The module keeps each output's position `u` from 0 to 1, and outputs `low + u × (high − low)`. If `low` is above `high`, the two are swapped. *Why:* a moved or modulated range rescales the output at once, and a walk can never leave it.
@@ -41,7 +41,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Walk mode:** on each trigger, `u` moves by a draw from −`step` to +`step`. `step` is a fraction of the range. *Why no shared two-dimensional step:* it would change how `out` moves depending on whether `out2` is used, and a module cannot see its output cables. A cable must not change another output's sound ([#529](https://github.com/brylie/LoomDSP/issues/529)). Two independent walks still draw a path on an XY scope.
 - **Edges bounce** (settled). A move past 0 or 1 reflects back by the overshoot. *Why:* values stay spread over the whole range and never stick to an edge, as they would if they stopped there.
 - **Shape** (settled). Uniform: every value equally likely. Centred: the mean of two uniform draws, so values near the middle are more likely (a triangle shape). In walk mode, the shape applies to each step's size.
-- **Glide** (settled). With `glide` above 0, each output moves to its new value in a straight line over `glide` seconds. A trigger during a glide starts a new glide from where the output is. At 0 the output steps. When the Smoothing trait (TR-11, FR-SDK-07) exists, `glide` moves onto it.
+- **Glide** (settled). With `glide` above 0, each output moves to its new value in a linear ramp over `glide` seconds. A trigger during a glide starts a new glide from where the output is. At 0 the output steps. When the Smoothing trait (TR-11, FR-SDK-07) exists, `glide` moves onto it.
 - **Start:** both positions start at the middle (0.5). The outputs hold until the first trigger.
 - **Reset** (rule 2) restarts the generator from the seed. In walk mode it also puts both positions back at the middle at once, ending any glide, so the same walk replays. In step mode a running glide finishes, and the outputs then hold until the next trigger.
 
@@ -110,7 +110,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 |---|---|
 | Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
 | Outputs | `gate`, `start`, `end` |
-| Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 2 s, default 0, linear. In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
+| Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 2 s, default 0, on the [time mapping](modulation.md#parameter-mapping). In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
 | Panel | Select lists for `length_mode`, `delay_mode`, and `retrigger`. Knobs for the two times, each in seconds or in notes by its mode, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. With From input, no length knob shows. A [trigger light](panels.md#lights-for-one-sample-triggers) for the shaped gate, since a gate can start and end inside one block. The names "Length mode" and "Delay mode" (Brylie, 2026-12-03) keep the lists apart from the knobs, "Length" and "Delay" |
 
 - **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
@@ -124,7 +124,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
 - **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
 - **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 2 s delay holds 256 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
-- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, which the benchmark checks, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 63 µs with one delay for every gate, 160 µs with a random delay, where each gate goes among the others, and 78 µs with a falling delay, where each goes before a full queue. The medians were the same in five runs. The load average was 45 to 67 on 10 cores, so other programs held up some blocks. In the two runs with no held-up block, the slowest took 254 µs. In the others, single blocks took up to 45 ms.
+- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, which the benchmark checks, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 52 µs with one delay for every gate, 72 µs with a random delay, where each gate goes among the others, and 68 µs with a falling delay, where for its first 0.36 s each gate goes to the front of a full queue. The delay is on the time mapping: the random delay is noise at depth 0.1 around 20 ms, about 9 to 43 ms, and the falling delay a ramp at depth 0.5 from 2 s down to about 45 ms. The load average was 75 to 85 on 10 cores, so other programs held up some blocks: the slowest block of the falling delay took 41 ms, and of the other two at most 82 µs.
 - `length` and `delay` are not smoothed: each is read once per gate.
 - Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - [Triggers and gates](../learn/triggers-and-gates.md#when-a-pulse-must-be-longer) explains why a pulse sometimes must be longer.
@@ -137,7 +137,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 |---|---|
 | Inputs | `in1` to `in8` (default 0), `step` (trigger, default 0), `select` (default 0), `reset` (trigger, default 0) |
 | Output | `out` |
-| Parameters | `mode`: 0 Step (default), 1 Select, 2 Random. `count`: whole number 2 to 8, default 4. `fade`: 0 to 1 s, default 0.005 s. `repeats`: 0 Avoid (default), 1 Allow. `seed` (rule 1) |
+| Parameters | `mode`: 0 Step (default), 1 Select, 2 Random. `count`: whole number 2 to 8, default 4. `fade`: 0 to 1 s, default 0.005 s, on the [time mapping](modulation.md#parameter-mapping). `repeats`: 0 Avoid (default), 1 Allow. `seed` (rule 1) |
 | Panel | One row: a select list for `mode` ([panels](panels.md), rule 6), a number for `count` (principle 11), and a knob for `fade`. `repeats` and `seed` in the inspector only. |
 
 - **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-loomrandsample-hold)).
@@ -147,7 +147,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - `reset` goes to input 1 and restarts the random sequence in every mode (rule 2), so a later switch to Random is repeatable. A modulated `seed` restarts the sequence too. The module starts on input 1. A change of `mode` keeps the current input and the wait.
 - **Stereo.** Both sides make the same picks unless a stereo modulation source is assigned to a Selector parameter. Its channel stays out of its seed, and a new right side copies the left side's random stream ([ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md)). `step`, `select`, and `reset` downmix, so a stereo cable on them cannot part the sides. A stereo modulation source can, because each copy gets its own side ([stereo](stereo.md), rule 17).
 - Lowering `count` below the current input moves to the last input in use.
-- **Fade.** Each input has a gain that moves in a straight line toward 1 (the chosen input) or 0 (the others) over `fade` seconds. The output is the sum of each input times its gain over the sum of the gains. An input at gain 0 is left out, so an infinite one not in use cannot make NaN. At 0 the switch is instant. *Why:* an instant switch clicks on audio; a straight line never overshoots, so the output stays between the inputs, and dividing by the sum keeps the level steady when switches come faster than the fade.
+- **Fade.** Each input has a gain that moves in a linear ramp toward 1 (the chosen input) or 0 (the others) over `fade` seconds. The output is the sum of each input times its gain over the sum of the gains. An input at gain 0 is left out, so an infinite one not in use cannot make NaN. At 0 the switch is instant. *Why:* an instant switch clicks on audio; a linear ramp never overshoots, so the output stays between the inputs, and dividing by the sum keeps the level steady when switches come faster than the fade.
 
 ## Phase shift and Phase reverse (MT-PHASE-05)
 
@@ -404,7 +404,7 @@ Random:
 - [x] Centred puts more values in the middle fifth than in either outer fifth (test).
 - [x] Walk mode never leaves the range on either output, including while the range is modulated (test).
 - [x] A reset replays the same values from the start, in step and walk mode (test).
-- [x] With `glide` 0.1 s, a new value is reached after 0.1 s in a straight line (test).
+- [x] With `glide` 0.1 s, a new value is reached after 0.1 s in a linear ramp (test).
 
 Chance:
 

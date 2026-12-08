@@ -65,8 +65,8 @@ pub use descriptor::{
     MAX_TABLE_FRAMES, MAX_WAVETABLE_SAMPLES, Magnitude, MissingText, ModuleConfig, ModuleDescriptor, ModuleRole,
     NotANumber, Panel, PanelRead, PanelText, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec,
     PatternSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, Stem,
-    StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo, Undocumented, Unplugged, Widget, WidgetKind,
-    assert_documented, category_by_slug, control_takes_modulation, decibel_text, number_text, seconds_text,
+    StepPattern, TIME_FLOOR, Tail, TapsPicture, TapsStems, TapsTime, Tempo, Undocumented, Unplugged, Widget,
+    WidgetKind, assert_documented, category_by_slug, control_takes_modulation, decibel_text, number_text, seconds_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

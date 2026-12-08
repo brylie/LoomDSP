@@ -54,7 +54,7 @@ const MAX_DECIMALS: usize = 6;
 ///
 /// `step` is the size of one 1% step of a linear time's span, in seconds:
 /// each band then shows at least the decimals that make one step change
-/// the text, so Gate Shaper's Delay, 0 to 2 s, reads "1.50 s"
+/// the text, so a linear time on 0 to 2 s reads "1.50 s"
 /// (control-ranges.md, Which parameters). The decimals follow the span,
 /// never the value, so the text keeps its width within a band. `None` for
 /// a logarithmic time, a readout, or a spoken line.

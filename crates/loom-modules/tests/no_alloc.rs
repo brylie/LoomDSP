@@ -161,10 +161,11 @@ fn every_module_never_allocates() {
     }
 }
 
-/// The worst burst for a Gate Shaper: far more edges than it has room for, each
-/// with a shorter delay than the last, so every gate goes to the front of a
-/// full queue and the last one is dropped. In From input mode, each fall of the
-/// input gives a waiting gate its length.
+/// The worst burst for a Gate Shaper: far more edges than it has room for, with
+/// a falling delay, so for the first ~0.36 s each gate goes to the front of a
+/// full queue and the last one is dropped; after that the delay falls more
+/// slowly than time passes, and the gates go to the back. In From input mode,
+/// each fall of the input gives a waiting gate its length.
 #[test]
 fn a_gate_shaper_burst_never_allocates() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
@@ -178,18 +179,22 @@ fn a_gate_shaper_burst_never_allocates() {
     let shaper = c.add_module("loom.gate.shaper").unwrap();
     c.connect_named(edges, "out", shaper, "gate").unwrap();
     c.set_param_named(shaper, "length_mode", 2.0).unwrap();
-    c.set_param_named(shaper, "delay", 1.0).unwrap();
+    c.set_param_named(shaper, "delay", 2.0).unwrap();
     c.add_assignment_named(lfo, "out", shaper, "delay", 0.5).unwrap();
     let gate = c.output_ref(shaper, "gate").unwrap();
     c.add_probe(gate, ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     let (mut kept, mut dropped) = (0, 0);
-    // The ramp starts at 0, so the delay falls from 1 s to 0 in the first half
-    // second, and a gate that rises later starts earlier. Only the last 512
-    // fit, and all of them start before 0.65 s. The ones before them, which
-    // would start after that, are dropped. Then the delay jumps to 2 s and falls
-    // again, so no later gate starts before 1 s.
+    // The delay is on the time mapping, with the knob at 2 s, the top of its
+    // travel. The ramp starts at 0, so the delay falls from 2 s to about
+    // 45 ms in the first half second, and a gate that rises later starts
+    // earlier, until about 0.36 s. Only 512 gates fit, the ones that start
+    // first, and all of them start before 0.65 s. The ones before them,
+    // which would start after that, are dropped. The test catches a queue
+    // of 8192, whose gates play there; a queue of 2048 still drops them all
+    // before 0.65 s, so it would pass. Then the delay jumps to 2 s and stays
+    // there, so no later gate starts before 1 s.
     for block in 0..(2.0 * SAMPLE_RATE) as usize / 512 {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
         let high = parts.telemetry.meters().any(|reading| reading.peak > 0.0);

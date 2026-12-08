@@ -104,6 +104,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             unit: "s",
             options: ParamOptions::DEFAULT,
         }
+        .time()
         .shown_when("delay_mode", &[0]),
         ParamSpec {
             name: "length_note",

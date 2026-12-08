@@ -31,7 +31,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 | **Mode** (`mode`) | Room, Hall, Plate, Cloud, Spring, or Shimmer | Hall | The character of the reverb. |
 | **Size** (`size`) | 0 to 100 % | 70 % | How large the space is; while you move it, the tail bends a little in pitch. |
 | **Decay** (`decay`) | 0.1 to 60 s, logarithmic | 2.8 s | How long the tail lasts: the time for low sounds to fall by 60 dB. |
-| **Pre-delay** (`predelay`) | 0 to 0.25 s | 0.02 s | The gap between the sound and the start of its reverb. |
+| **Pre-delay** (`predelay`) | 0, or 1 ms to 0.25 s, logarithmic | 0.02 s | The gap between the sound and the start of its reverb. |
 | **Diffusion** (`diffusion`) | 0 to 100 % | 70 % | How much sharp attacks are smeared into a smooth, dense wash. |
 | **Damping** (`damping`) | 0 to 100 % | 40 % | How much faster high sounds fade than low ones. |
 | **Modulation** (`modulation`) | 0 to 100 % | 25 % | How much the space slowly moves, which breaks up ringing tones. |
