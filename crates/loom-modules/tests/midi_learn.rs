@@ -874,3 +874,68 @@ fn mapped_controls_land_on_absolute_grid_frames() {
     assert!(reference[96..128].iter().all(|&sample| sample == 100.0 / 127.0));
     assert!(reference[128..].iter().all(|&sample| sample == 1.0));
 }
+
+/// How a Delay Line's Quality changes in [`quality_render`].
+#[derive(Clone, Copy, PartialEq)]
+enum QualityChange {
+    /// It stays on Standard.
+    None,
+    /// A mapped control change sets it to High.
+    Midi,
+    /// A screen edit sets it to High.
+    Screen,
+}
+
+/// The block, of 64 frames, that [`quality_render`] changes Quality on.
+const QUALITY_BLOCK: usize = 10;
+
+/// Noise through a Delay Line at a fractional time, played for 20 blocks of
+/// 64 frames, with its Quality changed to High at the start of
+/// [`QUALITY_BLOCK`] as `change` says. Returns the Delay Line's output.
+fn quality_render(change: QualityChange) -> Vec<f32> {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let noise = c.add_module("loom.osc.noise").unwrap();
+    let line = c.add_module("loom.time.delay").unwrap();
+    c.connect_named(noise, "out", line, "in").unwrap();
+    c.set_param_named(line, "time", 0.000_237).unwrap();
+    let out = c.output_ref(line, "out").unwrap();
+    c.add_probe(out, ProbeKind::Scope).unwrap();
+    let quality = loom_modules::time::DELAY.param_index("quality").unwrap();
+    c.map_midi(CC71, line, quality).unwrap();
+    c.commit().unwrap();
+    let mut rendered = Vec::new();
+    for block in 0..20 {
+        if block == QUALITY_BLOCK {
+            match change {
+                QualityChange::None => {}
+                QualityChange::Midi => send_cc(&mut parts, CC71, 127),
+                QualityChange::Screen => {
+                    parts.controller.set_param(line, quality, 1.0).unwrap();
+                }
+            }
+        }
+        let mut left = [0.0; 64];
+        let mut right = [0.0; 64];
+        parts.engine.process(&mut left, &mut right);
+        for chunk in parts.telemetry.scope() {
+            rendered.extend_from_slice(chunk.samples());
+        }
+    }
+    rendered
+}
+
+/// A Quality is a setting modulation cannot move, but a mapped control
+/// change still sets it, so a player can put it on a button. The change
+/// crossfades exactly as a screen edit does: the same output, sample for
+/// sample, starting on the Standard read and leaving it.
+#[test]
+fn a_mapped_control_change_fades_quality_as_a_screen_edit_does() {
+    let standard = quality_render(QualityChange::None);
+    let midi = quality_render(QualityChange::Midi);
+    let screen = quality_render(QualityChange::Screen);
+    assert_eq!(midi, screen);
+    let at = QUALITY_BLOCK * 64;
+    assert_eq!(midi[..=at], standard[..=at], "the fade starts on the Standard read");
+    assert_ne!(midi[at + 64..], standard[at + 64..], "and moves to High");
+}

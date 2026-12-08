@@ -520,6 +520,7 @@ const VIEWS: &[View] = &[
                 library: format!("zz-lib {i:02}.ron"),
                 name: format!("zz-lib {i:02}"),
                 roles: Vec::new(),
+                group: false,
             })
             .collect();
         ui.send(Message::Browser(crate::browser::Message::Library(library)));

@@ -43,7 +43,7 @@ Patch(
         PatchModule(id: 34, kind: "loom.osc.saw@1", position: Some((1200.0, 1680.0))),
         PatchModule(id: 35, kind: "loom.osc.sine@1", position: Some((1605.0, 1680.0))),
         PatchModule(id: 36, kind: "loom.osc.triangle@1", position: Some((1995.0, 1680.0))),
-        PatchModule(id: 37, kind: "loom.phase.generator@1", position: Some((0.0, 1980.0))),
+        PatchModule(id: 37, kind: "loom.phase.generator@1", position: Some((0.0, 2025.0))),
         PatchModule(id: 38, kind: "loom.phase.scale@1", position: Some((405.0, 1980.0))),
         PatchModule(id: 39, kind: "loom.phase.trigger@1", position: Some((795.0, 1980.0))),
         PatchModule(id: 40, kind: "loom.phase.wrap@1", position: Some((1200.0, 1980.0))),

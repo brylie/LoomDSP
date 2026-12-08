@@ -698,6 +698,29 @@ fn delay() {
         .check(reference!("delay"));
 }
 
+/// Reference render for `loom.time.delay` at High Quality, to pin the
+/// 6-point read across platforms: the same moving time as [`delay`], on a
+/// sine with treble, where the two reads differ.
+#[test]
+fn delay_high() {
+    Harness::new(&time::DELAY)
+        .seconds(0.1)
+        .input(
+            "in",
+            Signal::from_fn(|frame| {
+                let t = frame as f32 / 48_000.0 * std::f32::consts::TAU;
+                0.4 * (220.0 * t).sin() + 0.3 * (7_000.0 * t).sin()
+            }),
+        )
+        .input(
+            "time",
+            Signal::from_fn(|frame| 0.002 * (frame as f32 * 5.0 / 48_000.0 * std::f32::consts::TAU).sin()),
+        )
+        .param("time", 0.015)
+        .param("quality", 1.0)
+        .check(reference!("delay_high"));
+}
+
 /// Reference render for `loom.time.allpass`.
 #[test]
 fn allpass() {
@@ -1446,7 +1469,30 @@ fn lfo_free() {
         .seconds(0.05)
         .param("rate", 40.0)
         .param("shape", 1.0)
+        .reference_outputs(&["out", "out90", "phase"])
         .check(reference!("lfo_free"));
+}
+
+/// Reference render for `loom.mod.lfo`: a free ramp up at 30 Hz with a
+/// reset gate that rises twice, and the four outputs at their offsets.
+#[test]
+fn lfo_reset() {
+    Harness::new(&lfo::LFO)
+        .seconds(0.1)
+        .param("rate", 30.0)
+        .param("shape", 2.0)
+        // High from 21 ms to 40 ms and from 60 ms to 80 ms: two rises.
+        .input(
+            "reset",
+            Signal::from_fn(|i| {
+                if (1_008..1_920).contains(&i) || (2_880..3_840).contains(&i) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .check(reference!("lfo_reset"));
 }
 
 /// Reference render for `loom.mod.lfo`: a synced square, two waves per cycle.
@@ -1458,6 +1504,7 @@ fn lfo_synced() {
         .param("sync", 1.0)
         .param("cycles", 2.0)
         .param("shape", 4.0)
+        .reference_outputs(&["out", "out90", "phase"])
         .check(reference!("lfo_synced"));
 }
 

@@ -82,6 +82,7 @@ impl Ui {
                     library: file,
                     name: format!("{ENTRY_PREFIX} {i:04}"),
                     roles: Vec::new(),
+                    group: false,
                 }
             })
             .collect();

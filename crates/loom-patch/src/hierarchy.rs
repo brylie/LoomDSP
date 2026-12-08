@@ -343,11 +343,15 @@ pub struct Hierarchy {
     top: Stamped<Front>,
 }
 
-/// What the top level exposes, and its designed panel.
+/// What the top level exposes, its designed panel, and whether the patch is
+/// a saved group.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Front {
     exposed: Vec<Exposed>,
     panel: Option<DesignedPanel>,
+    /// The file's `group` mark, kept so a saved group opened on its own
+    /// saves back as a group (sub-patches.md, Saved groups).
+    group: bool,
 }
 
 /// Stands for the patch's own surface where a tile's id names a panel

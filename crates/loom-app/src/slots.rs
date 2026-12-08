@@ -126,7 +126,8 @@ impl App {
             });
         }
         for item in &self.library {
-            if item.roles.iter().any(|r| loom_patch::role_id(r) == state.role.id) {
+            // A saved group is never a part (sub-patches.md, Saved groups).
+            if !item.group && item.roles.iter().any(|r| loom_patch::role_id(r) == state.role.id) {
                 choices.push(SwapChoice {
                     label: item.name.clone(),
                     to: SwapTarget::Library(item.library.clone()),
@@ -343,6 +344,15 @@ impl App {
 
     /// Puts the library part `part` into the slot tile `slot`, as it was read.
     pub(crate) fn swap_added(&mut self, slot: u32, part: String, added: Added) {
+        // A file that became a saved group since the list was made is no
+        // part (sub-patches.md, Saved groups).
+        if added.patch.group {
+            let name = self.session.hierarchy.tile_name(ModuleId(slot)).unwrap_or_default();
+            let shown = name::shown(&name);
+            let why = loom_patch::library::group_refusal(&name::quoted(&part));
+            self.alerts.warn(format!("Cannot swap {shown}: {why}"));
+            return;
+        }
         if let Some(limit) = self.added_audio_past(added.amounts) {
             let name = self.session.hierarchy.tile_name(ModuleId(slot)).unwrap_or_default();
             self.alerts.warn(format!("Cannot swap {}: {limit}", name::shown(&name)));

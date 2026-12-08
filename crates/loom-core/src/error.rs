@@ -108,6 +108,15 @@ pub enum LoomError {
         /// The limit asked for.
         range: String,
     },
+    /// An unmodulated choice, such as a module's Quality, cannot be a
+    /// modulation target. A MIDI mapping can still drive it.
+    #[error("parameter `{param}` of module {module} is a setting that modulation cannot change")]
+    UnmodulatedParam {
+        /// The module.
+        module: ModuleId,
+        /// The parameter name.
+        param: String,
+    },
     /// A transient parameter cannot be modulated or mapped to MIDI, because
     /// it carries a live gesture, not a setting (transient-params.md).
     #[error("parameter `{param}` of module {module} is a live control and cannot be modulated or mapped")]
