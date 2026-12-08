@@ -36,7 +36,7 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 
 ## Panel
 
-11 by 5 grid units.
+13 by 5 grid units.
 
 - Select: **Mode** (`mode`)
 - Knob: **Open** (`open`)

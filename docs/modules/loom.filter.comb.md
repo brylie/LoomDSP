@@ -36,7 +36,7 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 
 ## Panel
 
-11 by 5 grid units.
+13 by 5 grid units.
 
 - Select: **Form** (`form`)
 - Knob: **Frequency** (`frequency`)
