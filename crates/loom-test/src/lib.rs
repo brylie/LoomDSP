@@ -445,12 +445,14 @@ impl Harness {
     /// Sets parameter `name` to `value`, which must lie in its range: a
     /// value outside it panics, so a test that writes a number in an old
     /// unit (a percent where the range is 0 to 1) fails at once and is not
-    /// clamped to a value it did not mean. A test of clamping itself uses
-    /// [`Harness::param_clamped`].
+    /// clamped to a value it did not mean. A value in range is then stored
+    /// exactly as the controller stores it: a whole-number parameter rounds,
+    /// and a time below its floor snaps to the minimum. A test of clamping
+    /// itself uses [`Harness::param_clamped`].
     #[track_caller]
     pub fn param(mut self, name: &str, value: f32) -> Self {
         let index = self.param_in_range(name, value);
-        self.params.push((index, value));
+        self.params.push((index, self.descriptor.params[index].clamp(value)));
         self
     }
 
@@ -480,11 +482,12 @@ impl Harness {
     /// Changes parameter `name` at `seconds` into the render. The value
     /// must lie in its range, as for [`Harness::param`]. The harness ends a
     /// block there, so the change lands on the same frame at every block
-    /// size.
+    /// size. It is stored as [`Harness::param`] stores it.
     #[track_caller]
     pub fn param_at(mut self, seconds: f64, name: &str, value: f32) -> Self {
         let index = self.param_in_range(name, value);
-        self.param_changes.push((seconds, index, value));
+        self.param_changes
+            .push((seconds, index, self.descriptor.params[index].clamp(value)));
         self
     }
 

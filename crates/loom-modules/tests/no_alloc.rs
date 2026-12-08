@@ -247,7 +247,7 @@ fn audio_thread_never_allocates() {
             }
             // Close the loop a buffer later, once the filter has run. The
             // inserted delay is new, so the swap starts it from the old
-            // schedule's last lowpass value (live patching spec, rule 5).
+            // schedule's last low-pass value (live patching spec, rule 5).
             if i % 7 == 1
                 && let Some(&id) = extra.last()
             {

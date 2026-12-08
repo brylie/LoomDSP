@@ -2501,7 +2501,7 @@ fn the_played_transport_is_the_transport_tiles() {
     c.commit().unwrap();
     c.set_param_named(transport, "tempo", 90.0).unwrap();
     c.set_param_named(transport, "beats", 6.0).unwrap();
-    // The denominator's choices are 1, 2, 4, 8, and 16.
+    // `beat_unit`'s choices are 1, 2, 4, 8, and 16.
     c.set_param_named(transport, "beat_unit", 3.0).unwrap();
     assert_eq!(played_tempo(c), 90.0);
     assert_eq!(played_signature(c), loom_core::TimeSignature::new(6, 8));

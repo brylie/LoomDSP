@@ -111,7 +111,7 @@ One case can click once. A Phase output wraps from 1 back to 0, which is no jump
 | Piece | What it does |
 |---|---|
 | `phase_mod` on `loom.osc.sine`, `saw`, `pulse`, `triangle` | Adds to the phase the wave reads, in cycles, after the own phase or a phase cable is chosen. |
-| `own_phase::shift` | The sum: `wrap(wrap(phase) + knob + wrap(pm))`. A phase that is not finite gives 0, and a `phase_mod` that is not finite adds 0. |
+| `own_phase::shift` | The sum: `wrap(wrap(phase) + knob + wrap(phase_mod))`. A phase that is not finite gives 0, and a `phase_mod` that is not finite adds 0. |
 | `loom.phase.shift` (Phase Shift) | The same sum as a module of its own, for any phase. |
 | `own_phase::PM_PORT` | The input's description, shared by the four oscillators. |
 

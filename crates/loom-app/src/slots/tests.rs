@@ -8,7 +8,7 @@ mod displays;
 mod empty;
 
 /// Noise into a Voice sub-patch, out to the audio output. Inside Voice an
-/// SVF has both its lowpass and its highpass cabled to ports, and its
+/// SVF has both its `low_pass` and its `high_pass` cabled to ports, and its
 /// cutoff is exposed on the Voice tile.
 const VOICE: &str = r#"Patch(
     version: 1,
@@ -166,7 +166,7 @@ fn midi_range_fields_follow_the_slot_part_and_mapping_mode() {
 
 /// Make slot from the tile menu: the SVF tile becomes a Filter slot tile
 /// with the role's ports and the SVF's panel, where the SVF stood; the
-/// highpass cable is removed and named; the exposure follows onto the
+/// `high_pass` cable is removed and named; the exposure follows onto the
 /// slot; undo brings the SVF tile back in one step (sub-patches.md, Slots:
 /// Make slot).
 #[test]

@@ -1365,7 +1365,7 @@ fn remove_part_from_a_chain_slot_at_mix_0_changes_no_sample() {
 }
 
 /// A Saw in a Sound source slot, with a Constant of 0.25 into the slot's
-/// `pm`, at the top level.
+/// `phase_mod`, at the top level.
 const PM_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Phase mod slot"),
@@ -1383,9 +1383,9 @@ const PM_SLOT: &str = r#"Patch(
 )
 "#;
 
-/// Swapping a Sound source slot from a Saw to a Sine keeps its `pm` cable:
-/// once the fade is done, the Constant feeds the Sine's `pm`, because
-/// `pm` is part of the role (oscillators.md, Phase modulation).
+/// Swapping a Sound source slot from a Saw to a Sine keeps its `phase_mod` cable:
+/// once the fade is done, the Constant feeds the Sine's `phase_mod`, because
+/// `phase_mod` is part of the role (oscillators.md, Phase modulation).
 #[test]
 fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
     let (mut parts, mut hierarchy) = load(PM_SLOT);
@@ -1400,7 +1400,10 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
                 })
         })
     };
-    assert!(feeds_pm(&parts, "loom.osc.saw"), "the Saw's pm is fed before the swap");
+    assert!(
+        feeds_pm(&parts, "loom.osc.saw"),
+        "the Saw's phase_mod is fed before the swap"
+    );
     hierarchy
         .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.osc.sine@1")
         .expect("the Sine fills Sound source");
@@ -1412,6 +1415,9 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
     hierarchy.finish_all_fades(&mut parts.controller);
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
-    assert!(feeds_pm(&parts, "loom.osc.sine"), "the Sine's pm is fed after the swap");
+    assert!(
+        feeds_pm(&parts, "loom.osc.sine"),
+        "the Sine's phase_mod is fed after the swap"
+    );
     assert!(!feeds_pm(&parts, "loom.osc.saw"), "the Saw is gone");
 }

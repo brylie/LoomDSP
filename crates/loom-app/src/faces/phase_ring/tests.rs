@@ -680,7 +680,7 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
 #[test]
 fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
     let mut ui = reduced_rings(vec![3]);
-    // Set on the Transport's tile, as a player does. The denominator's
+    // Set on the Transport's tile, as a player does. The `beat_unit`'s
     // choices are 1, 2, 4, 8, and 16.
     let c = &mut ui.app_mut().session.controller;
     let transport = c.transport_module().unwrap();

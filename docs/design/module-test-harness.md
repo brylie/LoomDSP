@@ -42,7 +42,7 @@ The crate also has the one folder guard for tests, `TempDir`: a fresh folder, re
 | `.sample_rate(hz)` | 48 000 | Sample rate of the render and of the reference file. |
 | `.seconds(s)` or `.frames(n)` | 0.1 s | Length of the render. |
 | `.input(name, signal)` | not connected | Connects an input to a signal. `is_connected` is true for it. |
-| `.param(name, value)` | descriptor default | Sets a parameter before the render. A value outside the parameter's range panics, so a test that writes a number in an old unit, such as a percent where the range is 0 to 1, fails at once (ADR-0076). |
+| `.param(name, value)` | descriptor default | Sets a parameter before the render. A value outside the parameter's range panics, so a test that writes a number in an old unit, such as a percent where the range is 0 to 1, fails at once (ADR-0076). A value in range is then stored exactly as the controller stores it: a whole-number parameter rounds, and a time below its floor snaps to the minimum. |
 | `.param_clamped(name, value)` | descriptor default | Sets a parameter before the render, clamped as `Controller::set_param` clamps it: for a test of what a value out of range does. |
 | `.data(name, value)` | empty | Gives a [data slot](module-data.md) a value for the whole render. |
 | `.midi(events)` | none | MIDI events. Each event's `frame` counts from the start of the render. |

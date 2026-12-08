@@ -105,7 +105,7 @@ fn every_own_phase_module_runs_its_own_phase() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
-/// Every module that declares a `pm` input has it at input 2, where the
+/// Every module that declares a `phase_mod` input has it at input 2, where the
 /// shared own-phase code binds it, and it moves the wave: a constant 0.25
 /// changes the output, and no cable plays the same as a cable of zeros
 /// ([ADR-0071](../../../docs/adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)).
@@ -115,14 +115,14 @@ fn every_pm_input_is_input_2_and_moves_the_wave() {
         .iter()
         .filter(|d| d.role.factory().is_some() && d.input_index("phase_mod").is_some())
         .collect();
-    assert!(modules.len() >= 4, "the four oscillators take pm");
+    assert!(modules.len() >= 4, "the four oscillators take phase_mod");
     let zeros = [0.0; FRAMES];
     let quarter = [0.25; FRAMES];
     let mut failed = Vec::new();
     for descriptor in modules {
         let pm = descriptor.input_index("phase_mod").unwrap_or_default();
         if pm != 2 {
-            failed.push(format!("{}: pm is input {pm}, not 2", descriptor.id));
+            failed.push(format!("{}: phase_mod is input {pm}, not 2", descriptor.id));
             continue;
         }
         let unplugged = render_with(descriptor, &[]);
@@ -133,7 +133,7 @@ fn every_pm_input_is_input_2_and_moves_the_wave() {
             ));
         }
         if render_with(descriptor, &[(pm, &quarter)]) == unplugged {
-            failed.push(format!("{}: pm 0.25 changes nothing", descriptor.id));
+            failed.push(format!("{}: phase_mod 0.25 changes nothing", descriptor.id));
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));

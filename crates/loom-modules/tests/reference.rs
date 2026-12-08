@@ -84,7 +84,7 @@ fn oscillators_at_pitch() {
 }
 
 /// Reference renders for the four oscillators with phase modulation: an
-/// octave below middle C on the own phase, with `pm` a sine of 0.5 cycle
+/// octave below middle C on the own phase, with `phase_mod` a sine of 0.5 cycle
 /// at the same pitch. Its peak speed is more than the pitch, so the read
 /// runs backward for part of each cycle (`docs/design/oscillators.md`,
 /// Phase modulation).

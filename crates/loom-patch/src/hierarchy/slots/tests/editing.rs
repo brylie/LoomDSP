@@ -83,7 +83,7 @@ fn bad_slot_files_are_refused_naming_the_slot() {
     assert!(error.contains("slot 9") && error.contains("newer"), "{error}");
 }
 
-/// A patch with an SVF whose lowpass and highpass are both cabled, inside a
+/// A patch with an SVF whose `low_pass` and `high_pass` are both cabled, inside a
 /// Voice sub-patch, with an assignment on its resonance and one on its
 /// cutoff from an LFO at the same level.
 const SVF_VOICE: &str = r#"Patch(
@@ -127,8 +127,8 @@ const SVF_VOICE: &str = r#"Patch(
 )
 "#;
 
-/// Make slot from an SVF in place: the cables on `in` and `lowpass` move to
-/// the slot's `in` and `out`, the highpass cable is removed and named, the
+/// Make slot from an SVF in place: the cables on `in` and `low_pass` move to
+/// the slot's `in` and `out`, the `high_pass` cable is removed and named, the
 /// exposure of cutoff follows onto the slot, and the file holds the slot
 /// (sub-patches.md, Slots: Make slot).
 #[test]
@@ -148,7 +148,7 @@ fn make_slot_moves_role_cables_and_drops_the_rest() {
     let slot = made.slot;
     assert_eq!(hierarchy.part_of_slot(slot), Some(svf));
     assert!(hierarchy.is_hidden(svf));
-    // The engine still has in → svf.in and svf.lowpass → out, and no highpass cable.
+    // The engine still has in → svf.in and svf.low_pass → out, and no high_pass cable.
     let flat = cables(&controller);
     assert!(flat.contains(&((1, "out".into()), (svf.0, "in".into()))));
     assert!(flat.contains(&((svf.0, "low_pass".into()), (3, "in".into()))));

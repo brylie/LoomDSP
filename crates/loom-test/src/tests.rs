@@ -1682,3 +1682,25 @@ fn a_clamped_change_lands_at_the_end_of_the_range() {
         .render();
     assert_eq!(render.output("gain")[9], 2.0);
 }
+
+/// [`ECHO`] with a whole-number `gain`, to show that `param` stores a value
+/// as the controller stores it.
+static ECHO_STEPS: ModuleDescriptor = ModuleDescriptor {
+    id: "test.echo_steps",
+    params: &[param("gain", 0.0, 4.0, 1.0, "").integer()],
+    ..ECHO
+};
+
+/// An in-range value on a whole-number parameter rounds, as
+/// `ParamSpec::clamp` rounds it in the controller: 2.5 plays as 3.
+#[test]
+fn an_in_range_value_is_stored_as_the_controller_stores_it() {
+    let render = Harness::new(&ECHO_STEPS)
+        .sample_rate(1_000.0)
+        .frames(10)
+        .param("gain", 2.5)
+        .param_at(0.005, "gain", 1.4)
+        .render();
+    assert_eq!(render.output("gain")[0], 3.0);
+    assert_eq!(render.output("gain")[9], 1.0);
+}

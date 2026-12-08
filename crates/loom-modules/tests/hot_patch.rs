@@ -133,7 +133,7 @@ fn a_cold_right_copy_clicks_and_a_crossfade_only_hides_it() {
 
 #[test]
 fn a_cold_highpass_copy_steps_in_one_sample() {
-    // The highpass output passes the input straight through at first, so a
+    // The high-pass output passes the input straight through at first, so a
     // cold copy steps by the size of the input at the join. A crossfade
     // turns that step into a ramp.
     let join = 4_800;

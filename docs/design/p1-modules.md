@@ -322,7 +322,7 @@ Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 | Outputs | `low_pass`, `high_pass` |
 | Parameter | `cutoff`: 1 to 20000 Hz, logarithmic, default 1000 |
 
-- First order, 6 dB per octave. `highpass = in − lowpass`.
+- First order, 6 dB per octave. `high_pass = in − low_pass`.
 - **The cutoff is smoothed like the SVF, and the coefficient follows the smoothed value each sample.** *Why:* one rule for every filter. A cable into `cutoff` is applied per sample.
 - At the cutoff frequency both outputs are 3 dB down (the −3 dB test, at 100 Hz, 1 kHz, and 10 kHz).
 

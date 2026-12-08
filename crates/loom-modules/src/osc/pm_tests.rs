@@ -193,8 +193,8 @@ fn a_quarter_cycle_of_pm_reads_the_top_and_the_bottom() {
     let pitch = vec![0.0; 8];
     let up = render(&SINE, &pitch, None, Some(&[0.25; 8]));
     let down = render(&SINE, &pitch, None, Some(&[-0.25; 8]));
-    assert!(up[0] > 0.9999, "pm 0.25 at frame 0: {}", up[0]);
-    assert!(down[0] < -0.9999, "pm -0.25 at frame 0: {}", down[0]);
+    assert!(up[0] > 0.9999, "phase_mod 0.25 at frame 0: {}", up[0]);
+    assert!(down[0] < -0.9999, "phase_mod -0.25 at frame 0: {}", down[0]);
 }
 
 /// Each oscillator on its own phase with a moving `phase_mod` equals Phase, then

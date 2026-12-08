@@ -253,7 +253,7 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     }
 }
 
-/// An unpatched Phase Scale with Divide 4 whose bar-phase cable comes from a
+/// An unpatched Phase Scale with Divide 4 whose `bar_phase` cable comes from a
 /// 2-bar Clock: pulling the cable at bar 6.5 hands it to the bar, and it
 /// counts from the song position, so it reads the same as a Clock of 4 bars
 /// from then on. The two are compared through a subtraction, so a

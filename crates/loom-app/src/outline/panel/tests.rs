@@ -138,7 +138,7 @@ fn the_jump_list_is_a_list_box_the_focus_enters_from_the_tree() {
 
 /// No two rows share a key, in any example patch with every module's
 /// connections open: a row's key joins its parts with hyphens
-/// (`module-4-output-lowpass`), so a port named with a hyphen must not
+/// (`module-4-output-low_pass`), so a port named with a hyphen must not
 /// make it equal another's. The layout panics on a duplicate UI ID, so
 /// this finds one before a patch does.
 #[test]

@@ -193,7 +193,8 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 
 - **Lower case words joined by underscores,** a number right after its word (`level1`, `out90`).
 - **A key splits where its label splits, and uses the label's words:** "Low cut" is `low_cut`, "Pre-delay" is `pre_delay`, "Low-pass" is `low_pass`.
-- **Words are spelled out,** except the allowed short words `lfo`, `svf`, `midi`, `adsr`, `mod`, and `freq`, and the symbol `q`. Never a bare letter or abbreviation such as `n` or `op`.
+- **Words are spelled out,** except the allowed short words `lfo`, `svf`, `midi`, `adsr`, `mod`, and `freq`, and the symbol `q`. Never an abbreviation such as `n` or `op`. A single letter is a key word only where the label is that letter, as `a`, `b`, `x`, and `y` are.
+- **A key word of four letters or fewer is on the short-word list or the whole-word list.** The registry test `keys_follow_the_name_rule` checks every key word against both lists, so a new clipped word is a visible decision (ADR-0076).
 - **Keys join words with underscores, module IDs with hyphens.** A key and an ID then never look alike. Neither is changed to match the other.
 
 ### Acceptance criteria: levels and saved values

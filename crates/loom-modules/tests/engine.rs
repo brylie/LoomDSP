@@ -623,7 +623,7 @@ fn modulation_patch_differs_from_the_same_patch_without_assignments() {
 fn plucked_string_patch_rings_at_a3() {
     // docs/design/delay.md, Worked example: `plucked-string.ron` is tuned to
     // A3 (220 Hz at 48 kHz) once `time` (212.88 samples), `delay1` (1 sample),
-    // and the 3,500 Hz SVF lowpass phase delay (~4.28 samples) are summed.
+    // and the 3,500 Hz SVF low-pass phase delay (~4.28 samples) are summed.
     let mut parts = load_raw("plucked-string.ron");
     let note = [Note {
         note: 57,

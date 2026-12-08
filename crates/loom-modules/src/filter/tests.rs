@@ -101,7 +101,7 @@ fn onepole_recovers_from_nan_on_the_cutoff_cable() {
         &[],
     );
     assert!(lp.iter().chain(&hp).all(|v| v.is_finite()), "{lp:?}");
-    // A constant input of 0.5 settles near 0.5 at the lowpass.
+    // A constant input of 0.5 settles near 0.5 at the low-pass.
     assert!((lp[255] - 0.5).abs() < 0.05, "{}", lp[255]);
 }
 

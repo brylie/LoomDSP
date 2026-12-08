@@ -505,8 +505,8 @@ fn mode_index(name: &str) -> f32 {
         .expect("a mode") as f32
 }
 
-/// Sets the Transport's (module 1) tempo and time signature, `numerator`
-/// over a quarter note (the denominator's choice index 2), and the Delay's
+/// Sets the Transport's (module 1) tempo and time signature, `beats`
+/// over a quarter note (`beat_unit`'s choice index 2), and the Delay's
 /// Notes mode on note `note`, then draws.
 fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
     let transport = ui
@@ -1074,7 +1074,7 @@ fn delay_under_lfo(rate: f32, reduced: bool) -> (crate::App, loom_core::ModuleId
 }
 
 /// As [`delay_under_lfo`], with the LFO's assignment on parameter `param`;
-/// on `time_note` the Delay is in Notes mode.
+/// on `note` the Delay is in Notes mode.
 fn delay_with_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, loom_core::ModuleId) {
     use crate::Message;
     use loom_canvas::CanvasEvent;
@@ -1486,7 +1486,7 @@ fn a_ramp_alone_is_a_live_picture_and_an_edit_during_it_steady() {
     );
 }
 
-/// The face reads the Transport's denominator as its choice's index, as the
+/// The face reads the Transport's `beat_unit` as its choice's index, as the
 /// engine does: the default is 4/4, four quarter notes in a bar, and 6 over
 /// index 3 is 6/8, three, so "1 bar" means the bar the Delay plays.
 #[test]

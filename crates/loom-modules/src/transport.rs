@@ -317,7 +317,7 @@ impl Transport {
 }
 
 /// The time signature a Transport's `beats` and `beat_unit` set: the
-/// beats per bar rounded to 1 to 32, and the denominator's choice of 1, 2, 4,
+/// beats per bar rounded to 1 to 32, and `beat_unit`'s choice of 1, 2, 4,
 /// 8, or 16.
 pub fn time_signature_of(numerator: f32, denominator: f32) -> TimeSignature {
     let numerator = numerator.round().clamp(1.0, 32.0) as u32;

@@ -172,7 +172,7 @@ struct Merge {
     selected: usize,
     mode: usize,
     previous_mode: Option<usize>,
-    /// The `handoff` choice as last set: 0 Legato, 1 Retrigger.
+    /// The `hand_off` choice as last set: 0 Legato, 1 Retrigger.
     handoff: usize,
     /// In Retrigger and a selection mode, the voice chosen on the frame
     /// before and whether its gate was high then. `None` until a frame in

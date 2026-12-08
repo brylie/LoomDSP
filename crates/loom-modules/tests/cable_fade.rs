@@ -106,7 +106,7 @@ fn largest_step(signal: &[f32]) -> f32 {
 /// Rule 9's first criterion: a running sine into a filter, its cable
 /// pulled, and the filter's input ramps from the last value to 0 over
 /// 5 ms, the same at every block size. A window on the same cable shows
-/// the input exactly, sample by sample. The filter's highpass shows that
+/// the input exactly, sample by sample. The filter's high-pass shows that
 /// the step a pull would make is gone.
 #[test]
 fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
@@ -138,7 +138,7 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
     }
     assert!(renders.windows(2).all(|w| w[0] == w[1]), "the same at every block size");
 
-    // The filter, on its highpass: with no fade, a pull makes the highpass
+    // The filter, on its high-pass: with no fade, a pull makes the high-pass
     // step by about the held input, because it passes a step whole. With
     // the fade it passes only the corner where the sine's slope meets the
     // ramp's, a small fraction of that. The render is the same at every
@@ -2226,7 +2226,7 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
     }
 }
 
-/// Oscillators, rule 16: pulling a `pm` cable that carries 0.25 from a Sine
+/// Oscillators, rule 16: pulling a `phase_mod` cable that carries 0.25 from a Sine
 /// at middle C ramps the read position back over 5 ms, so the wave does
 /// not jump. The pull lands on frame 39,424, a whole number of buffers at
 /// every block size, where a skipped ramp would jump by about 1.4. From the
