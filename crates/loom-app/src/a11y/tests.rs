@@ -504,6 +504,22 @@ fn drive_s_drive_reads_in_its_mode_s_span_everywhere() {
     assert!((set - 0.5).abs() < 1e-6, "{set}");
     assert_eq!(value(&app), "+24 dB");
 
+    // Typed on the canvas knob, as `typed_target` reads it.
+    app.set_param(drive.0, index, 0.0);
+    let widget = descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.bind() == "drive")
+        .unwrap();
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::TypedValue {
+        module: drive.0,
+        widget,
+        text: "+24 dB".to_string(),
+    }));
+    let set = app.session.controller.graph().node(drive).unwrap().params[index];
+    assert!((set - 0.5).abs() < 1e-6, "typed on the knob: {set}");
+
     let mut ui = crate::ui_test::Ui::with_app(app);
     let update = tree(&mut ui);
     let node = node(&update, widget_node(&mut ui, drive.0, knob));

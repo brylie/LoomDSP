@@ -498,3 +498,64 @@ fn clock_follows_a_modulated_ratio2() {
         );
     }
 }
+
+/// Drive on a sine at drive 1, with `set` parameters set and, when given,
+/// one parameter moved by an assignment of a depth from a source of 1.
+/// Returns 0.3 s of its output.
+fn drive_on_a_sine(set: &[(&str, f32)], modulated: Option<(&str, f32)>) -> Vec<f32> {
+    let mut parts = engine();
+    let sine = parts.controller.add_module("loom.osc.sine").unwrap();
+    let drive = module(&mut parts.controller, "loom.distort.drive", "drive", 1.0);
+    for &(name, value) in set {
+        parts.controller.set_param_named(drive, name, value).unwrap();
+    }
+    parts.controller.connect_named(sine, "out", drive, "in").unwrap();
+    if let Some((name, depth)) = modulated {
+        let amount = source(&mut parts.controller, 1.0);
+        parts
+            .controller
+            .add_assignment_named(amount, "out", drive, name, depth)
+            .unwrap();
+    }
+    listen(&mut parts.controller, drive, "out");
+    parts.controller.commit().unwrap();
+    render(&mut parts, 14_400)
+}
+
+/// The largest difference between two renders after the first 200 ms: past
+/// the 10 ms fade of a change of mode, Match's glide, and the DC blocker's
+/// settling after each, about 32 ms.
+fn after_the_fade(a: &[f32], b: &[f32]) -> f32 {
+    a.iter()
+        .zip(b)
+        .skip(9_600)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max)
+}
+
+/// Drive's Mode, from Overdrive (3) moved two choices up (0.4 of 5 = 2),
+/// plays Fuzz: after the mode fade it gives what Fuzz set on the knob
+/// gives, and not what Overdrive gives (shapers.md, rule 41).
+#[test]
+fn drive_follows_a_modulated_mode() {
+    let moved = drive_on_a_sine(&[("mode", 3.0)], Some(("mode", 0.4)));
+    let fuzz = drive_on_a_sine(&[("mode", 5.0)], None);
+    let overdrive = drive_on_a_sine(&[("mode", 3.0)], None);
+    assert!(
+        after_the_fade(&moved, &fuzz) < 1e-5,
+        "{}",
+        after_the_fade(&moved, &fuzz)
+    );
+    assert!(after_the_fade(&moved, &overdrive) > 0.01);
+}
+
+/// Drive's Match, On moved down by a full depth, plays Off: in Fuzz at
+/// drive 1 that leaves out the row's gain, so the output is louder.
+#[test]
+fn drive_follows_a_modulated_match() {
+    let moved = drive_on_a_sine(&[("mode", 5.0), ("match", 1.0)], Some(("match", -1.0)));
+    let off = drive_on_a_sine(&[("mode", 5.0), ("match", 0.0)], None);
+    let on = drive_on_a_sine(&[("mode", 5.0), ("match", 1.0)], None);
+    assert!(after_the_fade(&moved, &off) < 1e-5, "{}", after_the_fade(&moved, &off));
+    assert!(after_the_fade(&moved, &on) > 0.01);
+}
