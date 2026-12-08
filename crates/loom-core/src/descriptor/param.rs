@@ -854,6 +854,18 @@ impl ParamSpec {
             {
                 return problem("a centred word is empty");
             }
+            // A typed word is a longer form of its side's word, "Left" for
+            // "L", so the shown word and the typed one name the same side.
+            for (typed, word) in [
+                (centred.below_typed, centred.below),
+                (centred.above_typed, centred.above),
+            ] {
+                if !typed.is_empty()
+                    && !(typed.len() > word.len() && typed.to_lowercase().starts_with(&word.to_lowercase()))
+                {
+                    return problem("a centred typed word must start with its side's word and be longer");
+                }
+            }
         }
         let names = self.options.choices;
         if names.is_empty() {

@@ -142,6 +142,10 @@ fn a_pan_glides_from_its_frame_at_constant_power() {
     assert!((right[CHANGE - 1] - from).abs() < 1e-6, "no change before the frame");
     let early = right[CHANGE + 24];
     assert!(early > from && early < to, "it glides, not jumps: {early}");
+    // A tenth of the way through a 5 ms glide the position is about 0.4,
+    // so the left side is about 0.225; a glide of 1 ms or 10 ms is far off.
+    let early_left = left[CHANGE + 24];
+    assert!((early_left - 0.2249).abs() < 0.02, "the glide's pace: {early_left}");
     let settled = right[CHANGE + 240];
     assert!((settled - to).abs() < 0.01 * to, "within 1% at 5 ms: {settled}");
     for i in CHANGE - 1..CHANGE + 480 {
