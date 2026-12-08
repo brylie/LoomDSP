@@ -343,3 +343,29 @@ fn a_reset_while_high_waits_for_a_new_rise() {
     assert_eq!(played.triggers, vec![0, 10, 20, 70, 80, 90]);
     assert!(played.ends.is_empty(), "{:?}", played.ends);
 }
+
+/// A parameter index past the last changes nothing.
+#[test]
+fn an_unknown_parameter_changes_nothing() {
+    let mut module = repeater(&[]);
+    module.set_param(REPEATER.params.len(), 0.5);
+    let fresh = repeater(&[]);
+    assert_eq!(
+        (
+            module.burst,
+            module.in_notes,
+            module.time,
+            module.note,
+            module.count,
+            module.width
+        ),
+        (
+            fresh.burst,
+            fresh.in_notes,
+            fresh.time,
+            fresh.note,
+            fresh.count,
+            fresh.width
+        )
+    );
+}

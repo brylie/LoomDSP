@@ -151,3 +151,11 @@ fn nan_gives_nan() {
         assert!(f(choice, f32::NAN, 1.0).is_nan(), "{choice:?}");
     }
 }
+
+/// A parameter index other than `function` changes nothing.
+#[test]
+fn an_unknown_parameter_changes_nothing() {
+    let mut module = Function { choice: Choice::Root };
+    module.set_param(FUNCTION.params.len(), 0.0);
+    assert_eq!(module.choice, Choice::Root);
+}

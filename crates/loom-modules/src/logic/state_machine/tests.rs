@@ -145,3 +145,13 @@ fn lowering_states_goes_to_state_1() {
     assert!(played.iter().all(|f| f.state == 1 && !f.changed), "{played:?}");
     assert_eq!(played[0].count, 0.0);
 }
+
+/// A parameter index past the last move changes nothing.
+#[test]
+fn an_unknown_parameter_changes_nothing() {
+    let mut module = machine(&[]);
+    let (states, moves) = (module.states, module.moves);
+    module.set_param(StateMachine::FIRST_MOVE + STATES * EVENTS, 3.0);
+    assert_eq!(module.states, states);
+    assert_eq!(module.moves, moves);
+}

@@ -264,3 +264,54 @@ fn a_copy_draws_changes_from_its_own_stream() {
     let right = run_on(&mut copy, 1, &clock);
     assert_ne!(left[0], right[0], "the copy draws its own changes");
 }
+
+/// A copy from another kind of module is refused, and changes nothing.
+#[test]
+fn a_copy_from_another_module_is_refused() {
+    let mut module = register(&[]);
+    let stages = module.stages;
+    let create = crate::logic::STATE_MACHINE.role.factory().expect("a DSP module");
+    let other = create(&loom_core::ModuleConfig {
+        sample_rate: RATE,
+        max_block: 512,
+    });
+    assert!(!module.copy_state_from(other.as_ref()));
+    assert_eq!(module.stages, stages);
+}
+
+/// A parameter index past the last changes nothing.
+#[test]
+fn an_unknown_parameter_changes_nothing() {
+    let mut module = register(&[]);
+    let stages = module.stages;
+    module.set_param(SHIFT_REGISTER.params.len(), 3.0);
+    assert_eq!(module.stages, stages);
+    assert_eq!((module.length, module.change, module.seed), (8.0, 0.0, 1));
+}
+
+/// A seed that an assignment moves refills the stages on the frame it
+/// changes, as a turned seed does, and the same seed again changes nothing.
+#[test]
+fn a_modulated_seed_refills_on_its_frame() {
+    let mut module = register(&[]);
+    let frames = 4;
+    let still = vec![0.0; frames];
+    let seed = [1.0, 1.0, 7.0, 7.0];
+    let mut outs = vec![vec![0.0; frames]; OUTPUTS + 1];
+    let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+    loom_core::testing::run_assigned(
+        &mut module,
+        RATE,
+        &[&still, &still, &still],
+        &[true, true, true],
+        &mut parts,
+        &[(ShiftRegister::SEED, &seed)],
+    );
+    let seeded = register(&[(ShiftRegister::SEED, 7.0)]);
+    let first = register(&[]);
+    assert_eq!(module.stages, seeded.stages);
+    for (k, out) in outs.iter().take(OUTPUTS).enumerate() {
+        assert_eq!(out[1], first.stages[k], "out{} before the change", k + 1);
+        assert_eq!(out[2], seeded.stages[k], "out{} on the change", k + 1);
+    }
+}
