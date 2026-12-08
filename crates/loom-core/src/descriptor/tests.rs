@@ -224,7 +224,7 @@ fn a_span_by_choice_reads_in_the_choice_held() {
         assert_eq!(control.value_text(0.4), text, "mode {mode}, control");
     }
     let defaults = BY_MODE.spec_at(BY_MODE_DRIVE, &[]).unwrap();
-    assert_eq!(defaults.range_text(), "0 dB to +30 dB");
+    assert_eq!(defaults.range_text(), "0 to 1 (shown as 0 dB to +30 dB)");
     // A choice past the end, as a stale saved value might be, takes the last.
     let past = BY_MODE.spec_at(BY_MODE_DRIVE, &[7.0, 0.4]).unwrap();
     assert_eq!(past.db_span(), Some(48.0));
@@ -283,7 +283,7 @@ fn a_span_by_choice_is_checked() {
 fn a_span_by_choice_names_its_choice() {
     assert_eq!(
         BY_MODE.range_text_at_defaults(BY_MODE_DRIVE).as_deref(),
-        Some("0 dB to +30 dB in Middle")
+        Some("0 to 1 (shown as 0 dB to +30 dB in Middle)")
     );
     let mode = BY_MODE.param_index("mode").unwrap();
     assert_eq!(
