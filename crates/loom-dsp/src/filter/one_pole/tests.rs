@@ -73,3 +73,19 @@ fn magnitude_db_is_what_the_filter_measures() {
     }
     assert!((magnitude_db(Response::Low, 1_000.0, 1_000.0, RATE) + 3.0103).abs() < 0.01);
 }
+
+/// The all-pass output has a gain of 1 and the phase `-2 atan(w)`, -90
+/// degrees at the cutoff, at frequencies on both sides of it.
+#[test]
+fn all_pass_is_flat_with_the_theory_phase() {
+    let coefficients = Coefficients::new(1_000.0, crate::testing::RATE);
+    for hz in [50.0, 300.0, 1_000.0, 3_000.0, 12_000.0] {
+        let mut filter = OnePole::new();
+        let (gain, phase) = crate::testing::tone_response(f64::from(hz), |x| filter.tick(x, coefficients).all_pass());
+        let wanted = f64::from(all_pass_phase(1_000.0, hz, crate::testing::RATE));
+        assert!((gain - 1.0).abs() < 1e-3, "{hz} Hz: gain {gain}");
+        assert!((phase - wanted).abs() < 1e-3, "{hz} Hz: phase {phase} against {wanted}");
+    }
+    let at_cutoff = all_pass_phase(1_000.0, 1_000.0, crate::testing::RATE);
+    assert!((at_cutoff + core::f32::consts::FRAC_PI_2).abs() < 1e-5, "{at_cutoff}");
+}

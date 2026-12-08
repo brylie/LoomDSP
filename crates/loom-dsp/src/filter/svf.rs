@@ -70,6 +70,27 @@ pub struct Outputs {
     pub notch: f32,
 }
 
+impl Coefficients {
+    /// The damping, `1 / Q`, these settings were made with.
+    #[inline]
+    pub fn damping(self) -> f32 {
+        self.damping
+    }
+}
+
+impl Outputs {
+    /// The second-order all-pass, for the `coefficients` that made these
+    /// outputs: the notch minus `damping` times the band-pass, which is the
+    /// input minus twice the damped band-pass. Its magnitude is 1 at every
+    /// frequency, and its phase is `-2 atan2(k w, 1 - w²)` of the warped
+    /// frequency `w`, so -180 degrees at the cutoff: the bilinear transform
+    /// of `(s² - k s + 1) / (s² + k s + 1)`.
+    #[inline]
+    pub fn all_pass(self, coefficients: Coefficients) -> f32 {
+        self.notch - coefficients.damping * self.band
+    }
+}
+
 /// The running state of one filter.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Svf {
@@ -112,6 +133,14 @@ impl Svf {
             notch: v2 + high,
         }
     }
+}
+
+/// The phase of [`Outputs::all_pass`] at `at_hz`, in radians: from 0 at DC
+/// through -π at the cutoff to -2π at half the sample rate.
+#[inline]
+pub fn all_pass_phase(cutoff_hz: f32, damping: f32, at_hz: f32, sample_rate: f32) -> f32 {
+    let w = warped(at_hz, prewarp(cutoff_hz, sample_rate), sample_rate);
+    -2.0 * f32::atan2(damping * w, 1.0 - w * w)
 }
 
 /// One of the filter's four responses, for [`magnitude_db`].

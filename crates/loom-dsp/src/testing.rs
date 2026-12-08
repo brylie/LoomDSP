@@ -22,6 +22,24 @@ pub fn tone_gain(hz: f64, amplitude: f64, mut system: impl FnMut(f32) -> f32) ->
     2.0 * f64::hypot(a, b) / f64::from(length) / amplitude
 }
 
+/// The gain and the phase, in radians, of `system` at `hz`, measured as
+/// [`tone_gain`] measures the gain. The phase is in -π to π, and negative
+/// when the output lags.
+pub fn tone_response(hz: f64, mut system: impl FnMut(f32) -> f32) -> (f64, f64) {
+    let step = TAU * hz / f64::from(RATE);
+    let (settle, length) = (96_000, 48_000);
+    let (mut a, mut b) = (0.0, 0.0);
+    for i in 0..settle + length {
+        let phase = step * i as f64;
+        let y = f64::from(system(phase.sin() as f32));
+        if i >= settle {
+            a += y * phase.sin();
+            b += y * phase.cos();
+        }
+    }
+    (2.0 * f64::hypot(a, b) / f64::from(length), b.atan2(a))
+}
+
 /// `hz` as an analogue frequency relative to `cutoff`, under the bilinear
 /// transform.
 pub fn warped(hz: f64, cutoff: f64) -> f64 {

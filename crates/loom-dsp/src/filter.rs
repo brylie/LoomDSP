@@ -8,6 +8,8 @@
 //! assert!((prewarp(12_000.0, 48_000.0) - 1.0).abs() < 1e-6);
 //! ```
 
+pub mod butterworth;
+pub mod comb;
 pub mod crossover;
 pub mod dc_blocker;
 pub mod eq;
