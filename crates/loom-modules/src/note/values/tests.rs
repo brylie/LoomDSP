@@ -65,7 +65,7 @@ fn a_c_major_triad_counts_three_and_lights_c_e_g() {
     assert_eq!(lit(names), [0, 4, 7]);
     let mut displays = [0.0; 2];
     values.displays(&mut displays);
-    assert_eq!(names_of(displays[0]), "C, E, G");
+    assert_eq!(names_of(displays[0], " "), "C E G");
     assert_eq!(displays[1], 3.0);
 }
 
@@ -101,11 +101,11 @@ fn a_non_finite_pitch_lights_c() {
 /// The readout and the spoken line name what is held.
 #[test]
 fn the_words_name_the_notes() {
-    assert_eq!(names_of(0.0), "None");
-    assert_eq!(names_of(f32::from(1_u16 | 1 << 11)), "C, B");
+    assert_eq!(names_of(0.0, " "), "None");
+    assert_eq!(names_of(f32::from(1_u16 | 1 << 11), " "), "C B");
     assert_eq!(
-        names_of(4095.0),
-        "C, C#, D, D#, E, F, F#, G, G#, A, A#, B",
+        names_of(4095.0, " "),
+        "C C# D D# E F F# G G# A A# B",
         "all 12, spelled with sharps as the app's note readouts are"
     );
     let read = |displays: &[f32]| {

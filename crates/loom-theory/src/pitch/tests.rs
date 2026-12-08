@@ -25,6 +25,23 @@ fn a_pitch_between_names_takes_the_nearest() {
     assert_eq!(class_12(cents(1200.0 * 6.0 / 19.0)), 4);
 }
 
+/// A quarter tone above C names C# below middle C as well as above it, so
+/// the name does not depend on the octave (round half up, not away from 0).
+#[test]
+fn a_quarter_tone_takes_the_upper_name_in_every_octave() {
+    let quarter = 0.5 / 120.0;
+    assert_eq!(class_12(quarter), 1, "C4 + 50 cents");
+    assert_eq!(class_12(-0.1 + quarter), 1, "C3 + 50 cents");
+    // Every quarter tone from C-1 to C9 names what a note name on a knob
+    // says: the nearest MIDI note, `round(60 + pitch × 120)`, whose number
+    // is never below 0 there, so a half rounds up.
+    for step in -120_i16..=120 {
+        let pitch = f32::from(step) / 240.0;
+        let note = (60.0 + f64::from(pitch) * 120.0).round() as i64;
+        assert_eq!(i64::from(class_12(pitch)), note.rem_euclid(12), "pitch {pitch}");
+    }
+}
+
 /// Infinity and NaN read as C, never a panic.
 #[test]
 fn a_non_finite_pitch_is_class_0() {

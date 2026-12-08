@@ -167,6 +167,56 @@ fn notes_follow_the_tempo() {
     }
 }
 
+/// A tempo change part way through a rise in Notes changes the rest of it:
+/// a 1/4 half done at 120 beats a minute (250 ms) takes another 500 ms at
+/// 60, so the top is at 750 ms (rule 9).
+#[test]
+fn a_tempo_change_mid_rise_changes_the_rest() {
+    let mut generator = make(&[("time_mode", 1.0), ("rise_note", QUARTER), ("after", 1.0)]);
+    let trigger = pulse(1_200);
+    let mut level = vec![0.0; 1_200];
+    let mut rising = vec![0.0; 1_200];
+    let mut end = vec![0.0; 1_200];
+    for (bpm, range) in [(120.0, 0..250), (60.0, 250..1_200)] {
+        let transport = TransportInfo::new(
+            RATE,
+            TransportSettings {
+                tempo: bpm,
+                ..TransportSettings::default()
+            },
+            0.0,
+        );
+        let silent = vec![0.0; range.len()];
+        run_with_transport(
+            &mut generator,
+            RATE,
+            transport,
+            &[&trigger[range.clone()], &silent],
+            &[true, true],
+            &mut [&mut level[range.clone()], &mut rising[range.clone()], &mut end[range]],
+            &[],
+        );
+    }
+    assert!(level[748] < 1.0, "still rising: {}", level[748]);
+    assert_eq!(level[749], 1.0, "at the top");
+}
+
+/// A rise from above 1 moves down to 1 over the rise time, never in a jump
+/// (rule 1): with the input at 2, no step is larger than 1 per rise frame.
+#[test]
+fn a_rise_from_above_one_does_not_jump() {
+    let mut generator = make(&[("rise", 0.01), ("fall", 0.01)]);
+    let mut trigger = vec![0.0; 100];
+    trigger[50] = 1.0;
+    let [level, _, _] = play(&mut generator, &trigger, &[2.0; 100]);
+    assert_eq!(level[49], 2.0, "the input is reached before the trigger");
+    let step = level[49..]
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0f32, f32::max);
+    assert!(step <= 0.1 + 1e-6, "largest step {step}");
+}
+
 /// The preview starts at 0, reaches 1, and in Fall comes back to 0.
 #[test]
 fn the_preview_draws_the_shape() {

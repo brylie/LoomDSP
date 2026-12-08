@@ -61,7 +61,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
     name: "Function Generator",
     category: "Modulation source",
     family: loom_core::Family::Modulation,
-    description: "A rise to 1 and a fall back to its input, started by a trigger or looped, that slews its input while nothing runs.",
+    description: "A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs.",
     inputs: &[
         PortSpec {
             name: "trigger",
@@ -76,7 +76,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
             name: "in",
             label: "In",
             signal: SignalType::Modulation,
-            description: "Where a fall goes, and what the output follows, slewed, while nothing runs.",
+            description: "Where a fall goes, and what the output follows, smoothed, while nothing runs.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -413,8 +413,10 @@ impl FunctionGenerator {
         for _ in 0..4 {
             match self.stage {
                 Stage::Rise => {
-                    if self.start >= 1.0 {
-                        // Rule 1: a rise that starts at 1 ends at once.
+                    if self.start == 1.0 {
+                        // Rule 1: a rise that starts at 1 ends at once. One
+                        // that starts above 1 moves down to 1 over the rise
+                        // time, as a jump would click.
                         self.level = 1.0;
                         self.stage = Stage::Top;
                         continue;

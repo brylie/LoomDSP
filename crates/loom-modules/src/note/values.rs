@@ -79,12 +79,15 @@ pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[],
     role: ModuleRole::Dsp(|config| Box::new(NoteValues::new(config))),
+    // Both readouts are 12 wide, the size for a readout with its own text:
+    // all 12 names, "C C# D D# E F F# G G# A A# B", do not fit 6 units, and
+    // the count lines up under them.
     panel: Panel::new(
-        6,
+        12,
         4,
         &[
-            Widget::readout_text(0, 0, 6, "names", names_text),
-            Widget::readout(1, 2, 3, "count"),
+            Widget::readout_text(0, 0, 12, "names", names_text),
+            Widget::readout_text(0, 2, 12, "count", count_text),
         ],
     )
     .spoken(spoken_line),
@@ -121,8 +124,9 @@ pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// The note names set in `mask`, C in bit 0, as "C, E, G", or "None".
-pub(crate) fn names_of(mask: f32) -> String {
+/// The note names set in `mask`, C in bit 0, joined by `separator`, as
+/// "C E G", or "None".
+pub(crate) fn names_of(mask: f32, separator: &str) -> String {
     let mask = if mask.is_finite() {
         mask.clamp(0.0, 4095.0) as u16
     } else {
@@ -137,27 +141,38 @@ pub(crate) fn names_of(mask: f32) -> String {
     if names.is_empty() {
         "None".to_string()
     } else {
-        names.join(", ")
+        names.join(separator)
     }
 }
 
-/// The `names` readout's words.
+/// The `names` readout's words, "C E G": spaces, so all 12 fit one line.
 fn names_text(read: &PanelRead<'_>) -> String {
-    names_of(read.displays[NoteValues::NAMES_DISPLAY])
+    names_of(read.displays[NoteValues::NAMES_DISPLAY], " ")
+}
+
+/// How many voices are held, a whole number.
+fn held_count(read: &PanelRead<'_>) -> u32 {
+    let count = read.displays[NoteValues::COUNT_DISPLAY];
+    if count.is_finite() {
+        count.round().clamp(0.0, 16.0) as u32
+    } else {
+        0
+    }
+}
+
+/// The `count` readout's words: the number held.
+fn count_text(read: &PanelRead<'_>) -> String {
+    held_count(read).to_string()
 }
 
 /// "Note values. 3 notes: C, E, G." or "Note values. No notes."
 fn spoken_line(read: &PanelRead<'_>) -> String {
-    let count = read.displays[NoteValues::COUNT_DISPLAY];
-    let count = if count.is_finite() {
-        count.round().max(0.0) as u32
-    } else {
-        0
-    };
-    match count {
+    // Commas in speech, so a screen reader pauses between the names.
+    let names = names_of(read.displays[NoteValues::NAMES_DISPLAY], ", ");
+    match held_count(read) {
         0 => "Note values. No notes.".to_string(),
-        1 => format!("Note values. 1 note: {}.", names_text(read)),
-        n => format!("Note values. {n} notes: {}.", names_text(read)),
+        1 => format!("Note values. 1 note: {names}."),
+        n => format!("Note values. {n} notes: {names}."),
     }
 }
 
@@ -198,10 +213,14 @@ impl Module for NoteValues {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         // Rule 1: the gate cable's width says how many voices there are. A
-        // voice past a narrower pitch cable reads the pitch default.
+        // voice past a narrower pitch cable reads the pitch input's normal,
+        // through `voice_input` (ADR-0043).
         let voices = io.input_width(Self::GATE).voices.min(MAX_VOICES);
-        let pitch_voices = io.input_width(Self::PITCH).voices;
         let gate_sides = io.input_width(Self::GATE).sides;
+        // A voice the cable no longer carries lets go of its gate.
+        for gate in &mut self.gates[voices..] {
+            *gate = GateReader::new();
+        }
         for frame in 0..io.frames() {
             let (mut mask, mut count) = (0_u16, 0_u32);
             for (voice, reader) in self.gates[..voices].iter_mut().enumerate() {
@@ -213,16 +232,8 @@ impl Module for NoteValues {
                     continue;
                 }
                 count += 1;
-                let pitch = if pitch_voices > 1 && voice >= pitch_voices {
-                    0.0
-                } else {
-                    io.voice_input(Self::PITCH, voice, 0)[frame]
-                };
+                let pitch = io.voice_input(Self::PITCH, voice, 0)[frame];
                 mask |= 1 << loom_theory::pitch::class_12(pitch);
-            }
-            // A voice the cable no longer carries lets go of its gate.
-            for gate in &mut self.gates[voices..] {
-                *gate = GateReader::new();
             }
             let sides = io.output_width(Self::COUNT).sides;
             for side in 0..sides {
