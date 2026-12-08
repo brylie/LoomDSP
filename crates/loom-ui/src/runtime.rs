@@ -45,9 +45,7 @@ use crate::widget::{Cx, GroupSteps, KeyPress};
 use crate::window::Window;
 use accesskit::{Action as KitAction, ActionData, ScrollUnit};
 use key_route::{KEY_ROUTE, KeyStep, KeyTurn};
-use loom_ui_core::{
-    Cursor, Event, Key, KeyEvent, Modifiers, Platform, Point, PointerEvent, Rect, Size, TextMeasure, UiId,
-};
+use loom_ui_core::{Cursor, Event, Key, KeyEvent, Modifiers, Point, PointerEvent, Rect, Size, TextMeasure, UiId};
 use std::collections::VecDeque;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -1021,19 +1019,15 @@ impl<A: App> Runtime<A> {
         driver: &mut impl Driver<A::Message>,
         batch: &mut Vec<A::Message>,
     ) -> (bool, bool) {
-        if !matches!(event, Event::Key(_) | Event::Ime(_)) {
-            return (false, false);
-        }
         // A field in a layer below the one taking input, such as a panel
         // under a question, edits nothing: the key, or the input method's
         // event, goes on.
-        let Some(id) = self.focus.id().cloned().filter(|id| self.field_takes_input(id)) else {
+        let Some(id) = self.focus.id().cloned() else {
             return (false, false);
         };
-        let used = match event {
-            Event::Key(key) => self.panels.fields.key(&id, key, now, Platform::current()),
-            Event::Ime(ime) => self.panels.fields.ime(&id, ime, now),
-            _ => return (false, false),
+        let gate = self.gate_of(&id);
+        let Some(used) = self.panels.field_key(&id, event, now, gate) else {
+            return (false, false);
         };
         // The field's copy or cut: the driver writes the clipboard, and a
         // cut deletes on a later turn, once the clipboard took the text
@@ -1065,33 +1059,7 @@ impl<A: App> Runtime<A> {
         if used.committed {
             batch.extend(self.app.field_event(&id, &FieldEvent::Committed(text())));
         }
-        // Home or End in a multi-line field on a Mac shows its start or end,
-        // and the caret stays; any other edit or caret move shows the caret.
-        // Either waits for a current layout, and the last asked for wins.
-        // Home and End move nothing, so they ask for a redraw, whose layout
-        // then scrolls.
-        if let Some(edge) = used.reveal {
-            self.panels.caret_reveal = Some((id.clone(), crate::window::FieldShow::Edge(edge)));
-        } else if used.edited || used.redraw {
-            self.follow_caret(&id);
-        }
         (used.taken, used.redraw || used.reveal.is_some())
-    }
-
-    /// Asks for the caret of the field `id` to be kept in view after an
-    /// edit or a caret move in it, when it shows many lines: the containers
-    /// around it follow at the next layout, which has the field's new
-    /// height (section 8, rule 7). A single-line field scrolls inside
-    /// itself instead.
-    fn follow_caret(&mut self, id: &UiId) {
-        let many = self
-            .panels
-            .fields
-            .get(id)
-            .is_some_and(|field| field.lines() == crate::field::Lines::Many);
-        if many {
-            self.panels.caret_reveal = Some((id.clone(), crate::window::FieldShow::Caret));
-        }
     }
 
     /// Whether the input method is composing in the focused field, while
@@ -1099,9 +1067,7 @@ impl<A: App> Runtime<A> {
     fn composing(&self) -> bool {
         self.focus
             .id()
-            .filter(|id| self.field_takes_input(id))
-            .and_then(|id| self.panels.fields.get(id))
-            .is_some_and(crate::field::FieldState::composing)
+            .is_some_and(|id| self.panels.field_composing(id, self.gate_of(id)))
     }
 
     /// Whether the field with UI ID `id` takes input now: it is one of the
@@ -1109,15 +1075,7 @@ impl<A: App> Runtime<A> {
     /// below [`App::input`]'s layer (section 5, rule 3). A key and a screen
     /// reader's text action both ask this, so the two follow one rule.
     fn field_takes_input(&self, id: &UiId) -> bool {
-        // Its element must still be in its panel: a rebuild may have
-        // removed it before the layout that drops its state.
-        self.panels.fields.has(id)
-            && self.panels.has_node(id)
-            && !self
-                .panels
-                .access_of(id)
-                .is_some_and(crate::access::Access::is_disabled)
-            && self.in_input_layer(id)
+        self.panels.field_takes_input(id, self.gate_of(id))
     }
 
     /// The element a screen reader's action on `id` acts for: the open
@@ -1236,7 +1194,7 @@ impl<A: App> Runtime<A> {
         };
         let used = self.panels.fields.act(&field, action, now);
         if used.changed {
-            self.follow_caret(&field);
+            self.panels.follow_caret(&field);
         }
         if used.edited {
             let text = self
@@ -1536,7 +1494,7 @@ impl<A: App> Runtime<A> {
         let Some((widget, _)) = self.panels.widget_of(&id) else {
             return (false, false);
         };
-        let gate = self.widget_gate(&id);
+        let gate = self.gate_of(&id);
         let mut cx = Cx::new(&id, Some(now), press.modifiers.shift, gate, self.lasting());
         let taken = widget.key_first(&mut cx, &press);
         let effects = cx.effects;
@@ -1683,7 +1641,7 @@ impl<A: App> Runtime<A> {
         let Some((widget, _)) = self.panels.widget_of(&id) else {
             return (false, false);
         };
-        let gate = self.widget_gate(&id);
+        let gate = self.gate_of(&id);
         let group = self
             .panels
             .radio_step(&id, false)
@@ -1709,9 +1667,9 @@ impl<A: App> Runtime<A> {
         to.is_some_and(|to| self.focus_to(Some(to)))
     }
 
-    /// Whether the widget `id` is turned off, and whether it is in the
+    /// Whether the element `id` is turned off, and whether it is in the
     /// layer that takes input, for its kind to weigh.
-    fn widget_gate(&self, id: &UiId) -> crate::widget::Gate {
+    fn gate_of(&self, id: &UiId) -> crate::widget::Gate {
         crate::widget::Gate {
             off: self
                 .panels
@@ -1736,7 +1694,7 @@ impl<A: App> Runtime<A> {
         };
         let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
         let (widget, _) = self.panels.widget_of(&target)?;
-        let gate = self.widget_gate(&target);
+        let gate = self.gate_of(&target);
         let shift = self.pointer.modifiers.shift;
         let mut cx = Cx::new(&target, Some(now), shift, gate, self.lasting());
         let taken = widget.step(&mut cx, up);
@@ -1745,52 +1703,21 @@ impl<A: App> Runtime<A> {
         taken.then_some(false)
     }
 
-    /// The scroll keys on a focused scroll container, which is a stop only
-    /// when nothing inside is (section 5, rule 12; the browsers' keys, as
-    /// the APG has no pattern): Up and Down one line, Page Up and Page Down
-    /// a page less one line, Space and Shift+Space a page, and Home and End
-    /// the top and the bottom. Returns whether the key was taken, and
-    /// whether the content moved.
-    fn scroll_key(&mut self, event: &Event) -> (bool, bool) {
-        let Event::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
+    /// A scroll key on the focused element, for the scroll kind: the
+    /// focused container's own keys, or with `around`, the containers
+    /// around the focus (section 6, rule 6, step 3). Returns whether the
+    /// key was taken, and whether a container moved.
+    fn scroll_key(&mut self, event: &Event, around: bool) -> (bool, bool) {
+        let (Some(press), Some(id)) = (KeyPress::of(event), self.focus.id().cloned()) else {
             return (false, false);
         };
-        let Some(id) = self.focus.id().cloned() else {
-            return (false, false);
-        };
-        let Some(line) = self.panels.scroll_line(&id) else {
-            return (false, false);
-        };
-        if !self.in_input_layer(&id) {
-            return (false, false);
+        let gate = self.gate_of(&id);
+        if around {
+            let moved = self.panels.scroll_key_around(&id, &press, gate);
+            (moved, moved)
+        } else {
+            self.panels.scroll_key(&id, &press, gate)
         }
-        let Some(change) = scroll_change(*key, *modifiers) else {
-            return (false, false);
-        };
-        let moved = self
-            .panels
-            .scroll_container(&id, |at, page, most| change(at, line, page, most));
-        (true, moved)
-    }
-
-    /// A scroll key the focused element did not use goes to the nearest
-    /// scroll container around it, or to one that takes its keys from it
-    /// (section 6, rule 6, step 3; section 5, rule 12). Returns whether a
-    /// container moved, which takes the key.
-    fn bubble_scroll_key(&mut self, event: &Event) -> bool {
-        let Event::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
-            return false;
-        };
-        let Some(id) = self.focus.id().cloned() else {
-            return false;
-        };
-        if !self.in_input_layer(&id) {
-            return false;
-        }
-        let Some(change) = scroll_change(*key, *modifiers) else {
-            return false;
-        };
-        self.panels.scroll_by_key(&id, change)
     }
 
     /// A screen reader's scroll action (section 7, rule 28): ScrollUp,
@@ -2365,7 +2292,7 @@ impl<A: App> Runtime<A> {
                 used
             }
             KeyStep::Scroll => {
-                let (used, changed) = self.scroll_key(event);
+                let (used, changed) = self.scroll_key(event, false);
                 turn.redraw |= changed;
                 used
             }
@@ -2379,7 +2306,7 @@ impl<A: App> Runtime<A> {
             KeyStep::ScrollAround => {
                 // A scroll key the focused element left moved a container
                 // around it, and goes no further.
-                let moved = self.bubble_scroll_key(event);
+                let (moved, _) = self.scroll_key(event, true);
                 turn.redraw |= moved;
                 moved
             }
@@ -2560,7 +2487,7 @@ impl<A: App> Runtime<A> {
             let used = self.panels.fields.finish_cut(&field, cut, now);
             changed |= used.redraw;
             if used.redraw {
-                self.follow_caret(&field);
+                self.panels.follow_caret(&field);
             }
             if used.edited {
                 let text = self
@@ -2610,7 +2537,7 @@ impl<A: App> Runtime<A> {
             let used = self.panels.fields.paste(&field, &text, now);
             changed |= used.redraw;
             if used.redraw {
-                self.follow_caret(&field);
+                self.panels.follow_caret(&field);
             }
             if used.edited {
                 let text = self
@@ -2947,11 +2874,6 @@ pub(crate) fn shown_ring<A: App>(
     Some((id.clone(), window.bounds(id)?))
 }
 
-/// True when no modifier but Shift is held.
-fn plain(modifiers: Modifiers) -> bool {
-    !(modifiers.control || modifiers.alt || modifiers.meta)
-}
-
 /// True when the element with UI ID `id` in `window` is in a layer that
 /// takes input now, by `app`'s input state: the one taking input or one
 /// above it.
@@ -3018,26 +2940,6 @@ pub(crate) fn live_arm<A: App>(window: &Window, app: &A, focus: &Focus, pointer:
     let (armed, moves) = pointer.space.as_ref()?;
     let unmoved = focus.moves == *moves && focus.id() == Some(armed);
     (unmoved && activatable(window, app, armed).is_some_and(Activation::on_space)).then(|| armed.clone())
-}
-
-/// How a scroll key moves a container, from its offset, one line, one page,
-/// and the most it can move (section 5, rule 12; the browsers' keys, as the
-/// APG has no pattern): Up and Down one line, Page Up and Page Down a page
-/// less one line, Space and Shift+Space a page, and Home and End the top and
-/// the bottom. `None` for any other key, or with another modifier.
-fn scroll_change(key: Key, modifiers: Modifiers) -> Option<crate::window::scroll::ScrollChange> {
-    let shift_only = modifiers.shift && plain(modifiers);
-    Some(match key {
-        Key::Up if modifiers.none() => |at, line, _, _| at - line,
-        Key::Down if modifiers.none() => |at, line, _, _| at + line,
-        Key::PageUp if modifiers.none() => |at, line, page, _| at - (page - line).max(line),
-        Key::PageDown if modifiers.none() => |at, line, page, _| at + (page - line).max(line),
-        Key::Space if modifiers.none() => |at, _, page, _| at + page,
-        Key::Space if shift_only => |at, _, page, _| at - page,
-        Key::Home if modifiers.none() => |_, _, _, _| 0.0,
-        Key::End if modifiers.none() => |_, _, _, most| most,
-        _ => return None,
-    })
 }
 
 mod key_route;

@@ -30,6 +30,7 @@
 
 pub(crate) mod block;
 pub(crate) use block::FieldBlock;
+pub(crate) mod keys;
 
 use crate::paint::{editing_contexts, properties};
 use loom_ui_core::{IdKey, ImeEvent, Key, KeyEvent, Platform, Point, Rect, Size, TextStyle, UiId};

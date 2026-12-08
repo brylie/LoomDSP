@@ -1,7 +1,7 @@
 //! A text field's or a text area's place in the layout: its text, measured
 //! as a text's is, one line at least one em wide so an empty field still
-//! has room for its caret. Its editor, keys, clipboard, and screen reader
-//! actions are the rest of `field.rs`, and the runtime's key route.
+//! has room for its caret. Its editor, clipboard, and screen reader
+//! actions are the rest of `field.rs`, and its keys are `field/keys.rs`.
 
 use crate::layout::{Arrange, Grow, Leaf, TextLeaf, TextSource};
 use loom_ui_core::{Color, TextStyle};
