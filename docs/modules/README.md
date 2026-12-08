@@ -61,6 +61,9 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Phase Trigger](loom.phase.trigger.md) | `loom.phase.trigger` | Fires a trigger each time the phase wraps, forward or backward. |
 | [Phase Warp](loom.phase.warp.md) | `loom.phase.warp` | Speeds a phase up and slows it down inside its cycle. The cycles still line up. |
 | [Phase Wrap and Fold](loom.phase.wrap.md) | `loom.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
+| [Repeater](loom.gate.repeater.md) | `loom.gate.repeater` | Repeats a gate at a set spacing while it is high, or fires a burst of a set count from each rising edge. The first repeat fires on the edge itself. |
+| [Shift Register](loom.logic.shift-register.md) | `loom.logic.shift-register` | Passes gates or values down a chain of stages on each clock. In a loop, the last stage feeds the first, and Change sets the chance that it changes on the way round. The first eight stages also make a stepped value. |
+| [State Machine](loom.logic.state-machine.md) | `loom.logic.state-machine` | Moves between numbered states when an event rises, by a table of moves, with one gate out per state. At first, event 1 steps through the states in turn. |
 | [Step Select](loom.gate.step-select.md) | `loom.gate.step-select` | Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled. |
 | [Transport](loom.clock.transport.md) | `loom.clock.transport` | The patch's tempo, time signature, and play state. Every patch has exactly one. |
 
@@ -82,6 +85,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Constant](loom.math.constant.md) | `loom.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
 | [Convert](loom.math.convert.md) | `loom.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](loom.math.divide.md) | `loom.math.divide` | Divides signal A by signal B. Outputs 0 while B is near zero. |
+| [Function](loom.math.function.md) | `loom.math.function` | Applies one chosen function to A, and to B where it takes two values: power, root, exponential, logarithm, rounding, absolute value, sign, minimum, maximum, mean, sine, or cosine. |
 | [Logic](loom.logic.logic.md) | `loom.logic.logic` | Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not. |
 | [Memory](loom.logic.memory.md) | `loom.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |
 | [Multiply](loom.math.multiply.md) | `loom.math.multiply` | Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth. |

@@ -1924,3 +1924,114 @@ fn pitch_quantise_on_trigger() {
         .input("trigger", Signal::from_fn(|frame| trigger(frame % 300 < 10)))
         .check(reference!("pitch_quantise_on_trigger"));
 }
+
+/// Reference renders for `loom.math.function`: one function of each kind on
+/// a ramp from -2 to 2, with B fixed where it is used. Results reach a few
+/// units, so one float step may differ between maths libraries.
+#[test]
+fn function() {
+    let ramp = || Signal::from_fn(|frame| frame as f32 / 480.0 * 4.0 - 2.0);
+    let cases = [
+        ("function_power", 0.0, 3.0),
+        ("function_logarithm", 3.0, 1.0),
+        ("function_round", 4.0, 0.25),
+        ("function_sine", 12.0, 1.0),
+    ];
+    for (name, function, b) in cases {
+        let harness = Harness::new(&math::FUNCTION)
+            .seconds(0.01)
+            .input("a", ramp())
+            .input("b", Signal::constant(b))
+            .param("function", function)
+            .tolerance(1e-5);
+        harness.check_reset();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/reference/{name}.wav"));
+        harness.check(path);
+    }
+}
+
+/// Reference render for `loom.gate.repeater` in While high mode: a gate
+/// held for 30 ms every 60 ms, repeated every 7.3 ms, which is not a whole
+/// number of frames, with a reset in the third gate.
+#[test]
+fn repeater_while_high() {
+    let harness = Harness::new(&gate::REPEATER)
+        .seconds(0.2)
+        .param("time", 0.0073)
+        .param("width", 0.3)
+        .input("gate", Signal::from_fn(|frame| trigger(frame % 2_880 < 1_440)))
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 6_500)));
+    harness.check_reset();
+    assert!(harness.check_copy_state(1_000));
+    harness.check(reference!("repeater_while_high"));
+}
+
+/// Reference render for `loom.gate.repeater` in Burst mode, in notes: a
+/// burst of 5 sixteenths at 300 BPM from a trigger every 0.25 s, so a new
+/// trigger cuts each burst short.
+#[test]
+fn repeater_burst() {
+    let harness = Harness::new(&gate::REPEATER)
+        .seconds(0.6)
+        .sample_rate(16_000.0)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .param("mode", 1.0)
+        .param("time_mode", 1.0)
+        .param("count", 5.0)
+        .input("gate", Signal::from_fn(|frame| trigger(frame % 4_000 < 10)));
+    harness.check_reset();
+    assert!(harness.check_copy_state(3_000));
+    harness.check(reference!("repeater_burst"));
+}
+
+/// Reference render for `loom.logic.shift-register` in Gates mode: a loop of
+/// 5 stages with a 30 % chance of change, clocked every 2 ms.
+#[test]
+fn shift_register_loop() {
+    let harness = Harness::new(&logic::SHIFT_REGISTER)
+        .seconds(0.1)
+        .param("length", 5.0)
+        .param("change", 0.3)
+        .param("seed", 9.0)
+        .input("clock", Signal::from_fn(|frame| trigger(frame % 96 < 48)));
+    harness.check_reset();
+    // A seeded module starts its stream again on a copy (stereo.md, rule 27).
+    harness.check_copy_state_repeatable(1_000);
+    harness.check(reference!("shift_register_loop"));
+}
+
+/// Reference render for `loom.logic.shift-register` in Values mode, fed from
+/// a slow sine: each stage holds the sine one clock later than the stage
+/// before.
+#[test]
+fn shift_register_values() {
+    let harness = Harness::new(&logic::SHIFT_REGISTER)
+        .seconds(0.1)
+        .param("mode", 1.0)
+        .param("source", 1.0)
+        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.002).sin()))
+        .input("clock", Signal::from_fn(|frame| trigger(frame % 240 < 120)));
+    harness.check_reset();
+    // A seeded module starts its stream again on a copy (stereo.md, rule 27).
+    harness.check_copy_state_repeatable(1_000);
+    harness.check(reference!("shift_register_values"));
+}
+
+/// Reference render for `loom.logic.state-machine`: event 1 steps through 3
+/// states, event 2 jumps from State 1 to State 3, and a reset comes late.
+#[test]
+fn state_machine() {
+    let harness = Harness::new(&logic::STATE_MACHINE)
+        .seconds(0.1)
+        .param("states", 3.0)
+        .param("state1_event2", 3.0)
+        .input("event1", Signal::from_fn(|frame| trigger(frame % 480 == 10)))
+        .input("event2", Signal::from_fn(|frame| trigger(frame % 1_440 == 250)))
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 4_000)));
+    harness.check_reset();
+    assert!(harness.check_copy_state(1_000));
+    harness.check(reference!("state_machine"));
+}

@@ -187,7 +187,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-MATH-01 | Arithmetic | Adds, subtracts, multiplies, or divides two or more signals. | | M1 | FR-LIB-05 | Built (`loom.math.add`, `loom.math.subtract`, `loom.math.multiply`, `loom.math.divide`, none with a parameter: a fixed scale or offset is MT-LEVEL-03, [ADR-0072](../adr/0072-math-modules-are-single-purpose.md); Divide outputs 0 while B is within 1e-9 of zero) |
-| MT-MATH-02 | Function | Applies one chosen function: power, root, exponential, logarithm, rounding, absolute value and sign, minimum, maximum, mean, or trigonometry. The tile shows the symbol. | | M3 | New | Planned |
+| MT-MATH-02 | Function | Applies one chosen function: power, root, exponential, logarithm, rounding, absolute value and sign, minimum, maximum, mean, or trigonometry. | | M3 | New | Built (`loom.math.function`, [spec](../design/logic-and-gate-tools.md#function-mt-math-02)) |
 | MT-MATH-03 | Convert | Converts between units: linear and decibels, frequency and pitch. Proposed: between a pair of X and Y values and an angle with a distance, with the angle as a phase. | | M1 | FR-SIG-05 | Built (`loom.math.convert`: dB, level, pitch, Hz; limits are -120 to 120 dB, 0.001 Hz, and pitch 1.0); the X and Y conversion is proposed, not built |
 | MT-MATH-04 | Expression | Evaluates a short typed formula on its inputs. The formula is data, parsed and checked when the patch loads, never run as code (vision, principle 7). | | M3 | New | Planned |
 | MT-LOGIC-01 | Compare | Outputs a gate when one signal is above, below, or equal to another, inside a window, or on a rising or falling edge. Proposed: a soft threshold that a signal below it sometimes passes, less often the further below it is. | | M1 to M3 | FR-LIB-05 | Built (`loom.logic.compare`, with above, below, equal, window, and edge modes, [M1 modules](../design/p1-modules.md#compare-loomlogiccompare)) |
@@ -195,8 +195,8 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-LOGIC-03 | Memory | Stores a gate state: set and reset, toggle, and data on a clock. The latch that cycles through N states is Counter (MT-LOGIC-04), with Step Select for a gate per state. | | M1 to M3 | FR-LIB-05 | Built (`loom.logic.memory`; the N-state latch is `loom.clock.counter`) |
 | MT-LOGIC-04 | Counter | Counts triggers from 0 to N-1, outputs the count as a phase, and fires when it wraps. Covers countdowns and "after N times". | | M3 | FR-LIB-22 | Built (`loom.clock.counter`, [spec](../design/arrangement.md#counter-details)) |
 | MT-LOGIC-05 | Step select | N gate outputs, one high at a time, chosen by a phase. | | M3 | FR-LIB-22 | Built (`loom.gate.step-select`, [spec](../design/arrangement.md#step-select-details)) |
-| MT-LOGIC-06 | Shift register | Passes values or gates down a chain of stages on each clock. In a loop, the last stage feeds the first, and each bit may flip as it comes round, with a set chance: none gives a fixed loop, a little gives a loop that slowly changes. The first eight stages also give a stepped value. | Seed | M3 | New | Planned |
-| MT-LOGIC-07 | State machine | Moves between named states on triggers and conditions, with one gate out per state. | | M3 | FR-LIB-22 | Planned |
+| MT-LOGIC-06 | Shift register | Passes values or gates down a chain of stages on each clock. In a loop, the last stage feeds the first, and each bit may flip as it comes round, with a set chance: none gives a fixed loop, a little gives a loop that slowly changes. The first eight stages also give a stepped value. | Seed | M3 | New | Built (`loom.logic.shift-register`, [spec](../design/logic-and-gate-tools.md#shift-register-mt-logic-06)) |
+| MT-LOGIC-07 | State machine | Moves between numbered states on triggers and conditions, with one gate out per state. Named states wait for a table kind of module data. | | M3 | FR-LIB-22 | Built (`loom.logic.state-machine`, [spec](../design/logic-and-gate-tools.md#state-machine-mt-logic-07)) |
 | MT-LOGIC-08 | Value stack | Stores values and gives them back first-in-first-out or last-in-first-out. | | M3 | New | Planned |
 | MT-LOGIC-09 | Binary code | Converts a number to one gate per bit, and back. | | M3 | New | Planned |
 | MT-LOGIC-10 | Sorter | Sends the high values of a stream one way and the low ones another, with a limit on how long it can go on before it must forget. | | M3 | New | Idea |
@@ -207,8 +207,8 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 |---|---|---|---|---|---|---|
 | MT-GATE-01 | Gate shaper | Sets the length of a gate, delays it, or turns its start or end into a trigger. Proposed: several delayed copies on separate outputs, and a rest time after each gate during which new ones are ignored. | Timebase | M3 | New | Built (`loom.gate.shaper`, [spec](../design/p2-modules.md#gate-shaper-mt-gate-01)); the proposed parts are not built |
 | MT-GATE-02 | Euclidean rhythm | Spreads N hits as evenly as possible over M steps, with rotation. | | M2 | FR-LIB-08 | Built (`loom.gate.euclidean`) |
-| MT-GATE-03 | Repeater | Repeats a gate at a rate while it is high, or fires a quick burst of N triggers from one trigger. | Timebase | M3 | New | Planned |
-| MT-GATE-04 | Euclidean rings (abstraction) | Four Euclidean rhythms read from one phase, each with its own hits, steps, and rotation, so the hits that land together line up under one hand. | | M3 | New | Planned |
+| MT-GATE-03 | Repeater | Repeats a gate at a rate while it is high, or fires a quick burst of N triggers from one trigger. | Timebase | M3 | New | Built (`loom.gate.repeater`, [spec](../design/logic-and-gate-tools.md#repeater-mt-gate-03)) |
+| MT-GATE-04 | Euclidean rings (abstraction) | Four Euclidean rhythms read from one phase, each with its own hits, steps, and rotation, so the hits that land together line up. | | M3 | New | Built (built-in `Euclidean rings`, [spec](../design/logic-and-gate-tools.md#euclidean-rings-mt-gate-04)) |
 
 ## Pitch and scale
 
