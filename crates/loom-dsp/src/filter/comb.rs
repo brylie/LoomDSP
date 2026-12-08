@@ -86,6 +86,10 @@ impl Settings {
     #[inline]
     pub fn new(form: Form, frequency_hz: f32, amount: f32, damping: f32, sample_rate: f32) -> Self {
         debug_assert!(frequency_hz > 0.0, "frequency {frequency_hz}");
+        debug_assert!(
+            frequency_hz <= sample_rate / LAGRANGE6_LOWEST as f32,
+            "frequency {frequency_hz} above the line's shortest delay"
+        );
         debug_assert!((0.0..=1.0).contains(&damping), "damping {damping}");
         let (gain, scale) = match form {
             Form::Peaks => {

@@ -188,6 +188,16 @@ fn the_peaks_loop_holds_a_huge_input() {
     assert_eq!(bend(LOOP_KNEE, LOOP_KNEE, LOOP_CEILING), LOOP_KNEE);
 }
 
+/// The output is not limited, only what goes back into the loop: an impulse
+/// of 100 at Feedback 0.5 comes out as exactly 50 on its first frame, far
+/// above the ceiling (rule 19).
+#[test]
+fn the_output_is_not_limited() {
+    let mut comb = Comb::new(20.0, RATE);
+    let settings = Settings::new(Form::Peaks, 220.0, 0.5, 0.0, RATE);
+    assert_eq!(comb.tick(100.0, settings), 50.0);
+}
+
 /// Below the knee the comb is linear: at Feedback 0.99, twice the input
 /// gives exactly twice the output, bit for bit, over 10,000 frames.
 #[test]

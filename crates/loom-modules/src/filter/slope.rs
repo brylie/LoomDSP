@@ -85,7 +85,7 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "slope",
             label: "Slope",
-            description: "How steeply the filter cuts past the cutoff. At 6 dB per octave the level halves for each octave beyond it; at 24 dB it falls to a sixteenth.",
+            description: "How steeply the filter cuts past the cutoff. At 6 dB per octave the level about halves for each octave beyond it; at 24 dB it falls to about a sixteenth.",
             min: 0.0,
             max: 5.0,
             default: 3.0,

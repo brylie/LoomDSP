@@ -14,6 +14,7 @@ use loom_core::{
     PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::blend::{Law, MemberFade};
+use loom_dsp::filter::flushed;
 use loom_dsp::filter::svf::{Coefficients, Svf};
 use loom_rt::Smoothed;
 
@@ -44,9 +45,6 @@ const STRIKE_END: f32 = 0.031_622_775;
 /// The follower is set to 0 below this, so `r²` stays above the subnormal
 /// range and a closed gate reaches exact zeros (rules 6 and 24).
 const FLUSH_R: f32 = 1e-10;
-
-/// A strike or an output below this is set to 0 (rule 6).
-const FLUSH: f32 = 1e-20;
 
 /// How long a change of mode fades, and how long the knobs glide.
 const GLIDE_SECONDS: f32 = 0.01;
@@ -258,10 +256,7 @@ impl LowPassGate {
         if self.edges.rising(trigger) {
             self.strike = 1.0;
         } else {
-            self.strike *= self.strike_step(decay);
-            if self.strike < FLUSH {
-                self.strike = 0.0;
-            }
+            self.strike = flushed(self.strike * self.strike_step(decay));
         }
         let c = loom_dsp::guard(open + jack + self.strike).clamp(0.0, 1.0);
         let step = if c > self.response { self.rise } else { self.fall };
@@ -312,17 +307,15 @@ impl Module for LowPassGate {
 
             let cutoff = (CLOSED_HZ * 1000f32.powf(r)).clamp(5.0, 0.45 * self.sample_rate);
             let coefficients = Coefficients::new(cutoff, svf_damping(resonance), self.sample_rate);
-            let mut low = self.filter.tick(x, coefficients).low;
-            if low.is_finite() {
+            let low = self.filter.tick(x, coefficients).low;
+            let low = if low.is_finite() {
                 // A ringing filter reaches exact zeros (rule 6).
                 self.filter.flush();
-                if low.abs() < FLUSH {
-                    low = 0.0;
-                }
+                flushed(low)
             } else {
                 self.filter.reset();
-                low = 0.0;
-            }
+                0.0
+            };
             let amp = r * r;
             let mode_out = |mode: usize| match mode {
                 BOTH => amp * low,

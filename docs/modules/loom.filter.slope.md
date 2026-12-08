@@ -30,7 +30,7 @@ A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per o
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Response** (`response`) | Low-pass, High-pass, or All-pass | Low-pass | What the filter passes: below the cutoff, above it, or everything with the phase turned. |
-| **Slope** (`slope`) | 6 dB/oct, 12 dB/oct, 18 dB/oct, 24 dB/oct, 36 dB/oct, or 48 dB/oct | 24 dB/oct | How steeply the filter cuts past the cutoff. At 6 dB per octave the level halves for each octave beyond it; at 24 dB it falls to a sixteenth. |
+| **Slope** (`slope`) | 6 dB/oct, 12 dB/oct, 18 dB/oct, 24 dB/oct, 36 dB/oct, or 48 dB/oct | 24 dB/oct | How steeply the filter cuts past the cutoff. At 6 dB per octave the level about halves for each octave beyond it; at 24 dB it falls to about a sixteenth. |
 | **Cutoff** (`cutoff`) | 20 to 20000 Hz, logarithmic | 1000 Hz | The frequency where the output is 3 dB down, or where the all-pass is half way round. |
 
 ## Panel
@@ -45,7 +45,7 @@ A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per o
 
 ## When to use it
 
-Use the Slope Filter when you want a plain, steep cut with no character of its own. Pick Low-pass or High-pass, then the steepness. "dB per octave" says how fast the level falls past the cutoff: at 6 dB per octave the level halves for each octave further away, so a low-pass at 1 kHz lets 2 kHz through at half level; at 24 dB per octave 2 kHz is down to a sixteenth. 6 dB per octave is gentle, 48 dB per octave is close to a wall. The cutoff is where the level is 3 dB down, at every slope, and there is no resonance peak, so it suits clean jobs such as taking the rumble out of a bass or the fizz off a distorted sound.
+Use the Slope Filter when you want a plain, steep cut with no character of its own. Pick Low-pass or High-pass, then the steepness. "dB per octave" says how fast the level falls past the cutoff: at 6 dB per octave the level halves for each octave further away, so a low-pass at 1 kHz lets 2 kHz through at about half level; at 24 dB per octave 2 kHz is down to about a sixteenth. 6 dB per octave is gentle, 48 dB per octave is close to a wall. The cutoff is where the level is 3 dB down, at every slope, and there is no resonance peak, so it suits clean jobs such as taking the rumble out of a bass or the fizz off a distorted sound.
 
 All-pass leaves every frequency at the same level and only delays them by different amounts. Mixed with the dry signal it gives a phaser's notches; on its own it softens the edges of a click. Each 6 dB of Slope turns the phase a further 90 degrees at the cutoff, so 24 dB turns it a whole cycle there.
 

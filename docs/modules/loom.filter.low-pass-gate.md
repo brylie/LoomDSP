@@ -51,7 +51,7 @@ With nothing patched to Trigger or Open the gate is closed, so you hear nothing:
 
 Use the Low-Pass Gate to close a sound the way a struck object fades: darker as it gets quieter. One control, Open, moves a low-pass filter and an amplifier together. At half open the sound is 12 dB down and much duller.
 
-Strike it with a trigger for a pluck: the gate opens at once, then fades out almost completely over Decay. The close always has a soft, slow tail, so even a short Decay sounds natural rather than clipped. Below a Decay of about 0.1 s that 30 ms tail sets the length, and a strike that short opens the gate only part way, so it also sounds darker. An envelope in the open input does the same with any shape you like.
+Strike it with a trigger for a pluck: the gate opens at once, then fades out almost completely over Decay. The close always has a soft, slow tail, so even a short Decay sounds natural rather than clipped. Below a Decay of about 0.3 s a strike lasts longer than Decay, and at the shortest decays that 30 ms tail sets the length. A strike that short opens the gate only part way, so it also sounds darker. An envelope in the open input does the same with any shape you like.
 
 Filter only keeps the level and moves only the brightness. Amplifier only keeps the brightness and moves only the level. Resonance gives the filter a ring as it closes.
 
