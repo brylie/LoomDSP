@@ -408,7 +408,7 @@ fn voice_merge() {
         .check(reference!("voice_merge"));
 }
 
-/// Voice merge with Gate hand-off set to Retrigger, on the same voices and
+/// Voice merge with Hand-off set to Retrigger, on the same voices and
 /// mode steps as `voice_merge`: each hand-off between held voices drops
 /// `gate` for one sample (#804).
 #[test]

@@ -119,7 +119,7 @@ Canvas.text text "Reset" style=TextStyle { size: 7.5, line_height: 1.2, weight: 
 Canvas.text text "Tempo" style=TextStyle { size: 7.5, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "120.0 BPM" style=TextStyle { size: 7.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "Beats" style=TextStyle { size: 7.5, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Beat unit" style=TextStyle { size: 7.5, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Unit" style=TextStyle { size: 7.5, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 713.0, y: 210.25, width: 200.0, height: 58.75 })
 Canvas.text Quad(Quad { rect: Rect { x: 713.0, y: 210.25, width: 200.0, height: 58.75 }, fill: #22252bff, border: #454954ff, border_width: 1.0, radius: 4.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 800.82, y: 214.25, width: 24.359999, height: 50.75 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })

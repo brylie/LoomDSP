@@ -47,7 +47,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 
 ## When to use it
 
-Use SVF when you want a resonant filter with several outputs. Lowpass, Bandpass, Highpass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
+Use SVF when you want a resonant filter with several outputs. Low-pass, Band-pass, High-pass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
 
 It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the cutoff; high values ring. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it.
 

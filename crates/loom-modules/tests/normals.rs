@@ -68,17 +68,33 @@ fn switch_jack(descriptor: &ModuleDescriptor, port: &loom_core::PortSpec) -> boo
             .any(|p| p.name == port.name && p.min == 0.0 && p.max == 1.0 && p.options.integer)
 }
 
-/// Transport's Run and Reset jacks are switch jacks, by the class and not
-/// by a line of their own, and a gate with no switch is not.
+/// The switch jacks of every built-in module. A new member of the class is
+/// a decision about how a jack and its switch share control (ADR-0076,
+/// jacks, rule 4), so it is added here by hand, not found by the test.
+const SWITCH_JACKS: &[(&str, &str)] = &[(TRANSPORT_MODULE, "run"), (TRANSPORT_MODULE, "reset")];
+
+/// The switch jacks are exactly [`SWITCH_JACKS`]: Transport's Run and
+/// Reset, by the class and not by a line of their own in [`SWITCHED`]. A
+/// module that adds one fails here until the list names it. A gate with no
+/// switch is not one.
 #[test]
 fn transport_run_and_reset_are_switch_jacks() {
-    let transport = loom_modules::registry().get(TRANSPORT_MODULE).unwrap();
-    for name in ["run", "reset"] {
-        let port = &transport.inputs[transport.input_index(name).unwrap()];
-        assert!(switch_jack(transport, port), "{name}");
-    }
+    let registry = loom_modules::registry();
+    let found: Vec<(&str, &str)> = registry
+        .iter()
+        .flat_map(|d| {
+            d.inputs
+                .iter()
+                .filter(|port| switch_jack(d, port))
+                .map(|port| (d.id, port.name))
+        })
+        .collect();
+    assert_eq!(
+        found, SWITCH_JACKS,
+        "a new switch jack is a decision: add it to SWITCH_JACKS"
+    );
     // A gate with no switch of its own reads its normal.
-    let shaper = loom_modules::registry().get("loom.gate.shaper").unwrap();
+    let shaper = registry.get("loom.gate.shaper").unwrap();
     let gate = &shaper.inputs[shaper.input_index("gate").unwrap()];
     assert!(!switch_jack(shaper, gate));
 }

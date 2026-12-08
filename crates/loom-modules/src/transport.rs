@@ -18,7 +18,7 @@ use loom_core::{
     TransportRequest, TriggerFlag, Widget,
 };
 
-/// The denominator names, in order from 0: powers of two.
+/// The beat unit names, in order from 0: powers of two.
 const DENOMINATORS: &[&str] = &["1", "2", "4", "8", "16"];
 
 /// The Transport port and parameter layout, shared with its role declaration.
@@ -185,7 +185,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             Widget::momentary(0, crate::phase::RING_ONE_ROWS + 2, "reset"),
             Widget::number(6, crate::phase::RING_ONE_ROWS, "tempo"),
             Widget::knob(6, crate::phase::RING_ONE_ROWS + 2, "beats").captioned("Beats"),
-            Widget::knob(9, crate::phase::RING_ONE_ROWS + 2, "beat_unit"),
+            Widget::knob(9, crate::phase::RING_ONE_ROWS + 2, "beat_unit").captioned("Unit"),
         ],
     ),
     displays: &[
@@ -316,8 +316,8 @@ impl Transport {
     }
 }
 
-/// The time signature a Transport's `numerator` and `denominator` set: the
-/// numerator rounded to 1 to 32, and the denominator's choice of 1, 2, 4,
+/// The time signature a Transport's `beats` and `beat_unit` set: the
+/// beats per bar rounded to 1 to 32, and the denominator's choice of 1, 2, 4,
 /// 8, or 16.
 pub fn time_signature_of(numerator: f32, denominator: f32) -> TimeSignature {
     let numerator = numerator.round().clamp(1.0, 32.0) as u32;

@@ -98,7 +98,8 @@ pub(super) fn pass_time(params: &[f32], _: Tempo, rate: f64) -> (f64, bool) {
     held_time(params[PASS_TIME], rate, most, Allpass::tick_samples_for)
 }
 
-/// The All-Pass's gain as its `process` uses it, kept inside +-0.95.
+/// The All-Pass's feedback, its gain `g`, as its `process` uses it, kept
+/// inside +-0.95.
 fn pass_gain(params: &[f32]) -> f32 {
     params
         .get(PASS_FEEDBACK)
@@ -165,7 +166,7 @@ pub(super) fn pass_words(read: &PanelRead<'_>) -> String {
 }
 
 /// The All-Pass's face: its impulse response on 0.1 ms to 200 ms, signed,
-/// with the Time handle on its first echo. Gain has no handle: no stem's
+/// with the Time handle on its first echo. Feedback has no handle: no stem's
 /// height moves one way with it.
 pub(super) static PASS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,

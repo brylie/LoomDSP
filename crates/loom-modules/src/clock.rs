@@ -44,7 +44,7 @@ pub(crate) const NOTE_LENGTHS: &[&str] = &[
     "1/32 triplet",
 ];
 
-/// Index of the default rate, 1/4.
+/// Index of the default note length, 1/4.
 const QUARTER: usize = 12;
 
 /// The ratio names, in order from 0: slowest first, as the rates run, so a
@@ -147,7 +147,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "Rises from 0 to 1 once per cycle of the rate, counted from bar 1.",
+            description: "Rises from 0 to 1 once per note length, counted from bar 1.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -303,7 +303,7 @@ static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
     )
 };
 
-/// Index of `rate`.
+/// Index of `note`.
 const RATE: usize = CLOCK.param_index("note").unwrap();
 /// Index of `width`.
 const WIDTH: usize = CLOCK.param_index("width").unwrap();

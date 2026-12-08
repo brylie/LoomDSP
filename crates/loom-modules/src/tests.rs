@@ -926,6 +926,65 @@ const KEYS_NOT_FROM_LABELS: [(&str, &str); 7] = [
     ("loom.display.number", "show"),
 ];
 
+/// The parameters labelled Gain or Level that are saved as a number of dB,
+/// because the value is itself a boost or a level of a made signal
+/// (ADR-0076, rule 2).
+const NUMBERS_OF_DB: &[(&str, &str)] = &[
+    ("loom.filter.eq", "low_gain"),
+    ("loom.filter.eq", "mid_gain"),
+    ("loom.filter.eq", "high_gain"),
+    ("loom.level.constant", "level"),
+];
+
+/// Factors whose convention is read in percent past 100, such as a stereo
+/// width shown 0 to 200% (ADR-0076, rule 1). None is built yet: the module
+/// that adds one adds its entry.
+const PERCENT_PAST_ONE: &[(&str, &str)] = &[];
+
+/// Every entry of an allowlist names a module and a key that exist, so a
+/// rename or a removal never leaves a stale entry that excuses nothing, or
+/// excuses the next module that takes the name.
+#[test]
+fn every_allowlist_entry_names_a_real_key() {
+    let registry = crate::registry();
+    let lists: [(&str, &[(&str, &str)]); 3] = [
+        ("KEYS_NOT_FROM_LABELS", &KEYS_NOT_FROM_LABELS),
+        ("NUMBERS_OF_DB", NUMBERS_OF_DB),
+        ("PERCENT_PAST_ONE", PERCENT_PAST_ONE),
+    ];
+    for (list, entries) in lists {
+        for &(id, key) in entries {
+            let d = registry
+                .resolve(id)
+                .unwrap_or_else(|_| panic!("{list}: no module {id}"));
+            assert!(
+                keys_and_labels(d).iter().any(|&(k, _)| k == key),
+                "{list}: {id} has no key `{key}`"
+            );
+        }
+    }
+    for &(id, key) in NUMBERS_OF_DB.iter().chain(PERCENT_PAST_ONE) {
+        let d = registry.resolve(id).expect("checked above");
+        assert!(d.param_index(key).is_some(), "{id}.{key} is not a parameter");
+    }
+}
+
+/// The short words a key may use for a longer one: the acronyms of
+/// ADR-0075, `mod`, `freq`, and the symbol `q` (ADR-0076, Keys).
+const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"];
+
+/// Whole words of four letters or fewer that keys use. A key word that
+/// short is either one of these or on [`SHORT_WORDS`], so a new clipped
+/// word, such as `res` for resonance, is a visible decision. `a`, `b`,
+/// `x`, and `y` are the names of an input pair or an axis.
+const WHOLE_SHORT_WORDS: &[&str] = &[
+    "a", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end", "fade",
+    "fall", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left", "loop", "low",
+    "mid", "mix", "mode", "mute", "note", "now", "off", "on", "out", "pair", "pan", "pass", "peak", "pre", "rate",
+    "read", "rise", "root", "run", "seed", "show", "size", "step", "sync", "taps", "tilt", "time", "tone", "tune",
+    "unit", "view", "walk", "wrap", "x", "y",
+];
+
 /// Every key is lower-case words joined by underscores, a number right
 /// after its word, and uses its label's words: so a key spells its words
 /// out, as the label does, and the allowed short words (`lfo`, `svf`,
@@ -947,6 +1006,16 @@ fn keys_follow_the_name_rule() {
             if !form {
                 problems.push(format!("{}.{key}: not lower-case words joined by underscores", d.id));
                 continue;
+            }
+            for word in key.split('_') {
+                let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
+                if letters.len() <= 4 && !SHORT_WORDS.contains(&letters) && !WHOLE_SHORT_WORDS.contains(&letters) {
+                    problems.push(format!(
+                        "{}.{key}: `{letters}` is a short word on neither list: spell it out, or add it to \
+                         SHORT_WORDS (ADR-0076) or, if it is a whole word, to WHOLE_SHORT_WORDS",
+                        d.id
+                    ));
+                }
             }
             if label.is_empty() || matches!(key, "in" | "out") || KEYS_NOT_FROM_LABELS.contains(&(d.id, key)) {
                 continue;
@@ -1022,17 +1091,6 @@ fn names_a_level(label: &str) -> bool {
 /// and Level Constant's level.
 #[test]
 fn saved_values_follow_their_unit() {
-    const NUMBERS_OF_DB: [(&str, &str); 4] = [
-        ("loom.filter.eq", "low_gain"),
-        ("loom.filter.eq", "mid_gain"),
-        ("loom.filter.eq", "high_gain"),
-        ("loom.level.constant", "level"),
-    ];
-    // Factors whose convention is read in percent past 100 (ADR-0076, rule 1).
-    const PERCENT_PAST_ONE: [(&str, &str); 1] = [
-        // Stereo width: 0 is mono, 1 as it came in, 2 twice as wide, shown 0 to 200%.
-        ("loom.mix.width", "width"),
-    ];
     let mut problems = Vec::new();
     for d in crate::registry().iter() {
         for p in d.params {

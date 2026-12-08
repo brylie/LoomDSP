@@ -19,7 +19,7 @@ None.
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | unipolar | Rises from 0 to 1 once per cycle of the rate, counted from bar 1. |
+| **Phase** (`phase`) | phase | unipolar | Rises from 0 to 1 once per note length, counted from bar 1. |
 | **Trigger** (`trigger`) | gate | unipolar | Fires once at the start of each cycle while the transport runs. |
 | **Gate** (`gate`) | gate | unipolar | High for the first part of each cycle, as long as the gate width says; it rises only at the start of a cycle. |
 | **Gate 2** (`gate2`) | gate | unipolar | A gate at Ratio 2 and Swing 2. It rises at the start of each cycle. |
@@ -69,15 +69,15 @@ Use Clock when something should happen at a musical rate: a beat for an envelope
 - **Trigger** fires one sample at the start of each cycle. A cycle that starts on bar 1 fires too.
 - **Gate** is high for the first part of each cycle. A width of 50 % gives an even on and off; a short width gives a short pulse.
 
-Bar rates follow the time signature: in 7/8, 1 bar is 3.5 beats. Note rates do not: 1/4 is always one quarter note. Dotted is one and a half times as long, triplet two thirds as long.
+Note lengths in bars follow the time signature: in 7/8, 1 bar is 3.5 beats. Shorter note lengths do not: 1/4 is always one quarter note. Dotted is one and a half times as long, triplet two thirds as long.
 
-Stop works as a note-off: every gate goes low, the phase holds where it stopped, and the trigger does not fire. Start again from bar 1 and every gate rises on the first frame, so an envelope plays a new note. Start from the middle of a cycle and a gate waits for its next cycle. A reset to bar 1 fires once. Turning the rate moves the phase at once, but never fires a trigger or raises a gate by itself.
+Stop works as a note-off: every gate goes low, the phase holds where it stopped, and the trigger does not fire. Start again from bar 1 and every gate rises on the first frame, so an envelope plays a new note. Start from the middle of a cycle and a gate waits for its next cycle. A reset to bar 1 fires once. Turning Note length moves the phase at once, but never fires a trigger or raises a gate by itself.
 
 ## Swing and more gates
 
-Swing makes the second cycle of each pair start late. At 50 % the cycles are even; at about 67 % the second one starts two thirds of the way through the pair, a triplet feel; 80 % is the most. Pairs start again at each bar line, so bar 1 stays on the grid. Cycles of a bar or longer are not swung, so at a rate of 1 bar the Swing knob does nothing.
+Swing makes the second cycle of each pair start late. At 50 % the cycles are even; at about 67 % the second one starts two thirds of the way through the pair, a triplet feel; 80 % is the most. Pairs start again at each bar line, so bar 1 stays on the grid. Cycles of a bar or longer are not swung, so at a note length of 1 bar the Swing knob does nothing.
 
-Gates 2 to 4 each run at their own speed and swing. The controls in one row of the tile go together: **Ratio 2**, **Swing 2**, and **Fired 2** set and show the output **Gate 2**, and the same for 3 and 4. A ratio of "3 times" plays three cycles for each cycle of Rate, "1/3" one cycle for every three, and "Same" follows Rate. Every gate meets the main cycle on bar 1. All four gates share the Width knob.
+Gates 2 to 4 each run at their own speed and swing. The controls in one row of the tile go together: **Ratio 2**, **Swing 2**, and **Fired 2** set and show the output **Gate 2**, and the same for 3 and 4. A ratio of "3 times" plays three cycles for each main cycle, "1/3" one cycle for every three, and "Same" follows Note length. Every gate meets the main cycle on bar 1. All four gates share the Width knob.
 
 ## Example patch
 

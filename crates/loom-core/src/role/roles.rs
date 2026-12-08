@@ -1,7 +1,7 @@
 //! The initial roles (`docs/product/module-catalogue.md`, Roles).
 //!
 //! Sound source takes a pitch, a phase that replaces the source's own, and a
-//! `pm` that moves where the wave is read, all optional, because Noise has
+//! `phase_mod` that moves where the wave is read, all optional, because Noise has
 //! none of them (`docs/design/oscillators.md`, rules 9 and 17). Voice takes the per-voice
 //! signals of ADR-0038, a pitch, a gate, and a velocity, in place of a
 //! "note in". Most core parameters are optional, because the built-in

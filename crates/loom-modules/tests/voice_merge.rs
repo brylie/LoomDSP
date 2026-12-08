@@ -324,7 +324,7 @@ fn a_stereo_input_gives_equal_gate_sides() {
     assert_eq!(render.voice_output("gate", 0, 0)[300], 0.0);
 }
 
-/// `handed_off` with the Gate hand-off choice set: 0 Legato, 1 Retrigger.
+/// `handed_off` with the Hand-off choice set: 0 Legato, 1 Retrigger.
 fn handed_off_with(mode: f32, handoff: f32) -> loom_test::Render {
     Harness::new(&MERGE)
         .frames(1024)

@@ -6,7 +6,7 @@
 - **Refines:** [ADR-0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md), which left units, saved values, and jacks to this decision. [ADR-0016](0016-ports-and-parameters-carry-their-own-text.md) (text carried by ports and parameters).
 - **Related decisions:** [ADR-0007](0007-polymorphic-signal-model.md) (one kind of number on every cable), [ADR-0008](0008-patch-format-ron.md) (patch files), [ADR-0014](0014-modulation-without-cables.md) (assignments), [ADR-0043](0043-unpatched-means-normalled.md), [ADR-0066](0066-a-patched-phase-cable-always-wins.md)
 - **Specification:** [Port and parameter text](../design/port-and-parameter-text.md#levels-and-saved-values), [Modulation, rule 12](../design/modulation.md#rules), [Modulation, Parameter mapping](../design/modulation.md#parameter-mapping)
-- **Research:** [Module design audit](../research/2026-12-06-module-audit.md) (A-02, A-03, A-07, A-16, A-17, A-18, A-19; patterns 3 to 6)
+- **Research:** [Module design audit](../research/2026-12-06-module-audit.md) (A-02, A-03, A-07, A-16, A-18, A-19; patterns 3 to 6)
 - **Decided by:** the navigator, for the maintainer, before 0.1.0.
 
 ## Context
@@ -49,7 +49,7 @@ For the parameters of modules a player can add, the label says what the control 
 
 ### Values in the patch file
 
-1. **A share of a whole is saved 0 to 1 (or -1 to 1 where it has a sign), and a descriptor may show it as a percent.** The percent is the saved value times 100. Only the saved range freezes. A percent past 100 is allowed only for a factor whose usual display is a percent, such as a stereo width saved 0 to 2 and shown 0 to 200%. The registry test lists each one by module and key, with its reason.
+1. **A share of a whole is saved 0 to 1 (or -1 to 1 where it has a sign), and a descriptor may show it as a percent.** The percent is the saved value times 100. Only the saved range freezes. A percent past 100 is allowed only for a factor whose usual display is a percent, as a stereo width saved 0 to 2 would be shown 0 to 200%. The registry test lists each one by module and key, with its reason; none is built yet.
 2. **A trim on a signal is saved as a linear factor and shown in dB** (the decibel mapping): Amplifier and Audio In Gain, Mixer Level, every effect's Output. It reaches silence at the bottom of its knob.
 3. **A value that is itself a number of dB, not a trim, is saved in dB:** Level Constant's level, an EQ band's boost or cut, a threshold, a knee, a range of reduction. It is read as written.
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds, hertz are hertz, and no value is saved in percent or milliseconds.
@@ -61,7 +61,7 @@ For the parameters of modules a player can add, the label says what the control 
 These add to ADR-0075's name rule.
 
 - **A key splits where its label splits.** Words the label writes apart or with a hyphen are joined by an underscore (`low_cut`, `pre_delay`, `low_pass`). A word the label writes whole is whole in the key.
-- **A key and its label use the same words.** A key spells its words out, as an ID does, except a short list of allowed short words: the acronyms of ADR-0075 (`lfo`, `svf`, `midi`, `adsr`), `mod`, and `freq`, and the symbol `q`. So "Phase mod" is `phase_mod`, and "Mid Q" is `mid_q`. A registry test checks every key against the list.
+- **A key and its label use the same words.** A key spells its words out, as an ID does, except a short list of allowed short words: the acronyms of ADR-0075 (`lfo`, `svf`, `midi`, `adsr`), `mod`, and `freq`, and the symbol `q`. So "Phase mod" is `phase_mod`, and "Mid Q" is `mid_q`. A registry test checks every key against the list: a key word of four letters or fewer is on it, or on the test's list of whole short words, so a new clipped word is a visible decision.
 - **Keys join words with underscores, and module IDs with hyphens.** *Why:* a key and an ID then never look alike, so a cable end such as `(3, "low_pass")` cannot be read as a module, and a search for an ID never hits a key. Do not change one to match the other.
 
 ### Jacks for parameters
@@ -80,7 +80,7 @@ A **parameter's jack** is an input that changes a parameter. It follows [modulat
 
 ## Consequences
 
-- One pull request applies the rules to every built module: the keys, labels, and module names left over from ADR-0075, the saved values, the help writer, and audit findings A-16, A-17, and A-19. Breaks are listed in it. No alias or migration (AGENTS.md, Project stage).
+- Two pull requests apply the rules to every built module. The first changes the keys and labels left over from ADR-0075, the saved values, and the help writer, and fixes audit finding A-19. The second fixes audit finding A-16. The module names follow in a third, which changes display text only. Each lists its breaks. No alias or migration (AGENTS.md, Project stage).
 - Modules whose saved values change meaning go to version 2. Their help pages and reference names do not change.
 - `.percent()` shows the value times 100. A surface control on a narrowed range, which shows its place in the range as a percent, uses its own flag.
 - Registry tests check the key form, the label case, that no parameter has the unit "%", that a percent parameter is within -1 to 1, that a parameter labelled Gain, Level, or Output reads in dB, and that a dB parameter saved as dB is on the list of numbers of dB.
@@ -90,4 +90,4 @@ A **parameter's jack** is an input that changes a parameter. It follows [modulat
 
 - **Eurorack** trims are attenuators: a knob scales a signal, and a CV input adds to the knob's setting, as rule 12 says.
 - **The decibel fader** of a mixing desk reads dB and reaches −∞ at the bottom, as the decibel mapping does.
-- **MIDI 1.0** sends a 14-bit pitch bend with its centre at 8192, so up and down are not the same size (A-17).
+- **MIDI 1.0** sends a 14-bit pitch bend with its centre at 8192, so up and down are not the same size.

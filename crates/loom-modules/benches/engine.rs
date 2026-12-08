@@ -237,7 +237,7 @@ enum Cutoff {
     Assigned,
 }
 
-/// Noise into an SVF lowpass, with a sine LFO at about 2 Hz. The LFO runs
+/// Noise into an SVF low-pass, with a sine LFO at about 2 Hz. The LFO runs
 /// in every case and goes to the right output, so only the cutoff path
 /// differs between cases.
 fn modulated_svf(cutoff: Cutoff) -> EngineParts {
@@ -269,7 +269,7 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
     parts
 }
 
-/// Noise into an SVF lowpass, with 16 constants. The first `n` constants
+/// Noise into an SVF low-pass, with 16 constants. The first `n` constants
 /// are assigned to the cutoff, so the fill adds `n` sources per sample.
 /// All 16 run in every case, so the module work stays the same.
 fn assigned_svf(n: usize) -> EngineParts {

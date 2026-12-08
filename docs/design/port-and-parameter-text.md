@@ -21,7 +21,7 @@ A port or parameter has three texts:
 |---|---|---|---|
 | `name` | `division` | Yes | Never, once released |
 | `label` | Division | No | Any time |
-| `description` | Fires on every Nth trigger. | No | Any time |
+| `description` | How many clocks make one firing. | No | Any time |
 
 Write each spec as a struct literal:
 
@@ -30,7 +30,7 @@ params: &[
     ParamSpec {
         name: "division",
         label: "Division",
-        description: "Fires on every Nth trigger.",
+        description: "How many clocks make one firing.",
         min: 1.0,
         max: 64.0,
         default: 2.0,
@@ -158,7 +158,7 @@ The table, in family order. It matches `CATEGORIES`.
 
 ## Levels and saved values
 
-**Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, and `saved_values_follow_their_unit` in `crates/loom-modules/src/tests.rs`.
+**Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, `saved_values_follow_their_unit`, and `every_allowlist_entry_names_a_real_key` in `crates/loom-modules/src/tests.rs`, and `a_percent_reads_the_value_times_100` in `crates/loom-core/src/descriptor/param/tests.rs`.
 
 A patch file saves each parameter as one number. These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
 
@@ -180,12 +180,12 @@ For the parameters of modules a player can add, the label says what the control 
 
 ### Rules
 
-1. **A share of a whole is saved 0 to 1, or -1 to 1 where it has a sign.** `.percent()` shows it as the value times 100: 0.55 reads "55%", and a typed "55%" sets 0.55. A parameter never has the unit "%". A percent past 100 is allowed only for a factor whose usual display is a percent, such as Width, saved 0 to 2 and shown 0 to 200%; the registry test lists each by module and key. *Why:* a saved 0.5 then means half on every module (audit A-02).
+1. **A share of a whole is saved 0 to 1, or -1 to 1 where it has a sign.** `.percent()` shows it as the value times 100: 0.55 reads "55%", and a typed "55%" sets 0.55. A parameter never has the unit "%". A percent past 100 is allowed only for a factor whose usual display is a percent, as a stereo width saved 0 to 2 would be shown 0 to 200%; the registry test lists each by module and key, and none is built yet. *Why:* a saved 0.5 then means half on every module (audit A-02).
 2. **A trim on a signal is saved as a linear factor** and uses the decibel mapping ([modulation](modulation.md#parameter-mapping)), so its knob reaches silence at the bottom. *Why:* the gain modules multiply, and one form for every trim means `"output": 0.5` is −6 dB everywhere (audit A-03).
 3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Level Constant's level. It is read as written.
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
 5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `loom check` fails, instead of loading a wrong number in silence.
-6. **The help page gives the saved range, then how it reads,** such as "0 to 3.98 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0 to 100%)". `ParamSpec::range_text` writes it from the descriptor.
+6. **The help page gives the saved range, then how it reads,** such as "0 to 3.981072 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0% to 100%)". `ParamSpec::range_text` writes it from the descriptor.
 
 ### Keys
 

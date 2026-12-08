@@ -45,11 +45,11 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 
 Use One-Pole for a gentle slope: soften a bright sound, take away some low end, or smooth a stepped control signal. It cuts 6 dB per octave and has no resonance, so it never rings.
 
-Lowpass and Highpass come from the same cutoff, so together they split a signal into a low part and a high part. The cutoff input tracks pitch at 0.1 per octave.
+Low-pass and High-pass come from the same cutoff, so together they split a signal into a low part and a high part. The cutoff input tracks pitch at 0.1 per octave.
 
 ## Example patch
 
-Smooths white noise through a lowpass filter.
+Smooths white noise through a low-pass filter.
 
 ```ron
 Patch(

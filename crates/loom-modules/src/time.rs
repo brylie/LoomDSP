@@ -263,8 +263,8 @@ fn time_now_text(read: &loom_core::PanelRead<'_>) -> String {
 pub(crate) struct MappedKnob {
     /// The position, smoothed.
     position: Smoothed,
-    /// The knob's exact value.
-    seconds: f32,
+    /// The knob's exact value, in the parameter's units.
+    value: f32,
     mapper: ParamMapper,
 }
 
@@ -273,7 +273,7 @@ impl MappedKnob {
     pub(crate) fn new(spec: &ParamSpec, sample_rate: f32) -> Self {
         Self {
             position: Smoothed::new(spec.normalize(spec.default), sample_rate, spec.options.smooth_seconds),
-            seconds: spec.default,
+            value: spec.default,
             mapper: spec.mapper(),
         }
     }
@@ -283,16 +283,16 @@ impl MappedKnob {
     pub(crate) fn tick(&mut self) -> f32 {
         let position = self.position.tick();
         if position == self.position.target() {
-            self.seconds
+            self.value
         } else {
             self.mapper.denormalize(position)
         }
     }
 
     /// Sets the value to glide to.
-    pub(crate) fn set_target(&mut self, seconds: f32) {
-        self.position.set_target(self.mapper.spec().normalize(seconds));
-        self.seconds = seconds;
+    pub(crate) fn set_target(&mut self, value: f32) {
+        self.position.set_target(self.mapper.spec().normalize(value));
+        self.value = value;
     }
 
     /// The value it is gliding through, or `None` at rest.
@@ -307,9 +307,10 @@ impl MappedKnob {
         self.position.reset(self.position.target());
     }
 
-    /// The knob's exact value, in seconds: the time it glides to.
-    pub(crate) fn seconds(&self) -> f32 {
-        self.seconds
+    /// The knob's exact value, in the parameter's units: the value it
+    /// glides to, as a time in seconds or an Output factor.
+    pub(crate) fn value(&self) -> f32 {
+        self.value
     }
 }
 
@@ -408,7 +409,7 @@ impl Module for Delay {
         self.buffer.reset();
         self.time.settle();
         self.fade.reset(self.quality);
-        let raw = f64::from(self.time.seconds()) * self.sample_rate;
+        let raw = f64::from(self.time.value()) * self.sample_rate;
         self.time_now = (self.buffer.tick_samples(raw) / self.sample_rate) as f32;
     }
 }
@@ -494,7 +495,7 @@ impl Module for Allpass {
         values[0] = self.time_now;
     }
 
-    /// Updates the target delay time or all-pass gain.
+    /// Updates the target delay time or the All-Pass's feedback.
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::TIME => self.time.set_target(value),
@@ -513,7 +514,7 @@ impl Module for Allpass {
         }
     }
 
-    /// Clears the delay buffer and settles the time and gain smoothers. Its
+    /// Clears the delay buffer and settles the time and feedback smoothers. Its
     /// `time_now` is then the knob's time, through the line's clamp, so the
     /// readout shows the knob before the first frame runs.
     fn reset(&mut self) {
@@ -521,7 +522,7 @@ impl Module for Allpass {
         self.time.settle();
         self.gain.reset(self.gain.target());
         self.fade.reset(self.quality);
-        let raw = f64::from(self.time.seconds()) * self.sample_rate;
+        let raw = f64::from(self.time.value()) * self.sample_rate;
         self.time_now = (self.buffer.tick_samples(raw) / self.sample_rate) as f32;
     }
 }
