@@ -99,7 +99,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 | Outputs | `pitch`, `gate`, `velocity`. |
 | Parameters | `chance`: 0 to 1, shown as a percent, default 1. `delay`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0. `velocity`: 0 to 1, shown as a percent, default 0. `scale_steps`: whole 0 to 7, default 0. `seed` ([rule 7](#rules)). `scale`: 0 Patch (default), 1 Own (rule 5). |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
-| Panel | Knobs for `chance`, `delay`, and `velocity` in a row; `scale_steps` and `seed` as numbers below. 10 × 5, since two numbers are 10 units wide. `scale` in the inspector, as on Chord. |
+| Panel | Knobs for `chance`, `delay`, and `velocity` in a row; `scale_steps` and `seed` as numbers below, a row apart so their captions do not run into the knobs'. 10 × 6, since two numbers are 10 units wide. `scale` in the inspector, as on Chord. |
 
 - **Each rise draws four numbers,** one from each of four streams, in the order chance, delay, velocity, pitch, on every rise, whether the note plays or not. *Why every draw every time:* the sequence stays in step with the notes, so lowering `chance` does not reshuffle the pitches and delays of the notes that still play.
 - **`chance`:** the note plays when its draw is below `chance`. At 1 every note plays; at 0 none does. A note that does not play changes no output: its gate stays low and its fall does nothing.
@@ -136,7 +136,7 @@ Voice assigner uses both, and its reference renders are unchanged by the move.
 - [x] Note variation: a late note keeps its length; a new rise while a late note sounds gives a one-sample low first (`a_late_note_keeps_its_length`, `a_note_due_while_a_late_one_sounds_gets_a_low_sample`).
 - [x] Note variation: the same seed gives the same notes at block sizes 1, 77, and 512, and two voices of one bundle vary apart (`two_voices_vary_apart`, and every test at three block sizes).
 - [x] Voice assigner's reference renders are bit-identical after the move to the shared halves (checked at tolerance 0 in the commit that moved them).
-- [ ] Each module has a reference render, a help page, a module sheet, and its catalogue status.
+- [x] Each module has a reference render, a help page, a module sheet, and its catalogue status (`reference::note_filter`, `reference::pitch_math`, `reference::note_variation`; `docs/modules/`; the sheets were drawn and looked at for review).
 
 ## Out of scope
 

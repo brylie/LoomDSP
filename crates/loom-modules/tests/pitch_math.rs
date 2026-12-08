@@ -73,7 +73,14 @@ fn two_scale_steps_move_e_to_g_and_keep_a_bend() {
 /// pitch unchanged to the last bit.
 #[test]
 fn no_moves_leave_the_pitch_unchanged_to_the_bit() {
-    let wave = |f: usize| (f as f32 * 0.0137).sin() * 0.37 + 0.001;
+    // Frame 0 is −0.0, which stays −0.0.
+    let wave = |f: usize| {
+        if f == 0 {
+            -0.0
+        } else {
+            (f as f32 * 0.0137).sin() * 0.37 + 0.001
+        }
+    };
     let render = Harness::new(&MATH)
         .frames(300)
         .scale_tables(tables(&MAJOR))

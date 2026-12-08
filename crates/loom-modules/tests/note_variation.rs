@@ -347,3 +347,105 @@ fn own_uses_the_slot_and_not_the_patch_scale() {
     }
     assert!(starts.iter().any(|&s| render.output("pitch")[s] != pitch(400.0)));
 }
+
+/// Renders a burst of 100 one-frame notes, then five later notes, with the
+/// delay at 50 ms, or at 0 during the burst when `burst_on_time` is set.
+fn burst_then_notes(burst_on_time: bool) -> Render {
+    let gate = Signal::from_fn(|f| {
+        let burst = f < 200 && f % 2 == 0;
+        let later = (5_000..7_000).contains(&f) && (f - 5_000) % 400 < 100;
+        if burst || later { 1.0 } else { 0.0 }
+    });
+    let mut harness = Harness::new(&VARIATION)
+        .frames(10_000)
+        .param("delay", if burst_on_time { 0.0 } else { 0.05 })
+        .param("seed", 9.0)
+        .input("gate", gate);
+    if burst_on_time {
+        harness = harness.param_at(0.05, "delay", 0.05);
+    }
+    harness.check_block_sizes()
+}
+
+/// At most 32 notes wait at once: a burst of 100 late notes drops some,
+/// with no panic, and every dropped rise still draws its numbers, so the
+/// notes after the burst play as they do when no note was dropped.
+#[test]
+fn a_full_queue_drops_the_note_but_keeps_its_draws() {
+    let full = burst_then_notes(false);
+    let on_time = burst_then_notes(true);
+    let burst = |render: &Render| note_spans(&render.output("gate")[..4_900]).len();
+    assert_eq!(burst(&on_time), 100);
+    let played = burst(&full);
+    assert!((32..100).contains(&played), "{played} of 100 burst notes play");
+    assert_eq!(&full.output("gate")[4_900..], &on_time.output("gate")[4_900..]);
+    assert!(full.output("gate")[4_900..].contains(&1.0));
+}
+
+/// `reset` restarts the streams but does not end a note that sounds.
+#[test]
+fn reset_does_not_end_a_note() {
+    let render = Harness::new(&VARIATION)
+        .frames(1_000)
+        .input(
+            "gate",
+            Signal::from_fn(|f| if (10..900).contains(&f) { 1.0 } else { 0.0 }),
+        )
+        .input(
+            "reset",
+            Signal::from_fn(|f| if (400..410).contains(&f) { 1.0 } else { 0.0 }),
+        )
+        .check_block_sizes();
+    assert_eq!(note_spans(render.output("gate")), vec![(10, 900)]);
+}
+
+/// Before a late note plays, the pitch output already carries its move
+/// from the frame its input rose.
+#[test]
+fn the_pitch_moves_before_a_late_note_starts() {
+    let mut checked = 0;
+    for seed in 1..=20 {
+        let render = Harness::new(&VARIATION)
+            .frames(400)
+            .scale_tables(tables(&MAJOR))
+            .param("delay", 0.004)
+            .param("scale_steps", 2.0)
+            .param("seed", seed as f32)
+            .input("pitch", Signal::constant(pitch(400.0)))
+            .input(
+                "gate",
+                Signal::from_fn(|f| if (10..110).contains(&f) { 1.0 } else { 0.0 }),
+            )
+            .check_block_sizes();
+        let [(start, _)] = note_spans(render.output("gate"))[..] else {
+            panic!("one note");
+        };
+        let out = render.output("pitch");
+        assert_eq!(out[10], out[start], "seed {seed}");
+        assert_eq!(out[9], pitch(400.0));
+        if start > 10 && out[start] != pitch(400.0) {
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "no seed gave a late, moved note");
+}
+
+/// A non-finite pitch or velocity keeps its last finite value, and a
+/// non-finite amount reads its default (rule 6).
+#[test]
+fn a_non_finite_value_keeps_the_last_finite_one() {
+    let render = Harness::new(&VARIATION)
+        .frames(200)
+        .input("pitch", Signal::from_fn(|f| if f < 100 { 0.25 } else { f32::NAN }))
+        .input(
+            "velocity",
+            Signal::from_fn(|f| if f < 100 { 0.5 } else { f32::INFINITY }),
+        )
+        .input(
+            "gate",
+            Signal::from_fn(|f| if (10..150).contains(&f) { 1.0 } else { 0.0 }),
+        )
+        .check_block_sizes();
+    assert!(render.output("pitch").iter().all(|&x| x == 0.25));
+    assert!(render.output("velocity").iter().all(|&x| x == 0.5));
+}

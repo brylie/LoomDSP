@@ -175,13 +175,13 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Variation::new(config.sample_rate))),
     panel: Panel::new(
         10,
-        5,
+        6,
         &[
             Widget::knob(0, 0, "chance"),
             Widget::knob(3, 0, "delay"),
             Widget::knob(6, 0, "velocity"),
-            Widget::number(0, 3, "scale_steps"),
-            Widget::number(5, 3, "seed"),
+            Widget::number(0, 4, "scale_steps"),
+            Widget::number(5, 4, "seed"),
         ],
     ),
     displays: &[],
@@ -235,6 +235,9 @@ struct Variation {
     /// The latest note's pitch move, as a pitch, and velocity factor.
     offset: f64,
     factor: f32,
+    /// The latest finite pitch and velocity (note effects, rule 6).
+    pitch: f32,
+    velocity: f32,
 }
 
 impl Variation {
@@ -276,6 +279,8 @@ impl Variation {
             was_high: false,
             offset: 0.0,
             factor: 1.0,
+            pitch: 0.0,
+            velocity: 1.0,
         };
         variation.restart(1);
         variation
@@ -396,10 +401,26 @@ impl Module for Variation {
                 self.restart(next);
             }
             let pitch = io.input(Self::PITCH_IN)[frame];
+            if pitch.is_finite() {
+                self.pitch = pitch;
+            }
+            let velocity = io.input(Self::VELOCITY_IN)[frame];
+            if velocity.is_finite() {
+                self.velocity = velocity;
+            }
+            let (pitch, velocity) = (self.pitch, self.velocity);
             let was_high = self.gate.is_high();
             let high = self.gate.read(io.input(Self::GATE_IN)[frame]);
             if high && !was_high {
-                let amounts = std::array::from_fn(|n| params[n].at_or(frame, self.amounts[n]));
+                // A non-finite amount reads its default (rule 6).
+                let amounts = std::array::from_fn(|n| {
+                    let value = params[n].at_or(frame, self.amounts[n]);
+                    if value.is_finite() {
+                        value
+                    } else {
+                        VARIATION.params[Self::AMOUNTS[n]].default
+                    }
+                });
                 self.rise(ctx, own, frame, pitch, amounts);
             } else if !high && was_high {
                 self.fall();
@@ -407,7 +428,6 @@ impl Module for Variation {
             let gate = self.gate_now();
             self.was_high = gate;
             self.now += 1;
-            let velocity = io.input(Self::VELOCITY_IN)[frame];
             io.output(Self::PITCH_OUT)[frame] = if self.offset == 0.0 {
                 pitch
             } else {
@@ -447,7 +467,15 @@ impl Module for Variation {
         self.restart(self.active);
     }
 
+    /// Takes the running state of another instance, then starts the streams
+    /// again from the seed for this copy's voice and side (stereo spec,
+    /// rule 27).
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        loom_core::copy_state(self, other)
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        *self = other.clone();
+        self.restart(self.active);
+        true
     }
 }

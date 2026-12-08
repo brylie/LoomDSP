@@ -224,7 +224,9 @@ impl PitchMath {
         } else {
             (f64::from(top) / f64::from(bottom)).log2() / 10.0
         };
-        stepped + f64::from(octave) * 0.1 + f64::from(semitones) * 0.1 / 12.0 + ratio
+        let offset = f64::from(octave) * 0.1 + f64::from(semitones) * 0.1 / 12.0 + ratio;
+        // Added only when it moves the pitch, so −0.0 stays −0.0.
+        if offset == 0.0 { stepped } else { stepped + offset }
     }
 }
 
@@ -245,7 +247,8 @@ impl Module for PitchMath {
             // A non-finite input reads as 0 for the frame (rule 6).
             let input = if input.is_finite() { f64::from(input) } else { 0.0 };
             let add = if add.is_finite() { f64::from(add) } else { 0.0 };
-            let pitch = Self::moved(&tuning, scale, input, moves) + add;
+            let moved = Self::moved(&tuning, scale, input, moves);
+            let pitch = if add == 0.0 { moved } else { moved + add };
             let spread = spread_param.at_or(frame, self.spread.tick());
             let half = f64::from(spread.max(0.0)) / 2.0 / CENTS_PER_PITCH;
             io.output(Self::PITCH_OUT)[frame] = pitch as f32;

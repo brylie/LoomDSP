@@ -242,3 +242,25 @@ fn steps_follow_a_tuning_of_another_size() {
     let period = steps_from(&tuning, scale, 0.0, 19);
     assert!((period - 1200.0).abs() < 1e-9, "{period}");
 }
+
+/// The scale's root does not change a move by steps: the steps count from
+/// the note itself, and a scale's classes do not depend on its root, so C
+/// major with root C and the same classes with root A move every note
+/// alike (note-effects.md, rule 5: no `root` on Pitch math or Note
+/// variation).
+#[test]
+fn the_root_does_not_change_a_move() {
+    let tuning = Tuning::EQUAL_12;
+    let classes = [0, 2, 4, 5, 7, 9, 11];
+    let on_c = Scale::from_classes(0, &classes);
+    let on_a = Scale::from_classes(9, &classes);
+    for cents in [-1_250.0, -100.0, 0.0, 130.0, 400.0, 1_100.0, 2_350.0] {
+        for steps in [-9, -2, -1, 1, 3, 8] {
+            assert_eq!(
+                steps_from(&tuning, on_c, cents, steps),
+                steps_from(&tuning, on_a, cents, steps),
+                "{cents} by {steps}"
+            );
+        }
+    }
+}
