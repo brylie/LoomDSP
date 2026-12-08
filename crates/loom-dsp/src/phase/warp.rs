@@ -70,13 +70,34 @@ pub fn s_curve(phase: f32, amount: f32) -> f32 {
 /// one. It is the swing of two steps per cycle.
 #[inline]
 pub fn skew(phase: f32, amount: f32) -> f32 {
-    let p = place(phase);
     let corner = 0.5 + SKEW_RANGE * f64::from(held(amount));
-    out(if p < corner {
+    out(skew_at_corner(place(phase), corner))
+}
+
+/// [`skew`]'s two lines in `f64`, with the corner given as a place: the
+/// place `p`, from 0 up to 1, before the corner maps to the first half of the
+/// output and after it to the second half. The Clock's swing uses it with
+/// the swing share as the corner, so a swung Clock and a skew agree
+/// (clock.md, Clock details, Swing).
+///
+/// `corner` must be above 0 and below 1. It does not round, so a caller that
+/// wants a phase rounds the result to `f32` once, last.
+///
+/// ```
+/// use loom_dsp::phase::warp::skew_at_corner;
+///
+/// // At the corner the output is half way, and the halves are straight lines.
+/// assert_eq!(skew_at_corner(2.0 / 3.0, 2.0 / 3.0), 0.5);
+/// assert_eq!(skew_at_corner(1.0 / 3.0, 2.0 / 3.0), 0.25);
+/// ```
+#[inline]
+#[must_use]
+pub fn skew_at_corner(p: f64, corner: f64) -> f64 {
+    if p < corner {
         0.5 * p / corner
     } else {
         0.5 + 0.5 * (p - corner) / (1.0 - corner)
-    })
+    }
 }
 
 /// Up to the top in the first half of the cycle and back in the second, so what

@@ -89,6 +89,7 @@ pub use telemetry::{
     MeterReading, PAIR_CHUNK, PairChunk, ProbeId, ProbeKind, ProbeTarget, SCOPE_CHUNK, ScopeChunk, Telemetry,
 };
 pub use transport::{
-    TRANSPORT_GRID, TRANSPORT_MODULE, TimeSignature, TransportInfo, TransportRequest, TransportSettings, clamp_tempo,
+    SwingPlace, TRANSPORT_GRID, TRANSPORT_MODULE, TimeSignature, TransportInfo, TransportRequest, TransportSettings,
+    clamp_tempo,
 };
 pub use width::Width;

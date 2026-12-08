@@ -4,12 +4,12 @@
 
 use super::{
     DIFFUSE, DIFFUSER_SECONDS, Delay, MOST_SECONDS, NOTE_NAMES, NOTES_FROM, REVERSE, REVERSE_LEAST_SECONDS,
-    REVERSE_MOST_SECONDS, RIGHT_LONGER, SHIMMER, TAPPED, shimmer,
+    REVERSE_MOST_SECONDS, RIGHT_LONGER, SHIMMER, TAPPED,
 };
 use crate::clock::{rate_index, rate_seconds};
 use loom_core::Tempo;
 use loom_dsp::echo;
-use loom_dsp::pitch_shift::PitchShifter;
+use loom_dsp::pitch_shift::{self, PitchShifter};
 
 /// The settings the time reads, at one frame: each as the parameter or the
 /// cable into it gives it.
@@ -97,7 +97,7 @@ pub(super) fn diffuser_lengths(side: usize, rate: f64) -> [usize; 4] {
 /// them all. Where the window is odd, as at 22.05 kHz, the mean falls
 /// halfway between samples, and rounding puts the echo half a sample early.
 pub(super) fn shimmer_shift(rate: f64) -> f64 {
-    PitchShifter::mean_for(shimmer::WINDOW_SECONDS, rate as f32).round()
+    PitchShifter::mean_for(pitch_shift::WINDOW_SECONDS, rate as f32).round()
 }
 
 /// The time the echoes move to, in whole samples, and whether a limit holds

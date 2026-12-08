@@ -276,3 +276,43 @@ fn each_line_and_all_pass_hold_what_new_was_given() {
         assert_eq!(fdn.longest_inline(line), inline[line]);
     }
 }
+
+/// After an impulse and silence, at damping 0 and 0.5, with the in-line
+/// all-passes in and out, the network holds no subnormal: every line holds
+/// exactly 0, since writes below 1e-20 are flushed, and every absorption
+/// filter is cleared, since it is reset once its input is 0 and its outputs
+/// are below 1e-20. Without that reset the filters ring on in subnormals,
+/// as they would in WebAssembly, which has no flush-to-zero (rule 16).
+#[test]
+fn a_silent_network_holds_no_subnormal() {
+    let rate = 48_000.0;
+    let absorber = Absorber::new(rate);
+    for damping in [0.0, 0.5] {
+        for inline_share in [0.0, 1.0] {
+            let mut fdn = network();
+            let mut settings = Settings::new();
+            for line in 0..LINES {
+                settings.lengths[line] = LENGTHS[line] as f64;
+                settings.inline_lengths[line] = 32.0;
+                settings.set_absorption(line, &absorber.absorption(LENGTHS[line] as f64, 0.3, damping));
+            }
+            settings.inline_gain = 0.5;
+            fdn.tick([INPUT_GAIN, INPUT_GAIN], &settings, inline_share);
+            for _ in 0..(20.0 * rate) as usize {
+                fdn.tick([0.0, 0.0], &settings, inline_share);
+            }
+            let name = format!("damping {damping}, inline {inline_share}");
+            for (line, length) in fdn.lines.iter().zip(LENGTHS) {
+                assert!(
+                    (1..=length + 64).all(|age| line.read(age as f64) == 0.0),
+                    "{name}: a line holds something"
+                );
+            }
+            assert!(
+                fdn.filters.iter().all(|filter| *filter == Svf::new()),
+                "{name}: an absorption filter holds {:?}",
+                fdn.filters
+            );
+        }
+    }
+}

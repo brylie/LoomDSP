@@ -326,10 +326,20 @@ fn panel_nodes(
                         (Some((_, words)), None) => words.as_str(),
                         _ => twin.text.as_str(),
                     };
+                    // A level handle adds what its height means: "40%, the
+                    // height of the second repeat".
+                    let meaning = crate::a11y::tree::face_handle_of_axis(&detail.kind, n)
+                        .and_then(|handle| widget.handle_meanings.get(handle))
+                        .map_or("", String::as_str);
+                    let words = match (words.is_empty(), meaning.is_empty()) {
+                        (_, true) => words.to_string(),
+                        (true, false) => meaning.to_string(),
+                        (false, false) => format!("{words}, {meaning}"),
+                    };
                     if words.is_empty() {
                         access
                     } else {
-                        access.description(words.to_string())
+                        access.description(words)
                     }
                 }
                 _ => piece_access(widget, detail, piece),

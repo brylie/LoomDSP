@@ -1146,10 +1146,27 @@ pub mod testing {
             .or_else(|| inputs.first().map(|i| i.len()))
             .or_else(|| assigned.first().map(|(_, values)| values.len()))
             .unwrap_or(0);
+        let ctx = ProcessContext::new(sample_rate, frames, &[]);
+        run_assigned_with_context(module, &ctx, inputs, connected, outputs, assigned);
+    }
+
+    /// Like [`run_assigned`], with the given context, so a test can give
+    /// the transport as well as parameter assignments
+    /// (`ProcessContext::with_transport`).
+    ///
+    /// Every input, output, and assigned slice must have `ctx`'s frame count.
+    pub fn run_assigned_with_context(
+        module: &mut dyn Module,
+        ctx: &ProcessContext<'_>,
+        inputs: &[&[f32]],
+        connected: &[bool],
+        outputs: &mut [&mut [f32]],
+        assigned: &[(usize, &[f32])],
+    ) {
+        let frames = ctx.frames;
         assert!(inputs.iter().all(|i| i.len() == frames));
         assert!(outputs.iter().all(|o| o.len() == frames));
         assert!(assigned.iter().all(|(_, values)| values.len() == frames));
-        let ctx = ProcessContext::new(sample_rate, frames, &[]);
         let input_ptrs: Vec<*const f32> = inputs.iter().map(|i| i.as_ptr()).collect();
         let output_ptrs: Vec<*mut f32> = outputs.iter_mut().map(|o| o.as_mut_ptr()).collect();
         let mut right_buffers = vec![vec![0.0; frames]; outputs.len()];
@@ -1192,7 +1209,7 @@ pub mod testing {
                 frames,
             )
         };
-        module.process(&ctx, &mut io);
+        module.process(ctx, &mut io);
     }
 }
 

@@ -57,9 +57,6 @@ pub(super) struct Colour {
     chain: [svf::Coefficients; 2],
     /// The 20 Hz high-pass of Analog's, Reverse's, and Shimmer's loops.
     loop_rumble: one_pole::Coefficients,
-    /// Shimmer's 8th-order low-passes before Octave up and Fifth up, four
-    /// sections each (rule 24).
-    pub(super) low_passes: [[svf::Coefficients; 4]; 2],
 }
 
 impl Colour {
@@ -72,10 +69,6 @@ impl Colour {
             rumble: one_pole::Coefficients::new(TAPE_RUMBLE_HZ, sample_rate),
             chain: Self::chain(CHAIN_LOWEST_HZ, sample_rate),
             loop_rumble: one_pole::Coefficients::new(LOOP_RUMBLE_HZ, sample_rate),
-            low_passes: super::shimmer::LOW_PASS_SHARES.map(|share| {
-                butterworth_dampings::<4>()
-                    .map(|damping| svf::Coefficients::new(share * sample_rate, damping, sample_rate))
-            }),
         }
     }
 
