@@ -60,13 +60,11 @@ The five knobs are the five numbers of one formula:
 y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]
 ```
 
-| Knob | Symbol | What it weighs |
-|---|---|---|
-| Forward 0 | b0 | the input now |
-| Forward 1 | b1 | the input one sample ago |
-| Forward 2 | b2 | the input two samples ago |
-| Back 1 | a1 | the output one sample ago, subtracted |
-| Back 2 | a2 | the output two samples ago, subtracted |
+- **Forward 0** is `b0`: it weighs the input now.
+- **Forward 1** is `b1`: the input one sample ago.
+- **Forward 2** is `b2`: the input two samples ago.
+- **Back 1** is `a1`: the output one sample ago, subtracted.
+- **Back 2** is `a2`: the output two samples ago, subtracted.
 
 The back numbers are subtracted, as most books write them, so a recipe's `a1` and `a2` go in as they are once every number is divided by the recipe's `a0`. The defaults pass the input unchanged.
 
