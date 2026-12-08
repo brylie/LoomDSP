@@ -7,7 +7,7 @@ A searchable list of module types that adds the chosen module to the canvas, whe
 - **Decision behind it:** [ADR-0010](../adr/0010-own-patch-canvas.md) (fast insertion on our own canvas).
 - **Use case and requirements:** FR-CANVAS-03, FR-CANVAS-06, NFR-UX-01, NFR-UX-05.
 - **Prior art:** many node editors open a search box at the pointer when you press a key on the canvas, and add the chosen node there. We use the idea, not any product's layout or wording.
-- **Issues:** [#11](https://github.com/brylie/LoomDSP/issues/11)
+- **Issues:** [#11](https://github.com/brylie/LoomDSP/issues/11), [#595](https://github.com/brylie/LoomDSP/issues/595)
 - **Code:** `crates/loom-app/src/browser.rs` (search, model, and panel), `crates/loom-app/src/browser/access.rs` (what a screen reader finds), `crates/loom-canvas/src/widget/event.rs` (`CanvasEvent::OpenBrowser`).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
@@ -65,6 +65,28 @@ The list holds four kinds of row, in this order in an empty search. A saved grou
 - Slot rows are worked out again when the library folder has been read, so a Voice row appears once a library item fills Voice. A library item's role kinds are resolved through the registry, and an unknown or newer one adds no row. The highlight stays on the same row (by its UI ID) when the rows change.
 - Row IDs come from what a row shows, inside the list and a group of its kind: `browser/list/builtin/<file stem>`, `browser/list/module/<type id>`, `browser/list/role/<role id>`, `browser/list/library/<path>`. The list is a scroll container of the runtime's, which keeps its offset by its UI ID, so the rows sit under it. A screen reader reads a row's name, the word its icon stands for when the mark does not already say it, and its mark, and leaves the mark out when the name already ends with it (`Filter slot`, not `Filter slot, Slot`). So a module reads `SVF, Filters and effects`, a library item `Pad, Sub-patch`, a saved group `Bass voice, Group`, with the description `Modules to add, from Bass voice.ron`, and a built-in `Synth voice, Sub-patch, Built in`.
 - Picking a built-in inserts it as a copy ([sub-patches](sub-patches.md#built-in-abstractions-agreed-2026-11-14)); picking a slot row adds an empty slot ([sub-patches](sub-patches.md#empty-slots-agreed-2026-11-14)). Both become the only selection, as a module does.
+
+### Headings
+
+Agreed on the plan for [#595](https://github.com/brylie/LoomDSP/issues/595), 2026-12-08.
+
+- **An empty search shows a heading over each group:** `Built in`, then one per module family in the family order of the [visual system](visual-system.md#module-families), named by the family's label (`Sources`, `Filters and effects`, and so on), then `Slots`, then `Your library`. A group with no rows has no heading. Headings are the families of [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md), not the categories of [ADR-0075](../adr/0075-one-set-of-rules-for-module-ids-categories-and-names.md): there are about twenty categories, so a heading for each would stand over every two or three rows. *Why:* browsing is how a beginner learns what exists; a heading groups rows at a glance, where the same word repeated on every row does not.
+- **A row under a heading leaves out what the heading says.** A module row keeps its family icon and drops its family word; a built-in drops `Built in`. A slot row's name already ends in `slot`. A library row keeps `Sub-patch` or `Group`, which differ from row to row.
+- **While a query is typed there are no headings,** and every row shows its mark again, as in the Groups table. *Why:* a filtered list is short and ranked, and headings would break the ranking up.
+- **A heading is a label, never a row.** Down, Up, Page Down, and Page Up move between rows and skip headings; a page is the list's visible height, and the highlight lands on the row nearest that far. A press on a heading does nothing and keeps the highlight. The first row, not a heading, is highlighted when the browser opens.
+- **Look:** a heading is in the small text, in the quieter colour that the area under the list uses for its detail (`style::SMALL_TEXT`, `style::QUIET`), on a line of its own, with no icon and no hover.
+- **A screen reader** finds each heading as a group in the list box, named by the heading and holding its rows, by the grouped options of the WAI-ARIA Listbox pattern ([APG Listbox](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/)). A heading is never an option, so it is never the selected one. A row's accessible name drops the family word where its group names it: `SVF` in the group `Filters and effects`. While searching there are no groups, and the name keeps the family word (`SVF, Filters and effects`).
+- **The snapshot** (`App::ui_snapshot()`, `--dump-ui`) shows the browser's query, its rows, the highlight, the area under the list, and each heading with the row it stands over.
+
+### Rows that cannot be added
+
+Agreed on the plan for [#595](https://github.com/brylie/LoomDSP/issues/595), 2026-12-08.
+
+- **The list leaves out a module the patch would refuse.** The browser asks the controller (`Controller::refuses`), and adding asks the same function, so the list and adding never disagree. Today that is only the Transport while the patch has one: a patch has exactly one Transport, and it cannot be deleted ([clock](clock.md)). A patch loaded without one lists it, and adding it works.
+- **Hidden, not greyed out.** *Why:* while the patch has its Transport, the row can never be used, since the Transport cannot be deleted to make room for another. A greyed row would still cost a step to every arrow key and page that passes it, and a screen reader would read it as unavailable with nothing the player can do about it. The patch's Transport is on the canvas already, where the player finds it.
+- **What a screen reader hears:** the list box simply holds one row fewer. The `Time and rhythm` group reads its other rows, and nothing names the missing one, as nothing names a module that a search leaves out.
+- A library item or saved group is never left out for this: a sub-patch is saved without the Transport and the Scale and Tuning module (`loom-patch`, `library.rs`), so it never holds one.
+- The refusal, reached another way (a script or the control channel), reads `This patch already has a Transport.`
 
 ### Keyboard and pointer
 
@@ -128,6 +150,13 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 - [x] A saved group's row says `Group`, has no icon and no menu, reads `Bass voice, Group` to a screen reader, is found by `group` and not by `sub-patch`, and inserts its modules loose ([#1094](https://github.com/brylie/LoomDSP/issues/1094); `crates/loom-app/src/library_group/tests.rs`, `the_browser_shows_a_group_as_a_group`, `the_status_line_says_the_save_and_the_insert`, `a_group_adds_no_slot_row_for_its_roles`).
 - [x] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's and a built-in sub-patch's row show the sub-patch icon; each row's accessible name includes the family word, and a built-in's says `Sub-patch` beside `Built in` (`ui.a11y_tree()` test).
 
+- [ ] An empty search shows a heading over each group, in order, and module rows under a family heading show no family word (test, [#595](https://github.com/brylie/LoomDSP/issues/595)).
+- [ ] A query shows no headings, and rows show their marks (test).
+- [ ] Down, Up, Page Down, and Page Up never highlight a heading, and the first highlight is a row (test).
+- [ ] A screen reader finds the headings as named groups holding their rows (`ui.a11y_tree()` test).
+- [ ] The Transport is not listed while the patch has one, and is listed and adds while it has none (test).
+- [ ] The snapshot shows the query, rows, highlight, and headings (test).
+
 ## Out of scope
 
 - Dropping a module onto a cable to insert it (FR-CANVAS-08, Later).
@@ -145,5 +174,5 @@ None. Settled when the spec was agreed:
 - **Double-click on empty canvas opens the browser too.** It needs no keyboard. A double-click on a control still resets it.
 - **So does a right-click on empty canvas** (Brylie's decision, 2026-11-28: "Build it now"). One click, as a right-click opens the probe menu on an output; a right-drag still pans, by the same 4-pixel allowance ([panels](panels.md), Add scope and Add meter). It replaces the empty-canvas menu the canvas context menu planned (Add module here, Paste here, Select all): Paste and Select all keep their keys, Cmd+V at the pointer and Cmd+A.
 - **Auto-connect from a port** is left for a later issue.
-- **Every registered module is listed.** Hiding modules waits until one needs it.
+- **Only a module the patch would refuse is left out** ([#595](https://github.com/brylie/LoomDSP/issues/595), 2026-12-08): today the Transport while the patch has one. The browser hard-codes no module; it asks the controller.
 - **A library item's menu follows the menu keys** (settled 2026-11-12). Before, any key closed it, and Enter inserted a copy while the menu showed Insert linked, which a keyboard or screen reader user could not get past.
