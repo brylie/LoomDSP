@@ -6,7 +6,7 @@
 
 use crate::common;
 
-use common::{WRAP_FRAME, choice_failures, dsp_modules, playing_short_bar};
+use common::{WRAP_FRAME, choice_failures, dsp_modules, in_part, in_parts, playing_short_bar};
 use loom_core::ModuleDescriptor;
 use loom_modules::time;
 use loom_test::{Harness, Signal};
@@ -34,14 +34,15 @@ fn on_busy_inputs(harness: Harness, descriptor: &'static ModuleDescriptor) -> Ha
     })
 }
 
-/// Runs the check on a harness for every DSP module in `ALL` and panics
-/// with one message per failing option, naming the setting and module.
+/// Runs the check on a harness for every DSP module of part `part` of
+/// `ALL` ([`in_part`]) and panics with one message per failing option,
+/// naming the setting and module.
 ///
 /// Unit delays and audio outputs are left out: the engine runs them, not
 /// `process`. A unit delay holds one sample, and the engine turns NaN into
 /// silence at the final output.
-fn check_all(build: impl Fn(&'static ModuleDescriptor) -> Harness) {
-    let failed: Vec<String> = dsp_modules()
+fn check_all(part: usize, build: impl Fn(&'static ModuleDescriptor) -> Harness) {
+    let failed: Vec<String> = in_part(dsp_modules(), part)
         .flat_map(|descriptor| {
             choice_failures(
                 descriptor,
@@ -64,39 +65,42 @@ fn on_wrap(descriptor: &'static ModuleDescriptor) -> Harness {
     playing(descriptor).non_finite_start(WRAP_FRAME - 4)
 }
 
-/// Every choice on port defaults, with bad values spanning the bar wrap.
-#[test]
-fn every_module_recovers_on_the_bar_wrap() {
-    check_all(on_wrap);
-}
+in_parts!(
+    /// Every choice on port defaults, with bad values spanning the bar wrap.
+    every_module_recovers_on_the_bar_wrap,
+    |part| check_all(part, on_wrap)
+);
 
 mod wrap;
 
-/// Every DSP module, with each input on its port default.
-#[test]
-fn every_module_recovers_with_default_inputs() {
-    check_all(|descriptor| Harness::new(descriptor).seconds(SECONDS));
-}
+in_parts!(
+    /// Every DSP module, with each input on its port default.
+    every_module_recovers_with_default_inputs,
+    |part| check_all(part, |descriptor| Harness::new(descriptor).seconds(SECONDS))
+);
 
-/// Every DSP module, with each input on a busy signal.
-#[test]
-fn every_module_recovers_with_busy_inputs() {
-    check_all(|descriptor| on_busy_inputs(Harness::new(descriptor).seconds(SECONDS), descriptor));
-}
+in_parts!(
+    /// Every DSP module, with each input on a busy signal.
+    every_module_recovers_with_busy_inputs,
+    |part| check_all(part, |descriptor| {
+        on_busy_inputs(Harness::new(descriptor).seconds(SECONDS), descriptor)
+    })
+);
 
-/// Every DSP module, with each input on its port default, on a playing
-/// transport. Only here do modules that follow the bar through a port default see
-/// it move.
-#[test]
-fn every_module_recovers_with_default_inputs_when_playing() {
-    check_all(playing);
-}
+in_parts!(
+    /// Every DSP module, with each input on its port default, on a playing
+    /// transport. Only here do modules that follow the bar through a port
+    /// default see it move.
+    every_module_recovers_with_default_inputs_when_playing,
+    |part| check_all(part, playing)
+);
 
-/// Every DSP module, with each input on a busy signal, on a playing transport.
-#[test]
-fn every_module_recovers_with_busy_inputs_when_playing() {
-    check_all(|descriptor| on_busy_inputs(playing(descriptor), descriptor));
-}
+in_parts!(
+    /// Every DSP module, with each input on a busy signal, on a playing
+    /// transport.
+    every_module_recovers_with_busy_inputs_when_playing,
+    |part| check_all(part, |descriptor| on_busy_inputs(playing(descriptor), descriptor))
+);
 
 /// The delay lines with short times, so a bad value kept in the line would
 /// come round many times within the render.

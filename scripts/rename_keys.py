@@ -534,6 +534,9 @@ def tracked_files():
     return [p for p in out.decode().split("\0") if p and not p.startswith(FROZEN) and p not in SELF]
 
 
+# Written in a test function, before its patch text, to keep that text in
+# the old keys: the test checks that they are refused.
+OLD_ON_PURPOSE = "rename-keys: old on purpose"
 RAW = re.compile(r'r(#+)"(.*?)"\1', re.S)
 FENCE = re.compile(r"^```[a-z]*\n(.*?)^```", re.S | re.M)
 
@@ -551,6 +554,10 @@ def patch_texts(path, text):
     elif path.endswith(".rs"):
         for m in RAW.finditer(text):
             body = m.group(2)
+            # A test that loads old keys on purpose marks its function, so
+            # a rerun never makes the old patch new.
+            if OLD_ON_PURPOSE in text[max(text.rfind("fn ", 0, m.start()), 0) : m.start()]:
+                continue
             i = body.find("Patch(")
             if i >= 0 and (i == 0 or not body[i - 1].isalnum()):
                 yield m.start(2) + i, m.end(2), body[i:]
@@ -582,7 +589,12 @@ def bump_versions(text, mapping):
         if not version:
             continue
         pattern = re.compile(re.escape(base) + r"@(\d+)\b")
-        text = pattern.sub(lambda m: f"{base}@{version}" if int(m.group(1)) < version else m.group(0), text)
+
+        def bumped(m, base=base, version=version):
+            kept = OLD_ON_PURPOSE in text[max(text.rfind("fn ", 0, m.start()), 0) : m.start()]
+            return f"{base}@{version}" if int(m.group(1)) < version and not kept else m.group(0)
+
+        text = pattern.sub(bumped, text)
     return text
 
 

@@ -6,7 +6,7 @@ use loom_core::ModuleNames;
 use loom_core::{Controller, LoomError, ModuleId, ModuleRole, Node};
 use loom_patch::{Direction, Hierarchy, ModulePath, Tile};
 use std::cmp::{Ordering, Reverse};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Horizontal gap between layout columns, for cables.
 const COLUMN_GAP: f32 = 4.0 * GRID;
@@ -82,7 +82,7 @@ pub fn auto_layout_levels(
             );
         if !shown.into_iter().all(|id| positions.contains_key(&id.0)) {
             let scene = crate::scene::build(controller, hierarchy, &level, positions, sizes);
-            let sink = |id: u32| match hierarchy.tile(graph, ModuleId(id)) {
+            let sink = |id: u32| match hidden.tile(graph, ModuleId(id)) {
                 Some(Tile::Port(Direction::Output, _)) => true,
                 Some(Tile::Module) => graph
                     .node(ModuleId(id))
@@ -266,17 +266,31 @@ fn mean_target_ys(
 /// module with the most sources already placed, lowest ID on a tie, so the
 /// loop is opened where the signal enters it (rule 2).
 fn columns_by_flow(sources: &Sources) -> BTreeMap<u32, usize> {
+    // How many of each module's sources have a column, which modules each
+    // source feeds, and the modules whose sources all have one. A placement
+    // then updates only the modules it feeds, so a long chain is placed in
+    // one pass rather than one scan of every module for each.
+    let mut placed: BTreeMap<u32, usize> = sources.keys().map(|&id| (id, 0)).collect();
+    let mut feeds: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for (&id, list) in sources {
+        for &(_, source) in list {
+            feeds.entry(source).or_default().push(id);
+        }
+    }
+    let mut ready: BTreeSet<u32> = sources
+        .iter()
+        .filter(|(_, list)| list.is_empty())
+        .map(|(&id, _)| id)
+        .collect();
     let mut depth: BTreeMap<u32, usize> = BTreeMap::new();
     while depth.len() < sources.len() {
-        let next = {
-            let placed = |list: &[(usize, u32)]| list.iter().filter(|(_, s)| depth.contains_key(s)).count();
-            let waiting = sources.iter().filter(|(id, _)| !depth.contains_key(id));
-            waiting
-                .clone()
-                .find(|(_, list)| placed(list) == list.len())
-                .or_else(|| waiting.max_by_key(|(id, list)| (placed(list), Reverse(**id))))
-                .map(|(id, _)| *id)
-        };
+        let next = ready.pop_first().or_else(|| {
+            sources
+                .keys()
+                .filter(|id| !depth.contains_key(id))
+                .max_by_key(|id| (placed[id], Reverse(**id)))
+                .copied()
+        });
         let Some(id) = next else {
             break;
         };
@@ -287,6 +301,16 @@ fn columns_by_flow(sources: &Sources) -> BTreeMap<u32, usize> {
             .max()
             .unwrap_or(0);
         depth.insert(id, d);
+        for consumer in feeds.get(&id).into_iter().flatten() {
+            if depth.contains_key(consumer) {
+                continue;
+            }
+            let count = placed.get_mut(consumer).expect("every consumer has sources");
+            *count += 1;
+            if *count == sources[consumer].len() {
+                ready.insert(*consumer);
+            }
+        }
     }
     depth
 }

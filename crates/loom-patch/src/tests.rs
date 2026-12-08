@@ -673,6 +673,7 @@ fn an_empty_label_loads_as_no_label() {
 /// Levels and saved values).
 #[test]
 fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
+    // rename-keys: old on purpose. The patches below keep the old keys.
     let load = |text: &str| {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
         let result = Patch::from_ron(text).unwrap().load_into(&mut parts.controller);

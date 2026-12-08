@@ -86,6 +86,16 @@ class RenameTests(unittest.TestCase):
         self.assertIn('to: (9, "phase_mod")', new)
         self.assertIn('to: (3, "pm")', new)
 
+    def test_a_test_marked_old_on_purpose_keeps_its_patch(self):
+        text = 'fn kept() {\n    // rename-keys: old on purpose\n    let a = r#"Patch(modules: [PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"numerator": 3.0})])"#;\n}\nfn changed() {\n    let b = r#"Patch(modules: [PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"numerator": 3.0})])"#;\n}\n'
+        found = [body for _, _, body in rk.patch_texts("x.rs", text)]
+        self.assertEqual(len(found), 1)
+        self.assertIn("numerator", found[0])
+        self.assertIn("fn changed", text[text.find(found[0]) - 40 :])
+        bumped = rk.bump_versions('fn kept() {\n    // rename-keys: old on purpose\n    "loom.fx.delay@1";\n}\nfn changed() {\n    "loom.fx.delay@1";\n}\n', MAPPING)
+        self.assertEqual(bumped.count("loom.fx.delay@1"), 1)
+        self.assertEqual(bumped.count("loom.fx.delay@2"), 1)
+
     def test_a_nested_subpatch_maps_its_own_ids(self):
         text = """Patch(
     subpatches: {

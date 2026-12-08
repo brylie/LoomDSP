@@ -9,7 +9,7 @@ use crate::common;
 
 use common::{
     SEEDED_SIDES_TOGETHER, WRAP_FRAME, assert_plays, busy_each, busy_without_reset, choice_failures, dsp_modules, fed,
-    playing_short_bar, pulses, selector, walk_value, walked_modules,
+    in_part, in_parts, playing_short_bar, pulses, selector, walk_value, walked_modules,
 };
 use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, TransportSettings};
 use loom_test::Harness;
@@ -59,29 +59,35 @@ fn seeded(descriptor: &ModuleDescriptor) -> bool {
     descriptor.param_index("seed").is_some() && !SEEDED_SIDES_TOGETHER.contains(&descriptor.id)
 }
 
-/// Every choice continues identically on distinct busy inputs, including reset.
-#[test]
-fn every_module_hands_over_its_state() {
-    check_busy_copies(true, false);
-}
+in_parts!(
+    /// Every choice continues identically on distinct busy inputs, including
+    /// reset.
+    every_module_hands_over_its_state,
+    |part| check_busy_copies(Some(part), true, false)
+);
 
 /// Modules with reset inputs also run without reset edges, so a random stream
 /// advances far enough to expose its loss.
 #[test]
 fn every_module_hands_over_its_state_without_busy_resets() {
-    check_busy_copies(false, false);
+    check_busy_copies(None, false, false);
 }
 
 /// A seeded signal generator re-derives its stream; each option copies repeatably.
 #[test]
 fn seeded_modules_copy_repeatably() {
     assert!(dsp_modules().any(seeded), "Noise has a seed");
-    check_busy_copies(true, true);
+    check_busy_copies(None, true, true);
 }
 
-/// Runs every option, retaining strict continuation for seeded routing modules.
-fn check_busy_copies(reset_busy: bool, repeatable: bool) {
-    let descriptors: Vec<_> = walked_modules()
+/// Runs every option, retaining strict continuation for seeded routing
+/// modules. With `part`, only the modules of that part ([`in_part`]).
+fn check_busy_copies(part: Option<usize>, reset_busy: bool, repeatable: bool) {
+    let walked: Box<dyn Iterator<Item = &'static ModuleDescriptor>> = match part {
+        Some(part) => Box::new(in_part(walked_modules(), part)),
+        None => Box::new(walked_modules()),
+    };
+    let descriptors: Vec<_> = walked
         .filter(|d| seeded(d) == repeatable)
         .filter(|d| reset_busy || d.input_index("reset").is_some())
         .collect();
@@ -120,11 +126,12 @@ fn check_busy_copies(reset_busy: bool, repeatable: bool) {
     );
 }
 
-/// All default-input playing scenarios, at one copy frame. Separate tests let
-/// the runner spread the longer per-option renders across workers.
-fn check_playing_copies(at: usize) {
+/// All default-input playing scenarios, at one copy frame, for the modules
+/// of part `part` ([`in_part`]). Separate tests let the runner spread the
+/// longer per-option renders across workers.
+fn check_playing_copies(part: usize, at: usize) {
     let mut failed = Vec::new();
-    for descriptor in walked_modules() {
+    for descriptor in in_part(walked_modules(), part) {
         for turned in [false, true] {
             let baseline = |spec: &loom_core::ParamSpec| {
                 if turned {
@@ -163,23 +170,24 @@ fn check_playing_copies(at: usize) {
     assert!(failed.is_empty(), "playing copy at {at}:\n{}", failed.join("\n"));
 }
 
-/// Every choice on port defaults with the transport playing, copied mid-cycle.
-#[test]
-fn every_playing_module_hands_over_its_state_mid_cycle() {
-    check_playing_copies(AT);
-}
+in_parts!(
+    /// Every choice on port defaults with the transport playing, copied
+    /// mid-cycle.
+    every_playing_module_hands_over_its_state_mid_cycle,
+    |part| check_playing_copies(part, AT)
+);
 
-/// A copy on the wrap must remember the preceding phase.
-#[test]
-fn every_playing_module_hands_over_its_state_on_the_wrap() {
-    check_playing_copies(WRAP_FRAME);
-}
+in_parts!(
+    /// A copy on the wrap must remember the preceding phase.
+    every_playing_module_hands_over_its_state_on_the_wrap,
+    |part| check_playing_copies(part, WRAP_FRAME)
+);
 
-/// A copy after the wrap must keep the pending trigger and flash state.
-#[test]
-fn every_playing_module_hands_over_its_state_after_the_wrap() {
-    check_playing_copies(WRAP_FRAME + 1);
-}
+in_parts!(
+    /// A copy after the wrap must keep the pending trigger and flash state.
+    every_playing_module_hands_over_its_state_after_the_wrap,
+    |part| check_playing_copies(part, WRAP_FRAME + 1)
+);
 
 /// At one step, the wrap alone enters the step again. With more steps a step
 /// change can hide a dropped wrap detector.
