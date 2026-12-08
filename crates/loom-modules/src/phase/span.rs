@@ -45,8 +45,8 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "bar",
-            label: "Bar",
+            name: "bar_number",
+            label: "Bar number",
             signal: SignalType::Phase,
             description: "The bar inside the span as a count: 0 in the first, then up by 1 / Bars for each.",
             default: PortDefault::Value(0.0),
@@ -142,7 +142,6 @@ impl Module for SpanPhase {
             self.wrap.reset();
         }
         let bars_mod = io.param(Self::BARS);
-        let quarters_per_bar = transport.quarters_per_bar();
         let ([], [phase_out, trigger_out, bar_out]) = io.split::<0, 3>();
         for i in 0..phase_out.len() {
             let bars = bars_mod.map_or(i, self.bars, bars);
@@ -151,13 +150,14 @@ impl Module for SpanPhase {
                 self.active = bars;
                 self.wrap.reset();
             }
-            let phase = transport.phase_at(i, f64::from(bars) * quarters_per_bar);
+            // Phase and bar from one quotient, so a span that starts reads
+            // bar 0 on the frame its phase wraps.
+            let (phase, bar) = transport.span_at(i, bars);
             let fired = playing && self.wrap.wrapped(phase);
             self.fired.record(fired);
             phase_out[i] = phase;
             trigger_out[i] = trigger(fired);
-            let bar = transport.bar_at(i).0.rem_euclid(i64::from(bars));
-            bar_out[i] = fraction(bar as u64, u64::from(bars));
+            bar_out[i] = fraction(u64::from(bar), u64::from(bars));
         }
     }
 

@@ -21,7 +21,7 @@ None.
 |---|---|---|---|
 | **Phase** (`phase`) | phase | unipolar | From 0 at the start of each span to 1 at its end. |
 | **Trigger** (`trigger`) | gate | unipolar | Fires at the start of each span while the transport runs. |
-| **Bar** (`bar`) | phase | unipolar | The bar inside the span as a count: 0 in the first, then up by 1 / Bars for each. |
+| **Bar number** (`bar_number`) | phase | unipolar | The bar inside the span as a count: 0 in the first, then up by 1 / Bars for each. |
 
 ## Parameters
 
@@ -43,7 +43,7 @@ None.
 
 Use Span Phase for anything that should take a number of bars: a filter sweep over 8 bars, a pattern that changes every 4. Its phase is counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.
 
-Trigger fires at the start of each span, and Bar says which bar of the span plays now, as a count Step Select can read.
+Trigger fires at the start of each span, and Bar number says which bar of the span plays now, as a count Step Select can read.
 
 ## Example patch
 

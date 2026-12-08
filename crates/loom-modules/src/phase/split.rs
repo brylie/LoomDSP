@@ -25,9 +25,6 @@ const fn phase_output(name: &'static str, label: &'static str, description: &'st
     }
 }
 
-/// The text of each part's output.
-const PART_TEXT: &str = "From 0 to 1 across this part of the cycle, and 0 outside it.";
-
 /// `loom.phase.split`: one phase for each equal part of a cycle.
 pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     id: "loom.phase.split",
@@ -52,18 +49,50 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
             "From 0 to 1 across whichever part plays now.",
         ),
         phase_output(
-            "part",
-            "Part",
+            "part_number",
+            "Part number",
             "The part as a count: 0 in the first, then up by 1 / Parts for each.",
         ),
-        phase_output("phase1", "Phase 1", PART_TEXT),
-        phase_output("phase2", "Phase 2", PART_TEXT),
-        phase_output("phase3", "Phase 3", PART_TEXT),
-        phase_output("phase4", "Phase 4", PART_TEXT),
-        phase_output("phase5", "Phase 5", PART_TEXT),
-        phase_output("phase6", "Phase 6", PART_TEXT),
-        phase_output("phase7", "Phase 7", PART_TEXT),
-        phase_output("phase8", "Phase 8", PART_TEXT),
+        phase_output(
+            "phase1",
+            "Phase 1",
+            "From 0 to 1 across the first part of the cycle, and 0 outside it. Always in use.",
+        ),
+        phase_output(
+            "phase2",
+            "Phase 2",
+            "From 0 to 1 across the second part of the cycle, and 0 outside it. Always in use.",
+        ),
+        phase_output(
+            "phase3",
+            "Phase 3",
+            "From 0 to 1 across the third part of the cycle, and 0 outside it. In use while Parts is 3 or more; 0 otherwise.",
+        ),
+        phase_output(
+            "phase4",
+            "Phase 4",
+            "From 0 to 1 across the fourth part of the cycle, and 0 outside it. In use while Parts is 4 or more; 0 otherwise.",
+        ),
+        phase_output(
+            "phase5",
+            "Phase 5",
+            "From 0 to 1 across the fifth part of the cycle, and 0 outside it. In use while Parts is 5 or more; 0 otherwise.",
+        ),
+        phase_output(
+            "phase6",
+            "Phase 6",
+            "From 0 to 1 across the sixth part of the cycle, and 0 outside it. In use while Parts is 6 or more; 0 otherwise.",
+        ),
+        phase_output(
+            "phase7",
+            "Phase 7",
+            "From 0 to 1 across the seventh part of the cycle, and 0 outside it. In use while Parts is 7 or more; 0 otherwise.",
+        ),
+        phase_output(
+            "phase8",
+            "Phase 8",
+            "From 0 to 1 across the eighth part of the cycle, and 0 outside it. In use while Parts is 8 or more; 0 otherwise.",
+        ),
     ],
     params: &[ParamSpec {
         name: "parts",
@@ -125,7 +154,7 @@ struct PhaseSplit {
 impl PhaseSplit {
     const PARTS: usize = SPLIT.param_index("parts").unwrap();
     const PART_PHASE_OUT: usize = SPLIT.output_index("part_phase").unwrap();
-    const PART_OUT: usize = SPLIT.output_index("part").unwrap();
+    const PART_NUMBER_OUT: usize = SPLIT.output_index("part_number").unwrap();
     const PHASE1_OUT: usize = SPLIT.output_index("phase1").unwrap();
 }
 
@@ -165,7 +194,7 @@ impl Module for PhaseSplit {
 
 /// The two leading outputs come before the parts, as `process` splits them.
 const _: () = {
-    assert!(PhaseSplit::PART_PHASE_OUT == 0 && PhaseSplit::PART_OUT == 1 && PhaseSplit::PHASE1_OUT == 2);
+    assert!(PhaseSplit::PART_PHASE_OUT == 0 && PhaseSplit::PART_NUMBER_OUT == 1 && PhaseSplit::PHASE1_OUT == 2);
 };
 
 #[cfg(test)]

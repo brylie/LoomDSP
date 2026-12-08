@@ -79,7 +79,7 @@ pub static START_RESET: ModuleDescriptor = ModuleDescriptor {
     params: &[ParamSpec {
         name: "delay",
         label: "Delay",
-        description: "How long after the patch opens it waits before it resets everything and lets Run through.",
+        description: "How long after the patch opens it waits before it fires Reset, which resets what is patched to it, and lets Run through.",
         min: 0.0,
         max: 10.0,
         default: 0.0,

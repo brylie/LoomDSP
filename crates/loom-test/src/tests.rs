@@ -1685,8 +1685,9 @@ impl Module for ResetCopy {
 }
 
 /// The transport reset default is one trigger on the first frame of a span
-/// that starts with a reset, and 0 on every other frame. A render with no
-/// reset reads 0 throughout, at block sizes 1 and 512.
+/// that starts with a reset, and 0 on every other frame. A time signature
+/// change is a jump but not a reset, so it reads 0. Checked on the spans
+/// themselves and through a render at block sizes 1 and 512.
 #[test]
 fn the_transport_reset_default_fires_once_on_a_reset() {
     let settings = TransportSettings {
@@ -1711,9 +1712,52 @@ fn the_transport_reset_default_fires_once_on_a_reset() {
     assert_eq!(fired, [700]);
     assert_eq!(signal[700], 1.0);
 
-    let harness = Harness::new(&RESET_COPY).transport(settings).frames(1_500);
+    let three_four = TransportSettings {
+        time_signature: loom_core::TimeSignature::new(3, 4),
+        ..settings
+    };
+    let reset = 1_000.0 / f64::from(DEFAULT_SAMPLE_RATE);
+    let new_signature = 1_300.0 / f64::from(DEFAULT_SAMPLE_RATE);
+    let harness = Harness::new(&RESET_COPY)
+        .transport(settings)
+        .frames(1_500)
+        .transport_reset_at(reset)
+        .transport_at(new_signature, three_four);
     for block in [1, 512] {
         let render = harness.render_with_block(block);
-        assert!(render.outputs()[0].iter().all(|&v| v == 0.0), "block size {block}");
+        let out = &render.outputs()[0];
+        let fired: Vec<usize> = (0..out.len()).filter(|&i| out[i] != 0.0).collect();
+        assert_eq!(fired, [1_000], "block size {block}");
+        assert_eq!(out[1_000], 1.0, "block size {block}");
     }
+}
+
+/// A scheduled transport reset returns the bar phase to 0 on its frame, at
+/// every block size, and the transport plays on from there.
+#[test]
+fn a_transport_reset_returns_to_bar_one() {
+    let settings = TransportSettings {
+        tempo: 133.0,
+        ..TransportSettings::default()
+    };
+    let at = 2_000.0 / f64::from(DEFAULT_SAMPLE_RATE);
+    let harness = Harness::new(&ECHO)
+        .transport(settings)
+        .frames(3_000)
+        .transport_reset_at(at);
+    let transport = TransportInfo::new(DEFAULT_SAMPLE_RATE, settings, 0.0);
+    for block in BLOCK_SIZES {
+        let render = harness.render_with_block(block);
+        let bar = &render.outputs()[out::BAR];
+        assert!(bar[1_999] > 0.0, "block size {block}");
+        for (i, &value) in bar[2_000..3_000].iter().enumerate() {
+            assert_eq!(
+                value,
+                transport.bar_phase_at(i),
+                "block size {block}, frame {}",
+                2_000 + i
+            );
+        }
+    }
+    harness.check_block_sizes();
 }

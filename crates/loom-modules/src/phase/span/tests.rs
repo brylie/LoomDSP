@@ -101,3 +101,53 @@ fn a_stopped_transport_holds_and_does_not_fire() {
     assert!(phase.iter().all(|&p| p == 0.0));
     assert!(trigger.iter().all(|&v| v == 0.0));
 }
+
+/// The bar output agrees with the phase on every frame: it is
+/// `floor(phase × bars)`, and 0 on each frame that fires. It scans the
+/// frames around many span starts at odd tempos, where two separate
+/// quotients once disagreed (97 BPM, 3 bars, frame 16 745 567).
+#[test]
+fn the_bar_agrees_with_the_phase_at_every_span_start() {
+    let mut starts = 0;
+    for tempo in 97..=173 {
+        for bars in [3u32, 4, 5, 7] {
+            let settings = TransportSettings {
+                tempo: f64::from(tempo),
+                ..TransportSettings::default()
+            };
+            let start = TransportInfo::new(RATE, settings, 0.0);
+            let span = f64::from(bars) * 4.0 * 60.0 / f64::from(tempo) * f64::from(RATE);
+            let mut frames: Vec<u64> = (1..=60).map(|k| (f64::from(k) * span).round() as u64).collect();
+            if tempo == 97 && bars == 3 {
+                frames.push(16_745_567);
+            }
+            for frame in frames {
+                let mut m = module(bars as f32);
+                let first = frame - 3;
+                let [phase, fired, bar] = render(m.as_mut(), start.later(first as usize), 6);
+                assert!(
+                    fired.contains(&1.0),
+                    "{tempo} BPM, {bars} bars: no start near frame {frame}"
+                );
+                starts += 1;
+                for i in 0..6 {
+                    let counted = ((f64::from(phase[i]) * f64::from(bars)).floor() as u64).min(u64::from(bars) - 1);
+                    let want = fraction(counted, u64::from(bars));
+                    let at = first as usize + i;
+                    assert_eq!(
+                        bar[i], want,
+                        "{tempo} BPM, {bars} bars, frame {at}: bar disagrees with phase {}",
+                        phase[i]
+                    );
+                    if fired[i] == 1.0 {
+                        assert_eq!(
+                            bar[i], 0.0,
+                            "{tempo} BPM, {bars} bars, frame {at}: a start not in bar 0"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(starts > 18_000);
+}

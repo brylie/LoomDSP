@@ -49,6 +49,7 @@ The crate also has the one folder guard for tests, `TempDir`: a fresh folder, re
 | `.scale_tables(tables)` | 12 equal, one chromatic scale | The patch's tuning and scales the module reads ([scale and tuning](scale-and-tuning.md)), with the first scale active. A Scale and Tuning module makes its own tables from its parameters and data, as the compiler does. The tables are built once, before the render, so a `.param_at` change to a parameter that shapes them does not reach them. |
 | `.param_at(seconds, name, value)` | none | Changes a parameter during the render. See [Changes during a render](#changes-during-a-render). |
 | `.transport_at(seconds, settings)` | none | Changes the transport during the render. See [Changes during a render](#changes-during-a-render). |
+| `.transport_reset_at(seconds)` | none | Resets the transport to bar 1 during the render, as the Reset button does. See [Changes during a render](#changes-during-a-render). |
 | `.voice(i, count)` | voice 1 of 1 | Runs the module as voice `i` of `count`, both counted from 1, as the engine runs one copy for each voice of a bundle. `count` is 1 to 16. A value outside that, or `i` above `count`, panics. |
 | `.channel(c)` | 0 | Runs the module as its left (0) or right (1) copy, as the engine does for stereo. Any other value panics. |
 | `.tolerance(t)` | 1e-5 | Largest allowed difference from the reference, per sample. |
@@ -150,7 +151,7 @@ Golden-audio tests for whole patches, the other half of NFR-OSS-05 ([#93](https:
 
 1. **Each render uses a new module instance**, made by the descriptor's factory, with every parameter set to its default first and then to the test's values, and then `reset()` once, so smoothing starts at those values. *Why:* this is how the engine creates a module (`Controller::add_module`), and no render can leak state into the next.
 2. **The module is created with `max_block` 512** for every render. *Why:* the largest block in the check is 512, and a module's output must not depend on `max_block`.
-3. **Unconnected inputs read their port default**, as the engine does: a fixed value, bar phase, beat phase, or playing, computed from the same transport the module sees. *Why:* a module that follows the transport must be testable without a patch.
+3. **Unconnected inputs read their port default**, as the engine does: a fixed value, bar phase, beat phase, playing, or transport reset, computed from the same transport the module sees. *Why:* a module that follows the transport must be testable without a patch.
 4. **Each block gets the transport, MIDI, and inputs for exactly its frames.** The transport for a block that starts at frame `k` is the transport in force at `k`, moved on by the frames since it took effect (`TransportInfo::later`). A render with no scheduled change has one transport for its whole length, anchored at frame 0. *Why:* the harness must split a render the way the engine does, or the block-size check would test the harness instead of the module.
 5. **Block sizes must give bit-identical output.** *Why:* AGENTS.md hard rule 2. Block size 1 is how feedback loops call a module, which is the second entry point that ADR-0002 asks the harness to cover.
 6. **The reference comparison allows a small tolerance.** *Why:* `sin`, `exp`, and `tan` come from each platform's maths library, so macOS, Linux, and Windows can differ in the last bits. Block sizes are compared on one machine, so they need no tolerance.
@@ -164,7 +165,7 @@ Golden-audio tests for whole patches, the other half of NFR-OSS-05 ([#93](https:
 - [x] With `LOOM_UPDATE_REFERENCES=1`, a missing or different reference is written, and the test passes.
 - [x] A missing reference fails with a message that says how to create it. A reference with a different sample rate, channel count, or length fails.
 - [x] `check_block_sizes` passes for a block-size invariant module, and fails for a module whose output depends on block size.
-- [x] Unconnected inputs read their port default, including transport signals, and zeros for an own phase (the module runs its own, ADR-0042); connected inputs read their signal and report `is_connected`.
+- [x] Unconnected inputs read their port default, including transport signals (the transport reset too: `the_transport_reset_default_fires_once_on_a_reset`), and zeros for an own phase (the module runs its own, ADR-0042); connected inputs read their signal and report `is_connected`.
 - [x] MIDI events reach the module in the block and frame they belong to, at every block size.
 - [x] A non-finite output fails with the output and frame.
 - [x] Every built-in DSP module has a reference test and a block-size check.
@@ -244,9 +245,10 @@ Modules that smooth parameters, or follow tempo and play state, must sound the s
 
 - **`.param_at(seconds, name, value)`** sets a parameter at that time. The value is clamped as `.param` clamps it, and an unknown name fails as `.param` does.
 - **`.transport_at(seconds, settings)`** changes the transport at that time.
+- **`.transport_reset_at(seconds)`** resets the transport to bar 1 at that time, with the settings in force, running or stopped as it was. The call that starts there sees a jump that is a reset (`TransportInfo::was_reset`), and an input on the transport reset default reads 1 on that frame (`a_transport_reset_returns_to_bar_one`, `the_transport_reset_default_fires_once_on_a_reset`).
 - **Times.** A time becomes a frame by rounding, as `.seconds` does. A time at or past the end of the render fails the test. Changes on the same frame apply in the order they were added.
 - **Blocks split at a change.** A change applies at the start of the frame it names, and the harness ends a block there. So it lands on the same frame at block sizes 1, 77, and 512. *Why:* otherwise the check would compare different renders and test the harness instead of the module.
-- **What a transport change does.** A scheduled transport change takes effect on its frame, and the position stays where it is. A tempo or running change is not a jump. A time signature change is a jump for one call ([clock](clock.md), rule 10). Setting the same value again changes nothing. A scheduled reset is out of scope. An unconnected input that follows the transport follows the same timeline.
+- **What a transport change does.** A scheduled transport change takes effect on its frame, and the position stays where it is. A tempo or running change is not a jump. A time signature change is a jump for one call ([clock](clock.md), rule 10). Setting the same value again changes nothing. A scheduled reset (`.transport_reset_at`) returns the position to 0 and is a jump that is a reset. An unconnected input that follows the transport follows the same timeline.
 - **Not with `check_reset` or `check_copy_state`.** They fail with a clear message on a harness with scheduled changes. A reset or a new copy cannot correctly replay a schedule that has already run. Add it when a module needs it.
 - `crates/loom-modules/tests/live_changes.rs` moves each parameter of every built-in DSP module, in turn, to a value away from its default at a frame no block size lands on, and checks all block sizes. It also has focused tests for Clock, an LFO in sync mode, and Transport on tempo, running, and time signature changes.
 

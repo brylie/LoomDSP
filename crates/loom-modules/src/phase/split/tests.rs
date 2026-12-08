@@ -82,7 +82,7 @@ fn the_part_reads_back_as_its_number() {
         let phase = ramp(parts * 50);
         let outs = outputs(module(parts as f32).as_mut(), &phase);
         for (i, &p) in phase.iter().enumerate() {
-            let read = (outs[PhaseSplit::PART_OUT][i] * parts as f32) as usize;
+            let read = (outs[PhaseSplit::PART_NUMBER_OUT][i] * parts as f32) as usize;
             assert_eq!(read, split(p, parts).0, "parts {parts}, frame {i}");
         }
     }

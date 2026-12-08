@@ -113,7 +113,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &display::SPECTRUM,
     &display::XY,
     &clock::CLOCK,
-    &gate::QUANTISE,
+    &clock::QUANTISE,
     &clock::START_RESET,
     &transport::TRANSPORT,
     &pitch::SCALE,

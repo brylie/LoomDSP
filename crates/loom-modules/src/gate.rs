@@ -9,7 +9,7 @@ use loom_core::{
 use loom_dsp::euclid::Pattern;
 
 /// A gate input of Euclidean rhythm.
-const fn gate_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+pub(crate) const fn gate_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
@@ -22,7 +22,7 @@ const fn gate_input(name: &'static str, label: &'static str, description: &'stat
 }
 
 /// A gate output of a gate module.
-const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
+pub(crate) const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
@@ -34,13 +34,11 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-mod quantise;
 mod shaper;
-mod step_follower;
+pub(crate) mod step_follower;
 
 use step_follower::{StepFollower, StepFrame, StepSource};
 
-pub use quantise::QUANTISE;
 pub use shaper::SHAPER;
 
 /// `loom.gate.euclidean` (MT-GATE-02): spreads a number of hits as evenly as

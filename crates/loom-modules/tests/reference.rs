@@ -996,14 +996,15 @@ fn span_phase() {
 
 /// Reference render for `loom.clock.quantise`: triggers at odd times held
 /// to the beat of the bar phase (4 steps), across a tempo change from 300 to
-/// 200 BPM. At 16 kHz, so the file stays small.
+/// 200 BPM, a stop and a start, and a change to 3/4. At 16 kHz, so the file
+/// stays small.
 #[test]
 fn quantise() {
     let running = TransportSettings {
         tempo: 300.0,
         ..TransportSettings::default()
     };
-    let steady = Harness::new(&gate::QUANTISE)
+    let steady = Harness::new(&clock::QUANTISE)
         .sample_rate(16_000.0)
         .seconds(2.0)
         .transport(running)
@@ -1016,27 +1017,41 @@ fn quantise() {
     // checked on the steady tempo.
     steady.check_reset();
     assert!(steady.check_copy_state(5_000));
+    let slower = TransportSettings {
+        tempo: 200.0,
+        ..running
+    };
     steady
+        .transport_at(0.6, slower)
         .transport_at(
             0.9,
             TransportSettings {
-                tempo: 200.0,
-                ..running
+                running: false,
+                ..slower
+            },
+        )
+        .transport_at(1.2, slower)
+        .transport_at(
+            1.5,
+            TransportSettings {
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..slower
             },
         )
         .check(reference!("quantise"));
 }
 
-/// Reference render for `loom.clock.start-reset`: a wait of 0.1 s, then a
-/// run gate that stops and starts again, and a reset, across a tempo change.
-/// At 16 kHz, so the file stays small.
+/// Reference render for `loom.clock.start-reset` with no cables: a wait of
+/// 0.1 s, then the transport's play gate and reset through its normals, a
+/// stop, a start, a reset, and a tempo change. At 16 kHz, so the file stays
+/// small.
 #[test]
 fn start_reset() {
     let running = TransportSettings {
         tempo: 300.0,
         ..TransportSettings::default()
     };
-    let steady = Harness::new(&clock::START_RESET)
+    let cabled = Harness::new(&clock::START_RESET)
         .sample_rate(16_000.0)
         .seconds(1.0)
         .transport(running)
@@ -1050,12 +1065,25 @@ fn start_reset() {
             Signal::from_fn(|frame| if (9_000..9_100).contains(&frame) { 1.0 } else { 0.0 }),
         );
     // A reset or a copy cannot replay a schedule of changes, so they are
-    // checked on the steady tempo.
-    steady.check_reset();
-    assert!(steady.check_copy_state(5_000));
-    steady
+    // checked on cables and a steady tempo.
+    cabled.check_reset();
+    assert!(cabled.check_copy_state(5_000));
+    // With no cables, `run` follows the play gate and `reset` the transport
+    // reset (ADR-0043): a stop, a start, a reset, and a tempo change.
+    let stopped = TransportSettings {
+        running: false,
+        ..running
+    };
+    Harness::new(&clock::START_RESET)
+        .sample_rate(16_000.0)
+        .seconds(1.0)
+        .transport(running)
+        .param("delay", 0.1)
+        .transport_at(0.25, stopped)
+        .transport_at(0.375, running)
+        .transport_reset_at(0.5)
         .transport_at(
-            0.5,
+            0.625,
             TransportSettings {
                 tempo: 200.0,
                 ..running
@@ -1296,7 +1324,7 @@ fn every_dsp_module_has_a_reference_test() {
         &ui::MACRO,
         &gate::EUCLID,
         &gate::SHAPER,
-        &gate::QUANTISE,
+        &clock::QUANTISE,
         &clock::START_RESET,
         &phase::SPLIT,
         &phase::SPAN,

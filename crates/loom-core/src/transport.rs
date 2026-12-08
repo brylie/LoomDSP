@@ -295,6 +295,18 @@ impl TransportInfo {
         self.cycle_at(frame, beats).1
     }
 
+    /// A span of `bars` bars at frame `frame` of this call, counted from
+    /// position 0: its phase, from 0 up to 1, and the bar inside it, from 0
+    /// to `bars - 1`. Both come from one quotient, so the bar is always
+    /// `floor(phase × bars)`, and a span that starts reads bar 0 on the
+    /// frame its phase does. `bars` is at least 1.
+    pub fn span_at(&self, frame: usize, bars: u32) -> (f32, u32) {
+        let bars = bars.max(1);
+        let phase = self.cycle_at(frame, f64::from(bars) * self.quarters_per_bar).1;
+        let bar = ((f64::from(phase) * f64::from(bars)).floor() as u32).min(bars - 1);
+        (phase, bar)
+    }
+
     /// The cycle of `beats` quarter notes at frame `frame` of this call: its number
     /// from position 0, and the phase within it, from one quotient. A phase
     /// that rounds up to 1 is the next cycle's start. Under a limit it is

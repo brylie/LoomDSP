@@ -22,15 +22,15 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Part phase** (`part_phase`) | phase | unipolar | From 0 to 1 across whichever part plays now. |
-| **Part** (`part`) | phase | unipolar | The part as a count: 0 in the first, then up by 1 / Parts for each. |
-| **Phase 1** (`phase1`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
-| **Phase 2** (`phase2`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
-| **Phase 3** (`phase3`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
-| **Phase 4** (`phase4`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
-| **Phase 5** (`phase5`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
-| **Phase 6** (`phase6`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
-| **Phase 7** (`phase7`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
-| **Phase 8** (`phase8`) | phase | unipolar | From 0 to 1 across this part of the cycle, and 0 outside it. |
+| **Part number** (`part_number`) | phase | unipolar | The part as a count: 0 in the first, then up by 1 / Parts for each. |
+| **Phase 1** (`phase1`) | phase | unipolar | From 0 to 1 across the first part of the cycle, and 0 outside it. Always in use. |
+| **Phase 2** (`phase2`) | phase | unipolar | From 0 to 1 across the second part of the cycle, and 0 outside it. Always in use. |
+| **Phase 3** (`phase3`) | phase | unipolar | From 0 to 1 across the third part of the cycle, and 0 outside it. In use while Parts is 3 or more; 0 otherwise. |
+| **Phase 4** (`phase4`) | phase | unipolar | From 0 to 1 across the fourth part of the cycle, and 0 outside it. In use while Parts is 4 or more; 0 otherwise. |
+| **Phase 5** (`phase5`) | phase | unipolar | From 0 to 1 across the fifth part of the cycle, and 0 outside it. In use while Parts is 5 or more; 0 otherwise. |
+| **Phase 6** (`phase6`) | phase | unipolar | From 0 to 1 across the sixth part of the cycle, and 0 outside it. In use while Parts is 6 or more; 0 otherwise. |
+| **Phase 7** (`phase7`) | phase | unipolar | From 0 to 1 across the seventh part of the cycle, and 0 outside it. In use while Parts is 7 or more; 0 otherwise. |
+| **Phase 8** (`phase8`) | phase | unipolar | From 0 to 1 across the eighth part of the cycle, and 0 outside it. In use while Parts is 8 or more; 0 otherwise. |
 
 ## Parameters
 
@@ -49,7 +49,7 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 
 ## When to use it
 
-Use Phase Split to give each part of a cycle its own phase. With Parts 4 on the bar, Phase 1 runs from 0 to 1 across the first beat and reads 0 for the rest of the bar, Phase 2 across the second beat, and so on. Part phase runs across whichever part plays now, and Part says which part that is, as a count Step Select can read.
+Use Phase Split to give each part of a cycle its own phase. With Parts 4 on the bar, Phase 1 runs from 0 to 1 across the first beat and reads 0 for the rest of the bar, Phase 2 across the second beat, and so on. Part phase runs across whichever part plays now, and Part number says which part that is, as a count Step Select can read.
 
 Drive a different voice, envelope, or shape from each part, or use one part's phase to play something only in that part of the bar.
 

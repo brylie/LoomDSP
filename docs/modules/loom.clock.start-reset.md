@@ -31,7 +31,7 @@ Turns a run gate and a reset into start, stop, and reset triggers for many modul
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Delay** (`delay`) | 0, or 1 ms to 10 s, logarithmic | 0 s | How long after the patch opens it waits before it resets everything and lets Run through. |
+| **Delay** (`delay`) | 0, or 1 ms to 10 s, logarithmic | 0 s | How long after the patch opens it waits before it fires Reset, which resets what is patched to it, and lets Run through. |
 
 ## Panel
 
@@ -49,6 +49,8 @@ Turns a run gate and a reset into start, stop, and reset triggers for many modul
 Use the Start and Reset Hub to start, stop, and reset many modules together: counters, sequencers, envelopes. Wire its Start, Stop, and Reset outputs to them instead of wiring the transport to each.
 
 With no cables it follows the transport: Start and Stop fire as the transport starts and stops, and Reset fires on each return to bar 1. Delay waits a set time after the patch opens, then fires Reset once and lets Run through, so everything starts from its first step together once the patch has settled.
+
+On a new patch the Start and Reset lights are lit for a moment: with a Delay of 0 the hub fires Reset, then Start, on its first frame.
 
 ## Example patch
 

@@ -86,9 +86,8 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
 ];
 
 /// Why Quantise to Clock cannot match a clean render on its event and reset
-/// inputs: the busy signal rises on both at once, and a huge value moves one
-/// rise before the other.
-const QUANTISE_ORDER: &str = "A huge value is a real rising edge. It moves the event before or after the reset, so the reset rightly drops a held event, or lets one through, until the next grid point.";
+/// inputs, on busy inputs and on port defaults alike.
+const QUANTISE_ORDER: &str = "A huge value is a real rising edge, and an event waits for the next grid point, up to a bar, which is longer than the settling time. With busy inputs it also moves the event before or after the reset, so the reset rightly drops a held event, or lets one through.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).

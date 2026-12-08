@@ -23,7 +23,11 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.io.midi-note", "timbre", "no timbre message in the test message"),
     ("loom.note.chord", "pressure", "Chord sends no key pressure"),
     ("loom.note.chord", "timbre", "Chord sends no timbre"),
-    ("loom.phase.span", "bar", "the run stays in the first bar of the span"),
+    (
+        "loom.phase.span",
+        "bar_number",
+        "the run stays in the first bar of the span",
+    ),
     ("loom.phase.span", "trigger", "a span of 4 bars outlasts the run"),
     ("loom.phase.split", "phase5", "the cycle has four parts"),
     ("loom.phase.split", "phase6", "the cycle has four parts"),

@@ -2,8 +2,8 @@
 //! point, so a launch lands on the beat or the bar (`docs/design/clock.md`,
 //! Quantise to Clock details).
 
-use super::step_follower::{StepFollower, StepFrame, StepSource};
-use super::{gate_input, gate_output};
+use crate::gate::step_follower::{StepFollower, StepFrame, StepSource};
+use crate::gate::{gate_input, gate_output};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
@@ -59,7 +59,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "source",
             label: "Source",
-            description: "Phase: the grid comes from the phase. Clock: each clock is a grid point, while the phase input has no cable.",
+            description: "Phase: the grid comes from the phase. Clock: each clock is a grid point. A cable in Phase always wins: it sets the grid in both modes.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -84,7 +84,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Quantise::new())),
     panel: Panel::new(
         12,
-        4,
+        5,
         &[
             Widget::select(0, 0, "source"),
             Widget::number(6, 0, "steps").wide(6),
