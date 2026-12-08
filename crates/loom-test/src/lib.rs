@@ -816,9 +816,11 @@ impl Harness {
         midi_config.begin_block(&prior);
         let mut block_midi = Vec::with_capacity(self.midi.len());
         // The work of each block is kept small, since the shared checks call
-        // a module once per frame: the pointer tables are reused, the next
-        // change is found by an index, and the layouts are worked out again
-        // only where a change lands.
+        // a module once per frame: the runner's pointer tables are reused,
+        // the next change is found by an index, and the layouts are worked
+        // out again only where a change lands. The path for modules with
+        // bundles still collects its block's slices into new lists each
+        // block, since a list of borrowed slices cannot outlive the block.
         let mut runner = testing::Runner::default();
         let input_layout = self.input_layout();
         let maximum = self.output_layout(None);
