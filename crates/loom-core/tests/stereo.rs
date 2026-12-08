@@ -127,10 +127,16 @@ fn a_module_knows_a_stereo_cable_from_a_mono_one() {
     let mono = add(&mut parts, "test.mono-ramp");
     let width = add(&mut parts, "test.width");
     let split = add(&mut parts, "test.split");
+    let after = add(&mut parts, "test.split");
+    // The stereo output feeds a cable, so it has a stereo pointer at port 0.
+    connect(&mut parts, width, "out", after, "in");
     let mut capture = Capture::new(&mut parts, &[(width, "stereo"), (split, "left"), (split, "right")]);
     parts.controller.commit().unwrap();
     capture.render(&mut parts, 64, 64);
-    assert!(capture.get(0).iter().all(|&x| x == 0.0), "no cable");
+    assert!(
+        capture.get(0).iter().all(|&x| x == 0.0),
+        "no cable, and not the output's"
+    );
     connect(&mut parts, mono, "out", width, "in");
     parts.controller.commit().unwrap();
     capture.render(&mut parts, 64, 64);

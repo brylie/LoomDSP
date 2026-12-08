@@ -1,5 +1,5 @@
 //! Mixing (MT-MIX-01, MT-MIX-02, FR-LIB-05): the Mixer and the Stereo
-//! Mixer share their strips ([`Strips`]) and their sum ([`Sum`]).
+//! Mixer share their strips (`Strips`) and their sum (`Sum`).
 //!
 //! Spec: `docs/design/p1-modules.md`, Mixing and shaping.
 

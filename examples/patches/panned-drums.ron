@@ -8,8 +8,9 @@
 //
 // A mono input in the centre is 3 dB lower on each side than through the
 // Mixer, so the kick's level is raised to make up for it. Turn a Pan knob
-// to move a drum. Patch a stereo cable into In 4, such as a Join, and its
-// Pan knob becomes a balance: it passes both sides at unity in the centre.
+// to move a drum. Patch a stereo cable into In 4 (nothing is patched there
+// yet), such as a Join, and its Pan knob becomes a balance: it passes both
+// sides at unity in the centre.
 Patch(
     version: 1,
     metadata: Metadata(

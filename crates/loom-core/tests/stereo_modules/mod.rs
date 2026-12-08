@@ -266,12 +266,17 @@ impl Module for Add {
 }
 
 /// `test.width`: writes 1 while its `Stereo` input reads a stereo cable,
-/// and 0 otherwise, from [`PortIo::is_stereo_input`].
+/// and 0 otherwise, from [`PortIo::is_stereo_input`]. Its `Stereo` output
+/// `out`, silent, is port 0 like the input, so the test sees that an
+/// output's stereo pointer is never taken for the input's.
 pub static WIDTH: ModuleDescriptor = descriptor!(
     "test.width",
     ModuleRole::Dsp(|_| Box::new(Width)),
     &[port("in", SignalType::Audio, Channels::Stereo)],
-    &[port("stereo", SignalType::Audio, Channels::PerChannel)],
+    &[
+        port("out", SignalType::Audio, Channels::Stereo),
+        port("stereo", SignalType::Audio, Channels::PerChannel),
+    ],
     &[]
 );
 
@@ -280,7 +285,10 @@ struct Width;
 impl Module for Width {
     fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let stereo = if io.is_stereo_input(0) { 1.0 } else { 0.0 };
-        io.output(0).fill(stereo);
+        for side in io.stereo_output(0) {
+            side.fill(0.0);
+        }
+        io.output(1).fill(stereo);
     }
 }
 

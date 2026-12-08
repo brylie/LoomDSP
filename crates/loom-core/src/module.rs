@@ -327,7 +327,7 @@ pub(crate) struct RightPtr {
     pub ptr: *mut f32,
     /// True while a stereo cable reaches the input now. False while the
     /// right side only fades to the left after a mono cable took the stereo
-    /// one's place (stereo.md, rule 9). Always true on an output.
+    /// one's place (live-patching.md, rule 9). Always true on an output.
     pub stereo: bool,
 }
 
@@ -651,11 +651,14 @@ impl<'a> PortIo<'a> {
             .map(|right| right.ptr)
     }
 
-    /// True when `Stereo` input `index` reads a stereo cable, so its two
-    /// sides may differ. False for a mono cable, no cable, or any input that
-    /// is not `Stereo`. When a mono cable takes a stereo one's place, it is
-    /// false from the first call of the new schedule, while the right side
-    /// fades to the left over the cable fade (stereo.md, rule 9). A module
+    /// True when a stereo cable is plugged into `Stereo` input `index`, as
+    /// [`is_connected`](Self::is_connected) says a cable is, so its two sides
+    /// may differ. False for a mono cable, no cable, or any input that is not
+    /// `Stereo`. A voice past a narrower bundle reads its default
+    /// ([`uses_default`](Self::uses_default)). When a mono cable takes a
+    /// stereo one's place, it is false from the first call of the new
+    /// schedule, while the right side fades to the left over the cable fade
+    /// (live-patching.md, rule 9). A module
     /// that treats the two widths differently, such as a pan that becomes a
     /// balance, reads it, and can glide over that same fade.
     #[inline]

@@ -461,6 +461,8 @@ fn tone() -> ParamSpec {
         below: "Dark",
         centre: "Flat",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     })
 }
 
@@ -509,6 +511,8 @@ fn centred_words_need_a_centre() {
         below: "Dark",
         centre: " ",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     });
     assert!(empty.check_choices().unwrap_err().contains("empty"));
 }
@@ -547,6 +551,8 @@ fn a_value_in_db_is_checked() {
         below: "Dark",
         centre: "Flat",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     };
     let mut centred = drive();
     centred.options.centred = Some(words);
@@ -667,6 +673,8 @@ fn a_whole_value_is_checked() {
         below: "Low",
         centre: "Mid",
         above: "High",
+        below_typed: "",
+        above_typed: "",
     };
     let mut centred = depth();
     centred.options.centred = Some(words);

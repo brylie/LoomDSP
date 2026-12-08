@@ -108,7 +108,7 @@ Two copies of a noise source with the same seed give the same numbers on both si
 
 ## Pan and balance
 
-To place a mono sound between the speakers, a pan gives it to both sides at two gains. The obvious gains, `1 - x` and `x`, sum to 1, but two speakers playing the same sound add in power, not in amplitude. At the centre each side is 0.5, and the power, 0.5² + 0.5², is half of what it is at either end: the sound dips by 3 dB as it crosses. The constant-power law uses a quarter circle instead: `cos θ` and `sin θ`, whose squares always sum to 1. At the centre each side is 0.707, which is −3 dB, and the sound keeps its loudness as it moves.
+To place a mono sound between the speakers, a pan gives it to both sides at two gains. The obvious gains, `1 - x` and `x`, sum to 1, but in a room, two speakers playing the same sound reach the ear about as power adds, not as amplitude adds. At the centre each side is 0.5, and the power, 0.5² + 0.5², is half of what it is at either end: the sound dips by 3 dB as it crosses. The constant-power law uses a quarter circle instead: `cos θ` and `sin θ`, whose squares always sum to 1. At the centre each side is 0.707, which is −3 dB, and the sound keeps its loudness as it moves.
 
 | Pan | Linear left, right | Constant power left, right |
 |---|---|---|

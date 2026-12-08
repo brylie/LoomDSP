@@ -14,11 +14,14 @@ use loom_rt::Smoothed;
 
 /// The words a pan reads in: "L 40%", "Centre", "R 40%". *Why letters:*
 /// a focused knob shows its value whole in its 3 units, and "Right 100%"
-/// does not fit. L and R are the usual marks on a mixer's pan.
+/// does not fit. L and R are the usual marks on a mixer's pan. A player
+/// may also type "Left 40" or "Right 40".
 const PAN_WORDS: Centred = Centred {
     below: "L",
     centre: "Centre",
     above: "R",
+    below_typed: "Left",
+    above_typed: "Right",
 };
 
 /// One input of the Stereo Mixer.
@@ -55,7 +58,7 @@ pub static STEREO_MIXER: ModuleDescriptor = ModuleDescriptor {
     name: "Stereo Mixer",
     category: "Mix",
     family: loom_core::Family::LevelAndRouting,
-    description: "Adds four signals into a stereo mix, each with its own level, mute, and pan, which balances a stereo input. For a mono mix, use Mixer.",
+    description: "Adds four signals into a stereo mix, each with its own level, mute, and pan, which balances a stereo input. For a mix with no pan, use Mixer.",
     inputs: &[
         stereo_mixer_input("in1", "In 1"),
         stereo_mixer_input("in2", "In 2"),
@@ -96,10 +99,10 @@ pub static STEREO_MIXER: ModuleDescriptor = ModuleDescriptor {
             Widget::toggle(3, 6, "mute2").captioned(""),
             Widget::toggle(6, 6, "mute3").captioned(""),
             Widget::toggle(9, 6, "mute4").captioned(""),
-            Widget::knob(0, 8, "pan1").captioned(""),
-            Widget::knob(3, 8, "pan2").captioned(""),
-            Widget::knob(6, 8, "pan3").captioned(""),
-            Widget::knob(9, 8, "pan4").captioned(""),
+            Widget::knob(0, 8, "pan1").captioned("Pan"),
+            Widget::knob(3, 8, "pan2").captioned("Pan"),
+            Widget::knob(6, 8, "pan3").captioned("Pan"),
+            Widget::knob(9, 8, "pan4").captioned("Pan"),
         ],
     ),
     displays: &[],

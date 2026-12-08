@@ -1279,7 +1279,7 @@ fn stereo_mixer() {
         .param("pan2", -0.5)
         .param("level2", 0.5)
         .param("mute3", 1.0)
-        .check(reference!("stereo-mixer"));
+        .check(reference!("stereo_mixer"));
 }
 
 /// Reference render for `loom.mix.crossfade`: equal power at mix 0.25.

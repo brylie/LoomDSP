@@ -880,6 +880,27 @@ fn a_short_caption_is_not_a_controls_whole_name() {
     assert!(!names.iter().any(|name| name.starts_with("mute")), "{names:?}");
 }
 
+/// The Stereo Mixer's pan knobs, captioned "Pan", and its mutes, with no
+/// caption, are each named with their strip: "Pan 1" to "Pan 4" and "Mute 1"
+/// to "Mute 4", so a screen reader says which strip a control is on.
+#[test]
+fn the_stereo_mixers_pans_and_mutes_name_their_strip() {
+    let mut app = crate::tests::app();
+    app.session.controller.add_module("loom.mix.stereo").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let names = ui.a11y_tree().names();
+    let named = |word: &str| -> Vec<String> {
+        names
+            .iter()
+            .filter(|name| name.starts_with(word))
+            .map(|name| name.to_string())
+            .collect()
+    };
+    assert_eq!(named("Pan "), ["Pan 1", "Pan 2", "Pan 3", "Pan 4"]);
+    assert_eq!(named("Mute "), ["Mute 1", "Mute 2", "Mute 3", "Mute 4"]);
+}
+
 /// A widget with no name has no UI ID, so it gets no node, and the other
 /// widgets of its tile keep theirs.
 #[test]

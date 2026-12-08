@@ -322,6 +322,8 @@ fn a_centred_knob_shows_its_words() {
         below: "Dark",
         centre: "Flat",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     });
     assert_eq!(format(&spec, -0.4), "Dark 40%");
     assert_eq!(format(&spec, 0.0), "Flat");
