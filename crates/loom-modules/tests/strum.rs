@@ -152,3 +152,28 @@ fn random_orders_repeat_from_the_seed_and_after_a_reset() {
     assert!(order.chunks(5).any(|chord| chord != [0, 2, 4, 6, 8]), "{order:?}");
     assert_eq!(order[..20], order[20..], "{order:?}");
 }
+
+/// A `reset` on the same frame as a chord's rise acts first, so Alternate
+/// plays that chord up again instead of down.
+#[test]
+fn a_reset_on_a_rise_frame_acts_before_the_chord() {
+    let twice = || {
+        Signal::from_fn(|f| {
+            if (100..1_500).contains(&f) || (2_000..3_500).contains(&f) {
+                1.0
+            } else {
+                0.0
+            }
+        })
+    };
+    let render = Harness::new(&STRUM)
+        .frames(4_000)
+        .param("direction", 2.0)
+        .param("time", 0.005)
+        .bundle_input("pitch", vec![pitch(0), pitch(4), pitch(7)])
+        .bundle_input("gate", (0..3).map(|_| twice()).collect())
+        .input("reset", gate(2_000, 2_010))
+        .check_block_sizes();
+    let order: Vec<i32> = starts(&render).into_iter().map(|(_, semitones)| semitones).collect();
+    assert_eq!(order, vec![0, 4, 7, 0, 4, 7]);
+}
