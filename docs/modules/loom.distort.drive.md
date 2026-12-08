@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A finished overdrive, distortion, or saturation, chosen by one Mode list.
+Six kinds of drive, from warm saturation to fuzz: pick a Mode, then set how hard to push it.
 
 | | |
 |---|---|
@@ -29,9 +29,9 @@ A finished overdrive, distortion, or saturation, chosen by one Mode list.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Warm, Tape, Tube, Overdrive, Distortion, or Fuzz | Overdrive | The voicing, gentle to harsh: the curve, how hard it can be driven, and the filters around it. |
-| **Drive** (`drive`) | 0 dB to +30 dB | +12 dB | How hard the signal is pushed into the curve, up to the mode's most. |
+| **Drive** (`drive`) | 0 dB to +30 dB in Overdrive | +12 dB | How hard the signal is pushed into the curve, up to the mode's most. |
 | **Low cut** (`lowcut`) | 20 to 1000 Hz, logarithmic | 30 Hz | Removes bass before the curve, so it does not muddy the harmonics. |
-| **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Darkens the driven signal below the middle and thins it above. |
+| **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Turn left to darken the driven signal, right to thin it. At the middle it changes nothing. |
 | **Match** (`match`) | Off or On | On | Keeps the level steady as you turn Drive or change Mode, so you hear the sound change and not the loudness. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the driven signal alone. |
 | **Output** (`output`) | -24 to 24 dB | 0 dB | The level after everything else. |
@@ -71,10 +71,14 @@ Gentle to harsh. Each mode is a curve, a tilt off its centre, how hard it can be
 - **Mode.** The voicing. A change of mode fades over 10 ms, so it does not click.
 - **Drive.** How hard the signal is pushed into the curve, from 0 dB up to the mode's most drive. Its value reads in dB for the mode chosen: 0.4, the default, is +12 dB in Overdrive and +5 dB in Warm. The table above, under Parameters, gives the range in Overdrive, the default mode; the Modes list gives each mode's most. While Mode is modulated, the dB text follows the Mode set on the panel.
 - **Low cut.** Removes bass before the curve, so it does not muddy the harmonics. 30 Hz keeps a bass guitar's lowest note; raise it to tighten a lead or a guitar.
-- **Tone.** Below the middle it darkens, above it thins. At the middle it changes nothing.
-- **Match.** Keeps a -6 dBFS tone at about the same level as you turn Drive or change Mode, so you hear the sound change and not the loudness. A dark mode is a little quieter, because the filters after the curve are not counted.
+- **Tone.** Turn left to darken the driven signal, right to thin it. At the middle it changes nothing.
+- **Match.** Keeps a -6 dBFS tone at about the same level as you turn Drive or change Mode, so you hear the sound change and not the loudness. Match is set at 1 kHz. In Overdrive and Distortion the lift before the curve makes a low tone quieter at low drive, by up to 3 dB and 6 dB at 100 Hz. A high tone is quieter in the dark modes, because the filters after the curve are not counted.
 - **Mix.** 0 is the input alone, and 1 the driven signal alone.
 - **Output.** The level after everything else.
+
+## Aliasing
+
+A high tone at high drive folds back as tones that are not harmonics of the note, most in Tape, Warm, and Tube, whose smooth curves are driven far. Drive uses the Shaper's anti-aliasing, which lessens it; Mix below 100% lessens it more.
 
 ## At low sample rates
 

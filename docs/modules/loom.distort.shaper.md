@@ -32,7 +32,7 @@ Bends a signal through a curve to add harmonics.
 | **Drive** (`drive`) | 0 dB to +36 dB | +9 dB | How hard the signal is pushed into the curve, up to +36 dB. |
 | **Bias** (`bias`) | -1 to 1 | 0 | Moves the signal off the curve's centre, which changes its harmonics but adds no offset. |
 | **Harmonic** (`harmonic`) | 2 to 8, whole numbers | 3 | Which harmonic a full-scale sine becomes, with Drive at 0 dB. |
-| **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Darkens the shaped signal below the middle and thins it above. |
+| **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Turn left to darken the shaped signal, right to thin it. At the middle it changes nothing. |
 | **Match** (`match`) | Off or On | On | Keeps the level steady as you turn Drive or change Curve, so you hear the sound change and not the loudness. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the shaped signal alone. |
 | **Output** (`output`) | -24 to 24 dB | 0 dB | The level after everything else. |
@@ -69,7 +69,7 @@ The Shaper bends each sample through a curve. A bent wave is no longer a pure si
 
 - **Drive.** How far into the curve the signal goes. More drive, more harmonics.
 - **Bias.** Moves the signal off the curve's centre before the curve, so the curve bends the two halves of the wave differently. That adds even harmonics to the odd curves, for a rounder, warmer tone. It adds no offset: with no input, the Shaper stays silent at any bias.
-- **Tone.** Below the middle it darkens, above it thins. At the middle it changes nothing.
+- **Tone.** Turn left to darken the shaped signal, right to thin it. At the middle it changes nothing.
 - **Mix.** 0 is the input alone, and 1 the shaped signal alone.
 - **Output.** The level after everything else.
 

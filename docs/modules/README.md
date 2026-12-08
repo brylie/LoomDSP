@@ -23,7 +23,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Crossover](loom.filter.crossover.md) | `loom.filter.crossover` | Splits a signal into two or three frequency bands that sum to a flat level. |
 | [Delay](loom.fx.delay.md) | `loom.fx.delay` | Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides. |
 | [Delay Line](loom.time.delay.md) | `loom.time.delay` | Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
-| [Drive](loom.distort.drive.md) | `loom.distort.drive` | A finished overdrive, distortion, or saturation, chosen by one Mode list. |
+| [Drive](loom.distort.drive.md) | `loom.distort.drive` | Six kinds of drive, from warm saturation to fuzz: pick a Mode, then set how hard to push it. |
 | [Dynamics](loom.dyn.dynamics.md) | `loom.dyn.dynamics` | Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal. |
 | [EQ](loom.eq.eq.md) | `loom.eq.eq` | Shapes the balance of frequencies with two cuts, two shelves, and a mid band. |
 | [Ladder](loom.filter.ladder.md) | `loom.filter.ladder` | A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |

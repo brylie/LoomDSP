@@ -120,10 +120,9 @@ fn page_lists_ports_and_parameters() {
         for p in d.inputs.iter().chain(d.outputs) {
             assert!(text.contains(&port_name(p)), "{} {}", d.id, p.name);
         }
-        // A span that follows another parameter reads in its default, as
-        // the page does.
-        for p in (0..d.params.len()).filter_map(|index| d.spec_at(index, &[])) {
-            assert!(text.contains(&format!("| {} | {} |", name(p.label, p.name), cell(&p.range_text()))));
+        for (index, p) in d.params.iter().enumerate() {
+            let range = cell(&range_at_defaults(d, index));
+            assert!(text.contains(&format!("| {} | {} |", name(p.label, p.name), range)));
         }
     }
 }
@@ -230,4 +229,14 @@ fn a_step_grid_names_its_slot_and_lanes() {
         widget(d, &d.panel.widgets[0]),
         "Attribute picker: what the step grid on **Steps** (`pattern`) shows (Value, Chance, Repeat, Accent)"
     );
+}
+
+/// A value that reads in dB by a choice names the default choice beside
+/// its range: Drive's reads in Overdrive's span.
+#[test]
+fn a_span_by_choice_names_its_choice() {
+    let registry = loom_modules::registry();
+    let drive = registry.get("loom.distort.drive").expect("Drive");
+    let index = drive.param_index("drive").expect("its drive");
+    assert_eq!(range_at_defaults(drive, index), "0 dB to +30 dB in Overdrive");
 }

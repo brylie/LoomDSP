@@ -112,7 +112,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "tone",
             label: "Tone",
-            description: "Darkens the shaped signal below the middle and thins it above.",
+            description: "Turn left to darken the shaped signal, right to thin it. At the middle it changes nothing.",
             min: -1.0,
             max: 1.0,
             default: 0.0,

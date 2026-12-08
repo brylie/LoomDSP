@@ -173,9 +173,23 @@ fn silence_stays_silent_in_every_mode() {
     }
 }
 
-/// Full-scale noise at drive 1 and +24 dB out, and 1e15 held while the
-/// drive sweeps, stay finite and within the bound of rule 39 in every
-/// mode: `|wet| ≤ 125`, so `|out| ≤ 125` times the output gain.
+/// Rule 39's bound on `wet`: `|w| ≤ 1.3`, the rows' largest `m` 1.1, the
+/// DC blocker 2, the filters after 2.1 at any rate, and Tone 2.5.
+const WET_BOUND: f32 = 1.3 * 1.1 * 2.0 * 2.1 * 2.5;
+
+/// Every match gain in Drive's rows is at most 1.1, as rule 39 counts it.
+#[test]
+fn every_match_gain_is_at_most_1_1() {
+    for mode in 0..DRIVE_MODES.len() {
+        let most = match_table::drive_row(mode).iter().fold(f64::MIN, |a, &b| a.max(b));
+        assert!(10_f64.powf(most / 20.0) <= 1.1, "mode {mode}: {most} dB");
+    }
+}
+
+/// Full-scale noise at drive 1 and +24 dB out, at 48 kHz and at 8 kHz, and
+/// 1e15 held while the drive sweeps, stay finite and within the bound of
+/// rule 39 in every mode: `|wet| ≤` [`WET_BOUND`], so `|out|` is at most
+/// that times the output gain.
 #[test]
 fn huge_inputs_stay_bounded() {
     let gain = db_to_gain(24.0);
@@ -183,21 +197,37 @@ fn huge_inputs_stay_bounded() {
     let noise: Vec<f32> = (0..480_000).map(|_| 2.0 * rng.draw() - 1.0).collect();
     let huge = vec![1e15_f32; 480];
     for mode in every_mode() {
-        let mut module = drive(&[(Drive::MODE, mode), (Drive::DRIVE, 1.0), (Drive::OUTPUT, 24.0)]);
-        let out = process(&mut module, &noise, 512);
-        assert!(
-            out.iter().all(|y| y.is_finite() && y.abs() <= 125.0 * gain),
-            "noise, mode {mode}"
-        );
+        for rate in [RATE, 8_000.0] {
+            let mut module = drive_at(rate, &[(Drive::MODE, mode), (Drive::DRIVE, 1.0), (Drive::OUTPUT, 24.0)]);
+            let out = process_at(rate, &mut module, &noise, 512);
+            assert!(
+                out.iter().all(|y| y.is_finite() && y.abs() <= WET_BOUND * gain),
+                "noise, mode {mode}, {rate} Hz"
+            );
+        }
         let mut module = drive(&[(Drive::MODE, mode), (Drive::DRIVE, 0.0)]);
         for step in 0..=100 {
             module.set_param(Drive::DRIVE, step as f32 / 100.0);
             let out = process(&mut module, &huge, 77);
             assert!(
-                out.iter().all(|y| y.is_finite() && y.abs() <= 125.0),
+                out.iter().all(|y| y.is_finite() && y.abs() <= WET_BOUND),
                 "1e15, mode {mode}"
             );
         }
+    }
+}
+
+/// The DC blocker removes the DC that an off-centre curve makes (rule
+/// 35): a 100 Hz sine at drive 1 in Warm, Tube, and Fuzz, the modes with a
+/// bias, has a mean at `out` below 1e-4 over whole cycles after 0.5 s.
+#[test]
+fn a_bias_leaves_no_dc_at_out() {
+    let tone = sine(100.0, 0.5, 1.0);
+    for mode in [0.0, 2.0, 5.0] {
+        let out = process(&mut drive(&[(Drive::MODE, mode), (Drive::DRIVE, 1.0)]), &tone, 512);
+        let tail = &out[24_000..];
+        let mean = tail.iter().map(|&y| f64::from(y)).sum::<f64>() / tail.len() as f64;
+        assert!(mean.abs() < 1e-4, "mode {mode}: {mean}");
     }
 }
 
@@ -380,13 +410,14 @@ fn match_off_leaves_out_the_row_s_gain() {
 }
 
 /// Tape's shelves alone, boost then cut, give a quiet sine back within
-/// 1e-5, at 48 kHz and at 8 kHz, where both shelves are held at one
-/// frequency (rule 36).
+/// 1e-5 (rule 36): at 48 kHz and 8 kHz, where the 3 kHz shelves are below
+/// the hold at 0.45 of the rate, and at 6 kHz and 4 kHz, where both are
+/// held at one frequency, 2.7 kHz and 1.8 kHz.
 #[test]
 fn tape_s_shelves_are_each_other_s_inverse() {
     let tape = &DRIVE_MODES[1];
-    for rate in [RATE, 8_000.0] {
-        let tone = sine_at(rate, 1_000.0, 0.5, 0.5);
+    for (rate, hz) in [(RATE, 1_000.0), (8_000.0, 1_000.0), (6_000.0, 500.0), (4_000.0, 500.0)] {
+        let tone = sine_at(rate, hz, 0.5, 0.5);
         let mut boost = Filters::<MOST_BEFORE>::new(tape.before, rate);
         let mut cut = Filters::<1>::new(&tape.after[..1], rate);
         let worst = tone
@@ -402,13 +433,6 @@ fn tape_s_shelves_are_each_other_s_inverse() {
 #[test]
 fn every_mode_runs_at_8_khz() {
     let rate = 8_000.0;
-    let held = HELD_SHARE * rate;
-    for settings in &DRIVE_MODES {
-        for shape in settings.before.iter().chain(settings.after) {
-            let shape = shape.at_most(held);
-            assert!(shape.gain_db(100.0, rate).is_finite(), "{}", settings.name);
-        }
-    }
     let tone = sine_at(rate, 440.0, 0.5, 0.5);
     for mode in every_mode() {
         let mut module = drive_at(rate, &[(Drive::MODE, mode), (Drive::LOWCUT, 1_000.0)]);
@@ -420,14 +444,16 @@ fn every_mode_runs_at_8_khz() {
     }
 }
 
-/// A bad input is 0 for its frame, and the frames after it play on.
+/// A bad input leaves every output finite, and the frames after it play
+/// on.
 #[test]
-fn a_bad_input_is_0_for_its_frame() {
+fn a_bad_input_leaves_the_output_finite() {
     let mut tone = sine(1_000.0, 0.5, 0.05);
     tone[100] = f32::NAN;
     tone[200] = f32::INFINITY;
     let out = process(&mut drive(&[]), &tone, 64);
     assert!(out.iter().all(|y| y.is_finite()));
+    assert!(rms(&out[1_200..]) > 0.05, "{}", rms(&out[1_200..]));
 }
 
 /// The match rows' built-in filter gains are each mode's Low cut at its
@@ -447,5 +473,17 @@ fn each_mode_s_filter_gain_is_counted_in_its_row() {
             .sum();
         let counted = f64::from(low + before);
         assert!((counted - settings.pre_gain_db).abs() < 1e-5, "{}", settings.name);
+    }
+}
+
+/// The help page's Modes list gives each mode's most drive as `MOST_DB`
+/// holds it: "- **Fuzz,** up to +48 dB.".
+#[test]
+fn the_help_page_lists_each_mode_s_most_drive() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/modules/loom.distort.drive.md");
+    let page = std::fs::read_to_string(path).expect("Drive's help page");
+    for (name, most) in MODES.iter().zip(MOST_DB) {
+        let line = format!("- **{name},** up to +{most} dB.");
+        assert!(page.contains(&line), "{line}");
     }
 }

@@ -144,7 +144,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 | Widget | Kind | Place | Size | Shown in |
 |---|---|---|---|---|
-| Shape preview "Shape", bound to `out` | shape, decoration | (0, 0) | 14 × 5 | All |
+| Shape preview "Shape", bound to `out` | shape, decoration | (0, 0) | 14 × 5 | All. Captioned "Shape", because the select list is already named Curve |
 | Curve | select list | (0, 6) | 6 × 2 | All |
 | Harmonic | number | (6, 6) | 5 × 2 | Harmonic |
 | Match | toggle | (11, 6) | 3 × 2 | All |
@@ -269,7 +269,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Drive (MT-FX-14)
 
-`loom.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "A finished overdrive, distortion, or saturation, chosen by one Mode list."
+`loom.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "Six kinds of drive, from warm saturation to fuzz: pick a Mode, then set how hard to push it."
 
 A filter before, a curve, filters after, and level match, set by one Mode list. It is a module of its own that reuses the Shaper's curves, method, and DC blocker from `loom-dsp`. Its structure, low-order filters around a static curve, is the usual one for a drive (Yeh, Abel, and Smith 2007, sections 1 and 6).
 
@@ -323,11 +323,11 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 
 35. **A bias leaves no DC.** Step 4 subtracts the method's result for the bias, so silence in gives exact zeros out in every mode, the first frame after `reset` included. The DC blocker removes the DC that an off-centre curve makes from a signal. *Why a bias in Warm, Tube, and Fuzz:* an off-centre curve clips one side of the wave first, which adds even harmonics. *What it leaves out:* a real tube's bias moves under load. A fixed bias is a simplification and fine for a voicing name.
 36. **Tape's cut shelf is the exact inverse of its boost:** the same shelf with the opposite gain. *Why:* treble is raised before the curve and lowered after it by the same amount, so loud treble saturates first, and a quiet signal passes flat. This is the idea of pre-emphasis.
-37. **A change of mode is a crossfade over 10 ms.** Low cut, step 1, is the same in every mode, so the chains share it. Steps 2 to 7 run for each chain during the fade, each with its own `m`, and the fade is linear, as the Shaper's is ([rule 11](#shaper-rules)). The two modules share the code of the fade, `distort/fade.rs`. The incoming chain's filters start from rest, and its memories start at their own first inputs. A change back turns the fade around, and a change to a third mode waits, then fades to the latest mode.
-38. **Match has a row per mode,** in the Shaper's table file, built as the Shaper's rows ([rule 12](#shaper-rules)) at the mode's bias, range, and curve, with `f(b)` subtracted, and with the gain of Low cut at its default and the filter before at 1 kHz counted in `g`. Those gains are the filters' analogue response, kept as a constant per mode, so the rows do not depend on a sample rate. The filters after are not counted, so a dark mode is a little quieter. The research snapshot (finding 8) keeps a 1 kHz sine at -6 dBFS within 0.51 dB in every mode at the defaults.
-39. **Bound:** every mode's curve gives `|f| ≤ 1`, and its bias at most `|f(b)| ≤ 0.3`, so `|w| ≤ 1.3`. Then as the Shaper's ([rule 15](#shaper-rules)), times the filters after, whose impulse responses sum to at most 1.2 in absolute value. So `|wet| ≤ 125`.
-40. **Spoken line:** "Drive, Overdrive. Drive +12 dB, low cut 30 Hz, mix 100%." With Match off it ends ", match off". The face is "none yet": it takes the Transfer curve archetype, as the Shaper does. The tile's description carries the line after its neighbours.
-41. **Drive's text follows the Mode.** `drive` declares one span per mode, `DbSpan::PerChoice`, read from `mode`. Every place that shows the value resolves the span from the patch's saved Mode first, through `ModuleDescriptor::spec_at`: the knob, the inspector, typing a value, the assignment and modulation range text, the hover text, the spoken line, and the control channel. `mode` takes modulation, and the fade of rule 37 covers a modulated change. While Mode is modulated, the dB text follows the saved Mode, as every control shows its base value. Where there is no patch, as on the help page, the range reads in the default mode's span, Overdrive's, and the page lists each mode's most drive. The registry refuses a span by choice that names a parameter that is not a named choice, or that has not one span for each choice. *Why:* "+12 dB" means the same push wherever it is read; a single span would say "+12 dB" for Warm's +5 dB.
+37. **A change of mode is a crossfade over 10 ms.** Low cut, step 1, is the same in every mode, so the chains share it. Steps 2 to 7 run for each chain during the fade, each with its own `m`, and the fade is linear, as the Shaper's is ([rule 11](#shaper-rules)). The two modules share the code of the fade, `distort/fade.rs`. The incoming chain's filters start from rest, and its memories start at their own first inputs. A change back turns the fade around, and a change to a third mode waits, then fades to the latest mode. The incoming chain's DC blocker starts from rest, so after a change in a mode with a bias it settles over about 32 ms, at worst about -13 dB under the signal (Overdrive to Fuzz). That is chosen, as for the Shaper: the blocker's state belongs to its curve.
+38. **Match has a row per mode,** in the Shaper's table file, built as the Shaper's rows ([rule 12](#shaper-rules)) at the mode's bias, range, and curve, with `f(b)` subtracted, and with the gain of Low cut at its default and the filter before at 1 kHz counted in `g`. Those gains are the filters' analogue response, kept as a constant per mode, so the rows do not depend on a sample rate. The filters after are not counted, so a dark mode is a little quieter. Match is set at 1 kHz: in Overdrive and Distortion the lift before the curve makes a low tone quieter at low drive, by up to 3 dB and 6 dB at 100 Hz, and a high tone is quieter in the dark modes. The research snapshot (finding 8) keeps a 1 kHz sine at -6 dBFS within 0.51 dB in every mode at the defaults.
+39. **Bound:** every mode's curve gives `|f| ≤ 1`, and its bias at most `|f(b)| ≤ 0.3`, so `|w| ≤ 1.3`. The rows' largest `m` is 1.1. The DC blocker gives at most twice its input and Tone 2.5 times, as the Shaper's ([rule 15](#shaper-rules)). The filters after the curve have impulse responses whose absolute values sum to at most 1.2 at 44.1 kHz and above, and to 2.1 at any rate, held at 0.45 of it. So `|wet| ≤ 1.3 × 1.1 × 2 × 2.1 × 2.5`, about 15.
+40. **Spoken line:** "Drive, Overdrive. Drive +12 dB, low cut 30 Hz, mix 100%." With Match off it ends ", match off". The face is "none yet": it takes the Transfer curve archetype, as the Shaper does. The tile's description carries the line after its neighbours. A Drive face, when it is built, resolves Drive's span with `ModuleDescriptor::spec_at`, as rule 41 says.
+41. **Drive's text follows the Mode.** `drive` declares one span per mode, `DbSpan::PerChoice`, read from `mode`. Every place that shows the value resolves the span from the patch's saved Mode first, through `ModuleDescriptor::spec_at`: the knob, the inspector, typing a value, the Panel pane's Low and High, the assignment and modulation range text, the hover text, the spoken line, and the control channel. `mode` takes modulation, and the fade of rule 37 covers a modulated change. While Mode is modulated, the dB text follows the saved Mode, as every control shows its base value. Where there is no patch, as on the help page, the range reads in the default mode's span, Overdrive's, and the page lists each mode's most drive. The registry refuses a span by choice that names a parameter that is not a named choice, or that has not one span for each choice. *Why:* "+12 dB" means the same push wherever it is read; a single span would say "+12 dB" for Warm's +5 dB.
 
 ### Drive panel
 
@@ -335,7 +335,7 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
-| Shape preview "Curve", bound to `out` | shape, decoration | (0, 0) | 13 × 5 |
+| Shape preview "Curve", bound to `out`; the Shaper's is "Shape", because its select list is named Curve | shape, decoration | (0, 0) | 13 × 5 |
 | Mode | select list, `.wide(8)` | (1, 6) | 8 × 2 |
 | Match | toggle | (9, 6) | 3 × 2 |
 | Drive | knob | (1, 8) | 3 × 3 |

@@ -69,7 +69,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
     name: "Drive",
     category: "Distortion",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A finished overdrive, distortion, or saturation, chosen by one Mode list.",
+    description: "Six kinds of drive, from warm saturation to fuzz: pick a Mode, then set how hard to push it.",
     inputs: &[PortSpec {
         name: "in",
         label: "Input",
@@ -128,7 +128,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "tone",
             label: "Tone",
-            description: "Darkens the driven signal below the middle and thins it above.",
+            description: "Turn left to darken the driven signal, right to thin it. At the middle it changes nothing.",
             min: -1.0,
             max: 1.0,
             default: 0.0,
