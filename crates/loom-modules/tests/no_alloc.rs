@@ -464,13 +464,16 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     parts.midi.send(MidiEvent::note_on(0, 0, 60, 100));
     for i in 0..200usize {
         // Control thread: sweep delay time across the full 0.1 ms .. 2.0 s range
-        // and all-pass gain across -0.95 .. 0.95.
+        // and all-pass feedback across -0.95 .. 0.95.
         let delay_time = 0.0001 + (i as f32 / 199.0) * 1.9999;
         let ap_time = 0.0001 + ((199 - i) as f32 / 199.0) * 0.1999;
-        let ap_gain = -0.95 + (i as f32 / 199.0) * 1.9;
+        let ap_feedback = -0.95 + (i as f32 / 199.0) * 1.9;
         parts.controller.set_param_named(delay, "time", delay_time).unwrap();
         parts.controller.set_param_named(allpass, "time", ap_time).unwrap();
-        parts.controller.set_param_named(allpass, "gain", ap_gain).unwrap();
+        parts
+            .controller
+            .set_param_named(allpass, "feedback", ap_feedback)
+            .unwrap();
         parts.controller.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
@@ -521,9 +524,9 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
         c.set_param_named(delay, "taps", 1.0 + (i % 4) as f32).unwrap();
         c.set_param_named(delay, "time", 0.001 + (i % 9) as f32 * 0.9).unwrap();
         c.set_param_named(delay, "tone", (i % 5) as f32 * 0.5 - 1.0).unwrap();
-        c.set_param_named(delay, "wobble", (i % 3) as f32 * 50.0).unwrap();
-        c.set_param_named(delay, "diffusion", (i % 4) as f32 * 33.0).unwrap();
-        c.set_param_named(delay, "spread", (i % 6) as f32 * 20.0).unwrap();
+        c.set_param_named(delay, "wobble", (i % 3) as f32 * 0.5).unwrap();
+        c.set_param_named(delay, "diffusion", (i % 4) as f32 * 0.33).unwrap();
+        c.set_param_named(delay, "spread", (i % 6) as f32 * 0.2).unwrap();
         c.set_param_named(delay, "mix", (i % 7) as f32 / 6.0).unwrap();
         c.set_tempo(20.0 + (i % 11) as f64 * 25.0).unwrap();
         c.commit().unwrap();
@@ -574,16 +577,17 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         // Every mode, by its number, changing every few blocks.
         c.set_param_named(reverb, "mode", (i / 5 % 6) as f32).unwrap();
         c.set_param_named(reverb, "interval", (i / 3 % 3) as f32).unwrap();
-        c.set_param_named(reverb, "shimmer", (i % 4) as f32 * 33.0).unwrap();
-        c.set_param_named(reverb, "size", (i % 11) as f32 * 10.0).unwrap();
+        c.set_param_named(reverb, "shimmer", (i % 4) as f32 * 0.33).unwrap();
+        c.set_param_named(reverb, "size", (i % 11) as f32 * 0.1).unwrap();
         c.set_param_named(reverb, "decay", 0.1 + (i % 7) as f32 * 9.0).unwrap();
         c.set_param_named(reverb, "pre_delay", (i % 6) as f32 * 0.05).unwrap();
-        c.set_param_named(reverb, "diffusion", (i % 4) as f32 * 33.0).unwrap();
-        c.set_param_named(reverb, "damping", (i % 5) as f32 * 25.0).unwrap();
-        c.set_param_named(reverb, "modulation", (i % 3) as f32 * 50.0).unwrap();
+        c.set_param_named(reverb, "diffusion", (i % 4) as f32 * 0.33).unwrap();
+        c.set_param_named(reverb, "damping", (i % 5) as f32 * 0.25).unwrap();
+        c.set_param_named(reverb, "modulation", (i % 3) as f32 * 0.5).unwrap();
         c.set_param_named(reverb, "mix", (i % 7) as f32 / 6.0).unwrap();
-        c.set_param_named(reverb, "output", (i % 5) as f32 * 6.0 - 12.0)
-            .unwrap();
+        // Output is a factor: -12 dB to +12 dB in 6 dB steps.
+        let output = 10f32.powf(((i % 5) as f32 * 6.0 - 12.0) / 20.0);
+        c.set_param_named(reverb, "output", output).unwrap();
         c.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
