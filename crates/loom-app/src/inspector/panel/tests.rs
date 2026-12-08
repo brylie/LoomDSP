@@ -786,20 +786,19 @@ fn the_sub_patch_name_and_authors_are_runtime_fields() {
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one undo step");
 }
 
-/// The general check across every kind of control in the inspector's
-/// column, as the runtime gives its nodes (plan 3.2, row 4d). For
-/// every variant the column shows, across the example patches, at the top
-/// level and inside each sub-patch: every role is one section 7's table
-/// allows; a check box and a switch say on or off, a select its choice, a
-/// slider its number, a field its text; every operable part that is on
-/// offers its action; every part but text and a field's runs has a name;
-/// every part with bounds has a size and lies inside the column; and the
-/// column is a scroll view that cuts its parts' bounds (section 7, rule 28).
-#[test]
-fn every_inspector_node_is_named_placed_and_acts() {
+/// The general check of the inspector's column, as the runtime gives its
+/// nodes (plan 3.2, row 4d), for what is selected now: every role is one
+/// section 7's table allows; a check box and a switch say on or off, a
+/// select its choice, a slider its number, a field its text; every operable
+/// part that is on offers its action; every part but text and a field's runs
+/// has a name; every part with bounds has a size and lies inside the column;
+/// and the column is a scroll view that cuts its parts' bounds (section 7,
+/// rule 28). Returns the kind of inspector shown, or `None` when it is empty.
+fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
     use crate::inspector::Inspector;
     use accesskit::{Action, Role};
-    let allowed = [
+    /// The roles section 7's table allows in the inspector's column.
+    const ALLOWED_ROLES: [Role; 12] = [
         Role::Group,
         Role::Label,
         Role::Button,
@@ -813,114 +812,136 @@ fn every_inspector_node_is_named_placed_and_acts() {
         Role::TextRun,
         Role::ScrollView,
     ];
-    let mut seen = std::collections::BTreeSet::new();
-    let mut check = |ui: &mut Ui, at: &str| {
-        let _ = ui.redraw();
-        let kind = match ui.app().inspector_model() {
-            Inspector::Patch(_) => "patch",
-            Inspector::Several(_) => "several",
-            Inspector::PanelItem(_) => "panel-item",
-            Inspector::PanelItems(_) => "panel-items",
-            Inspector::Port(_) => "port",
-            Inspector::Module(_) => "module",
-            Inspector::Unknown(_) => "unknown",
-            Inspector::Slot(_) => "slot",
-            Inspector::SubPatch(_) => "sub-patch",
-            Inspector::Empty => return,
-        };
-        seen.insert(kind);
-        let tree = ui.a11y_tree();
-        let inspector = inspector_id();
-        let parts = tree.parts_under(&inspector);
-        // The column's node: the scroll container under the panel.
-        let column = parts
-            .iter()
-            .find(|id| id.keys().len() == inspector.keys().len() + 1)
-            .unwrap_or_else(|| panic!("{at} {kind}: the column's node"));
-        let column = tree.node_by_id(column);
-        assert_eq!(
-            column.role(),
-            Role::ScrollView,
-            "{at} {kind}: the column is a scroll view"
-        );
-        let shown = column.bounds().expect("the column's bounds");
-        for id in &parts {
-            let node = tree.node_by_id(id);
-            let role = node.role();
-            assert!(allowed.contains(&role), "{at} {kind}: {id} is a {role:?}");
-            match role {
-                Role::CheckBox | Role::Switch => {
-                    assert!(node.toggled().is_some(), "{at}: {id} says on or off");
-                }
-                Role::ComboBox => assert!(node.value().is_some(), "{at}: {id} says its choice"),
-                Role::Slider => assert!(node.number().is_some(), "{at}: {id} says its number"),
-                Role::TextInput | Role::MultilineTextInput => {
-                    assert!(node.value().is_some(), "{at}: {id} says its text");
-                }
-                _ => {}
-            }
-            let operable = matches!(role, Role::Button | Role::CheckBox | Role::Switch);
-            if operable && !node.is_disabled() {
-                assert!(node.offers(Action::Click), "{at}: {id} can be pressed");
-            }
-            if role == Role::Slider && !node.is_disabled() {
-                assert!(node.offers(Action::Increment), "{at}: {id} steps");
-            }
-            if !matches!(role, Role::Label | Role::TextRun) {
-                assert!(
-                    node.name().is_some_and(|name| !name.is_empty()),
-                    "{at}: {id} has a name"
-                );
-            }
-            if let Some(bounds) = node.bounds().filter(|_| role != Role::TextRun) {
-                // A part scrolled out of view is cut to nothing both ways
-                // (section 7, rule 28); one squeezed to nothing one way is
-                // a layout bug.
-                let (wide, tall) = (bounds.width() > 0.0, bounds.height() > 0.0);
-                assert!(wide == tall, "{at}: {id} has a size both ways: {bounds:?} in {shown:?}");
-                // Cut by the column as drawn: inside it both ways.
-                assert!(
-                    bounds.x0 >= shown.x0 - 0.5
-                        && bounds.x1 <= shown.x1 + 0.5
-                        && bounds.y0 >= shown.y0 - 0.5
-                        && bounds.y1 <= shown.y1 + 0.5,
-                    "{at}: {id} lies inside the column: {bounds:?} {shown:?}"
-                );
-            }
-        }
+    let _ = ui.redraw();
+    let kind = match ui.app().inspector_model() {
+        Inspector::Patch(_) => "patch",
+        Inspector::Several(_) => "several",
+        Inspector::PanelItem(_) => "panel-item",
+        Inspector::PanelItems(_) => "panel-items",
+        Inspector::Port(_) => "port",
+        Inspector::Module(_) => "module",
+        Inspector::Unknown(_) => "unknown",
+        Inspector::Slot(_) => "slot",
+        Inspector::SubPatch(_) => "sub-patch",
+        Inspector::Empty => return None,
     };
-    let patches: Vec<String> = std::fs::read_dir("../../examples/patches")
+    let tree = ui.a11y_tree();
+    let inspector = inspector_id();
+    let parts = tree.parts_under(&inspector);
+    // The column's node: the scroll container under the panel.
+    let column = parts
+        .iter()
+        .find(|id| id.keys().len() == inspector.keys().len() + 1)
+        .unwrap_or_else(|| panic!("{at} {kind}: the column's node"));
+    let column = tree.node_by_id(column);
+    assert_eq!(
+        column.role(),
+        Role::ScrollView,
+        "{at} {kind}: the column is a scroll view"
+    );
+    let shown = column.bounds().expect("the column's bounds");
+    for id in &parts {
+        let node = tree.node_by_id(id);
+        let role = node.role();
+        assert!(ALLOWED_ROLES.contains(&role), "{at} {kind}: {id} is a {role:?}");
+        match role {
+            Role::CheckBox | Role::Switch => {
+                assert!(node.toggled().is_some(), "{at}: {id} says on or off");
+            }
+            Role::ComboBox => assert!(node.value().is_some(), "{at}: {id} says its choice"),
+            Role::Slider => assert!(node.number().is_some(), "{at}: {id} says its number"),
+            Role::TextInput | Role::MultilineTextInput => {
+                assert!(node.value().is_some(), "{at}: {id} says its text");
+            }
+            _ => {}
+        }
+        let operable = matches!(role, Role::Button | Role::CheckBox | Role::Switch);
+        if operable && !node.is_disabled() {
+            assert!(node.offers(Action::Click), "{at}: {id} can be pressed");
+        }
+        if role == Role::Slider && !node.is_disabled() {
+            assert!(node.offers(Action::Increment), "{at}: {id} steps");
+        }
+        if !matches!(role, Role::Label | Role::TextRun) {
+            assert!(
+                node.name().is_some_and(|name| !name.is_empty()),
+                "{at}: {id} has a name"
+            );
+        }
+        if let Some(bounds) = node.bounds().filter(|_| role != Role::TextRun) {
+            // A part scrolled out of view is cut to nothing both ways
+            // (section 7, rule 28); one squeezed to nothing one way is
+            // a layout bug.
+            let (wide, tall) = (bounds.width() > 0.0, bounds.height() > 0.0);
+            assert!(wide == tall, "{at}: {id} has a size both ways: {bounds:?} in {shown:?}");
+            // Cut by the column as drawn: inside it both ways.
+            assert!(
+                bounds.x0 >= shown.x0 - 0.5
+                    && bounds.x1 <= shown.x1 + 0.5
+                    && bounds.y0 >= shown.y0 - 0.5
+                    && bounds.y1 <= shown.y1 + 0.5,
+                "{at}: {id} lies inside the column: {bounds:?} {shown:?}"
+            );
+        }
+    }
+    Some(kind)
+}
+
+/// The example patches, sorted by name.
+fn example_patches() -> Vec<String> {
+    let mut patches: Vec<String> = std::fs::read_dir("../../examples/patches")
         .expect("the example patches")
         .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
         .filter(|name| name.ends_with(".ron"))
         .collect();
-    for patch in &patches {
-        let mut ui = Ui::open(patch);
-        ui.app_mut().a11y_event(crate::a11y::Event::Activated);
-        let tiles: Vec<u32> = ui.app().ui_snapshot().tiles.iter().map(|tile| tile.id).collect();
-        ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
-        check(&mut ui, patch);
-        if tiles.len() > 1 {
-            ui.send(Message::Canvas(CanvasEvent::Select(tiles[..2].to_vec())));
-            check(&mut ui, patch);
+    patches.sort();
+    patches
+}
+
+/// Opens `patch` and calls `visit` with each selection the column can
+/// show: nothing, two tiles, each tile alone, and inside each sub-patch
+/// each of its port tiles and its own modules. The selections are counted
+/// from 0 in that order, and only those `wanted` are made and visited, so
+/// a large patch can be spread over several tests.
+fn walk_selections(patch: &str, wanted: &dyn Fn(usize) -> bool, visit: &mut dyn FnMut(&mut Ui)) {
+    let mut ui = Ui::open(patch);
+    ui.app_mut().a11y_event(crate::a11y::Event::Activated);
+    let tiles: Vec<u32> = ui.app().ui_snapshot().tiles.iter().map(|tile| tile.id).collect();
+    let mut count = 0;
+    let mut select = |ui: &mut Ui, tiles: Vec<u32>, visit: &mut dyn FnMut(&mut Ui)| {
+        if wanted(count) {
+            ui.send(Message::Canvas(CanvasEvent::Select(tiles)));
+            visit(ui);
         }
-        for &tile in &tiles {
+        count += 1;
+    };
+    select(&mut ui, Vec::new(), visit);
+    if tiles.len() > 1 {
+        select(&mut ui, tiles[..2].to_vec(), visit);
+    }
+    for &tile in &tiles {
+        select(&mut ui, vec![tile], visit);
+        // Inside a sub-patch: its port tiles and its own modules.
+        let session = &ui.app().session;
+        let tile_kind = session
+            .hierarchy
+            .tile(session.controller.graph(), loom_core::ModuleId(tile));
+        if matches!(tile_kind, Some(loom_patch::Tile::Instance(_))) {
             ui.send(Message::Canvas(CanvasEvent::Select(vec![tile])));
-            check(&mut ui, patch);
-            // Inside a sub-patch: its port tiles and its own modules.
-            if matches!(ui.app().inspector_model(), Inspector::SubPatch(_)) {
-                ui.send(Message::OpenTile(tile));
-                let inner: Vec<u32> = ui.app().ui_snapshot().tiles.iter().map(|tile| tile.id).collect();
-                for inside in inner {
-                    ui.send(Message::Canvas(CanvasEvent::Select(vec![inside])));
-                    check(&mut ui, patch);
-                }
-                ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
-                ui.app_mut().show_level(&loom_patch::ModulePath::root());
+            ui.send(Message::OpenTile(tile));
+            let inner: Vec<u32> = ui.app().ui_snapshot().tiles.iter().map(|tile| tile.id).collect();
+            for inside in inner {
+                select(&mut ui, vec![inside], visit);
             }
+            ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
+            ui.app_mut().show_level(&loom_patch::ModulePath::root());
         }
     }
-    // An unknown module, which no example patch has.
+}
+
+/// Opens Subtractive with an unknown module added, which no example patch
+/// has, and selects it.
+fn with_an_unknown_module() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().a11y_event(crate::a11y::Event::Activated);
     let missing = loom_core::ModuleId(100);
@@ -942,8 +963,165 @@ fn every_inspector_node_is_named_placed_and_acts() {
         .unwrap();
     ui.app_mut().commit();
     ui.send(Message::Canvas(CanvasEvent::Select(vec![missing.0])));
-    check(&mut ui, "an unknown module");
-    for kind in ["patch", "several", "port", "module", "unknown", "slot", "sub-patch"] {
+    ui
+}
+
+/// The test parts [`every_inspector_node_is_named_placed_and_acts`] spreads
+/// the example patches over.
+const PATCH_PARTS: usize = 6;
+
+/// The size of file from which an example patch is large: it has so many
+/// tiles that its selections, not the patch, are spread over the parts.
+const LARGE_PATCH: u64 = 16 * 1024;
+
+/// True if the example patch `patch` is over [`LARGE_PATCH`].
+fn is_large(patch: &str) -> bool {
+    let path = std::path::Path::new("../../examples/patches").join(patch);
+    std::fs::metadata(path).expect("the example patch").len() > LARGE_PATCH
+}
+
+/// [`check_column`] for every selection [`walk_selections`] makes in the
+/// example patches that are not large and fall in part `part`: those whose
+/// place in the sorted list leaves `part` over when divided by
+/// [`PATCH_PARTS`].
+fn check_example_patches(part: usize) {
+    for (index, patch) in example_patches().iter().enumerate() {
+        if index % PATCH_PARTS == part && !is_large(patch) {
+            walk_selections(patch, &|_| true, &mut |ui| {
+                check_column(ui, patch);
+            });
+        }
+    }
+}
+
+/// [`check_column`] for the selections of part `part` in every large
+/// example patch: those whose count leaves `part` over when divided by
+/// [`PATCH_PARTS`].
+fn check_large_patches(part: usize) {
+    for patch in example_patches().iter().filter(|patch| is_large(patch)) {
+        walk_selections(patch, &|count| count % PATCH_PARTS == part, &mut |ui| {
+            check_column(ui, patch);
+        });
+    }
+}
+
+/// [`check_column`] across every kind of inspector, across the example
+/// patches, at the top level and inside each sub-patch, in parts so the
+/// test runner spreads them over its cores.
+mod every_inspector_node_is_named_placed_and_acts {
+    use super::{PATCH_PARTS, check_column, check_example_patches, check_large_patches, with_an_unknown_module};
+
+    const _: () = assert!(PATCH_PARTS == 6, "one test per part");
+
+    /// The first part of the example patches that are not large.
+    #[test]
+    fn part_1() {
+        check_example_patches(0);
+    }
+
+    /// The second part of the example patches that are not large.
+    #[test]
+    fn part_2() {
+        check_example_patches(1);
+    }
+
+    /// The third part of the example patches that are not large.
+    #[test]
+    fn part_3() {
+        check_example_patches(2);
+    }
+
+    /// The fourth part of the example patches that are not large.
+    #[test]
+    fn part_4() {
+        check_example_patches(3);
+    }
+
+    /// The fifth part of the example patches that are not large.
+    #[test]
+    fn part_5() {
+        check_example_patches(4);
+    }
+
+    /// The sixth part of the example patches that are not large.
+    #[test]
+    fn part_6() {
+        check_example_patches(5);
+    }
+
+    /// The first part of the selections in the large example patches.
+    #[test]
+    fn large_part_1() {
+        check_large_patches(0);
+    }
+
+    /// The second part of the selections in the large example patches.
+    #[test]
+    fn large_part_2() {
+        check_large_patches(1);
+    }
+
+    /// The third part of the selections in the large example patches.
+    #[test]
+    fn large_part_3() {
+        check_large_patches(2);
+    }
+
+    /// The fourth part of the selections in the large example patches.
+    #[test]
+    fn large_part_4() {
+        check_large_patches(3);
+    }
+
+    /// The fifth part of the selections in the large example patches.
+    #[test]
+    fn large_part_5() {
+        check_large_patches(4);
+    }
+
+    /// The sixth part of the selections in the large example patches.
+    #[test]
+    fn large_part_6() {
+        check_large_patches(5);
+    }
+
+    /// An unknown module, which no example patch has.
+    #[test]
+    fn an_unknown_module() {
+        let mut ui = with_an_unknown_module();
+        assert_eq!(check_column(&mut ui, "an unknown module"), Some("unknown"));
+    }
+}
+
+/// The example patches, with the unknown module, show every kind of
+/// inspector, so [`every_inspector_node_is_named_placed_and_acts`] checks
+/// each. Walks the patches only until every kind has shown.
+#[test]
+fn the_examples_show_every_kind_of_inspector() {
+    use crate::inspector::Inspector;
+    let kinds = ["patch", "several", "port", "module", "slot", "sub-patch"];
+    let mut seen = std::collections::BTreeSet::new();
+    for patch in example_patches() {
+        walk_selections(&patch, &|_| true, &mut |ui| {
+            let _ = ui.redraw();
+            seen.insert(match ui.app().inspector_model() {
+                Inspector::Patch(_) => "patch",
+                Inspector::Several(_) => "several",
+                Inspector::PanelItem(_) => "panel-item",
+                Inspector::PanelItems(_) => "panel-items",
+                Inspector::Port(_) => "port",
+                Inspector::Module(_) => "module",
+                Inspector::Unknown(_) => "unknown",
+                Inspector::Slot(_) => "slot",
+                Inspector::SubPatch(_) => "sub-patch",
+                Inspector::Empty => "empty",
+            });
+        });
+        if kinds.iter().all(|kind| seen.contains(kind)) {
+            break;
+        }
+    }
+    for kind in kinds {
         assert!(seen.contains(kind), "no example showed the {kind} inspector: {seen:?}");
     }
 }
