@@ -164,6 +164,8 @@ fn panels_follow_the_spec() {
                 ("loom.env.envelope", "loop"),
                 ("loom.note.chord", "read"),
                 ("loom.note.chord", "mode"),
+                ("loom.time.delay", "quality"),
+                ("loom.time.allpass", "quality"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(

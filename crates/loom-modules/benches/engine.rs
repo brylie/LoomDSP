@@ -35,6 +35,11 @@
 //! `changing`'s mean time a sample and its worst block at 48 and 192 kHz,
 //! with the 48 kHz cap; 192 kHz is reported, with no cap.
 //!
+//! The `delay-line/quality` and `allpass/quality` groups time the two
+//! lines' reads alone at each Quality level, on noise with a sweeping delay
+//! ([`quality`]). `modulation/delay_time` gives the whole Delay line module
+//! to compare them with.
+//!
 //! The `modes` group measures sub-patch modes (sub-patches.md, Open
 //! points): one voice alone, then eight as a select, a layer, and a stack.
 //! Every member of a select runs, so a select of 8 should cost about what
@@ -877,7 +882,76 @@ fn modes(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, feedback_regions, patches, modulation, cases, dynamics, modes);
+/// The delay a [`quality`] case sweeps around, in samples: 10 ms at 48 kHz.
+const QUALITY_DELAY: f64 = 480.0;
+
+/// Times the delay line's and the all-pass's reads at each [`Interpolation`],
+/// on seeded noise, with the delay sweeping 20% around [`QUALITY_DELAY`] so
+/// every read is fractional: `delay-line/quality/{standard,high}` and
+/// `allpass/quality/...` (TR-06). Standard is Catmull-Rom, and High the
+/// 6-point Lagrange.
+///
+/// [`Interpolation`]: loom_dsp::delay::Interpolation
+fn quality(c: &mut Criterion) {
+    use loom_dsp::delay::{Allpass, DelayLine, Interpolation};
+    let levels = [
+        ("standard", Interpolation::CatmullRom),
+        ("high", Interpolation::Lagrange6),
+    ];
+    // Noise from a fixed seed, and a sweep that never lands on a sample.
+    let mut seed = 0x2545_f491_u32;
+    let noise: Vec<f32> = (0..BLOCK)
+        .map(|_| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0
+        })
+        .collect();
+    let sweep: Vec<f64> = (0..BLOCK)
+        .map(|i| QUALITY_DELAY * (1.0 + 0.2 * (i as f64 / BLOCK as f64 * std::f64::consts::TAU).sin()) + 0.37)
+        .collect();
+    let mut out = [0.0f32; BLOCK];
+
+    let mut group = c.benchmark_group("delay-line/quality");
+    group.throughput(Throughput::Elements(BLOCK as u64));
+    for (label, how) in levels {
+        let mut line = DelayLine::new(0.1, 48_000.0);
+        group.bench_function(label, |b| {
+            b.iter(|| {
+                for ((x, d), y) in noise.iter().zip(&sweep).zip(&mut out) {
+                    *y = line.tick_with(*x, *d, black_box(how));
+                }
+                black_box(&out);
+            });
+        });
+    }
+    group.finish();
+
+    let mut group = c.benchmark_group("allpass/quality");
+    group.throughput(Throughput::Elements(BLOCK as u64));
+    for (label, how) in levels {
+        let mut allpass = Allpass::new(0.1, 48_000.0);
+        group.bench_function(label, |b| {
+            b.iter(|| {
+                for ((x, d), y) in noise.iter().zip(&sweep).zip(&mut out) {
+                    *y = allpass.tick_with(*x, *d, 0.5, black_box(how));
+                }
+                black_box(&out);
+            });
+        });
+    }
+    group.finish();
+}
+
+criterion_group!(
+    benches,
+    feedback_regions,
+    patches,
+    modulation,
+    cases,
+    dynamics,
+    modes,
+    quality
+);
 
 /// MIDI Note's module ID in `polysynth.ron`.
 const POLYSYNTH_NOTE: ModuleId = ModuleId(1);

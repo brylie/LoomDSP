@@ -119,6 +119,9 @@ impl Registry {
             if param.is_transient() && !param.options.integer {
                 return Err(invalid("a transient parameter must be a whole number"));
             }
+            if param.options.unmodulated && param.options.choices.is_empty() {
+                return Err(invalid("only a parameter with choice names can be unmodulated"));
+            }
             if param.is_transient() && param.default != 0.0 {
                 return Err(invalid("a transient parameter must default to 0"));
             }

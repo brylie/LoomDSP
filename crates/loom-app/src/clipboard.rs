@@ -177,14 +177,23 @@ pub struct Group {
     /// The patch-wide modules the text held, which a paste leaves out
     /// (sub-patches.md, rule 8), as the player knows them.
     left_out: Vec<String>,
-    /// True when a tile had audio that the group does not hold
-    /// (clipboard.md, Audio).
-    without_audio: bool,
+    /// The modules whose audio the group does not hold, also inside
+    /// sub-patch tiles and slots, each once: what Copy, Paste, and a saved
+    /// group's save name or count (clipboard.md, Audio).
+    lost_audio: Vec<LostAudio>,
+    /// The pasted text said that its copy left audio out, without saying
+    /// whose, or its audio could not be put back.
+    copy_left_audio: bool,
     /// How many bytes of audio a copy keeps, when this one has more.
     past: Option<usize>,
     /// What the text held that did not fit its data slot, as the player reads
     /// it.
     issues: Option<LoadWarning>,
+    /// The saved group's name, when the group came from a library file: the
+    /// step and the status bar name it (sub-patches.md, Saved groups).
+    name: Option<String>,
+    /// What reading that file said, for the status bar.
+    read: Vec<String>,
 }
 
 /// What a command did, for the status bar.
@@ -194,6 +203,10 @@ pub struct Done {
     pub text: String,
     /// Whether something was left out, so it is a warning.
     pub warning: bool,
+    /// Whether a screen reader speaks it: the insert of a saved group, a
+    /// result the player waited on the browser for (sub-patches.md, Saved
+    /// groups). A warning is always spoken.
+    pub spoken: bool,
 }
 
 impl Done {
@@ -201,6 +214,8 @@ impl Done {
     pub fn say(self, alerts: &mut crate::alerts::Alerts) {
         if self.warning {
             alerts.warn(self.text);
+        } else if self.spoken {
+            alerts.announce(self.text);
         } else {
             alerts.say(self.text);
         }
@@ -241,6 +256,26 @@ impl Group {
         self
     }
 
+    /// Whether a group of the tiles on `level` takes the tile `id`: not a
+    /// patch-wide module, also as a placeholder for one this build does not
+    /// have (sub-patches.md, rule 8), and not a port tile.
+    pub fn takes(graph: &Graph, registry: &Registry, hierarchy: &Hierarchy, level: &ModulePath, id: u32) -> bool {
+        if hierarchy.level_of(ModuleId(id)) != *level {
+            return false;
+        }
+        match hierarchy.tile(graph, ModuleId(id)) {
+            Some(Tile::Module) => graph.node(ModuleId(id)).is_some_and(|node| {
+                let kind = node
+                    .unknown
+                    .as_ref()
+                    .map_or_else(|| node.descriptor.kind(), |unknown| unknown.kind.clone());
+                !loom_patch::library::is_patch_wide(registry, &kind)
+            }),
+            Some(Tile::Instance(_) | Tile::Slot(_)) => true,
+            Some(Tile::Port(..)) | None => false,
+        }
+    }
+
     /// Takes the selected tiles of `level` from the graph and the
     /// hierarchy, with their inside cables and assignments: modules, and
     /// sub-patch tiles with their definitions, as the file would write
@@ -258,24 +293,10 @@ impl Group {
         selection: &BTreeSet<u32>,
         incoming: bool,
     ) -> Self {
-        let tile_of = |id: u32| hierarchy.tile(graph, ModuleId(id));
         let selected: BTreeSet<u32> = selection
             .iter()
             .copied()
-            .filter(|&id| hierarchy.level_of(ModuleId(id)) == *level)
-            .filter(|&id| match tile_of(id) {
-                // A patch-wide module is left out, also as a placeholder for
-                // one this build does not have (sub-patches.md, rule 8).
-                Some(Tile::Module) => graph.node(ModuleId(id)).is_some_and(|node| {
-                    let kind = node
-                        .unknown
-                        .as_ref()
-                        .map_or_else(|| node.descriptor.kind(), |unknown| unknown.kind.clone());
-                    !loom_patch::library::is_patch_wide(registry, &kind)
-                }),
-                Some(Tile::Instance(_) | Tile::Slot(_)) => true,
-                Some(Tile::Port(..)) | None => false,
-            })
+            .filter(|&id| Self::takes(graph, registry, hierarchy, level, id))
             .collect();
         let selected = &selected;
         let layout = |id: ModuleId| Layout {
@@ -388,28 +409,53 @@ impl Group {
             cables,
             modulation,
             left_out: Vec::new(),
-            without_audio: false,
+            lost_audio: Vec::new(),
+            copy_left_audio: false,
             past: None,
             issues: None,
+            name: None,
+            read: Vec::new(),
         };
-        group.without_audio = group.keep_audio(ResolvedModule::keep_loaded_audio, loom_patch::keep_loaded_audio);
+        group.lost_audio = group.keep_audio(
+            ResolvedModule::keep_loaded_audio,
+            loom_patch::keep_loaded_audio,
+            registry,
+        );
         group
     }
 
     /// Takes audio out of the group: out of each module with `module`, and out
-    /// of each list of modules of a patch with `list`. Returns true when there
-    /// was any to take.
-    fn keep_audio(&mut self, module: fn(&mut ResolvedModule) -> bool, list: fn(&mut [PatchModule]) -> bool) -> bool {
-        let mut dropped = false;
-        for member in &mut self.members {
-            dropped |= match member {
-                Member::Module(resolved) => module(resolved),
-                Member::Slot(slot) => list(std::slice::from_mut(&mut slot.tile)) | list(slot.part.as_mut_slice()),
-                Member::Instance(_) => false,
-            };
+    /// of each module of a patch's lists with `list`. Returns the names of the
+    /// modules it took audio from.
+    fn keep_audio(
+        &mut self,
+        module: fn(&mut ResolvedModule) -> bool,
+        list: fn(&mut [PatchModule]) -> bool,
+        registry: &Registry,
+    ) -> Vec<LostAudio> {
+        let mut dropped = Vec::new();
+        for (at, member) in self.members.iter_mut().enumerate() {
+            match member {
+                Member::Module(resolved) => {
+                    if module(resolved) {
+                        dropped.push(LostAudio {
+                            place: (None, at, 0),
+                            name: shown_name(resolved.label.as_deref(), resolved.descriptor.name),
+                        });
+                    }
+                }
+                Member::Slot(slot) => {
+                    let tile = std::slice::from_mut(&mut slot.tile);
+                    dropped.extend(take_named(tile, list, registry, |_| (None, at, 0)));
+                    let part = slot.part.as_mut_slice();
+                    dropped.extend(take_named(part, list, registry, |_| (None, at, 1)));
+                }
+                Member::Instance(_) => {}
+            }
         }
-        for definition in self.definitions.values_mut() {
-            dropped |= list(&mut definition.modules);
+        for (key, definition) in &mut self.definitions {
+            let place = |index| (Some(key.clone()), index, 0);
+            dropped.extend(take_named(&mut definition.modules, list, registry, place));
         }
         dropped
     }
@@ -417,14 +463,25 @@ impl Group {
     /// The group's audio, for a paste in this app. Audio past `most` bytes of
     /// memory is left out, all of it, and the group says so. The bytes in
     /// `encoded` count with their audio.
-    pub fn take_audio(&mut self, most: usize, encoded: &EncodedAudio) -> Option<CopiedAudio> {
+    pub fn take_audio(&mut self, most: usize, encoded: &EncodedAudio, registry: &Registry) -> Option<CopiedAudio> {
         let copied = CopiedAudio::of(&mut self.to_patch())?;
         if copied.bytes(encoded) <= most {
             return Some(copied);
         }
-        self.without_audio |= self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio);
+        // A module that lost audio not in memory already is said once.
+        for lost in self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio, registry) {
+            if !self.lost_audio.iter().any(|known| known.place == lost.place) {
+                self.lost_audio.push(lost);
+            }
+        }
         self.past = Some(most);
         None
+    }
+
+    /// True when a tile had audio that the group does not hold
+    /// (clipboard.md, Audio).
+    fn without_audio(&self) -> bool {
+        !self.lost_audio.is_empty() || self.copy_left_audio
     }
 
     /// What the group adds to the audio of a patch, for an engine at `rate`.
@@ -497,18 +554,62 @@ impl Group {
             .unwrap_or_default();
         // The names in the text are of files next to another patch, or of ones
         // that another module owns.
-        let mut without_audio = patch.drop_audio() | text.lines().any(|line| line == NO_AUDIO_COMMENT);
+        let mut lost_audio = take_named(&mut patch.modules, loom_patch::drop_audio, registry, |at| (None, at, 0));
+        for (key, definition) in &mut patch.subpatches {
+            let place = |at| (Some(key.clone()), at, 0);
+            lost_audio.extend(take_named(
+                &mut definition.modules,
+                loom_patch::drop_audio,
+                registry,
+                place,
+            ));
+        }
+        // The copy's own comment, and audio that cannot come back, do not
+        // say whose audio it was.
+        let mut copy_left_audio = text.lines().any(|line| line == NO_AUDIO_COMMENT);
         if let Some(token) = text.lines().find_map(|line| line.strip_prefix(audio::COMMENT)) {
-            without_audio |= !copied.is_some_and(|copied| copied.put_into(&mut patch, token));
+            copy_left_audio |= !copied.is_some_and(|copied| copied.put_into(&mut patch, token));
         }
         let issues = patch.fit_data(registry);
-        let mut group = Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
-        group.without_audio = without_audio;
+        let (mut group, _) =
+            Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
+        group.lost_audio = lost_audio;
+        group.copy_left_audio = copy_left_audio;
         group.issues = LoadWarning::data(issues, false);
         Ok(group)
     }
 
-    fn from_patch(patch: &Patch, registry: &Registry, ports: &BTreeMap<u32, PlaceholderPorts>) -> Result<Self, String> {
+    /// Reads a saved group from its library file, named `name`
+    /// (sub-patches.md, Saved groups). Unlike [`Group::from_text`], its audio
+    /// stays: the library read checked and loaded it. MIDI mappings and
+    /// patch-wide modules are left out as a paste leaves them. Fails, with
+    /// the reason, when the file refers to something that does not exist.
+    pub fn from_library(
+        mut patch: Patch,
+        name: &str,
+        notes: &[LoadWarning],
+        registry: &Registry,
+    ) -> Result<Self, String> {
+        if patch.modules.is_empty() {
+            return Err("it holds no modules".to_string());
+        }
+        let issues = patch.fit_data(registry);
+        let (mut group, resolved) = Self::from_patch(&patch, registry, &BTreeMap::new())?;
+        group.issues = LoadWarning::data(issues, false);
+        group.name = Some(loom_patch::data::name::shown(name));
+        // What reading the file said, then what loading its modules said,
+        // such as a range that did not hold its value, as a library
+        // sub-patch's insert says them.
+        group.read = notes.iter().chain(&resolved).map(ToString::to_string).collect();
+        Ok(group)
+    }
+
+    /// The group that `patch` holds, with what resolving its modules said.
+    fn from_patch(
+        patch: &Patch,
+        registry: &Registry,
+        ports: &BTreeMap<u32, PlaceholderPorts>,
+    ) -> Result<(Self, Vec<LoadWarning>), String> {
         let (dropped, kept): (Vec<&PatchModule>, Vec<&PatchModule>) = patch
             .modules
             .iter()
@@ -627,9 +728,12 @@ impl Group {
             cables: Vec::new(),
             modulation: Vec::new(),
             left_out,
-            without_audio: false,
+            lost_audio: Vec::new(),
+            copy_left_audio: false,
             past: None,
             issues: None,
+            name: None,
+            read: Vec::new(),
         };
         let touches_dropped = |a: u32, b: u32| dropped_ids.contains(&a) || dropped_ids.contains(&b);
         let output = |(id, name): &(u32, String)| -> Result<Source, String> {
@@ -673,17 +777,21 @@ impl Group {
                 })
             })
             .collect::<Result<_, String>>()?;
-        Ok(Self {
-            cables,
-            modulation,
-            ..group
-        })
+        Ok((
+            Self {
+                cables,
+                modulation,
+                ..group
+            },
+            warnings,
+        ))
     }
 
     /// The group as a patch: with a version and an empty name, holding the
     /// tiles, their definitions, the inside cables, and the inside assignments.
-    /// Outside cables and assignments are left out.
-    fn to_patch(&self) -> Patch {
+    /// Outside cables and assignments are left out. A saved group is this
+    /// patch in a file (sub-patches.md, Saved groups).
+    pub(crate) fn to_patch(&self) -> Patch {
         let mut patch = Patch::new("");
         patch.subpatches = self.definitions.clone();
         for member in &self.members {
@@ -762,7 +870,7 @@ impl Group {
             text.push_str(&serde_json::to_string(&ports).expect("placeholder names serialise"));
             text.push('\n');
         }
-        if self.without_audio {
+        if self.without_audio() {
             text.push_str(NO_AUDIO_COMMENT);
             text.push('\n');
         }
@@ -855,9 +963,35 @@ impl Group {
         self.members.iter().map(Member::id)
     }
 
+    /// What lost audio that was not in memory, as a saved group's save says
+    /// it, the way Copy does (clipboard.md, Audio): `Sampler without its
+    /// audio` for one module, `2 modules without their audio` for more.
+    /// `None` when nothing did.
+    pub fn lost_audio(&self) -> Option<String> {
+        let names: Vec<&str> = self.lost_audio.iter().map(|lost| lost.name.as_str()).collect();
+        lost_audio_words(&names)
+    }
+
+    /// The name a saved group's file dialog starts from: for one tile its
+    /// label when the player renamed it, otherwise what [`Group::describe`]
+    /// says (sub-patches.md, Saved groups). `None` for several tiles.
+    pub fn one_name(&self) -> Option<String> {
+        let label = match self.members.as_slice() {
+            [Member::Module(one)] => one.label.as_ref(),
+            [Member::Instance(one)] => one.label.as_ref(),
+            [Member::Slot(one)] => one.tile.label.as_ref(),
+            _ => return None,
+        };
+        let label = label.filter(|label| !label.trim().is_empty()).cloned();
+        Some(label.unwrap_or_else(|| self.describe()))
+    }
+
     /// "Filter" for one module, "Voice" for one sub-patch, "3 modules" for
-    /// more, for step names and the status bar.
+    /// more, for step names and the status bar. A saved group is its name.
     pub fn describe(&self) -> String {
+        if let Some(name) = &self.name {
+            return name.clone();
+        }
         match self.members.as_slice() {
             [Member::Module(one)] => one.descriptor.name.to_string(),
             [Member::Instance(one)] => self.definition_name(&one.key),
@@ -867,13 +1001,29 @@ impl Group {
     }
 
     /// What a command did with the group, for the status bar: `Copied
-    /// Filter`, or, as a warning, `Copied Wavetable without its audio`.
+    /// Filter`, or, as a warning, `Copied Wavetable without its audio`. When
+    /// only some tiles lost audio it names or counts those after the tiles:
+    /// `Copied 6 modules: Sampler without its audio` (clipboard.md, Audio).
     pub fn done(&self, done: &str) -> Done {
-        let what = self.describe();
-        let mut text = match (self.without_audio, self.members.len()) {
-            (false, _) => format!("{done} {what}"),
-            (true, 1) => format!("{done} {what} without its audio"),
-            (true, _) => format!("{done} {what} without their audio"),
+        let what = match &self.name {
+            Some(name) => format!(
+                "{}: {}",
+                loom_patch::data::name::quoted(name),
+                tiles(self.members.len())
+            ),
+            None => self.describe(),
+        };
+        // Every tile a module that lost its audio: the lost words say it all.
+        let every = self.name.is_none()
+            && self.lost_audio.len() == self.members.len()
+            && self.members.iter().all(|member| matches!(member, Member::Module(_)));
+        let left = self.copy_left_audio.then_some(COPY_LEFT_AUDIO);
+        let mut text = match (self.lost_audio(), left) {
+            (None, None) => format!("{done} {what}"),
+            (Some(lost), None) if every => format!("{done} {lost}"),
+            (Some(lost), None) => format!("{done} {what}: {lost}"),
+            (None, Some(left)) => format!("{done} {what}: {left}"),
+            (Some(lost), Some(left)) => format!("{done} {what}: {lost}; {left}"),
         };
         if let Some(most) = self.past {
             let most = most as u64 / loom_host_desktop::audio_file::MB;
@@ -881,7 +1031,8 @@ impl Group {
         }
         Done {
             text,
-            warning: self.without_audio,
+            warning: self.without_audio(),
+            spoken: self.name.is_some(),
         }
     }
 
@@ -891,6 +1042,7 @@ impl Group {
         self.left_out_note()
             .into_iter()
             .chain(self.issues.iter().map(ToString::to_string))
+            .chain(self.read.iter().cloned())
             .collect()
     }
 
@@ -1258,6 +1410,73 @@ impl Group {
             }
         }
         hierarchy.sync(controller).map_err(|e| e.to_string())
+    }
+}
+
+/// "1 module", "3 modules": how many tiles a saved group holds, as the
+/// status bar says it.
+/// What a paste says when its text's copy left audio out, as that does not
+/// say whose (clipboard.md, Audio).
+const COPY_LEFT_AUDIO: &str = "the copy left some audio out";
+
+/// What lost its audio, as Copy, Paste, and a saved group's save say it:
+/// the module's name for one, `Sampler without its audio`, and otherwise
+/// the count of only those that lost it, `2 modules without their audio`,
+/// never the count of all tiles (clipboard.md, Audio). `None` for none.
+pub(crate) fn lost_audio_words(names: &[&str]) -> Option<String> {
+    match names {
+        [] => None,
+        [one] => Some(format!("{one} without its audio")),
+        all => Some(format!("{} without their audio", tiles(all.len()))),
+    }
+}
+
+/// A module whose audio a group does not hold.
+#[derive(Debug, Clone, PartialEq, Default)]
+struct LostAudio {
+    /// Where it is, so a module is counted once: the definition it is in
+    /// (`None` for a tile), its index there, and for a slot 0 for the tile
+    /// and 1 for its part.
+    place: (Option<String>, usize, u8),
+    /// What the player calls it: its label, otherwise its module's name.
+    name: String,
+}
+
+/// A module's name as the player knows it: its label when it has one,
+/// otherwise its module's name, as [`Group::one_name`] says a tile.
+fn shown_name(label: Option<&str>, module: &str) -> String {
+    label
+        .filter(|label| !label.trim().is_empty())
+        .unwrap_or(module)
+        .to_string()
+}
+
+/// Takes audio out of each of `modules` with `take`, and returns the
+/// modules it took some from, each at the place `place` gives its index.
+fn take_named(
+    modules: &mut [PatchModule],
+    take: fn(&mut [PatchModule]) -> bool,
+    registry: &Registry,
+    place: impl Fn(usize) -> (Option<String>, usize, u8),
+) -> Vec<LostAudio> {
+    let mut taken = Vec::new();
+    for (at, one) in modules.iter_mut().enumerate() {
+        if take(std::slice::from_mut(one)) {
+            let module = registry.resolve(&one.kind).map_or("Unknown module", |d| d.name);
+            taken.push(LostAudio {
+                place: place(at),
+                name: shown_name(one.label.as_deref(), module),
+            });
+        }
+    }
+    taken
+}
+
+pub(crate) fn tiles(count: usize) -> String {
+    if count == 1 {
+        "1 module".to_string()
+    } else {
+        format!("{count} modules")
     }
 }
 

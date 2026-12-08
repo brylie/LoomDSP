@@ -247,3 +247,227 @@ fn the_clamp_with_no_buffer_takes_the_shortest_line_for_a_size_under_2() {
         }
     }
 }
+
+/// A line of 64 samples filled with noise from `seed`, for reads with no
+/// write.
+fn noisy_line_from(seed: u32) -> DelayLine {
+    let mut line = DelayLine::with_samples(64);
+    let mut seed = seed;
+    for _ in 0..80 {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        line.write((seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0);
+    }
+    line
+}
+
+/// A line of 64 samples filled with seeded noise, for reads with no write.
+fn noisy_line() -> DelayLine {
+    noisy_line_from(0x1234_5678)
+}
+
+/// How sharply a High read bends at delay `d`: the change of its slope
+/// across `d`, over a step of `h` samples on each side.
+fn bend(line: &DelayLine, d: f64) -> f32 {
+    let h = 1e-3;
+    let read = |d: f64| line.read_with(d, Interpolation::Lagrange6);
+    ((read(d + h) - read(d)) - (read(d) - read(d - h))).abs() / h as f32
+}
+
+/// A High read crosses its fallback to Catmull-Rom smoothly. Where the
+/// blend starts, at 3 samples, the read does not bend: the slope is the
+/// same on both sides, as Catmull-Rom's is at every sample. A plain switch
+/// would bend there as sharply as the Lagrange read does at a whole sample.
+/// Where the blend ends, at 4, the read bends no more than the Lagrange
+/// read does at its own whole-sample points, well above the fallback.
+#[test]
+fn a_high_read_crosses_its_fallback_smoothly() {
+    for seed in 0..5u32 {
+        let line = noisy_line_from(0x1234_5678 ^ (seed * 7919));
+        let above = (10..=20).map(|d| bend(&line, f64::from(d))).fold(0.0, f32::max);
+        let start = bend(&line, LAGRANGE6_LOWEST);
+        assert!(start < 0.05, "seed {seed}: bends {start} at the start of the blend");
+        let end = bend(&line, LAGRANGE6_LOWEST + 1.0);
+        assert!(end <= above, "seed {seed}: bends {end} at its end, over {above}");
+    }
+}
+
+/// Below its fallback, a High read is the Catmull-Rom read, so Quality
+/// changes the colour and never the shortest time: every level has the
+/// same shortest delay.
+#[test]
+fn below_its_fallback_a_high_read_is_catmull_rom() {
+    let line = noisy_line();
+    for d in [2.0, 2.25, 2.5, 2.99] {
+        assert_eq!(
+            line.read_with(d, Interpolation::Lagrange6),
+            line.read_with(d, Interpolation::CatmullRom),
+            "at {d}"
+        );
+    }
+    let mut high = DelayLine::with_samples(64);
+    let mut standard = DelayLine::with_samples(64);
+    for i in 0..40 {
+        let x = (i as f32 * 0.9).sin();
+        assert_eq!(
+            high.tick_with(x, 1.5, Interpolation::Lagrange6),
+            standard.tick(x, 1.5),
+            "frame {i}"
+        );
+    }
+}
+
+/// Well above its fallback, a High read is the 6-point Lagrange read of the
+/// six nearest samples, and a whole-number delay is exact.
+#[test]
+fn a_high_read_is_the_lagrange_read() {
+    let line = noisy_line();
+    let d = 20.3;
+    // `read_with` reads before a write: age `k` is `k` samples behind the
+    // write slot, and the stencil runs from age k - 2 to k + 3.
+    let k = 20;
+    let ages: [f32; 6] = core::array::from_fn(|i| line.read(f64::from(k - 2 + i as u32)));
+    let want = crate::interpolate::lagrange6(&ages, 0.3);
+    assert!((line.read_with(d, Interpolation::Lagrange6) - want).abs() < 1e-6);
+    assert_eq!(line.read_with(20.0, Interpolation::Lagrange6), line.read(20.0));
+}
+
+/// A High read at the longest delay stays inside the buffer: an impulse
+/// comes back exactly the longest delay later, and half a sample under it
+/// the read is the Lagrange read of six ages in the buffer. This does not
+/// pin the four guard samples: three would also hold these reads, and at
+/// the longest delay the weight on its farthest age is 0. The byte count
+/// (`a_line_sized_in_samples_reads_its_newest_and_counts_its_bytes`) pins
+/// them.
+#[test]
+fn a_high_read_at_the_longest_delay_stays_inside_the_buffer() {
+    let longest = 50;
+    let mut line = DelayLine::with_samples(longest);
+    let delay = longest as f64;
+    for i in 0..=longest {
+        let x = if i == 0 { 1.0 } else { 0.0 };
+        let y = line.tick_with(x, delay, Interpolation::Lagrange6);
+        assert_eq!(y, if i == longest { 1.0 } else { 0.0 }, "frame {i}");
+    }
+    // Half a sample under the longest delay, the read is the Lagrange read
+    // of the six ages from max - 3 to max + 2, all in the buffer and none
+    // wrapped round to the newest samples.
+    let line = noisy_line();
+    let longest = line.max_samples();
+    let k = longest - 1;
+    let ages: [f32; 6] = core::array::from_fn(|i| line.at(k - 2 + i));
+    let want = crate::interpolate::lagrange6(&ages, 0.5);
+    assert_eq!(line.read_with(longest as f64 - 0.5, Interpolation::Lagrange6), want);
+}
+
+/// The fallback threshold and the blend are pinned by value on a noisy
+/// line: a quarter of a sample above [`LAGRANGE6_LOWEST`], the read is a
+/// quarter of the way from the Catmull-Rom read to the Lagrange read, and
+/// three quarters of a sample above, three quarters of the way. At 4.5
+/// samples, past the blend, it is the plain Lagrange read.
+#[test]
+fn the_fallback_threshold_and_blend_are_pinned() {
+    let line = noisy_line();
+    // `read_with` reads before a write: age `k` is `k` samples behind the
+    // write slot, and the stencil runs from age k - 2 to k + 3.
+    let lagrange = |d: f64| {
+        let k = d.floor() as usize;
+        let ages: [f32; 6] = core::array::from_fn(|i| line.at(k - 2 + i));
+        crate::interpolate::lagrange6(&ages, (d - k as f64) as f32)
+    };
+    for part in [0.25, 0.75] {
+        let d = LAGRANGE6_LOWEST + part;
+        let cubic = line.read_with(d, Interpolation::CatmullRom);
+        let want = cubic + part as f32 * (lagrange(d) - cubic);
+        assert_eq!(line.read_with(d, Interpolation::Lagrange6), want, "at {d}");
+    }
+    assert_eq!(line.read_with(4.5, Interpolation::Lagrange6), lagrange(4.5));
+}
+
+/// A fine scan of the delay on frozen lines of unit noise finds no step
+/// anywhere from 2 to 6 samples, across the whole fallback range: the
+/// largest slope between neighbouring reads 1e-5 apart is at most 10 per
+/// sample, so it sees any step above about 1e-4. A correct read's is about
+/// 1.2; a blend that jumps to the Lagrange read at 3.9 samples gives about
+/// 255. One line has blind spots where the Lagrange and Catmull-Rom reads
+/// cross, and a step there is too small to see (seed 0: 3.063 to 3.072
+/// samples), so the scan runs on the bend test's five lines, whose blind
+/// spots do not overlap. The value pins see the blend's law at three
+/// points; this sees a step at any point between them.
+#[test]
+fn a_high_read_has_no_step_from_2_to_6_samples() {
+    let h = 1e-5_f64;
+    let steps = ((6.0 - 2.0) / h).round() as usize;
+    for seed in 0..5u32 {
+        let line = noisy_line_from(0x1234_5678 ^ (seed * 7919));
+        // Each read against the one before, so no point between them is
+        // skipped, even where rounding puts two delays a hair apart.
+        let mut last = (2.0, line.read_with(2.0, Interpolation::Lagrange6));
+        let mut steepest = 0.0f32;
+        for i in 1..=steps {
+            let d = 2.0 + i as f64 * h;
+            let read = line.read_with(d, Interpolation::Lagrange6);
+            steepest = steepest.max((read - last.1).abs() / (d - last.0) as f32);
+            last = (d, read);
+        }
+        assert!(steepest <= 10.0, "seed {seed}: a slope of {steepest} per sample");
+    }
+}
+
+/// At gain 0 the all-pass is the delay line, from 2 samples up, at both
+/// levels (delay.md, rule 9): the fallback is the same for both lines.
+#[test]
+fn allpass_with_no_gain_is_a_delay_at_both_levels() {
+    for how in [Interpolation::CatmullRom, Interpolation::Lagrange6] {
+        for d in [2.0, 2.5, 3.0, 3.4, 4.0, 4.6, 17.3] {
+            let mut line = DelayLine::with_samples(64);
+            let mut allpass = Allpass::with_samples(64);
+            for i in 0..100 {
+                let x = (i as f32 * 0.37).sin();
+                assert_eq!(
+                    allpass.tick_with(x, d, 0.0, how),
+                    line.tick_with(x, d, how),
+                    "{how:?} at {d}, frame {i}"
+                );
+            }
+        }
+    }
+}
+
+/// A crossfade between the two reads mixes them with linear gains: at mix
+/// 0 it is the old read, at 1 the new, and between, the straight line
+/// between the two. In the all-pass, the blended read feeds the loop.
+#[test]
+fn a_crossfade_mixes_the_two_reads() {
+    for mix in [0.0, 0.25, 0.5, 1.0] {
+        let mut old = DelayLine::with_samples(64);
+        let mut new = DelayLine::with_samples(64);
+        let mut both = DelayLine::with_samples(64);
+        let mut ap_both = Allpass::with_samples(64);
+        let mut ap_line = DelayLine::with_samples(64);
+        for i in 0..60 {
+            let x = (i as f32 * 0.61).sin();
+            let a = old.tick_with(x, 7.4, Interpolation::CatmullRom);
+            let b = new.tick_with(x, 7.4, Interpolation::Lagrange6);
+            let y = both.tick_between(x, 7.4, Interpolation::CatmullRom, Interpolation::Lagrange6, mix);
+            assert!((y - (a + mix * (b - a))).abs() < 1e-6, "mix {mix}, frame {i}");
+            // At gain 0 the all-pass's blend is the line's.
+            let z = ap_both.tick_between(x, 7.4, 0.0, Interpolation::CatmullRom, Interpolation::Lagrange6, mix);
+            let w = ap_line.tick_between(x, 7.4, Interpolation::CatmullRom, Interpolation::Lagrange6, mix);
+            assert_eq!(z, w, "all-pass, mix {mix}, frame {i}");
+        }
+    }
+}
+
+/// The plain `tick` and `read` are the Catmull-Rom reads, so every module
+/// and effect that uses them sounds as before.
+#[test]
+fn the_plain_reads_are_catmull_rom() {
+    let line = noisy_line();
+    assert_eq!(line.read(9.7), line.read_with(9.7, Interpolation::CatmullRom));
+    let mut plain = DelayLine::with_samples(64);
+    let mut with = DelayLine::with_samples(64);
+    for i in 0..50 {
+        let x = (i as f32 * 0.5).cos();
+        assert_eq!(plain.tick(x, 6.6), with.tick_with(x, 6.6, Interpolation::CatmullRom));
+    }
+}

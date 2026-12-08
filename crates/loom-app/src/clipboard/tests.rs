@@ -836,10 +836,56 @@ fn pasting_a_slot_skips_an_optional_parameter_its_part_lacks() {
 #[test]
 fn a_copy_past_its_limit_names_it_in_mb() {
     let group = Group {
-        without_audio: true,
+        lost_audio: vec![LostAudio {
+            name: "Wavetable".to_string(),
+            ..LostAudio::default()
+        }],
         past: Some(crate::clipboard::Copied::default().most),
         ..Group::default()
     };
     let done = group.done("Copied");
     assert!(done.text.ends_with(": it is more than 256 MB"), "{}", done.text);
+}
+
+/// Copy and Paste name the one module that lost its audio, by its label when
+/// it has one, or count only those that did, after the tiles when not every
+/// tile lost it; a paste whose copy left audio out says so without saying
+/// whose (clipboard.md, Audio).
+#[test]
+fn audio_words_name_or_count_only_what_lost_audio() {
+    let registry = crate::registry(true);
+    let gone = r#"PatchModule(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/a.flac")})"#;
+    let also_gone = r#"PatchModule(id: 3, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/b.flac")})"#;
+    let saw = r#"PatchModule(id: 2, kind: "loom.osc.saw@1")"#;
+    let pasted = |modules: &[&str], extra: &str| {
+        let text = format!("Patch(version: 1, modules: [{}])\n{extra}", modules.join(", "));
+        let done = Group::from_text(&text, &registry, None).unwrap().done("Pasted");
+        assert!(done.warning, "{}", done.text);
+        done.text
+    };
+    assert_eq!(pasted(&[gone], ""), "Pasted Test Data without its audio");
+    assert_eq!(pasted(&[gone, also_gone], ""), "Pasted 2 modules without their audio");
+    assert_eq!(
+        pasted(&[gone, saw], ""),
+        "Pasted 2 modules: Test Data without its audio"
+    );
+    assert_eq!(
+        pasted(&[gone, saw, also_gone], ""),
+        "Pasted 3 modules: 2 modules without their audio"
+    );
+    assert_eq!(
+        pasted(&[saw, saw.replace("id: 2", "id: 4").as_str()], NO_AUDIO_COMMENT),
+        "Pasted 2 modules: the copy left some audio out"
+    );
+
+    // A label names the module, on a tile and inside a sub-patch.
+    let kick = gone.replace("kind:", "label: Some(\"Kick\"), kind:");
+    assert_eq!(pasted(&[&kick, saw], ""), "Pasted 2 modules: Kick without its audio");
+    let snare = also_gone.replace("kind:", "label: Some(\"Snare\"), kind:");
+    let text = format!(
+        "Patch(version: 1, subpatches: {{\"drums\": SubPatch(metadata: Metadata(name: \"Drums\"), modules: [{snare}])}}, \
+         modules: [PatchModule(id: 5, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"drums\")), {saw}])"
+    );
+    let done = Group::from_text(&text, &registry, None).unwrap().done("Pasted");
+    assert_eq!(done.text, "Pasted 2 modules: Snare without its audio");
 }

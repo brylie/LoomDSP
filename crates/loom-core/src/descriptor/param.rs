@@ -89,6 +89,14 @@ pub struct ParamOptions {
     /// learn. Only whole numbers with a default of 0 can be transient. Spec:
     /// `docs/design/transient-params.md`.
     pub transient: bool,
+    /// True for a choice that changes how a module works, such as its
+    /// Quality, and takes no modulation: it is not a modulation target, and
+    /// not a schedule edit, so a change reaches the running module as a
+    /// plain parameter change. A MIDI mapping can still drive it, so a
+    /// player can put it on a button. Only a parameter with choice names can
+    /// be unmodulated. Set with [`ParamSpec::unmodulated`]. Spec:
+    /// `docs/design/modulation.md`, Making an assignment.
+    pub unmodulated: bool,
     /// Names of the values of a whole-number parameter, from `min` up in
     /// steps of 1, or empty. Set with [`ParamSpec::choices`].
     /// Spec: `docs/design/panels.md`, Choice names.
@@ -256,6 +264,7 @@ impl ParamOptions {
         db_span: None,
         whole_one: None,
         transient: false,
+        unmodulated: false,
     };
 }
 
@@ -331,9 +340,10 @@ impl ParamSpec {
     /// but a schedule edit ([`ParamSpec::shapes_graph`]), which only a
     /// recompile changes (modulation.md, Making an assignment), and a
     /// transient one ([`ParamSpec::transient`]), a live gesture the patch
-    /// does not save (transient-params.md).
+    /// does not save (transient-params.md), and an unmodulated choice
+    /// ([`ParamSpec::unmodulated`]).
     pub const fn takes_modulation(&self) -> bool {
-        !self.options.shapes_graph && !self.options.transient
+        !self.options.shapes_graph && !self.options.transient && !self.options.unmodulated
     }
     /// How many values a whole-number parameter can take: its names, or the
     /// numbers in its range.
@@ -674,6 +684,13 @@ impl ParamSpec {
     /// not save (`docs/design/transient-params.md`).
     pub const fn transient(mut self) -> Self {
         self.options.transient = true;
+        self
+    }
+
+    /// Marks a choice as taking no modulation, though a MIDI mapping can
+    /// still drive it ([`ParamOptions::unmodulated`]).
+    pub const fn unmodulated(mut self) -> Self {
+        self.options.unmodulated = true;
         self
     }
 

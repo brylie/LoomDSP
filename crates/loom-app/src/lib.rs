@@ -64,6 +64,7 @@ mod layers;
 mod layout;
 mod learn;
 mod levels;
+mod library_group;
 #[cfg(test)]
 mod library_tests;
 mod licence_chooser;
@@ -472,6 +473,10 @@ enum Message {
     DissolveSubPatch(u32),
     /// Save this sub-patch tile to the library (the tile menu).
     SaveToLibrary(u32),
+    /// Save the selection and this tile to the library as a group, which
+    /// the module browser pastes back loose (the tile menu; sub-patches.md,
+    /// Saved groups).
+    SaveSelectionToLibrary(u32),
     /// Make this linked sub-patch tile a plain copy (the tile menu).
     Unlink(u32),
     /// Make this module or sub-patch tile the part of a new slot for the
@@ -1055,6 +1060,7 @@ impl Message {
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)
+            | Self::SaveSelectionToLibrary(_)
             | Self::Unlink(_)
             | Self::MakeSlot { .. }
             | Self::SwapSlot { .. }
@@ -2945,6 +2951,10 @@ impl App {
             Message::SaveToLibrary(id) => {
                 self.overlays.close_tile_menu();
                 self.save_to_library(ModuleId(id));
+            }
+            Message::SaveSelectionToLibrary(id) => {
+                self.overlays.close_tile_menu();
+                self.save_from_menu(id);
             }
             Message::Unlink(id) => {
                 self.overlays.close_tile_menu();

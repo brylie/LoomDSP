@@ -387,3 +387,41 @@ fn restoring_a_snapshot_keeps_implied_ids() {
     restored.restore(&snapshot);
     assert_eq!(restored.ids().path_of(copy), hierarchy.ids().path_of(copy));
 }
+
+/// A spread on an unmodulated choice, the Delay Line's Quality, is refused
+/// before the sync changes anything: the generated assignments are checked
+/// first, so the controller keeps the modules and assignments it had.
+#[test]
+fn a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything() {
+    let text = VOICE
+        .replace(
+            r#"PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),"#,
+            r#"PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),
+                PatchModule(id: 6, kind: "loom.time.delay@1"),"#,
+        )
+        .replace(
+            r#"exposed: [Exposed(name: "cutoff", module: 5, param: "cutoff")],"#,
+            r#"exposed: [
+                Exposed(name: "cutoff", module: 5, param: "cutoff"),
+                Exposed(name: "quality", module: 6, param: "quality"),
+            ],"#,
+        );
+    let (mut controller, mut hierarchy) = load(&text);
+    let instance = ModuleId(7);
+    hierarchy
+        .set_mode(controller.graph(), instance, Mode::Stack, &role_name)
+        .unwrap();
+    hierarchy.set_copies(instance, 3).unwrap();
+    commit(&mut hierarchy, &mut controller);
+    let modules = |c: &Controller| c.graph().nodes().map(|(id, _)| id).collect::<Vec<_>>();
+    let assignments = |c: &Controller| c.graph().assignments().map(|(id, _)| id).collect::<Vec<_>>();
+    let (before_modules, before_assignments) = (modules(&controller), assignments(&controller));
+    // A spread on Quality and a new copy: the copy is what the sync would
+    // add first, so a late refusal would leave it in the controller.
+    hierarchy.set_spread(instance, "quality", 0.4);
+    hierarchy.set_copies(instance, 4).unwrap();
+    let error = hierarchy.sync(&mut controller).unwrap_err().to_string();
+    assert!(error.contains("quality") || error.contains("Quality"), "{error}");
+    assert_eq!(modules(&controller), before_modules);
+    assert_eq!(assignments(&controller), before_assignments);
+}

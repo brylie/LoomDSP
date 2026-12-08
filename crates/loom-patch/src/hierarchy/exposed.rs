@@ -592,7 +592,7 @@ impl Hierarchy {
         if !self.top.exposed.iter().any(goes) {
             return;
         }
-        let Front { exposed, panel } = &mut *self.top;
+        let Front { exposed, panel, .. } = &mut *self.top;
         let gone: Vec<String> = exposed.iter().filter(|e| goes(e)).map(|e| e.name.clone()).collect();
         exposed.retain(|e| !goes(e));
         if let Some(panel) = panel {

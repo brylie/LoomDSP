@@ -100,6 +100,7 @@ fn tile_item_id(menu: &UiId, message: &Message) -> UiId {
         Message::OpenTile(_) => id.with("open"),
         Message::DissolveSubPatch(_) => id.with("dissolve"),
         Message::SaveToLibrary(_) => id.with("save-to-library"),
+        Message::SaveSelectionToLibrary(_) => id.with("save-selection-to-library"),
         Message::Unlink(_) => id.with("unlink"),
         Message::ShowModuleHelp(_) => id.with("help"),
         Message::MakeSubPatch(_) => id.with("make-sub-patch"),
@@ -265,6 +266,7 @@ impl App {
             {
                 item.parted = true;
             }
+            describe_the_saves(&mut items[first..]);
             return Some(MenuModel {
                 kind: MenuKind::Tile(module),
                 id,
@@ -381,6 +383,25 @@ impl App {
 }
 
 mod panel;
+
+/// Tells Save to library and Save selection to library apart where a
+/// sub-patch tile's menu has both: their labels differ by one word, and
+/// they save different things (sub-patches.md, Saved groups).
+fn describe_the_saves(items: &mut [MenuItem]) {
+    let saves = |item: &MenuItem| match item.message {
+        Some(Message::SaveToLibrary(_)) => Some("Saves this tile as a sub-patch"),
+        Some(Message::SaveSelectionToLibrary(_)) => Some("Saves all selected tiles as a group"),
+        _ => None,
+    };
+    if items.iter().filter(|item| saves(item).is_some()).count() < 2 {
+        return;
+    }
+    for item in items.iter_mut() {
+        if let Some(words) = saves(item) {
+            item.description = Some(words.to_string());
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests;

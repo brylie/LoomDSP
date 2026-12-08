@@ -95,7 +95,7 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-FILTER-01 | State variable filter | A resonant filter with low-pass, high-pass, band-pass, and notch outputs at once. | Character | M1 | FR-LIB-03 | Built (`loom.filter.svf`: low-pass, band-pass, high-pass, and notch outputs) |
-| MT-FILTER-02 | Ladder low-pass | A resonant low-pass built from up to four stages, with a selectable slope and saturation in its feedback path. | Character, Quality | M1 to M3 | FR-LIB-03 | Built in part (`loom.filter.ladder`, [M1 modules](../design/p1-modules.md#ladder-low-pass-loomfilterladder); Quality selector waits for TR-06) |
+| MT-FILTER-02 | Ladder low-pass | A resonant low-pass built from up to four stages, with a selectable slope and saturation in its feedback path. | Character, Quality | M1 to M3 | FR-LIB-03 | Built in part (`loom.filter.ladder`, [M1 modules](../design/p1-modules.md#ladder-low-pass-loomfilterladder); its Quality is oversampling, which waits for #538) |
 | MT-FILTER-03 | One-pole filter | First-order low-pass and high-pass, for smoothing and gentle tone control. | | M1 | FR-LIB-03 | Built (`loom.filter.onepole`) |
 | MT-FILTER-04 | Slope filter | Low-pass, high-pass, or all-pass with a selectable steepness. Proposed: blending its stages to give further response shapes. | | M3 | FR-LIB-03 | Planned |
 | MT-FILTER-05 | Comb filter | A tuned delay with feedback that boosts or cuts a harmonic series. | | M3 | FR-LIB-15 | Planned |
@@ -258,8 +258,8 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-DELAY-01 | One-sample delay | Delays by exactly one sample, to close feedback loops. | | M0 | FR-LIB-06 | Built (`loom.time.delay1`) |
-| MT-DELAY-02 | Delay line | An interpolated delay with a modulated time, for building effects and models. | Quality | M1 to M3 | FR-LIB-06 | Built in part (`loom.time.delay`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
-| MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 to M3 | FR-LIB-06 | Built in part (`loom.time.allpass`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
+| MT-DELAY-02 | Delay line | An interpolated delay with a modulated time, for building effects and models. | Quality | M1 to M3 | FR-LIB-06 | Built (`loom.time.delay`, with Quality: Standard reads Catmull-Rom, High the 6-point Lagrange; [delay](../design/delay.md)) |
+| MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 to M3 | FR-LIB-06 | Built (`loom.time.allpass`, with Quality, as the Delay line; [delay](../design/delay.md)) |
 | MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes: a pitch glide or a crossfade. | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Built in part (`loom.fx.delay`: all six modes, with up to four taps, [delay](../design/delay-effect.md); the Taps face to come) |
 | MT-DELAY-05 | Modulated delay | Short delays moved by an LFO. Planned modes are Chorus, Ensemble, Flanger, Through-zero flanger, Vibrato, and Doubler. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Built (`loom.fx.reverb`: all six modes, [reverb](../design/reverb.md); the Taps face to come) |
@@ -434,7 +434,7 @@ Why traits: many module types differ only in an option that many other types als
 | TR-03 | Retrigger | What restarts the module: nothing (free running), each new note, a gate, or the transport. |
 | TR-04 | Spread | A different value of any chosen parameter for each copy in a stack, each voice, or each side of a stereo pair. |
 | TR-05 | Character | A choice of response model, such as clean, analog-style, tape-style, or slow and lagging. |
-| TR-06 | Quality | Oversampling and anti-aliasing level, traded against CPU. |
+| TR-06 | Quality | How clean the module's sound is, traded against CPU: a better read between samples, or oversampling. Two levels, Standard and High; Standard is the default and no level adds latency ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md), [DSP algorithms, Quality](../design/dsp-algorithms.md#quality)). |
 | TR-07 | Seed | A stored random seed, so random results repeat when the patch loads (NFR-SND-04). |
 | TR-08 | Scale awareness | Follows the patch-wide scale and tuning (MT-PITCH-03) unless overridden. |
 | TR-09 | Sidechain | A second input that drives detection instead of the main input. |

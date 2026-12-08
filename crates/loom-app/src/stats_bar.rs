@@ -248,7 +248,7 @@ fn field(field: &Field, key: &str) -> Element {
             .width(Length::FILL)
             .min_width(0.0)
     };
-    let text = Value::Text(field.shown.clone());
+    let text = Value::Text(field.words.clone().unwrap_or_else(|| field.shown.clone()));
     let (words, access) = match field.spoken.filter(|_| !field.shown.is_empty()) {
         // What the line says aloud is a status of its own, keyed by its
         // number under `reading`, so each one is a new node a screen reader

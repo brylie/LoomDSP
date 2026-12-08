@@ -118,7 +118,7 @@ impl Hierarchy {
                 module: *id,
                 param: param.clone(),
             })?;
-            module.check_target(ModuleId(*id), index)?;
+            module.check_modulation_target(ModuleId(*id), index)?;
         }
         self.sync_implied_modules(controller, &flat, &scratch)?;
         self.implied = implied;

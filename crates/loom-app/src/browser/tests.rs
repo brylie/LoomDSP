@@ -154,6 +154,7 @@ fn library_items(count: usize) -> Vec<LibraryItem> {
             library: format!("zz-lib {i:02}.ron"),
             name: format!("zz-lib {i:02}"),
             roles: Vec::new(),
+            group: false,
         })
         .collect()
 }
@@ -173,6 +174,7 @@ fn item_with_roles(name: &str, roles: &[&str]) -> LibraryItem {
         library: format!("{name}.ron"),
         name: name.to_string(),
         roles: roles.iter().map(ToString::to_string).collect(),
+        group: false,
     }
 }
 

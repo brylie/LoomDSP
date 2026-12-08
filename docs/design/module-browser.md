@@ -37,7 +37,7 @@ The browser is a small floating panel: a search field on top, a list of matches 
 
 ### Searching
 
-- Each module shows its family's icon, 12 px, before its **name**, with its **family** word beside it, and no swatch ([visual system, Family icons](visual-system.md#family-icons); [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md), [ADR-0052](../adr/0052-signal-colour-and-shape.md)). A library item and a built-in sub-patch show the sub-patch icon. A slot's row has no family, so it keeps the icon's room empty and the names line up. The icon is decorative, so the row's accessible name holds its word: a module's family, or `Sub-patch` for a built-in, whose mark says only `Built in` (`Synth voice, Sub-patch, Built in`). So the icon is never the only cue. The highlighted module's **ID** shows under its description at the bottom, in a quieter style, so no row is cut and the scrollbar covers no text ([#457](https://github.com/brylie/LoomDSP/issues/457)).
+- Each module shows its family's icon, 12 px, before its **name**, with its **family** word beside it, and no swatch ([visual system, Family icons](visual-system.md#family-icons); [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md), [ADR-0052](../adr/0052-signal-colour-and-shape.md)). A library item and a built-in sub-patch show the sub-patch icon. A saved group's row has no icon, and keeps the icon's room empty as a slot's does: the sub-patch icon's word would tell a screen reader "Sub-patch", and a group is not one. A slot's row has no family, so it keeps the icon's room empty and the names line up. The icon is decorative, so the row's accessible name holds its word: a module's family, or `Sub-patch` for a built-in, whose mark says only `Built in` (`Synth voice, Sub-patch, Built in`). So the icon is never the only cue. The highlighted module's **ID** shows under its description at the bottom, in a quieter style, so no row is cut and the scrollbar covers no text ([#457](https://github.com/brylie/LoomDSP/issues/457)).
 - The highlighted row is a lifted grey with an orange outline, so its quieter text stays readable (at least 4.5:1, tested).
 - An empty search lists every module by family, in the family order of the [visual system](visual-system.md#module-families), then by name.
 - Typing filters the list. A module matches when every word of the query is found in its name, ID, category, family, or description, ignoring case. Example: `osc saw` matches `loom.osc.saw`; `filter` matches every module in the Filter category.
@@ -50,7 +50,7 @@ The browser is a small floating panel: a search field on top, a list of matches 
 
 Agreed on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700), 2026-11-14, and Implemented.
 
-The list holds four kinds of row, in this order in an empty search:
+The list holds four kinds of row, in this order in an empty search. A saved group is a library item with its own mark (Agreed on the plan for [#1094](https://github.com/brylie/LoomDSP/issues/1094), 2026-12-07, and Implemented):
 
 | Group | Row text | Mark | What the area under the list shows | Menu |
 |---|---|---|---|---|
@@ -58,11 +58,12 @@ The list holds four kinds of row, in this order in an empty search:
 | **Modules** | The module's name | Its family | Its description; detail its ID | None |
 | **Slots** | `Filter slot`: one per role that a registered module or a library item fills | `Slot` | The role's description and `Add an empty slot, then swap a part in from its menu or the inspector.`, and for a Filter, Shaper, or Effect role `While empty, it passes its input through.`; detail the role's kind | None |
 | **Library items** | The patch's name | `Sub-patch` | `A sub-patch from your library, inserted as a copy. Right-click it to insert it linked.`; detail its path | Insert linked |
+| **Library items**, a [saved group](sub-patches.md#saved-groups) | The patch's name | `Group` | `A group from your library: adds its modules, with the cables and settings they were saved with.`; detail its path | None |
 
 - *Why built-ins first:* a new player should find the Synth voice without scrolling past every module.
-- A query keeps the group order and ranks by name within each group. A built-in matches its name, `sub-patch`, and `built in`; a slot row matches its role's name, `slot`, and the role's kind.
+- A query keeps the group order and ranks by name within each group. A built-in matches its name, `sub-patch`, and `built in`; a slot row matches its role's name, `slot`, and the role's kind; a library item matches its name and its mark, `sub-patch` or `group`.
 - Slot rows are worked out again when the library folder has been read, so a Voice row appears once a library item fills Voice. A library item's role kinds are resolved through the registry, and an unknown or newer one adds no row. The highlight stays on the same row (by its UI ID) when the rows change.
-- Row IDs come from what a row shows, inside the list and a group of its kind: `browser/list/builtin/<file stem>`, `browser/list/module/<type id>`, `browser/list/role/<role id>`, `browser/list/library/<path>`. The list is a scroll container of the runtime's, which keeps its offset by its UI ID, so the rows sit under it. A screen reader reads a row's name, the word its icon stands for when the mark does not already say it, and its mark, and leaves the mark out when the name already ends with it (`Filter slot`, not `Filter slot, Slot`). So a module reads `SVF, Filters and effects`, a library item `Pad, Sub-patch`, and a built-in `Synth voice, Sub-patch, Built in`.
+- Row IDs come from what a row shows, inside the list and a group of its kind: `browser/list/builtin/<file stem>`, `browser/list/module/<type id>`, `browser/list/role/<role id>`, `browser/list/library/<path>`. The list is a scroll container of the runtime's, which keeps its offset by its UI ID, so the rows sit under it. A screen reader reads a row's name, the word its icon stands for when the mark does not already say it, and its mark, and leaves the mark out when the name already ends with it (`Filter slot`, not `Filter slot, Slot`). So a module reads `SVF, Filters and effects`, a library item `Pad, Sub-patch`, a saved group `Bass voice, Group`, with the description `Modules to add, from Bass voice.ron`, and a built-in `Synth voice, Sub-patch, Built in`.
 - Picking a built-in inserts it as a copy ([sub-patches](sub-patches.md#built-in-abstractions-agreed-2026-11-14)); picking a slot row adds an empty slot ([sub-patches](sub-patches.md#empty-slots-agreed-2026-11-14)). Both become the only selection, as a module does.
 
 ### Keyboard and pointer
@@ -103,7 +104,7 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 1. **The search field takes keys while the browser is open.** Canvas shortcuts (Delete, Space for Run, F, Tab focus) do not fire while typing. *Why:* typing `f` in a query must not frame the patch, and Backspace must not delete the selected module.
 2. **A pointer-placed module goes where the user opened the browser,** not where auto-layout finds room. *Why:* the user opened it there because that is where they want to patch. A module that appears off screen breaks the flow.
 3. **The pointer position is taken when the browser opens,** not when Enter is pressed. *Why:* the pointer may drift onto the list while the user picks a row.
-4. **Search reads only the registry's descriptors** (`name`, `id`, `category`, `family`, `description`) for modules, and the role descriptors, the built-ins' names, and the library items' names for the other groups. *Why:* one source of text (ADR-0016). A new module or role appears in the browser with no extra work.
+4. **Search reads only the registry's descriptors** (`name`, `id`, `category`, `family`, `description`) for modules, and the role descriptors, the built-ins' names, and the library items' names and marks for the other groups. *Why:* one source of text (ADR-0016). A new module or role appears in the browser with no extra work.
 5. **The search code is a plain function with no UI types,** for example `search(registry, query) -> Vec<&ModuleDescriptor>`. *Why:* matching and ranking can then be tested without a window.
 6. **The toolbar drop-down goes away.** *Why:* two ways to add a module that behave differently is confusing; the browser covers both.
 
@@ -124,6 +125,7 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 - [ ] While the browser is open, typing `f`, Space, Backspace, or Delete edits the query and does not act on the canvas. (manual)
 - [ ] The highlighted module's description is shown, and changes as the highlight moves. (manual)
 - [ ] One add is one undo step, and opening or closing the browser adds none. (test)
+- [x] A saved group's row says `Group`, has no icon and no menu, reads `Bass voice, Group` to a screen reader, is found by `group` and not by `sub-patch`, and inserts its modules loose ([#1094](https://github.com/brylie/LoomDSP/issues/1094); `crates/loom-app/src/library_group/tests.rs`, `the_browser_shows_a_group_as_a_group`, `the_status_line_says_the_save_and_the_insert`, `a_group_adds_no_slot_row_for_its_roles`).
 - [x] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's and a built-in sub-patch's row show the sub-patch icon; each row's accessible name includes the family word, and a built-in's says `Sub-patch` beside `Built in` (`ui.a11y_tree()` test).
 
 ## Out of scope

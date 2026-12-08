@@ -143,6 +143,11 @@ pub enum Command {
     Save {
         path: PathBuf,
     },
+    /// Saves the selection to `path` as a saved group, as Save selection to
+    /// library does after its dialog (sub-patches.md, Saved groups).
+    SaveSelection {
+        path: PathBuf,
+    },
     Note {
         note: u8,
         velocity: Option<u8>,
@@ -316,6 +321,8 @@ pub(crate) enum Then {
     AfterCheck,
     /// Once the save of the patch has ended (`saving.rs`).
     AfterSave,
+    /// Once the save to the library at this path has ended (`saving.rs`).
+    AfterLibrarySave(PathBuf),
 }
 
 /// An answer read from the app once a command's UI messages have run.
