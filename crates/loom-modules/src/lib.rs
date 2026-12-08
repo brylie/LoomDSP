@@ -19,6 +19,7 @@ pub mod distort;
 pub mod dynamics;
 pub mod env;
 pub mod eq;
+mod fade;
 pub mod filter;
 pub mod fx;
 pub mod gate;
