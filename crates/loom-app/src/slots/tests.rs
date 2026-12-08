@@ -1398,5 +1398,5 @@ fn the_swap_menu_lists_modules_by_name() {
         .filter(|c| matches!(c.to, SwapTarget::Module(_)))
         .map(|c| c.label)
         .collect();
-    assert_eq!(modules, ["Ladder", "One-Pole", "SVF"]);
+    assert_eq!(modules, ["Ladder", "One-Pole", "SVF", "Slope Filter"]);
 }
