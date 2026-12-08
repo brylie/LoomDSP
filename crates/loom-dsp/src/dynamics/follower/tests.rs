@@ -89,3 +89,20 @@ fn a_falling_level_reaches_zero_and_reset_clears() {
     follower.reset();
     assert_eq!(follower, Follower::new());
 }
+
+/// Switching the detection keeps a steady level: Peak to RMS and back reads
+/// the same 0.25, where the raw state would read 0.5 in RMS.
+#[test]
+fn switching_the_detection_keeps_the_level() {
+    let coefficients = Coefficients::new(0.01, 0.15, RATE);
+    let mut follower = Follower::new();
+    for _ in 0..RATE as usize {
+        follower.tick(0.25, Detection::Peak, coefficients);
+    }
+    follower.switch_detection(Detection::Peak, Detection::Rms);
+    assert!((follower.level(Detection::Rms) - 0.25).abs() < 1e-6);
+    follower.switch_detection(Detection::Rms, Detection::Peak);
+    assert!((follower.level(Detection::Peak) - 0.25).abs() < 1e-6);
+    follower.switch_detection(Detection::Peak, Detection::Peak);
+    assert!((follower.level(Detection::Peak) - 0.25).abs() < 1e-6);
+}

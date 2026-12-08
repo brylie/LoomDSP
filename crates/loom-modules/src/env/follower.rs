@@ -51,8 +51,12 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
             name: "out",
             label: "Out",
             signal: SignalType::Modulation,
-            description: "The level, as a linear amplitude: a full-scale sine reads 1 in Peak.",
+            description: "The level, 0 to 1. A full-scale sine reads 1 in Peak.",
             default: PortDefault::Value(0.0),
+            // The usual range at unity Gain. A range is a hint, never a
+            // limit (port-ranges.md), and Gain above 0 dB can read up to
+            // +24 dB, but spanning that would leave a scope of a normal
+            // level near the floor.
             range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
         },
@@ -60,7 +64,7 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
             name: "gate",
             label: "Gate",
             signal: SignalType::Gate,
-            description: "High while the level is above the threshold; it falls 6 dB below it.",
+            description: "High while the level is above the threshold. It stays high until the level drops a little below it (6 dB).",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -82,7 +86,7 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "attack",
             label: "Attack",
-            description: "How fast the level rises: the time to cover 63% of a step up.",
+            description: "How fast the level rises: the time to cover 63% of a step up. In RMS the times apply to the power.",
             min: 0.0001,
             max: 1.0,
             default: 0.01,
@@ -93,7 +97,7 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "release",
             label: "Release",
-            description: "How fast the level falls: the time to cover 63% of a step down.",
+            description: "How fast the level falls: the time to cover 63% of a step down. In RMS the times apply to the power.",
             min: 0.001,
             max: 5.0,
             default: 0.15,
@@ -159,7 +163,7 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
             // The meter at the end, beside the controls that set what it
             // shows (panels.md, Panel layout, rule 4). It meters `out`, so
             // it reads the level in dB from the bottom, as an output meter.
-            Widget::meter(18, 0, "out"),
+            Widget::meter(18, 0, "out").captioned("Level"),
             Widget::knob(0, 2, "attack"),
             Widget::knob(3, 2, "release"),
             Widget::knob(6, 2, "gain"),
@@ -226,7 +230,14 @@ fn filter_coefficients((cutoff, sample_rate): (f32, f32)) -> svf::Coefficients {
 #[derive(Clone)]
 struct EnvelopeFollower {
     sample_rate: f32,
-    follower: Follower,
+    /// One follower for each side; the output is the larger level (rule 5).
+    followers: [Follower; 2],
+    /// The detection the followers' state was last read in, so a switch
+    /// converts it.
+    detection: Detection,
+    /// Whether the filter ran on the last frame, so the filters start from
+    /// rest when it turns on.
+    filtering: bool,
     /// One filter for each side.
     filters: [Svf; 2],
     coefficients: Cached<Times, Coefficients>,
@@ -266,7 +277,9 @@ impl EnvelopeFollower {
         };
         Self {
             sample_rate: rate,
-            follower: Follower::new(),
+            followers: [Follower::new(); 2],
+            detection: Detection::Peak,
+            filtering: false,
             filters: [Svf::new(); 2],
             coefficients: Cached::new(times, shares),
             filter_coefficients: Cached::new((params[Self::CUTOFF].default, rate), filter_coefficients),
@@ -347,33 +360,52 @@ impl Module for EnvelopeFollower {
                 },
                 shares,
             );
+            if detection != self.detection {
+                for follower in &mut self.followers {
+                    follower.switch_detection(self.detection, detection);
+                }
+                self.detection = detection;
+            }
             let gain = gain.at_or(i, self.gain.tick()).max(0.0);
             // Rule 9: a bad sample never reaches the filters, and a sample
             // past +24 dB is held there.
             let side = |x: f32| (loom_dsp::guard(x) * gain).clamp(-MAX_LEVEL, MAX_LEVEL);
-            let sides = [side(left_in[i]), side(right_in[i])];
+            let mut sides = [side(left_in[i]), side(right_in[i])];
             let filter = Filter::of(filter.at_or(i, self.filter));
-            let cutoff = cutoff.at_or(i, pitch::to_hz(self.cutoff.tick()));
-            let key = if filter == Filter::Off {
-                sides[0].abs().max(sides[1].abs())
+            // The smoother moves even while the filter is off, so it is
+            // where the knob is when the filter turns on.
+            let cutoff_pitch = self.cutoff.tick();
+            if filter == Filter::Off {
+                self.filtering = false;
             } else {
+                if !self.filtering {
+                    // The filters did not run while off: start them at rest,
+                    // not from what they held when they last ran.
+                    for state in &mut self.filters {
+                        state.reset();
+                    }
+                    self.filtering = true;
+                }
+                let cutoff = cutoff.at_or(i, pitch::to_hz(cutoff_pitch));
                 let c = self.filter_coefficients.get(
                     (cutoff.clamp(20.0, 0.45 * self.sample_rate), self.sample_rate),
                     filter_coefficients,
                 );
-                let mut key = 0.0f32;
-                for (side, state) in sides.into_iter().zip(&mut self.filters) {
-                    let o = state.tick(side, c);
-                    let y = match filter {
+                for (side, state) in sides.iter_mut().zip(&mut self.filters) {
+                    let o = state.tick(*side, c);
+                    *side = loom_dsp::guard(match filter {
                         Filter::LowPass => o.low,
                         Filter::BandPass => o.band,
                         _ => o.high,
-                    };
-                    key = key.max(loom_dsp::guard(y).abs());
+                    });
                 }
-                key
-            };
-            let level = self.follower.tick(key, detection, coefficients);
+            }
+            // Each side is followed on its own, and the louder one is the
+            // level (rule 5).
+            let [left, right] = &mut self.followers;
+            let level = left
+                .tick(sides[0], detection, coefficients)
+                .max(right.tick(sides[1], detection, coefficients));
             let level_db = decibels(level);
             let threshold = threshold.at_or(i, self.threshold);
             if level_db > threshold {
@@ -408,7 +440,10 @@ impl Module for EnvelopeFollower {
     }
 
     fn reset(&mut self) {
-        self.follower.reset();
+        for follower in &mut self.followers {
+            follower.reset();
+        }
+        self.filtering = false;
         for filter in &mut self.filters {
             filter.reset();
         }

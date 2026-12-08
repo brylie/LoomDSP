@@ -77,24 +77,72 @@ fn an_out_of_phase_pair_reads_as_loud_as_one_side() {
     assert!(*pair.last().unwrap() > 0.45);
 }
 
+/// A sine on the left and a cosine on the right read 1/√2 in RMS, the level
+/// of each side: each side is followed on its own and the louder taken
+/// (rule 5), not the larger sample of the two, which reads +2.1 dB high.
+#[test]
+fn rms_follows_each_side_on_its_own() {
+    let left = sine(200.0, 1.0, 2.0);
+    let right: Vec<f32> = (0..left.len())
+        .map(|n| (std::f32::consts::TAU * 200.0 * n as f32 / RATE).cos())
+        .collect();
+    let settings = [("detect", 1.0), ("attack", 0.2), ("release", 0.2)];
+    let [level, _] = play(&mut make(&settings), &left, &right);
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    assert!((level.last().unwrap() - half).abs() < 0.01, "{}", level.last().unwrap());
+}
+
+/// A sound on the right alone reads the same as on the left alone.
+#[test]
+fn the_right_side_reads_as_the_left() {
+    let x = sine(200.0, 0.5, 1.0);
+    let silence = vec![0.0; x.len()];
+    for detect in [0.0, 1.0] {
+        let settings = [("detect", detect), ("release", 1.0)];
+        let [left, _] = play(&mut make(&settings), &x, &silence);
+        let [right, _] = play(&mut make(&settings), &silence, &x);
+        assert_eq!(left, right, "detect {detect}");
+    }
+}
+
+/// Switching Detect at a steady level does not move the output: the state
+/// is converted, so 0.25 in Peak reads 0.25 in RMS, not 0.5.
+#[test]
+fn switching_detect_keeps_the_level() {
+    let x = vec![0.25; 9_600];
+    let mut follower = make(&[]);
+    let [mut before, _] = play(&mut follower, &x, &x);
+    follower.set_param(EnvelopeFollower::DETECT, 1.0);
+    let [after, _] = play(&mut follower, &x, &x);
+    follower.set_param(EnvelopeFollower::DETECT, 0.0);
+    let [back, _] = play(&mut follower, &x, &x);
+    before.extend(after);
+    before.extend(back);
+    let step = before[4_800..]
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0f32, f32::max);
+    assert!(step < 1e-3, "largest step {step}");
+}
+
 /// The gate opens above the threshold and closes only 6 dB below it
 /// (rule 7).
 #[test]
 fn the_gate_closes_six_db_below_the_threshold() {
-    // Threshold -20 dB: a level of -18 dB opens it, -23 dB keeps it open,
-    // -27 dB closes it.
+    // Threshold -20 dB: a level of -18 dB opens it, -25.5 dB (5.5 dB below)
+    // keeps it open, -26.5 dB (6.5 dB below) closes it.
     let db = |d: f32| 10f32.powf(d / 20.0);
     let mut x = vec![db(-18.0); 4_800];
-    x.extend(vec![db(-23.0); 4_800]);
-    x.extend(vec![db(-27.0); 4_800]);
+    x.extend(vec![db(-25.5); 4_800]);
+    x.extend(vec![db(-26.5); 4_800]);
     let [_, gate] = play(
         &mut make(&[("threshold", -20.0), ("attack", 0.0001), ("release", 0.001)]),
         &x,
         &x,
     );
     assert_eq!(gate[4_799], 1.0, "open above the threshold");
-    assert_eq!(gate[9_599], 1.0, "still open 3 dB below it");
-    assert_eq!(gate[14_399], 0.0, "closed 7 dB below it");
+    assert_eq!(gate[9_599], 1.0, "still open 5.5 dB below it");
+    assert_eq!(gate[14_399], 0.0, "closed 6.5 dB below it");
 }
 
 /// The high-pass filter at 1 kHz takes a 100 Hz tone at least 30 dB down

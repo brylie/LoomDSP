@@ -89,6 +89,22 @@ impl Follower {
         }
     }
 
+    /// Keeps the level when the detection changes from `from` to `to`. The
+    /// state means the level in Peak and the power in RMS, so it is squared
+    /// going to RMS and rooted going to Peak. Without this a steady level of
+    /// 0.25 would jump to 0.5 on a switch to RMS.
+    #[inline]
+    pub fn switch_detection(&mut self, from: Detection, to: Detection) {
+        self.smoothed = match (from, to) {
+            (Detection::Peak, Detection::Rms) => self.smoothed * self.smoothed,
+            (Detection::Rms, Detection::Peak) => self.smoothed.sqrt(),
+            _ => self.smoothed,
+        };
+        if self.smoothed < FLOOR {
+            self.smoothed = 0.0;
+        }
+    }
+
     /// Takes one sample and returns the level. Peak smooths `|x|`; RMS
     /// smooths `x²` and returns its square root. A sample that is not finite
     /// reads as 0.
