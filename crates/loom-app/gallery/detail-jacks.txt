@@ -97,12 +97,12 @@ Canvas.text text "SVF" style=TextStyle { size: 7.0, line_height: 1.2, weight: Re
 Canvas.text text "Amplifier" style=TextStyle { size: 7.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 }, fill: #22252bff, border: #454954ff, border_width: 1.0, radius: 4.0, angle: 0.0 })
-Canvas.text Segment(Segment { from: Point { x: 1030.28, y: 733.792 }, to: Point { x: 1077.9921, y: 728.68 }, width: 1.25, colour: #8399ffff })
+Canvas.text Segment(Segment { from: Point { x: 1030.28, y: 735.496 }, to: Point { x: 1077.9921, y: 728.68 }, width: 1.25, colour: #8399ffff })
 Canvas.text Segment(Segment { from: Point { x: 1053.0, y: 736.064 }, to: Point { x: 1077.9921, y: 728.68 }, width: 1.25, colour: #35e6f5ff })
-Canvas.text Segment(Segment { from: Point { x: 1030.28, y: 733.792 }, to: Point { x: 1034.2601, y: 734.19 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1038.2404, y: 734.588 }, to: Point { x: 1042.2205, y: 734.9861 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Segment(Segment { from: Point { x: 1046.2006, y: 735.3841 }, to: Point { x: 1050.1808, y: 735.7821 }, width: 1.25, colour: #e86ac8ff })
-Canvas.text Quad(Quad { rect: Rect { x: 1021.76, y: 723.0, width: 17.04, height: 21.584 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Segment(Segment { from: Point { x: 1030.28, y: 735.496 }, to: Point { x: 1034.2788, y: 735.59595 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1038.2776, y: 735.6959 }, to: Point { x: 1042.2762, y: 735.7959 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1046.275, y: 735.8959 }, to: Point { x: 1050.2738, y: 735.99585 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Quad(Quad { rect: Rect { x: 1021.76, y: 723.0, width: 17.04, height: 24.992 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1046.752, y: 723.0, width: 12.496, height: 26.128 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1071.744, y: 723.0, width: 12.496, height: 11.36 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1021.76, y: 836.6, width: 13.632, height: 28.4 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
@@ -113,8 +113,8 @@ canvas.background #1c1e23ff
 canvas.cable_dim 0.4
 canvas.scene.cables 495 49 660 49 #35e6f5ff 2.4 0 1.2 0
 canvas.scene.cables 225 49 660 75 #8399ffff 2.4 0 1.2 0
-canvas.scene.shapes 0 8 225 285 #00000059 #00000000 10 0 1 0 20 0 0 0
-canvas.scene.shapes 0 0 225 285 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
+canvas.scene.shapes 0 8 225 330 #00000059 #00000000 10 0 1 0 20 0 0 0
+canvas.scene.shapes 0 0 225 330 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 330 8 165 345 #00000059 #00000000 10 0 1 0 20 0 0 0
 canvas.scene.shapes 330 0 165 345 #2b2e35ff #777d88ff 10 1.5 1 0 0 0 0 0
 canvas.scene.shapes 660 8 165 150 #00000059 #00000000 10 0 1 0 20 0 0 0
@@ -129,10 +129,13 @@ canvas.scene.shapes 687 14.75 51.219997 6.5 #eceef266 #00000000 3.25 0 1 0 0 0 0
 canvas.scene.shapes 27 1514.75 53.95 6.5 #eceef266 #00000000 3.25 0 1 0 0 0 0 0
 canvas.scene.shapes -6 43 12 12 #00000000 #9154f2ff 6 2 1 0 0 0 0 0
 canvas.scene.shapes -1 45 2 5 #9154f2ff #00000000 1 0 1 0 0 0 0 0
+canvas.scene.shapes -5.5 69.5 11 11 #00000000 #f6de5fff 1 2 1 0 0 0 0 0
 canvas.scene.shapes 220.11092 44.110912 9.778175 9.778175 #8399ffff #8399ffff 1 2 1 0.7853982 0 0 0 0
 canvas.scene.shapes 220.11092 70.110916 9.778175 9.778175 #00000000 #8399ffff 1 2 1 0.7853982 0 0 0 0
-canvas.scene.shapes 219 95 12 12 #00000000 #9154f2ff 6 2 1 0 0 0 0 0
-canvas.scene.shapes 224 97 2 5 #9154f2ff #00000000 1 0 1 0 0 0 0 0
+canvas.scene.shapes 220.11092 96.110916 9.778175 9.778175 #00000000 #8399ffff 1 2 1 0.7853982 0 0 0 0
+canvas.scene.shapes 220.11092 122.110916 9.778175 9.778175 #00000000 #8399ffff 1 2 1 0.7853982 0 0 0 0
+canvas.scene.shapes 219 147 12 12 #00000000 #9154f2ff 6 2 1 0 0 0 0 0
+canvas.scene.shapes 224 149 2 5 #9154f2ff #00000000 1 0 1 0 0 0 0 0
 canvas.scene.shapes 235.5 23.5 15 15 #e86ac8ff #00000000 7.5 0 1 0 0 0 0 0
 canvas.scene.shapes 324 43 12 12 #00000000 #35e6f5ff 6 2 1 0 0 0 0 0
 canvas.scene.shapes 326 68 8 14 #00000000 #ec854dff 4 2 1 0 0 0 0 0

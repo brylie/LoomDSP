@@ -20,15 +20,15 @@ pub use face::{
     ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
     Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
-pub use format::number_text;
+pub use format::{decibel_text, number_text};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_SELECT_VALUES,
     Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
 };
 pub use param::{
-    Centred, CountChoices, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen,
-    TIME_FLOOR, Unplugged,
+    Centred, CountChoices, DbSpan, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange, ParamSpec,
+    ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use seconds::seconds_text;
@@ -292,11 +292,47 @@ impl ModuleDescriptor {
         None
     }
 
-    /// Choice controls filtered by a one-versus-many integer parameter.
-    /// Stored values and the processing parameter range stay unchanged. A
-    /// count missing from `values` counts as the count parameter's default.
-    pub fn control_spec(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
+    /// Parameter `index` for a module that holds `values`: a value that
+    /// reads in dB by another parameter's choice ([`DbSpan::PerChoice`])
+    /// takes the span of the choice held, as the knob, the inspector, typed
+    /// text, and the help page read it (shapers.md, Drive). A value missing
+    /// from `values` counts as its default, so `&[]` gives the spec at the
+    /// defaults. It follows the stored values, not a modulated choice, as
+    /// every control shows its stored value.
+    pub fn spec_at(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
         let spec = *self.params.get(index)?;
+        let Some(DbSpan::PerChoice { param, spans }) = spec.options.db_span else {
+            return Some(spec);
+        };
+        let held = self.param_index(param).map_or(0.0, |choice| {
+            (self.effective_value(choice, values) - self.params[choice].min).round()
+        });
+        let choice = if held > 0.0 { held as usize } else { 0 };
+        let span = spans.get(choice).or(spans.last()).copied()?;
+        Some(spec.with_db_span(span))
+    }
+
+    /// The range of parameter `index` at the module's defaults, as a help
+    /// page shows it. A value that reads in dB by a choice reads in the
+    /// default choice's span and names it: "0 dB to +30 dB in Overdrive"
+    /// (shapers.md, rule 41).
+    pub fn range_text_at_defaults(&self, index: usize) -> Option<String> {
+        let range = self.spec_at(index, &[])?.range_text();
+        let Some(DbSpan::PerChoice { param, .. }) = self.params[index].options.db_span else {
+            return Some(range);
+        };
+        Some(match self.param_index(param).map(|choice| &self.params[choice]) {
+            Some(choice) => format!("{range} in {}", choice.default_text()),
+            None => range,
+        })
+    }
+
+    /// Choice controls filtered by a one-versus-many integer parameter, from
+    /// [`ModuleDescriptor::spec_at`]. Stored values and the processing
+    /// parameter range stay unchanged. A count missing from `values` counts
+    /// as the count parameter's default.
+    pub fn control_spec(&self, index: usize, values: &[f32]) -> Option<ParamSpec> {
+        let spec = self.spec_at(index, values)?;
         Some(match spec.options.count_choices {
             Some(filter) => spec.for_count(
                 self.param_index(filter.param)

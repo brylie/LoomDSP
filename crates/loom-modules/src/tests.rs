@@ -119,6 +119,10 @@ fn panels_follow_the_spec() {
                 ("loom.mix.mixer", "mute2"),
                 ("loom.mix.mixer", "mute3"),
                 ("loom.mix.mixer", "mute4"),
+                ("loom.mix.stereo", "mute1"),
+                ("loom.mix.stereo", "mute2"),
+                ("loom.mix.stereo", "mute3"),
+                ("loom.mix.stereo", "mute4"),
                 ("loom.logic.compare", "mode"),
                 ("loom.logic.logic", "op"),
                 ("loom.logic.logic", "invert"),
@@ -154,6 +158,8 @@ fn panels_follow_the_spec() {
                 ("loom.distort.shaper", "curve"),
                 ("loom.distort.shaper", "match"),
                 ("loom.distort.reducer", "dither"),
+                ("loom.distort.drive", "mode"),
+                ("loom.distort.drive", "match"),
                 ("loom.distort.reducer", "smooth"),
                 ("loom.pitch.scale", "tuning"),
                 ("loom.pitch.scale", "mode"),
@@ -162,6 +168,7 @@ fn panels_follow_the_spec() {
                 ("loom.env.envelope", "loop"),
                 ("loom.note.chord", "read"),
                 ("loom.note.chord", "mode"),
+                ("loom.display.number", "show"),
                 ("loom.time.delay", "quality"),
                 ("loom.time.allpass", "quality"),
             ];
@@ -197,7 +204,9 @@ fn panels_follow_the_spec() {
                 | ("loom.phase.scale", "multiply" | "divide")
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps") => Some(Number),
-                ("loom.mix.mixer", "level1" | "level2" | "level3" | "level4") => Some(Fader { vertical: true }),
+                ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
+                    Some(Fader { vertical: true })
+                }
                 ("loom.mix.crossfade", "mix") => Some(Fader { vertical: false }),
                 ("loom.rand.random" | "loom.level.clamp", "low" | "high") => Some(Range {
                     high: "high",
@@ -331,11 +340,12 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // The Mixer's levels, Amplifier gain, and Audio In gain read in
+            // The two Mixers' levels, Amplifier gain, and Audio In gain read in
             // decibels (modulation.md, Parameter mapping).
             let trim =
                 [("loom.level.amp", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
-            if trim || descriptor.id == "loom.mix.mixer" && param.name.starts_with("level") {
+            let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
+            if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
@@ -503,6 +513,10 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         ("loom.mix.mixer", "mute2"),
         ("loom.mix.mixer", "mute3"),
         ("loom.mix.mixer", "mute4"),
+        ("loom.mix.stereo", "mute1"),
+        ("loom.mix.stereo", "mute2"),
+        ("loom.mix.stereo", "mute3"),
+        ("loom.mix.stereo", "mute4"),
         ("loom.io.audio-in", "mute"),
         ("loom.display.scope", "auto"),
         ("loom.display.xy", "rotate"),

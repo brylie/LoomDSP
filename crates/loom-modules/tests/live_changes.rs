@@ -6,7 +6,7 @@ use crate::common;
 
 use common::{busy_each, changed, dsp_modules};
 use loom_core::{ModuleDescriptor, TimeSignature, TransportSettings};
-use loom_modules::{clock, level, lfo, transport};
+use loom_modules::{clock, level, lfo, mix, transport};
 use loom_test::{DEFAULT_SAMPLE_RATE, Harness, Signal};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -120,6 +120,37 @@ fn a_smoothed_parameter_glides_from_its_frame() {
         let early = out[CHANGE + 8];
         assert!(early > 1.0 && early < 2.0, "{param}: it glides, not jumps: {early}");
         assert_eq!(out[FRAMES - 1], 2.0, "{param}: it arrives");
+    }
+}
+
+/// A pan glides from the frame of the change, over its 5 ms smoothing, and
+/// the position is smoothed before the gains are taken, so the power of a
+/// mono input stays the same on every frame of the glide. A pan read at
+/// once, or smoothed ten times slower, fails here.
+#[test]
+fn a_pan_glides_from_its_frame_at_constant_power() {
+    // A silent stereo pair on `in1` makes the output stereo.
+    let render = Harness::new(&mix::STEREO_MIXER)
+        .frames(FRAMES)
+        .stereo_input("in1", [Signal::constant(0.0), Signal::constant(0.0)])
+        .input("in2", Signal::constant(0.5))
+        .param_at(change_at(), "pan2", 1.0)
+        .check_block_sizes();
+    let left = render.voice_output("out", 0, 0);
+    let right = render.voice_output("out", 0, 1);
+    let (from, to) = (0.5 * std::f32::consts::FRAC_1_SQRT_2, 0.5);
+    assert!((right[CHANGE - 1] - from).abs() < 1e-6, "no change before the frame");
+    let early = right[CHANGE + 24];
+    assert!(early > from && early < to, "it glides, not jumps: {early}");
+    // A tenth of the way through a 5 ms glide the position is about 0.4,
+    // so the left side is about 0.225; a glide of 1 ms or 10 ms is far off.
+    let early_left = left[CHANGE + 24];
+    assert!((early_left - 0.2249).abs() < 0.02, "the glide's pace: {early_left}");
+    let settled = right[CHANGE + 240];
+    assert!((settled - to).abs() < 0.01 * to, "within 1% at 5 ms: {settled}");
+    for i in CHANGE - 1..CHANGE + 480 {
+        let power = left[i] * left[i] + right[i] * right[i];
+        assert!((power - 0.25).abs() < 1e-6, "frame {i}: power {power}");
     }
 }
 

@@ -423,7 +423,7 @@ fn curve_changes_fade_within_the_bound() {
         "the turned fade ends 100 frames after the turn"
     );
     assert_eq!(module.fade.member(), saturate);
-    assert_eq!(module.sides[saturate].curve, Curve::Saturate);
+    assert_eq!(module.fade.side(saturate).curve, Curve::Saturate);
     out.extend(process(&mut module, &tone[2_600..], 1));
     let step = largest_step(&out);
     assert!(step <= bound, "turn-around: step {step}, bound {bound}");
@@ -443,13 +443,13 @@ fn a_third_curve_waits_for_the_fade() {
     process(&mut module, &tone[580..959], 1);
     assert!(module.fade.is_fading(), "still fading toward Rectify");
     assert_eq!(module.fade.member(), rectify);
-    assert_eq!(module.sides[rectify].curve, Curve::Rectify);
+    assert_eq!(module.fade.side(rectify).curve, Curve::Rectify);
     process(&mut module, &tone[959..961], 1);
     assert!(module.fade.is_fading(), "a new fade toward Hard clip");
     assert_ne!(module.fade.member(), rectify);
     process(&mut module, &tone[961..1_441], 1);
     assert!(!module.fade.is_fading());
-    assert_eq!(module.sides[module.fade.member()].curve, Curve::HardClip);
+    assert_eq!(module.fade.side(module.fade.member()).curve, Curve::HardClip);
 }
 
 /// The signal path written out by hand from the `loom-dsp` parts, steps 1

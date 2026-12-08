@@ -620,7 +620,12 @@ fn a_focused_value_shows_whole() {
                     continue;
                 };
                 shown.insert((d.id, d.params[param].name));
-                checked += check_values(d, &tile, caption.widget, &d.params[param], &captions, &mut cut);
+                // A value that reads in dB by a choice is tried in every
+                // choice's span, as the widest text is measured.
+                let spec = d.spec_at(param, &values).expect("a control's parameter");
+                for spec in spec.each_db_span() {
+                    checked += check_values(d, &tile, caption.widget, &spec, &captions, &mut cut);
+                }
             }
         }
     }
@@ -658,7 +663,7 @@ fn check_values(
     d: &'static loom_core::ModuleDescriptor,
     tile: &ModuleView,
     index: usize,
-    spec: &'static loom_core::ParamSpec,
+    spec: &loom_core::ParamSpec,
     captions: &[Caption],
     cut: &mut std::collections::BTreeSet<(&'static str, &'static str)>,
 ) -> usize {

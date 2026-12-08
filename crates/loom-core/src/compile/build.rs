@@ -465,6 +465,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     port: port as u16,
                     output: false,
                     ptr: ptr as *mut f32,
+                    stereo: true,
                 });
             } else if stereo_input && self.right_still_fades(input, right) {
                 // The right side read a stereo cable before: it fades to
@@ -476,6 +477,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     port: port as u16,
                     output: false,
                     ptr: ptr as *mut f32,
+                    stereo: false,
                 });
             }
         }
@@ -537,6 +539,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     port: port as u16,
                     output: true,
                     ptr,
+                    stereo: true,
                 });
             }
         }

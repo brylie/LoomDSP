@@ -239,14 +239,15 @@ impl Node {
         self.ranges.get(index).copied().flatten()
     }
 
-    /// Parameter `index` as its control maps it: limited to the selected
-    /// range, if it has one (control-ranges.md, rule 4). `None` if there is
-    /// no such parameter.
+    /// Parameter `index` as its control maps it: with this node's dB span
+    /// ([`ModuleDescriptor::spec_at`]), and limited to the selected range,
+    /// if it has one (control-ranges.md, rule 4). `None` if there is no
+    /// such parameter.
     pub fn spec(&self, index: usize) -> Option<ParamSpec> {
-        let spec = self.descriptor.params.get(index)?;
+        let spec = self.descriptor.spec_at(index, &self.params)?;
         Some(match self.range(index) {
             Some(range) => spec.in_range(range),
-            None => *spec,
+            None => spec,
         })
     }
 

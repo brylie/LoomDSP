@@ -1,6 +1,6 @@
 # Stereo cables
 
-Why LoomDSP works out which cables carry stereo instead of making every cable stereo, why most modules run as two copies, and what happens when stereo meets an input that wants mono.
+Why LoomDSP works out which cables carry stereo instead of making every cable stereo, why most modules run as two copies, what happens when stereo meets an input that wants mono, and why a mono sound is panned but a stereo one is balanced.
 
 - **Specification:** [Stereo cables](../design/stereo.md)
 - **Decision:** [ADR-0020](../adr/0020-inferred-channel-count.md)
@@ -105,6 +105,20 @@ A module author never picks the method. They declare an input `Downmix`, and its
 ## Copies of random things
 
 Two copies of a noise source with the same seed give the same numbers on both sides. That is mono that only looks like stereo. So a copy can ask which channel it is, and a module with a seed mixes the channel into it. The left and right sides then differ, and the patch still gives the same result every time it runs. There are two exceptions. Selector's numbers choose a route, not a signal, so both sides make the same picks, or a stereo signal would come apart. Both sides make the same picks unless a stereo modulation source is assigned to a Selector parameter ([ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md)). Voice spread's numbers belong to a voice. In Random mode each voice gets one fixed offset, like its own detune, so both sides of a voice get the same offset ([ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)). For a wide detune, with the sides apart, use two Voice spreads with different seeds, one per side, into a Join.
+
+## Pan and balance
+
+To place a mono sound between the speakers, a pan gives it to both sides at two gains. The obvious gains, `1 - x` and `x`, sum to 1, but in a room, two speakers playing the same sound reach the ear about as power adds, not as amplitude adds. At the centre each side is 0.5, and the power, 0.5² + 0.5², is half of what it is at either end: the sound dips by 3 dB as it crosses. The constant-power law uses a quarter circle instead: `cos θ` and `sin θ`, whose squares always sum to 1. At the centre each side is 0.707, which is −3 dB, and the sound keeps its loudness as it moves.
+
+| Pan | Linear left, right | Constant power left, right |
+|---|---|---|
+| Hard left | 1, 0 | 1, 0 |
+| Centre | 0.5, 0.5 (−6 dB each, a dip) | 0.707, 0.707 (−3 dB each) |
+| Hard right | 0, 1 | 0, 1 |
+
+A stereo sound is different: it already has its place on each side. Panning it would take 3 dB off both sides in the centre. A balance leaves the centre at unity and only lowers the side it turns away from. This is why the [Stereo Mixer](../modules/loom.mix.stereo.md) pans a mono cable and balances a stereo one.
+
+One more thing follows from constant power. If the stereo mix is summed back to mono, a centred sound gives 0.707 + 0.707 = 1.41, 3 dB more than a sound panned hard to one side, which gives 1.
 
 ## How other systems do it
 

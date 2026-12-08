@@ -565,6 +565,17 @@ fn each_mode_choice_has_a_cell() {
     }
 }
 
+/// A choice that another value's dB span follows is a mode, so each of
+/// Drive's modes has a cell, showing its curve and its Drive text
+/// (visual-system.md, The module sheet, rule 9).
+#[test]
+fn a_choice_a_span_follows_is_a_mode() {
+    let drive = sheet("loom.distort.drive", SHORT);
+    let mode = drive.module.param_index("mode").expect("Drive has a mode");
+    assert_eq!(modes(drive.module), [mode]);
+    assert!(drive.cells.iter().any(|cell| cell.label == "Mode: Fuzz"));
+}
+
 /// The minimum, maximum, and widest cells keep every mode at its default.
 #[test]
 fn the_extremes_keep_the_modes() {
@@ -924,6 +935,8 @@ fn each_case_holds_what_it_names() {
         assigned: None,
         focus: None,
         hover: None,
+        held: None,
+        zoom: None,
     };
     assert!(
         bogus(cases::Case {
@@ -953,6 +966,42 @@ fn each_case_holds_what_it_names() {
         })
         .contains("no parameter")
     );
+    assert!(
+        bogus(cases::Case {
+            held: Some(("nothing", 1.0)),
+            ..none
+        })
+        .contains("no input")
+    );
+}
+
+/// A held input reaches the module as its value, even past the Constant's
+/// range, so the Number's long readouts show the number the case names.
+#[test]
+fn a_held_input_carries_its_value_past_the_constants_range() {
+    let module = &loom_modules::display::NUMBER;
+    for value in [-1234.567_f32, 0.233_33, 1e-6] {
+        let case = cases::Case {
+            label: "held",
+            values: &[],
+            tempo: None,
+            assigned: None,
+            focus: None,
+            hover: None,
+            held: Some(("in", value)),
+            zoom: None,
+        };
+        let patch = with_case(module, &case).expect("the case builds");
+        let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");
+        app.run_engine(STILL);
+        let graph = app.session.controller.graph();
+        let (id, _) = graph
+            .nodes()
+            .find(|(_, node)| node.descriptor.id == module.id)
+            .expect("the Number");
+        let read = app.session.controller.display(id, 0).expect("its value");
+        assert!((read - value).abs() <= value.abs() * 1e-5, "{value}: read {read}");
+    }
 }
 
 /// A case's handle is found by a parameter it moves, along or across, and

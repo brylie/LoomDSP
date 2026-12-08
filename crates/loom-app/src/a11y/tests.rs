@@ -462,6 +462,71 @@ fn the_shaper_s_drive_reads_in_db_everywhere() {
     assert_eq!(drive.numeric_value(), Some(0.25));
 }
 
+/// Drive's drive reads in dB with the span of the mode it holds,
+/// everywhere the app shows it: in Fuzz, +48 dB at 1, 0.4 reads "+19 dB" on
+/// the knob and "+19.2 dB" in the inspector's exact field, and typed
+/// "+24 dB" sets 0.5, which a screen reader hears (shapers.md, Drive). Every path here formats the value from the
+/// module's values: one that did not would stop this debug build.
+#[test]
+fn drive_s_drive_reads_in_its_mode_s_span_everywhere() {
+    let mut app = crate::tests::app();
+    let drive = app.session.controller.add_module("loom.distort.drive").unwrap();
+    app.commit();
+    let descriptor = app.session.controller.graph().node(drive).unwrap().descriptor;
+    let (mode, index) = (
+        descriptor.param_index("mode").unwrap(),
+        descriptor.param_index("drive").unwrap(),
+    );
+    app.set_param(drive.0, mode, 5.0);
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(drive.0)));
+    let value = |app: &App| {
+        let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
+            panic!("Drive's rows");
+        };
+        rows.params.iter().find(|p| p.label == "Drive").unwrap().value.clone()
+    };
+    assert_eq!(value(&app), "+19.2 dB");
+    let snapshot = app.ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == drive.0).unwrap();
+    let knob = tile.widgets.iter().position(|w| w.label == "Drive").unwrap();
+    assert_eq!(tile.widgets[knob].text, "+19 dB");
+
+    let _ = app.send(Message::Inspector(crate::inspector::Message::ValueText {
+        module: drive.0,
+        index,
+        text: "+24 dB".to_string(),
+    }));
+    let _ = app.send(Message::Inspector(crate::inspector::Message::ValueSubmit {
+        module: drive.0,
+        index,
+    }));
+    let set = app.session.controller.graph().node(drive).unwrap().params[index];
+    assert!((set - 0.5).abs() < 1e-6, "{set}");
+    assert_eq!(value(&app), "+24 dB");
+
+    // Typed on the canvas knob, as `typed_target` reads it.
+    app.set_param(drive.0, index, 0.0);
+    let widget = descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.bind() == "drive")
+        .unwrap();
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::TypedValue {
+        module: drive.0,
+        widget,
+        text: "+24 dB".to_string(),
+    }));
+    let set = app.session.controller.graph().node(drive).unwrap().params[index];
+    assert!((set - 0.5).abs() < 1e-6, "typed on the knob: {set}");
+
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let update = tree(&mut ui);
+    let node = node(&update, widget_node(&mut ui, drive.0, knob));
+    assert_eq!(node.description(), Some("+24 dB"));
+    assert_eq!(node.numeric_value(), Some(0.5));
+}
+
 /// Every node in the tree has a different node ID, and every child a node
 /// names is in the tree.
 #[test]
@@ -858,7 +923,8 @@ fn gate_shapers_hidden_times_are_not_reached() {
 
 /// A control with a short caption is named by its whole label when that has the
 /// caption in it, and by the caption when it does not (ui-layer.md, section 7,
-/// rule 18; WCAG 2.2, 2.5.3 Label in Name).
+/// rule 18; WCAG 2.2, 2.5.3 Label in Name). A control with no caption is named
+/// by its label.
 #[test]
 fn a_short_caption_is_not_a_controls_whole_name() {
     assert_eq!(whole_name("Thresh".into(), "Threshold"), "Threshold");
@@ -873,6 +939,31 @@ fn a_short_caption_is_not_a_controls_whole_name() {
     let names = ui.a11y_tree().names();
     let faders: Vec<_> = names.iter().filter(|name| name.starts_with("Level ")).collect();
     assert_eq!(faders, ["Level 1", "Level 2", "Level 3", "Level 4"]);
+    // A mute has no caption, so its parameter's label names it, not its ID.
+    let mutes: Vec<_> = names.iter().filter(|name| name.starts_with("Mute ")).collect();
+    assert_eq!(mutes, ["Mute 1", "Mute 2", "Mute 3", "Mute 4"]);
+    assert!(!names.iter().any(|name| name.starts_with("mute")), "{names:?}");
+}
+
+/// The Stereo Mixer's pan knobs, captioned "Pan", and its mutes, with no
+/// caption, are each named with their strip: "Pan 1" to "Pan 4" and "Mute 1"
+/// to "Mute 4", so a screen reader says which strip a control is on.
+#[test]
+fn the_stereo_mixers_pans_and_mutes_name_their_strip() {
+    let mut app = crate::tests::app();
+    app.session.controller.add_module("loom.mix.stereo").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let names = ui.a11y_tree().names();
+    let named = |word: &str| -> Vec<String> {
+        names
+            .iter()
+            .filter(|name| name.starts_with(word))
+            .map(|name| name.to_string())
+            .collect()
+    };
+    assert_eq!(named("Pan "), ["Pan 1", "Pan 2", "Pan 3", "Pan 4"]);
+    assert_eq!(named("Mute "), ["Mute 1", "Mute 2", "Mute 3", "Mute 4"]);
 }
 
 /// A widget with no name has no UI ID, so it gets no node, and the other

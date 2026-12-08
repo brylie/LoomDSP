@@ -1692,3 +1692,120 @@ fn voice_level_feedback_delay_follows_the_declared_id_tie_break() {
         }
     }
 }
+
+/// Each voice of a free LFO restarts on its own `reset` gate. A rising ramp
+/// plus a 2-voice bundle of 0 and 0.01 crosses the gate threshold 240 frames
+/// sooner on voice 2, so its LFO restarts first, and from then on the two
+/// voices run 240 frames apart: 0.035 of a cycle at 7 Hz.
+#[test]
+fn each_voice_of_an_lfo_resets_on_its_own_gate() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let voices = c.add_module("test.voices").unwrap();
+    c.set_param_named(voices, "voices", 2.0).unwrap();
+    c.set_param_named(voices, "value", 0.0).unwrap();
+    // A ramp up at 1 Hz: 0 at the start, 0.2 a tenth of a second later.
+    let ramp = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(ramp, "shape", 2.0).unwrap();
+    let add = c.add_module("loom.math.add").unwrap();
+    c.connect_named(voices, "out", add, "a").unwrap();
+    c.connect_named(ramp, "out", add, "b").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 7.0).unwrap();
+    c.connect_named(add, "out", lfo, "reset").unwrap();
+    let split = c.add_module("loom.voice.split").unwrap();
+    c.connect_named(lfo, "phase", split, "in").unwrap();
+    let join = c.add_module("loom.mix.join").unwrap();
+    c.connect_named(split, "out1", join, "left").unwrap();
+    c.connect_named(split, "out2", join, "right").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(join, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let (mut first, mut second) = (Vec::new(), Vec::new());
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+    for _ in 0..12 {
+        parts.engine.process(&mut left, &mut right);
+        first.extend_from_slice(&left);
+        second.extend_from_slice(&right);
+    }
+    // Before either gate, the voices are one wave.
+    assert_eq!(first[1_000..4_000], second[1_000..4_000]);
+    // After both, voice 2 is 240 frames behind voice 1's restart, so ahead.
+    for frame in [5_200, 5_800] {
+        let apart = (second[frame] - first[frame]).rem_euclid(1.0);
+        assert!((apart - 0.035).abs() < 1e-3, "frame {frame}: {apart}");
+    }
+}
+
+/// In the LFO Phase Spread example, LFO B in voice k of 8 plays the shared
+/// free phase plus (k - 1)/8 of a cycle, on every frame of 2 s after the
+/// output's fade-in: before any note, while
+/// a chord of 8 is held, and after it ends, so the gate in Voice Spread
+/// never moves a voice. The phases move at the free rate and stay apart,
+/// and every block size gives the same frames (p1-modules.md, LFO, and the
+/// example patch).
+#[test]
+fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
+    use crate::common::{self, Note};
+    use loom_patch::{FlatIds, ModulePath};
+    const FRAMES: usize = 96_000;
+    const VOICES: usize = 8;
+    // The phases are read through Audio Out, so the first 10 ms (480
+    // frames) are scaled by output safety's fade-in, which runs in every
+    // mode, Off included (output-safety.md, rule 8). It scales every voice
+    // by the same gain, so the differences match only from frame 480. The
+    // load's 5 ms cable fades end inside it. Twice the fade-in, for margin.
+    const SETTLED: usize = 960;
+    let notes: [Note; VOICES] = std::array::from_fn(|k| Note {
+        note: 60 + k as u8,
+        on: 4_800 + 3 * k,
+        off: 48_000 + 1_000 * k,
+    });
+    // Voices `first` and `first + 1` of LFO B's phase, the end of the
+    // route, on the left and right of Audio Out.
+    let pair = |first: usize, block: usize| {
+        let mut parts = engine();
+        let mut ids = FlatIds::new();
+        common::load_patch(&common::patch_path("lfo-phase-spread.ron"))
+            .load_with_ids(&mut parts.controller, &mut ids)
+            .expect("the example loads");
+        let at = |id: u32| ids.get(&ModulePath(vec![id])).expect("module in the example");
+        let c = &mut parts.controller;
+        c.remove_module(at(12)).unwrap();
+        let split = c.add_module("loom.voice.split").unwrap();
+        c.set_param_named(split, "first", first as f32).unwrap();
+        c.connect_named(at(6), "phase", split, "in").unwrap();
+        let join = c.add_module("loom.mix.join").unwrap();
+        c.connect_named(split, "out1", join, "left").unwrap();
+        c.connect_named(split, "out2", join, "right").unwrap();
+        c.connect_named(join, "out", at(13), "in").unwrap();
+        c.commit().unwrap();
+        common::render(&mut parts, FRAMES, block, &notes)
+    };
+    // Every voice, rendered two at a time.
+    let all = |block: usize| -> Vec<Vec<f32>> {
+        (1..=VOICES)
+            .step_by(2)
+            .flat_map(|first| {
+                let (a, b) = pair(first, block);
+                [a, b]
+            })
+            .collect()
+    };
+    let apart = |a: f32, b: f32, cycles: f32| {
+        let d = (b - a - cycles).rem_euclid(1.0);
+        d.min(1.0 - d)
+    };
+    let voices = all(512);
+    for frame in SETTLED..FRAMES {
+        for (k, voice) in voices.iter().enumerate().skip(1) {
+            let off = apart(voices[0][frame], voice[frame], k as f32 / VOICES as f32);
+            assert!(off < 1e-5, "frame {frame}, voice {}: {off}", k + 1);
+        }
+    }
+    // A free 0.5 Hz phase: a quarter of a cycle every half second.
+    assert!(apart(voices[0][24_000], voices[0][48_000], 0.25) < 1e-4);
+    for block in [1, 77] {
+        assert_eq!(all(block), voices, "block size {block}");
+    }
+}

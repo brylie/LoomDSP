@@ -33,6 +33,10 @@ pub(super) struct Case {
     /// The face handle under the pointer, named the same way, with its
     /// hover text.
     pub(super) hover: Option<&'static str>,
+    /// An input held at a value by a Constant, so a readout shows it.
+    pub(super) held: Option<(&'static str, f32)>,
+    /// The cell's zoom; `None` keeps the sheet's default for a case.
+    pub(super) zoom: Option<f32>,
 }
 
 impl Case {
@@ -45,7 +49,21 @@ impl Case {
             assigned: None,
             focus: None,
             hover: None,
+            held: None,
+            zoom: None,
         }
+    }
+
+    /// The case with `input` held at `value`.
+    const fn holding(mut self, input: &'static str, value: f32) -> Self {
+        self.held = Some((input, value));
+        self
+    }
+
+    /// The case drawn at this zoom.
+    const fn zoomed(mut self, zoom: f32) -> Self {
+        self.zoom = Some(zoom);
+        self
     }
 
     /// The case at this tempo.
@@ -74,6 +92,7 @@ impl Case {
 }
 
 use Set::{Choice, Number};
+use loom_canvas::READABLE_ZOOM;
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -144,12 +163,36 @@ const ALL_PASS: &[Case] = &[
     Case::of("Gain 0.95", &[("gain", Number(0.95))]),
 ];
 
+/// The Number's cases: its longest texts, at 100% and at the lowest zoom
+/// of the Reduced step (68%), where the panel's text is smallest, so a look review sees whether a
+/// long number fits its readout.
+const NUMBER: &[Case] = &[
+    Case::of("Value −1234.567", &[("show", Choice("Value"))]).holding("in", -1234.567),
+    Case::of("Value −1234.567, Reduced step", &[("show", Choice("Value"))])
+        .holding("in", -1234.567)
+        .zoomed(READABLE_ZOOM),
+    // E6, 1318.5 Hz: 0.1 per octave from middle C at 261.63 Hz.
+    Case::of("Pitch in Hz 1318.5 Hz", &[("show", Choice("Pitch in Hz"))]).holding("in", 0.233_33),
+    Case::of(
+        "Pitch in Hz 1318.5 Hz, Reduced step",
+        &[("show", Choice("Pitch in Hz"))],
+    )
+    .holding("in", 0.233_33)
+    .zoomed(READABLE_ZOOM),
+    // A peak of 1e-6 is -120 dB, the lowest level before silence.
+    Case::of("Peak dB −120.0 dB", &[("show", Choice("Peak dB"))]).holding("in", 1e-6),
+    Case::of("Peak dB −120.0 dB, Reduced step", &[("show", Choice("Peak dB"))])
+        .holding("in", 1e-6)
+        .zoomed(READABLE_ZOOM),
+];
+
 /// The cases of the module with this ID, in sheet order.
 pub(super) fn of(id: &str) -> &'static [Case] {
     match id {
         "loom.fx.delay" => DELAY,
         "loom.time.delay" => DELAY_LINE,
         "loom.time.allpass" => ALL_PASS,
+        "loom.display.number" => NUMBER,
         _ => &[],
     }
 }
