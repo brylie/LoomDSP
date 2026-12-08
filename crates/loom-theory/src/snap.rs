@@ -113,6 +113,50 @@ pub fn contains(tuning: &Tuning, scale: Scale, note: Note) -> bool {
     note.class < tuning.count() && scale.fit(tuning.count()).contains(note.class)
 }
 
+/// `cents` moved `steps` notes along `scale` in `tuning`, keeping its
+/// distance from its anchor, in cents (note-effects.md, Moving a pitch by
+/// scale steps).
+///
+/// The anchor is the scale note at or below `cents`, the rule Chord uses to
+/// count scale steps from a root that is not in the scale (p2-modules.md,
+/// Resolving a chord, item 3). It moves `steps` notes, up for a positive
+/// count and down for a negative one, on into the next or the last period,
+/// and the result keeps `cents`' distance above it, so a bent note stays as
+/// bent and a scale note lands on a scale note. A scale with no class of the
+/// tuning in counts as chromatic. `steps` of 0, and a `cents` that is not
+/// finite, return `cents` unchanged. The cost is one pass over the tuning's
+/// classes, however many steps.
+#[inline]
+pub fn steps_from(tuning: &Tuning, scale: Scale, cents: f64, steps: i32) -> f64 {
+    if steps == 0 || !cents.is_finite() {
+        return cents;
+    }
+    let count = tuning.count();
+    let fitted = scale.fit(count);
+    let scale = if fitted.bits() == 0 {
+        Scale::CHROMATIC.fit(count)
+    } else {
+        fitted
+    };
+    let octave = (cents / tuning.period_cents()).floor() as i32;
+    let Some(anchor) = highest_at_or_below(tuning, scale, octave, cents) else {
+        return cents;
+    };
+    // The anchor's place among the scale's classes, lowest first.
+    let notes = scale.notes(count) as i32;
+    let place = (0..anchor.class).filter(|&class| scale.contains(class)).count() as i32;
+    let moved = place.saturating_add(steps);
+    let wanted = moved.rem_euclid(notes);
+    let Some(class) = (0..count).filter(|&class| scale.contains(class)).nth(wanted as usize) else {
+        return cents;
+    };
+    let target = Note {
+        class,
+        octave: anchor.octave.saturating_add(moved.div_euclid(notes)),
+    };
+    target.cents(tuning) + (cents - anchor.cents(tuning))
+}
+
 /// The highest note of `scale` in `octave` at or below `cents`, or the
 /// highest of the octave below.
 fn highest_at_or_below(tuning: &Tuning, scale: Scale, octave: i32, cents: f64) -> Option<Note> {

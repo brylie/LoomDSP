@@ -39,6 +39,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | TH-PITCH-08 | Reference pitch | The pitch of a reference note, such as A at 440 Hz, and the move of a whole tuning to another reference. | MT-PITCH-03 | Idea | Standard |
 | TH-PITCH-09 | Microtonal steps | Steps smaller than a semitone, and their names, in tunings with many divisions. | MT-PITCH-03, MT-PITCH-02 | Idea | Textbook |
 | TH-PITCH-10 | Nearest step | Finds the step of a scale nearest to a pitch, with a margin so a pitch near the middle does not flicker between two steps. | MT-PITCH-02, MT-FX-17 | Planned (batch G) | Textbook |
+| TH-PITCH-11 | Move by scale steps | Moves a pitch a whole number of notes along a scale, counted from the scale note at or below it, keeping its distance from that note. | MT-PITCH-01, MT-NOTE-05, MT-NOTE-04 | Built (`loom-theory`, `snap::steps_from`) | Textbook |
 
 ## Intervals and spelling
 

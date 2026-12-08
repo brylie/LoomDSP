@@ -173,3 +173,72 @@ fn no_input_panics() {
         assert!(above(&tuning, c_major(), edge).is_some());
     }
 }
+
+/// Two scale steps in C major move E4 to G4: E, F, G (D. Benson, *Music: A
+/// Mathematical Offering*, 2006, ch. 5, scales as subsets of a tuning's
+/// classes, counted along their own notes).
+#[test]
+fn two_scale_steps_move_e_to_g_in_c_major() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, c_major(), 400.0, 2), 700.0);
+}
+
+/// A note bent 20 cents above E keeps the bend after the move, so a bend or a
+/// vibrato on the input survives (note-effects.md, Moving a pitch by scale
+/// steps, item 3).
+#[test]
+fn a_bent_note_keeps_its_bend() {
+    let tuning = Tuning::EQUAL_12;
+    assert!((steps_from(&tuning, c_major(), 420.0, 2) - 720.0).abs() < 1e-9);
+}
+
+/// Steps cross the period in both directions: B4 up one is C5, C4 down one is
+/// B3, and C4 down eight is B2, a period and one note below.
+#[test]
+fn steps_cross_the_period_both_ways() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, c_major(), 1100.0, 1), 1200.0);
+    assert_eq!(steps_from(&tuning, c_major(), 0.0, -1), -100.0);
+    assert_eq!(steps_from(&tuning, c_major(), 0.0, -8), -1300.0);
+    assert_eq!(steps_from(&tuning, c_major(), 0.0, 7), 1200.0);
+}
+
+/// A pitch off the scale counts from the scale note below it and keeps its
+/// distance: C# in C major, up one, is D plus 100 cents.
+#[test]
+fn a_pitch_off_the_scale_counts_from_the_note_below() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, c_major(), 100.0, 1), 300.0);
+}
+
+/// Zero steps, and a pitch that is not finite, come back unchanged to the
+/// last bit, whatever the scale.
+#[test]
+fn zero_steps_change_nothing() {
+    let tuning = Tuning::EQUAL_12;
+    for cents in [0.0, 123.456_789, -5_000.25, 1e9] {
+        assert_eq!(steps_from(&tuning, c_major(), cents, 0).to_bits(), cents.to_bits());
+    }
+    assert!(steps_from(&tuning, c_major(), f64::NAN, 3).is_nan());
+    assert_eq!(steps_from(&tuning, c_major(), f64::INFINITY, 3), f64::INFINITY);
+}
+
+/// A scale with no class in counts as chromatic.
+#[test]
+fn an_empty_scale_counts_as_chromatic() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, Scale::from_classes(0, &[]), 0.0, 3), 300.0);
+}
+
+/// Steps count the tuning's own classes and period: in 19 equal divisions, the
+/// chromatic scale's next note is one nineteenth of an octave up, and 19 steps
+/// are one period.
+#[test]
+fn steps_follow_a_tuning_of_another_size() {
+    let tuning = BuiltIn::Equal19.tuning();
+    let scale = Scale::CHROMATIC;
+    let one = steps_from(&tuning, scale, 0.0, 1);
+    assert!((one - 1200.0 / 19.0).abs() < 1e-9, "{one}");
+    let period = steps_from(&tuning, scale, 0.0, 19);
+    assert!((period - 1200.0).abs() < 1e-9, "{period}");
+}
