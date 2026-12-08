@@ -170,6 +170,8 @@ fn panels_follow_the_spec() {
                 ("loom.mod.envelope", "loop"),
                 ("loom.note.chord", "read"),
                 ("loom.note.chord", "mode"),
+                ("loom.note.strum", "direction"),
+                ("loom.note.strum", "mode"),
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
@@ -207,7 +209,8 @@ fn panels_follow_the_spec() {
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps")
                 | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
-                | ("loom.note.variation", "scale_steps" | "seed") => Some(Number),
+                | ("loom.note.variation", "scale_steps" | "seed")
+                | ("loom.note.strum", "voices" | "seed") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
@@ -299,8 +302,9 @@ fn level_trims_read_in_decibels() {
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 6] = [
+const TIMES_FROM_0: [(&str, &str); 7] = [
     ("loom.route.selector", "fade"),
+    ("loom.note.strum", "time"),
     ("loom.note.variation", "delay"),
     ("loom.io.midi-controller", "smoothing"),
     ("loom.mod.random", "glide"),

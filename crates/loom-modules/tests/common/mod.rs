@@ -554,3 +554,49 @@ pub fn busy_without_reset(harness: Harness, descriptor: &ModuleDescriptor) -> Ha
             }
         })
 }
+
+/// One note a note source played on one output voice: where its gate rose
+/// and fell, and its pitch and velocity on the frame it rose.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Played {
+    /// The frame the gate rose.
+    pub start: usize,
+    /// The frame the gate fell, or the render's length if it never did.
+    pub end: usize,
+    /// The output voice.
+    pub voice: usize,
+    /// The pitch on the rise frame.
+    pub pitch: f32,
+    /// The velocity on the rise frame.
+    pub velocity: f32,
+}
+
+/// Every note the first `voices` output voices of a note source played,
+/// sorted by start frame, then pitch. A gate high on frame 0 counts as a
+/// rise there.
+pub fn played(render: &loom_test::Render, voices: usize) -> Vec<Played> {
+    let mut notes = Vec::new();
+    for voice in 0..voices {
+        let gate = render.voice_output("gate", voice, 0);
+        let mut start = None;
+        for frame in 0..=gate.len() {
+            let high = frame < gate.len() && gate[frame] > 0.5;
+            match (high, start) {
+                (true, None) => start = Some(frame),
+                (false, Some(s)) => {
+                    notes.push(Played {
+                        start: s,
+                        end: frame,
+                        voice,
+                        pitch: render.voice_output("pitch", voice, 0)[s],
+                        velocity: render.voice_output("velocity", voice, 0)[s],
+                    });
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+    }
+    notes.sort_by(|a, b| a.start.cmp(&b.start).then(a.pitch.total_cmp(&b.pitch)));
+    notes
+}

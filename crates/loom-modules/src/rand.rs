@@ -31,6 +31,10 @@ pub(crate) const VOICE_SPREAD_STREAM: u32 = 64;
 /// Note variation).
 pub(crate) const VARIATION_STREAMS: u32 = 65;
 
+/// The stream number Strum's Random direction draws from
+/// (`docs/design/note-effects.md`, Strum).
+pub(crate) const STRUM_STREAM: u32 = 69;
+
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
     ParamSpec {

@@ -60,6 +60,7 @@ mod shapers;
 mod slots;
 mod stereo_mixer;
 mod stereo_tools;
+mod strum;
 mod subpatches;
 mod synth_voice;
 mod transport;

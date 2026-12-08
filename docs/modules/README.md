@@ -75,6 +75,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Pitch Math](loom.pitch.math.md) | `loom.pitch.math` | Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitch, and gives a pair spread around it. |
 | [Pitch Quantiser](loom.pitch.quantise.md) | `loom.pitch.quantise` | Snaps a pitch to the nearest note of a scale, and pulses when the note changes. |
 | [Scale and Tuning](loom.pitch.scale.md) | `loom.pitch.scale` | Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules that follow the patch scale use the new scale on the same sample. |
+| [Strum](loom.note.strum.md) | `loom.note.strum` | Spreads the notes of a chord in time, from low to high or high to low. |
 
 ## Logic and math
 

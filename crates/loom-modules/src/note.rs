@@ -5,7 +5,9 @@
 mod chord;
 mod filter;
 pub(crate) mod stream;
+mod strum;
 mod variation;
 pub use chord::CHORD;
 pub use filter::FILTER;
+pub use strum::STRUM;
 pub use variation::VARIATION;

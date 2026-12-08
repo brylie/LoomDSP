@@ -792,6 +792,59 @@ pub(crate) const VOICE_OUTPUTS: [PortSpec; 5] = [
     ),
 ];
 
+/// The six note inputs of Voice assigner, which the note effects that are
+/// sources share (`docs/design/note-effects.md`, Rules for sources).
+pub(crate) const NOTE_INPUTS: [PortSpec; 6] = [
+    assign_port(
+        "pitch",
+        "Pitch",
+        "The pitch of each input voice's note. 0 is middle C.",
+        SignalType::Pitch,
+        0.0,
+        PortRange::Signal,
+    ),
+    assign_port(
+        "gate",
+        "Gate",
+        "Each rising edge starts a note on this input voice. Nothing plays without a cable here.",
+        SignalType::Gate,
+        0.0,
+        PortRange::Signal,
+    ),
+    assign_port(
+        "velocity",
+        "Velocity",
+        "The velocity of each input voice's note, from 0 to 1.",
+        SignalType::Modulation,
+        1.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "pressure",
+        "Pressure",
+        "The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "timbre",
+        "Timbre",
+        "The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Span(0.0, 1.0),
+    ),
+    assign_port(
+        "level",
+        "Level",
+        "The loudness of each output voice, patched back from its envelope, for Quietest stealing.",
+        SignalType::Modulation,
+        0.0,
+        PortRange::Signal,
+    ),
+];
+
 /// `loom.voice.assign` (MT-VOICE-04): gives notes from any source to this
 /// module's own voices, with unison. Spec: `docs/design/polyphony.md`, Voice
 /// assigner.
@@ -802,56 +855,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     category: "Voice",
     family: loom_core::Family::LevelAndRouting,
     description: "Gives notes from any source to this module's own voices, with unison.",
-    inputs: &[
-        assign_port(
-            "pitch",
-            "Pitch",
-            "The pitch of each input voice's note. 0 is middle C.",
-            SignalType::Pitch,
-            0.0,
-            PortRange::Signal,
-        ),
-        assign_port(
-            "gate",
-            "Gate",
-            "Each rising edge starts a note on this input voice. Nothing plays without a cable here.",
-            SignalType::Gate,
-            0.0,
-            PortRange::Signal,
-        ),
-        assign_port(
-            "velocity",
-            "Velocity",
-            "The velocity of each input voice's note, from 0 to 1.",
-            SignalType::Modulation,
-            1.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "pressure",
-            "Pressure",
-            "The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "timbre",
-            "Timbre",
-            "The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "level",
-            "Level",
-            "The loudness of each output voice, patched back from its envelope, for Quietest stealing.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Signal,
-        ),
-    ],
+    inputs: &NOTE_INPUTS,
     outputs: &VOICE_OUTPUTS,
     params: &[
         voices_param(1.0),

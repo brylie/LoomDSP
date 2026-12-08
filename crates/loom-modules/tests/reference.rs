@@ -1118,6 +1118,30 @@ fn note_variation() {
         .check(reference!("note_variation"));
 }
 
+/// Strum: a C major triad struck three times on four input voices (the
+/// fourth adds the octave), strummed 4 ms apart, Alternate, into 8 voices.
+#[test]
+fn strum() {
+    let strikes = || Signal::from_fn(|frame| if frame % 1_600 < 1_000 { 1.0 } else { 0.0 });
+    Harness::new(&loom_modules::note::STRUM)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .param("time", 0.004)
+        .param("direction", 2.0)
+        .bundle_input(
+            "pitch",
+            [0, 4, 7, 12]
+                .map(|semitones| Signal::constant(semitones as f32 / 120.0))
+                .into(),
+        )
+        .bundle_input("gate", (0..4).map(|_| strikes()).collect())
+        .bundle_input(
+            "velocity",
+            (0..4).map(|v| Signal::constant(0.5 + v as f32 * 0.1)).collect(),
+        )
+        .check(reference!("strum"));
+}
+
 /// Note Filter: six notes climbing an octave each half-step of the range,
 /// with soft and loud velocities, split by a range around middle C and a
 /// velocity range from 50 %.
@@ -1201,6 +1225,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::note::CHORD,
         &loom_modules::note::FILTER,
         &loom_modules::note::VARIATION,
+        &loom_modules::note::STRUM,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,

@@ -92,6 +92,7 @@ Patch(
         PatchModule(id: 102, kind: "loom.note.filter@1", position: Some((0.0, 6780.0))),
         PatchModule(id: 103, kind: "loom.pitch.math@1", position: Some((600.0, 6780.0))),
         PatchModule(id: 104, kind: "loom.note.variation@1", position: Some((1500.0, 6780.0))),
+        PatchModule(id: 105, kind: "loom.note.strum@1", position: Some((2100.0, 6780.0))),
     ],
     cables: [],
 )

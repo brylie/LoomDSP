@@ -135,7 +135,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 | Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
 | Outputs | The five note outputs. |
 | Parameters | `length_mode`: 0 From input (default), 1 Seconds, 2 Notes, 3 Scaled. `length`: 0.001 to 10 s, logarithmic, default 0.25 (Seconds only). `note`: a note length from the shared list, default 1/4 (Notes only). `factor`: 1 to 8, default 2 (Scaled only). `latch`: 0 Off (default), 1 On. `voices` default 8, `mode` default Oldest. |
-| Panel | `length_mode` and `latch` as selects on the top row; `length`, `note` (captioned "Length"), and `factor` as knobs below, of which one shows by the mode; `voices` and `mode` in the inspector, as on Voice assigner. 12 × 6. |
+| Panel | `length_mode` and `latch` as selects on the top row; `length`, `note` (captioned "Length"), and `factor` as knobs below, of which one shows by the mode; `mode` as a select and `voices` as a number, as on Voice assigner. |
 
 - **A note is keyed by its pitch,** not by its input voice: its `NoteId` is the pitch's bits, as on Chord. *Why:* a held note outlives its key, and the source upstream gives that input voice to the next key. A key pressed again on a pitch that still sounds retriggers its voice (polyphony, rule 22) and does not play it twice.
 - **How long a note lasts,** by `length_mode`, decided on its rise (rule 3):
@@ -158,7 +158,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 | Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default 0). |
 | Outputs | The five note outputs. |
 | Parameters | `time`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0.03. `direction`: 0 Up (default), 1 Down, 2 Alternate, 3 Random. `seed` (rule 7, Random only). `voices` default 8, `mode` default Oldest. |
-| Panel | `direction` as a select and `time` as a knob, with `seed` as a number 6 units wide shown for Random. 12 × 4. |
+| Panel | `direction` and `mode` as selects and `time` as a knob on the top row; `voices` and `seed` as numbers 6 units wide below, `seed` shown for Random. 16 × 4. |
 
 - **A chord is the notes whose keys rise on one frame.** *Why one frame:* Chord, a sequencer, and a step source send a chord on one frame, and a chord played by hand is already spread by the hand. Notes that rise on later frames start a chord of their own.
 - **The order** is by pitch, low first for Up and high first for Down, with equal pitches in input voice order. Alternate plays Up, then Down, then Up again, one chord each. Random shuffles the chord with one draw per note (stream 69 of `crate::rand::stream`).
