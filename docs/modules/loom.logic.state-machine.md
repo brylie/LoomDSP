@@ -8,7 +8,7 @@ Moves between numbered states when an event rises, by a table of moves, with one
 |---|---|
 | ID | `loom.logic.state-machine` |
 | Version | 1 |
-| Family | Time and rhythm |
+| Family | Logic and math |
 | Category | Logic |
 
 ## Inputs

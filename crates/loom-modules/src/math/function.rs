@@ -144,9 +144,9 @@ impl Choice {
     /// The function at A and B, in `f64`. Not yet held finite.
     fn raw(self, a: f64, b: f64) -> f64 {
         match self {
-            Self::Power => a.signum() * a.abs().powf(b),
+            Self::Power => signed_power(a, b),
             Self::Root if b.abs() < NEAR_ZERO => 0.0,
-            Self::Root => a.signum() * a.abs().powf(b.recip()),
+            Self::Root => signed_power(a, b.recip()),
             Self::Exponential => a.exp(),
             // Not `max`: it would turn NaN into a number.
             Self::Logarithm => (if a < LOG_FLOOR { LOG_FLOOR } else { a }).ln(),
@@ -154,8 +154,7 @@ impl Choice {
             Self::RoundDown => step(a, b, f64::floor),
             Self::RoundUp => step(a, b, f64::ceil),
             Self::Absolute => a.abs(),
-            Self::Sign if a == 0.0 => 0.0,
-            Self::Sign => a.signum(),
+            Self::Sign => sign(a),
             Self::Minimum => a.min(b),
             Self::Maximum => a.max(b),
             Self::Mean => 0.5 * (a + b),
@@ -170,6 +169,22 @@ impl Choice {
         let value = self.raw(f64::from(a), f64::from(b)) as f32;
         hold_finite(value)
     }
+}
+
+/// The sign of A: −1, 0, or 1, with 0 for both zeros. `f64::signum` gives
+/// ±1 at ±0. NaN gives NaN.
+fn sign(a: f64) -> f64 {
+    if a == 0.0 { 0.0 } else { a.signum() }
+}
+
+/// sign(A) × |A|^exponent, so a bipolar A keeps its sign. A within
+/// [`NEAR_ZERO`] of 0 with a negative exponent gives 0, the same guard as
+/// Divide, so a signal crossing 0 never jumps to the largest number.
+fn signed_power(a: f64, exponent: f64) -> f64 {
+    if a.abs() < NEAR_ZERO && exponent < 0.0 {
+        return 0.0;
+    }
+    sign(a) * a.abs().powf(exponent)
 }
 
 /// A rounded to a multiple of B's size by `round`; A itself when B is near 0.

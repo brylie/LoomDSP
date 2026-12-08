@@ -160,3 +160,64 @@ fn reset_comes_before_the_clock() {
     let outs_played = play(&mut played, &silent[..2], &one, &one);
     assert_eq!(outs_fresh, outs_played);
 }
+
+/// A state copy in Input mode keeps every stage, on the copy's own channel:
+/// only its stream starts again (stereo spec, rule 27).
+#[test]
+fn a_copy_keeps_its_stages() {
+    let mut original = register(&[(ShiftRegister::SOURCE, INPUT)]);
+    let clock = clocks(8);
+    let input: Vec<f32> = (0..clock.len()).map(|i| if i % 6 < 2 { 1.0 } else { 0.0 }).collect();
+    let silent = vec![0.0; clock.len()];
+    play(&mut original, &input, &clock, &silent);
+    let held = original.stages;
+    let mut copy = register(&[(ShiftRegister::SOURCE, INPUT)]);
+    assert!(copy.copy_state_from(&original));
+    let frames = 4;
+    let still = vec![0.0; frames];
+    let mut outs = vec![vec![0.0; frames]; OUTPUTS + 1];
+    let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+    loom_core::testing::run_with_transport_and_channel(
+        &mut copy,
+        RATE,
+        loom_core::TransportInfo::default(),
+        &[&still, &still, &still],
+        &[true, true, true],
+        &mut parts,
+        &[],
+        1,
+    );
+    assert_eq!(copy.stages, held, "the copy's stages");
+    for (k, out) in outs.iter().take(OUTPUTS).enumerate() {
+        assert_eq!(out[0], held[k], "out{}", k + 1);
+    }
+}
+
+/// A copy that is reset before it runs fills its stages from its own side's
+/// stream, as a fresh module on that side does.
+#[test]
+fn a_reset_copy_refills_for_its_own_side() {
+    let run_right = |module: &mut ShiftRegister| {
+        let still = vec![0.0; 1];
+        let mut outs = vec![vec![0.0; 1]; OUTPUTS + 1];
+        let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+        loom_core::testing::run_with_transport_and_channel(
+            module,
+            RATE,
+            loom_core::TransportInfo::default(),
+            &[&still, &still, &still],
+            &[true, true, true],
+            &mut parts,
+            &[],
+            1,
+        );
+    };
+    let mut fresh = register(&[]);
+    run_right(&mut fresh);
+    let original = register(&[]);
+    let mut copy = register(&[]);
+    assert!(copy.copy_state_from(&original));
+    copy.reset();
+    run_right(&mut copy);
+    assert_eq!(copy.stages, fresh.stages);
+}

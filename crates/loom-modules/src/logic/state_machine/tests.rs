@@ -121,3 +121,27 @@ fn a_move_to_the_same_state_is_not_a_change() {
     assert_eq!(played[1].state, 1);
     assert!(!played[1].changed);
 }
+
+/// A move to the state it is in still uses up its frame: event 1 on the
+/// same frame, after it in order, does not move the machine.
+#[test]
+fn a_same_state_move_uses_up_the_frame() {
+    let mut module = machine(&[(move_of(1, 1), 1.0), (move_of(1, 2), 2.0)]);
+    // Event 1 stays in State 1 by its move; event 2 on that frame is not used.
+    let played = play(&mut module, 3, [&[1], &[1], &[], &[]], &[]);
+    assert_eq!(played[1].state, 1);
+    assert!(!played[1].changed);
+}
+
+/// When States is lowered below the current state, the machine is in State
+/// 1 without `changed`, and the gates above States stay low.
+#[test]
+fn lowering_states_goes_to_state_1() {
+    let mut module = machine(&[]);
+    let played = play(&mut module, 8, [&[1, 3, 5], &[], &[], &[]], &[]);
+    assert_eq!(played[7].state, 4);
+    module.set_param(StateMachine::STATES, 2.0);
+    let played = play(&mut module, 3, [&[], &[], &[], &[]], &[]);
+    assert!(played.iter().all(|f| f.state == 1 && !f.changed), "{played:?}");
+    assert_eq!(played[0].count, 0.0);
+}

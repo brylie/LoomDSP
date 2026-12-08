@@ -34,6 +34,29 @@ fn power_and_root_keep_the_sign() {
     near(f(Choice::Root, 0.6, 1e-10), 0.0, "B near 0");
 }
 
+/// Power and Root at A = ±0 give 0, as sign(0) is 0. With a negative B, an
+/// A within 1e-9 of 0 gives 0, the same guard as Divide, so a signal
+/// crossing 0 never jumps to the largest number.
+#[test]
+fn power_and_root_at_zero_give_zero() {
+    for choice in [Choice::Power, Choice::Root] {
+        for a in [0.0, -0.0] {
+            for b in [0.0, 2.0, -1.0] {
+                assert_eq!(f(choice, a, b), 0.0, "{choice:?} at A {a}, B {b}");
+            }
+        }
+        for a in [1e-10, -1e-10] {
+            for b in [-1.0, -0.5] {
+                assert_eq!(f(choice, a, b), 0.0, "{choice:?} at A {a}, B {b}");
+            }
+        }
+    }
+    near(f(Choice::Power, 1e-10, 0.0), 1.0, "a tiny positive A to the power 0");
+    near(f(Choice::Power, 0.5, -1.0), 2.0, "0.5^-1 away from 0");
+    near(f(Choice::Power, -0.5, -1.0), -2.0, "-0.5^-1 keeps the sign");
+    near(f(Choice::Root, 0.25, -2.0), 2.0, "0.25^(1/-2)");
+}
+
 /// Exponential and Logarithm use base e, and Logarithm reads A below 1e-9
 /// as 1e-9.
 #[test]

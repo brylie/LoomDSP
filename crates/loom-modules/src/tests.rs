@@ -46,6 +46,7 @@ fn panels_follow_the_spec() {
         // Chord, Panel).
         ("loom.note.chord", "scale"),
         ("loom.note.chord", "root"),
+        ("loom.logic.shift-register", "seed"),
     ];
     for descriptor in super::ALL {
         // The modules the editor and the flattener add have no panel: they
@@ -99,6 +100,12 @@ fn panels_follow_the_spec() {
                     matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
                     "convert.mode"
                 );
+                continue;
+            }
+            // The State Machine's moves are a table in the inspector
+            // (logic-and-gate-tools.md, State Machine, Panel).
+            if descriptor.id == "loom.logic.state-machine" && param.name != "states" {
+                assert!(widget.is_none(), "{}.{}", descriptor.id, param.name);
                 continue;
             }
             // Choice controls that stand in for a knob on these modules.
@@ -171,6 +178,11 @@ fn panels_follow_the_spec() {
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
+                ("loom.math.function", "function"),
+                ("loom.logic.shift-register", "mode"),
+                ("loom.logic.shift-register", "source"),
+                ("loom.gate.repeater", "mode"),
+                ("loom.gate.repeater", "time_mode"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -201,6 +213,9 @@ fn panels_follow_the_spec() {
                 | ("loom.clock.divide", "n" | "offset")
                 | ("loom.clock.counter", "steps")
                 | ("loom.gate.step-select", "steps")
+                | ("loom.logic.shift-register", "length")
+                | ("loom.logic.state-machine", "states")
+                | ("loom.gate.repeater", "count")
                 | ("loom.phase.ratio", "multiply" | "divide")
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps") => Some(Number),
@@ -242,6 +257,8 @@ fn panels_follow_the_spec() {
             "loom.phase.from-clock" => &["running"],
             "loom.clock.counter" => &["wrapped"],
             "loom.gate.shaper" => &["gate"],
+            "loom.gate.repeater" => &["fired"],
+            "loom.logic.state-machine" => &["changed"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);
@@ -568,6 +585,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
             ("loom.clock.clock", "ratio3"),
             ("loom.clock.clock", "ratio4"),
             ("loom.clock.transport", "denominator"),
+            ("loom.gate.repeater", "note"),
             ("loom.gate.shaper", "delay_note"),
             ("loom.gate.shaper", "length_note"),
         ]

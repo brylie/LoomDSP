@@ -68,7 +68,7 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     version: 1,
     name: "State Machine",
     category: "Logic",
-    family: loom_core::Family::TimeAndRhythm,
+    family: loom_core::Family::LogicAndMath,
     description: "Moves between numbered states when an event rises, by a table of moves, with one gate out per state. At first, event 1 steps through the states in turn.",
     inputs: &[
         gate_input(

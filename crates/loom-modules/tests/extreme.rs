@@ -77,6 +77,26 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A huge trigger is a real rising edge, so it takes a value at another moment.",
     ),
     (
+        "loom.logic.shift-register",
+        "clock",
+        "A huge clock is a real gate, so it adds or drops a rising edge of the busy clock, and the stages keep that extra or missing step.",
+    ),
+    (
+        "loom.logic.shift-register",
+        "reset",
+        "A huge negative reset is low, so it drops the reset the busy wave gives during the hold, and the stages keep the steps since.",
+    ),
+    (
+        "loom.logic.state-machine",
+        "event1",
+        "A huge event is a real gate, so it adds or drops a rising edge of the busy event, and the machine keeps that extra or missing move.",
+    ),
+    (
+        "loom.logic.state-machine",
+        "reset",
+        "A huge negative reset is low, so it drops the reset the busy wave gives during the hold, and the machine keeps the moves since.",
+    ),
+    (
         "loom.filter.all-pass",
         "in",
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
@@ -207,6 +227,9 @@ impl AllInputException {
 /// and the drive gain lifts the tail into the curve.
 const DRIVE_LOW_CUT: &str = "A 300 dB peak rings down through Low cut, a 12 dB/octave high-pass at the 30 Hz default, whose tail decays as e^(-133 t): about 0.06 is left 0.28 s later, and the drive gain lifts that tail into the curve, too slow for the settling time. A linear filter's tail of that size passes; a curve after it makes the tail audible.";
 
+/// Why the State Machine differs after a huge event: the move is real.
+const STATE_MACHINE_MOVES: &str = "A huge event is a real rising edge, after the reset on its frame, so the machine really moves to another state and stays there with no later event. A move to Stay, to State 1, or to a state above the four in use leaves it in State 1. Busy inputs recover only because the events and the reset get the same wave.";
+
 /// Why Dynamics still turns down after a huge peak, in its modes that do so.
 const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release takes longer than the settling time.";
 
@@ -294,6 +317,37 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Default,
         setting: None,
         reason: "A huge trigger is a real rising edge, so it takes a value from the stream early. Busy inputs recover only because the trigger and the reset get the same wave.",
+    },
+    AllInputException {
+        module: "loom.gate.repeater",
+        inputs: Inputs::Any,
+        setting: Some(("mode", 1.0)),
+        reason: "In Burst mode, a huge gate is a real rising edge, and a burst fires its Count of repeats whatever the input does after it, so it plays on past the hold. On busy inputs the gate is high when the hold ends, so no new edge restarts the burst on the clean render's frame.",
+    },
+    // Event 1 from State 1 to a state in use: 2 (the default), 3, or 4.
+    AllInputException {
+        module: "loom.logic.state-machine",
+        inputs: Inputs::Default,
+        setting: Some(("state1_event1", 2.0)),
+        reason: STATE_MACHINE_MOVES,
+    },
+    AllInputException {
+        module: "loom.logic.state-machine",
+        inputs: Inputs::Default,
+        setting: Some(("state1_event1", 3.0)),
+        reason: STATE_MACHINE_MOVES,
+    },
+    AllInputException {
+        module: "loom.logic.state-machine",
+        inputs: Inputs::Default,
+        setting: Some(("state1_event1", 4.0)),
+        reason: STATE_MACHINE_MOVES,
+    },
+    AllInputException {
+        module: "loom.logic.shift-register",
+        inputs: Inputs::Default,
+        setting: None,
+        reason: "A huge clock is a real rising edge, after the reset on its frame, so the stages really shift once and keep that step with no later clock. Busy inputs recover only because the clock and the reset get the same wave.",
     },
     // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
     AllInputException {

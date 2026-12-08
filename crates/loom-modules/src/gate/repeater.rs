@@ -14,10 +14,20 @@ const SIXTEENTH: f32 = 18.0;
 /// The shortest spacing, in samples: one frame high and one low.
 const MIN_SPACING: f64 = 2.0;
 
-/// How far past a frame a due time may lie and still fire on it, in
-/// samples. A time knob is an `f32`, so 12.5 ms reads as a hair over 12.5
-/// samples at 1 kHz; without this its repeats would land a frame late.
-const DUE_TOLERANCE: f64 = 1e-6;
+/// How far past a frame a due time may lie and still fire on it, as a share
+/// of the time since the edge. A time knob is an `f32`, so 12.5 ms reads as
+/// 0.012500000186 s, and at 48 kHz the first gap would land on frame 601
+/// and not 600. The error grows with each repeat, so the tolerance does too.
+const DUE_TOLERANCE_SHARE: f64 = 1e-6;
+
+/// The tolerance at the edge, in samples.
+const DUE_TOLERANCE_FLOOR: f64 = 1e-6;
+
+/// The largest tolerance, in samples. Uncapped, the share reaches a whole
+/// frame a million frames after the edge, about 21 s at 48 kHz, and from
+/// there a repeat due on a whole frame fires a frame early, one more frame
+/// each million. Half a frame keeps each repeat on its nearest frame.
+const DUE_TOLERANCE_CEILING: f64 = 0.5;
 
 /// `loom.gate.repeater`: repeats while the input is high, or a burst of a
 /// set count from each rising edge.
@@ -156,15 +166,31 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
 struct Run {
     /// True for a burst, false for While high. Fixed at the edge.
     burst: bool,
+    /// The frame of the rising edge that started the run.
+    edge: f64,
     /// When the next repeat is due, in exact samples since the module
     /// started. It fires on the first frame at or after it, within
-    /// [`DUE_TOLERANCE`].
+    /// [`Run::tolerance`].
     due: f64,
     /// Repeats fired so far.
     fired: u32,
     /// False once a burst has fired its last repeat: the gate may still be
     /// high, but no repeat is due.
     repeating: bool,
+}
+
+impl Run {
+    /// How far before the due time a frame may lie and still fire it, in
+    /// samples: [`DUE_TOLERANCE_SHARE`] of the time since the edge, from
+    /// [`DUE_TOLERANCE_FLOOR`] up to [`DUE_TOLERANCE_CEILING`].
+    fn tolerance(&self) -> f64 {
+        (DUE_TOLERANCE_SHARE * (self.due - self.edge) + DUE_TOLERANCE_FLOOR).min(DUE_TOLERANCE_CEILING)
+    }
+
+    /// Whether the next repeat is due on frame `now`.
+    fn is_due(&self, now: u64) -> bool {
+        self.repeating && now as f64 + self.tolerance() >= self.due
+    }
 }
 
 /// State for `loom.gate.repeater`. Times count samples from the start, so
@@ -257,13 +283,12 @@ impl Repeater {
     /// of the spacing, ending at least one frame before the next repeat.
     fn fire(&mut self, run: &mut Run, spacing: f64, width: f32) {
         run.fired += 1;
-        let next = run.due + spacing;
-        let next_frame = (next - DUE_TOLERANCE).ceil() as u64;
+        run.due += spacing;
+        let next_frame = (run.due - run.tolerance()).ceil() as u64;
         // Frames until the next repeat: at least 2, as the spacing is.
         let room = next_frame.saturating_sub(self.now).max(2);
         let wanted = (f64::from(width.clamp(0.0, 1.0)) * spacing).round() as u64;
         self.gate_end = self.now + wanted.clamp(1, room - 1);
-        run.due = next;
     }
 
     /// One frame: the reset, the input's edges, then any repeat that is due.
@@ -287,6 +312,7 @@ impl Repeater {
         if high && !was_high {
             self.run = Some(Run {
                 burst: settings.burst,
+                edge: self.now as f64,
                 due: self.now as f64,
                 fired: 0,
                 repeating: true,
@@ -294,14 +320,20 @@ impl Repeater {
         }
         let mut fired = false;
         if let Some(mut run) = self.run {
-            if run.repeating && self.now as f64 + DUE_TOLERANCE >= run.due {
-                let spacing = self.spacing(ctx, settings);
-                self.fire(&mut run, spacing, settings.width);
-                fired = true;
-            }
-            if run.burst && run.repeating && run.fired >= Self::count(settings.count) {
-                run.repeating = false;
-                end = true;
+            if run.is_due(self.now) {
+                // The count is read at each due repeat. Lowered below the
+                // repeats already fired, it ends the burst here with no
+                // repeat.
+                let count = Self::count(settings.count);
+                if !(run.burst && run.fired >= count) {
+                    let spacing = self.spacing(ctx, settings);
+                    self.fire(&mut run, spacing, settings.width);
+                    fired = true;
+                }
+                if run.burst && run.fired >= count {
+                    run.repeating = false;
+                    end = true;
+                }
             }
             // A finished burst is dropped once its gate is low.
             self.run = (run.repeating || self.now + 1 < self.gate_end).then_some(run);

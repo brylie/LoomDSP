@@ -20,8 +20,17 @@ const TRANSPORT: u32 = 1;
 const RINGS: u32 = 2;
 const OUT: u32 = 99;
 
-/// The example's Transport, with an Audio Out fed from `from`, plus `extra`.
-fn patch_with(from: (u32, &str), extra: Option<PatchModule>) -> Patch {
+/// Where the rings read their phase: the bar phase they read unpatched, or
+/// a cable from the Transport's beat phase.
+#[derive(Clone, Copy, Debug)]
+enum Phase {
+    Unpatched,
+    Beat,
+}
+
+/// The example's Transport, with an Audio Out fed from `from`, plus `extra`,
+/// reading `phase`.
+fn patch_with(from: (u32, &str), extra: Option<PatchModule>, phase: Phase) -> Patch {
     let mut patch = common::load_patch(&patch_path("euclidean-rings.ron"));
     patch
         .modules
@@ -32,6 +41,12 @@ fn patch_with(from: (u32, &str), extra: Option<PatchModule>) -> Patch {
         from: (from.0, from.1.to_string()),
         to: (OUT, "in".to_string()),
     }];
+    if let Phase::Beat = phase {
+        patch.cables.push(PatchCable {
+            from: (TRANSPORT, "beat-phase".to_string()),
+            to: (RINGS, "phase".to_string()),
+        });
+    }
     patch.modulation.clear();
     patch
 }
@@ -63,21 +78,32 @@ fn lone_ring(ring: usize) -> PatchModule {
     module
 }
 
-/// Each ring's trigger and gate equal a lone Euclidean Rhythm's, at block
-/// sizes 1 and 512, and each ring plays.
+/// Each ring's trigger and gate equal a lone Euclidean Rhythm's, on the bar
+/// phase it reads unpatched and on a beat phase in a cable, and each ring
+/// plays.
 #[test]
-fn each_ring_is_a_euclidean_rhythm_on_the_bar() {
-    for ring in 1..=4 {
-        for (port, inner) in [(format!("trigger{ring}"), "trigger"), (format!("gate{ring}"), "gate")] {
-            let ours = play(&patch_with((RINGS, &port), None), 512);
-            assert!(ours.iter().any(|&v| v > 0.5), "{port} plays");
-            let lone = play(&patch_with((RINGS, inner), Some(lone_ring(ring))), 512);
-            assert_eq!(ours, lone, "{port}");
+fn each_ring_is_a_euclidean_rhythm() {
+    for phase in [Phase::Unpatched, Phase::Beat] {
+        for ring in 1..=4 {
+            for (port, inner) in [(format!("trigger{ring}"), "trigger"), (format!("gate{ring}"), "gate")] {
+                let ours = play(&patch_with((RINGS, &port), None, phase), 512);
+                assert!(ours.iter().any(|&v| v > 0.5), "{port} plays, {phase:?}");
+                let lone = play(&patch_with((RINGS, inner), Some(lone_ring(ring)), phase), 512);
+                assert_eq!(ours, lone, "{port}, {phase:?}");
+            }
         }
     }
-    let port = "trigger3";
-    assert_eq!(
-        play(&patch_with((RINGS, port), None), 1),
-        play(&patch_with((RINGS, port), None), 512)
-    );
+    // The cable reaches the rings: a beat phase plays a bar's hits in a beat.
+    let on = |phase| play(&patch_with((RINGS, "trigger1"), None, phase), 512);
+    assert_ne!(on(Phase::Beat), on(Phase::Unpatched), "the cable in phase is read");
+}
+
+/// A ring gives the same output at block sizes 1, 77, and 512.
+#[test]
+fn the_rings_are_the_same_at_every_block_size() {
+    let patch = patch_with((RINGS, "trigger3"), None, Phase::Unpatched);
+    let first = play(&patch, 512);
+    for block in [1, 77] {
+        assert_eq!(play(&patch, block), first, "block {block}");
+    }
 }

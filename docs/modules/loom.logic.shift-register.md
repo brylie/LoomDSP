@@ -2,13 +2,13 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Passes gates or values down a chain of stages on each clock. In a loop, the last stage feeds the first, and Change sets the chance that it changes on the way round. The first eight stages also make a stepped value.
+Passes gates or values down a chain of stages on each clock, and adds the first eight into a stepped value. In a loop the last stage feeds the first, and Change sets the chance that it changes on the way round.
 
 | | |
 |---|---|
 | ID | `loom.logic.shift-register` |
 | Version | 1 |
-| Family | Time and rhythm |
+| Family | Logic and math |
 | Category | Logic |
 
 ## Inputs

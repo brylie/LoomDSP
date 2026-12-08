@@ -18,8 +18,13 @@ struct Played {
 
 /// A repeater at [`RATE`] with these parameters.
 fn repeater(params: &[(usize, f32)]) -> Repeater {
+    repeater_at(RATE, params)
+}
+
+/// A repeater at `rate` with these parameters.
+fn repeater_at(rate: f32, params: &[(usize, f32)]) -> Repeater {
     let mut module = Repeater::new(&ModuleConfig {
-        sample_rate: RATE,
+        sample_rate: rate,
         max_block: 512,
     });
     for &(index, value) in params {
@@ -40,10 +45,15 @@ fn frames_high(out: &[f32]) -> Vec<usize> {
     (0..out.len()).filter(|&i| output_high(out[i])).collect()
 }
 
-/// A transport at `tempo` in 4/4, running or stopped.
+/// A transport at `tempo` in 4/4 at [`RATE`], running or stopped.
 fn transport(tempo: f64, running: bool) -> TransportInfo {
+    transport_at(RATE, tempo, running)
+}
+
+/// A transport at `tempo` in 4/4 at `rate`, running or stopped.
+fn transport_at(rate: f32, tempo: f64, running: bool) -> TransportInfo {
     TransportInfo::new(
-        RATE,
+        rate,
         TransportSettings {
             tempo,
             time_signature: TimeSignature::FOUR_FOUR,
@@ -53,8 +63,20 @@ fn transport(tempo: f64, running: bool) -> TransportInfo {
     )
 }
 
-/// Plays `gate` and `reset` in blocks of `block` frames.
+/// Plays `gate` and `reset` at [`RATE`] in blocks of `block` frames.
 fn play(module: &mut Repeater, gate: &[f32], reset: &[f32], block: usize, transport: TransportInfo) -> Played {
+    play_at(module, RATE, gate, reset, block, transport)
+}
+
+/// Plays `gate` and `reset` at `rate` in blocks of `block` frames.
+fn play_at(
+    module: &mut Repeater,
+    rate: f32,
+    gate: &[f32],
+    reset: &[f32],
+    block: usize,
+    transport: TransportInfo,
+) -> Played {
     let frames = gate.len();
     let mut outs = [vec![0.0; frames], vec![0.0; frames], vec![0.0; frames]];
     let mut at = 0;
@@ -63,7 +85,7 @@ fn play(module: &mut Repeater, gate: &[f32], reset: &[f32], block: usize, transp
         let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(|out| &mut out[at..to]).collect();
         run_with_transport(
             module,
-            RATE,
+            rate,
             transport.later(at),
             &[&gate[at..to], &reset[at..to]],
             &[true, true],
@@ -243,4 +265,81 @@ fn a_rise_below_the_threshold_is_no_run() {
     let mut module = repeater(&[]);
     let played = play_simple(&mut module, &gate, 32);
     assert!(played.triggers.is_empty() && played.gates.is_empty() && played.ends.is_empty());
+}
+
+/// At 48 kHz, a time of 12.5 ms, which an `f32` holds as 0.012500000186 s,
+/// fires each of 100 repeats on its exact frame, 600 apart: the tolerance
+/// grows with the time since the edge, as the error does.
+#[test]
+fn a_hundred_repeats_land_on_their_exact_frames() {
+    const RATE_48K: f32 = 48_000.0;
+    let frames = 600 * 100;
+    let gate = spans(frames, &[(0, frames)]);
+    let silent = vec![0.0; frames];
+    for block in [1, 77, 512] {
+        let mut module = repeater_at(RATE_48K, &[(Repeater::TIME, 0.0125)]);
+        let played = play_at(
+            &mut module,
+            RATE_48K,
+            &gate,
+            &silent,
+            block,
+            transport_at(RATE_48K, 120.0, false),
+        );
+        let expected: Vec<usize> = (0..100).map(|k| 600 * k).collect();
+        assert_eq!(played.triggers, expected, "block {block}");
+    }
+}
+
+/// After a million frames of one run, a repeat due on a whole frame still
+/// fires on that frame: the tolerance stops at half a frame, so it never
+/// reaches back to the frame before.
+#[test]
+fn a_long_run_stays_on_its_frames() {
+    let frames = 1_000_500;
+    let gate = spans(frames, &[(0, frames)]);
+    let silent = vec![0.0; frames];
+    let mut module = repeater(&[(Repeater::TIME, 0.125)]);
+    let played = play(&mut module, &gate, &silent, 512, transport(120.0, false));
+    let expected: Vec<usize> = (0..=frames / 125).map(|k| 125 * k).filter(|&i| i < frames).collect();
+    assert_eq!(played.triggers, expected);
+}
+
+/// The count is read at each due repeat. Lowered below the repeats a burst
+/// has fired, it ends the burst at the next due time with End and no
+/// repeat; lowered to a count still ahead, the burst stops there.
+#[test]
+fn a_lowered_count_ends_the_burst_at_its_next_due_time() {
+    let gate = spans(100, &[(0, 1)]);
+    let silent = vec![0.0; gate.len()];
+    for (count, triggers, end) in [(2.0, vec![0, 10, 20, 30], 40), (5.0, vec![0, 10, 20, 30, 40], 40)] {
+        let mut module = repeater(&[(Repeater::MODE, BURST), (Repeater::COUNT, 8.0), (Repeater::TIME, 0.01)]);
+        let first = play(&mut module, &gate[..35], &silent[..35], 35, transport(120.0, false));
+        assert!(first.ends.is_empty(), "count {count}: no End before the turn");
+        module.set_param(Repeater::COUNT, count);
+        let later = play(
+            &mut module,
+            &gate[35..],
+            &silent[35..],
+            65,
+            transport(120.0, false).later(35),
+        );
+        let mut all = first.triggers;
+        all.extend(later.triggers.iter().map(|i| i + 35));
+        assert_eq!(all, triggers, "count {count}");
+        let ends: Vec<usize> = later.ends.iter().map(|i| i + 35).collect();
+        assert_eq!(ends, vec![end], "count {count}");
+    }
+}
+
+/// An input that is high at a reset must fall and rise again to start a
+/// new run.
+#[test]
+fn a_reset_while_high_waits_for_a_new_rise() {
+    let gate = spans(100, &[(0, 50), (70, 100)]);
+    let reset = spans(100, &[(25, 26)]);
+    let mut module = repeater(&[(Repeater::TIME, 0.01)]);
+    let played = play(&mut module, &gate, &reset, 16, transport(120.0, false));
+    assert_eq!(played.triggers, vec![0, 10, 20, 70, 80, 90]);
+    assert!(played.ends.is_empty(), "{:?}", played.ends);
 }
