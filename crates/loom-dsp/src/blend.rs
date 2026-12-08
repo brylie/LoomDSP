@@ -1,5 +1,5 @@
 //! Blending several signals into one: equal-power gains, the constant-power
-//! pan law, the gain that keeps a sum of uncorrelated copies at the loudness
+//! pan law and a balance for stereo sources, the gain that keeps a sum of uncorrelated copies at the loudness
 //! of one, the even spread of copies from -1 to 1, and the crossfade between
 //! members of a select (`docs/design/sub-patches.md`, Modes).
 //!
@@ -92,6 +92,22 @@ pub fn pan(offset: f32) -> (f32, f32) {
     let offset = if offset.is_nan() { 0.0 } else { offset.clamp(-1.0, 1.0) };
     let (sin, cos) = ((offset + 1.0) * FRAC_PI_4).sin_cos();
     (cos, sin)
+}
+
+/// The left and right gains of a balance at `offset` from -1 (left) to 1
+/// (right), for a source that is already stereo. The centre passes both sides
+/// at unity. Turning right lowers the left side by `cos(offset·π/2)` and keeps
+/// the right at unity, so hard right silences the left; turning left is the
+/// mirror. An offset outside -1 to 1 is clamped, and NaN gives the centre.
+///
+/// *Why not the pan law:* a stereo source already has its image, and the pan
+/// law would take 3 dB off both sides at the centre. Built from first
+/// principles: the falling side follows the same quarter cosine as [`pan`].
+#[inline]
+pub fn balance(offset: f32) -> (f32, f32) {
+    let offset = if offset.is_nan() { 0.0 } else { offset.clamp(-1.0, 1.0) };
+    let falling = (offset.abs() * FRAC_PI_2).cos();
+    if offset > 0.0 { (falling, 1.0) } else { (1.0, falling) }
 }
 
 /// The gain that keeps a sum of `copies` uncorrelated signals at the loudness

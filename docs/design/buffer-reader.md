@@ -179,7 +179,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
    - **With a fade, or away from the seam,** each read takes its real neighbours in the recording, and 0 past either end of it.
    - **With no fade,** the neighbours wrap within the loop's whole samples, those at or after $s$ and below $s + L$: a neighbour past either end reads the one a whole cycle of those samples away. With whole markers, that is the sample $L$ before or after it. So a hard wrap reads one cycle with no edge in its stencil, and a glide that leaves the markers off whole samples reads nothing outside the loop.
 
-   There is no band limit: played above its own speed, a recording with treble aliases, and played at any speed other than its own, the cubic leaves faint images of the audio's highs. The explainer says why and what to expect. *Why:* the usual default for samplers, cheap, smooth, and already in `loom-dsp`. A choice of a better interpolator comes with the catalogue's Quality trait.
+   There is no band limit: played above its own speed, a recording with treble aliases, and played at any speed other than its own, the cubic leaves faint images of the audio's highs. The explainer says why and what to expect. *Why:* the usual default for samplers, cheap, smooth, and already in `loom-dsp`. A choice of a better interpolator comes with the catalogue's Quality trait: when it is built, it follows [DSP algorithms, Quality](dsp-algorithms.md#quality), Standard this cubic and High the 6-point Lagrange read the delay line uses.
 
 ### The seam and fades
 
@@ -268,7 +268,7 @@ PatchModule(id: 5, kind: "loom.sample.reader@1", data: {"audio": Buffer(kept: fa
 ## Out of scope
 
 - A Buffer module that readers name, and sharing one buffer between modules that write it: with recording ([#311](https://github.com/brylie/LoomDSP/issues/311), ADR-0069).
-- A band limit or a choice of interpolator: with the Quality trait.
+- A band limit or a choice of interpolator: with the Quality trait, which follows [DSP algorithms, Quality](dsp-algorithms.md#quality) when it is built.
 - Position in seconds, slices (MT-SAMPLE-04), zones (MT-SAMPLE-05), time stretch (MT-SAMPLE-07), and playing from disk (MT-SAMPLE-08).
 - Reading backwards with the own phase, and ping-pong loops. A falling phase cable plays backward already (rule 13).
 - A crossfade curve that the player picks.

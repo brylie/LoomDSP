@@ -115,6 +115,50 @@ fn a_mono_cable_into_a_stereo_input_reads_the_same_on_both_sides() {
     }
 }
 
+/// A module can ask whether a `Stereo` input reads a stereo cable: not with
+/// no cable or a mono one, and from the first frame when a stereo cable
+/// arrives. When a mono cable takes its place, the answer changes at once,
+/// while the right side still fades to the left over the cable fade.
+#[test]
+fn a_module_knows_a_stereo_cable_from_a_mono_one() {
+    let fade = (SAMPLE_RATE * loom_core::cable_fade::CABLE_FADE_SECONDS).round() as usize;
+    let mut parts = engine(64);
+    let stereo = add(&mut parts, "test.ramp");
+    let mono = add(&mut parts, "test.mono-ramp");
+    let width = add(&mut parts, "test.width");
+    let split = add(&mut parts, "test.split");
+    let after = add(&mut parts, "test.split");
+    // The stereo output feeds a cable, so it has a stereo pointer at port 0.
+    connect(&mut parts, width, "out", after, "in");
+    let mut capture = Capture::new(&mut parts, &[(width, "stereo"), (split, "left"), (split, "right")]);
+    parts.controller.commit().unwrap();
+    capture.render(&mut parts, 64, 64);
+    assert!(
+        capture.get(0).iter().all(|&x| x == 0.0),
+        "no cable, and not the output's"
+    );
+    connect(&mut parts, mono, "out", width, "in");
+    parts.controller.commit().unwrap();
+    capture.render(&mut parts, 64, 64);
+    assert!(capture.get(0)[64..].iter().all(|&x| x == 0.0), "a mono cable");
+    connect(&mut parts, stereo, "out", width, "in");
+    connect(&mut parts, stereo, "out", split, "in");
+    parts.controller.commit().unwrap();
+    capture.render(&mut parts, 64, 64);
+    assert!(
+        capture.get(0)[128..].iter().all(|&x| x == 1.0),
+        "a stereo cable, from its first frame"
+    );
+    connect(&mut parts, mono, "out", width, "in");
+    connect(&mut parts, mono, "out", split, "in");
+    parts.controller.commit().unwrap();
+    capture.render(&mut parts, 1024, 64);
+    assert!(capture.get(0)[192..].iter().all(|&x| x == 0.0), "mono at once");
+    let (left, right) = (&capture.get(1)[192..], &capture.get(2)[192..]);
+    assert_ne!(left[0], right[0], "the right side still fades");
+    assert_eq!(left[fade..], right[fade..], "and reads the left after the fade");
+}
+
 /// Unknown modules stay silent when a stereo cable reaches their saved ports.
 #[test]
 fn stereo_cables_through_an_unknown_module_stay_silent() {

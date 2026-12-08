@@ -89,7 +89,9 @@ impl Target {
     }
 
     /// Notes that a save asked for after this one wrote `path`. When that is this
-    /// file, this save would put the older work back, so it fails.
+    /// file, this save would put the older work back, so it fails. The
+    /// `chosen` it sets also makes the save's line spoken, which matters only
+    /// when the file has gone, since otherwise `changed` fails it first.
     fn overtaken(&mut self, path: &Path) {
         if self.chosen.is_none() && is_same(&self.path, path) {
             self.chosen = Some(None);
@@ -168,6 +170,13 @@ struct LibrarySave {
     round: Option<Round>,
     /// When it was asked for, among all saves.
     order: u64,
+    /// Control channel commands that wait for it to end
+    /// (`save_selection`, control-channel.md).
+    calls: Vec<Call>,
+    /// What of a saved group lost audio that was not in memory, as
+    /// `Sampler without its audio`: the save warns with it, as Copy does
+    /// (sub-patches.md, Saved groups).
+    lost_audio: Option<String>,
 }
 
 /// A Quit that waits for the library.
@@ -254,8 +263,20 @@ impl Saves {
             if let Some(round) = save.round {
                 self.stop(round);
             }
+            for call in save.calls {
+                call.answer(Err("the save was stopped".to_string()));
+            }
         }
         self.quit = None;
+    }
+
+    /// Keeps `call` until the save to the library at `path` has ended.
+    pub(crate) fn hold_library(&mut self, call: Call, path: &Path) {
+        match self.library.iter_mut().rev().find(|save| save.target.path == path) {
+            Some(save) if save.calls.len() < MOST_WAIT => save.calls.push(call),
+            Some(_) => call.answer(Err(format!("{MOST_WAIT} commands wait for this save already"))),
+            None => call.answer(Err("the save was stopped".to_string())),
+        }
     }
 
     /// Keeps `call` until the save of the patch has ended.
@@ -595,7 +616,8 @@ impl App {
         self.run_files.left_behind(&saved.left_behind);
         let short = format!("Saved {}", file_name(&path));
         let long = format!("saved {}", visible(&path.display().to_string()));
-        self.say_saved(&short, &long, &saved, goes.before.is_some());
+        let waited = goes.before.is_some().then_some(long.as_str());
+        self.say_saved(&short, &long, &saved, waited, false);
         self.session.audio.store.patch_saved(&patch);
         self.session.document.saved(path, patch);
         self.session.edits.history.mark_saved();
@@ -642,27 +664,32 @@ impl App {
     }
 
     /// Says what was saved, which files another program changed or deleted, and
-    /// which audio was not copied. `waited` says that the player waited for it.
-    fn say_saved(&mut self, short: &str, long: &str, saved: &Saved, waited: bool) {
+    /// which audio was not copied. `spoken` is what a screen reader hears when
+    /// the player waited for it, and `None` when they did not. It is a
+    /// warning when audio was not copied or `warn` says so, as for a group
+    /// saved without its audio.
+    fn say_saved(&mut self, short: &str, long: &str, saved: &Saved, spoken: Option<&str>, warn: bool) {
         let lost = said_of_lost(saved);
         let left = saved
             .left_behind
             .iter()
             .map(|left| format!("{} was not copied: {}", name::quoted(&left.file), left.reason));
         let left = left.collect::<Vec<String>>().join("; ");
-        let mut said = if lost.is_empty() {
-            long.to_string()
-        } else {
-            format!("{short}. {}", lost.join(" "))
+        // A warning is heard as shown, so it starts from the short line,
+        // without the path, as Copy's warning has none.
+        let mut said = match (lost.is_empty(), warn) {
+            (true, false) => long.to_string(),
+            (true, true) => short.to_string(),
+            (false, _) => format!("{short}. {}", lost.join(" ")),
         };
         if !left.is_empty() {
             let dot = if said.ends_with('.') { "" } else { "." };
             said = format!("{said}{dot} {left}");
         }
-        if !lost.is_empty() || !left.is_empty() {
+        if warn || !lost.is_empty() || !left.is_empty() {
             self.alerts.warn(said);
-        } else if waited {
-            self.alerts.announce(said);
+        } else if let Some(words) = spoken {
+            self.alerts.announce_as(said, words);
         } else {
             self.alerts.say(said);
         }
@@ -671,33 +698,51 @@ impl App {
     /// Answers the control channel's commands that waited for a save.
     fn answer_saved(&mut self, calls: Vec<Call>, saved: bool) {
         for call in calls {
-            self.answer_opened(call, saved);
+            self.answer_save(call, saved);
         }
     }
 
-    /// Writes `file`, the sub-patch `name`, to the library, after the saves that wait
-    /// already. False when it could not be. The same sub-patch to the same file again
-    /// is one save.
+    /// [`App::save_library_written`] for a test, with no audio left out: true
+    /// when the file was written or waits.
+    #[cfg(test)]
     pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
+        self.save_library_written(file, target, name, None).is_fine()
+    }
+
+    /// Writes `file`, the sub-patch or group `name`, to the library, after
+    /// the saves that wait already, and says whether it was written now,
+    /// waits, or could not be. The same file to the same place again is one
+    /// save. `lost_audio` names what of a saved group lost audio that was
+    /// not in memory, which the save then says.
+    pub(crate) fn save_library_written(
+        &mut self,
+        file: Patch,
+        target: Target,
+        name: String,
+        lost_audio: Option<String>,
+    ) -> Written {
         let order = self.saves.next_order();
         let mut to_it = self.saves.library.iter_mut().rev();
         if let Some(last) = to_it.find(|save| save.target.path == target.path)
             && last.file == file
         {
             last.target = target;
+            last.lost_audio = last.lost_audio.take().or(lost_audio);
             // It is asked for now.
             last.order = order;
             self.say_library();
-            return true;
+            return Written::Waits;
         }
         if self.saves.library.len() >= MOST_WAIT {
             let why = format!("{MOST_WAIT} saves to the library wait already. Save again later.");
-            return self.library_failed(&name, &target.path, &why);
+            self.library_failed(&name, &target.path, &why);
+            return Written::Not;
         }
         if let Some(folder) = target.path.parent()
             && let Err(error) = std::fs::create_dir_all(folder)
         {
-            return self.library_failed(&name, &target.path, &format!("{error}."));
+            self.library_failed(&name, &target.path, &format!("{error}."));
+            return Written::Not;
         }
         self.saves.library_store.learn(&self.session.audio.store);
         let save = LibrarySave {
@@ -707,14 +752,16 @@ impl App {
             after: self.saves.patch.as_ref().map(|save| save.slot),
             round: None,
             order,
+            calls: Vec::new(),
+            lost_audio,
         };
         let waits = save.after.is_some() || !self.saves.library.is_empty();
         if waits {
             self.saves.library.push_back(save);
             self.say_library();
-            return true;
+            return Written::Waits;
         }
-        self.go_on_library(save, None, Ready::default()).is_fine()
+        self.go_on_library(save, None, Ready::default())
     }
 
     /// Says which save to the library is under way.
@@ -762,6 +809,7 @@ impl App {
                         _ => "it was stopped.".to_string(),
                     };
                     self.library_failed(&save.name, &save.target.path, &why);
+                    self.answer_saved(save.calls, false);
                 }
             }
             if self.saves.quit.is_some() {
@@ -783,6 +831,11 @@ impl App {
             format!("{error}.")
         } else if save.target.changed() {
             format!("{CHANGED}. Save again.")
+        } else if let Some(why) = save.file.group.then(|| self.not_a_group(&path)).flatten() {
+            // Asked again as the file is written: a save that waited before
+            // this one may have put a sub-patch there (sub-patches.md, Saved
+            // groups).
+            why
         } else {
             match store.plan(save.file.clone(), &path, ready) {
                 Plan::Work(work) => {
@@ -799,16 +852,39 @@ impl App {
                 Plan::Ready(ready) => {
                     store.keep(files_to_keep(&mut self.session.edits.history, &self.copied, &store));
                     let write = |patch: &Patch| crate::patch_file::save(patch, &path);
+                    // A saved group says how many tiles it holds. A screen
+                    // reader hears the short line when the player waited
+                    // for it: on the dialog or on its audio (sub-patches.md,
+                    // Library and Saved groups).
+                    let count = save
+                        .file
+                        .group
+                        .then(|| crate::clipboard::tiles(group_tiles(&save.file)));
+                    let spoken = before.is_some() || save.target.chosen.is_some();
                     match store.save_ready(save.file, &path, ready, write) {
                         Ok(saved) => {
                             self.saves.library_store = store;
                             self.checks.saved();
                             self.wrote(&path, save.order);
                             self.alerts.clear(alerts::Cause::File);
-                            let short = format!("Saved {}", name::quoted(&save.name));
+                            let quoted = name::quoted(&save.name);
                             let name = name::shown(&save.name);
-                            let long = format!("saved {name} to {}", visible(&path.display().to_string()));
-                            self.say_saved(&short, &long, &saved, before.is_some());
+                            let path = visible(&path.display().to_string());
+                            // Audio left out is said as Copy says it
+                            // (clipboard.md, Audio).
+                            let (short, long) = match (&save.lost_audio, &count) {
+                                // As Copy says it, of the modules that lost
+                                // their audio (clipboard.md, Audio).
+                                (Some(lost), _) => (format!("Saved {quoted}: {lost}"), String::new()),
+                                (None, Some(count)) => (
+                                    format!("Saved {quoted}: {count}"),
+                                    format!("saved {name} ({count}) to {path}"),
+                                ),
+                                (None, None) => (format!("Saved {quoted}"), format!("saved {name} to {path}")),
+                            };
+                            let spoken = spoken.then_some(short.as_str());
+                            self.say_saved(&short, &long, &saved, spoken, save.lost_audio.is_some());
+                            self.answer_saved(save.calls, true);
                             // A new or changed item shows in the slots' Swap lists.
                             self.refresh_library_items();
                             return Written::Done;
@@ -820,6 +896,7 @@ impl App {
         };
         self.saves.library_store = store;
         self.library_failed(&save.name, &path, &why);
+        self.answer_saved(save.calls, false);
         Written::Not
     }
 
@@ -955,6 +1032,13 @@ fn not_saved(error: &PatchFileError) -> String {
         _ => "",
     };
     format!("{error}. Your changes are not saved.{what_helps}")
+}
+
+/// How many tiles a saved group's file holds: its modules, less the parts
+/// that fill its slots, which are not tiles of their own.
+fn group_tiles(file: &Patch) -> usize {
+    let parts = file.modules.iter().filter_map(|m| m.slot.as_ref()?.part).count();
+    file.modules.len() - parts
 }
 
 #[cfg(test)]

@@ -39,6 +39,30 @@ fn the_pan_law_keeps_the_power() {
     assert_eq!(pan(3.0), pan(1.0));
 }
 
+/// The balance passes a stereo source at unity in the centre, lowers only
+/// the side it turns away from, by the quarter cosine, to silence at the end,
+/// and is the mirror of itself.
+#[test]
+fn the_balance_keeps_the_centre_at_unity() {
+    assert_eq!(balance(0.0), (1.0, 1.0));
+    let (left, right) = balance(1.0);
+    assert!(left.abs() < 1e-7 && right == 1.0);
+    let (left, right) = balance(-1.0);
+    assert!(left == 1.0 && right.abs() < 1e-7);
+    let (left, right) = balance(0.5);
+    assert!((left - core::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6 && right == 1.0);
+    for step in 0..=10 {
+        let offset = step as f32 / 10.0;
+        let (left, right) = balance(offset);
+        let (mirror_left, mirror_right) = balance(-offset);
+        assert_eq!((left, right), (mirror_right, mirror_left), "at {offset}");
+        let (next, _) = balance(offset + 0.1);
+        assert!(next <= left, "the far side falls as it turns, at {offset}");
+    }
+    assert_eq!(balance(f32::NAN), balance(0.0));
+    assert_eq!(balance(3.0), balance(1.0));
+}
+
 /// 1/√N copies of N uncorrelated signals of power P sum to power P: the
 /// variance of a sum of independent variables is the sum of their variances.
 /// Checked with seeded noise, which is uncorrelated between seeds.

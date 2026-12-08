@@ -12,7 +12,7 @@ use loom_canvas::{
     Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
     READABLE_ZOOM, Still, TARGET,
 };
-use loom_core::{EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
+use loom_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind};
 use loom_modules::lfo::LFO;
 use loom_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
 use loom_style::measure::Vision;
@@ -703,10 +703,12 @@ impl Sheet {
     }
 
     /// A taps face near its smallest, as a designed panel can give it: the
-    /// grid's sizes on each side of 120 × 64 px, where its readouts go
+    /// grid's sizes on each side of where its readouts go, 120 × 64 px for
+    /// one row and one row's height more for each row past it
     /// (module-faces.md, The taps face, Readouts). The grid has no 56 or
     /// 64 px, so these are 120 × 60, the smallest a taps face can be on
-    /// a panel, and 120 × 75, the smallest with its readouts.
+    /// a panel, and the smallest with its readouts: 120 × 75 for one row,
+    /// and 120 × 90 for the Delay's two.
     fn add_small_faces(&mut self, plain: usize) {
         let taps = self
             .module
@@ -719,7 +721,14 @@ impl Sheet {
             return;
         }
         let columns = (loom_style::DARK.faces.min.taps[0] / loom_canvas::GRID).ceil() as u8;
-        for (rows, words) in [(4, "no readouts"), (5, "its readouts")] {
+        let readout_rows = self
+            .module
+            .face()
+            .map_or(1, |(_, face)| crate::faces::readout_rows(self.module, face, columns));
+        let tall = loom_style::DARK.faces.min.taps_readouts[1]
+            + f32::from(readout_rows.saturating_sub(1)) * loom_style::DARK.faces.readout_row;
+        let with = (tall / loom_canvas::GRID).ceil() as u8;
+        for (rows, words) in [(4, "no readouts"), (with, "its readouts")] {
             let size = (
                 f32::from(columns) * loom_canvas::GRID,
                 f32::from(rows) * loom_canvas::GRID,
@@ -753,13 +762,17 @@ impl Sheet {
                     .face_spec()
                     .is_some_and(|face| face.handles.len() > 1)
             };
-            self.cells.push(Cell::new(case.label, patch).posed(Pose {
+            let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some(),
                 widget: focus.map(|(widget, _)| widget),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
                 ..Pose::default()
-            }));
+            });
+            self.cells.push(match case.zoom {
+                Some(zoom) => cell.at(zoom),
+                None => cell,
+            });
         }
         Ok(())
     }
@@ -943,6 +956,14 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
         with_lfo(&mut patch, [target]);
     }
+    if let Some((input, value)) = case.held {
+        module
+            .inputs
+            .iter()
+            .find(|port| port.name == input)
+            .ok_or_else(|| unknown(&format!("no input {input}")))?;
+        module_view::sources::hold(&mut patch, input, value);
+    }
     Ok(patch)
 }
 
@@ -1004,13 +1025,18 @@ fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
         }));
 }
 
-/// The parameters that decide which controls, choices, or graph show.
+/// The parameters that decide which controls, choices, or graph show, or
+/// which span a value reads in.
 fn modes(module: &ModuleDescriptor) -> Vec<usize> {
     let of_params = module.params.iter().flat_map(|spec| {
         [
             spec.options.shown_when.map(|when| when.param),
             spec.options.count_choices.map(|count| count.param),
             spec.options.shapes_graph.then_some(spec.name),
+            match spec.options.db_span {
+                Some(DbSpan::PerChoice { param, .. }) => Some(param),
+                _ => None,
+            },
         ]
     });
     let of_widgets = module.panel.widgets.iter().flat_map(|widget| {
@@ -1061,13 +1087,18 @@ fn widest(module: &ModuleDescriptor, param: usize, text: &mut dyn TextMeasure) -
         words: String::new(),
         width: 0.0,
     };
-    for value in values {
-        let value = spec.clamp(value);
-        // The text follows the range the control takes for the value.
-        let ranged = spec
-            .load_range(None, value)
-            .map_or(*spec, |(range, _)| spec.in_range(range));
-        let words = param::format(&ranged, value);
+    // A value that reads in dB by a choice is measured in every choice's span.
+    let texts = values.into_iter().flat_map(|value| {
+        spec.each_db_span().map(move |spec| {
+            let value = spec.clamp(value);
+            // The text follows the range the control takes for the value.
+            let ranged = spec
+                .load_range(None, value)
+                .map_or(spec, |(range, _)| spec.in_range(range));
+            (value, param::format(&ranged, value))
+        })
+    });
+    for (value, words) in texts {
         if seen.contains(&words) {
             continue;
         }

@@ -5,8 +5,8 @@ use loom_dsp::random::Rng;
 use loom_dsp::reverb::tap_level;
 
 const RATE: f32 = 48_000.0;
-/// Room, Hall, Plate, Cloud, and Spring, by number.
-const EVERY_MODE: [f32; 5] = [0.0, 1.0, 2.0, 3.0, 4.0];
+/// Room, Hall, Plate, Cloud, Spring, and Shimmer, by number.
+const EVERY_MODE: [f32; 6] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
 
 /// Every parameter at its default, then `changes` set.
 fn params(changes: &[(usize, f32)]) -> Vec<f32> {
@@ -154,6 +154,7 @@ fn the_memory_at_192_khz_is_under_2_mb() {
         + memory.diffusers.iter().map(Diffuser::heap_bytes).sum::<usize>()
         + memory.fdn.heap_bytes()
         + memory.spring.heap_bytes()
+        + memory.intervals.iter().map(Intervals::heap_bytes).sum::<usize>()
         + reverb.primes.heap_bytes();
     assert!(bytes < 2_000_000, "{bytes} bytes");
     println!("Reverb memory at 192 kHz: {bytes} bytes");
@@ -202,25 +203,34 @@ fn no_line_passes_the_ceiling_at_the_longest_decay() {
 /// A DC offset held at Hall's input at decay 60 s does not build up in the
 /// network: the late part's DC stays below 0.001. The early taps pass the
 /// offset as copies of the input, a fixed level that never builds (rule 5).
+/// Shimmer holds none either. The DC blocker leaves only the offset's
+/// onset, a slow transient, and the path's 150 Hz high-pass keeps it from
+/// building up on each round. Without it, the late part's DC reaches about
+/// 0.18 here (rule 18).
 #[test]
 fn the_network_holds_no_dc() {
     let offset = 0.5;
     let frames = (20.0 * RATE) as usize;
     let input = vec![offset; frames];
-    let mut reverb = reverb_at(RATE, &[(Reverb::DECAY, 60.0), (Reverb::MIX, 1.0)]);
-    let out = play(&mut reverb, &input, &input);
-    let scale = reverb.state.scale_now;
-    for (side, out) in out.iter().enumerate() {
-        let taps = reverb.state.reflections[1][side].taps();
-        let early: f32 = (0..taps.count())
-            .map(|i| taps.sign(i) * tap_level(taps.seconds(i) * scale))
-            .sum::<f32>()
-            * EARLY_LEVEL
-            * offset;
-        let last = &out[frames - RATE as usize..];
-        let dc = last.iter().map(|&x| f64::from(x)).sum::<f64>() / last.len() as f64;
-        let late = dc - f64::from(early);
-        assert!(late.abs() < 0.001, "side {side}: the late part's DC is {late}");
+    for mode in [HALL, SHIMMER as f32] {
+        let mut reverb = reverb_at(RATE, &[(Reverb::MODE, mode), (Reverb::DECAY, 60.0), (Reverb::MIX, 1.0)]);
+        let out = play(&mut reverb, &input, &input);
+        let scale = reverb.state.scale_now;
+        for (side, out) in out.iter().enumerate() {
+            let taps = reverb.state.reflections[1][side].taps();
+            let early: f32 = (0..taps.count())
+                .map(|i| taps.sign(i) * tap_level(taps.seconds(i) * scale))
+                .sum::<f32>()
+                * EARLY_LEVEL
+                * offset;
+            let last = &out[frames - RATE as usize..];
+            let dc = last.iter().map(|&x| f64::from(x)).sum::<f64>() / last.len() as f64;
+            let late = dc - f64::from(early);
+            assert!(
+                late.abs() < 0.001,
+                "mode {mode}, side {side}: the late part's DC is {late}"
+            );
+        }
     }
 }
 
@@ -332,8 +342,8 @@ fn peak(signal: &[f32]) -> f32 {
 const CLICK_CEILING: f32 = 1e-3;
 
 /// A mode change glides the lengths to the new mode's and crossfades the
-/// early taps and Cloud's all-passes in the lines over 50 ms, so it adds no
-/// click (rule 14). A click is broad,
+/// early taps, Cloud's all-passes in the lines, and Shimmer's path over
+/// 50 ms, so it adds no click (rule 14). A click is broad,
 /// so it shows above 8 kHz, where the 220 Hz sine and its reverb have almost
 /// nothing, even while the glide bends their pitch and level. There the
 /// change stays below -60 dBFS, where a step of 0.01 in the held output
@@ -369,6 +379,12 @@ fn a_mode_change_does_not_click() {
         (3.0, 4.0),
         (4.0, 0.0),
         (2.0, 4.0),
+        (1.0, 5.0),
+        (5.0, 1.0),
+        (5.0, 3.0),
+        (0.0, 5.0),
+        (5.0, 4.0),
+        (4.0, 5.0),
     ];
     for (from, to) in pairs {
         for (side, signal) in play_changes(from, &input, &[(half, to)]).iter().enumerate() {
@@ -384,15 +400,23 @@ fn a_mode_change_does_not_click() {
 /// A change back while the stages' blend runs turns the blend round from
 /// where it is, with no reset, and the lengths turn round from where they
 /// are, so Hall to Room and back, Hall to Cloud and back, Cloud to Hall and
-/// back, and Hall to Spring and back both ways, each 20 ms later, stay below
-/// the click ceiling (rule 14).
+/// back, and Hall to Spring and to Shimmer and back both ways, each 20 ms
+/// later, stay below the click ceiling (rule 14).
 #[test]
 fn a_change_back_mid_blend_does_not_click() {
     let input = sine_220((3.0 * RATE) as usize);
     let half = input.len() / 2;
     let back = half + (0.02 * RATE) as usize;
     let window = half - 4800..half + (0.5 * RATE) as usize;
-    for (from, to) in [(1.0, 0.0), (1.0, 3.0), (3.0, 1.0), (1.0, 4.0), (4.0, 1.0)] {
+    for (from, to) in [
+        (1.0, 0.0),
+        (1.0, 3.0),
+        (3.0, 1.0),
+        (1.0, 4.0),
+        (4.0, 1.0),
+        (1.0, 5.0),
+        (5.0, 1.0),
+    ] {
         for (side, signal) in play_changes(from, &input, &[(half, to), (back, from)])
             .iter()
             .enumerate()
@@ -415,7 +439,10 @@ fn a_change_back_mid_blend_does_not_click() {
 /// drop the stage coming in, Cloud's all-passes in the lines or Room's
 /// taps. Hall to Spring, then Room, drops Spring's share of the mode blend,
 /// which has no taps, and Room's taps come in at that share; Spring to Hall,
-/// then Cloud, drops Hall's taps. The structure blend has only two choices,
+/// then Cloud, drops Hall's taps. Hall to Shimmer, then Room, drops
+/// Shimmer's path, which feeds only the lines, and Room's taps come in at
+/// its share; Shimmer to Hall, then Cloud, drops Hall's share of the same
+/// taps. The structure blend has only two choices,
 /// so there each change turns it round, with no step. Either way the output
 /// can step by at most that share of Hall's or Room's early part, the
 /// larger: 0.5 times the sum of their tap levels at size 70%, times 1.25,
@@ -448,6 +475,8 @@ fn a_third_mode_mid_blend_steps_by_at_most_the_dropped_share() {
         (1.0, 0.0, 3.0),
         (1.0, 4.0, 0.0),
         (4.0, 1.0, 3.0),
+        (1.0, 5.0, 0.0),
+        (5.0, 1.0, 3.0),
     ] {
         let held = play_changes(from, &input, &[]);
         let changed = play_changes(from, &input, &[(half, to), (third, then)]);
@@ -487,19 +516,24 @@ fn a_copy_mid_glide_plays_on_exactly() {
     assert!(!b.copy_state_from(&reverb_at(44_100.0, &[])), "another rate refuses");
 }
 
-/// A reset is a new Reverb, in Room, in Cloud, and in Spring: the same input
-/// gives the same output.
+/// A reset is a new Reverb, in Room, in Cloud, in Spring, and in Shimmer
+/// with Octave down: the same input gives the same output.
 #[test]
 fn a_reset_is_a_new_reverb() {
     let frames = RATE as usize / 2;
     let (left, right) = (noise(7, frames), noise(8, frames));
-    for mode in [0.0, 3.0, 4.0] {
-        let mut used = reverb_at(RATE, &[(Reverb::MODE, mode)]);
+    for settings in [
+        &[(Reverb::MODE, 0.0)][..],
+        &[(Reverb::MODE, 3.0)],
+        &[(Reverb::MODE, 4.0)],
+        &[(Reverb::MODE, 5.0), (Reverb::INTERVAL, 2.0)],
+    ] {
+        let mut used = reverb_at(RATE, settings);
         play(&mut used, &left, &right);
         used.reset();
-        let mut fresh = reverb_at(RATE, &[(Reverb::MODE, mode)]);
+        let mut fresh = reverb_at(RATE, settings);
         let (x, y) = (play(&mut used, &left, &right), play(&mut fresh, &left, &right));
-        assert_eq!(x, y, "mode {mode}");
+        assert_eq!(x, y, "{settings:?}");
     }
 }
 
@@ -778,4 +812,215 @@ fn a_click_in_spring_gives_alternating_echoes() {
         }
         last = Some((place, value));
     }
+}
+
+/// `input` on both sides through Shimmer at Shimmer 100% and mix 1, which
+/// starts at interval `from` and sets Interval to each `(frame, value)` in
+/// turn.
+fn play_interval_changes(from: f32, input: &[f32], changes: &[(usize, f32)]) -> [Vec<f32>; 2] {
+    let mut reverb = reverb_at(
+        RATE,
+        &[
+            (Reverb::MODE, 5.0),
+            (Reverb::MIX, 1.0),
+            (Reverb::SHIMMER, 100.0),
+            (Reverb::INTERVAL, from),
+        ],
+    );
+    let mut out = [Vec::new(), Vec::new()];
+    let mut start = 0;
+    for &(frame, next) in changes.iter().chain(&[(input.len(), from)]) {
+        let part = play(&mut reverb, &input[start..frame], &input[start..frame]);
+        for (side, played) in out.iter_mut().zip(part) {
+            side.extend(played);
+        }
+        reverb.set_param(Reverb::INTERVAL, next);
+        start = frame;
+    }
+    out
+}
+
+/// A case of the interval click test: its name, the interval it starts at,
+/// and its `(frame, value)` changes.
+type IntervalCase = (String, f32, Vec<(usize, f32)>);
+
+/// An Interval change fades the three shifted outputs' weights over 30 ms,
+/// from where they are, so at Shimmer 100%, where the path loops for
+/// seconds, it adds no click above 8 kHz: a change, a change back 10 ms
+/// later, a third interval 10 or 20 ms later, and Interval swept from 0 to 2
+/// over 20 ms a frame at a time, as a cable sweeps it, which passes through
+/// Fifth up. Each stays below the click ceiling of the mode changes
+/// (rule 18).
+#[test]
+fn an_interval_change_does_not_click() {
+    let input = sine_220((3.0 * RATE) as usize);
+    let half = input.len() / 2;
+    let window = half - 4800..half + (0.5 * RATE) as usize;
+    let (ten, twenty) = (480, 960);
+    let mut cases: Vec<IntervalCase> = Vec::new();
+    for (from, to) in [(0.0, 1.0), (1.0, 2.0), (2.0, 0.0), (0.0, 2.0)] {
+        let third = 3.0 - from - to;
+        cases.push((format!("{from} to {to}"), from, vec![(half, to)]));
+        cases.push((
+            format!("{from} to {to} and back"),
+            from,
+            vec![(half, to), (half + ten, from)],
+        ));
+        cases.push((
+            format!("{from} to {to}, {third} at 10 ms"),
+            from,
+            vec![(half, to), (half + ten, third)],
+        ));
+        cases.push((
+            format!("{from} to {to}, {third} at 20 ms"),
+            from,
+            vec![(half, to), (half + twenty, third)],
+        ));
+    }
+    let sweep = (0..=twenty)
+        .map(|n| (half + n, 2.0 * n as f32 / twenty as f32))
+        .collect();
+    cases.push(("swept from 0 to 2".to_string(), 0.0, sweep));
+    for (name, from, changes) in cases {
+        for (side, signal) in play_interval_changes(from, &input, &changes).iter().enumerate() {
+            let change = peak(&above_8_khz(signal)[window.clone()]);
+            assert!(change < CLICK_CEILING, "{name}, side {side}: {change} above 8 kHz");
+        }
+    }
+}
+
+/// After an impulse into Shimmer at decay 0.3 s and Shimmer 100%, and
+/// silence, the path holds no subnormal (rule 16). Its high-pass is exactly
+/// 0, since it is reset once its input is 0 and its output below 1e-20, and
+/// what it returns is exactly 0. Its shifters hold nothing, since a side
+/// whose input has been 0 for 120 ms, twice their window, is cleared: a copy
+/// of them fed silence for that long gives exactly 0. Without the reset, or
+/// without the clear, this test fails. The output's last second holds no
+/// subnormal either.
+#[test]
+fn shimmers_path_holds_no_subnormal_after_silence() {
+    for interval in [0.0, 1.0, 2.0] {
+        let mut input = vec![0.0f32; (10.0 * RATE) as usize];
+        input[0] = 1.0;
+        let mut reverb = reverb_at(
+            RATE,
+            &[
+                (Reverb::MODE, 5.0),
+                (Reverb::DECAY, 0.3),
+                (Reverb::SHIMMER, 100.0),
+                (Reverb::INTERVAL, interval),
+            ],
+        );
+        let out = play(&mut reverb, &input, &input);
+        assert_eq!(reverb.state.returned, [0.0; 2], "interval {interval}");
+        assert_eq!(
+            reverb.state.path_high_pass,
+            [one_pole::OnePole::new(); 2],
+            "interval {interval}"
+        );
+        for (side, intervals) in reverb.memory.intervals.iter().enumerate() {
+            let mut probe = intervals.clone();
+            assert!(
+                (0..reverb.quiet_frames).all(|_| probe.tick(0.0) == [0.0; 3]),
+                "interval {interval}, side {side}: the shifters still hold something"
+            );
+        }
+        for side in &out {
+            assert!(
+                side[side.len() - RATE as usize..].iter().all(|x| !x.is_subnormal()),
+                "interval {interval}"
+            );
+        }
+    }
+}
+
+/// Shimmer's path comes back empty (rule 14): 20 ms into a change to Hall
+/// it still runs, and after 60 ms its shifters are as new, it returns
+/// nothing, and its high-passes are reset. The 20 ms check shows only that
+/// the path still runs; that it is cleared only once its fade out ends is
+/// held by the mode-change click tests and the `reverb_shimmer_changes`
+/// reference. A copy taken 20 ms into that fade, with an Interval change
+/// also running, plays on bit for bit as the original.
+#[test]
+fn shimmer_comes_in_empty() {
+    let frames = RATE as usize;
+    let (left, right) = (noise(17, frames), noise(18, frames));
+    let mut a = reverb_at(
+        RATE,
+        &[(Reverb::MODE, 5.0), (Reverb::DECAY, 1.0), (Reverb::SHIMMER, 100.0)],
+    );
+    play(&mut a, &left, &right);
+    a.set_param(Reverb::MODE, HALL);
+    a.set_param(Reverb::INTERVAL, 1.0);
+    let twenty = (0.02 * RATE) as usize;
+    play(&mut a, &left[..twenty], &right[..twenty]);
+    let fresh = Intervals::new(RATE);
+    assert!(a.state.path_live, "the path is fading out");
+    assert!(
+        a.state.intervals.weights(a.interval_frames).is_some(),
+        "the interval is fading"
+    );
+    assert!(
+        a.memory.intervals[0] != fresh,
+        "the path no longer runs 20 ms into its fade out"
+    );
+
+    let mut b = reverb_at(RATE, &[]);
+    assert!(b.copy_state_from(&a));
+    let forty = (0.04 * RATE) as usize;
+    let (x, y) = (
+        play(&mut a, &left[..forty], &right[..forty]),
+        play(&mut b, &left[..forty], &right[..forty]),
+    );
+    assert!(same_bits(&x, &y), "a copy taken mid-fade plays on differently");
+
+    assert!(!a.state.path_live, "the path is cleared");
+    assert!(a.memory.intervals.iter().all(|intervals| *intervals == fresh));
+    assert_eq!(a.state.returned, [0.0; 2]);
+    assert_eq!(a.state.path_high_pass, [one_pole::OnePole::new(); 2]);
+}
+
+/// While the pre-delay rises from 0 to 250 ms, its read point moves forward
+/// at least half a sample per frame, so the tail is never fed one held
+/// sample; the change still lands (reverb.md, Parameters).
+#[test]
+fn the_predelay_read_point_never_stands_still() {
+    for block in [1, 77, 512] {
+        let mut reverb = reverb_at(RATE, &[(Reverb::PREDELAY, 0.0)]);
+        let silence = vec![0.0; RATE as usize];
+        play_with(&mut reverb, &silence[..512], &silence[..512], block, |_| {});
+        reverb.set_param(Reverb::PREDELAY, MOST_PREDELAY);
+        let mut before = reverb.state.predelay_read.value();
+        let mut fastest: f32 = 0.0;
+        play_with(&mut reverb, &silence, &silence, block, |reverb| {
+            let now = reverb.state.predelay_read.value();
+            // Delay gained per frame, in samples: the read point moves
+            // forward by 1 less this.
+            let gained = (now - before) * RATE / block as f32;
+            assert!(
+                gained <= 0.5 + 1e-3,
+                "block {block}: the read point moved {} samples a frame",
+                1.0 - gained
+            );
+            fastest = fastest.max(gained);
+            before = now;
+        });
+        assert!(fastest > 0.45, "block {block}: the rate never bound ({fastest})");
+        assert_eq!(reverb.state.predelay_read.value(), MOST_PREDELAY, "block {block}");
+    }
+}
+
+/// A reset while the pre-delay's read point is still moving lands it on the
+/// new time at once, with no ramp from the old one (rule 20).
+#[test]
+fn a_reset_lands_the_predelay_at_once() {
+    let mut reverb = reverb_at(RATE, &[(Reverb::PREDELAY, 0.0)]);
+    let silence = [0.0; 512];
+    play(&mut reverb, &silence, &silence);
+    reverb.set_param(Reverb::PREDELAY, MOST_PREDELAY);
+    play(&mut reverb, &silence, &silence);
+    assert!(reverb.state.predelay_read.value() < MOST_PREDELAY, "still moving");
+    reverb.reset();
+    play_with(&mut reverb, &silence[..1], &silence[..1], 1, |_| {});
+    assert_eq!(reverb.state.predelay_read.value(), MOST_PREDELAY);
 }

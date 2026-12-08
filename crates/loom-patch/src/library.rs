@@ -489,6 +489,17 @@ struct Ask<'a> {
     not_read: Vec<(String, String)>,
 }
 
+/// What a library file marked `group` is, which is why it does not refresh
+/// or fill a sub-patch: it is modules to paste (sub-patches.md, Saved groups).
+const GROUP_NOT_SUBPATCH: &str = "a saved group, not a sub-patch";
+
+/// `{subject} is a saved group, not a sub-patch`: why a group file is
+/// refused where a sub-patch is asked for. The refresh says it of `it`, a
+/// swap of the quoted file.
+pub fn group_refusal(subject: &str) -> String {
+    format!("{subject} is {GROUP_NOT_SUBPATCH}")
+}
+
 /// Refreshes the linked definitions of `patch`'s table. `stack` holds the
 /// library paths being read, outermost first, with the name each is known
 /// by, for the loop check. `refreshed` collects the names of the
@@ -538,6 +549,13 @@ fn refresh_table(
                 continue;
             }
         };
+        // A saved group is modules to paste, never a sub-patch: the tile
+        // keeps its stored copy and its ports (sub-patches.md, Saved groups).
+        if file.group {
+            let reason = group_refusal("it");
+            notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
+            continue;
+        }
         // The file's own links first, so what comes in is current, and a
         // link back to a file on the way in is a loop.
         stack.push((path.clone(), name.clone()));

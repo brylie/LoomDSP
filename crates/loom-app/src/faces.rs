@@ -78,12 +78,17 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
     };
+    let readout_widths = match face.draws {
+        FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
+        _ => Vec::new(),
+    };
     FaceView {
         archetype,
         width,
         height,
         handles,
         readout_rows,
+        readout_widths,
         legend: legend(d, face),
         measured: face.measured_output().is_some(),
         name: name(d, face, values),
@@ -111,11 +116,12 @@ pub(crate) fn legend(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<LegendSlot> {
 }
 
 /// The widest a parameter's value text gets, in the face's format: its
-/// text at its minimum, its maximum, and its default, the longest.
+/// text at its minimum, its maximum, and its default, the longest, in every
+/// choice's span when it reads in dB by a choice.
 fn widest_value(spec: &loom_core::ParamSpec) -> String {
-    [spec.min, spec.max, spec.default]
-        .into_iter()
-        .map(|value| value_words(spec, value))
+    // A value that reads in dB by a choice is measured in every choice's span.
+    spec.each_db_span()
+        .flat_map(|spec| [spec.min, spec.max, spec.default].map(|value| value_words(&spec, value)))
         .max_by(|a, b| loom_canvas::text_width(a, LABEL_SIZE).total_cmp(&loom_canvas::text_width(b, LABEL_SIZE)))
         .unwrap_or_default()
 }
@@ -125,8 +131,12 @@ const LABEL_SIZE: f32 = loom_style::DARK.canvas.text.label;
 
 /// The readout lines a face shows at once at their widest: every handle
 /// parameter, or one handle's on a face with more than two handles, which
-/// shows only the picked one's (G8).
+/// shows only the picked one's (G8). A taps face counts the handles it
+/// shows together, as its row does ([`taps_readouts`]).
 pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
+    if matches!(face.draws, FaceDraw::Taps { .. }) {
+        return taps_readouts(d, face);
+    }
     let words = |handle: &loom_core::Handle| -> Vec<String> {
         handle
             .params()
@@ -148,21 +158,79 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
     }
 }
 
+/// A taps face's readout lines at their widest in a narrow row, which
+/// shows each value's short form: a time that can be held, and a choice,
+/// keep ", held" (module-faces.md, The taps face, Readouts). Of the
+/// handles that take each other's place, as the Delay's Time and Note,
+/// only the widest counts, since they never show together; with more than
+/// two shown at once, only the widest handle's, as [`widest_readouts`]
+/// counts.
+fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
+    let alternates = taps::alternates(d, face);
+    let line = |handle: &loom_core::Handle| -> Option<String> {
+        let spec = d.params.iter().find(|spec| spec.name == handle.along)?;
+        let words = if spec.options.choices.is_empty() {
+            widest_value(spec)
+        } else {
+            spec.options
+                .choices
+                .iter()
+                .max_by(|a, b| {
+                    loom_canvas::text_width(a, LABEL_SIZE).total_cmp(&loom_canvas::text_width(b, LABEL_SIZE))
+                })
+                .map(|name| (*name).to_string())
+                .unwrap_or_default()
+        };
+        let held = if spec.unit == "s" || !spec.options.choices.is_empty() {
+            ", held"
+        } else {
+            ""
+        };
+        Some(format!("{} {words}{held}", spec.label))
+    };
+    let width = |line: &String| loom_canvas::text_width(line, LABEL_SIZE);
+    // Each handle, or of a pair that take each other's place, the wider.
+    let lines: Vec<String> = (0..face.handles.len())
+        .filter(|&index| !alternates.iter().any(|&(from, to)| from == index && to < index))
+        .filter_map(|index| {
+            let mine = line(&face.handles[index]);
+            let other = alternates
+                .iter()
+                .find(|&&(from, _)| from == index)
+                .and_then(|&(_, to)| line(&face.handles[to]));
+            match (mine, other) {
+                (Some(a), Some(b)) => Some(if width(&b) > width(&a) { b } else { a }),
+                (a, b) => a.or(b),
+            }
+        })
+        .collect();
+    if lines.len() > 2 {
+        lines
+            .into_iter()
+            .max_by(|a, b| width(a).total_cmp(&width(b)))
+            .into_iter()
+            .collect()
+    } else {
+        lines
+    }
+}
+
 /// How many rows of readouts a face takes: none with no handle, one where
 /// every readout it shows at once fits on one row at 11 px, and else one
 /// per handle parameter, so no readout on a built-in face is cut (G8;
 /// navigator, 2026-12-02).
 pub(crate) fn readout_rows(d: &ModuleDescriptor, face: &FaceSpec, width: u8) -> u8 {
-    let lines = widest_readouts(d, face);
-    if lines.is_empty() {
-        return 0;
-    }
     let room = f32::from(width) * loom_canvas::GRID - 2.0 * loom_style::DARK.faces.well.padding;
-    if loom_canvas::text_width(&lines.join("   "), LABEL_SIZE) <= room {
-        1
-    } else {
-        u8::try_from(lines.len()).unwrap_or(u8::MAX)
-    }
+    loom_canvas::rows_for(&readout_widths(&widest_readouts(d, face)), room)
+}
+
+/// Each readout line's width at the label size, as the canvas counts rows
+/// by ([`loom_canvas::rows_for`]).
+fn readout_widths(lines: &[String]) -> Vec<f32> {
+    lines
+        .iter()
+        .map(|line| loom_canvas::text_width(line, LABEL_SIZE))
+        .collect()
 }
 
 /// A face's stable name: its module, its kind of face, and its mode, such
@@ -358,6 +426,7 @@ pub(crate) fn value(
         parts,
         picture: loom_canvas::FacePicture::Response,
         choices: Vec::new(),
+        handle_meanings: Vec::new(),
     }
 }
 

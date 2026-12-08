@@ -19,7 +19,7 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 110.0}, position: Some((-525.0, 300.0))),
-        PatchModule(id: 2, kind: "loom.clock.clock@1", params: {"rate": 9.0}, position: Some((-525.0, -360.0))),
+        PatchModule(id: 2, kind: "loom.clock.clock@1", params: {"rate": 9.0}, position: Some((-525.0, -540.0))),
         PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.002, "curve": 0.5, "decay": 0.12, "mode": 1.0}, position: Some((-180.0, -360.0))),
         PatchModule(id: 4, kind: "loom.osc.saw@1", params: {"octave": 0.0}, position: Some((-525.0, -60.0))),
         PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 3200.0, "resonance": 0.25}, position: Some((-180.0, -60.0))),

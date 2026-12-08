@@ -1177,6 +1177,7 @@ fn the_open_command_answers_after_the_check() {
         library: "Outer.ron".to_string(),
         name: "Outer".to_string(),
         roles: Vec::new(),
+        group: false,
     };
     let place = loom_canvas::BrowserPlacement::Pointer(loom_ui_core::Point::new(0.0, 0.0));
     app.insert_library_item(&item, false, place);
@@ -1239,6 +1240,91 @@ fn the_save_command_answers_when_the_save_has_ended() {
     let why = third.try_recv().unwrap().unwrap_err();
     assert!(why.starts_with("Could not save \"Song.ron\""), "{why}");
     assert!(!app.run_held_work(0));
+}
+
+/// `save_selection` writes the selection as a saved group at a path, with no
+/// dialog, and answers once the file and its audio are written. A selection
+/// with nothing to save is an error, and so is an empty one
+/// (sub-patches.md, Saved groups).
+#[test]
+fn save_selection_writes_a_group_and_answers_when_written() {
+    use crate::audio_data::tests::{app_with_module, kick, load};
+    let dir = TempDir::new("control-save-selection");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let path = dir.join("Drum.ron");
+    let line = serde_json::json!({ "cmd": "save_selection", "path": path }).to_string();
+
+    let refused = run(&mut app, &line).unwrap_err();
+    assert_eq!(refused, "Nothing selected to save");
+    let transport = app
+        .session
+        .controller
+        .graph()
+        .nodes()
+        .find(|(_, node)| node.descriptor.kind().starts_with("loom.clock.transport"))
+        .map(|(id, _)| id.0)
+        .expect("a patch has a Transport");
+    app.session.selection = [transport].into();
+    assert_eq!(run(&mut app, &line).unwrap_err(), crate::library_group::NOTHING_TO_SAVE);
+    app.session.selection.clear();
+    assert!(!path.exists());
+
+    app.session.selection = [module.0].into();
+    let held = crate::dialogs::fake::hold_work();
+    let answer = start(&mut app, &line);
+    show_frames(&mut app);
+    assert!(answer.try_recv().is_err(), "it waits for the audio");
+    assert!(app.run_held_work(0));
+    show_frames(&mut app);
+    assert_eq!(
+        answer.try_recv().unwrap(),
+        Ok(serde_json::Map::new()),
+        "a save answers with no fields"
+    );
+    drop(held);
+    let saved = loom_patch::Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(saved.group);
+    assert_eq!(saved.metadata.name, "Drum");
+    assert!(dir.join("Drum.audio").is_dir(), "the audio is beside the file");
+}
+
+/// A group save to the path of a sub-patch save that waits for its audio is
+/// asked again as it is written: the sub-patch is there by then, so the
+/// group is refused and the sub-patch stays (sub-patches.md, Saved groups).
+#[test]
+fn a_group_queued_behind_a_sub_patch_save_does_not_replace_it() {
+    use crate::audio_data::tests::{app_with_module, kick, load};
+    let dir = TempDir::new("control-queued-group");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    app.session.selection = [module.0].into();
+    app.make_subpatch();
+    let instance = *app.session.selection.iter().next().unwrap();
+    let path = dir.join("Pad.ron");
+    let held = crate::dialogs::fake::hold_work();
+    crate::files::fake::answer_save(Some(path.clone()));
+    let _ = app.send(Message::SaveToLibrary(instance));
+    assert!(!path.exists(), "the sub-patch save waits: {}", app.alerts.status());
+    let line = serde_json::json!({ "cmd": "save_selection", "path": path }).to_string();
+    let answer = start(&mut app, &line);
+    show_frames(&mut app);
+    for _ in 0..8 {
+        if crate::dialogs::fake::held_work() == 0 {
+            break;
+        }
+        assert!(app.run_held_work(0));
+        show_frames(&mut app);
+    }
+    drop(held);
+    show_frames(&mut app);
+    let why = answer.try_recv().unwrap().unwrap_err();
+    assert!(
+        why.ends_with("Pad.ron already exists and is not a saved group. Choose another name."),
+        "{why}"
+    );
+    let saved = loom_patch::Patch::from_ron(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(!saved.group, "the sub-patch is still there");
 }
 
 /// At most 16 commands wait for one save. One more fails, and the others are answered.

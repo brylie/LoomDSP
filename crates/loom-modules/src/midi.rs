@@ -530,7 +530,8 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
             default: 0.005,
             unit: "s",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .time(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(ControllerIn::new(config.sample_rate))),
     panel: Panel::new(

@@ -325,6 +325,10 @@ pub(crate) struct RightPtr {
     pub port: u16,
     pub output: bool,
     pub ptr: *mut f32,
+    /// True while a stereo cable reaches the input now. False while the
+    /// right side only fades to the left after a mono cable took the stereo
+    /// one's place (live-patching.md, rule 9). Always true on an output.
+    pub stereo: bool,
 }
 
 /// Access to a module's input and output buffers for one call.
@@ -340,7 +344,9 @@ pub struct PortIo<'a> {
     /// its per-sample buffer. Empty when nothing on this module is modulated.
     params: &'a [(u16, *const f32)],
     /// Right-hand buffers of `Stereo` ports. A `Stereo` input missing here
-    /// reads its left buffer on both sides.
+    /// reads its left buffer on both sides. Each input's entry says whether
+    /// a stereo cable reaches it now ([`RightPtr::stereo`]), as `connected`
+    /// says whether any cable does; [`PortIo::is_stereo_input`] reads it.
     right: &'a [RightPtr],
     bundles: &'a [BundlePort],
     connected: u64,
@@ -643,6 +649,26 @@ impl<'a> PortIo<'a> {
             .iter()
             .find(|right| right.port == port && right.output == output)
             .map(|right| right.ptr)
+    }
+
+    /// True when a stereo cable is plugged into `Stereo` input `index`, as
+    /// [`is_connected`](Self::is_connected) says a cable is, so its two sides
+    /// may differ. False for a mono cable, no cable, or any input that is not
+    /// `Stereo`. A voice past a narrower bundle reads its default
+    /// ([`uses_default`](Self::uses_default)). When a mono cable takes a
+    /// stereo one's place, it is false from the first call of the new
+    /// schedule, while the right side fades to the left over the cable fade
+    /// (live-patching.md, rule 9). A module
+    /// that treats the two widths differently, such as a pan that becomes a
+    /// balance, reads it, and can glide over that same fade.
+    #[inline]
+    pub fn is_stereo_input(&self, index: usize) -> bool {
+        let Ok(port) = u16::try_from(index) else {
+            return false;
+        };
+        self.right
+            .iter()
+            .any(|right| right.port == port && !right.output && right.stereo)
     }
 
     /// Both channels of a `Stereo` input, left then right. A mono cable or
@@ -990,6 +1016,7 @@ pub mod testing {
                                 port: port as u16,
                                 output,
                                 ptr,
+                                stereo: true,
                             });
                         }
                     }
@@ -1080,6 +1107,7 @@ pub mod testing {
                 port: u16::try_from(port).expect("port index fits in u16"),
                 output: true,
                 ptr: buffer.as_mut_ptr(),
+                stereo: true,
             })
             .collect();
         let mask = connected
@@ -1118,10 +1146,27 @@ pub mod testing {
             .or_else(|| inputs.first().map(|i| i.len()))
             .or_else(|| assigned.first().map(|(_, values)| values.len()))
             .unwrap_or(0);
+        let ctx = ProcessContext::new(sample_rate, frames, &[]);
+        run_assigned_with_context(module, &ctx, inputs, connected, outputs, assigned);
+    }
+
+    /// Like [`run_assigned`], with the given context, so a test can give
+    /// the transport as well as parameter assignments
+    /// (`ProcessContext::with_transport`).
+    ///
+    /// Every input, output, and assigned slice must have `ctx`'s frame count.
+    pub fn run_assigned_with_context(
+        module: &mut dyn Module,
+        ctx: &ProcessContext<'_>,
+        inputs: &[&[f32]],
+        connected: &[bool],
+        outputs: &mut [&mut [f32]],
+        assigned: &[(usize, &[f32])],
+    ) {
+        let frames = ctx.frames;
         assert!(inputs.iter().all(|i| i.len() == frames));
         assert!(outputs.iter().all(|o| o.len() == frames));
         assert!(assigned.iter().all(|(_, values)| values.len() == frames));
-        let ctx = ProcessContext::new(sample_rate, frames, &[]);
         let input_ptrs: Vec<*const f32> = inputs.iter().map(|i| i.as_ptr()).collect();
         let output_ptrs: Vec<*mut f32> = outputs.iter_mut().map(|o| o.as_mut_ptr()).collect();
         let mut right_buffers = vec![vec![0.0; frames]; outputs.len()];
@@ -1132,6 +1177,7 @@ pub mod testing {
                 port: u16::try_from(port).expect("port index fits in u16"),
                 output: true,
                 ptr: buffer.as_mut_ptr(),
+                stereo: true,
             })
             .collect();
         let param_ptrs: Vec<(u16, *const f32)> = assigned
@@ -1163,7 +1209,7 @@ pub mod testing {
                 frames,
             )
         };
-        module.process(&ctx, &mut io);
+        module.process(ctx, &mut io);
     }
 }
 

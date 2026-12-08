@@ -454,6 +454,24 @@ fn a_missing_or_unreadable_library_file_keeps_the_stored_copy_with_a_note() {
     assert!(!loads(&linked).1.is_flat());
 }
 
+/// A linked file that has become a saved group never replaces the
+/// sub-patch: the tile keeps its stored copy and its ports, with a note
+/// (sub-patches.md, Saved groups).
+#[test]
+fn a_linked_file_that_is_now_a_group_keeps_the_stored_copy() {
+    let mut linked = patch(LINKED);
+    let before = linked.clone();
+    let group = VOICE.replacen("Patch(", "Patch(group: true, ", 1);
+    let notes = linked.refresh_linked(&library(&[("Voices/Voice.ron", &group)]), &registry());
+    assert_eq!(linked, before);
+    assert_eq!(
+        notes.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        [
+            "Voice: the library file \"Voices/Voice.ron\" does not load (it is a saved group, not a sub-patch), so its stored copy is used."
+        ]
+    );
+}
+
 /// A library file that gained a Transport is refreshed without it: its
 /// cables become ports, and the note says so (Linked library items; rule 8).
 #[test]

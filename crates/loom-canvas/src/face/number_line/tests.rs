@@ -9,6 +9,7 @@ fn layout() -> FaceLayout {
         height: 3,
         handles: Vec::new(),
         readout_rows: 0,
+        readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
         name: "Add number line".to_string(),

@@ -1158,3 +1158,27 @@ fn the_range_list_offers_what_holds_a_narrower_range() {
     go_inside(&mut ui, 1);
     assert_eq!(offered(&mut ui).0, all);
 }
+
+/// Low and High read a value whose dB span follows another in the span of
+/// the module's own values: Drive's `drive` in Fuzz reaches "+48 dB", and
+/// "+24 dB" typed in High is half its range (shapers.md, rule 41).
+#[test]
+fn a_span_that_follows_the_mode_is_read_in_it() {
+    let drive = patch(false)
+        .replace(
+            r#"PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.distort.drive@1", params: {"mode": 5.0},"#,
+        )
+        .replace(
+            r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,
+            r#"Exposed(name: "Cutoff", module: 2, param: "drive"),"#,
+        )
+        .replace(r#"Exposed(name: "Resonance", module: 2, param: "resonance"),"#, "");
+    let mut ui = open(&drive);
+    turn_on(&mut ui);
+    pick(&mut ui, "Cutoff, knob");
+    assert_eq!(text(&ui, Row::High).1, "+48 dB");
+    type_in(&mut ui, Row::High, "+24 dB");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(range(&ui, "Cutoff"), Some((0.0, 0.5)));
+}

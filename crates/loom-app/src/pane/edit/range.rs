@@ -138,7 +138,11 @@ impl App {
         let session = &self.session;
         let graph = session.controller.graph();
         let item = session.hierarchy.item_range(graph, &session.level, name)?;
-        let spec = *graph.node(item.module)?.descriptor.params.get(item.index)?;
+        // The full range, with a span in dB that follows another value
+        // resolved from the module's values; not `Node::spec`, which
+        // narrows to the control range.
+        let node = graph.node(item.module)?;
+        let spec = node.descriptor.spec_at(item.index, &node.params)?;
         Some(WidgetRange::new(item, spec))
     }
 

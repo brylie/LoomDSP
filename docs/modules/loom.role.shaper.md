@@ -27,6 +27,7 @@ ID `loom.role.shaper` · Version 1
 
 ## Modules that fill this role
 
+- [Drive](loom.distort.drive.md)
 - [Shaper](loom.distort.shaper.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

@@ -90,7 +90,9 @@ fn moved(
         return None;
     }
     let index = resolved.parameter_index(param)?;
-    let spec = resolved.descriptor.params.get(index)?;
+    // At the module's values, so a value that reads in dB by a choice
+    // reads with the span of the choice saved.
+    let spec = resolved.descriptor.spec_at(index, &resolved.params)?;
     let saved = *resolved.params.get(index)?;
     let above = saved > spec.max;
     (above || saved < spec.min).then(|| MovedValue {

@@ -13,4 +13,6 @@ pub(crate) const TONE_WORDS: loom_core::Centred = loom_core::Centred {
     below: "Dark",
     centre: "Flat",
     above: "Thin",
+    below_typed: "",
+    above_typed: "",
 };

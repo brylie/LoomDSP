@@ -137,6 +137,18 @@ pub(crate) fn value(
             .iter()
             .map(|handle| choice_places(d, handle.along, params, tempo, choice_place, axis))
             .collect(),
+        // A level handle's height is a repeat's level, which its value
+        // alone does not say (module-faces.md, The taps face, The handles).
+        handle_meanings: face
+            .handles
+            .iter()
+            .enumerate()
+            .map(|(index, handle)| match (handle.level, picture.hollow == Some(index)) {
+                (true, true) => "the level the next pass comes back at",
+                (true, false) => "the height of the second repeat",
+                (false, _) => "",
+            })
+            .collect(),
     }
 }
 

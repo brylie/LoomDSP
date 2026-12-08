@@ -23,7 +23,7 @@ use loom_dsp::loudness::LevelMatch;
 use loom_dsp::noise::{Colour, Noise};
 use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
 use loom_dsp::phase::{fraction, warp};
-use loom_dsp::pitch_shift::PitchShifter;
+use loom_dsp::pitch_shift::{Intervals, PitchShifter};
 use loom_dsp::random::{Drift, Rng};
 use loom_dsp::reduce::{Dither, Hold, round_to, step_size};
 use loom_dsp::resample::Resampler;
@@ -468,6 +468,20 @@ fn the_pitch_shifter_never_allocates() {
             assert!(copy.copy_from(shifter));
             copy.reset();
         }
+    });
+}
+
+/// Three intervals of one signal: their ticks, a copy, and a reset.
+#[test]
+fn the_intervals_never_allocate() {
+    let mut intervals = Intervals::new(RATE);
+    let mut copy = Intervals::new(RATE);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            intervals.tick(falling_peaks(i));
+        }
+        assert!(copy.copy_from(&intervals));
+        copy.reset();
     });
 }
 

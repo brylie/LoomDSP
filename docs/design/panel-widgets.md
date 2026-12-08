@@ -341,7 +341,7 @@ A display value shown as text: a count, a current step, a detected pitch, a posi
 
 - **Binds to:** a display value of the Level kind. Its format comes from the display value's range: a plain number with a set number of decimals and the unit, a note name with cents, such as "A4 +12¢", or choice names (for example, which input a selector passes). A value that is not finite reads "--". The registry refuses a Trigger display value. *Why:* reading a trigger takes it, and the watcher is its only reader ([Lights for one-sample triggers](panels.md#lights-for-one-sample-triggers)).
 - **Its own text:** a module may form the text itself, from its display values and its parameters, with a text function on the widget (`Widget::readout_text`), as a shape preview has its sampler. The Delay writes "1/8 dotted, 375 ms" this way ([delay effect, Panel](delay-effect.md#panel)). The readout still binds one display value. The text reads every level display value of the module from one reading of the light thread's, the same reading a spoken line from the module's panel uses, so the two always agree, and a new reading or a parameter change refreshes it. A trigger reads 0, because reading one takes it. On a sub-patch's surface the readout keeps the module's text. *Why:* some text joins several values, and only the module knows how. Values read at different moments could join into a text that was never true, and a text read straight from the engine would change with no new reading, so a screen reader's copy of it would go stale.
-- **Update rate:** at most 10 times a second, and only when the shown text changes, even while a light on the same screen fades at 30 Hz. *Why:* text that changes faster cannot be read, and each change lays out text again.
+- **Update rate:** at most 10 times a second, and only when the shown text changes, even while a light on the same screen fades at 30 Hz. A readout with its own text sends any change in its display value once the 10th of a second has passed, because only the module knows which changes alter its text. The values one module's own text reads change together, on one 10th of a second: when any of them changes, all of them are sent at once. *Why:* text that changes faster cannot be read, and each change lays out text again. *Why any change for its own text:* the display value's range does not know the module's text, so a change too small for the range's text, such as a falling peak near silence or a pitch a few cents off, would hold a stale text for ever. *Why together:* a text that reads several values, such as a Delay's time and its held state, would otherwise join a new value with an old one, such as "held at 7.6 ms" while the time is 20 ms.
 - **Pointer:** a display. Pressing or dragging selects or moves the tile.
 - **Screen reader:** reads the text, but does not announce each change. *Why:* a value read out 10 times a second would drown everything else.
 - **Reduced step:** the text, drawn in full (rule 9).
@@ -397,6 +397,48 @@ One signal against another: the first moves the trace left and right, the second
 - **Size:** 6 × 6 grid units, resizable with the tile ([panels](panels.md#resizable-tiles)). The frame, the cross, and the trace stay in the largest centred square of the widget. *Why:* both axes then have the same scale, so a circle stays a circle and `rotate` looks like 45 degrees. A stretched frame would draw a circle as an ellipse, which reads as a different phase.
 - **Explainer:** `docs/learn/reading-an-xy-scope.md` (phase, stereo width, and why a circle means a quarter cycle), written with the widget and linked from this section and the module's help.
 - **Acceptance criteria**, following the checklist in [Acceptance criteria](#acceptance-criteria): the registry refuses an XY scope bound to anything but two outputs of its own module; a sine on `x` and a quarter-cycle-later sine on `y` draw a circle (geometry test on the point list); the frame stays square on a grown tile; equal signals draw a diagonal and, with `rotate`, a vertical line; points outside `range` clamp to the edge and never wrap; two samples in a trace always come from the same block (paired-probe test); the widget is in `App::ui_snapshot`; the Reduced step draws the frame and one point; a silent or still signal draws no frames; the widget is on a test module from [#208](https://github.com/brylie/LoomDSP/issues/208).
+
+### Number module
+
+**Status:** Implemented. Code: `crates/loom-modules/src/display/number.rs`.
+
+A signal's value as a number on the tile: the number mode of the Probe (MT-VIEW-01), beside the Scope and the XY scope. It uses a [Readout](#readout) with its own text.
+
+- **Module: `loom.display.number`**, "Number", category Display, in the same browser group as the Scope and the XY scope. Its description has the words number, readout, pitch, and level, so a search finds it.
+
+| | |
+|---|---|
+| Inputs | `in` (default 0), per channel |
+| Outputs | `out`, the input passed through bit for bit |
+| Parameters | `show`, labelled "Show as": a select list of Value (default), Note, Pitch in Hz, Peak dB, and Percent |
+| Displays | `value` (Level): the number the readout writes. `connected` (Level): 1 while `in` has a cable, 0 without. `shown_as` (Level): the Show as choice the module plays, 0 to 4 |
+| Panel | 6 × 4: the select list on top and the readout under it, each 6 wide |
+
+- **What each choice writes:**
+  - **Value:** the plain number to three decimals, such as "0.250" and "−1.500". It is the default, so a new Number on an LFO or a knob's signal reads a number, not a note name the signal never meant.
+  - **Note:** the input as a pitch, 0.1 per octave with 0.0 as middle C, as a note name and cents, such as "C4" or "A4 +12¢" (the house note text).
+  - **Pitch in Hz:** the input as a pitch, as a frequency: two decimals below 10 Hz and one from 10 Hz up, such as "0.25 Hz" and "440.0 Hz". The switch looks at the rounded value, so 9.996 Hz reads "10.0 Hz", not "10.00 Hz". *Why two below 10 Hz:* an LFO rate of 0.25 Hz would read "0.3 Hz" with one.
+  - **Peak dB:** the peak level in the house gain text, to one decimal with a true minus sign, such as "−6.0 dB" or "+6.0 dB", and "−∞ dB" at silence.
+  - **Percent:** the number times 100, to one decimal, such as "25.0 %" and "−25.0 %".
+  - **A true minus sign.** Value and Percent write a negative number with a true minus sign (U+2212), not a hyphen, as Peak dB does. The house number text keeps its hyphen; only the Number changes it. *Why:* one readout that switches between units should write the sign one way.
+- **Note and Pitch in Hz use 12 equal steps from middle C.** A patch with its own tuning still reads 12-step names and frequencies. *Why:* the readout's text runs on the UI thread from the module's display values and parameters, which do not carry the patch's tuning.
+- **Which value it shows.** Value, Note, Pitch in Hz, and Percent show the latest sample. Peak dB shows the peak, kept per sample in the module, with the house meter's ballistic: it rises at once and falls 60 dB a second, the whole 60 dB range of the [level meter](panels.md#meter-widget) in about a second. A peak below -120 dB counts as silence and reads "−∞ dB", a second after it passes the meter's floor. *Why a floor:* a peak falling for ever would reach the slow subnormal numbers and never read silence. *Why:* a control signal is read for where it is now, and a level for how loud it got, as a meter is. A peak per sample is the same at any block size.
+- **No cable.** With no cable in `in`, the readout says "Not connected". Before its first reading, a Number with a cable says "Not connected" too: with no audio device, in a screenshot taken before any frame, or for a moment at start. *Why:* until a reading arrives the app has nothing to show, and showing a made-up value would be worse. *Why:* the readout shows an absence, not a made-up 0, so it fits [ADR-0043](../adr/0043-unpatched-means-normalled.md). *Why words, not "--":* a screen reader speaks a readout's text, and "dash dash" tells a listener nothing. The words are clearer to a sighted player too.
+- **Values that are not finite** read "--", and they do not enter the dB peak, so it recovers. Minus infinity reads "--" in Pitch in Hz too.
+- **Show as follows modulation.** The readout writes the choice the module plays, which it reports as `shown_as`, not the knob's choice. An assignment on Show as changes the unit the readout writes, and which value it shows. *Why:* every parameter can be a modulation target, and a readout that kept the knob's unit would lie. A Quality takes no modulation because a change crossfades over 5 ms ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md), decision 4). A change of Show as only changes how the number is written, and switching a readout's unit from a macro or a sequence has uses.
+- **Changing Show as.** The value and its unit come from the same block, unless a read overlaps a write, so the readout never writes a sample value as a peak. A knob change shows once the engine has run the next block and the readout's 10th of a second has passed. While the engine is not running, the readout keeps the last block's value and unit.
+- **Voices and stereo.** The module runs per voice and per side, and the readout reads voice 1 and the left side, as every display does ([polyphony](polyphony.md), rule 9; [stereo](stereo.md), rule 16).
+- **Not built:** a hold choice that keeps the highest or lowest value.
+- **Acceptance criteria:**
+  - [x] Each choice writes its unit for known values: middle C as "C4", an octave up as "C5", A4 as "A4" and "440.0 Hz", 0.25 Hz as "0.25 Hz", 9.99 Hz as "9.99 Hz", 9.996 Hz as "10.0 Hz", 10.5 Hz as "10.5 Hz", 12 cents sharp as "A4 +12¢", 0.25 as "0.250" and "25.0 %", -1.5 as "−1.500" and -0.25 as "−25.0 %", a peak of 1.0 as "0.0 dB", 0.5 as "−6.0 dB", and 2.0 as "+6.0 dB" (`each_choice_writes_its_unit`).
+  - [x] No cable reads "Not connected" in every choice; a value that is not a number reads "--"; silence reads "−∞ dB" (`absence_and_silence`, `no_cable_reads_as_not_connected`).
+  - [x] The input passes through unchanged, and Value shows the latest sample (`passes_through_and_shows_the_latest_sample`).
+  - [x] The readout writes the choice the module played, not the knob's (`the_readout_follows_the_choice_the_module_played`).
+  - [x] An assignment moves Show as, and the module reports the choice it played and the value that choice shows: Percent the latest sample, Peak dB the peak (`number_follows_a_modulated_show_as`, `number_reports_the_peak_for_a_modulated_peak_db`).
+  - [x] The dB peak rises at once, reads -30 dB half a second after a full-scale sample and -60 dB a second after, the same at block sizes 1, 77, and 512 (`the_db_peak_rises_at_once_and_falls_60_db_a_second`).
+  - [x] The peak reaches silence and ignores values that are not finite (`the_peak_reaches_silence_and_ignores_values_that_are_not_finite`).
+  - [x] The peak flushes to silence at -120 dB: above 0 at 1.9 s after a full-scale sample and exactly 0 at 2.01 s, at block sizes 1, 77, and 512 (`the_peak_flushes_to_silence_at_minus_120_db`).
+  - [x] A readout with its own text sends any change in its value once the interval has passed (`a_value_an_own_text_reads_sends_any_change`, `a_value_an_own_text_reads_waits_the_interval`), and the values of one module change together (`a_modules_own_text_values_change_together`); a module whose text lights are new shows its reading at once (`a_module_back_with_new_text_lights_shows_its_reading_at_once`).
 
 ### Level history
 
@@ -596,7 +638,7 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 | Toggle | MT-MIX-01 mute, MT-ENV-01 loop, MT-DELAY-04 ping-pong, MT-SRC-01 sync |
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |
 | Range | MT-RAND-01 range, MT-LEVEL-05 limits, MT-LEVEL-03 range map, MT-LOGIC-01 window, MT-NOTE-07 pitch and velocity ranges, MT-SAMPLE-05 zones, MT-SEQ-04 note range |
-| Readout | MT-VIEW-01 number mode, MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-CLOCK-01 position, MT-ROUTE-01 current input, MT-ARR-05 current part |
+| Readout | MT-VIEW-01 number mode (`loom.display.number`), MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-CLOCK-01 position, MT-ROUTE-01 current input, MT-ARR-05 current part |
 | Meter on a display value | MT-DYN-01 gain reduction, MT-ENV-04 level, MT-DYN-02, MT-VIEW-05 and MT-PITCH-04 (centre-zero), MT-ENV-05 |
 | XY scope | MT-VIEW-01 XY mode, MT-MIX-03 stereo width, MT-SRC-04 attractors, MT-SRC-12, MT-FILTER-10 (the two outputs make a circle), MT-PHASE-05 (phase in against phase out shows the warp), MT-RAND-01 walk (its two outputs as X and Y) |
 | Curve, data | MT-ENV-02, MT-MOD-02 (drawn LFOs, section curves for FR-LIB-16, velocity and keytracking curves), MT-SHAPE-01 drawn curve, TR-01 drawn shape (so MT-SRC-01 and MT-MOD-01) |

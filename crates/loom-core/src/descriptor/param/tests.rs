@@ -461,6 +461,8 @@ fn tone() -> ParamSpec {
         below: "Dark",
         centre: "Flat",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     })
 }
 
@@ -482,6 +484,56 @@ fn centred_words_follow_the_value() {
     assert_eq!(spec.value_text(-0.0), "Flat");
     assert_eq!(spec.default_text(), "Flat");
     assert_eq!(spec.range_text(), "Dark 100% to Thin 100%");
+}
+
+/// The words of a pan, short on the panel, with a longer word to type.
+fn pan() -> ParamSpec {
+    tone().centred(&Centred {
+        below: "L",
+        centre: "Centre",
+        above: "R",
+        below_typed: "Left",
+        above_typed: "Right",
+    })
+}
+
+/// A side's longer typed word reads as its short word, in any case: "left
+/// 40" and "l 40" are the same. A word that only starts with the letter is
+/// refused, and the shown text keeps the short word.
+#[test]
+fn a_centred_side_types_in_as_its_word_or_its_longer_word() {
+    let spec = pan();
+    assert_eq!(spec.parse_value_text("left 40"), Ok(-0.4));
+    assert_eq!(spec.parse_value_text("l 40"), Ok(-0.4));
+    assert_eq!(spec.parse_value_text("Right 25%"), Ok(0.25));
+    assert_eq!(spec.parse_value_text("R 25"), Ok(0.25));
+    assert!(spec.parse_value_text("lots 40").is_err());
+    assert_eq!(spec.value_text(-0.4), "L 40%");
+}
+
+/// A typed word must be empty, or a longer word that starts with its own
+/// side's word, so it can never name the other side.
+#[test]
+fn a_centred_typed_word_starts_with_its_sides_word() {
+    assert_eq!(pan().check_choices(), Ok(()));
+    let words = |below_typed, above_typed| {
+        tone()
+            .centred(Box::leak(Box::new(Centred {
+                below: "L",
+                centre: "Centre",
+                above: "R",
+                below_typed,
+                above_typed,
+            })))
+            .check_choices()
+    };
+    assert_eq!(words("left", "RIGHT"), Ok(()), "case is ignored");
+    for (below, above) in [("Right", "Right"), ("L", "Right"), ("Left", "Left"), ("Left", "R")] {
+        assert!(
+            words(below, above).unwrap_err().contains("typed word"),
+            "{below} and {above}"
+        );
+    }
 }
 
 /// A typed number still works, and so do the words.
@@ -509,6 +561,8 @@ fn centred_words_need_a_centre() {
         below: "Dark",
         centre: " ",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     });
     assert!(empty.check_choices().unwrap_err().contains("empty"));
 }
@@ -547,6 +601,8 @@ fn a_value_in_db_is_checked() {
         below: "Dark",
         centre: "Flat",
         above: "Thin",
+        below_typed: "",
+        above_typed: "",
     };
     let mut centred = drive();
     centred.options.centred = Some(words);
@@ -667,6 +723,8 @@ fn a_whole_value_is_checked() {
         below: "Low",
         centre: "Mid",
         above: "High",
+        below_typed: "",
+        above_typed: "",
     };
     let mut centred = depth();
     centred.options.centred = Some(words);
@@ -709,4 +767,127 @@ fn a_percent_descriptor_stays_a_percent_on_a_panel() {
     let narrow = start.in_range(ParamRange::new(0.0, 0.5)).as_share(&start);
     assert!(narrow.options.percent);
     assert_eq!(narrow.value_text(0.25), "50%", "a share of its own range");
+}
+
+/// A smoothing time that reaches 0, as the Controller's: 0 to 0.5 s.
+const SMOOTHING: ParamSpec = param("smoothing", 0.0, 0.5, 0.005, "s").time();
+
+/// The time mapping's ends are exactly 0 and the maximum, and the floor is
+/// the first stop above 0 (modulation.md, Parameter mapping).
+#[test]
+fn a_time_mapping_runs_from_0_to_its_maximum() {
+    // Built at run time too, not only in a constant, so `time` runs here.
+    let built = param("smoothing", 0.0, 0.5, 0.005, "s").time();
+    assert_eq!(built.options.mapping, ParamMapping::Time { floor: TIME_FLOOR });
+    assert_eq!(SMOOTHING.denormalize(0.0), 0.0);
+    assert_eq!(SMOOTHING.denormalize(1.0), 0.5);
+    assert_eq!(SMOOTHING.normalize(0.0), 0.0);
+    assert_eq!(SMOOTHING.normalize(0.5), 1.0);
+    assert_eq!(SMOOTHING.normalize(TIME_FLOOR), 0.0);
+    // Just above the bottom, the travel has jumped to the floor.
+    let first = SMOOTHING.denormalize(1e-6);
+    assert!((TIME_FLOOR..TIME_FLOOR * 1.001).contains(&first), "{first}");
+    // Equal steps above it are equal ratios: the middle is the geometric
+    // middle of the floor and the maximum.
+    let middle = SMOOTHING.denormalize(0.5);
+    assert!((middle - (TIME_FLOOR * 0.5).sqrt()).abs() < 1e-6, "{middle}");
+}
+
+/// The time mapping rises at every step of the travel, so no two
+/// positions give one time.
+#[test]
+fn a_time_mapping_rises_strictly() {
+    let mut last = SMOOTHING.denormalize(0.0);
+    for step in 1..=10_000 {
+        let value = SMOOTHING.denormalize(step as f32 / 10_000.0);
+        assert!(value > last, "step {step}: {value} after {last}");
+        last = value;
+    }
+}
+
+/// A time maps to its position and back within 2e-6, relative, from just
+/// above the floor to the maximum, on each built-in time's maximum: 0.25,
+/// 0.5, 1, 2, and 5 s. Glide's 5 s comes nearest, at about 1.4e-6.
+#[test]
+fn a_time_mapping_round_trips_above_its_floor() {
+    for max in [0.25, 0.5, 1.0, 2.0, 5.0] {
+        let spec = param("time", 0.0, max, 0.0, "s").time();
+        for step in 0..=10_000 {
+            let value = TIME_FLOOR * 1.0001 * (max / (TIME_FLOOR * 1.0001)).powf(step as f32 / 10_000.0);
+            let value = value.min(max);
+            let back = spec.denormalize(spec.normalize(value));
+            assert!((back - value).abs() <= value * 2e-6, "{max}: {value} -> {back}");
+        }
+    }
+}
+
+/// A time between 0 and the floor is 0: it clamps and normalises to 0, so
+/// 0.0005 s shows "0 ms". The floor itself stays the floor (modulation.md,
+/// Parameter mapping; control-ranges.md, rule 3).
+#[test]
+fn a_time_below_its_floor_is_0() {
+    assert_eq!(SMOOTHING.clamp(0.0005), 0.0);
+    assert_eq!(SMOOTHING.clamp(TIME_FLOOR * 0.999), 0.0);
+    assert_eq!(SMOOTHING.clamp(-1.0), 0.0);
+    assert_eq!(SMOOTHING.clamp(TIME_FLOOR), TIME_FLOOR);
+    assert_eq!(SMOOTHING.clamp(0.002), 0.002);
+    assert_eq!(SMOOTHING.clamp(9.0), 0.5);
+    assert_eq!(SMOOTHING.clamp(f32::NAN), 0.005);
+    assert_eq!(SMOOTHING.normalize(0.0005), 0.0);
+    assert_eq!(SMOOTHING.read_value_text("0.5 ms").map(|v| SMOOTHING.clamp(v)), Ok(0.0));
+}
+
+/// The range names the mapping, as "logarithmic" is named.
+#[test]
+fn a_time_mappings_range_names_it() {
+    assert_eq!(SMOOTHING.range_text(), "0, or 1 ms to 0.5 s, logarithmic");
+}
+
+/// A narrowed time range, as a surface's Low and High give, moves the value
+/// over the whole travel: logarithmic from its Low when that is above the
+/// floor, so the bottom of the travel is never dead (sub-patches.md,
+/// Exposing; modulation.md, Parameter mapping).
+#[test]
+fn a_narrowed_time_range_uses_the_whole_travel() {
+    let narrow = SMOOTHING.in_range(ParamRange::new(0.01, 0.1));
+    assert_eq!(narrow.normalize(0.01), 0.0);
+    assert_eq!(narrow.normalize(0.1), 1.0);
+    assert_eq!(narrow.denormalize(0.0), 0.01);
+    assert_eq!(narrow.denormalize(1.0), 0.1);
+    let middle = narrow.denormalize(0.5);
+    assert!((middle - 0.001_f32.sqrt()).abs() < 1e-6, "{middle}");
+    // A Low between 0 and the floor is the bottom, and the floor the next
+    // stop; a value between them snaps to the Low.
+    let low = SMOOTHING.in_range(ParamRange::new(0.0005, 0.1));
+    assert_eq!(low.denormalize(0.0), 0.0005);
+    assert_eq!(low.clamp(0.0007), 0.0005);
+    assert!((low.denormalize(1e-6) - TIME_FLOOR).abs() < 1e-6);
+    // A High at or below the floor maps linearly, with no snap.
+    let short = SMOOTHING.in_range(ParamRange::new(0.0, 0.0008));
+    assert_eq!(short.clamp(0.0004), 0.0004);
+    assert_eq!(short.normalize(0.0004), 0.5);
+    assert_eq!(short.denormalize(0.5), 0.0004);
+}
+
+/// A narrowed decibel range does the same: a straight line in dB from its
+/// Low when that is above the floor, and linear when its High is at or
+/// below the floor.
+#[test]
+fn a_narrowed_decibel_range_uses_the_whole_travel() {
+    let mut level = param("level", 0.0, 2.0, 1.0, "");
+    level.options.mapping = ParamMapping::Decibels { floor: -60.0 };
+    let narrow = level.in_range(ParamRange::new(0.1, 1.0));
+    assert_eq!(narrow.normalize(0.1), 0.0);
+    assert_eq!(narrow.normalize(1.0), 1.0);
+    assert_eq!(narrow.denormalize(0.0), 0.1);
+    assert_eq!(narrow.denormalize(1.0), 1.0);
+    // Halfway between -20 dB and 0 dB is -10 dB.
+    let middle = narrow.denormalize(0.5);
+    assert!((middle - 0.1_f32.sqrt()).abs() < 1e-5, "{middle}");
+    let quiet = level.in_range(ParamRange::new(0.0, 0.0005));
+    assert_eq!(quiet.normalize(0.00025), 0.5);
+    assert_eq!(quiet.denormalize(0.5), 0.00025);
+    // The full range is as before: 0 at the bottom, the floor next.
+    assert_eq!(level.denormalize(0.0), 0.0);
+    assert_eq!(level.normalize(0.0), 0.0);
 }

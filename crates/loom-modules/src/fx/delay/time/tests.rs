@@ -69,7 +69,7 @@ fn the_floors_are_the_modules_own() {
         let floors = Floors::at(f64::from(rate));
         assert_eq!(floors.chain, delay.sides[1].chain, "{rate} Hz");
         assert_eq!(floors.shimmer, delay.shimmer_shift, "{rate} Hz");
-        let shifter = &delay.memory[0].shifters[0];
-        assert_eq!(floors.shimmer, shifter.mean().round(), "{rate} Hz");
+        let intervals = &delay.memory[0].intervals;
+        assert_eq!(floors.shimmer, intervals.mean().round(), "{rate} Hz");
     }
 }

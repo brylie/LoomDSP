@@ -6,7 +6,7 @@ The ports, parameters, ranges, defaults, and behaviour of the M1 modules that br
 - **Status:** Agreed on merge. Each section is ready to build.
 - **Decision behind it:** none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-03, FR-LIB-04, FR-LIB-05, FR-LIB-07, FR-MIDI-01, FR-SIG-04.
-- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [How a ladder filter sings](../learn/ladder-filter.md).
+- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [How a ladder filter sings](../learn/ladder-filter.md), [Stereo cables, Pan and balance](../learn/stereo-cables.md#pan-and-balance).
 - **Prior art:** none named. Every module is designed from its purpose and from published theory (textbooks and papers), cited where it matters.
 - **Issues:** [#303](https://github.com/brylie/LoomDSP/issues/303) (Constant), [#173](https://github.com/brylie/LoomDSP/issues/173) (Phase wrap and fold), [#39](https://github.com/brylie/LoomDSP/issues/39) (Compare, Logic, Memory), [#38](https://github.com/brylie/LoomDSP/issues/38) (Mixer, Crossfade, Clamp, Scale), [#1027](https://github.com/brylie/LoomDSP/issues/1027) (Compare's other modes, Remap), [#37](https://github.com/brylie/LoomDSP/issues/37) (Sample and hold, Slew), [#36](https://github.com/brylie/LoomDSP/issues/36) (LFO), [#35](https://github.com/brylie/LoomDSP/issues/35) (Envelope AD), [#34](https://github.com/brylie/LoomDSP/issues/34) (Ladder low-pass), [#33](https://github.com/brylie/LoomDSP/issues/33) (One-pole), [#30](https://github.com/brylie/LoomDSP/issues/30) (Controller input).
 - **Code:** `crates/loom-modules/src`.
@@ -171,8 +171,23 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Panel | Four columns, each a fader over a toggle |
 
 - `out = sum(in_n × level_n × (1 - mute_n))`. Level and mute are smoothed together over 5 ms, so a mute fades. *Why:* a hard mute clicks on stage.
-- Four inputs, as the tile stays small. A bigger mix is two mixers in a row. Pan comes with stereo (the [catalogue](../product/module-catalogue.md) entry stays as it is).
+- Four inputs, as the tile stays small. A bigger mix is two mixers in a row. For pan, use the [Stereo Mixer](#stereo-mixer-loommixstereo); the two share their strips (level, mute, the open state, and the sum) in code.
 - Inputs keep their channel count ([stereo](stereo.md)): each is summed per channel.
+
+### Stereo Mixer `loom.mix.stereo`
+
+| | |
+|---|---|
+| Inputs | `in1` to `in4`, `Stereo` (default 0) |
+| Output | `out`, `Stereo` |
+| Parameters | `level1` to `level4` and `mute1` to `mute4`, as on the Mixer. `pan1` to `pan4`: −1 (left) to 1 (right), default 0, read as "L 40%", "Centre", and "R 40%", smoothed over 5 ms. *Why letters:* a focused knob shows its value whole in its 3 units, and "Right 100%" does not fit. A screen reader says the same text, as there is no separate spoken value. A player may type the side as its letter or its word: "L 40" and "Left 40" are the same |
+| Panel | The Mixer's four columns, each a fader over a toggle, with a pan knob captioned "Pan" under each toggle. The mutes have no caption; a screen reader names each control with its strip, "Pan 1" and "Mute 1". 12 × 11 |
+
+- **The Mixer with a pan on each strip.** Level and mute work as on the Mixer, with the same sum (rule 7). A search for "mixer" in the browser shows both, and each description points to the other. *Why a second module:* a pan needs a stereo output, and a `Stereo` port is never copied ([stereo](stereo.md), rule 5). A stereo output on the Mixer would make everything after every Mixer run twice, in every patch that has one. Every port here is `Stereo`, so nothing is copied, and a mono cable into a `Stereo` input costs nothing (rule 12). It runs per voice, as any module does ([polyphony](polyphony.md), rule 4).
+- **A mono cable is panned** with the constant-power law: `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996; U. Zölzer (ed.), *DAFX*, 2nd ed., Wiley, 2011; `loom_dsp::blend::pan`). At the centre each side is −3 dB, so a centred mono source is 3 dB quieter than through the Mixer. *Why constant power:* a sound panned across keeps its loudness, where a linear law dips 3 dB at the centre. In a mono downmix, the mean of the two sides ([stereo](stereo.md), rule 11), a centred source then sits 3 dB above a hard-panned one.
+- **A stereo cable is balanced.** At the centre both sides pass at unity. Turned right, the left side falls by `cos(pan·π/2)` and the right stays at unity; turned left is the mirror (`loom_dsp::blend::balance`, from first principles). *Why it differs from the pan* ([Pan and balance](../learn/stereo-cables.md#pan-and-balance)): a stereo source already has its image, and the pan law would take 3 dB off both sides of a centred stereo return. The pan knob's hover text says so: "Pan for a mono cable, balance for a stereo cable."
+- **Telling the widths apart.** The module asks `PortIo::is_stereo_input` ([stereo](stereo.md), rule 18). When a cable's width changes, each side's gain glides from one law to the other with the input's 5 ms cable fade, with the same one-pole smoothing as the levels, so it is 99.3% of the way at the fade's end. A patch that opens with a stereo cable starts as a balance, with no glide.
+- **The pan glides as a position** over 5 ms, and the gains are taken from it, so a pan sweep keeps the law at every step. The pans and the levels report their glide (`param_glide`).
 
 ### Crossfade `loom.mix.crossfade`
 
@@ -265,8 +280,8 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 | | |
 |---|---|
-| Input | `phase` (phase, default **bar phase**) |
-| Outputs | `out` (bipolar, −1 to 1; the Wavetable shape plays its table as stored, which can pass 1), `out90` (the same wave a quarter cycle ahead), `phase` (the 0 to 1 phase being used) |
+| Inputs | `phase` (phase, default **bar phase**), `reset` (gate, default 0, downmixed) |
+| Outputs | `out` (bipolar, −1 to 1; the Wavetable shape plays its table as stored, which can pass 1), `out90`, `out180`, and `out270` (the same wave a quarter, a half, and three quarters of a cycle ahead; labels "Out +90°", "Out +180°", and "Out +270°"), `phase` (the 0 to 1 phase being used) |
 | Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square, 5 Wavetable ([wavetables](wavetables.md#the-lfos-wavetable-shape)). With Wavetable come a `table` slot and a `position` knob, 0 to 1, default 0, shown only for this shape |
 | Panel | A shape preview, a select list for `sync`, a select list for `shape`, a knob for `rate` and a number for `cycles`, one of them shown at a time, in one centred place ([panels](panels.md), principle 11). With the Wavetable shape, the frames view of `table` with `position` as its marker, and a knob for `position` |
 
@@ -278,10 +293,12 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **What a cable does** shows in the same three places: the port says "Connected, drives the module in every mode.", and the `sync` and `rate` rows say "Not used while a phase cable is connected". *Why:* a player who sees Free and a Rate knob would otherwise not know why the knob does nothing.
 - **`cycles` shows on the tile in Synced mode only** (ADR-0030), as `rate` shows in Free mode only. A cable in Free mode still applies `cycles`; the inspector lists it in every mode. *Why:* which controls show follows the stored mode, which cannot see a cable, and showing `cycles` in Free mode would put a dead knob on every unplugged free LFO.
 - **Shapes** are at their middle at phase 0. The sine, the triangle, and ramp up rise through 0 there, ramp down falls through it, and the square jumps up, so a sine and a triangle line up. The built-in wavetables follow the same rule ([wavetables](wavetables.md#built-in-tables), rule 18): sine `sin(2πp)`; triangle `1 − 4·|fract(p + 0.25) − 0.5|`; ramp up `2·fract(p + 0.5) − 1`; ramp down is its negation; square is +1 for `p < 0.5` and −1 after.
-- `out90` is the same shape at `fract(p + 0.25)`. A sine on `out` and `out90` into an XY scope draws a circle.
+- `out90`, `out180`, and `out270` are the same shape at `fract(p + 0.25)`, `fract(p + 0.5)`, and `fract(p + 0.75)`. A sine on `out` and `out90` into an XY scope draws a circle. The four quarters drive a quadrature pan or a four-voice chorus. For the sine, the triangle, and the square, `out180` is `out` inverted; for the ramps it is not, so it is an output of its own. *Why quarters only:* any other offset is Phase Shift between a phase and the LFO's `phase` input, so the LFO has no offset control ([Phase and cycles](../learn/phase-and-cycles.md#restarting-and-spreading-a-cycle)).
+- **Reset.** A rising edge on `reset` (ADR-0068 thresholds) sets the free phase to 0 on that frame, in Free mode with no phase cable. All four outputs read their offsets from phase 0 on the reset frame. The jump is not smoothed: a reset is meant to be heard as a restart, and a Slew after the LFO softens it. A high on the first frame counts as an edge, as Phase Reset's does ([P2 modules](p2-modules.md)). The input is read on every frame in every mode, so a gate held high across a switch from Synced to Free, or across a pulled phase cable, does not reset: the wave runs on from the last phase it used. In Synced mode, or with a cable in `phase`, `reset` does nothing: a synced or patched LFO restarts with Phase Reset in front of it. Each voice has its own edge and phase, so a polyphonic gate restarts each voice's LFO on its own note. The port's description says "It acts only in Free mode, with no cable on Phase". *Why Free mode only:* a free LFO has no phase cable to put a Phase Reset on, and a second way to restart a followed phase would compete with Phase Reset.
 - Shapes 0 to 4 are not band-limited. *Why:* an LFO is slow. For audio rate use the oscillators. The Wavetable shape uses the band-limited reader of the oscillator ([wavetables](wavetables.md)), which at LFO rates plays the table as stored.
 - A free LFO starts at phase 0. Its output is the same at any block size: the phase is advanced one sample at a time in `f64`.
-- The shape source trait and retrigger from the catalogue are not built in M1.
+- **Spread** (TR-04) is no control on the LFO. Each voice gets its own phase by a route: LFO A in Free mode, its `phase` output into Phase Shift's `phase`; MIDI Note's `gate` into Voice Spread in Series mode, into Phase Shift's `offset`; Phase Shift's output into LFO B's `phase`. For N voices 1/N of a cycle apart, Voice Spread's `amount` is (N − 1)/N, because Series steps from 0 up to the amount. *Why the gate:* Voice Spread needs a cable of N voices to know N, and a gate adds 0 or a whole cycle, which moves no phase. The `phase` input's hover text points to this route, and the example patch `lfo-phase-spread.ron` is built from it, with 8 voices and an amount of 0.875 ([Phase and cycles](../learn/phase-and-cycles.md#restarting-and-spreading-a-cycle)). It spreads voices, not the two sides of a stereo pair.
+- The shape source trait from the catalogue is not built in M1.
 
 ## Envelope (MT-ENV-01)
 
@@ -330,7 +347,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 | | |
 |---|---|
 | Output | `out` |
-| Parameters | `source`: 0 Controller (default), 1 Pitch bend, 2 Aftertouch. `controller`: whole number 0 to 127, default 1. `channel`: whole number 0 to 16, default 0 (all). `smoothing`: 0 to 0.5 s, default 0.005 |
+| Parameters | `source`: 0 Controller (default), 1 Pitch bend, 2 Aftertouch. `controller`: whole number 0 to 127, default 1. `channel`: whole number 0 to 16, default 0 (all). `smoothing`: 0 to 0.5 s, default 0.005, on the [time mapping](modulation.md#parameter-mapping) |
 | Panel | A select list for `source` and a number for `controller` in one row; a number for `channel` and a knob for `smoothing` in the next ([panels](panels.md), principle 11) |
 
 | Source | Output |
@@ -343,7 +360,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 - **Bend is not scaled to semitones here.** The MIDI Note module already applies its bend range to pitch. This module gives the raw wheel.
 - A value change takes effect at the event's sample offset; smoothing then runs from that sample, so the output is the same at any block size. Before any message arrives the output is 0 (bend centred).
 - `channel` works as on MIDI Note: 0 listens to all 16, 1 to 16 to one.
-- **Smoothing** is a one-pole glide that gets about 99% of the way to a new value in `smoothing` seconds, the same law as parameter smoothing. 0 jumps at once. The knob is linear, not logarithmic, because a logarithmic range cannot start at 0.
+- **Smoothing** is a one-pole glide that gets about 99% of the way to a new value in `smoothing` seconds, the same law as parameter smoothing. 0 jumps at once. The knob is on the [time mapping](modulation.md#parameter-mapping): 0 at the bottom, then logarithmic from 1 ms, so the short times get most of the travel.
 - The module keeps the last value of all 128 controller numbers, so turning `controller` shows that controller's last value at once.
 - Per-note expression is [MT-IO-05](../product/module-catalogue.md), M2.
 
@@ -356,6 +373,7 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
 - [x] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7. Tests: `compare_follows_a_modulated_mode_to_equal`, `..._to_window`, `..._to_rises_and_falls`, `rises_and_falls_fire_once_per_noisy_crossing_at_b`, `a_mode_switch_with_steady_inputs_fires_nothing`, `the_first_frame_after_a_reset_fires_nothing`, `equal_holds_a_counters_step_equal_to_a_typed_value`; references `compare_window`, `compare_rises`, `compare_falls` at block sizes 1, 77, and 512.
 - [x] Remap maps its defaults from −1 to 1 onto 0 to 1; crossed ends invert; a zero-width input range gives `out_low`; a smoothed `in_low` sliding across `in_high`, and a width too small for a normal `f32`, give only finite output from a finite input; a non-finite input follows the rules above. Tests: `the_defaults_turn_bipolar_into_unipolar`, `crossed_ends_invert`, `a_zero_width_input_range_gives_out_low`, `in_low_sliding_across_in_high_gives_only_finite_output`, `a_subnormal_width_gives_only_finite_values`, `an_overflow_holds_at_the_largest_finite_value`, `a_non_finite_input_follows_ieee_rules`; reference `remap`.
+- [x] Stereo Mixer: a mono input at the centre is −3 dB on each side and all on one side at each end, with its power held; a stereo input passes at unity at the centre and loses only its far side; levels, mutes, and the sum match the Mixer; the output is the same at block sizes 1, 77, and 512; a change of width glides with the cable fade on both sides, and a patch that opens on a stereo cable starts as a balance; a pan move glides over 5 ms from its frame with the power held on every frame; "L 40" and "Left 40" both type in; a screen reader names the controls "Pan 1" and "Mute 1". Tests: `stereo_mixer::a_mono_input_is_panned_with_the_constant_power_law`, `a_stereo_input_is_balanced`, `levels_mutes_and_the_sum_match_the_mixer`, `block_sizes_give_the_same_output`, `a_change_of_width_glides_over_the_cable_fade`, `a_pan_types_in_as_a_letter_or_a_word`, `live_changes::a_pan_glides_from_its_frame_at_constant_power`, `a11y::tests::the_stereo_mixers_pans_and_mutes_name_their_strip`; reference `stereo_mixer`.
 - [x] Mixer mute fades over 5 ms. Crossfade equal power gives 0.7071 of each side at mix 0.5, linear gives 0.5. Clamp swaps crossed limits and turns NaN into a value inside the limits. Scale inverts at factor −1. Tests: `mixer_mute_fades`, `crossfade_laws_at_the_middle`, `clamp_limits_swaps_and_cleans_nan`, `scale_inverts_and_offsets`.
 - [x] Scale's factor and offset reach −10 to 10, start on −1 to 1, and offer −0.01 to 0.01 before the wide list; every Scale in the examples loads on the range it should; a new Scale plays its factor from its first frame. Tests: `scale_holds_a_result_that_overflows` (factor ±10), `scales_ranges_are_the_wide_list_with_a_finer_one_first`, `every_example_scale_loads_on_its_intended_range`, `first_values::a_new_scale_starts_at_its_factor`.
 - [x] Scale holds a finite result that overflows at the largest finite value, keeping its sign, and passes a non-finite input by IEEE rules; its factor and offset each glide over 5 ms from the frame of a change. Tests: `scale_holds_a_result_that_overflows`, `a_non_finite_input_still_passes_through`, `live_changes::a_smoothed_parameter_glides_from_its_frame`.
@@ -364,6 +382,10 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [x] Sample and Hold captures on the same frame at all three block sizes. Slew moves at `rise` and `fall` seconds per 1.0, so a larger jump takes longer at the same speed, and a new module starts at its input. Tests: reference `sample_hold` at block sizes 1, 77, and 512, `rises_and_falls_at_a_constant_rate`, `a_larger_jump_takes_longer_at_the_same_speed`, `starts_at_its_input`.
 - [ ] A synced LFO with nothing connected wraps with the bar phase at block sizes 1, 77, and 512.
 - [x] A free LFO with no cable ignores the bar phase; a cable on `phase` drives it as in Synced mode, `cycles` included; pulling the cable, or switching from Synced to Free, runs on from the last phase used (`free_lfo_ignores_an_unplugged_phase_and_block_size`, `a_phase_cable_drives_a_free_lfo`, `a_pulled_cable_runs_on_from_the_last_phase`).
+- [x] `out180` and `out270` are `out` read at a phase moved by exactly a half and three quarters of a cycle, for every shape (`offset_outputs_are_the_wave_at_a_shifted_phase`).
+- [x] A rising `reset` restarts a free LFO on that frame at block sizes 1, 77, and 512; a held gate restarts it once; a second rise after the gate falls restarts it again; a high first frame restarts it; a gate held across a switch from Synced to Free, or across a pulled phase cable, does not; Synced mode and a phase cable ignore it; two voices with different gates keep different phases (`reset_restarts_a_free_lfo_on_its_frame` and the tests beside it, `lfo_reset` reference render).
+- [x] In the `lfo-phase-spread.ron` example, 8 voices, LFO B in voice k plays the shared free phase plus (k − 1)/8 of a cycle on every frame of 2 s after the output's 10 ms fade-in, before, during, and after a held chord of 8, at block sizes 1, 77, and 512 (`the_phase_spread_example_keeps_each_voice_an_eighth_apart`).
+- [x] A huge value on `reset` is a real rising edge, so it restarts the free wave; the extreme-value test lists it as an exception that stays bounded.
 - [x] An unplugged `phase` says "runs at its own rate" in Free mode; a cabled one says it drives the module, and `sync` and `rate` say they are not used; a pull takes the words back. The inspector, the hover text, and the screen reader say the same (`a_phase_input_says_what_plays_with_and_without_a_cable`).
 - [x] Envelope AD mode measures the attack and decay times, retriggers in attack and in decay without a click, and matches at all three block sizes. The Envelope's other criteria are in [its specification](envelope.md#acceptance-criteria).
 - [x] The one-pole outputs are 3 dB down at their cutoff. The ladder is about 12, 18, and 24 dB per octave steeper above the cutoff for each `slope`. At resonance 1, the 24 dB slope self-oscillates at the cutoff and the 18 dB slope at about 1.7 times it. The 18 dB check uses cutoffs below about 0.29 times the sample rate, because above that 1.7 times the cutoff is past Nyquist and the oscillation cannot appear. The 12 dB slope does not self-oscillate (its peak is about 4 dB above its own DC gain with feedback, not above unity). It stays finite at any input, and a `slope` change while playing is click-free and does not burst into oscillation.
@@ -371,7 +393,7 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 
 ## Out of scope
 
-- Mixer pan; Constant ratio; LFO shape source, retrigger, and spread; ladder oversampling; per-note expression.
+- Constant ratio; LFO shape source; ladder oversampling; per-note expression.
 
 ## Open points
 

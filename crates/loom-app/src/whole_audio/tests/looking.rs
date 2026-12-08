@@ -43,6 +43,7 @@ fn add_from(ui: &mut Ui, folder: &Path) {
         library: "Sampler.ron".to_string(),
         name: "Sampler".to_string(),
         roles: Vec::new(),
+        group: false,
     };
     let place = BrowserPlacement::Pointer(Point::new(0.0, 0.0));
     ui.app_mut().insert_library_item(&item, false, place);

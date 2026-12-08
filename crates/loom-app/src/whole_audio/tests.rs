@@ -110,6 +110,7 @@ fn outer(dir: &TempDir) -> browser::LibraryItem {
         library: "Outer.ron".to_string(),
         name: "Outer".to_string(),
         roles: Vec::new(),
+        group: false,
     }
 }
 
@@ -1016,6 +1017,7 @@ fn items_wait_in_order() {
         library: "Second.ron".to_string(),
         name: "Second".to_string(),
         roles: Vec::new(),
+        group: false,
     };
     app.insert_library_item(&second, true, BrowserPlacement::Pointer(Point::new(0.0, 0.0)));
     let _ = app.send(AppMessage::Tick);
@@ -1198,6 +1200,7 @@ fn a_long_name_of_an_item_is_cut() {
         library: "Long.ron".to_string(),
         name: long,
         roles: Vec::new(),
+        group: false,
     };
     app.insert_library_item(&item, false, BrowserPlacement::Pointer(Point::new(0.0, 0.0)));
     let status = app.alerts.status();

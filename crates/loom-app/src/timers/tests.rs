@@ -203,6 +203,68 @@ fn the_live_frame_runs_only_while_a_live_dot_is_shown() {
     assert!(app.timers.due(Timer::LiveFrame).is_some(), "the filter's knob is shown");
 }
 
+/// A tempo change the faces' 100 ms cap held back keeps the live frame
+/// running with no assignment left to want it, and the frame draws it once
+/// the cap is past, then stops. An LFO ramps the Transport's tempo until
+/// the Delay's face moves; the assignment is turned off inside the cap, so
+/// the tempo playing goes back to the patch's as a live change, as the
+/// MIDI clock's last change does (module-faces.md, The taps face, Drawing).
+#[test]
+fn a_tempo_the_faces_cap_held_back_keeps_the_live_frame_until_drawn() {
+    use loom_canvas::CanvasEvent;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let c = &mut app.session.controller;
+    let delay = c.add_module("loom.fx.delay").unwrap();
+    let transport = c.transport_module().expect("the Transport");
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 2.0).unwrap();
+    let ramp = c.add_assignment_named(lfo, "out", transport, "tempo", 0.3).unwrap();
+    app.commit();
+    app.no_watcher_threads = true;
+    let _ = app.send(Message::StartWatching);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![delay.0])));
+    let face = app
+        .session
+        .scene
+        .module(delay.0)
+        .and_then(|tile| tile.panel.widgets.iter().position(|w| w.face().is_some()))
+        .expect("the Delay's face");
+    let beats = |app: &App| {
+        let value = app.session.values.get(delay.0, face).and_then(|v| v.face.clone());
+        let loom_canvas::FacePicture::Taps(picture) = value.expect("the face").picture else {
+            panic!("a taps picture")
+        };
+        picture.beats
+    };
+    let frame = Duration::from_millis(33);
+    // Ramp until the face's tempo moves off the patch's, then stop at once,
+    // inside the cap from that move.
+    let start = beats(&app);
+    for _ in 0..60 {
+        app.process(1_584);
+        let _ = app.send(Message::LiveFrame);
+        if beats(&app) != start {
+            break;
+        }
+        app.clock.advance(frame);
+    }
+    let ramped = beats(&app);
+    assert_ne!(ramped, start, "the ramp moved the face");
+    app.session.controller.set_assignment_enabled(ramp, false).unwrap();
+    app.process(1_584);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![delay.0])));
+    assert_eq!(beats(&app), ramped, "the cap holds the change back");
+    assert!(
+        app.timers.due(Timer::LiveFrame).is_some(),
+        "the held-back tempo wants a live frame, with no assignment on"
+    );
+    app.clock.advance(crate::faces::FaceTempo::EVERY);
+    let _ = app.send(Message::LiveFrame);
+    assert_eq!(beats(&app), start, "drawn at the patch's tempo after the cap");
+    assert_eq!(app.timers.due(Timer::LiveFrame), None, "caught up, no live frame");
+}
+
 /// On a 120 Hz display, frames follow its period, not the 16 ms default;
 /// the other timers keep their own.
 #[test]

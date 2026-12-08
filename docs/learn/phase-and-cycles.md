@@ -140,6 +140,29 @@ Three rules keep a bent phase a phase:
 
 On an oscillator's phase, the same curves change the tone, because the wave is read unevenly. This is the idea behind phase distortion.
 
+### Swing
+
+Swing is a skew over two steps. Take two eighth notes as one pair: played straight, each takes half of the pair. Swung, the first takes more and the second less, so the second note comes late. The share of the pair that the first note takes says how much: 50% is straight, about 67% is the triplet feel, or 2:1, and 80% is 4:1.
+
+Musicians do not play one fixed ratio. Measurements of jazz drummers found ratios near 1:1 at fast tempi, rising to about 3.5:1 at slow ones. The usual 2:1 holds only around medium tempi (Friberg and Sundström, 2002; Honing and de Haas, 2008). So the Clock gives a knob, not one fixed swing, and its range reaches 80%.
+
+Swing is about pairs, so it needs a rule for where a pair starts. Count from each bar line: the first two steps of the bar are a pair, then the next two. When a bar holds an odd number of steps, as 3/4 holds three quarter notes, the last one has no partner in the bar, and it plays straight. So every bar line stays where it was, and swing never drags a downbeat late.
+
+A swung phase is still a phase: within a pair, it only rises, and each step still runs from 0 to 1. A Phase Trigger after it fires on each swung step, and an envelope on its gate plays late in the same way.
+
+## Restarting and spreading a cycle
+
+Two things players often want from an LFO are about where its cycle starts, not about its shape.
+
+**Restarting.** A free LFO runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to 0 on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. The LFO restarts only while it makes its own phase (Free, with no phase cable). A phase that comes from outside belongs to someone else, so a restart there would make the LFO disagree with the phase it reads. To restart a phase from outside, put Phase Reset in its path. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
+
+**Spreading.** Several copies of one wave, each a fixed part of a cycle ahead of the one before, give a chorus of LFOs: four voices that swell one after another, or a stereo field that turns. A phase makes this a sum. Take one phase, add an offset in cycles, and wrap: the copy reads the same wave, that much ahead. Phase Shift does the adding.
+
+- **A few fixed offsets.** The LFO has outputs a quarter, a half, and three quarters of a cycle ahead of `out`. Two of them, `out` and `out90`, are the sine and cosine that a quadrature pan or a circle on an XY scope needs.
+- **One offset per voice.** Run one LFO free and take its `phase` output. Give each voice its own offset with Voice Spread in Series mode, add it with Phase Shift, and feed the result to a second LFO's `phase` input. For N voices 1/N of a cycle apart, set Voice Spread's amount to (N - 1)/N: Series steps from 0 up to the amount, so the last voice sits one step short of a full cycle, which would be the first voice again. Give Voice Spread the voice gate from MIDI Note. The [LFO Phase Spread](../../examples/patches/lfo-phase-spread.ron) example patch is built this way, with 8 voices an eighth of a cycle apart. Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one. It adds its offset to what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which Phase Shift wraps away. So pressing or releasing a key never moves a voice's wave.
+
+*Why the LFO has no spread knob:* the offset is an ordinary signal on a cable. It can come from Voice Spread, a knob, a random value per note, or another LFO, and every one of them works the same way, through Phase Shift.
+
 ## A count read back from a phase
 
 A phase can also carry a whole number. The Counter counts triggers and gives *count ÷ steps*. After 7 triggers of 10, that is 0.7. A reader with 10 steps multiplies by 10 and drops the fraction, to get 7 back.
@@ -196,6 +219,9 @@ The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger o
 | `loom_dsp::phase::warp` | The curves of both, usable outside a patch. |
 
 ## Further reading
+
+- A. Friberg and A. Sundström, "Swing Ratios and Ensemble Timing in Jazz Performance: Evidence for a Common Rhythmic Pattern", *Music Perception* 19(3), 2002, pages 333 to 349, [doi 10.1525/mp.2002.19.3.333](https://doi.org/10.1525/mp.2002.19.3.333). How far jazz drummers swing at each tempo.
+- H. Honing and W. B. de Haas, "Swing Once More: Relating Timing and Tempo in Expert Jazz Drumming", *Music Perception* 25(5), 2008, pages 471 to 476, [doi 10.1525/mp.2008.25.5.471](https://doi.org/10.1525/mp.2008.25.5.471). The swing ratio changes with the tempo.
 
 - [Bitwig Grid phase modules](https://polarity.me/topics/grid-phase-modules/), a tour of Grid's Ø modules by Polarity.
 - [VCV Rack voltage standards](https://vcvrack.com/manual/VoltageStandards), how VCV Rack treats triggers, gates, and clocks.

@@ -688,6 +688,22 @@ fn refuses_impossible_transient_parameters() {
     assert!(Registry::new().register(fine).is_ok());
 }
 
+/// Only a parameter with choice names can be unmodulated: the flag is for a
+/// setting such as Quality, not for a value modulation could move.
+#[test]
+fn refuses_an_unmodulated_parameter_with_no_choices() {
+    let plain = with_params!(param("quality", 0.0, 1.0, 0.0, "").integer().unmodulated());
+    let error = Registry::new().register(plain).unwrap_err();
+    assert!(error.to_string().contains("choice names"), "{error}");
+    let fine = with_params!(
+        param("quality", 0.0, 1.0, 0.0, "")
+            .integer()
+            .choices(&["Standard", "High"])
+            .unmodulated()
+    );
+    assert!(Registry::new().register(fine).is_ok());
+}
+
 /// A DSP module with two parameters, one display value, and a panel.
 macro_rules! with_panel {
         ($width:expr, $height:expr, [$($widget:expr),*]) => {{
@@ -1811,4 +1827,37 @@ fn a_wavetable_slot_keeps_its_audio_whole() {
         ..table
     };
     assert_eq!(frames.kept_frames(3_000, 48_000.0), 2_816);
+}
+
+/// The registry refuses what a time mapping cannot do (modulation.md,
+/// Parameter mapping).
+#[test]
+fn refuses_impossible_time_parameters() {
+    let refused = |result: Result<(), LoomError>, text: &str| {
+        let error = result.unwrap_err();
+        assert!(error.to_string().contains(text), "{error}");
+    };
+    let whole = with_params!(param("time", 0.0, 2.0, 0.0, "s").integer().time());
+    refused(Registry::new().register(whole).map(drop), "whole-number");
+    let above = with_params!(param("time", 0.01, 2.0, 0.1, "s").time());
+    refused(Registry::new().register(above).map(drop), "minimum of 0");
+    let short = with_params!(param("time", 0.0, 0.0005, 0.0, "s").time());
+    refused(Registry::new().register(short).map(drop), "floor");
+    let at_floor = with_params!(param("time", 0.0, 0.001, 0.0, "s").time());
+    refused(Registry::new().register(at_floor).map(drop), "floor");
+    let ranged = with_params!(
+        param("time", 0.0, 2.0, 0.0, "s")
+            .ranges(
+                &[crate::ParamRange::new(0.0, 1.0), crate::ParamRange::new(0.0, 2.0)],
+                crate::ParamRange::new(0.0, 2.0)
+            )
+            .time()
+    );
+    refused(Registry::new().register(ranged).map(drop), "control ranges");
+    let short_default = with_params!(param("time", 0.0, 2.0, 0.0005, "s").time());
+    refused(Registry::new().register(short_default).map(drop), "default");
+    let fine = with_params!(param("time", 0.0, 2.0, 0.0, "s").time());
+    assert!(Registry::new().register(fine).is_ok());
+    let at_floor = with_params!(param("time", 0.0, 2.0, 0.001, "s").time());
+    assert!(Registry::new().register(at_floor).is_ok());
 }

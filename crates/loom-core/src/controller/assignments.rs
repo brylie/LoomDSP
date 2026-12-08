@@ -48,7 +48,7 @@ impl Controller {
             return Err(LoomError::DuplicateAssignmentId(id));
         }
         self.check_output(assignment.source)?;
-        self.check_target(assignment.target, assignment.param)?;
+        self.check_modulation_target(assignment.target, assignment.param)?;
         self.next_assignment = self.next_assignment.max(id.0 + 1);
         self.graph.assignments.insert(
             id,
@@ -116,7 +116,7 @@ impl Controller {
     ) -> Result<(), LoomError> {
         self.graph.assignment(id).ok_or(LoomError::UnknownAssignment(id))?;
         self.check_output(source)?;
-        self.check_target(target, param)?;
+        self.check_modulation_target(target, param)?;
         let assignment = self.graph.assignments.get_mut(&id).expect("checked assignment");
         if (assignment.source, assignment.target, assignment.param) != (source, target, param) {
             assignment.source = source;

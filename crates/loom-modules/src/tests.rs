@@ -119,6 +119,10 @@ fn panels_follow_the_spec() {
                 ("loom.mix.mixer", "mute2"),
                 ("loom.mix.mixer", "mute3"),
                 ("loom.mix.mixer", "mute4"),
+                ("loom.mix.stereo", "mute1"),
+                ("loom.mix.stereo", "mute2"),
+                ("loom.mix.stereo", "mute3"),
+                ("loom.mix.stereo", "mute4"),
                 ("loom.logic.compare", "mode"),
                 ("loom.logic.logic", "op"),
                 ("loom.logic.logic", "invert"),
@@ -150,9 +154,12 @@ fn panels_follow_the_spec() {
                 ("loom.fx.delay", "change"),
                 ("loom.fx.delay", "interval"),
                 ("loom.fx.reverb", "mode"),
+                ("loom.fx.reverb", "interval"),
                 ("loom.distort.shaper", "curve"),
                 ("loom.distort.shaper", "match"),
                 ("loom.distort.reducer", "dither"),
+                ("loom.distort.drive", "mode"),
+                ("loom.distort.drive", "match"),
                 ("loom.distort.reducer", "smooth"),
                 ("loom.pitch.scale", "tuning"),
                 ("loom.pitch.scale", "mode"),
@@ -161,6 +168,9 @@ fn panels_follow_the_spec() {
                 ("loom.env.envelope", "loop"),
                 ("loom.note.chord", "read"),
                 ("loom.note.chord", "mode"),
+                ("loom.display.number", "show"),
+                ("loom.time.delay", "quality"),
+                ("loom.time.allpass", "quality"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -194,7 +204,9 @@ fn panels_follow_the_spec() {
                 | ("loom.phase.scale", "multiply" | "divide")
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps") => Some(Number),
-                ("loom.mix.mixer", "level1" | "level2" | "level3" | "level4") => Some(Fader { vertical: true }),
+                ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
+                    Some(Fader { vertical: true })
+                }
                 ("loom.mix.crossfade", "mix") => Some(Fader { vertical: false }),
                 ("loom.rand.random" | "loom.level.clamp", "low" | "high") => Some(Range {
                     high: "high",
@@ -224,7 +236,8 @@ fn panels_follow_the_spec() {
             // Trigger lights (panels.md, Lights for one-sample triggers).
             // Phase Trigger's face has the lamp instead (module-faces.md,
             // Which phase ring is which; #947 plan, question 12).
-            "loom.logic.divide" | "loom.clock.clock" => &["fired"],
+            "loom.logic.divide" => &["fired"],
+            "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
             "loom.logic.counter" => &["wrapped"],
@@ -272,39 +285,67 @@ fn level_trims_read_in_decibels() {
     }
 }
 
+/// The times that must reach 0, so they are on the time mapping: 0 at the
+/// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
+const TIMES_FROM_0: [(&str, &str); 5] = [
+    ("loom.route.selector", "fade"),
+    ("loom.midi.controller", "smoothing"),
+    ("loom.rand.random", "glide"),
+    ("loom.gate.shaper", "delay"),
+    ("loom.fx.reverb", "predelay"),
+];
+
+/// Every time that reaches 0 is on the time mapping, and the short times a
+/// player wants get the travel: 10 ms sits at 20% or more of each knob, and
+/// Fade's and Smoothing's defaults sit between 10% and 50% (module audit
+/// A-28; modulation.md, Parameter mapping). Reverb's pre-delay is left out
+/// of the default check: its 20 ms default is a room's gap, not a short
+/// smoothing time.
+#[test]
+fn times_that_reach_0_use_the_time_mapping() {
+    use loom_core::ParamMapping;
+    for (id, name) in TIMES_FROM_0 {
+        let descriptor = super::ALL.iter().find(|d| d.id == id).expect(id);
+        let param = &descriptor.params[descriptor.param_index(name).expect(name)];
+        assert_eq!(
+            param.options.mapping,
+            ParamMapping::Time {
+                floor: loom_core::TIME_FLOOR
+            },
+            "{id}.{name}"
+        );
+        let ten_ms = param.normalize(0.01);
+        assert!(ten_ms >= 0.2, "{id}.{name}: 10 ms at {ten_ms}");
+        if matches!(name, "fade" | "smoothing") {
+            let default = param.normalize(param.default);
+            assert!((0.1..=0.5).contains(&default), "{id}.{name}: default at {default}");
+        }
+    }
+}
+
 #[test]
 fn parameters_in_hz_and_seconds_are_logarithmic() {
     use loom_core::ParamMapping;
     for descriptor in super::ALL {
         for param in descriptor.params {
-            // The controller's smoothing starts at 0 (none), and a
-            // logarithmic range needs a minimum above 0 (p1-modules.md,
-            // Controller input).
-            if (descriptor.id, param.name) == ("loom.midi.controller", "smoothing") {
+            // The times that reach 0 are on the time mapping, checked by
+            // `times_that_reach_0_use_the_time_mapping`.
+            if TIMES_FROM_0.contains(&(descriptor.id, param.name)) {
+                continue;
+            }
+            // The Envelope's delay and hold start at 0 (instant): linear with
+            // a range switch (envelope.md, Ports and parameters), so the short range
+            // gives short times the travel.
+            if [("loom.env.envelope", "delay"), ("loom.env.envelope", "hold")].contains(&(descriptor.id, param.name)) {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // Random's glide, Selector's fade, Gate Shaper's delay, Reverb's
-            // pre-delay, and the Envelope's delay and hold start at 0
-            // (instant), for the same reason.
-            if [
-                ("loom.rand.random", "glide"),
-                ("loom.route.selector", "fade"),
-                ("loom.gate.shaper", "delay"),
-                ("loom.env.envelope", "delay"),
-                ("loom.env.envelope", "hold"),
-                ("loom.fx.reverb", "predelay"),
-            ]
-            .contains(&(descriptor.id, param.name))
-            {
-                assert_eq!(param.options.mapping, ParamMapping::Linear);
-                continue;
-            }
-            // The Mixer's levels, Amplifier gain, and Audio In gain read in
+            // The two Mixers' levels, Amplifier gain, and Audio In gain read in
             // decibels (modulation.md, Parameter mapping).
             let trim =
                 [("loom.level.amp", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
-            if trim || descriptor.id == "loom.mix.mixer" && param.name.starts_with("level") {
+            let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
+            if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
@@ -472,6 +513,10 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         ("loom.mix.mixer", "mute2"),
         ("loom.mix.mixer", "mute3"),
         ("loom.mix.mixer", "mute4"),
+        ("loom.mix.stereo", "mute1"),
+        ("loom.mix.stereo", "mute2"),
+        ("loom.mix.stereo", "mute3"),
+        ("loom.mix.stereo", "mute4"),
         ("loom.io.audio-in", "mute"),
         ("loom.display.scope", "auto"),
         ("loom.display.xy", "rotate"),
@@ -519,6 +564,9 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         knobs,
         [
             ("loom.clock.clock", "rate"),
+            ("loom.clock.clock", "ratio2"),
+            ("loom.clock.clock", "ratio3"),
+            ("loom.clock.clock", "ratio4"),
             ("loom.clock.transport", "denominator"),
             ("loom.gate.shaper", "delay_note"),
             ("loom.gate.shaper", "length_note"),

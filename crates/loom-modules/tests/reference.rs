@@ -577,6 +577,21 @@ fn meter() {
     assert_eq!(render.output("out"), expected.as_slice());
 }
 
+/// The Number passes its input through, whatever Show as says: the choice
+/// only changes the text on its panel. The reference is its input, a 220 Hz
+/// sine at half level, shown in dB.
+#[test]
+fn number() {
+    let sine = |frame: usize| 0.5 * (frame as f32 * 220.0 / 48_000.0 * std::f32::consts::TAU).sin();
+    let render = Harness::new(&display::NUMBER)
+        .seconds(0.02)
+        .input("in", Signal::from_fn(sine))
+        .param("show", 3.0)
+        .check(reference!("number"));
+    let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
+    assert_eq!(render.output("out"), expected.as_slice());
+}
+
 #[test]
 fn xy() {
     // Two pass-throughs, whatever the parameters: they only tell the app how
@@ -696,6 +711,29 @@ fn delay() {
         )
         .param("time", 0.015)
         .check(reference!("delay"));
+}
+
+/// Reference render for `loom.time.delay` at High Quality, to pin the
+/// 6-point read across platforms: the same moving time as [`delay`], on a
+/// sine with treble, where the two reads differ.
+#[test]
+fn delay_high() {
+    Harness::new(&time::DELAY)
+        .seconds(0.1)
+        .input(
+            "in",
+            Signal::from_fn(|frame| {
+                let t = frame as f32 / 48_000.0 * std::f32::consts::TAU;
+                0.4 * (220.0 * t).sin() + 0.3 * (7_000.0 * t).sin()
+            }),
+        )
+        .input(
+            "time",
+            Signal::from_fn(|frame| 0.002 * (frame as f32 * 5.0 / 48_000.0 * std::f32::consts::TAU).sin()),
+        )
+        .param("time", 0.015)
+        .param("quality", 1.0)
+        .check(reference!("delay_high"));
 }
 
 /// Reference render for `loom.time.allpass`.
@@ -1075,12 +1113,14 @@ fn every_dsp_module_has_a_reference_test() {
         &level::SCALE,
         &level::REMAP,
         &mix::MIXER,
+        &mix::STEREO_MIXER,
         &mix::CROSSFADE,
         &mix::JOIN,
         &mix::SPLIT,
         &dynamics::DYNAMICS,
         &distort::shaper::SHAPER,
         &distort::reducer::REDUCER,
+        &distort::drive::DRIVE,
         &fx::delay::DELAY,
         &fx::reverb::REVERB,
         &eq::EQ,
@@ -1112,6 +1152,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::note::CHORD,
         &midi::CONTROLLER_IN,
         &display::METER,
+        &display::NUMBER,
         &display::SCOPE,
         &logic::DIVIDE,
         &logic::COUNTER,
@@ -1263,6 +1304,22 @@ fn mixer() {
         .param("level2", 2.0)
         .param("mute3", 1.0)
         .check(reference!("mixer"));
+}
+
+/// Reference render for `loom.mix.stereo`: a stereo pair balanced to the
+/// right, a mono tone panned half left, and a third input muted.
+#[test]
+fn stereo_mixer() {
+    Harness::new(&mix::STEREO_MIXER)
+        .seconds(0.02)
+        .stereo_input("in1", [Signal::phase(100.0), Signal::phase(150.0)])
+        .input("in2", Signal::from_fn(|frame| (frame as f32 * 0.03).sin()))
+        .input("in3", Signal::constant(0.5))
+        .param("pan1", 0.5)
+        .param("pan2", -0.5)
+        .param("level2", 0.5)
+        .param("mute3", 1.0)
+        .check(reference!("stereo_mixer"));
 }
 
 /// Reference render for `loom.mix.crossfade`: equal power at mix 0.25.
@@ -1429,7 +1486,30 @@ fn lfo_free() {
         .seconds(0.05)
         .param("rate", 40.0)
         .param("shape", 1.0)
+        .reference_outputs(&["out", "out90", "phase"])
         .check(reference!("lfo_free"));
+}
+
+/// Reference render for `loom.mod.lfo`: a free ramp up at 30 Hz with a
+/// reset gate that rises twice, and the four outputs at their offsets.
+#[test]
+fn lfo_reset() {
+    Harness::new(&lfo::LFO)
+        .seconds(0.1)
+        .param("rate", 30.0)
+        .param("shape", 2.0)
+        // High from 21 ms to 40 ms and from 60 ms to 80 ms: two rises.
+        .input(
+            "reset",
+            Signal::from_fn(|i| {
+                if (1_008..1_920).contains(&i) || (2_880..3_840).contains(&i) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .check(reference!("lfo_reset"));
 }
 
 /// Reference render for `loom.mod.lfo`: a synced square, two waves per cycle.
@@ -1441,6 +1521,7 @@ fn lfo_synced() {
         .param("sync", 1.0)
         .param("cycles", 2.0)
         .param("shape", 4.0)
+        .reference_outputs(&["out", "out90", "phase"])
         .check(reference!("lfo_synced"));
 }
 
@@ -1456,7 +1537,69 @@ fn clock() {
         })
         .param("rate", 19.0)
         .param("width", 25.0)
+        // The render was made before gates 2 to 4 existed, and swing 50
+        // leaves these three as they were, bit for bit.
+        .reference_outputs(&["phase", "trigger", "gate"])
         .check(reference!("clock"));
+}
+
+/// Reference render for `loom.clock.clock` with swing: eighths at 300 BPM
+/// swung to two thirds, Gate 2 at twice the rate swung to three quarters,
+/// and the swings turned at a quarter of a second, so the next pair takes
+/// the new value (clock.md, Swing).
+#[test]
+fn clock_swing() {
+    Harness::new(&clock::CLOCK)
+        .seconds(0.6)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .param("rate", 15.0)
+        .param("swing", 66.7)
+        .param("ratio2", 16.0)
+        .param("swing2", 75.0)
+        .param("ratio3", 15.0)
+        .param("swing3", 80.0)
+        .param_at(0.25, "swing", 55.0)
+        .param_at(0.25, "swing2", 50.0)
+        .check(reference!("clock_swing"));
+}
+
+/// Reference render for `loom.clock.clock` with ratios: quarter notes at
+/// 300 BPM, Gate 2 at 3 times, Gate 3 at 1/3, and Gate 4 at 1/2, across a
+/// stop, a start where the stop left off, and a change to 3/4, which is a
+/// jump. Every gate rises together on bar 1. At 16 kHz, so the file stays
+/// small.
+#[test]
+fn clock_ratios() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    Harness::new(&clock::CLOCK)
+        .sample_rate(16_000.0)
+        .seconds(1.6)
+        .transport(running)
+        .param("ratio2", 17.0)
+        .param("ratio3", 13.0)
+        .param("ratio4", 14.0)
+        .transport_at(
+            0.55,
+            TransportSettings {
+                running: false,
+                ..running
+            },
+        )
+        .transport_at(0.7, running)
+        .transport_at(
+            1.1,
+            TransportSettings {
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..running
+            },
+        )
+        .check(reference!("clock_ratios"));
 }
 
 /// Reference render for `loom.clock.transport`: its signals at 300 BPM in
@@ -1518,6 +1661,27 @@ fn shaper() {
             .param("curve", curve)
             .param("drive", 0.5)
             .param("bias", 0.1)
+            .check(path);
+    }
+}
+
+/// Every mode of Drive, on a falling tone at the default drive, with Low
+/// cut raised so it plays too (shapers.md, Modes).
+#[test]
+fn drive() {
+    for (mode, path) in [
+        (0.0, reference!("drive_warm")),
+        (1.0, reference!("drive_tape")),
+        (2.0, reference!("drive_tube")),
+        (3.0, reference!("drive_overdrive")),
+        (4.0, reference!("drive_distortion")),
+        (5.0, reference!("drive_fuzz")),
+    ] {
+        Harness::new(&distort::drive::DRIVE)
+            .seconds(0.1)
+            .input("in", Signal::from_fn(falling_tone))
+            .param("mode", mode)
+            .param("lowcut", 120.0)
             .check(path);
     }
 }
@@ -1620,8 +1784,8 @@ fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
     harness
 }
 
-/// Every Reverb mode built so far: its taps, diffusers, lines, absorption,
-/// and modulation all take part.
+/// Every Reverb mode: its taps, diffusers, lines, absorption, and
+/// modulation all take part, and in Shimmer its path too.
 #[test]
 fn reverb() {
     for (mode, path) in [
@@ -1630,6 +1794,7 @@ fn reverb() {
         (2.0, reference!("reverb_plate")),
         (3.0, reference!("reverb_cloud")),
         (4.0, reference!("reverb_spring")),
+        (5.0, reference!("reverb_shimmer")),
     ] {
         reverb_burst(mode, &[]).check(path);
     }
@@ -1641,6 +1806,14 @@ fn reverb() {
 fn reverb_changes() {
     reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
         .check(reference!("reverb_changes"));
+}
+
+/// A Reverb in Shimmer changing its interval, then changing to Hall, while
+/// its tail rings: the shifted outputs crossfade, then the path fades out and
+/// is cleared.
+#[test]
+fn reverb_shimmer_changes() {
+    reverb_burst(5.0, &[(0.08, "interval", 1.0), (0.2, "mode", 1.0)]).check(reference!("reverb_shimmer_changes"));
 }
 
 /// A Reverb changing from Hall to Cloud and back while its tail rings:

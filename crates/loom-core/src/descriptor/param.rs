@@ -89,6 +89,14 @@ pub struct ParamOptions {
     /// learn. Only whole numbers with a default of 0 can be transient. Spec:
     /// `docs/design/transient-params.md`.
     pub transient: bool,
+    /// True for a choice that changes how a module works, such as its
+    /// Quality, and takes no modulation: it is not a modulation target, and
+    /// not a schedule edit, so a change reaches the running module as a
+    /// plain parameter change. A MIDI mapping can still drive it, so a
+    /// player can put it on a button. Only a parameter with choice names can
+    /// be unmodulated. Set with [`ParamSpec::unmodulated`]. Spec:
+    /// `docs/design/modulation.md`, Making an assignment.
+    pub unmodulated: bool,
     /// Names of the values of a whole-number parameter, from `min` up in
     /// steps of 1, or empty. Set with [`ParamSpec::choices`].
     /// Spec: `docs/design/panels.md`, Choice names.
@@ -127,8 +135,8 @@ pub struct ParamOptions {
     /// The gain in dB that the parameter's top stands for, when a value
     /// from 0 to 1 reads as a gain in whole dB, such as the Shaper's Drive,
     /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
-    /// [`ParamSpec::reads_in_db`].
-    pub db_span: Option<f32>,
+    /// [`ParamSpec::reads_in_db`] and [`ParamSpec::reads_in_db_per`].
+    pub db_span: Option<DbSpan>,
     /// The unit's word for one, when a value that moves smoothly reads in
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
@@ -153,6 +161,33 @@ pub struct Centred {
     pub centre: &'static str,
     /// The word above 0, such as "Thin".
     pub above: &'static str,
+    /// A longer word a player may also type for the side below 0, where
+    /// `below` is short, such as "Left" for "L". Empty for none.
+    pub below_typed: &'static str,
+    /// A longer word a player may also type for the side above 0, such as
+    /// "Right" for "R". Empty for none.
+    pub above_typed: &'static str,
+}
+
+/// The gain in dB that the top of a value from 0 to 1 stands for
+/// ([`ParamSpec::reads_in_db`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DbSpan {
+    /// The same span always, such as the Shaper's Drive, +36 dB.
+    Fixed(f32),
+    /// One span for each choice of another parameter of the same module,
+    /// such as Drive's, +30 dB in Overdrive and +48 dB in Fuzz
+    /// (shapers.md, Drive). [`ModuleDescriptor::spec_at`] turns it into the
+    /// [`DbSpan::Fixed`] span of the choice the module holds, so only a
+    /// resolved spec reads in dB.
+    ///
+    /// [`ModuleDescriptor::spec_at`]: crate::ModuleDescriptor::spec_at
+    PerChoice {
+        /// The choice parameter's name.
+        param: &'static str,
+        /// The span for each choice, by index from 0.
+        spans: &'static [f32],
+    },
 }
 
 /// A condition on one choice parameter of the same module (ADR-0030).
@@ -235,6 +270,7 @@ impl ParamOptions {
         db_span: None,
         whole_one: None,
         transient: false,
+        unmodulated: false,
     };
 }
 
@@ -268,10 +304,25 @@ pub enum ParamMapping {
         /// The dB value just above the bottom of the control's travel.
         floor: f32,
     },
+    /// A time that reaches 0: 0 at the bottom of the travel, then
+    /// logarithmic from `floor` seconds to the maximum. A value between 0
+    /// and the floor is 0: [`ParamSpec::clamp`] snaps it there, so the knob,
+    /// the engine, and a saved patch all hold 0. Needs a minimum of 0, a
+    /// floor above 0 and below the maximum, not a whole number, and no
+    /// control ranges; the registry refuses others.
+    Time {
+        /// The shortest time above 0, in seconds: the first stop of the
+        /// travel above its bottom.
+        floor: f32,
+    },
 }
 
 /// The floor of a decibel mapping unless a parameter sets another.
 pub const DEFAULT_DECIBEL_FLOOR: f32 = -60.0;
+
+/// The floor of a time mapping, 1 ms: the first stop above 0
+/// (modulation.md, Parameter mapping).
+pub const TIME_FLOOR: f32 = 0.001;
 
 /// Why typed text is not a value of a parameter. Its text is what the field
 /// shows: "Type a number". It names no unit, since a descriptor holds only
@@ -310,9 +361,10 @@ impl ParamSpec {
     /// but a schedule edit ([`ParamSpec::shapes_graph`]), which only a
     /// recompile changes (modulation.md, Making an assignment), and a
     /// transient one ([`ParamSpec::transient`]), a live gesture the patch
-    /// does not save (transient-params.md).
+    /// does not save (transient-params.md), and an unmodulated choice
+    /// ([`ParamSpec::unmodulated`]).
     pub const fn takes_modulation(&self) -> bool {
-        !self.options.shapes_graph && !self.options.transient
+        !self.options.shapes_graph && !self.options.transient && !self.options.unmodulated
     }
     /// How many values a whole-number parameter can take: its names, or the
     /// numbers in its range.
@@ -361,7 +413,7 @@ impl ParamSpec {
         if let Some(centred) = self.options.centred {
             return self.read_centred(centred, &lower).ok_or(bad);
         }
-        if let Some(span) = self.options.db_span {
+        if let Some(span) = self.db_span() {
             let number = lower.replace('−', "-");
             let number = number.strip_suffix("db").unwrap_or(&number).trim_end();
             let db = number.parse::<f32>().map_err(|_| bad)?;
@@ -385,7 +437,7 @@ impl ParamSpec {
         let unit = self.unit.to_lowercase();
         // "ms" ends in "s", so it is looked for first.
         let (number, unit_scale) = match text.strip_suffix("ms") {
-            Some(rest) if unit == "s" => (rest.trim_end(), 0.001),
+            Some(rest) if unit == "s" => (rest.trim_end(), 0.001_f64),
             _ => match text.strip_suffix(unit.as_str()) {
                 Some(rest) if !unit.is_empty() => (rest.trim_end(), 1.0),
                 _ => (text.as_str(), 1.0),
@@ -396,10 +448,12 @@ impl ParamSpec {
             _ => number,
         };
         let (digits, scale) = match number.strip_suffix('k') {
-            Some(rest) => (rest.trim_end(), 1000.0),
+            Some(rest) => (rest.trim_end(), 1000.0_f64),
             None => (number, 1.0),
         };
-        let value = digits.parse::<f32>().map_err(|_| bad)? * scale * unit_scale;
+        // In double precision, rounded once, so "375.1 ms" is the nearest
+        // value to 0.3751 s.
+        let value = (digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale) as f32;
         let value = if self.options.percent {
             self.min + value / 100.0 * (self.max - self.min)
         } else {
@@ -411,7 +465,9 @@ impl ParamSpec {
 
     /// A typed value of a centred parameter: a plain number, the centre's
     /// word, or a side's word with a share of the way to its end, such as
-    /// "dark 40%" or "thin 40". `text` is trimmed and in lower case.
+    /// "dark 40%" or "thin 40". A side's longer typed word reads as its
+    /// word, so "left 40" and "l 40" are the same. `text` is trimmed and in
+    /// lower case.
     fn read_centred(&self, centred: &Centred, text: &str) -> Option<f32> {
         if text == centred.centre.to_lowercase() {
             return Some(0.0);
@@ -425,9 +481,16 @@ impl ParamSpec {
                 .filter(|share| share.is_finite())
                 .map(|share| share / 100.0)
         };
-        let value = if let Some(rest) = text.strip_prefix(centred.below.to_lowercase().as_str()) {
+        // The longer word first: "left" starts with "l".
+        let side = |typed: &str, word: &str| {
+            [typed, word]
+                .into_iter()
+                .filter(|word| !word.is_empty())
+                .find_map(|word| text.strip_prefix(word.to_lowercase().as_str()))
+        };
+        let value = if let Some(rest) = side(centred.below_typed, centred.below) {
             -share(rest)? * self.min.abs()
-        } else if let Some(rest) = text.strip_prefix(centred.above.to_lowercase().as_str()) {
+        } else if let Some(rest) = side(centred.above_typed, centred.above) {
             share(rest)? * self.max.abs()
         } else {
             text.parse::<f32>().ok()?
@@ -468,7 +531,7 @@ impl ParamSpec {
     pub fn value_text(&self, value: f32) -> String {
         if let Some(centred) = self.options.centred {
             self.centred_text(centred, value)
-        } else if let Some(span) = self.options.db_span {
+        } else if let Some(span) = self.db_span() {
             whole_decibel_text(span * value)
         } else if let Some(one) = self.options.whole_one {
             self.whole_text(one, value.round())
@@ -493,10 +556,7 @@ impl ParamSpec {
         let mut text = if self.options.choices.is_empty() {
             let lowest = if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
                 "−∞".to_string()
-            } else if self.options.centred.is_some()
-                || self.options.db_span.is_some()
-                || self.options.whole_one.is_some()
-            {
+            } else if self.options.centred.is_some() || self.db_span().is_some() || self.options.whole_one.is_some() {
                 self.value_text(self.min)
             } else {
                 number_text(self.min)
@@ -507,6 +567,16 @@ impl ParamSpec {
             }
             if self.options.mapping == ParamMapping::Logarithmic {
                 text.push_str(", logarithmic");
+            }
+            // A time that reaches 0 says both parts of its travel: "0, or
+            // 1 ms to 1 s, logarithmic".
+            if let ParamMapping::Time { floor } = self.options.mapping {
+                let floor = if floor < 1.0 {
+                    format!("{} ms", number_text(floor * 1000.0))
+                } else {
+                    format!("{} s", number_text(floor))
+                };
+                text = format!("0, or {floor} to {}, logarithmic", self.value_text(self.max));
             }
             text
         } else {
@@ -544,8 +614,59 @@ impl ParamSpec {
     /// "0 dB", "+9 dB", "+36 dB". A typed number is in dB too. The value
     /// itself stays 0 to 1, as a role's `drive` is.
     pub const fn reads_in_db(mut self, span: f32) -> Self {
-        self.options.db_span = Some(span);
+        self.options.db_span = Some(DbSpan::Fixed(span));
         self
+    }
+
+    /// Reads a value from 0 to 1 as a gain in whole dB, as
+    /// [`ParamSpec::reads_in_db`] does, with the span of the choice that
+    /// parameter `param` holds: `spans[i]` dB at 1 for choice `i`. The
+    /// registry checks that `param` is a choice of the same module with one
+    /// span for each choice.
+    pub const fn reads_in_db_per(mut self, param: &'static str, spans: &'static [f32]) -> Self {
+        self.options.db_span = Some(DbSpan::PerChoice { param, spans });
+        self
+    }
+
+    /// The same parameter, reading in dB with `span` dB at 1: a
+    /// [`DbSpan::PerChoice`] spec resolved to one choice's span.
+    pub const fn with_db_span(mut self, span: f32) -> Self {
+        self.options.db_span = Some(DbSpan::Fixed(span));
+        self
+    }
+
+    /// This parameter as each choice's span reads it, for a measure that
+    /// takes no module's values, such as the widest text a control can
+    /// show: one spec for each span of a [`DbSpan::PerChoice`], or this spec
+    /// alone.
+    pub fn each_db_span(&self) -> impl Iterator<Item = ParamSpec> + '_ {
+        let spans = match self.options.db_span {
+            Some(DbSpan::PerChoice { spans, .. }) => spans,
+            _ => &[],
+        };
+        let own = spans.is_empty().then_some(*self);
+        own.into_iter().chain(spans.iter().map(|&span| self.with_db_span(span)))
+    }
+
+    /// The span in dB a value of 1 reads as, when the parameter reads in
+    /// dB, or `None`. A [`DbSpan::PerChoice`] that was not resolved through
+    /// [`ModuleDescriptor::spec_at`] has no span: a debug build stops there,
+    /// so a path that skips the module's values is found in a test, and a
+    /// release build reads the value as a plain number.
+    ///
+    /// [`ModuleDescriptor::spec_at`]: crate::ModuleDescriptor::spec_at
+    pub fn db_span(&self) -> Option<f32> {
+        match self.options.db_span? {
+            DbSpan::Fixed(span) => Some(span),
+            DbSpan::PerChoice { param, .. } => {
+                debug_assert!(
+                    false,
+                    "parameter `{}` reads in dB by `{param}`: resolve it with ModuleDescriptor::spec_at",
+                    self.name
+                );
+                None
+            }
+        }
     }
 
     /// Reads a value that moves smoothly in whole units of its `unit`:
@@ -593,6 +714,13 @@ impl ParamSpec {
         self
     }
 
+    /// Maps a time in seconds that must reach 0: 0 at the bottom of the
+    /// travel, then logarithmic from 1 ms ([`TIME_FLOOR`]) to the maximum.
+    pub const fn time(mut self) -> Self {
+        self.options.mapping = ParamMapping::Time { floor: TIME_FLOOR };
+        self
+    }
+
     /// Smooths the base value over about `seconds` while the parameter is
     /// modulated. The time is the same one-pole glide modules already use
     /// for an unmodulated knob.
@@ -605,6 +733,13 @@ impl ParamSpec {
     /// not save (`docs/design/transient-params.md`).
     pub const fn transient(mut self) -> Self {
         self.options.transient = true;
+        self
+    }
+
+    /// Marks a choice as taking no modulation, though a MIDI mapping can
+    /// still drive it ([`ParamOptions::unmodulated`]).
+    pub const fn unmodulated(mut self) -> Self {
+        self.options.unmodulated = true;
         self
     }
 
@@ -812,11 +947,15 @@ impl ParamSpec {
                 );
             }
         }
-        if let Some(span) = self.options.db_span {
+        if let Some(db_span) = self.options.db_span {
             if self.min != 0.0 || self.max != 1.0 {
                 return problem("a value that reads in dB needs a range from 0 to 1");
             }
-            if !(span.is_finite() && span > 0.0) {
+            let spans = match &db_span {
+                DbSpan::Fixed(span) => core::slice::from_ref(span),
+                DbSpan::PerChoice { spans, .. } => spans,
+            };
+            if spans.is_empty() || !spans.iter().all(|span| span.is_finite() && *span > 0.0) {
                 return problem("a value that reads in dB needs a span that is finite and above 0");
             }
             if self.options.centred.is_some()
@@ -838,6 +977,18 @@ impl ParamSpec {
                 .any(|word| is_blank(word))
             {
                 return problem("a centred word is empty");
+            }
+            // A typed word is a longer form of its side's word, "Left" for
+            // "L", so the shown word and the typed one name the same side.
+            for (typed, word) in [
+                (centred.below_typed, centred.below),
+                (centred.above_typed, centred.above),
+            ] {
+                if !typed.is_empty()
+                    && !(typed.len() > word.len() && typed.to_lowercase().starts_with(&word.to_lowercase()))
+                {
+                    return problem("a centred typed word must start with its side's word and be longer");
+                }
             }
         }
         let names = self.options.choices;
@@ -896,15 +1047,39 @@ impl ParamSpec {
     }
 
     /// Clamps a value into range, rounding whole-number parameters.
-    /// NaN becomes the default.
+    /// NaN becomes the default. A time mapping snaps a value between 0 and
+    /// its floor to 0 ([`ParamMapping::Time`]). It only compares, so the
+    /// engine may call it on every sample.
     pub fn clamp(&self, value: f32) -> f32 {
         if value.is_nan() {
             self.default
         } else if self.options.integer {
             value.round().clamp(self.min, self.max)
+        } else if let ParamMapping::Time { floor } = self.options.mapping
+            && value < floor
+            && self.max > floor
+        {
+            self.min
         } else {
             value.clamp(self.min, self.max)
         }
+    }
+
+    /// Where a decibel mapping's straight line in dB starts, in dB: its
+    /// floor, or the minimum's level when a narrowed range starts above the
+    /// floor, so the whole travel moves the value. `None` when the maximum
+    /// is at or below the floor: the range is then mapped linearly.
+    fn decibel_low(&self, floor: f32) -> Option<f32> {
+        let top = gain_to_db(self.max);
+        (top > floor).then(|| gain_to_db(self.min).max(floor))
+    }
+
+    /// Where a time mapping's logarithmic part starts, in seconds: its
+    /// floor, or the minimum when a narrowed range starts above the floor,
+    /// so the whole travel moves the value. `None` when the maximum is at or
+    /// below the floor: the range is then mapped linearly.
+    fn time_low(&self, floor: f32) -> Option<f32> {
+        (self.max > floor).then(|| self.min.max(floor))
     }
 
     /// Maps a value to its control's position, from 0 to 1. The value is
@@ -918,7 +1093,17 @@ impl ParamSpec {
             ParamMapping::Linear => (value - self.min) / (self.max - self.min),
             ParamMapping::Logarithmic => (value / self.min).ln() / (self.max / self.min).ln(),
             // A gain of 0 reads as negative infinity, so it clamps to 0 below.
-            ParamMapping::Decibels { floor } => (gain_to_db(value) - floor) / (gain_to_db(self.max) - floor),
+            ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
+                Some(low) => (gain_to_db(value) - low) / (gain_to_db(self.max) - low),
+                None => (value - self.min) / (self.max - self.min),
+            },
+            ParamMapping::Time { floor } => match self.time_low(floor) {
+                // The clamp above made any value below the floor the
+                // minimum, which is the bottom.
+                Some(low) if value < low => 0.0,
+                Some(low) => (value / low).ln() / (self.max / low).ln(),
+                None => (value - self.min) / (self.max - self.min),
+            },
         };
         position.clamp(0.0, 1.0)
     }
@@ -939,10 +1124,22 @@ impl ParamSpec {
     pub fn mapper(&self) -> ParamMapper {
         ParamMapper {
             spec: *self,
+            low: match self.options.mapping {
+                ParamMapping::Decibels { floor } => self.decibel_low(floor),
+                ParamMapping::Time { floor } => self.time_low(floor),
+                _ => None,
+            },
             span: match self.options.mapping {
                 ParamMapping::Linear => f64::from(self.max - self.min),
                 ParamMapping::Logarithmic => (f64::from(self.max) / f64::from(self.min)).log2(),
-                ParamMapping::Decibels { floor } => f64::from(gain_to_db(self.max) - floor),
+                ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
+                    Some(low) => f64::from(gain_to_db(self.max) - low),
+                    None => f64::from(self.max - self.min),
+                },
+                ParamMapping::Time { floor } => match self.time_low(floor) {
+                    Some(low) => (f64::from(self.max) / f64::from(low)).log2(),
+                    None => f64::from(self.max - self.min),
+                },
             },
         }
     }
@@ -955,11 +1152,17 @@ impl ParamSpec {
 pub struct ParamMapper {
     /// The parameter, with the bounds of its selected range.
     spec: ParamSpec,
-    /// The whole travel: in the parameter's units for a linear mapping, in octaves
-    /// for a logarithmic one, and in dB for a decibel one. Octaves need the
-    /// double precision: a rounding step there is multiplied by the value, so a
-    /// wide range in single precision is off by more than a millionth. The other
-    /// two hold an `f32` exactly.
+    /// Where a decibel or time mapping's curve starts: in dB for a decibel
+    /// one, in seconds for a time one. `None` for the other mappings, and
+    /// for a narrowed range mapped linearly (`ParamSpec::decibel_low`,
+    /// `ParamSpec::time_low`).
+    low: Option<f32>,
+    /// The whole travel: in the parameter's units for a linear mapping or a
+    /// narrowed range mapped linearly, in octaves for a logarithmic one and a
+    /// time one (from where its curve starts), and in dB for a decibel one.
+    /// Octaves need the double precision: a rounding step there is multiplied
+    /// by the value, so a wide range in single precision is off by more than a
+    /// millionth. The others hold an `f32` exactly.
     span: f64,
 }
 
@@ -985,9 +1188,16 @@ impl ParamMapper {
             ParamMapping::Logarithmic if t == 0.0 => spec.min,
             ParamMapping::Logarithmic if t == 1.0 => spec.max,
             ParamMapping::Logarithmic => spec.min * ((f64::from(t) * self.span) as f32).exp2(),
-            ParamMapping::Decibels { .. } if t == 0.0 => 0.0,
-            ParamMapping::Decibels { .. } if t == 1.0 => spec.max,
-            ParamMapping::Decibels { floor } => db_to_gain(floor + t * self.span as f32),
+            ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 0.0 => spec.min,
+            ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 1.0 => spec.max,
+            ParamMapping::Decibels { .. } => match self.low {
+                Some(low) => db_to_gain(low + t * self.span as f32),
+                None => spec.min + t * self.span as f32,
+            },
+            ParamMapping::Time { .. } => match self.low {
+                Some(low) => low * ((f64::from(t) * self.span) as f32).exp2(),
+                None => spec.min + t * self.span as f32,
+            },
         };
         spec.clamp(value)
     }

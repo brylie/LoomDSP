@@ -1,5 +1,6 @@
 //! Reverb (MT-FX-01): places a sound in a space, a small room, a large hall,
-//! a bright, dense plate, a slowly drifting cloud, or a bouncing spring.
+//! a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a
+//! hall whose tail climbs in pitch.
 //!
 //! Spec: `docs/design/reverb.md`. Explainer:
 //! `docs/learn/echoes-and-reverberation.md`. The network's parts are plain
@@ -13,11 +14,14 @@
 //! late part, mixed with the dry signal at equal power. Spring is no network:
 //! the pre-delayed input feeds the spring's two loops per side instead
 //! ([`loom_dsp::reverb::spring`], rule 17). The two structures blend over
-//! 50 ms when the mode changes between them (rule 14).
+//! 50 ms when the mode changes between them (rule 14). Shimmer is Hall with
+//! a path that takes each side's late part, shifts it by an interval, and
+//! feeds it back into that side's network input ([`Intervals`], rule 18).
 
 use crate::fx::blend::Blend;
 use crate::mix::stereo_port;
 use crate::time::TimeKnob;
+use interval_fade::IntervalFade;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::signal::hold_finite;
 use loom_core::{
@@ -26,25 +30,56 @@ use loom_core::{
 };
 use loom_dsp::delay::DelayLine;
 use loom_dsp::filter::dc_blocker::DcBlocker;
+use loom_dsp::filter::one_pole;
 use loom_dsp::filter::svf::Coefficients;
+use loom_dsp::pitch_shift::{Intervals, WINDOW_SECONDS};
 use loom_dsp::reverb::spring::{Spring, SpringSettings};
 use loom_dsp::reverb::{
     Absorber, BUTTERWORTH, Diffuser, EarlyReflections, Fdn, INPUT_GAIN, LINES, PrimeTable, STAGES, Settings, Taps,
     geometric,
 };
+use loom_dsp::slew::Slew;
 use loom_rt::Smoothed;
 use text::{spoken_line, tail_preview};
 
 /// The modes, saved by number in the order they are built (rule 9).
-const MODES: &[&str] = &["Room", "Hall", "Plate", "Cloud", "Spring"];
+const MODES: &[&str] = &["Room", "Hall", "Plate", "Cloud", "Spring", "Shimmer"];
 /// Hall, the default.
 const HALL: f32 = 1.0;
+/// Hall's place in [`SHAPES`], whose numbers Shimmer shares (rule 9).
+const HALL_SHAPE: usize = 1;
 /// Cloud, the one mode with all-passes in its lines (rule 10).
 const CLOUD: u32 = 3;
 /// Spring, the one mode with no network (rule 17).
 const SPRING: u32 = 4;
+/// Shimmer: Hall plus a shifted path fed back (rule 18).
+const SHIMMER: u32 = 5;
 /// The modes that run on the network, and show Diffusion.
-const NETWORK_MODES: &[u32] = &[0, 1, 2, 3];
+const NETWORK_MODES: &[u32] = &[0, 1, 2, 3, 5];
+/// The modes that show Interval and Shimmer.
+const SHIMMER_MODES: &[u32] = &[5];
+/// Shimmer's intervals, in the order of their ratios: the Delay's list
+/// (rule 18).
+const INTERVALS: &[&str] = &["Octave up", "Fifth up", "Octave down"];
+/// Shimmer's path high-pass, in Hz (rule 18).
+const SHIMMER_HIGH_PASS_HZ: f32 = 150.0;
+/// The path gain's top (rule 18).
+const MOST_PATH_GAIN: f32 = 0.5;
+/// How long an interval change crossfades the shifters' outputs, in
+/// seconds: the Delay's (rule 18).
+const INTERVAL_FADE_SECONDS: f64 = 0.03;
+/// Below this, a value in Shimmer's path is flushed to 0, as the network
+/// flushes what it writes, so the path never holds a subnormal (rule 16).
+const PATH_FLUSH: f32 = 1e-20;
+/// How long a side's path input must be exactly 0 before its shifters are
+/// cleared: twice their window, so all they still hold is what the
+/// low-passes made from silence, far below [`PATH_FLUSH`] (rule 16).
+const QUIET_SECONDS: f32 = 2.0 * WINDOW_SECONDS;
+
+/// `x`, or 0 when it is below [`PATH_FLUSH`].
+fn flushed(x: f32) -> f32 {
+    if x.abs() < PATH_FLUSH { 0.0 } else { x }
+}
 /// The structure blend's two choices: the network, or the spring (rule 14).
 const NETWORK: u32 = 0;
 const SPRING_STRUCTURE: u32 = 1;
@@ -126,6 +161,14 @@ const RIGHT_SEED: u32 = 0x9E37_79B9;
 const RIGHT_LONGER: f64 = 1.07;
 /// The longest pre-delay, in seconds.
 const MOST_PREDELAY: f32 = 0.25;
+/// How fast the pre-delay's read point may move, in seconds of delay per
+/// second: 0.5 ms per ms. The time mapping goes from 0 straight to 1 ms, and
+/// an assignment can cross that step, so the read point moves at this rate
+/// instead of jumping, and a change never clicks. Below 1 ms per ms, the read
+/// point never stands still while the time rises: it moves at least half a
+/// sample per frame, so the tail never takes one held sample as its input
+/// (reverb.md, Parameters).
+const PREDELAY_RATE: f32 = 0.5;
 /// The time constant of each of the two one-poles in series that glide the
 /// lengths on a size or mode change, in seconds (rules 13 and 14). Two in
 /// series start from rest, so the pitch never steps, and settle to within 1%
@@ -175,7 +218,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
     name: "Reverb",
     category: "Effects",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, or a bouncing spring.",
+    description: "Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch.",
     inputs: &[stereo_port(
         "in",
         "In",
@@ -233,6 +276,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             unit: "s",
             options: ParamOptions::DEFAULT,
         }
+        .time()
         .smooth(0.05),
         percent(
             "diffusion",
@@ -256,6 +300,27 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             25.0,
             0.01,
         ),
+        ParamSpec {
+            name: "interval",
+            label: "Interval",
+            description: "How far the tail moves in pitch on each pass: an octave up, a fifth up, or an octave down.",
+            min: 0.0,
+            max: (INTERVALS.len() - 1) as f32,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(INTERVALS)
+        .shown_when("mode", SHIMMER_MODES),
+        percent(
+            "shimmer",
+            "Shimmer",
+            "How much of the tail is moved in pitch and fed back.",
+            30.0,
+            0.01,
+        )
+        .shown_when("mode", SHIMMER_MODES),
         ParamSpec {
             name: "mix",
             label: "Mix",
@@ -286,16 +351,17 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
         17,
         &[
             Widget::shape(0, 0, 15, "out", "Tail", tail_preview).decoration(),
-            Widget::select(4, 6, "mode").wide(7),
+            Widget::select(1, 6, "mode").wide(6),
+            Widget::select(8, 6, "interval").wide(6),
             Widget::knob(1, 8, "size"),
             Widget::knob(6, 8, "decay"),
             Widget::knob(11, 8, "predelay"),
             Widget::knob(1, 11, "diffusion"),
             Widget::knob(6, 11, "damping"),
             Widget::knob(11, 11, "modulation"),
-            // Centred, as the row is when Shimmer, the first in it, hides.
-            Widget::knob(3, 14, "mix"),
-            Widget::knob(8, 14, "output"),
+            Widget::knob(1, 14, "shimmer"),
+            Widget::knob(6, 14, "mix"),
+            Widget::knob(11, 14, "output"),
         ],
     )
     .spoken(spoken_line),
@@ -305,13 +371,14 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// What holds memory: each side's pre-delay line, which the early taps also
-/// read, each side's diffuser, the network, and the spring. Copied with
-/// `copy_from`, which never allocates.
+/// read, each side's diffuser, the network, the spring, and each side's
+/// Shimmer shifters. Copied with `copy_from`, which never allocates.
 struct Memory {
     lines: [DelayLine; 2],
     diffusers: [Diffuser; 2],
     fdn: Fdn,
     spring: Spring,
+    intervals: [Intervals; 2],
 }
 
 /// The small running state, copied whole by `copy_state_from`.
@@ -373,13 +440,34 @@ struct State {
     spring_decay: f32,
     spring_scale: f64,
     spring_damping: f32,
+    /// Shimmer's interval now, and the weights it fades from while an
+    /// interval change runs (rule 18).
+    intervals: IntervalFade,
+    /// The frames each side's path input has been exactly 0, up to the
+    /// count that clears its shifters (rule 16).
+    quiet: [u32; 2],
+    /// True while Shimmer's path holds a tail: from its first frame with a
+    /// share above 0 until it is cleared, once its share is back at 0.
+    path_live: bool,
+    /// Each side's path high-pass at 150 Hz (rule 18).
+    path_high_pass: [one_pole::OnePole; 2],
+    /// What each side's path gave on the last frame, added to that side's
+    /// network input on this one.
+    returned: [f32; 2],
     mode_value: f32,
     size_value: f32,
     decay: TimeKnob,
-    predelay: Smoothed,
+    /// Glides in the knob's position, as the engine does, because the time
+    /// mapping is logarithmic above 1 ms (modulation.md, rule 9).
+    predelay: TimeKnob,
+    /// The pre-delay the line reads at: the knob's or the fill's, moved at
+    /// [`PREDELAY_RATE`] at most, so a step never jumps the read point.
+    predelay_read: Slew,
     diffusion: Smoothed,
     damping: Smoothed,
     modulation: Smoothed,
+    interval_value: f32,
+    shimmer: Smoothed,
     mix: Smoothed,
     output: Smoothed,
 }
@@ -391,6 +479,12 @@ pub(crate) struct Reverb {
     glide: f64,
     /// The crossfade of the stages that come and go, in frames.
     stage_frames: u32,
+    /// The crossfade of an interval change, in frames.
+    interval_frames: u32,
+    /// [`QUIET_SECONDS`] in frames.
+    quiet_frames: u32,
+    /// Shimmer's path high-pass.
+    path_high_pass: one_pole::Coefficients,
     primes: PrimeTable,
     absorber: Absorber,
     memory: Memory,
@@ -407,6 +501,8 @@ impl Reverb {
     const DIFFUSION: usize = REVERB.param_index("diffusion").unwrap();
     const DAMPING: usize = REVERB.param_index("damping").unwrap();
     const MODULATION: usize = REVERB.param_index("modulation").unwrap();
+    const INTERVAL: usize = REVERB.param_index("interval").unwrap();
+    const SHIMMER: usize = REVERB.param_index("shimmer").unwrap();
     const MIX: usize = REVERB.param_index("mix").unwrap();
     const OUTPUT: usize = REVERB.param_index("output").unwrap();
 
@@ -461,6 +557,9 @@ impl Reverb {
             rate,
             glide: (-1.0 / (GLIDE_SECONDS * rate)).exp(),
             stage_frames: (STAGE_FADE_SECONDS * rate).round() as u32,
+            interval_frames: (INTERVAL_FADE_SECONDS * rate).round() as u32,
+            quiet_frames: (f64::from(QUIET_SECONDS) * rate).round() as u32,
+            path_high_pass: one_pole::Coefficients::new(SHIMMER_HIGH_PASS_HZ, sample_rate),
             primes,
             absorber: Absorber::new(rate),
             memory: Memory {
@@ -468,6 +567,7 @@ impl Reverb {
                 diffusers: [Diffuser::new(stages), Diffuser::new(stages)],
                 fdn: Fdn::new(longest, longest_inline),
                 spring: Spring::new(rate, Self::spring_longest(rate), Self::spring_seeds()),
+                intervals: [Intervals::new(sample_rate), Intervals::new(sample_rate)],
             },
             state: State {
                 settle: true,
@@ -505,13 +605,21 @@ impl Reverb {
                 spring_decay: f32::NAN,
                 spring_scale: f64::NAN,
                 spring_damping: f32::NAN,
+                intervals: IntervalFade::new(Self::interval_of(params[Self::INTERVAL].default)),
+                quiet: [0; 2],
+                path_live: false,
+                path_high_pass: [one_pole::OnePole::new(); 2],
+                returned: [0.0; 2],
                 mode_value: params[Self::MODE].default,
                 size_value: params[Self::SIZE].default,
                 decay: TimeKnob::new(&params[Self::DECAY], sample_rate),
-                predelay: smoothed(Self::PREDELAY),
+                predelay: TimeKnob::new(&params[Self::PREDELAY], sample_rate),
+                predelay_read: Slew::new(sample_rate),
                 diffusion: smoothed(Self::DIFFUSION),
                 damping: smoothed(Self::DAMPING),
                 modulation: smoothed(Self::MODULATION),
+                interval_value: params[Self::INTERVAL].default,
+                shimmer: smoothed(Self::SHIMMER),
                 mix: smoothed(Self::MIX),
                 output: smoothed(Self::OUTPUT),
             },
@@ -525,9 +633,25 @@ impl Reverb {
         (value.round().max(0.0) as u32).min(MODES.len() as u32 - 1)
     }
 
+    /// The place in [`SHAPES`] of `mode`'s numbers, and of its early
+    /// reflections: Shimmer has Hall's, and Spring none (rule 9).
+    fn shape_index(mode: u32) -> Option<usize> {
+        match mode {
+            SHIMMER => Some(HALL_SHAPE),
+            _ if (mode as usize) < SHAPES.len() => Some(mode as usize),
+            _ => None,
+        }
+    }
+
     /// The network's numbers for `mode`, or none for Spring.
     fn shape_of(mode: u32) -> Option<&'static Shape> {
-        SHAPES.get(mode as usize)
+        Self::shape_index(mode).map(|index| &SHAPES[index])
+    }
+
+    /// The interval a parameter value names: a modulated one rounds to the
+    /// nearest.
+    fn interval_of(value: f32) -> u32 {
+        (value.round().max(0.0) as u32).min(INTERVALS.len() as u32 - 1)
     }
 
     /// The structure `mode` runs on: the network, or the spring.
@@ -612,6 +736,39 @@ impl Reverb {
             Some((from, share)) => cloud(blend.now()) * share + cloud(from) * (1.0 - share),
             None => cloud(blend.now()),
         }
+    }
+
+    /// The share of Shimmer's path: 1 in Shimmer, 0 in the other modes, and
+    /// the blend's share while Shimmer comes or goes (rule 14).
+    fn shimmer_share(&self) -> f32 {
+        let blend = &self.state.blend;
+        let shimmer = |mode: u32| if mode == SHIMMER { 1.0 } else { 0.0 };
+        match blend.level(self.stage_frames) {
+            Some((from, share)) => shimmer(blend.now()) * share + shimmer(from) * (1.0 - share),
+            None => shimmer(blend.now()),
+        }
+    }
+
+    /// Clears Shimmer's path once its share is back at 0, after its fade
+    /// out, since its shifters still held the tail through that fade. Its
+    /// interval then stands still (rule 14).
+    fn clear_path(&mut self) {
+        self.memory.intervals.iter_mut().for_each(Intervals::reset);
+        let state = &mut self.state;
+        state.path_high_pass.iter_mut().for_each(one_pole::OnePole::reset);
+        state.returned = [0.0; 2];
+        state.quiet = [0; 2];
+        state.intervals = IntervalFade::new(Self::interval_of(state.interval_value));
+        state.path_live = false;
+    }
+
+    /// The path gain `g_s = 0.25 × shimmer × √(6 ln(10) × M_total / (decay ×
+    /// f_s))`, at most 0.5, from the gliding lengths without modulation
+    /// (rule 18).
+    fn path_gain(&self, shimmer: f32, decay: f32) -> f32 {
+        let total: f64 = self.state.lines_now.iter().sum();
+        let share = 6.0 * core::f64::consts::LN_10 * total / (f64::from(decay) * self.rate);
+        (0.25 * shimmer * share.sqrt() as f32).min(MOST_PATH_GAIN)
     }
 
     /// The spring's share of the structure: 1 in Spring, 0 in the other
@@ -740,7 +897,7 @@ impl Reverb {
         let state = &mut self.state;
         let modes = [Some(state.blend.now()), state.blend.leaving()];
         for mode in modes.into_iter().flatten() {
-            let Some(reflections) = state.reflections.get_mut(mode as usize) else {
+            let Some(reflections) = Self::shape_index(mode).map(|index| &mut state.reflections[index]) else {
                 continue;
             };
             for reflections in reflections {
@@ -789,7 +946,12 @@ impl Module for Reverb {
                 .zip(&other.memory.diffusers)
                 .all(|(a, b)| a.copy_from(b))
             && memory.fdn.copy_from(&other.memory.fdn)
-            && memory.spring.copy_from(&other.memory.spring);
+            && memory.spring.copy_from(&other.memory.spring)
+            && memory
+                .intervals
+                .iter_mut()
+                .zip(&other.memory.intervals)
+                .all(|(a, b)| a.copy_from(b));
         if copied {
             self.state = other.state;
         }
@@ -808,6 +970,7 @@ impl Module for Reverb {
             io.param(Self::DAMPING),
             io.param(Self::MODULATION),
         );
+        let (interval_p, shimmer_p) = (io.param(Self::INTERVAL), io.param(Self::SHIMMER));
         let (mix_p, output_p) = (io.param(Self::MIX), io.param(Self::OUTPUT));
         let [left_in, right_in] = io.stereo_input(Self::IN);
         let frames = left_in.len();
@@ -820,9 +983,14 @@ impl Module for Reverb {
             let size = size_p.at_or(i, state.size_value);
             let decay = decay_p.at_or(i, state.decay.tick()).clamp(0.1, 60.0);
             let predelay = predelay_p.at_or(i, state.predelay.tick()).clamp(0.0, MOST_PREDELAY);
+            let predelay = state
+                .predelay_read
+                .tick(predelay, 1.0 / PREDELAY_RATE, 1.0 / PREDELAY_RATE);
             let diffusion = (diffusion_p.at_or(i, state.diffusion.tick()) / 100.0).clamp(0.0, 1.0);
             let damping = (damping_p.at_or(i, state.damping.tick()) / 100.0).clamp(0.0, 1.0);
             let modulation = (modulation_p.at_or(i, state.modulation.tick()) / 100.0).clamp(0.0, 1.0);
+            let interval = Self::interval_of(interval_p.at_or(i, state.interval_value));
+            let shimmer = (shimmer_p.at_or(i, state.shimmer.tick()) / 100.0).clamp(0.0, 1.0);
             let mix = mix_p.at_or(i, state.mix.tick()).clamp(0.0, 1.0);
             let gain = loom_dsp::decibels::db_to_gain(output_p.at_or(i, state.output.tick()));
 
@@ -872,6 +1040,23 @@ impl Module for Reverb {
             let spring_share = self.spring_share();
             let network_share = 1.0 - spring_share;
             let inline_share = self.inline_share();
+            // Shimmer's path runs only while its share is above 0, and is
+            // cleared once it is back at 0 (rule 14). While it rests, its
+            // interval follows the knob at once.
+            let shimmer_share = self.shimmer_share();
+            if shimmer_share > 0.0 {
+                self.state.path_live = true;
+                self.state.intervals.change(interval, self.interval_frames);
+            } else if self.state.path_live {
+                self.clear_path();
+            } else {
+                self.state.intervals = IntervalFade::new(interval);
+            }
+            let path_gain = if shimmer_share > 0.0 {
+                self.path_gain(shimmer, decay)
+            } else {
+                0.0
+            };
             let state = &self.state;
             if network_share > 0.0
                 && (moved
@@ -900,7 +1085,7 @@ impl Module for Reverb {
             let delay = f64::from(predelay) * self.rate;
             let diffuser_gain = MOST_DIFFUSER_GAIN * diffusion;
             let blend = state.blend.level(self.stage_frames);
-            let now = state.blend.now() as usize;
+            let now = state.blend.now();
             // Each structure takes √s on its input and on its output (rule 14).
             let (network_root, spring_root) = (network_share.sqrt(), spring_share.sqrt());
             let mut early = [0.0; 2];
@@ -919,16 +1104,13 @@ impl Module for Reverb {
                 };
                 let after = delay + 1.0;
                 // Spring has no early taps.
-                let taps_of = |mode: usize| {
-                    state
-                        .reflections
-                        .get(mode)
-                        .map_or(0.0, |reflections| reflections[side].read(line, after))
+                let taps_of = |mode: u32| {
+                    Self::shape_index(mode).map_or(0.0, |index| state.reflections[index][side].read(line, after))
                 };
                 let taps = taps_of(now);
                 let taps = match blend {
                     Some((from, share)) => {
-                        let old = taps_of(from as usize);
+                        let old = taps_of(from);
                         (1.0 - share) * old + share * taps
                     }
                     None => taps,
@@ -937,6 +1119,9 @@ impl Module for Reverb {
                 if network_share > 0.0 {
                     let coupled = state.dc[side].tick(INPUT_GAIN * pre * network_root);
                     fed[side] = self.memory.diffusers[side].tick(coupled, &state.diffusers_now[side], diffuser_gain);
+                    // Shimmer's path enters after the diffusers, at the dry
+                    // input's scale (rule 18).
+                    fed[side] += INPUT_GAIN * state.returned[side];
                 }
                 sprung[side] = spring_root * pre;
             }
@@ -947,6 +1132,41 @@ impl Module for Reverb {
                 let late = self.memory.fdn.tick(fed, &state.settings, inline_share);
                 for (wet, late) in wet.iter_mut().zip(late) {
                     *wet += network_root * late;
+                }
+                // Shimmer's path: the late part, times g_s and the stage's
+                // √s, through the 150 Hz high-pass and the shifters, the
+                // interval's output, faded while it changes, and √s again,
+                // for the next frame's input (rules 14 and 18). Values
+                // below `PATH_FLUSH` are flushed, and once a side's input
+                // has been 0 for `QUIET_SECONDS` its shifters are cleared,
+                // so a silent path holds no subnormal (rule 16).
+                if shimmer_share > 0.0 {
+                    let root = shimmer_share.sqrt();
+                    let weights = state.intervals.weights(self.interval_frames);
+                    let chosen = state.intervals.now() as usize;
+                    for side in 0..2 {
+                        let into = flushed(root * path_gain * late[side]);
+                        let mut high = state.path_high_pass[side].tick(into, self.path_high_pass).high;
+                        if into == 0.0 && high.abs() < PATH_FLUSH {
+                            state.path_high_pass[side].reset();
+                            high = 0.0;
+                        }
+                        if high == 0.0 {
+                            state.quiet[side] = state.quiet[side].saturating_add(1);
+                            if state.quiet[side] == self.quiet_frames {
+                                self.memory.intervals[side].reset();
+                            }
+                        } else {
+                            state.quiet[side] = 0;
+                        }
+                        let shifted = self.memory.intervals[side].tick(high);
+                        let out = match weights {
+                            Some(w) => w[0] * shifted[0] + w[1] * shifted[1] + w[2] * shifted[2],
+                            None => shifted[chosen],
+                        };
+                        state.returned[side] = flushed(root * out);
+                    }
+                    state.intervals.advance(self.interval_frames);
                 }
             }
             if spring_share > 0.0 {
@@ -975,6 +1195,8 @@ impl Module for Reverb {
             Self::DIFFUSION => state.diffusion.set_target(value),
             Self::DAMPING => state.damping.set_target(value),
             Self::MODULATION => state.modulation.set_target(value),
+            Self::INTERVAL => state.interval_value = value,
+            Self::SHIMMER => state.shimmer.set_target(value),
             Self::MIX => state.mix.set_target(value),
             Self::OUTPUT => state.output.set_target(value),
             _ => {}
@@ -991,6 +1213,7 @@ impl Module for Reverb {
             Self::DIFFUSION => state.diffusion.gliding(),
             Self::DAMPING => state.damping.gliding(),
             Self::MODULATION => state.modulation.gliding(),
+            Self::SHIMMER => state.shimmer.gliding(),
             Self::MIX => state.mix.gliding(),
             Self::OUTPUT => state.output.gliding(),
             _ => None,
@@ -1005,7 +1228,13 @@ impl Module for Reverb {
         memory.diffusers.iter_mut().for_each(Diffuser::reset);
         memory.fdn.reset();
         memory.spring.reset();
+        memory.intervals.iter_mut().for_each(Intervals::reset);
         let state = &mut self.state;
+        state.path_high_pass.iter_mut().for_each(one_pole::OnePole::reset);
+        state.returned = [0.0; 2];
+        state.quiet = [0; 2];
+        state.path_live = false;
+        state.intervals = IntervalFade::new(Self::interval_of(state.interval_value));
         state.dc.iter_mut().for_each(DcBlocker::reset);
         state.mode = Self::mode_of(state.mode_value);
         state.blend = Blend::new(state.mode);
@@ -1013,11 +1242,13 @@ impl Module for Reverb {
         state.size = f32::NAN;
         state.settle = true;
         state.decay.settle();
+        state.predelay.settle();
+        state.predelay_read.reset();
         for smoothed in [
-            &mut state.predelay,
             &mut state.diffusion,
             &mut state.damping,
             &mut state.modulation,
+            &mut state.shimmer,
             &mut state.mix,
             &mut state.output,
         ] {
@@ -1028,6 +1259,7 @@ impl Module for Reverb {
     }
 }
 
+mod interval_fade;
 mod text;
 
 #[cfg(test)]

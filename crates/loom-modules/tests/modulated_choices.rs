@@ -106,6 +106,55 @@ fn mixer_follows_a_modulated_mute() {
     assert!(left[959] < 0.01, "and ends silent: {}", left[959]);
 }
 
+/// Number's Show as follows an assignment: Value on the knob, moved to its
+/// top choice, Percent, by a full-depth source of 1. The module reports the
+/// choice it played, and the value display it picks for it.
+#[test]
+fn number_follows_a_modulated_show_as() {
+    let mut parts = engine();
+    let input = source(&mut parts.controller, 0.25);
+    let amount = source(&mut parts.controller, 1.0);
+    let number = module(&mut parts.controller, "loom.display.number", "show", 0.0);
+    parts.controller.connect_named(input, "out", number, "in").unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", number, "show", 1.0)
+        .unwrap();
+    listen(&mut parts.controller, number, "out");
+    parts.controller.commit().unwrap();
+    render(&mut parts, 64);
+    let percent = 4.0;
+    assert_eq!(parts.controller.display(number, 2), Some(percent));
+    assert_eq!(parts.controller.display(number, 0), Some(0.25));
+}
+
+/// The value Number reports follows the choice it plays, not the knob's: a
+/// constant of -0.25, Show as moved from Value to Peak dB, reports the peak,
+/// 0.25, not the latest sample, -0.25. A depth is a share of the range 0 to
+/// 4, so 0.75 is three choices up.
+#[test]
+fn number_reports_the_peak_for_a_modulated_peak_db() {
+    let mut parts = engine();
+    let input = module(&mut parts.controller, "loom.math.constant", "value", -0.25);
+    let amount = source(&mut parts.controller, 1.0);
+    let number = module(&mut parts.controller, "loom.display.number", "show", 0.0);
+    parts.controller.connect_named(input, "out", number, "in").unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", number, "show", 0.75)
+        .unwrap();
+    listen(&mut parts.controller, number, "out");
+    parts.controller.commit().unwrap();
+    render(&mut parts, 64);
+    let peak_db = 3.0;
+    assert_eq!(parts.controller.display(number, 2), Some(peak_db));
+    assert_eq!(
+        parts.controller.display(number, 0),
+        Some(0.25),
+        "the peak, not the latest"
+    );
+}
+
 /// A Compare in Above (its base) with A from one source and B from another,
 /// its `mode` moved by an assignment of `depth` from a source of 1. A depth
 /// is a share of the whole range, 0 to 5, so a depth of 0.2 is one choice.
@@ -468,4 +517,94 @@ fn envelope_follows_a_modulated_loop() {
     let out = render(&mut parts, 960);
     let peaks = out.windows(2).filter(|w| w[0] < 1.0 && w[1] == 1.0).count();
     assert!(peaks >= 5, "{peaks} peaks");
+}
+
+/// Clock's `ratio2` from its base "Same", index 15 of the range 0 to 30,
+/// moved by an assignment of depth 2/30 from a source of 1: 15 + 2 = 17,
+/// "3 times". So Gate 2 rises three times in each quarter note, 8000 frames
+/// apart at the default 120 BPM and 48 kHz, on the grid that
+/// `ratios_meet_on_bar_one` checks with the knob.
+#[test]
+fn clock_follows_a_modulated_ratio2() {
+    let mut parts = engine();
+    let amount = source(&mut parts.controller, 1.0);
+    let clock = parts.controller.add_module("loom.clock.clock").unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", clock, "ratio2", 2.0 / 30.0)
+        .unwrap();
+    listen(&mut parts.controller, clock, "gate2");
+    parts.controller.commit().unwrap();
+    let gate2 = render(&mut parts, 3 * 24_000);
+    let rises: Vec<usize> = (1..gate2.len())
+        .filter(|&i| gate2[i] > 0.5 && gate2[i - 1] <= 0.5)
+        .collect();
+    assert!(rises.len() >= 8, "{rises:?}");
+    for pair in rises.windows(2) {
+        assert!(
+            pair[1] - pair[0] == 8_000 || pair[1] - pair[0] == 7_999 || pair[1] - pair[0] == 8_001,
+            "{rises:?}"
+        );
+    }
+}
+
+/// Drive on a sine at drive 1, with `set` parameters set and, when given,
+/// one parameter moved by an assignment of a depth from a source of 1.
+/// Returns 0.3 s of its output.
+fn drive_on_a_sine(set: &[(&str, f32)], modulated: Option<(&str, f32)>) -> Vec<f32> {
+    let mut parts = engine();
+    let sine = parts.controller.add_module("loom.osc.sine").unwrap();
+    let drive = module(&mut parts.controller, "loom.distort.drive", "drive", 1.0);
+    for &(name, value) in set {
+        parts.controller.set_param_named(drive, name, value).unwrap();
+    }
+    parts.controller.connect_named(sine, "out", drive, "in").unwrap();
+    if let Some((name, depth)) = modulated {
+        let amount = source(&mut parts.controller, 1.0);
+        parts
+            .controller
+            .add_assignment_named(amount, "out", drive, name, depth)
+            .unwrap();
+    }
+    listen(&mut parts.controller, drive, "out");
+    parts.controller.commit().unwrap();
+    render(&mut parts, 14_400)
+}
+
+/// The largest difference between two renders after the first 200 ms: past
+/// the 10 ms fade of a change of mode, Match's glide, and the DC blocker's
+/// settling after each, about 32 ms.
+fn after_the_fade(a: &[f32], b: &[f32]) -> f32 {
+    a.iter()
+        .zip(b)
+        .skip(9_600)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max)
+}
+
+/// Drive's Mode, from Overdrive (3) moved two choices up (0.4 of 5 = 2),
+/// plays Fuzz: after the mode fade it gives what Fuzz set on the knob
+/// gives, and not what Overdrive gives (shapers.md, rule 41).
+#[test]
+fn drive_follows_a_modulated_mode() {
+    let moved = drive_on_a_sine(&[("mode", 3.0)], Some(("mode", 0.4)));
+    let fuzz = drive_on_a_sine(&[("mode", 5.0)], None);
+    let overdrive = drive_on_a_sine(&[("mode", 3.0)], None);
+    assert!(
+        after_the_fade(&moved, &fuzz) < 1e-5,
+        "{}",
+        after_the_fade(&moved, &fuzz)
+    );
+    assert!(after_the_fade(&moved, &overdrive) > 0.01);
+}
+
+/// Drive's Match, On moved down by a full depth, plays Off: in Fuzz at
+/// drive 1 that leaves out the row's gain, so the output is louder.
+#[test]
+fn drive_follows_a_modulated_match() {
+    let moved = drive_on_a_sine(&[("mode", 5.0), ("match", 1.0)], Some(("match", -1.0)));
+    let off = drive_on_a_sine(&[("mode", 5.0), ("match", 0.0)], None);
+    let on = drive_on_a_sine(&[("mode", 5.0), ("match", 1.0)], None);
+    assert!(after_the_fade(&moved, &off) < 1e-5, "{}", after_the_fade(&moved, &off));
+    assert!(after_the_fade(&moved, &on) > 0.01);
 }

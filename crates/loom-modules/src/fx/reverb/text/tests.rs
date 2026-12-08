@@ -47,6 +47,29 @@ fn the_spoken_line_names_the_mode_and_the_times() {
     );
 }
 
+/// Shimmer says its interval after its name, then its amount, as the
+/// Delay's line does: "Reverb, Shimmer, octave up. Shimmer 30%." The other
+/// modes say neither.
+#[test]
+fn shimmer_says_its_interval_and_amount() {
+    assert_eq!(
+        line(&params(&[(Reverb::MODE, 5.0)])),
+        "Reverb, Shimmer, octave up. Shimmer 30%. Decay 2.8 s, pre-delay 20.0 ms, size 70%."
+    );
+    assert_eq!(
+        line(&params(&[
+            (Reverb::MODE, 5.0),
+            (Reverb::INTERVAL, 2.0),
+            (Reverb::SHIMMER, 99.6)
+        ])),
+        "Reverb, Shimmer, octave down. Shimmer 100%. Decay 2.8 s, pre-delay 20.0 ms, size 70%."
+    );
+    assert_eq!(
+        line(&params(&[(Reverb::INTERVAL, 1.0)])),
+        "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%."
+    );
+}
+
 /// The preview is flat through the pre-delay, starts at the top, and falls in
 /// a straight line to the bottom at the decay.
 #[test]
