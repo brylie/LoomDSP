@@ -43,11 +43,19 @@ fn params(sheet: &Sheet, cell: &Cell) -> Vec<f32> {
     graph.node(loom_core::ModuleId(MODULE)).unwrap().params.clone()
 }
 
-/// Every module has a sheet: each of its patches opens and runs, and each
-/// cell has a picture that holds the tile.
-#[test]
-fn every_module_has_a_sheet() {
-    for module in every_module() {
+/// The test parts [`every_module_has_a_sheet`] spreads the modules over.
+const SHEET_PARTS: usize = 6;
+
+/// Every module of part `part` has a sheet: each of its patches opens and
+/// runs, and each cell has a picture that holds the tile. The modules of
+/// part `part` are those whose place in [`every_module`] leaves `part` over
+/// when divided by [`SHEET_PARTS`].
+fn modules_have_sheets(part: usize) {
+    for (_, module) in every_module()
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| index % SHEET_PARTS == part)
+    {
         let mut sheet = sheet(module.id, SHORT);
         for cell in sheet.cells.clone() {
             let (frame, _) = record(&mut sheet, &cell);
@@ -61,6 +69,49 @@ fn every_module_has_a_sheet() {
                 cell.label
             );
         }
+    }
+}
+
+/// [`modules_have_sheets`] in parts.
+mod every_module_has_a_sheet {
+    use super::*;
+
+    const _: () = assert!(SHEET_PARTS == 6, "one test per part");
+
+    /// The first part of the modules.
+    #[test]
+    fn part_1() {
+        modules_have_sheets(0);
+    }
+
+    /// The second part of the modules.
+    #[test]
+    fn part_2() {
+        modules_have_sheets(1);
+    }
+
+    /// The third part of the modules.
+    #[test]
+    fn part_3() {
+        modules_have_sheets(2);
+    }
+
+    /// The fourth part of the modules.
+    #[test]
+    fn part_4() {
+        modules_have_sheets(3);
+    }
+
+    /// The fifth part of the modules.
+    #[test]
+    fn part_5() {
+        modules_have_sheets(4);
+    }
+
+    /// The sixth part of the modules.
+    #[test]
+    fn part_6() {
+        modules_have_sheets(5);
     }
 }
 

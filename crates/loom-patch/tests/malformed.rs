@@ -262,16 +262,22 @@ fn mutate(text: &[u8], random: &mut Random) -> Vec<u8> {
     out
 }
 
-/// Random changes to every example patch give an error or a working
-/// engine. Several changes are stacked, so a patch can break in more than
-/// one place.
-#[test]
-fn changed_example_patches_load_safely() {
+/// The test parts [`changed_example_patches_load_safely`] spreads the
+/// example patches over, so the test runner runs them on several cores.
+const PARTS: usize = 4;
+
+/// Random changes to every example patch of part `part` give an error or a
+/// working engine: the patches whose place in the sorted list leaves `part`
+/// over when divided by [`PARTS`]. Several changes are stacked, so a patch
+/// can break in more than one place. Each patch has its own seed, from its
+/// place in the list, so its changes do not depend on how the patches are
+/// split.
+fn changed_patches_load_safely(part: usize) {
     let patches = ron_files(&crate_path("../../examples/patches"));
     assert!(!patches.is_empty(), "examples/patches holds patches");
-    let mut random = Random(0x5EED_1234_ABCD_0042);
     let mut loaded = 0;
-    for patch in &patches {
+    for (index, patch) in patches.iter().enumerate().filter(|(index, _)| index % PARTS == part) {
+        let mut random = Random((0x5EED_1234_ABCD_0042 ^ (index as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15)) | 1);
         let original = std::fs::read(patch).expect("a readable file");
         assert!(
             load_and_play(std::str::from_utf8(&original).expect("UTF-8"), "the example"),
@@ -292,4 +298,35 @@ fn changed_example_patches_load_safely() {
     // Some changes still load, so the test also plays odd patches, not
     // only parse errors.
     assert!(loaded > 0, "some changed patches still load");
+}
+
+/// [`changed_patches_load_safely`] on each part of the example patches.
+mod changed_example_patches_load_safely {
+    use super::{PARTS, changed_patches_load_safely};
+
+    const _: () = assert!(PARTS == 4, "one test per part");
+
+    /// The first part.
+    #[test]
+    fn part_1() {
+        changed_patches_load_safely(0);
+    }
+
+    /// The second part.
+    #[test]
+    fn part_2() {
+        changed_patches_load_safely(1);
+    }
+
+    /// The third part.
+    #[test]
+    fn part_3() {
+        changed_patches_load_safely(2);
+    }
+
+    /// The fourth part.
+    #[test]
+    fn part_4() {
+        changed_patches_load_safely(3);
+    }
 }

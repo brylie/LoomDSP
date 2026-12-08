@@ -856,6 +856,21 @@ fn focus_tile(g: &mut Gallery, id: u32) {
     let _ = g.ui.redraw();
 }
 
+/// The test parts the checks over every view are spread over, so the test
+/// runner runs them on several cores.
+const GALLERY_PARTS: usize = 4;
+
+/// The views of part `part`: those whose place in [`views`] leaves `part`
+/// over when divided by [`GALLERY_PARTS`].
+fn views_in_part(part: usize) -> Vec<View> {
+    views()
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| index % GALLERY_PARTS == part)
+        .map(|(_, view)| view)
+        .collect()
+}
+
 /// Every view of the gallery (visual-system.md, Token export and gallery).
 fn views() -> Vec<View> {
     let mut views = vec![
@@ -1574,10 +1589,9 @@ fn draw(view: &View) -> Recording {
 /// selection or caret, is placed by a font's measure, so a run on one
 /// machine catches what would move on another (visual-system.md, How CI
 /// compares the gallery; #949, the Windows and Linux runs of #968).
-#[test]
-fn no_gallery_view_reads_a_font() {
+fn no_view_reads_a_font(part: usize) {
     let mut failed = Vec::new();
-    for view in views() {
+    for view in views_in_part(part) {
         let interface = draw(&view).lines;
         let mut g = open_with(view.patch, view.test_modules, view.reduced, true);
         let monospace = (view.build)(&mut g).lines;
@@ -1597,14 +1611,44 @@ fn no_gallery_view_reads_a_font() {
     );
 }
 
+/// [`no_view_reads_a_font`] in parts.
+mod no_gallery_view_reads_a_font {
+    use super::*;
+
+    const _: () = assert!(GALLERY_PARTS == 4, "one test per part");
+
+    /// The first part of the views.
+    #[test]
+    fn part_1() {
+        no_view_reads_a_font(0);
+    }
+
+    /// The second part of the views.
+    #[test]
+    fn part_2() {
+        no_view_reads_a_font(1);
+    }
+
+    /// The third part of the views.
+    #[test]
+    fn part_3() {
+        no_view_reads_a_font(2);
+    }
+
+    /// The fourth part of the views.
+    #[test]
+    fn part_4() {
+        no_view_reads_a_font(3);
+    }
+}
+
 /// Every view draws what its reference says, within 1/64 px and one
 /// 8-bit colour step, its text by text and style (visual-system.md, How
 /// CI compares the gallery). `LOOM_UPDATE_GALLERY=1` writes them.
-#[test]
-fn every_gallery_view_matches_its_reference() {
+fn views_match_their_references(part: usize) {
     let update = std::env::var_os(UPDATE).is_some_and(|v| v == "1");
     let mut failed = Vec::new();
-    for view in views() {
+    for view in views_in_part(part) {
         let drawn = draw(&view).lines;
         let path = reference(view.name);
         if update {
@@ -1624,7 +1668,12 @@ fn every_gallery_view_matches_its_reference() {
             failed.push(format!("{}: {why}", view.name));
         }
     }
-    // A reference with no view is left over from a view that went.
+    check_failed(&failed);
+}
+
+/// A reference with no view is left over from a view that went.
+fn no_reference_is_left_over() {
+    let mut failed = Vec::new();
     let names: Vec<String> = views().iter().map(|v| format!("{}.txt", v.name)).collect();
     for entry in std::fs::read_dir(root().join(REFERENCES))
         .expect("the references folder")
@@ -1635,11 +1684,54 @@ fn every_gallery_view_matches_its_reference() {
             failed.push(format!("{file}: a reference with no view; remove it"));
         }
     }
+    check_failed(&failed);
+}
+
+/// Panics with every failure in `failed`, if any, and says how to update
+/// the references when the change is meant.
+fn check_failed(failed: &[String]) {
     assert!(
         failed.is_empty(),
         "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. Pictures for this run: the `gallery` artifact on the CI run's summary page, or `mise run gallery-pictures` locally.",
         failed.join("\n")
     );
+}
+
+/// [`views_match_their_references`] in parts, and no reference left over.
+mod every_gallery_view_matches_its_reference {
+    use super::*;
+
+    const _: () = assert!(GALLERY_PARTS == 4, "one test per part");
+
+    /// The first part of the views.
+    #[test]
+    fn part_1() {
+        views_match_their_references(0);
+    }
+
+    /// The second part of the views.
+    #[test]
+    fn part_2() {
+        views_match_their_references(1);
+    }
+
+    /// The third part of the views.
+    #[test]
+    fn part_3() {
+        views_match_their_references(2);
+    }
+
+    /// The fourth part of the views.
+    #[test]
+    fn part_4() {
+        views_match_their_references(3);
+    }
+
+    /// No reference is left over from a view that went.
+    #[test]
+    fn no_reference_is_left_over() {
+        super::no_reference_is_left_over();
+    }
 }
 
 /// A focused text field's selection is placed by the fixed measure, as
@@ -1678,10 +1770,40 @@ fn a_fields_selection_takes_the_fixed_measure() {
 
 /// Each view records the same twice, so no view hangs on the wall clock,
 /// a thread's timing, or a map's order.
-#[test]
-fn every_gallery_view_records_the_same_twice() {
-    for view in views() {
+fn views_record_the_same_twice(part: usize) {
+    for view in views_in_part(part) {
         assert_eq!(draw(&view).lines, draw(&view).lines, "{}", view.name);
+    }
+}
+
+/// [`views_record_the_same_twice`] in parts.
+mod every_gallery_view_records_the_same_twice {
+    use super::*;
+
+    const _: () = assert!(GALLERY_PARTS == 4, "one test per part");
+
+    /// The first part of the views.
+    #[test]
+    fn part_1() {
+        views_record_the_same_twice(0);
+    }
+
+    /// The second part of the views.
+    #[test]
+    fn part_2() {
+        views_record_the_same_twice(1);
+    }
+
+    /// The third part of the views.
+    #[test]
+    fn part_3() {
+        views_record_the_same_twice(2);
+    }
+
+    /// The fourth part of the views.
+    #[test]
+    fn part_4() {
+        views_record_the_same_twice(3);
     }
 }
 
@@ -1829,8 +1951,50 @@ fn role_text_problems(view: &str, runs: &[(String, Color)]) -> Vec<String> {
 /// role under 4.5:1 with no tint, never becomes text unseen
 /// (visual-system.md, How the definition is built). The check itself
 /// refuses a run in light off and passes one in the Phase tint.
-#[test]
-fn role_coloured_text_takes_a_text_role() {
+fn role_text_in_views(part: usize) {
+    if part == 0 {
+        check_role_text_fixture();
+    }
+    for view in views_in_part(part) {
+        let problems = role_text_problems(view.name, &draw(&view).runs);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+}
+
+/// [`role_text_in_views`] in parts.
+mod role_coloured_text_takes_a_text_role {
+    use super::*;
+
+    const _: () = assert!(GALLERY_PARTS == 4, "one test per part");
+
+    /// The first part of the views.
+    #[test]
+    fn part_1() {
+        role_text_in_views(0);
+    }
+
+    /// The second part of the views.
+    #[test]
+    fn part_2() {
+        role_text_in_views(1);
+    }
+
+    /// The third part of the views.
+    #[test]
+    fn part_3() {
+        role_text_in_views(2);
+    }
+
+    /// The fourth part of the views.
+    #[test]
+    fn part_4() {
+        role_text_in_views(3);
+    }
+}
+
+/// The role check itself refuses a run in light off and passes one in the
+/// Phase tint.
+fn check_role_text_fixture() {
     let unseen = [("Off".to_string(), DARK.roles.light_off)];
     assert_eq!(
         role_text_problems("fixture", &unseen).len(),
@@ -1842,10 +2006,6 @@ fn role_coloured_text_takes_a_text_role() {
         role_text_problems("fixture", &tint).is_empty(),
         "the Phase tint is a text role"
     );
-    for view in views() {
-        let problems = role_text_problems(view.name, &draw(&view).runs);
-        assert!(problems.is_empty(), "{}", problems.join("\n"));
-    }
 }
 
 /// The gallery holds every view the spec lists, each also in the three
