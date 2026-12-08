@@ -43,7 +43,7 @@ The Subharmonic (`MT-SHAPE-04`): a module that follows the pitch of its input an
 
 ## Panel
 
-Sibling: the Ring Modulator, for two controls on one row. Division and Mix knobs, and the two outputs.
+Two controls on one row: a Division number and a Mix knob, and the two outputs. *Why a number:* Division is a count, which the panel widgets give a number tile.
 
 ## Decisions
 

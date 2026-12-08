@@ -176,6 +176,7 @@ fn panels_follow_the_spec() {
                 ("loom.filter.comb", "form"),
                 ("loom.filter.low-pass-gate", "mode"),
                 ("loom.filter.all-pass-stage", "order"),
+                ("loom.filter.bank", "tuning"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -208,7 +209,9 @@ fn panels_follow_the_spec() {
                 | ("loom.gate.step-select", "steps")
                 | ("loom.phase.ratio", "multiply" | "divide")
                 | ("loom.voice.split", "first")
-                | ("loom.fx.delay", "taps") => Some(Number),
+                | ("loom.fx.delay", "taps")
+                | ("loom.filter.bank", "bands")
+                | ("loom.fx.subharmonic", "division") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
@@ -652,11 +655,17 @@ fn every_role_parameter_has_a_module_behind_it() {
 }
 
 /// A parameter in octaves is a whole number, since the modules round it
-/// (module audit A-22, oscillators.md).
+/// (module audit A-22, oscillators.md). The Filter Bank's Spacing is the
+/// one exception: a distance between bands, not a transposition, so it is
+/// continuous (filters.md, Filter Bank).
 #[test]
 fn octaves_are_whole_numbers() {
+    let distances = [("loom.filter.bank", "spacing")];
     for descriptor in super::ALL {
         for param in descriptor.params.iter().filter(|p| p.unit == "oct") {
+            if distances.contains(&(descriptor.id, param.name)) {
+                continue;
+            }
             assert!(param.options.integer, "{} {}", descriptor.id, param.name);
         }
     }

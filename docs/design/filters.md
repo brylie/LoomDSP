@@ -223,7 +223,7 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 | Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
 | All-Pass Stage | One-Pole | Order select; Frequency and Resonance knobs |
 | Formant Filter | SVF | Voice select; Vowel, Shift, Resonance knobs |
-| Filter Bank | EQ | Tuning select; Frequency, Spacing, Bands, Resonance knobs |
+| Filter Bank | EQ | Tuning select; Frequency, Spacing, Resonance knobs; Bands number |
 | Hilbert Pair | Multiply | no controls; the ports only |
 | Biquad | EQ | five knobs in one row |
 

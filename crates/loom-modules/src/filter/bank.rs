@@ -142,16 +142,18 @@ pub static BANK: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Bank::new(config))),
-    // A unit of margin each side, so the edge knobs' labels fit.
+    // A unit of margin each side, so the edge labels fit. Bands is a count,
+    // so a number tile: one row down, its box stands level with the knobs'
+    // dials, as on the Delay.
     panel: Panel::new(
-        17,
+        19,
         5,
         &[
-            Widget::select(5, 0, "tuning"),
+            Widget::select(6, 0, "tuning"),
             Widget::knob(1, 2, "frequency"),
             Widget::knob(5, 2, "spacing"),
-            Widget::knob(9, 2, "bands"),
-            Widget::knob(13, 2, "resonance"),
+            Widget::knob(9, 2, "resonance"),
+            Widget::number(13, 3, "bands"),
         ],
     )
     .spoken(spoken_line),

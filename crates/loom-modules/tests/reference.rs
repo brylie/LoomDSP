@@ -259,6 +259,56 @@ fn all_pass_stage() {
         .check(reference!("all_pass_stage"));
 }
 
+/// Reference render for `loom.filter.biquad`: a square wave through the
+/// cookbook's 800 Hz low-pass at Q 2, with Back 1 moved by its jack.
+#[test]
+fn biquad() {
+    Harness::new(&filter::biquad::BIQUAD)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .input("back1", Signal::from_fn(|frame| 0.002 * (frame as f32 * 0.002).sin()))
+        .param("forward0", 0.002_669)
+        .param("forward1", 0.005_339)
+        .param("forward2", 0.002_669)
+        .param("back1", -1.938_39)
+        .param("back2", 0.949_067)
+        .check(reference!("biquad"));
+}
+
+/// Reference render for `loom.filter.hilbert`: a square wave split into
+/// its two outputs and their envelope.
+#[test]
+fn hilbert() {
+    Harness::new(&filter::hilbert::HILBERT)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .check(reference!("hilbert"));
+}
+
+/// Reference render for `loom.filter.bank` in Spaced: a square wave through
+/// the bank, whose bands move up as the frequency input rises.
+#[test]
+fn filter_bank() {
+    Harness::new(&filter::bank::BANK)
+        .seconds(0.2)
+        .input("in", Signal::from_fn(square_120))
+        .input("frequency", Signal::from_fn(|frame| frame as f32 / 9_600.0 * 0.1))
+        .param("bands", 6.0)
+        .param("resonance", 0.6)
+        .check(reference!("filter_bank"));
+}
+
+/// Reference render for `loom.fx.subharmonic`: a 120 Hz square wave and an
+/// octave below, changing to a third at the middle.
+#[test]
+fn subharmonic() {
+    Harness::new(&fx::subharmonic::SUBHARMONIC)
+        .seconds(0.2)
+        .input("in", Signal::from_fn(square_120))
+        .param_at(0.1, "division", 3.0)
+        .check(reference!("subharmonic"));
+}
+
 /// Reference render for `loom.mod.envelope` in ADSR mode, with a bent
 /// curve.
 #[test]
@@ -1210,6 +1260,10 @@ fn every_dsp_module_has_a_reference_test() {
         &filter::comb::COMB,
         &filter::low_pass_gate::LOW_PASS_GATE,
         &filter::all_pass_stage::ALL_PASS_STAGE,
+        &filter::biquad::BIQUAD,
+        &filter::hilbert::HILBERT,
+        &filter::bank::BANK,
+        &fx::subharmonic::SUBHARMONIC,
         &io::AUDIO_IN,
         &logic::COMPARE,
         &logic::LOGIC,
