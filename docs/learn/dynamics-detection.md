@@ -66,7 +66,7 @@ An envelope follower is the first half of a compressor alone: it measures a leve
 
 It smooths the level itself, not a gain in dB, because its output is meant to move other things in proportion to how loud the sound is. Each sample moves the output a fixed share of the way to the detected value: the attack's share while the detected value is above the output, the release's share while it is below. The share is the one Dynamics uses, so 10 ms of attack means the same on both modules: 63% of a step in 10 ms.
 
-Peak follows the size of each sample, so it catches a sharp hit at once. RMS squares the samples, smooths the squares, and takes the square root at the end. It follows power, which is closer to how loud a sound seems, and it reads a sine at 1/√2 of its peak, about −3 dB. A short attack with Peak gives a follower that jumps with every drum hit; a long release with RMS gives a slow swell that follows the loudness of a phrase.
+Peak follows the size of each sample, so it catches a sharp hit at once. RMS squares the samples, smooths the squares, and takes the square root at the end. It follows power, which is closer to how loud a sound seems, and it reads a sine at 1/√2 of its peak, about −3 dB. In RMS the attack and release times apply to the power, before the root. So after a sound stops, the level, the root of the power, takes twice the release time to fall to 37%. A short attack with Peak gives a follower that jumps with every drum hit; a long release with RMS gives a slow swell that follows the loudness of a phrase.
 
 A filter in front of the detector chooses what it listens to. Cut the highs and it follows a bass line; cut the lows and it follows the cymbals.
 

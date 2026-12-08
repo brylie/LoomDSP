@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A rise to 1 and a fall back to its input, started by a trigger or looped, that slews its input while nothing runs.
+A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs.
 
 | | |
 |---|---|
@@ -16,7 +16,7 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | 0 | Going high starts a rise from the present level; held high, the level stays at the top. |
-| **In** (`in`) | modulation | 0 | Where a fall goes, and what the output follows, slewed, while nothing runs. |
+| **In** (`in`) | modulation | 0 | Where a fall goes, and what the output follows, smoothed, while nothing runs. |
 
 ## Outputs
 
@@ -31,7 +31,7 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Rise** (`rise`) | 0.0005 to 10 s, logarithmic | 0.01 s | Time to rise to 1 from where the level is. |
-| **Fall** (`fall`) | 0.0005 to 10 s, logarithmic | 0.2 s | Time to fall from 1 to the input; while nothing runs, the time the slew takes to fall by 1. |
+| **Fall** (`fall`) | 0.0005 to 10 s, logarithmic | 0.2 s | Time to fall from 1 to the input; while nothing runs, the time the output takes to fall by 1. |
 | **Rise note** (`rise_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | The rise time as a note at the tempo. |
 | **Fall note** (`fall_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/4 | The fall time as a note at the tempo. |
 | **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the rise and fall are set in seconds or as notes at the tempo. |

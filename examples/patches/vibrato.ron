@@ -1,12 +1,14 @@
 // The built-in Vibrato (MT-MOD-04) on a sine voice: MIDI Note plays the
 // sine, and the mod wheel (MIDI Controller, CC 1) sets how deep the
-// vibrato is. Its definition is the same as crates/loom-app/library/
+// vibrato is. Its depth starts at 0, so move the mod wheel to hear it.
+// Its definition is the same as crates/loom-app/library/
 // Vibrato.ron, which a test checks (docs/design/sub-patches.md, Built-in
 // abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Vibrato",
+        description: "A sine voice with the built-in Vibrato. Hold a note, then move the mod wheel to hear it.",
         license: "CC0-1.0",
     ),
     subpatches: {

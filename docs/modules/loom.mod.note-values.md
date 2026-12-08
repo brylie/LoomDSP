@@ -42,7 +42,7 @@ None.
 
 ## Panel
 
-6 by 4 grid units.
+12 by 4 grid units.
 
 - Readout: **Notes** (`names`): The note names held now.
 - Readout: **Count** (`count`): How many voices are held.

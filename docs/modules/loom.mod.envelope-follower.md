@@ -21,16 +21,16 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | modulation | unipolar | The level, as a linear amplitude: a full-scale sine reads 1 in Peak. |
-| **Gate** (`gate`) | gate | unipolar | High while the level is above the threshold; it falls 6 dB below it. |
+| **Out** (`out`) | modulation | unipolar | The level, 0 to 1. A full-scale sine reads 1 in Peak. |
+| **Gate** (`gate`) | gate | unipolar | High while the level is above the threshold. It stays high until the level drops a little below it (6 dB). |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Detect** (`detect`) | Peak or RMS | Peak | Peak follows each sample's size; RMS follows the power, closer to how loud it sounds. |
-| **Attack** (`attack`) | 0.0001 to 1 s, logarithmic | 0.01 s | How fast the level rises: the time to cover 63% of a step up. |
-| **Release** (`release`) | 0.001 to 5 s, logarithmic | 0.15 s | How fast the level falls: the time to cover 63% of a step down. |
+| **Attack** (`attack`) | 0.0001 to 1 s, logarithmic | 0.01 s | How fast the level rises: the time to cover 63% of a step up. In RMS the times apply to the power. |
+| **Release** (`release`) | 0.001 to 5 s, logarithmic | 0.15 s | How fast the level falls: the time to cover 63% of a step down. In RMS the times apply to the power. |
 | **Gain** (`gain`) | −∞ to +24.0 dB | 0.0 dB | Turns the sound up or down before it is followed. |
 | **Filter** (`filter`) | Off, Low-pass, Band-pass, or High-pass | Off | Chooses what part of the sound is followed: cut the highs to follow a bass, the lows to follow cymbals. |
 | **Cutoff** (`cutoff`) | 20 to 20000 Hz, logarithmic | 1000 Hz | The filter's frequency. |
@@ -60,7 +60,7 @@ Peak follows each sample, so it catches a sharp hit. RMS follows the power, whic
 
 ## Example patch
 
-The level of the audio input opens a filter on a saw played from MIDI. Factor and Offset scales the level to three octaves of cutoff.
+The level of the audio input opens a filter on a saw played from MIDI. Factor and Offset scales the level, so a loud input opens the filter about three octaves.
 
 ```ron
 Patch(
@@ -69,7 +69,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.audio-in@1"),
         PatchModule(id: 2, kind: "loom.mod.envelope-follower@1", params: {"attack": 0.005, "release": 0.2}),
-        PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
+        PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.6}),
         PatchModule(id: 4, kind: "loom.io.midi-note@1"),
         PatchModule(id: 5, kind: "loom.osc.saw@1"),
         PatchModule(id: 6, kind: "loom.filter.multimode@1", params: {"cutoff": 200.0, "resonance": 0.4}),

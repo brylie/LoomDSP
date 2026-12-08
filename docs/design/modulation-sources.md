@@ -40,11 +40,11 @@ How the Envelope follower, the Function generator, and Note values turn a sound,
 1. **The signal path:** `in` times `gain`, then the filter, then the detector, then the smoother. *Why gain first:* it sets how hard a quiet source drives the output and the gate, as a trim before a meter does.
 2. **The filter** is the state variable filter (`loom_dsp::filter::svf`) at a Q of 0.707, the output named by `filter`. Off skips it. *Why:* a bass drum's level opens a filter better with the highs cut away, and a hi-hat's with the lows cut away.
 3. **The detector.** Peak reads `|x|`. RMS reads `x²`, smooths that, and takes the square root after the smoother. *Why the root after:* the smoother then averages power, so RMS reads the level that sets loudness, and a full-scale sine reads 1/√2.
-4. **The smoother branches.** Each frame, `y = a·y + (1 − a)·x`, where `a` is the attack's share while the detected value is above `y`, and the release's otherwise. The share is `exp(−1 / (time × rate))`, Dynamics' own function (`loom_dsp::dynamics::pole`). *Why:* a step reaches 63% of its height in one attack time and falls to 37% in one release time, the same meaning the times have on Dynamics ([what an attack time measures](../learn/dynamics-detection.md#what-an-attack-time-measures)). The state is an `f64`, as in Dynamics, so a slow release does not stall.
-5. **The two sides.** A stereo cable is detected side by side, and the level is the larger of the two. *Why:* the mean of an out-of-phase pair is silent, so a downmix would miss a loud signal ([one gain for both sides](../learn/dynamics-detection.md#one-gain-for-both-sides)).
-6. **`out` is linear,** so a full-scale sine reads 1 in Peak. **`level` is in dB,** floored at −120 dB, as Dynamics' detector is.
+4. **The smoother branches.** Each frame, `y = a·y + (1 − a)·x`, where `a` is the attack's share while the detected value is above `y`, and the release's otherwise. The share is `exp(−1 / (time × rate))`, Dynamics' own function (`loom_dsp::dynamics::pole`). *Why:* a step reaches 63% of its height in one attack time and falls to 37% in one release time, the same meaning the times have on Dynamics ([what an attack time measures](../learn/dynamics-detection.md#what-an-attack-time-measures)). The state is an `f64`, as in Dynamics, so a slow release does not stall. In RMS the times apply to the power, which is smoothed before the root. A change of `detect` converts the state, squared going to RMS and rooted going to Peak, so a steady level reads the same after the switch.
+5. **The two sides.** A stereo cable is detected side by side, each side with its own detector and smoother, and the level is the larger of the two levels. *Why:* the mean of an out-of-phase pair is silent, so a downmix would miss a loud signal ([one gain for both sides](../learn/dynamics-detection.md#one-gain-for-both-sides)).
+6. **`out` is linear,** so a full-scale sine reads 1 in Peak. The gate compares the level in dB, floored at −120 dB, as Dynamics' detector does.
 7. **`gate` has two thresholds,** as a gate input does (ADR-0068): it goes high when the level rises above `threshold` and low when it falls below `threshold − 6 dB`. *Why:* a level that hovers near one threshold would make the gate chatter.
-8. **Times are not smoothed.** A modulated attack or release takes effect on the frame it arrives, as Envelope's times do. `gain` and `cutoff` glide over 5 ms and report their glide.
+8. **Times are not smoothed.** A modulated attack or release takes effect on the frame it arrives, as Envelope's times do. `gain` and `cutoff` glide over 5 ms and report their glide. When the filter turns on, it starts at rest, not from what it held when it last ran.
 9. **A non-finite input reads as 0,** and a non-finite state is cleared, so a NaN never stays. A sample past +24 dB after Gain, the most Gain gives a full-scale sound, is held at +24 dB, so a huge peak leaves a level the release brings down.
 
 **The Sidechain trait** (TR-09) is the module itself: it only detects, so whatever is cabled to `in` is its sidechain. It has no second input.
@@ -76,13 +76,13 @@ A light on `gate`, a meter on `out` (an output meter, so it reads the level in d
 
 ### Rules
 
-1. **A rising edge on `trigger` starts a rise** from the present level to 1, over the full rise time. It reads through the gate thresholds (ADR-0068). A rise that starts at 1 ends on its first frame.
+1. **A rising edge on `trigger` starts a rise** from the present level to 1, over the full rise time. It reads through the gate thresholds (ADR-0068). A rise that starts at 1 ends on its first frame. A rise that starts above 1, from an input above 1, moves down to 1 over the rise time, as a jump would click.
 2. **At the top, while `trigger` is still high,** the level holds 1 and `rising` stays high. *Why:* a held key sustains, as on Envelope's AR.
 3. **After the top,** with `after` set to Fall, a fall starts from 1 towards the present value of `in`, over the fall time. With `after` set to Hold, the level stays at 1 until a trigger starts a new rise.
 4. **A retrigger starts a rise from the present level,** during a rise, a fall, or the slew. In Hold, a trigger at the top therefore starts nothing new: the rise ends at once and the level holds. *Why:* a jump down to 0 would click on an amplitude path, and Envelope retriggers the same way (navigator, plan round 1, ruling 6).
 5. **The fall's target moves with `in`.** Each frame it is `in`'s value then, so a fall towards a moving input still ends on it.
 6. **A fall that reaches its target fires `end`** for one frame. With `loop` on, a new rise starts whenever nothing runs: on the frame a fall ends, and on the first frame after Loop turns on. So the module cycles between `in` and 1 with no trigger: an LFO whose up and down times differ. With `after` set to Hold, a loop rises once and holds.
-7. **While nothing runs, `out` follows `in` as a slew,** linear, rising by 1 per rise time and falling by 1 per fall time (`loom_dsp::slew::Slew`). `curve` does not apply. *Why:* a curve needs a start and an end, and a moving input has neither.
+7. **While nothing runs, `out` follows `in`, smoothed by a slew,** linear, rising by 1 per rise time and falling by 1 per fall time (`loom_dsp::slew::Slew`). `curve` does not apply. *Why:* a curve needs a start and an end, and a moving input has neither.
 8. **The curve** bends the rise and the fall with Envelope's rule ([envelope, curve](envelope.md#curve)): `k = 2^(3·curve)`, a fast start with a slow tail above 0, the mirror below 0, straight at 0.
 9. **Times.** In Seconds, a stage reads its time on every frame, as Envelope does. In Notes, a stage time is the note length in seconds at the transport's tempo, read every frame, so it follows a tempo change and holds its length while the transport is stopped, as Delay's Notes does ([delay, time](delay-effect.md#time)).
 10. **Each timed stage takes its time from where it starts,** as on Envelope: progress runs from 0 to 1 at one step per frame of the stage time.
@@ -104,15 +104,15 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 ### Rules
 
-1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). A voice past a narrower cable reads its port default, so its gate is low. Every output is one value for the whole chord.
+1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). A voice past a narrower cable reads its port's normal (ADR-0043), so its gate is low. Every output is one value for the whole chord.
 2. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
-3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `round(pitch × 120) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
+3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `floor(pitch × 120 + 0.5) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). A pitch half way between two names takes the upper one in every octave, as a note name on a knob does. In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
 4. **A non-finite pitch** reads as 0, so it lights C.
 5. **Keytracking is not this module's job.** Keytracking runs once per voice, and this module reads all voices at once. For keytracking, patch the pitch through Factor and Offset (`loom.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C. The help page says so. *Why no `key` output:* a per-voice output needs a structural voice count ([polyphony](polyphony.md#rules)), and Factor and Offset already does the job in each voice.
 
 ### Panel
 
-A readout of the note names held, such as "C, E, G" (or "None"), and a readout of `count`. *Why not twelve lamps:* a module publishes at most four display values ([telemetry](telemetry.md)), so the names travel as one value with a bit for each name, C in bit 0, and the readout writes them as words. The engine stores a display value's exact bits and the app passes a module's text values on whole, with no averaging, so the mask is never blended between two chords. The names are spelled with sharps, as the app's note readouts are; a patch has no spelling of its own, and Chord keeps each name as written. Face: none yet; it takes the step grid's keys layout, read-only ([panel widgets](panel-widgets.md#step-grid)). Spoken line: "Note values. 3 notes: C, E, G." With nothing held: "Note values. No notes."
+A readout of the note names held, such as "C E G" (or "None"), and under it a readout of `count`, both 12 units wide. *Why 12 wide and spaces:* all 12 names, "C C# D D# E F F# G G# A A# B", fit one 12-unit line, the size a readout with its own text may take ([panel widgets](panel-widgets.md#readout)); commas would not fit. *Why not twelve lamps:* a module publishes at most four display values ([telemetry](telemetry.md)), so the names travel as one value with a bit for each name, C in bit 0, and the readout writes them as words. The engine stores a display value's exact bits and the app passes a module's text values on whole, with no averaging, so the mask is never blended between two chords. The names are spelled with sharps, as the app's note readouts are; a patch has no spelling of its own, and Chord keeps each name as written. Face: none yet; it takes the step grid's keys layout, read-only ([panel widgets](panel-widgets.md#step-grid)). Spoken line: "Note values. 3 notes: C, E, G." With nothing held: "Note values. No notes."
 
 ## Vibrato (MT-MOD-04)
 
@@ -140,8 +140,10 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 
 - [x] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`a_step_reaches_its_time_constant_after_one_attack_time`, `a_stopped_step_falls_to_its_time_constant_after_one_release_time` in `loom-dsp`).
 - [x] Follower: in RMS, a full-scale sine settles at 1/√2; in Peak, at 1 (`a_sine_reads_its_rms_and_its_peak`, `a_sine_reads_one_in_peak_and_its_rms_in_rms`).
-- [x] Follower: the gate rises above the threshold and falls only 6 dB below it (`the_gate_closes_six_db_below_the_threshold`).
+- [x] Follower: the gate rises above the threshold, stays high 5.5 dB below it, and falls 6.5 dB below it (`the_gate_closes_six_db_below_the_threshold`).
 - [x] Follower: an out-of-phase stereo pair reads as loud as one side (`an_out_of_phase_pair_reads_as_loud_as_one_side`).
+- [x] Follower: in RMS, a sine on the left and a cosine on the right read 1/√2, and a sound on the right alone reads as on the left alone (`rms_follows_each_side_on_its_own`, `the_right_side_reads_as_the_left`).
+- [x] Follower: switching Detect at a steady level moves `out` by less than 0.001 (`switching_detect_keeps_the_level`, `switching_the_detection_keeps_the_level` in `loom-dsp`).
 - [x] Follower: the filter at High-pass 1 kHz lowers a 100 Hz tone's level by at least 30 dB at steady state (`the_high_pass_filter_hides_a_low_tone`).
 - [x] Function generator: a rise from 0 reaches 1 on frame `round(rise × rate)` after the trigger, within one frame (`a_trigger_rises_then_falls_to_the_input`).
 - [x] Function generator: the level holds 1 while the trigger is high, then falls to `in` (`a_held_trigger_holds_the_top`).
@@ -149,14 +151,16 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - [x] Function generator: a retrigger during a fall starts the rise from the present level, with no jump (`a_retrigger_rises_from_the_present_level`).
 - [x] Function generator: with Loop on and `in` at 0, the period is rise plus fall, within two frames (`loop_cycles_with_a_period_of_rise_plus_fall`).
 - [x] Function generator: with nothing running, `out` follows a step on `in`, rising by 1 per rise time and falling by 1 per fall time (`the_input_is_slewed_while_nothing_runs`).
-- [x] Function generator: in Notes, the time follows the tempo (`notes_follow_the_tempo`).
+- [x] Function generator: in Notes, the time follows the tempo, and a tempo change part way through a rise changes the rest of it (`notes_follow_the_tempo`, `a_tempo_change_mid_rise_changes_the_rest`).
+- [x] Function generator: a rise from an input of 2 moves no more than 1 per rise frame (`a_rise_from_above_one_does_not_jump`).
 - [x] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (`a_c_major_triad_counts_three_and_lights_c_e_g`).
 - [x] Note values: the readout and the spoken line name no notes, one note, and all 12 with sharps (`the_words_name_the_notes`).
 - [x] Note values: a note in 19-note equal temperament lights the nearest name (`a_note_in_another_tuning_lights_the_nearest_name`).
+- [x] Note values: a quarter tone names the same as a knob's note name in every octave (`a_quarter_tone_takes_the_upper_name_in_every_octave` in `loom-theory`).
 - [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
 - [x] Vibrato: Amount sets the width, and a depth input of 0 stops it (`amount_and_depth_set_the_width`).
 - [x] Vibrato: the built-in file and the example's sub-patch are the same (`loom-app` built-in tests).
-- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::envelope_follower`, `function_generator`, `note_values`; `docs/modules/`; sheets looked at; catalogue rows Built).
+- [x] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (`reference::envelope_follower`, `envelope_follower_peak_high_pass`, `function_generator`, `function_generator_notes_hold`, `note_values`; `docs/modules/`; sheets looked at; catalogue rows Built).
 
 ## Out of scope
 

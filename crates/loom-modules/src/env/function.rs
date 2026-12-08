@@ -116,7 +116,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         stage_time(
             "fall",
             "Fall",
-            "Time to fall from 1 to the input; while nothing runs, the time the slew takes to fall by 1.",
+            "Time to fall from 1 to the input; while nothing runs, the time the output takes to fall by 1.",
             0.2,
         ),
         stage_note(

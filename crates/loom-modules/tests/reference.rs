@@ -284,6 +284,64 @@ fn envelope_follower() {
         .check(reference!("envelope_follower"));
 }
 
+/// Reference render for `loom.mod.envelope-follower` in Peak with the
+/// high-pass at 1 kHz: a loud 80 Hz tone all through, and a quiet 4 kHz
+/// burst in the middle, which is all the follower reads.
+#[test]
+fn envelope_follower_peak_high_pass() {
+    let mix = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let burst = if (0.08..0.16).contains(&t) { 0.3 } else { 0.0 };
+            0.8 * (std::f32::consts::TAU * 80.0 * t).sin() + burst * (std::f32::consts::TAU * 4_000.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.25)
+        .stereo_input("in", [mix(), mix()])
+        .param("attack", 0.001)
+        .param("release", 0.03)
+        .param("filter", 3.0)
+        .param("cutoff", 1_000.0)
+        .param("threshold", -20.0)
+        .check(reference!("envelope_follower_peak_high_pass"));
+}
+
+/// Reference render for `loom.mod.function-generator` in Notes with Hold:
+/// a 1/16 rise at 300 BPM, the tempo halved part way up, so the rest of the
+/// rise takes twice as long, then the top held, and a second trigger at the
+/// top that starts nothing new.
+#[test]
+fn function_generator_notes_hold() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .transport_at(
+            0.035,
+            TransportSettings {
+                tempo: 150.0,
+                ..TransportSettings::default()
+            },
+        )
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (7_200..7_680).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .param("time_mode", 1.0)
+        .param("after", 1.0)
+        .param("curve", -0.3)
+        .check(reference!("function_generator_notes_hold"));
+}
+
 /// Reference render for `loom.mod.function-generator`: a trigger, a
 /// retrigger in the middle of the fall, then Loop with `in` at 0.2, with a
 /// bent curve.
