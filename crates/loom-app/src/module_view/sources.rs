@@ -148,9 +148,13 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// velocity only when a note starts, where a sine source can be below 0 each
 /// time, so it keeps its default of 1. The Buffer Reader ignores its trigger
 /// while its phase has a cable, so a trigger cable would show an input at
-/// work that does nothing (buffer-reader.md, Words).
+/// work that does nothing (buffer-reader.md, Words). Bounce's drop restarts
+/// the fall as a reset does, and a clock on it would drop the ball again
+/// before it lands, so it keeps its normal: the Transport starting drops it once.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
-    if descriptor.id == TRANSPORT.id {
+    if descriptor.id == loom_modules::phys::BOUNCE.id {
+        input.name != "drop"
+    } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
     } else if descriptor.id == loom_modules::sample::READER.id {
         input.name != "trigger"
