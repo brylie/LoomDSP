@@ -718,6 +718,9 @@ const SMOOTHING: ParamSpec = param("smoothing", 0.0, 0.5, 0.005, "s").time();
 /// the first stop above 0 (modulation.md, Parameter mapping).
 #[test]
 fn a_time_mapping_runs_from_0_to_its_maximum() {
+    // Built at run time too, not only in a constant, so `time` runs here.
+    let built = param("smoothing", 0.0, 0.5, 0.005, "s").time();
+    assert_eq!(built.options.mapping, ParamMapping::Time { floor: TIME_FLOOR });
     assert_eq!(SMOOTHING.denormalize(0.0), 0.0);
     assert_eq!(SMOOTHING.denormalize(1.0), 0.5);
     assert_eq!(SMOOTHING.normalize(0.0), 0.0);
