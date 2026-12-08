@@ -69,8 +69,7 @@
     "scripts/tests/test_rename_modules.py": "the script's tests"
   },
   "needs_approval": {
-    "AGENTS.md": "edited only on the maintainer's word",
-    ".claude/skills/ux-review/SKILL.md": "an agent instruction file, like AGENTS.md"
+    "AGENTS.md": "edited only on the maintainer's word"
   },
   "test_paths": ["/tests/", "/tests.rs", "_tests.rs", "/test_", "fuzz/"]
 }
