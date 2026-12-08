@@ -22,10 +22,11 @@
 //! not grow.
 //!
 //! ```
+//! use loom_dsp::random::Rng;
 //! use loom_dsp::systems::brownian::{Brownian, Settings};
 //!
 //! let settings = Settings::new(0.2, 0.5, 48_000.0);
-//! let mut particle = Brownian::new(7);
+//! let mut particle = Brownian::new(Rng::new(7));
 //! for _ in 0..48_000 {
 //!     let (position, _velocity) = particle.tick(&settings);
 //!     assert!((-1.0..=1.0).contains(&position));
@@ -83,27 +84,27 @@ pub struct Brownian {
 }
 
 impl Brownian {
-    /// A particle at rest in the middle, with pushes from `seed`.
+    /// A particle at rest in the middle, with pushes from `rng`.
     #[inline]
-    pub fn new(seed: u32) -> Self {
+    pub fn new(rng: Rng) -> Self {
         Self {
             position: 0.0,
             velocity: 0.0,
-            rng: Rng::new(seed),
+            rng,
         }
     }
 
-    /// Back to rest in the middle, with the pushes starting again from
-    /// `seed`.
+    /// Back to rest in the middle, with the pushes from `rng`.
     #[inline]
-    pub fn restart(&mut self, seed: u32) {
-        *self = Self::new(seed);
+    pub fn restart(&mut self, rng: Rng) {
+        *self = Self::new(rng);
     }
 
-    /// Starts the pushes again from `seed`, leaving the particle where it is.
+    /// Takes its pushes from `rng` from now on, leaving the particle where it
+    /// is.
     #[inline]
-    pub fn reseed(&mut self, seed: u32) {
-        self.rng = Rng::new(seed);
+    pub fn reseed(&mut self, rng: Rng) {
+        self.rng = rng;
     }
 
     /// A random number with mean 0 and variance 1.

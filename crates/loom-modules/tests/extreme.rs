@@ -66,6 +66,10 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "trigger",
         "A huge trigger is a real rising edge, so it takes a value from the stream early.",
     ),
+    ("loom.mod.fractal-noise", "reset", RESTARTS),
+    ("loom.phase.coupled", "reset", RESTARTS),
+    ("loom.phys.brownian", "reset", RESTARTS),
+    ("loom.phys.bounce", "drop", BOUNCE_DROPS),
     (
         "loom.mod.sample-hold",
         "in",
@@ -82,6 +86,15 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
     ),
 ];
+
+/// Why a living system with a reset input differs after a huge one: a reset
+/// puts its state back at the start, so it runs from another point in time.
+const RESTARTS: &str = "A huge reset is a real rising edge, so the system really restarts, and runs on from its start at another moment than the clean render.";
+
+/// Why Bounce differs after a huge drop: its drop gate is normalled to the
+/// transport playing, so a huge value, or the gate's return after a huge
+/// negative one, is a real rising edge.
+const BOUNCE_DROPS: &str = "A huge drop, or the return of the playing gate after a huge negative one, is a real rising edge, so the ball really falls again and bounces until it rests.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
@@ -308,6 +321,30 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Busy,
         setting: Some(("mode", 0.0)),
         reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
+    },
+    AllInputException {
+        module: "loom.mod.fractal-noise",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: RESTARTS,
+    },
+    AllInputException {
+        module: "loom.phase.coupled",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: RESTARTS,
+    },
+    AllInputException {
+        module: "loom.phys.brownian",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: RESTARTS,
+    },
+    AllInputException {
+        module: "loom.phys.bounce",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: BOUNCE_DROPS,
     },
     // Whole: it has no choice parameter, and all four of its runs fail.
     AllInputException {

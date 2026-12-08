@@ -21,6 +21,9 @@ fn panels_follow_the_spec() {
         ("loom.osc.noise", "seed"),
         ("loom.gate.chance", "seed"),
         ("loom.mod.random", "seed"),
+        ("loom.mod.fractal-noise", "seed"),
+        ("loom.phys.brownian", "seed"),
+        ("loom.phase.coupled", "seed"),
         ("loom.route.selector", "seed"),
         ("loom.route.selector", "repeats"),
         ("loom.voice.spread", "seed"),
@@ -196,6 +199,7 @@ fn panels_follow_the_spec() {
                 | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
                 | ("loom.io.midi-controller", "controller" | "channel")
                 | ("loom.mod.lfo", "cycles")
+                | ("loom.mod.fractal-noise", "layers")
                 | ("loom.route.selector", "count")
                 | ("loom.pitch.scale", "scales")
                 | ("loom.clock.divide", "n" | "offset")
@@ -242,6 +246,8 @@ fn panels_follow_the_spec() {
             "loom.phase.from-clock" => &["running"],
             "loom.clock.counter" => &["wrapped"],
             "loom.gate.shaper" => &["gate"],
+            "loom.phase.coupled" => &["fired1", "fired2", "fired3", "fired4"],
+            "loom.phys.bounce" => &["bounce"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);
@@ -350,7 +356,11 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 continue;
             }
             // A ratio and a Q are heard as multiples, as a frequency is.
-            let multiple = [("loom.fx.dynamics", "ratio"), ("loom.filter.eq", "mid_q")];
+            let multiple = [
+                ("loom.fx.dynamics", "ratio"),
+                ("loom.filter.eq", "mid_q"),
+                ("loom.phys.brownian", "speed"),
+            ];
             let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
                 ParamMapping::Logarithmic
             } else {

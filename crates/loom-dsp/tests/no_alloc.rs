@@ -680,7 +680,7 @@ fn living_systems_never_allocate() {
     assert_no_alloc(|| {
         let mut noise = Fbm::new(3);
         let mut ball = Bounce::new();
-        let mut particle = Brownian::new(5);
+        let mut particle = Brownian::new(Rng::new(5));
         let mut phases = PulseCoupled::new([0.0, 0.25, 0.5, 0.75]);
         for i in 0..FRAMES {
             noise.tick(0.01, (i % 8) as u32 + 1);
@@ -694,7 +694,7 @@ fn living_systems_never_allocate() {
         }
         noise.reset();
         ball.reset();
-        particle.restart(5);
+        particle.restart(Rng::new(5));
         phases.set_phases([0.0; 4]);
     });
 }

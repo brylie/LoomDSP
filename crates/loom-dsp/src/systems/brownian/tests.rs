@@ -1,8 +1,9 @@
 use super::*;
+use crate::random::Rng;
 
 /// Runs `steps` steps and returns the velocities.
 fn velocities(seed: u32, settings: &Settings, steps: usize) -> Vec<f64> {
-    let mut particle = Brownian::new(seed);
+    let mut particle = Brownian::new(Rng::new(seed));
     (0..steps).map(|_| particle.tick(settings).1).collect()
 }
 
@@ -43,7 +44,7 @@ fn a_direction_lasts_about_glide() {
 #[test]
 fn the_walls_hold_it() {
     let settings = Settings::new(10.0, 1.0, 48_000.0);
-    let mut particle = Brownian::new(3);
+    let mut particle = Brownian::new(Rng::new(3));
     let (mut low, mut high) = (false, false);
     for _ in 0..500_000 {
         let (position, velocity) = particle.tick(&settings);
@@ -72,17 +73,17 @@ fn the_same_seed_gives_the_same_path() {
     let a = velocities(4, &settings, 10_000);
     assert_eq!(a, velocities(4, &settings, 10_000));
     assert_ne!(a, velocities(5, &settings, 10_000));
-    let mut particle = Brownian::new(4);
+    let mut particle = Brownian::new(Rng::new(4));
     particle.tick(&settings);
-    particle.restart(4);
-    assert_eq!(particle, Brownian::new(4));
+    particle.restart(Rng::new(4));
+    assert_eq!(particle, Brownian::new(Rng::new(4)));
 }
 
 /// It starts at rest in the middle.
 #[test]
 fn it_starts_still_in_the_middle() {
     let settings = Settings::new(0.2, 0.5, 48_000.0);
-    assert_eq!(Brownian::new(1).tick(&settings), (0.0, 0.0));
+    assert_eq!(Brownian::new(Rng::new(1)).tick(&settings), (0.0, 0.0));
 }
 
 /// Settings that are not numbers give a still particle, never a non-finite
@@ -90,7 +91,7 @@ fn it_starts_still_in_the_middle() {
 #[test]
 fn bad_settings_stay_finite() {
     let settings = Settings::new(f64::NAN, f64::INFINITY, 48_000.0);
-    let mut particle = Brownian::new(1);
+    let mut particle = Brownian::new(Rng::new(1));
     for _ in 0..1_000 {
         let (position, velocity) = particle.tick(&settings);
         assert!(position.is_finite() && velocity.is_finite());
