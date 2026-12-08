@@ -77,6 +77,8 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &distort::reducer::REDUCER,
     &distort::drive::DRIVE,
     &env::ENVELOPE,
+    &env::ENVELOPE_FOLLOWER,
+    &env::FUNCTION_GENERATOR,
     &math::ADD,
     &math::MUL,
     &math::SUB,
