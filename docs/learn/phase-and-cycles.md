@@ -140,6 +140,16 @@ Three rules keep a bent phase a phase:
 
 On an oscillator's phase, the same curves change the tone, because the wave is read unevenly. This is the idea behind phase distortion.
 
+### Swing
+
+Swing is a skew over two steps. Take two eighth notes as one pair: played straight, each takes half of the pair. Swung, the first takes more and the second less, so the second note comes late. The share of the pair that the first note takes says how much: 50% is straight, about 67% is the triplet feel, or 2:1, and 80% is 4:1.
+
+Musicians do not play one fixed ratio. Measurements of jazz drummers found ratios near 1:1 at fast tempi, rising to about 3.5:1 at slow ones. The usual 2:1 holds only around medium tempi (Friberg and Sundström, 2002; Honing and de Haas, 2008). So the Clock gives a knob, not one fixed swing, and its range reaches 80%.
+
+Swing is about pairs, so it needs a rule for where a pair starts. Count from each bar line: the first two steps of the bar are a pair, then the next two. When a bar holds an odd number of steps, as 3/4 holds three quarter notes, the last one has no partner in the bar, and it plays straight. So every bar line stays where it was, and swing never drags a downbeat late.
+
+A swung phase is still a phase: within a pair, it only rises, and each step still runs from 0 to 1. A Phase Trigger after it fires on each swung step, and an envelope on its gate plays late in the same way.
+
 ## Restarting and spreading a cycle
 
 Two things players often want from an LFO are about where its cycle starts, not about its shape.
@@ -209,6 +219,9 @@ The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger o
 | `loom_dsp::phase::warp` | The curves of both, usable outside a patch. |
 
 ## Further reading
+
+- A. Friberg and A. Sundström, "Swing Ratios and Ensemble Timing in Jazz Performance: Evidence for a Common Rhythmic Pattern", *Music Perception* 19(3), 2002, pages 333 to 349, [doi 10.1525/mp.2002.19.3.333](https://doi.org/10.1525/mp.2002.19.3.333). How far jazz drummers swing at each tempo.
+- H. Honing and W. B. de Haas, "Swing Once More: Relating Timing and Tempo in Expert Jazz Drumming", *Music Perception* 25(5), 2008, pages 471 to 476, [doi 10.1525/mp.2008.25.5.471](https://doi.org/10.1525/mp.2008.25.5.471). The swing ratio changes with the tempo.
 
 - [Bitwig Grid phase modules](https://polarity.me/topics/grid-phase-modules/), a tour of Grid's Ø modules by Polarity.
 - [VCV Rack voltage standards](https://vcvrack.com/manual/VoltageStandards), how VCV Rack treats triggers, gates, and clocks.

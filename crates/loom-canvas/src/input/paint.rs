@@ -398,7 +398,7 @@ impl CanvasModel<'_> {
                         }) if (m, w) == (module.id, widget) => Some(handle),
                         _ => None,
                     });
-                let lines = crate::face::readouts(face, value, picked);
+                let lines = crate::face::readouts(face, value, picked, layout.readout_rows);
                 let height = crate::face::READOUT_ROW;
                 // Placed by what the painter measures, at the size it draws:
                 // the estimate that sizes the tile is not the font's own

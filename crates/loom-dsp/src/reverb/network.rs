@@ -224,7 +224,14 @@ impl Fdn {
                 x = rest * read
                     + root * self.inline[j].tick(root * read, settings.inline_lengths[j], settings.inline_gain);
             }
-            let low = self.filters[j].tick(x, settings.filters[j]).low;
+            let filtered = self.filters[j].tick(x, settings.filters[j]);
+            let low = filtered.low;
+            // With no input the filter's state would shrink into
+            // subnormals and stay there, so it is cleared once its input is
+            // 0 and its outputs are below `FLUSH` (rule 16).
+            if x == 0.0 && filtered.low.abs() < FLUSH && filtered.band.abs() < FLUSH {
+                self.filters[j].reset();
+            }
             if settings.low_pass {
                 x = low;
             }

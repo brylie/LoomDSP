@@ -536,9 +536,9 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
 
 /// The Reverb never allocates while its mode, size, and every knob change,
 /// and an LFO moves the mode within blocks, so the lengths glide, the early
-/// taps, Cloud's all-passes in the lines, and the network and Spring
-/// crossfade, and the absorption is worked out again, at many block sizes
-/// (reverb.md, rule 22).
+/// taps, Cloud's all-passes in the lines, Shimmer's path and its intervals,
+/// and the network and Spring crossfade, and the absorption is worked out
+/// again, at many block sizes (reverb.md, rule 22).
 #[test]
 fn the_reverb_never_allocates_while_its_knobs_move() {
     let mut parts = load("sine.ron");
@@ -571,7 +571,9 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         // Control thread: allocation allowed here.
         let c = &mut parts.controller;
         // Every mode, by its number, changing every few blocks.
-        c.set_param_named(reverb, "mode", (i / 5 % 5) as f32).unwrap();
+        c.set_param_named(reverb, "mode", (i / 5 % 6) as f32).unwrap();
+        c.set_param_named(reverb, "interval", (i / 3 % 3) as f32).unwrap();
+        c.set_param_named(reverb, "shimmer", (i % 4) as f32 * 33.0).unwrap();
         c.set_param_named(reverb, "size", (i % 11) as f32 * 10.0).unwrap();
         c.set_param_named(reverb, "decay", 0.1 + (i % 7) as f32 * 9.0).unwrap();
         c.set_param_named(reverb, "predelay", (i % 6) as f32 * 0.05).unwrap();

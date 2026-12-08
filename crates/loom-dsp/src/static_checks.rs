@@ -37,6 +37,7 @@ const _: () = {
     is_send::<oscillator::Saw>();
     is_send::<oscillator::Triangle>();
     is_send::<phase::Phasor>();
+    is_send::<pitch_shift::Intervals>();
     is_send::<pitch_shift::PitchShifter>();
     is_send::<random::Drift>();
     is_send::<random::Rng>();
