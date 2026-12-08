@@ -188,6 +188,28 @@ fn slider_drag_goes_on_when_the_pointer_leaves_the_window() {
     assert!(last > at_60(), "the move outside moved it: {heard:?}");
 }
 
+/// (Slider, the pointer left the window), then a release outside, which
+/// has no position: the release ends the drag with one End, and a move
+/// after it, with no button down, changes nothing.
+#[test]
+fn slider_drag_ends_on_a_release_outside_the_window() {
+    let mut harness = showing(with_slider);
+    press(&mut harness, Point::new(10.0, 10.0));
+    move_to(&mut harness, Point::new(60.0, 10.0));
+    step(&mut harness, left_window());
+    step(
+        &mut harness,
+        DriverEvent::Input {
+            event: Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+            pointer: None,
+        },
+    );
+    let ended = harness.app().slid.clone();
+    assert_eq!(ends(&ended), 1, "{ended:?}");
+    move_to(&mut harness, Point::new(150.0, 10.0));
+    assert_eq!(harness.app().slid, ended, "no button is down, so nothing moves");
+}
+
 /// (Slider, the input layer rose): the drag ends where it was when the
 /// layer rose, with one End, and the move and release under the new layer
 /// change nothing (#1096).

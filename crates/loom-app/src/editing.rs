@@ -233,6 +233,10 @@ impl App {
         for key in changed {
             if let Some(name) = self.session.hierarchy.unlink_key(&key) {
                 self.alerts.say(crate::levels::now_a_copy(&name));
+                // An unlink changes the patch, whatever message ends the
+                // edit: an audio reconnect that finishes it keeps the
+                // patch by its class, so autosave must hear it here.
+                self.session.document.may_have_changed();
             }
         }
         self.session.hierarchy.refresh_surfaces(self.session.controller.graph());

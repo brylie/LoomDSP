@@ -2374,13 +2374,19 @@ impl<A: App> Runtime<A> {
         if let Event::Pointer(PointerEvent::LeftWindow) = event {
             return self.panels().end_holds(EndHolds::LeftWindow);
         }
+        // A release with no position is outside the window: it ends a drag
+        // source's drag there, and a slider's drag where it is, with its
+        // one End (section 5, rules 16 and 20).
         if let (Event::Pointer(PointerEvent::Released(loom_ui_core::PointerButton::Left)), None) = (event, pointer)
-            && self.pointer.drags.holds()
+            && (self.pointer.drags.holds() || self.pointer.slide.dragged().is_some())
         {
             let ended = self.pointer.drags.released(None);
             self.pointer.pressed = None;
             self.panels().report_dragged(ended);
-            return false;
+            let slid = self.pointer.slide.released();
+            let redraw = slid.is_some();
+            self.panels().report_slid(slid);
+            return redraw;
         }
         let point = match (event, pointer) {
             (Event::Pointer(_), Some(point)) => point,
