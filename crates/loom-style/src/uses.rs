@@ -196,6 +196,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
             ("made.ghost_on_tile", Floor::Mark),
         ],
     ),
+    // Text on a tile, and a curve widget's line and dots, which lie on
+    // the tile's colour in the curve's box: the text floor there covers
+    // them (panel-widgets.md, Curve, On a tile).
     colour(
         "surfaces.text",
         Use::Text,

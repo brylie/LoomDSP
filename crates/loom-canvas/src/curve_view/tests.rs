@@ -20,6 +20,7 @@ fn data(top: f32) -> CurveData {
     CurveData {
         points: vec![[0.0, 0.0], [0.5, 0.4], [0.5, top], [1.0, 0.0]],
         line: vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.4], [0.5, top], [1.0, 0.0]],
+        words: String::new(),
     }
 }
 
@@ -108,6 +109,28 @@ fn a_picture_is_its_box_its_points_and_its_line() {
     assert_eq!((empty.shapes.len(), empty.lines.len()), (1, 0));
 }
 
+/// Points closer across than `curve_point_room` on average draw no dots,
+/// which would merge into a bar: 64 points on the smallest curve show
+/// their line alone, and as many on a wide box keep their dots.
+#[test]
+fn close_points_draw_their_line_alone() {
+    let many = CurveData {
+        points: (0..64).map(|i| [i as f32 / 63.0, (i % 2) as f32]).collect(),
+        line: (0..64).map(|i| [i as f32 / 63.0, (i % 2) as f32]).collect(),
+        words: String::new(),
+    };
+    let small = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
+    let picture = curve_picture(&many, &CurveLayout::new(small, &DARK), &DARK);
+    assert_eq!(
+        (picture.shapes.len(), picture.lines.len()),
+        (1, 63),
+        "the box and the line"
+    );
+    let wide = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 400.0));
+    let picture = curve_picture(&many, &CurveLayout::new(wide, &DARK), &DARK);
+    assert_eq!(picture.shapes.len(), 1 + 64, "the box and a dot on each point");
+}
+
 /// Rule 7: a curve's picture is built when its data changes, never per
 /// frame. A pan, a zoom, or another frame builds none, new data on one
 /// curve builds that curve alone, and the lines reach the frame's data.
@@ -153,12 +176,12 @@ fn a_curve_builds_only_when_its_data_changes() {
     assert_eq!(frame.data.as_ref().map(|d| d.lines.len()), Some(4));
 }
 
-/// A curve is no control and takes no modulation, but the keyboard lands
-/// on it, and it is the size its panel gives it.
+/// A curve is no control and takes no modulation, the keyboard passes it
+/// by while it has nothing to edit, and it is the size its panel gives it.
 #[test]
-fn a_curve_is_a_focus_stop_and_no_control() {
+fn a_curve_is_no_focus_stop_and_no_control() {
     let widget = &tile(1, 0.0).panel.widgets[0];
     assert!(!widget.is_control());
-    assert!(widget.is_focus_stop());
+    assert!(!widget.is_focus_stop());
     assert_eq!(widget.size(), (9, 6));
 }

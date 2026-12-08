@@ -694,12 +694,11 @@ impl App {
         crate::canvas::access::grid_text(view, &cells)
     }
 
-    /// The curve `index` on tile `tile` as text: its points in its axis
-    /// words, out of the data the canvas draws.
-    fn curve_text(&self, tile: u32, index: usize, view: &loom_canvas::CurveView) -> String {
+    /// The curve `index` on tile `tile` as text: its words, worked out
+    /// beside the data the canvas draws when that data changed.
+    fn curve_text(&self, tile: u32, index: usize) -> String {
         let data = self.session.data_widgets.views().curve(tile, index);
-        data.map(|data| crate::canvas::access::curve_text(view, data))
-            .unwrap_or_default()
+        data.map(|data| data.words.clone()).unwrap_or_default()
     }
 
     /// True when the output feeding this input carries a signal: an input
@@ -958,7 +957,7 @@ impl App {
                         text: match (self.session.values.face_text(m.id, index), &w.kind) {
                             (Some(text), _) => text.to_string(),
                             (None, WidgetViewKind::Grid(view)) => self.grid_text(m.id, index, view),
-                            (None, WidgetViewKind::Curve(view)) => self.curve_text(m.id, index, view),
+                            (None, WidgetViewKind::Curve(_)) => self.curve_text(m.id, index),
                             (None, _) => value.text,
                         },
                         beyond: value.beyond.map(loom_canvas::Beyond::words),

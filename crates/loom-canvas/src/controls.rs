@@ -1710,10 +1710,12 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Spectrum
         | WidgetViewKind::XyScope
         | WidgetViewKind::Shape { .. }
-        | WidgetViewKind::Note { .. } => (rect.expand(plain.gap), plain.radius),
+        | WidgetViewKind::Note { .. }
+        // A curve is no focus stop, so it takes no ring.
+        | WidgetViewKind::Curve(_) => (rect.expand(plain.gap), plain.radius),
         // A step grid is a focus stop, but the overlay places its ring in
         // screen pixels, wholly outside it (`overlay.rs`).
-        WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => (rect.expand(plain.gap), plain.radius),
+        WidgetViewKind::Grid(_) => (rect.expand(plain.gap), plain.radius),
         // Inside its own area, so it never covers a port row or a control
         // (module-faces.md, A face as a focus stop). The overlay keeps the
         // inset in screen pixels.

@@ -32,6 +32,9 @@ pub struct CurveData {
     /// The line through them, each segment sampled along its bend, as
     /// `[x, y]`. Two points at one `x` give an upright piece: a jump.
     pub line: Vec<[f32; 2]>,
+    /// What a screen reader and the hover text say of it, in its axis
+    /// words: a summary, then its points when there are few.
+    pub words: String,
 }
 
 /// Where a curve lies in its widget's rectangle: the plot, a box above the
@@ -119,7 +122,9 @@ impl CurvePicture {
 }
 
 /// The picture of `data` at `layout`: a box as a display's, the line in
-/// text colour, and a dot of the same colour on each point.
+/// text colour, and a dot of the same colour on each point, while the
+/// points lie at least `curve_point_room` apart across on average. Closer,
+/// the dots would merge, and the line shows alone.
 pub(crate) fn curve_picture(data: &CurveData, layout: &CurveLayout, style: &Style) -> CurvePicture {
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
@@ -142,7 +147,9 @@ pub(crate) fn curve_picture(data: &CurveData, layout: &CurveLayout, style: &Styl
         })
         .collect();
     let side = controls.curve_point;
-    shapes.extend(data.points.iter().map(|&at| {
+    let gaps = data.points.len().saturating_sub(1).max(1) as f32;
+    let roomy = layout.area.width / gaps >= controls.curve_point_room;
+    shapes.extend(data.points.iter().filter(|_| roomy).map(|&at| {
         let centre = layout.to_world(at);
         let dot = Rect::new(
             Point::new(centre.x - side * 0.5, centre.y - side * 0.5),

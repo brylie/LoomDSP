@@ -31,8 +31,8 @@ static SLOTS: [DataSlotSpec; 2] = [
     },
 ];
 
-/// A place from 0 to 1 and a trigger.
-static DISPLAYS: [DisplaySpec; 2] = [
+/// A place from 0 to 1, a trigger, and a count of beats.
+static DISPLAYS: [DisplaySpec; 3] = [
     DisplaySpec {
         name: "place",
         label: "Place",
@@ -47,6 +47,17 @@ static DISPLAYS: [DisplaySpec; 2] = [
         description: "A trigger.",
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
+        text: None,
+    },
+    DisplaySpec {
+        name: "beats",
+        label: "Beats",
+        description: "Beats from 0 to 4.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            max: 4.0,
+            ..DisplayRange::UNIT
+        },
         text: None,
     },
 ];
@@ -116,7 +127,7 @@ fn the_registry_refuses_each_bad_curve() {
     };
     let on = |slot, position| panel(vec![Widget::curve(0, 0, slot, spec(9, 6, position))]);
     let sized = |width, height| panel(vec![Widget::curve(0, 0, "curve", spec(width, height, None))]);
-    let cases: [(&'static [Widget], &str); 14] = [
+    let cases: [(&'static [Widget], &str); 15] = [
         (on("nothing", None), "no such data slot"),
         (on("pattern", None), "needs a curve slot"),
         (sized(8, 6), "at least 9 units wide and 6 high"),
@@ -134,6 +145,7 @@ fn the_registry_refuses_each_bad_curve() {
         ),
         (on("curve", Some("nothing")), "a display value of this module"),
         (on("curve", Some("hit")), "cannot be a trigger"),
+        (on("curve", Some("beats")), "from 0 to 1"),
         (words("", "level"), "axis words"),
         (words("time", " "), "axis words"),
         (words("Time", "level"), "axis words"),

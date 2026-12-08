@@ -88,28 +88,36 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(37, 46, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
-        slot(
-            "curve",
-            DataKind::Curve(CurveSpec {
-                wrap: false,
-                odd: false,
-                markers: &["hold"],
-            }),
-            DataDefault::Empty,
-        ),
-        slot(
-            "shape",
-            DataKind::Curve(CurveSpec {
-                wrap: true,
-                odd: false,
-                markers: &[],
-            }),
-            DataDefault::Curve(&[
-                CurvePoint::new(0.0, 0.0),
-                CurvePoint::new(0.5, 1.0),
-                CurvePoint::new(1.0, 0.0),
-            ]),
-        ),
+        // The curves' slots have labels apart from their IDs too, so a
+        // test can tell a curve's name came from its label.
+        DataSlotSpec {
+            label: "Curve",
+            ..slot(
+                "curve",
+                DataKind::Curve(CurveSpec {
+                    wrap: false,
+                    odd: false,
+                    markers: &["hold"],
+                }),
+                DataDefault::Empty,
+            )
+        },
+        DataSlotSpec {
+            label: "Shape",
+            ..slot(
+                "shape",
+                DataKind::Curve(CurveSpec {
+                    wrap: true,
+                    odd: false,
+                    markers: &[],
+                }),
+                DataDefault::Curve(&[
+                    CurvePoint::new(0.0, 0.0),
+                    CurvePoint::new(0.5, 1.0),
+                    CurvePoint::new(1.0, 0.0),
+                ]),
+            )
+        },
         // The step grids' slots have labels apart from their IDs, so a
         // test can tell which one a name came from.
         DataSlotSpec {

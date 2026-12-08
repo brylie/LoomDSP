@@ -116,8 +116,8 @@ fn reduced_motion_draws_the_same_each_time() {
 }
 
 /// Each cell with the keys or the pointer on a part differs from the plain
-/// cell: the hovered control, the focused control, handle, step grid cell,
-/// port, and tile.
+/// cell: the hovered control and curve, the focused control, handle, step
+/// grid cell, port, and tile.
 #[test]
 fn each_pose_shows() {
     let poses: &[(&str, &[&str])] = &[
@@ -142,6 +142,7 @@ fn each_pose_shows() {
             ],
         ),
         ("loom.note.chord", &["Step grid cell focused"]),
+        ("test.sequence", &["Curve hover text"]),
     ];
     for &(id, words) in poses {
         let mut sheet = sheet(id, SHORT);
@@ -474,6 +475,8 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
         let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
+        // A curve's hover text has a cell of its own.
+        let curve = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
         let cases = cases::of(module.id).len();
         // A taps face also shows at two small sizes, with and without its readouts.
         let small = 2 * usize::from(
@@ -486,7 +489,7 @@ fn the_number_of_cells_follows_the_modes() {
         );
         assert_eq!(
             sheet.cells.len(),
-            19 + 2 * handles + chosen + cases + small + 4 * pickers - left_out,
+            19 + 2 * handles + chosen + cases + small + 4 * pickers + curve - left_out,
             "{}",
             module.id
         );

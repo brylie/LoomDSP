@@ -76,7 +76,8 @@ pub(crate) enum WidgetKey {
     /// live value, so it can hold the focus.
     Grid,
     /// A curve, keyed by its slot (panel-widgets.md, Curve). It holds no
-    /// live value, so it can hold the focus.
+    /// live value, but it is no focus stop either: it has nothing to do
+    /// with the keys yet.
     Curve,
     /// A step grid's attribute picker, keyed `show` and its grid's slot: an
     /// app list, not a parameter or a display (panel-widgets.md, Step

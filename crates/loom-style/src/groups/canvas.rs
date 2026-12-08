@@ -450,6 +450,10 @@ crate::group! {
         curve_line: Stroke,
         /// The side of a curve widget's point, drawn as a dot.
         curve_point: Size,
+        /// The least room between a curve's points, across, for their dots
+        /// to show: closer, they would merge into a bar, so the line shows
+        /// alone.
+        curve_point_room: Size,
         /// The least height of the filled bar in a cell whose gate is on, in
         /// a lane of gates and values: an on gate with no value still shows
         /// a filled shape, not only a frame of another colour (SC 1.4.1).

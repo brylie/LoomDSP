@@ -2,7 +2,7 @@
 //! (panel-widgets.md, Curve).
 
 use super::{Widget, WidgetKind};
-use crate::descriptor::{DataKind, DisplayKind, ModuleDescriptor};
+use crate::descriptor::{DataKind, DisplayKind, DisplayRange, ModuleDescriptor};
 
 /// The smallest curve a panel may hold, in grid units: wide enough to tell
 /// points apart and tall enough to see a bend (panel-widgets.md, Curve, Size).
@@ -74,7 +74,8 @@ impl Widget {
 impl ModuleDescriptor {
     /// Checks the curve at widget `index`: a curve slot of this module, one
     /// curve on it, no caption of its own, at least [`CURVE_MIN`], and a
-    /// live position that is a display value of this module and no trigger.
+    /// live position that is a display value of this module from 0 to 1 and
+    /// no trigger.
     pub(super) fn check_curve(&self, index: usize, spec: &CurveWidget) -> Result<(), &'static str> {
         let (size, position) = (spec.size(), spec.position);
         let widgets = self.panel.widgets;
@@ -110,6 +111,11 @@ impl ModuleDescriptor {
             // Reading a trigger takes it, so only the watcher may.
             if display.kind == DisplayKind::Trigger {
                 return Err("a curve's live position cannot be a trigger, because reading one takes it");
+            }
+            // The line stands where the module reads the curve, on the
+            // curve's own axis from 0 to 1.
+            if display.range != DisplayRange::UNIT {
+                return Err("a curve's live position is a display value from 0 to 1 (DisplayRange::UNIT)");
             }
         }
         Ok(())

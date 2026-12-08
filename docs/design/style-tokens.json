@@ -2261,6 +2261,16 @@
           }
         }
       },
+      "curve_point_room": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The least room between a curve's points, across, for their dots to show: closer, they would merge into a bar, so the line shows alone.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "cell_strip": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },

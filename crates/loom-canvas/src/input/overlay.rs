@@ -433,9 +433,9 @@ impl CanvasModel<'_> {
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
             // A control that went inert under the focus, such as one bound
             // to a slot whose part was just removed, gets no ring. A face
-            // draws its own (`face_marks`). A step grid and a curve are no
-            // controls but take the ring round them, as a control does.
-            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_)))
+            // draws its own (`face_marks`). A step grid is no control but
+            // takes the ring round it, as a control does.
+            && (view.is_control() || matches!(view.kind, WidgetViewKind::Grid(_)))
         {
             let (ring, radius) = match view.kind {
                 // A step grid's lane names and cells reach its edges, so its

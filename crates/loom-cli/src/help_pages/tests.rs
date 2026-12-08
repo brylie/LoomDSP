@@ -301,3 +301,23 @@ fn a_step_grid_names_its_slot_and_lanes() {
         "Attribute picker: what the step grid on **Steps** (`pattern`) shows (Value, Chance, Repeat, Accent)"
     );
 }
+
+/// A curve reads as its slot, by its label and its name, and its two axis
+/// words.
+#[test]
+fn a_curve_names_its_slot_and_axis_words() {
+    let d = &loom_modules::test_modules::SEQUENCE;
+    let on = |slot| {
+        (d.panel.widgets.iter())
+            .find(|w| matches!(w.kind, WidgetKind::Curve { .. }) && w.bind() == slot)
+            .unwrap()
+    };
+    assert_eq!(
+        widget(d, on("curve")),
+        "Curve: the points of **Curve** (`curve`), read as time and level"
+    );
+    assert_eq!(
+        widget(d, on("shape")),
+        "Curve: the points of **Shape** (`shape`), read as phase and level"
+    );
+}

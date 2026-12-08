@@ -6413,12 +6413,21 @@ fn a_curve_reads_its_points_in_its_axis_words() {
         "{}",
         widget.text
     );
-    assert!(widget.text.starts_with("point 1 of 7, time 0.00, level 0.00"));
+    assert!(
+        widget.text.starts_with(
+            "7 points, time 0.00 to 1.00, level 0.00 to 1.00, highest 1.00 at time 1.00: \
+             point 1 of 7, time 0.00, level 0.00;"
+        ),
+        "{}",
+        widget.text
+    );
     let ids = app.a11y_widget_ids(&snapshot);
     let update = canvas_update(&mut app, &snapshot, &ids);
     let node = node(&update, bare_widget_node(&app, id.0, index));
-    assert_eq!(node.role(), Role::Group);
-    assert_eq!(node.label(), Some("curve"), "its slot's label");
+    // A picture until it has something to edit, so no Tab stop.
+    assert_eq!(node.role(), Role::Image);
+    assert!(!node.supports_action(Action::Focus), "no Tab stop");
+    assert_eq!(node.label(), Some("Curve"), "its slot's label, not its name");
     assert_eq!(node.description(), Some(widget.text.as_str()));
 }
 
