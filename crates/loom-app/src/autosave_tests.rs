@@ -685,3 +685,41 @@ fn a_copy_leaves_an_open_draft_out() {
     assert_eq!(resonance, Some(0.6), "not the 0.5 being typed");
     assert!(app.session.value_draft.is_some(), "the draft is still open");
 }
+
+/// While no output device plays, the app polls for one four times a second
+/// (`AudioPoll`), and a pickup mark checks itself (`MidiGhosts`). Neither
+/// changes the patch, so once the copy matches the patch autosave settles
+/// and its timer stops, as in any idle app (#1097, #90).
+#[test]
+fn polling_for_a_lost_device_lets_autosave_go_idle() {
+    use crate::devices::fake::{Fake, Shared};
+    use crate::timers::Timer;
+    use std::rc::Rc;
+    let setup = Setup::new("audio-lost");
+    let args = Args {
+        no_audio: false,
+        devices: devices::Options {
+            preferences: Some(setup.tmp.0.join(crate::preferences::FILE_NAME)),
+            ..devices::Options::default()
+        },
+        ..setup.args(None)
+    };
+    // A host with no output device: the stream cannot play.
+    let mut app = App::boot_with(args, Rc::new(Shared(Rc::new(Fake::new(&[], &[])))));
+    app.no_watcher_threads = true;
+    let _ = app.send(Message::StartWatching);
+    assert!(!app.session.engine.stream.is_playing(), "no device plays");
+    assert!(app.timers.due(Timer::AudioPoll).is_some(), "the app polls for a device");
+    let now = Instant::now();
+    settle(&mut app, now, |app| !app.run_files.autosave_due(&app.session.document));
+    for _ in 0..4 {
+        let _ = app.send(Message::AudioPoll);
+        let _ = app.send(Message::MidiGhosts);
+    }
+    assert!(!app.session.engine.stream.is_playing(), "still no device");
+    assert!(
+        !app.run_files.autosave_due(&app.session.document),
+        "polling changed no patch, so no copy is due"
+    );
+    assert_eq!(app.timers.due(Timer::Autosave), None, "the autosave timer is off");
+}
