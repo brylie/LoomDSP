@@ -111,13 +111,29 @@ pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
             },
             text: None,
         },
+        DisplaySpec {
+            name: "shown_as",
+            label: "Shown as",
+            description: "The Show as choice the readout uses now: the knob's choice, or the choice an assignment \
+                          moves it to.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: (SHOW_AS.len() - 1) as f32,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
 };
 
 /// The readout's text, from the value, whether `in` has a cable, and Show
-/// as. Runs on the UI thread.
+/// as. Show as is the choice the module played, from its `shown_as`
+/// display, so a modulated choice reads as it plays. Without that display
+/// it is the knob's choice. Runs on the UI thread.
 pub(crate) fn text(read: &PanelRead<'_>) -> String {
     let value = read.displays.first().copied().unwrap_or(f32::NAN);
     let connected = read.displays.get(1).is_some_and(|c| *c >= 0.5);
@@ -126,8 +142,9 @@ pub(crate) fn text(read: &PanelRead<'_>) -> String {
         return NOT_CONNECTED.to_string();
     }
     let show = read
-        .params
-        .get(Number::SHOW)
+        .displays
+        .get(2)
+        .or_else(|| read.params.get(Number::SHOW))
         .map_or(VALUE, |s| s.round().max(0.0) as usize);
     let number = |value: f32, decimals: u8, unit: &'static str| {
         DisplayRange {
@@ -185,8 +202,11 @@ struct Number {
     fall: f32,
     /// Whether `in` had a cable in the last call.
     connected: bool,
-    /// The Show as choice.
+    /// The Show as choice from the knob, through [`Module::set_param`].
     show: usize,
+    /// The Show as choice at the last frame of the last call: the knob's,
+    /// or the one an assignment moved it to.
+    shown_as: usize,
 }
 
 impl Number {
@@ -204,6 +224,7 @@ impl Number {
             fall,
             connected: false,
             show: VALUE,
+            shown_as: VALUE,
         }
     }
 }
@@ -215,6 +236,10 @@ impl Module for Number {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         self.connected = io.is_connected(Self::IN);
+        if let Some(last) = io.frames().checked_sub(1) {
+            let show = io.param_at_or(Self::SHOW, last, self.show as f32);
+            self.shown_as = show.round().max(0.0) as usize;
+        }
         let ([input], [out]) = io.split::<1, 1>();
         out.copy_from_slice(input);
         for &x in input.iter() {
@@ -235,12 +260,14 @@ impl Module for Number {
     fn set_param(&mut self, index: usize, value: f32) {
         if index == Self::SHOW {
             self.show = value.round().max(0.0) as usize;
+            self.shown_as = self.show;
         }
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = if self.show == DB { self.peak } else { self.last };
+        values[0] = if self.shown_as == DB { self.peak } else { self.last };
         values[1] = if self.connected { 1.0 } else { 0.0 };
+        values[2] = self.shown_as as f32;
     }
 
     fn reset(&mut self) {

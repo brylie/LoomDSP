@@ -63,6 +63,25 @@ fn each_choice_writes_its_unit() {
     assert_eq!(shown(0.25, true, PERCENT), "25.0 %");
 }
 
+/// The readout writes the choice the module played, from its `shown_as`
+/// display, not the knob's choice: Value on the knob, moved to Percent by
+/// an assignment, reads as a percent.
+#[test]
+fn the_readout_follows_the_choice_the_module_played() {
+    let read = |displays: &[f32]| {
+        text(&PanelRead {
+            displays,
+            params: &[VALUE as f32],
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+        })
+    };
+    assert_eq!(read(&[0.25, 1.0, PERCENT as f32]), "25.0 %");
+    assert_eq!(read(&[0.25, 1.0, VALUE as f32]), "0.250");
+    // Before the first reading, with no `shown_as`, the knob's choice.
+    assert_eq!(read(&[0.25, 1.0]), "0.250");
+}
+
 /// No cable reads "Not connected" in every choice, and a value that is not
 /// a number reads "--". Silence reads as no level in dB.
 #[test]
@@ -87,7 +106,7 @@ fn play(show: usize, input: &[f32], block: usize) -> (Vec<f32>, Vec<(usize, f32)
     m.set_param(Number::SHOW, show as f32);
     let mut out = vec![0.0; input.len()];
     let mut reads = Vec::new();
-    let mut values = [0.0; 2];
+    let mut values = [0.0; 3];
     for start in (0..input.len()).step_by(block) {
         let end = (start + block).min(input.len());
         run(
@@ -175,7 +194,7 @@ fn no_cable_reads_as_not_connected() {
     let mut m = Number::new(RATE);
     let mut out = [0.0; 8];
     run(&mut m, RATE, &[&[0.5; 8]], &[false], &mut [&mut out], &[]);
-    let mut values = [0.0; 2];
+    let mut values = [0.0; 3];
     m.displays(&mut values);
     assert_eq!(values[1], 0.0);
 }

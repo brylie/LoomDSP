@@ -106,6 +106,28 @@ fn mixer_follows_a_modulated_mute() {
     assert!(left[959] < 0.01, "and ends silent: {}", left[959]);
 }
 
+/// Number's Show as follows an assignment: Value on the knob, moved to its
+/// top choice, Percent, by a full-depth source of 1. The module reports the
+/// choice it played, and the value display it picks for it.
+#[test]
+fn number_follows_a_modulated_show_as() {
+    let mut parts = engine();
+    let input = source(&mut parts.controller, 0.25);
+    let amount = source(&mut parts.controller, 1.0);
+    let number = module(&mut parts.controller, "loom.display.number", "show", 0.0);
+    parts.controller.connect_named(input, "out", number, "in").unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", number, "show", 1.0)
+        .unwrap();
+    listen(&mut parts.controller, number, "out");
+    parts.controller.commit().unwrap();
+    render(&mut parts, 64);
+    let percent = 4.0;
+    assert_eq!(parts.controller.display(number, 2), Some(percent));
+    assert_eq!(parts.controller.display(number, 0), Some(0.25));
+}
+
 /// A Compare in Above (its base) with A from one source and B from another,
 /// its `mode` moved by an assignment of `depth` from a source of 1. A depth
 /// is a share of the whole range, 0 to 5, so a depth of 0.2 is one choice.
