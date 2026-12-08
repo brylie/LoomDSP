@@ -19,6 +19,7 @@ fn view_of(signed: bool) -> FaceView {
         height: 5,
         handles: Vec::new(),
         readout_rows: 1,
+        readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
         name: "Delay Line taps".to_string(),

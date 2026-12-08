@@ -93,9 +93,14 @@ fn the_spoken_line_says_what_the_echoes_do() {
     // not above it.
     let tenth = params(&[(Delay::FEEDBACK, 10.0)]);
     assert!(spoken_line(&read(&[0.3, 0.0], &tenth)).ends_with("Feedback 10%, 3 echoes above minus 60 dB."));
-    // The ends follow the percent said: 0.05% is said as 0%, and 99.6% as 100%.
+    // The count follows the feedback, not the percent said: 0.05% is said
+    // as 0% with its one echo, and 0.4% as 0% with the second echo, at
+    // -48 dB, that the face draws. The top end follows the percent said:
+    // 99.6% is said as 100%.
     let tiny = params(&[(Delay::FEEDBACK, 0.05)]);
     assert!(spoken_line(&read(&[0.3, 0.0], &tiny)).ends_with("Feedback 0%, 1 echo."));
+    let small = params(&[(Delay::FEEDBACK, 0.4)]);
+    assert!(spoken_line(&read(&[0.3, 0.0], &small)).ends_with("Feedback 0%, 2 echoes above minus 60 dB."));
     let nearly = params(&[(Delay::MODE, 1.0), (Delay::FEEDBACK, 99.6)]);
     assert!(spoken_line(&read(&[0.3, 0.0], &nearly)).ends_with("Feedback 100%, repeats fade slowly."));
     // Clean at 99.6% with Tone flat fades too, by 0.035 dB a pass: only

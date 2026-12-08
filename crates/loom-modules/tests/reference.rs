@@ -1457,7 +1457,69 @@ fn clock() {
         })
         .param("rate", 19.0)
         .param("width", 25.0)
+        // The render was made before gates 2 to 4 existed, and swing 50
+        // leaves these three as they were, bit for bit.
+        .reference_outputs(&["phase", "trigger", "gate"])
         .check(reference!("clock"));
+}
+
+/// Reference render for `loom.clock.clock` with swing: eighths at 300 BPM
+/// swung to two thirds, Gate 2 at twice the rate swung to three quarters,
+/// and the swings turned at a quarter of a second, so the next pair takes
+/// the new value (clock.md, Swing).
+#[test]
+fn clock_swing() {
+    Harness::new(&clock::CLOCK)
+        .seconds(0.6)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .param("rate", 15.0)
+        .param("swing", 66.7)
+        .param("ratio2", 16.0)
+        .param("swing2", 75.0)
+        .param("ratio3", 15.0)
+        .param("swing3", 80.0)
+        .param_at(0.25, "swing", 55.0)
+        .param_at(0.25, "swing2", 50.0)
+        .check(reference!("clock_swing"));
+}
+
+/// Reference render for `loom.clock.clock` with ratios: quarter notes at
+/// 300 BPM, Gate 2 at 3 times, Gate 3 at 1/3, and Gate 4 at 1/2, across a
+/// stop, a start where the stop left off, and a change to 3/4, which is a
+/// jump. Every gate rises together on bar 1. At 16 kHz, so the file stays
+/// small.
+#[test]
+fn clock_ratios() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    Harness::new(&clock::CLOCK)
+        .sample_rate(16_000.0)
+        .seconds(1.6)
+        .transport(running)
+        .param("ratio2", 17.0)
+        .param("ratio3", 13.0)
+        .param("ratio4", 14.0)
+        .transport_at(
+            0.55,
+            TransportSettings {
+                running: false,
+                ..running
+            },
+        )
+        .transport_at(0.7, running)
+        .transport_at(
+            1.1,
+            TransportSettings {
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..running
+            },
+        )
+        .check(reference!("clock_ratios"));
 }
 
 /// Reference render for `loom.clock.transport`: its signals at 300 BPM in
@@ -1642,8 +1704,8 @@ fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
     harness
 }
 
-/// Every Reverb mode built so far: its taps, diffusers, lines, absorption,
-/// and modulation all take part.
+/// Every Reverb mode: its taps, diffusers, lines, absorption, and
+/// modulation all take part, and in Shimmer its path too.
 #[test]
 fn reverb() {
     for (mode, path) in [
@@ -1652,6 +1714,7 @@ fn reverb() {
         (2.0, reference!("reverb_plate")),
         (3.0, reference!("reverb_cloud")),
         (4.0, reference!("reverb_spring")),
+        (5.0, reference!("reverb_shimmer")),
     ] {
         reverb_burst(mode, &[]).check(path);
     }
@@ -1663,6 +1726,14 @@ fn reverb() {
 fn reverb_changes() {
     reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
         .check(reference!("reverb_changes"));
+}
+
+/// A Reverb in Shimmer changing its interval, then changing to Hall, while
+/// its tail rings: the shifted outputs crossfade, then the path fades out and
+/// is cleared.
+#[test]
+fn reverb_shimmer_changes() {
+    reverb_burst(5.0, &[(0.08, "interval", 1.0), (0.2, "mode", 1.0)]).check(reference!("reverb_shimmer_changes"));
 }
 
 /// A Reverb changing from Hall to Cloud and back while its tail rings:

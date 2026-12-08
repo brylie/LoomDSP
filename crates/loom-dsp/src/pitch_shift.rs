@@ -30,6 +30,9 @@
 use crate::delay::DelayLine;
 use core::f32::consts::PI;
 
+mod intervals;
+pub use intervals::{Intervals, LOW_PASS_SHARES, RATIOS, WINDOW_SECONDS};
+
 /// The nearest a head comes to the write: 2 samples, as for any loop that
 /// reads before it writes ([`DelayLine::read`]).
 const NEAREST: f64 = 2.0;
@@ -171,6 +174,13 @@ impl PitchShifter {
     pub fn reset(&mut self) {
         self.line.reset();
         self.delay = self.mean();
+    }
+
+    /// The bytes its buffer holds on the heap.
+    #[inline]
+    #[must_use]
+    pub fn heap_bytes(&self) -> usize {
+        self.line.heap_bytes()
     }
 }
 

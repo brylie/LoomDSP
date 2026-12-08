@@ -494,10 +494,11 @@ fn flip_blocks(rate: f32) -> u32 {
 }
 
 /// The modes a flipping Reverb steps through: Hall, Spring, Hall, Cloud,
-/// Plate, Hall, Room, Spring, Cloud, so the network and Spring take over
-/// from each other both ways, with a reset each time, Cloud's all-passes in
-/// the lines fade in and out, and every change is from or to long lines.
-const FLIP_MODES: [f32; 9] = [1.0, 4.0, 1.0, 3.0, 2.0, 1.0, 0.0, 4.0, 3.0];
+/// Plate, Hall, Room, Spring, Cloud, Shimmer, Spring, Shimmer, so the network
+/// and Spring take over from each other both ways, with a reset each time,
+/// Cloud's all-passes in the lines and Shimmer's path fade in and out, and
+/// every change is from or to long lines.
+const FLIP_MODES: [f32; 12] = [1.0, 4.0, 1.0, 3.0, 2.0, 1.0, 0.0, 4.0, 3.0, 5.0, 4.0, 5.0];
 
 /// The index of the Reverb's parameter `name`.
 fn reverb_param(name: &str) -> usize {

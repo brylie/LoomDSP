@@ -143,11 +143,12 @@ fn the_note_handle_sits_at_the_notes_own_length() {
 
 /// With one tap the face draws exactly the echoes the words count: at
 /// 10% the fourth is exactly at -60 dB, so neither draws nor counts it,
-/// and just above 10% both have it (module-faces.md, The taps face, Close
-/// stems merge).
+/// and just above 10% both have it. At 0.4%, said as 0%, both have the
+/// second echo, at -48 dB; at 0% and 0.05% both have one (module-faces.md,
+/// The taps face, Close stems merge).
 #[test]
 fn the_stems_and_the_words_count_the_same_echoes() {
-    for (feedback, echoes) in [(10.0, 3), (10.1, 4)] {
+    for (feedback, echoes) in [(0.0, 1), (0.05, 1), (0.4, 2), (10.0, 3), (10.1, 4)] {
         let one = params(&[
             (Delay::MODE, CLEAN as f32),
             (Delay::TAPS, 1.0),
@@ -161,16 +162,19 @@ fn the_stems_and_the_words_count_the_same_echoes() {
             tempo: 120.0,
             quarters_per_bar: 4.0,
         });
-        assert!(
-            line.contains(&format!(", {echoes} echoes above")),
-            "{feedback}%: {line}"
-        );
+        let words = if echoes == 1 {
+            ", 1 echo.".to_string()
+        } else {
+            format!(", {echoes} echoes above")
+        };
+        assert!(line.contains(&words), "{feedback}%: {line}");
     }
 }
 
-/// The face's line is the spoken line, with "Spread 40%: repeats alternate
-/// sides." while Spread is above 0, and nothing more at 0
-/// (module-faces.md, Stereo).
+/// The face's line is the spoken line, then what Spread does to the sides
+/// while it is above 0, and nothing more at 0. The repeats swap sides only
+/// above 50%, where the difference between the sides changes sign on each
+/// pass (module-faces.md, Stereo; delay-effect.md, rule 27).
 #[test]
 fn the_line_says_the_spread() {
     let tape = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, 40.0)]);
@@ -182,8 +186,22 @@ fn the_line_says_the_spread() {
     });
     assert_eq!(
         line,
-        "Delay, Tape. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB. Spread 40%: repeats alternate sides."
+        "Delay, Tape. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB. Spread 40%: repeats move to the centre."
     );
+    for (spread, words) in [
+        (50.0, "Spread 50%: repeats after the first are centred."),
+        (75.0, "Spread 75%: repeats alternate sides and move to the centre."),
+        (100.0, "Spread 100%: repeats alternate sides."),
+    ] {
+        let set = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, spread)]);
+        let line = face_line(&PanelRead {
+            displays: &[0.375, 0.0],
+            params: &set,
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+        });
+        assert!(line.ends_with(words), "{line}");
+    }
     let none = params(&[(Delay::MODE, TAPE as f32)]);
     let line = face_line(&PanelRead {
         displays: &[0.375, 0.0],

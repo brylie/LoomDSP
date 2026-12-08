@@ -105,8 +105,8 @@ pub(super) fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
 }
 
 /// The face's words: the spoken line, then "Repeats follow the mode." in
-/// Reverse and Shimmer, and the stereo fact while Spread is above 0
-/// (module-faces.md, The taps face, Stereo).
+/// Reverse and Shimmer, and what Spread does to the sides while it is
+/// above 0 (module-faces.md, The taps face, Stereo).
 pub(super) fn face_line(read: &PanelRead<'_>) -> String {
     let mut line = spoken_line(read);
     let mode = Delay::mode_of(read.params[Delay::MODE]);
@@ -115,9 +115,27 @@ pub(super) fn face_line(read: &PanelRead<'_>) -> String {
     }
     let spread = read.params[Delay::SPREAD].clamp(0.0, 100.0).round();
     if spread > 0.0 {
-        line.push_str(&format!(" Spread {spread}%: repeats alternate sides."));
+        line.push_str(&format!(" Spread {spread}%: {}", spread_words(spread)));
     }
     line
+}
+
+/// What Spread at `spread` percent, as said, does to the repeats
+/// (delay-effect.md, rule 27). Each pass scales the difference between
+/// the sides by `1 - 2s`: above 50% it changes sign, so the louder side
+/// swaps on each repeat, fully at 100%; at 50% it is gone after the first
+/// pass; below 50% the same side stays louder as the repeats move to the
+/// centre.
+fn spread_words(spread: f32) -> &'static str {
+    if spread >= 100.0 {
+        "repeats alternate sides."
+    } else if spread > 50.0 {
+        "repeats alternate sides and move to the centre."
+    } else if spread == 50.0 {
+        "repeats after the first are centred."
+    } else {
+        "repeats move to the centre."
+    }
 }
 
 /// The Delay's face: its repeats on 1 ms to 8 s, with beat ticks; Time
