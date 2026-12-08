@@ -65,7 +65,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 | Inputs | `in` (signal, default 0), `clock` (gate, default 0), `reset` (gate, default 0) |
 | Outputs | `out1` to `out8` (stages 1 to 8), `stepped` |
 | Parameters | `mode` ("Mode"): Gates (default) or Values. `source` ("Source"): Loop (default) or Input. `length` ("Length"): whole number 1 to 16, default 8. `change` ("Change"): a share, saved 0 to 1 and shown as a percent, default 0. `seed` ("Seed"): in the inspector only. |
-| Display | `stages`: stages 1 to 8 as one readout. In Gates mode it reads the eight bits, stage 1 first, in two groups of four ("1011 0010"); in Values mode it reads the stepped value. |
+| Display | `stages`: stages 1 to 8 as one readout. In Gates mode it reads stages 1 to 8 as eight bits, 1 for a high stage and 0 for a low one, stage 1 first, in two groups of four: "1011 0010" is stages 1, 3, 4, and 7 high. Stages 9 to 16 are not shown. In Values mode it reads the stepped value with three decimals. |
 | Panel | Select lists for `mode` and `source`, a number for `length`, a knob for `change`, and the `stages` readout. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)), which shows each stage. |
 
 - **Sixteen stages.** On each rising edge of `clock`, every stage takes the value of the one before, and stage 1 takes a new value:
@@ -121,9 +121,9 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 - **The first repeat fires on the input's rising edge,** with no latency.
 - **Repeat times are kept in `f64` samples.** Each repeat is due at the last repeat's exact time plus the spacing now, and fires on the first frame at or after it, within a millionth of a frame, so a time typed as 12.5 ms is not read a hair late. *Why:* rounding errors never add up, and the frames are the same at every block size.
 - **The spacing is read at each repeat,** so a turned knob changes the next gap.
-- **While high:** repeats go on while the input is high, and stop at its fall. `end` fires on the frame of the fall, if a repeat fired since the rise.
+- **While high:** repeats go on while the input is high, and stop at its fall. `end` fires once per run, on the frame of the fall, and only if a repeat fired since the rise. A run that `reset` stopped has no repeat left to end, so its fall fires nothing.
 - **Burst:** `count` repeats from the edge, whatever the input does after it. `end` fires with the last repeat.
-- **`gate`** is high for `width` of each spacing, at least one frame, and low for at least one frame before the next repeat. In While high mode, the input's fall ends a high `gate` at once.
+- **`gate`** is high for `width` of each spacing, rounded to whole frames, with two guards: it is high for at least one frame, so a Width of 0 still gives a one-frame gate, and low for at least one frame before the next repeat, so a Width of 1 still gives a gap. The spacing is never shorter than two frames. In While high mode, the input's fall ends a high `gate` at once.
 - **A new rising edge** restarts the repeats from that edge, in both modes.
 - **Notes** take the tempo at each repeat. Like Gate Shaper's notes, they use the tempo and not the moving position, so they work while the transport is stopped.
 - **`reset`** stops the repeats and lowers `gate`. `end` does not fire.
@@ -152,6 +152,7 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, and r
 - [x] Shift Register: a reset and a clock on one frame shift the new state.
 - [x] Repeater fires repeat k at k spacings from the edge, at block sizes 1, 77, and 512, with a spacing that is not a whole number of frames.
 - [x] Repeater: a burst of N gives N triggers and `end` with the last; While high stops at the fall; a new edge restarts.
+- [x] Repeater in While high mode, at block sizes 1, 77, and 512: a fall during a gate ends it at once and fires `end`; a fall between gates fires `end`; a run stopped by `reset` fires no `end` at its fall; and `end` fires once per run (`while_high_ends_once_per_run`).
 - [x] Repeater in Notes mode spaces repeats by the note length at the tempo, while stopped too.
 - [x] State Machine at its defaults walks State 1 to `states` and back to State 1 on event 1.
 - [x] State Machine moves by its table; two events on one frame move once, by the first.
@@ -164,4 +165,4 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, and r
 - A face for each module. Function's number line face and the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) come later.
 - Named states and a table editor for the State Machine: they wait for a table kind of module data.
 - A Shift Register with more than eight outputs.
-- A light per stage or per state. A module publishes at most four display values (`MAX_DISPLAYS`), so the Shift Register and the State Machine each show one readout; the Event lanes face shows each stage and state.
+- A light per stage or per state, which joins the [#951](https://github.com/brylie/LoomDSP/issues/951) face list. A module publishes at most four display values (`MAX_DISPLAYS`), so the Shift Register and the State Machine each show one readout; the Event lanes face shows each stage and state.

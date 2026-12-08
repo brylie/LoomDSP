@@ -208,3 +208,39 @@ fn the_spacing_is_read_at_each_repeat() {
     // The repeat at 20 set the next due time at 30, before the turn.
     assert_eq!(triggers, vec![0, 10, 20, 30, 50, 70, 90]);
 }
+
+/// While high, End fires once per run, on the frame of the fall, and only
+/// if a repeat fired since the rise; a high gate falls at once. At block
+/// sizes 1, 77, and 512, with four runs: a fall during a gate, a fall
+/// between gates, a run reset before its fall (so no repeat is left to end
+/// and End does not fire), and a long run whose fall is its only End.
+#[test]
+fn while_high_ends_once_per_run() {
+    let gate = spans(400, &[(10, 23), (40, 57), (80, 90), (120, 380)]);
+    let reset = spans(400, &[(85, 86)]);
+    for block in [1, 77, 512] {
+        let mut module = repeater(&[(Repeater::TIME, 0.01)]);
+        let played = play(&mut module, &gate, &reset, block, transport(120.0, false));
+        // A fall during a gate ends it at once; a fall between gates leaves
+        // the last one as it was; the reset run's fall at 90 fires nothing.
+        assert_eq!(played.ends, vec![23, 57, 380], "block {block}");
+        assert!(played.gates.contains(&(20, 23)), "block {block}: {:?}", played.gates);
+        assert!(played.gates.contains(&(50, 55)), "block {block}: {:?}", played.gates);
+        assert!(played.gates.contains(&(80, 85)), "block {block}: {:?}", played.gates);
+        // The long run repeats 26 times and ends once.
+        let long = played.triggers.iter().filter(|&&i| (120..380).contains(&i)).count();
+        assert_eq!(long, 26, "block {block}");
+    }
+}
+
+/// An input that rises only to 0.15 never crosses the gate's high threshold
+/// (ADR-0068): no repeat, no gate, and no End.
+#[test]
+fn a_rise_below_the_threshold_is_no_run() {
+    let gate: Vec<f32> = (0..100)
+        .map(|i| if (10..50).contains(&i) { 0.15 } else { 0.0 })
+        .collect();
+    let mut module = repeater(&[]);
+    let played = play_simple(&mut module, &gate, 32);
+    assert!(played.triggers.is_empty() && played.gates.is_empty() && played.ends.is_empty());
+}
