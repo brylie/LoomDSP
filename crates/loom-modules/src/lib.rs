@@ -76,6 +76,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &filter::low_pass_gate::LOW_PASS_GATE,
     &filter::biquad::BIQUAD,
     &filter::hilbert::HILBERT,
+    &filter::bank::BANK,
     &eq::EQ,
     &dynamics::DYNAMICS,
     &fx::delay::DELAY,

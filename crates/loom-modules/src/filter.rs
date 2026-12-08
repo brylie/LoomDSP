@@ -13,6 +13,7 @@ use loom_dsp::filter::{crossover, ladder, one_pole, svf};
 use loom_rt::Smoothed;
 
 pub mod all_pass_stage;
+pub mod bank;
 pub mod biquad;
 pub mod comb;
 pub mod hilbert;
