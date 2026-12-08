@@ -59,6 +59,8 @@ flowchart BT
 
 Of the UI crates, `loom-style` builds for WebAssembly (the `mise.toml` wasm build); `loom-ui`, `loom-canvas`, and `loom-app` are built for the desktop today, though every target is first class for the UI layer ([UI layer](../design/ui-layer.md#design-goals)). The engine crates never depend on UI or device crates. That keeps the same engine usable in the app, the command-line tool, tests, a future plugin, and the browser (NFR-PORT-02).
 
+The portable crates are `loom-core`, `loom-dsp`, `loom-codecs`, `loom-modules`, `loom-patch`, `loom-rt`, and `loom-theory`. `mise run wasm` builds them for `wasm32-unknown-unknown`. That build cannot catch a file, process, thread, or clock call, because `std` builds those there as stubs that fail only when they run. So `mise run portable` (`scripts/check-portable.sh`) looks for them in these crates' `src`. It skips test files (`tests.rs`, `*_tests.rs`, and files under a `tests` folder), since test code never builds for wasm. The file I/O lives outside them: the desktop host reads patch files and audio files (`loom-host-desktop/src/patch_file.rs`, `audio_file.rs`) and writes the audio beside a patch (`audio_folder.rs`), and the app saves patches (`loom-app/src/patch_file.rs`).
+
 ## Threads
 
 Why the audio thread must never allocate, lock, or wait: [Real-time safety](../learn/real-time-safety.md). Why loops run one sample at a time: [Feedback loops and the unit delay](../learn/feedback-loops.md).
@@ -240,7 +242,7 @@ The tree is built only while a screen reader listens, after something it reports
 
 ## Signals
 
-Every cable is `f32` at the sample rate. Signal types are hints only: any output can be patched to any input ([ADR-0007](../adr/0007-polymorphic-signal-model.md), [port ranges](../design/port-ranges.md)). Pitch is 0.1 per octave, and 0.0 is middle C. For Eurorack users, 1.0 is 10 V. Gates, triggers, and how an input reads them are in [Triggers and gates](../learn/triggers-and-gates.md) (`signal::trigger`, `signal::EdgeDetector`, `signal::GateReader`). Cables are never clipped: the engine clips only the final output, after [output safety](../design/output-safety.md). When nothing reaches an input, it reads its `PortSpec` default ([unpatched means normalled](../learn/normals.md)).
+Every cable is `f32` at the sample rate. Signal types are hints only: any output can be patched to any input ([ADR-0007](../adr/0007-polymorphic-signal-model.md), [port ranges](../design/port-ranges.md)). Pitch is 0.1 per octave, and 0.0 is middle C. For Eurorack users, 1.0 is 10 V. A gate input goes high above 0.2 and low below 0.1, and holds its state between ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). Gates, triggers, and how an input reads them are in [Triggers and gates](../learn/triggers-and-gates.md) (`signal::trigger`, `signal::EdgeDetector`, `signal::GateReader`). Cables are never clipped: the engine clips only the final output, after [output safety](../design/output-safety.md). When nothing reaches an input, it reads its `PortSpec` default ([unpatched means normalled](../learn/normals.md)).
 
 ## Describing a module
 
