@@ -1233,6 +1233,21 @@ pub fn tempo_ramps_a_face(controller: &Controller, hierarchy: &Hierarchy, scope:
     ramped && tempo_faces(graph).any(|(id, _)| scope.takes(id, hierarchy))
 }
 
+/// True while `shown`, the tempo the faces draw at, is behind the tempo
+/// playing now and a face whose picture follows the tempo is in `scope`.
+/// A change within the cap, such as the MIDI clock's last, waits for a
+/// later step; a live frame takes that step, though nothing else moves
+/// (module-faces.md, The taps face, Drawing).
+pub fn face_tempo_behind(
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    scope: LiveScope<'_>,
+    shown: Option<loom_core::Tempo>,
+) -> bool {
+    shown.is_some_and(|shown| shown != tempo_now(controller))
+        && tempo_faces(controller.graph()).any(|(id, _)| scope.takes(id, hierarchy))
+}
+
 /// Fills again every face whose picture follows the tempo, the Delay's
 /// with its beat ticks, at `tempo`, for a live frame on which the faces'
 /// tempo moved: in Seconds mode the Delay's time is still, so no light

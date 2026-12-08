@@ -703,10 +703,12 @@ impl Sheet {
     }
 
     /// A taps face near its smallest, as a designed panel can give it: the
-    /// grid's sizes on each side of 120 × 64 px, where its readouts go
+    /// grid's sizes on each side of where its readouts go, 120 × 64 px for
+    /// one row and one row's height more for each row past it
     /// (module-faces.md, The taps face, Readouts). The grid has no 56 or
     /// 64 px, so these are 120 × 60, the smallest a taps face can be on
-    /// a panel, and 120 × 75, the smallest with its readouts.
+    /// a panel, and the smallest with its readouts: 120 × 75 for one row,
+    /// and 120 × 90 for the Delay's two.
     fn add_small_faces(&mut self, plain: usize) {
         let taps = self
             .module
@@ -719,7 +721,14 @@ impl Sheet {
             return;
         }
         let columns = (loom_style::DARK.faces.min.taps[0] / loom_canvas::GRID).ceil() as u8;
-        for (rows, words) in [(4, "no readouts"), (5, "its readouts")] {
+        let readout_rows = self
+            .module
+            .face()
+            .map_or(1, |(_, face)| crate::faces::readout_rows(self.module, face, columns));
+        let tall = loom_style::DARK.faces.min.taps_readouts[1]
+            + f32::from(readout_rows.saturating_sub(1)) * loom_style::DARK.faces.readout_row;
+        let with = (tall / loom_canvas::GRID).ceil() as u8;
+        for (rows, words) in [(4, "no readouts"), (with, "its readouts")] {
             let size = (
                 f32::from(columns) * loom_canvas::GRID,
                 f32::from(rows) * loom_canvas::GRID,

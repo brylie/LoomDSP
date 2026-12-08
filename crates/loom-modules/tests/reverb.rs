@@ -12,17 +12,18 @@ const RATE: f32 = 48_000.0;
 /// Room, Hall, Plate, and Cloud, by number, with their names.
 const MODES: [(f32, &str); 4] = [(0.0, "Room"), (1.0, "Hall"), (2.0, "Plate"), (3.0, "Cloud")];
 
-/// Every mode: the network's four and Spring, by number, with their names.
-const EVERY_MODE: [(f32, &str); 5] = [
+/// Every mode, by number, with their names.
+const EVERY_MODE: [(f32, &str); 6] = [
     (0.0, "Room"),
     (1.0, "Hall"),
     (2.0, "Plate"),
     (3.0, "Cloud"),
     (4.0, "Spring"),
+    (5.0, "Shimmer"),
 ];
 
 /// Rule 16's largest wet value for full-scale input, by mode number.
-const LARGEST_WET: [f32; 5] = [118.1, 120.6, 113.1, 113.1, 59.2];
+const LARGEST_WET: [f32; 6] = [118.1, 120.6, 113.1, 113.1, 59.2, 120.6];
 
 /// A one-sample impulse of `size` at frame 0.
 fn impulse(size: f32) -> Signal {
@@ -288,11 +289,17 @@ fn full_damping_makes_highs_fade_ten_times_faster() {
 }
 
 /// Full-scale stereo noise for 60 s at decay 60 s, output +24 dB, and mix 1,
-/// in every mode, with Size held and with Size swept by a 0.5 Hz sine from 0
-/// to 100% through the input and the tail: every output sample is finite and within rule 16's bound for its
-/// mode. After the input stops, the tail falls 60 dB within the decay plus
-/// 10%, by the slope of its energy decay curve from 1 s after the stop, once
-/// the soft limit has let go of the lines.
+/// in every mode, Shimmer at Shimmer 100%, the worst case for its loop, with
+/// Size held and with Size swept by a 0.5 Hz sine from 0 to 100% through
+/// the input and the tail: every output sample is finite and within rule
+/// 16's bound for its mode. After the input stops, the tail falls 60 dB
+/// within the decay plus 10%, and Shimmer's within twice the decay (rule
+/// 18), by the slope of its energy decay curve from 1 s after the stop,
+/// once the soft limit has let go of the lines. That slope is fitted over a
+/// window that ends with the render, where the curve always dives, so it
+/// would pass a tail that held its level too. So the level is also checked
+/// directly: the RMS of the last second is at least 32 dB below the RMS of
+/// the second after the stop, the fall twice the decay gives in 64 s.
 #[test]
 fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
     let (playing, falling) = (60.0, 66.0);
@@ -308,6 +315,7 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                 .param("decay", 60.0)
                 .param("output", 24.0)
                 .param("mix", 1.0)
+                .param("shimmer", 100.0)
                 .stereo_input("in", [stopping(1), stopping(2)]);
             if swept {
                 for step in 0..((playing + falling) * 100.0) as usize {
@@ -328,9 +336,18 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                     );
                 }
                 let measured = decay_time(&signal[stop + RATE as usize..], -35.0);
+                let most = if name == "Shimmer" { 120.0 } else { 66.0 };
                 assert!(
-                    measured < 66.0,
+                    measured < most,
                     "{name}, swept {swept}, side {side_index}: the tail falls 60 dB in {measured} s"
+                );
+                let second = RATE as usize;
+                let after_stop = rms(&signal[stop..stop + second]);
+                let last = rms(&signal[signal.len() - second..]);
+                let fall = 20.0 * (after_stop / last.max(1e-30)).log10();
+                assert!(
+                    fall >= 32.0,
+                    "{name}, swept {swept}, side {side_index}: the last second is only {fall} dB below the first after the stop"
                 );
             }
         }
@@ -432,6 +449,167 @@ fn spring_falls_in_the_decay_at_other_rates() {
                     );
                 }
             }
+        }
+    }
+}
+
+/// The energy left after each frame of `signal`, in dB below its total:
+/// Schroeder's backward integral.
+fn energy_left_db(signal: &[f32]) -> Vec<f64> {
+    let mut remaining = 0.0f64;
+    let mut curve: Vec<f64> = signal
+        .iter()
+        .rev()
+        .map(|&x| {
+            remaining += f64::from(x).powi(2);
+            remaining
+        })
+        .collect();
+    curve.reverse();
+    let total = curve[0];
+    curve.iter().map(|&energy| 10.0 * (energy / total).log10()).collect()
+}
+
+/// Shimmer at damping 0 and Shimmer 100%: at each interval, at 70% size
+/// and decays of 0.3, 1, 3, and 10 s, and at the shortest decay, 0.1 s, at
+/// sizes 0, 70, and 100%, the tail after an impulse falls 60 dB within 2.5
+/// times the decay or 0.6 s, whichever is longer, below 1 s, and within
+/// twice the decay from 1 s up (rule 18). The fall is read where the energy
+/// left is 60 dB below the total, on each side. The render runs 1.5 times
+/// that bound, and the energy left at 1.4 times it must be 70 dB down, so
+/// the end of the render cuts off nothing that would move the reading.
+/// Without the path's 150 Hz high-pass, octave up at 3 s never falls 60 dB,
+/// so this test also holds the high-pass.
+#[test]
+fn shimmer_falls_60_db_within_twice_the_decay_or_0_6_s() {
+    let cases = [
+        (0.1_f32, 0.0),
+        (0.1, 70.0),
+        (0.1, 100.0),
+        (0.3, 70.0),
+        (1.0, 70.0),
+        (3.0, 70.0),
+        (10.0, 70.0),
+    ];
+    for (interval, name) in [(0.0, "octave up"), (1.0, "fifth up"), (2.0, "octave down")] {
+        for (decay, size) in cases {
+            let limit = if decay < 1.0 {
+                (2.5 * f64::from(decay)).max(0.6)
+            } else {
+                2.0 * f64::from(decay)
+            };
+            let render = wet(5.0, 1.5 * limit)
+                .param("decay", decay)
+                .param("size", size)
+                .param("damping", 0.0)
+                .param("shimmer", 100.0)
+                .param("interval", interval)
+                .stereo_input("in", [impulse(1.0), impulse(1.0)])
+                .render();
+            for side_index in 0..2 {
+                let left = energy_left_db(side(&render, side_index));
+                let fall = left
+                    .iter()
+                    .position(|&db| db <= -60.0)
+                    .map(|n| n as f64 / f64::from(RATE));
+                let at_end = left[(1.4 * limit * f64::from(RATE)) as usize];
+                assert!(
+                    fall.is_some_and(|fall| fall <= limit) && at_end <= -70.0,
+                    "{name}, {decay} s, size {size}, side {side_index}: falls 60 dB at {fall:?} s against {limit} s, {at_end} dB left at 1.4 times that"
+                );
+            }
+        }
+    }
+}
+
+/// The energy of `signal` within `width` Hz of `hz`: the power of a
+/// Hann-windowed DFT, summed over the bins in that range.
+fn line_energy(signal: &[f32], hz: f64, width: f64) -> f64 {
+    let n = signal.len();
+    let spacing = f64::from(RATE) / n as f64;
+    let windowed: Vec<f64> = signal
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| f64::from(x) * (0.5 - 0.5 * (core::f64::consts::TAU * i as f64 / n as f64).cos()))
+        .collect();
+    let first = ((hz - width) / spacing).ceil() as usize;
+    let last = ((hz + width) / spacing).floor() as usize;
+    (first..=last)
+        .map(|bin| {
+            let step = core::f64::consts::TAU * bin as f64 / n as f64;
+            let (re, im) = windowed.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, &x)| {
+                (re + x * (step * i as f64).cos(), im - x * (step * i as f64).sin())
+            });
+            re * re + im * im
+        })
+        .sum()
+}
+
+/// Shimmer moves the tail by its interval: after a 50 ms burst at 500 Hz,
+/// the tail from 0.3 to 1.5 s holds a line at the interval's ratio times
+/// 500 Hz, 1000, 750, or 250 Hz, at least 10 dB stronger than the other two
+/// intervals' tails hold there (rule 18). Each line is summed over ±40 Hz,
+/// since the shifter's heads spread it into side lines 17 to 33 Hz apart.
+/// So a fifth up cannot pass for an octave up, as a third-octave band
+/// would let it.
+#[test]
+fn shimmer_moves_the_tail_by_its_interval() {
+    let burst = || {
+        Signal::from_fn(|frame| {
+            if frame < (0.05 * RATE) as usize {
+                0.5 * (core::f32::consts::TAU * 500.0 * frame as f32 / RATE).sin()
+            } else {
+                0.0
+            }
+        })
+    };
+    let tail = |interval: f32| {
+        wet(5.0, 1.5)
+            .param("shimmer", 100.0)
+            .param("interval", interval)
+            .stereo_input("in", [burst(), burst()])
+            .render()
+    };
+    let lines = [(0.0, 1000.0), (1.0, 750.0), (2.0, 250.0)];
+    let tails = lines.map(|(interval, _)| tail(interval));
+    let from = (0.3 * RATE) as usize;
+    for (own, &(interval, hz)) in lines.iter().enumerate() {
+        for side_index in 0..2 {
+            let energy = |render: &Render| line_energy(&side(render, side_index)[from..], hz, 40.0);
+            let mine = energy(&tails[own]);
+            for (other, &(other_interval, _)) in lines.iter().enumerate().filter(|&(other, _)| other != own) {
+                let lead = 10.0 * (mine / energy(&tails[other])).log10();
+                assert!(
+                    lead >= 10.0,
+                    "interval {interval}, side {side_index}: its line at {hz} Hz is only {lead} dB above interval {other_interval}'s"
+                );
+            }
+        }
+    }
+}
+
+/// With Shimmer at 0%, Shimmer sounds exactly as Hall, with the modulation
+/// on, at every interval: it has Hall's shape and taps, and its path adds
+/// nothing (reverb.md, rule 18, and the help page's note).
+#[test]
+fn shimmer_at_zero_sounds_as_hall() {
+    let play = |mode: f32, interval: f32| {
+        wet(mode, 1.0)
+            .param("modulation", 25.0)
+            .param("mix", 0.4)
+            .param("shimmer", 0.0)
+            .param("interval", interval)
+            .stereo_input("in", [impulse(1.0), impulse(1.0)])
+            .render()
+    };
+    let hall = play(1.0, 0.0);
+    for interval in [0.0, 1.0, 2.0] {
+        let shimmer = play(5.0, interval);
+        for side_index in 0..2 {
+            assert!(
+                side(&shimmer, side_index) == side(&hall, side_index),
+                "interval {interval}, side {side_index}: Shimmer at 0% differs from Hall"
+            );
         }
     }
 }

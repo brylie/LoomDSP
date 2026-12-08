@@ -72,11 +72,18 @@ impl CanvasModel<'_> {
         let Some(face) = tile.panel.widgets.get(widget).and_then(WidgetView::face) else {
             return false;
         };
-        face.handles.get(handle).is_some_and(|view| {
-            view.axes
-                .iter()
-                .any(|axis| tile.panel.widgets.get(axis.twin).is_some_and(|twin| !twin.hidden))
-        })
+        face.handles
+            .get(handle)
+            .is_some_and(|view| view.axes.iter().any(|axis| self.twin_shown(module, axis.twin)))
+    }
+
+    /// Whether widget `twin` on tile `module` shows now: a face handle's
+    /// axis moves only while its twin does.
+    fn twin_shown(&self, module: u32, twin: usize) -> bool {
+        self.scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(twin))
+            .is_some_and(|widget| !widget.hidden)
     }
 
     /// The face handle whose target holds `world` on tile `module`: the
@@ -155,11 +162,7 @@ impl CanvasModel<'_> {
             Axis::Along => view.axes.first(),
             Axis::Across => view.axes.get(1).or(view.axes.first()),
         }?;
-        tile.panel
-            .widgets
-            .get(pick.twin)
-            .filter(|twin| !twin.hidden)
-            .map(|_| pick.twin)
+        self.twin_shown(module, pick.twin).then_some(pick.twin)
     }
 
     /// Moves a handle's axis as an arrow on its knob twin does: the twin's
@@ -445,6 +448,12 @@ impl CanvasModel<'_> {
             let Some((twin, part, position)) = axis else {
                 continue;
             };
+            // An axis shows while its knob twin does. A mode that hides the
+            // twin during the drag, as Notes hides Time, stops that axis
+            // writing, as for a choice above.
+            if !self.twin_shown(module, *twin) {
+                continue;
+            }
             let delta = if index == 0 { moved.x } else { -moved.y };
             let next = ValueDrag::KNOB.moved(*position, delta, fine);
             if next != *position {

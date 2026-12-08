@@ -35,6 +35,7 @@ fn blocked_by_question(command: &Command) -> bool {
         Command::Snapshot
         | Command::Panic
         | Command::Save { .. }
+        | Command::SaveSelection { .. }
         | Command::Note { .. }
         | Command::Cc { .. }
         | Command::Key { .. }
@@ -212,6 +213,18 @@ impl App {
         self.control_then(call, then);
     }
 
+    /// Answers a `save` or `save_selection` that waited: an empty map once
+    /// the file is written, as a save written at once answers, or the
+    /// status line's reason.
+    pub(crate) fn answer_save(&mut self, call: Call, saved: bool) {
+        let then = if saved {
+            Then::AfterDraw(Step::Answer(Ok(Map::new())))
+        } else {
+            Then::Now(Err(self.alerts.status().to_string()))
+        };
+        self.control_then(call, then);
+    }
+
     /// Answers `call` now, or queues it to answer once it is drawn.
     fn control_then(&mut self, call: Call, then: Then) {
         let then = match then {
@@ -232,6 +245,7 @@ impl App {
             Then::AfterMessages(_) => unreachable!("read above"),
             Then::AfterCheck => self.checks.hold(call),
             Then::AfterSave => self.saves.hold(call),
+            Then::AfterLibrarySave(path) => self.saves.hold_library(call, &path),
         }
     }
 
@@ -441,6 +455,16 @@ impl App {
                 match written {
                     Written::Done => Ok(Map::new()),
                     Written::Waits => return (Then::AfterSave, sent),
+                    Written::Not => Err(self.alerts.status().to_string()),
+                }
+            }
+            Command::SaveSelection { path } => {
+                if self.is_dragging() {
+                    return (Then::Now(Err("cannot save during a drag".to_string())), sent);
+                }
+                match self.save_selection_to(path.clone()) {
+                    Written::Done => Ok(Map::new()),
+                    Written::Waits => return (Then::AfterLibrarySave(path), sent),
                     Written::Not => Err(self.alerts.status().to_string()),
                 }
             }

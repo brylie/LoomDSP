@@ -646,6 +646,13 @@ impl Controller {
         self.node(module)?.check_target(module, index)
     }
 
+    /// Checks a parameter a modulation assignment will drive: as
+    /// [`check_target`](Self::check_target), and an unmodulated choice is
+    /// refused too.
+    fn check_modulation_target(&self, module: ModuleId, index: usize) -> Result<(), LoomError> {
+        self.node(module)?.check_modulation_target(module, index)
+    }
+
     fn check_param(&self, module: ModuleId, index: usize) -> Result<(), LoomError> {
         let node = self.node(module)?;
         let count = node.parameter_count();

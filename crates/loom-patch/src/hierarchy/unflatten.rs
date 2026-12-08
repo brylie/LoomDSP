@@ -293,6 +293,7 @@ impl Hierarchy {
             .collect();
         // The front panel goes with it: no widget for an entry just left out.
         patch.panel = self.top.panel.clone();
+        patch.group = self.top.group;
         if let Some(panel) = &mut patch.panel {
             let names: HashSet<&str> = patch.exposed.iter().map(|e| e.name.as_str()).collect();
             panel.widgets.retain(|w| names.contains(w.bind.as_str()));

@@ -22,6 +22,7 @@ fn with_library() -> Ui {
         library: library.to_string(),
         name: name.to_string(),
         roles: Vec::new(),
+        group: false,
     };
     ui.send(crate::Message::Browser(Message::Library(vec![
         item("Pad.ron", "Pad"),
@@ -323,6 +324,7 @@ fn with_long_library(count: usize) -> Ui {
             library: format!("zz {n:02}.ron"),
             name: format!("zz {n:02}"),
             roles: Vec::new(),
+            group: false,
         })
         .collect();
     ui.send(crate::Message::Browser(Message::Library(items)));

@@ -537,6 +537,12 @@ pub struct Widget {
     /// widgets (module-faces.md, The taps face, The handles).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub readouts: Vec<(String, String)>,
+    /// What each face handle's place means, in handle order: the words its
+    /// slider's description adds after its value, empty where its value
+    /// says it all. Empty for other widgets (module-faces.md, The taps
+    /// face, The handles).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub handle_meanings: Vec<String>,
     /// For a control with nothing behind it, such as one bound to an empty
     /// slot, why it does nothing: `Filter has no part.`. Left out for every
     /// other widget (sub-patches.md, Empty slots).
@@ -957,6 +963,11 @@ impl App {
                             .face
                             .as_ref()
                             .map(|face| face.readouts.clone())
+                            .unwrap_or_default(),
+                        handle_meanings: value
+                            .face
+                            .as_ref()
+                            .map(|face| face.handle_meanings.iter().map(|words| words.to_string()).collect())
                             .unwrap_or_default(),
                         inert: w.inert.then(|| w.hover.description.clone()),
                     }

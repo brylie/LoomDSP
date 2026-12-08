@@ -459,3 +459,24 @@ fn a_member_control_goes_with_its_select() {
         );
     }
 }
+
+/// A saved group's `group` mark reads back, is written only when true, and
+/// stays through open and save, so a group opened on its own and saved is
+/// still a group (sub-patches.md, Saved groups).
+#[test]
+fn the_group_mark_round_trips_and_is_written_only_when_true() {
+    let plain = flat("", "");
+    assert!(!plain.group, "a file without the mark is no group");
+    assert!(!text(&plain).contains("group"), "a false mark is not written");
+
+    let group = flat("", "group: true");
+    assert!(group.group);
+    assert!(text(&group).contains("group: true"));
+    assert_eq!(Patch::from_ron(&text(&group)).unwrap(), group);
+
+    let (controller, hierarchy) = load(&group);
+    let saved = written(&hierarchy, &controller, &group.metadata);
+    assert!(saved.group, "the hierarchy keeps the mark through open and save");
+    let (controller, hierarchy) = load(&plain);
+    assert!(!written(&hierarchy, &controller, &plain.metadata).group);
+}

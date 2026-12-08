@@ -40,9 +40,40 @@ static GATE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// A module with an output, a plain parameter, and an unmodulated choice,
+/// for the modulation target tests.
+static SETTING: ModuleDescriptor = ModuleDescriptor {
+    id: "test.setting",
+    version: 1,
+    name: "Setting",
+    category: "Test",
+    family: crate::Family::Interface,
+    description: "A module with an unmodulated choice.",
+    inputs: &[],
+    outputs: &[crate::PortSpec {
+        name: "out",
+        label: "Out",
+        signal: crate::SignalType::Modulation,
+        description: "A test output.",
+        default: crate::PortDefault::Value(0.0),
+        range: crate::PortRange::Signal,
+        channels: crate::Channels::PerChannel,
+    }],
+    params: &[
+        parameter("level"),
+        parameter("quality").choices(&["Standard", "High"]).unmodulated(),
+    ],
+    role: ModuleRole::Dsp(|_| Box::new(Silent)),
+    panel: Panel::new(6, 2, &[]),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
 fn controller(capacity: usize) -> Controller {
     let mut registry = Registry::new();
     registry.register(&GATE).expect("test module is valid");
+    registry.register(&SETTING).expect("test module is valid");
     let config = EngineConfig {
         command_capacity: capacity,
         ..EngineConfig::default()
@@ -154,6 +185,29 @@ fn a_transient_parameter_cannot_be_modulated_or_mapped() {
     let error = room.map_midi(control, id, 2).unwrap_err();
     assert!(matches!(error, LoomError::TransientParam { .. }), "{error}");
     assert!(room.map_midi(control, id, 1).is_ok());
+}
+
+/// An unmodulated choice, such as a Quality, is refused as a modulation
+/// target, when added, put back for undo, or moved to, but a MIDI mapping
+/// can drive it, so a player can put it on a button.
+#[test]
+fn an_unmodulated_choice_takes_no_modulation_but_takes_midi() {
+    let mut room = controller(16);
+    let id = room.add_module(SETTING.id).unwrap();
+    room.commit().unwrap();
+    let source = OutputRef { module: id, port: 0 };
+    let error = room.add_assignment(source, id, 1, 0.5).unwrap_err();
+    assert!(matches!(error, LoomError::UnmodulatedParam { .. }), "{error}");
+    let plain = room.add_assignment(source, id, 0, 0.5).unwrap();
+    let error = room.retarget_assignment(plain, source, id, 1).unwrap_err();
+    assert!(matches!(error, LoomError::UnmodulatedParam { .. }), "{error}");
+    let control = MidiControl {
+        channel: 0,
+        controller: 2,
+    };
+    assert!(room.map_midi(control, id, 1).is_ok());
+    assert!(!SETTING.params[1].takes_modulation());
+    assert!(SETTING.params[0].takes_modulation());
 }
 
 /// The largest module ID is refused with an error, not an overflow

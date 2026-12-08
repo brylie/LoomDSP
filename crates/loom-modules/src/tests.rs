@@ -150,6 +150,7 @@ fn panels_follow_the_spec() {
                 ("loom.fx.delay", "change"),
                 ("loom.fx.delay", "interval"),
                 ("loom.fx.reverb", "mode"),
+                ("loom.fx.reverb", "interval"),
                 ("loom.distort.shaper", "curve"),
                 ("loom.distort.shaper", "match"),
                 ("loom.distort.reducer", "dither"),
@@ -162,6 +163,8 @@ fn panels_follow_the_spec() {
                 ("loom.note.chord", "read"),
                 ("loom.note.chord", "mode"),
                 ("loom.display.number", "show"),
+                ("loom.time.delay", "quality"),
+                ("loom.time.allpass", "quality"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -225,7 +228,8 @@ fn panels_follow_the_spec() {
             // Trigger lights (panels.md, Lights for one-sample triggers).
             // Phase Trigger's face has the lamp instead (module-faces.md,
             // Which phase ring is which; #947 plan, question 12).
-            "loom.logic.divide" | "loom.clock.clock" => &["fired"],
+            "loom.logic.divide" => &["fired"],
+            "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
             "loom.logic.counter" => &["wrapped"],
@@ -520,6 +524,9 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         knobs,
         [
             ("loom.clock.clock", "rate"),
+            ("loom.clock.clock", "ratio2"),
+            ("loom.clock.clock", "ratio3"),
+            ("loom.clock.clock", "ratio4"),
             ("loom.clock.transport", "denominator"),
             ("loom.gate.shaper", "delay_note"),
             ("loom.gate.shaper", "length_note"),
