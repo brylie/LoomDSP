@@ -123,4 +123,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0071](0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md) | Phase modulation in cycles, added after the phase is chosen | Accepted |
 | [0072](0072-math-modules-are-single-purpose.md) | Math modules are single-purpose | Accepted |
 | [0073](0073-a-ui-kind-lives-in-one-module.md) | A UI kind lives in one module, and the order between kinds lives in one table | Accepted |
-| [0073](0073-one-set-of-rules-for-module-ids-names-and-units.md) | One set of rules for module IDs, names, and units | Accepted |
+| [0075](0075-one-set-of-rules-for-module-ids-names-and-units.md) | One set of rules for module IDs, names, and units | Accepted |

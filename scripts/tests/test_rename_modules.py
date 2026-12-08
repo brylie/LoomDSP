@@ -1,4 +1,4 @@
-"""Tests for scripts/rename_modules.py (ADR-0073)."""
+"""Tests for scripts/rename_modules.py (ADR-0075)."""
 
 import io
 import os

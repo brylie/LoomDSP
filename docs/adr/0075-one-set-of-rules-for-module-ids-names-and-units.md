@@ -1,4 +1,4 @@
-# ADR-0073: One set of rules for module IDs, names, and units
+# ADR-0075: One set of rules for module IDs, names, and units
 
 - **Status:** Accepted
 - **Date:** 2026-12-06

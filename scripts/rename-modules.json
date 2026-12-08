@@ -1,5 +1,5 @@
 {
-  "about": "The module ID and category rename of ADR-0073 (PR A). Read by scripts/rename_modules.py. Each list is data; the script holds no names.",
+  "about": "The module ID and category rename of ADR-0075 (PR A). Read by scripts/rename_modules.py. Each list is data; the script holds no names.",
   "categories": [
     {"name": "Oscillator", "slug": "osc", "family": "Sources"},
     {"name": "Sample", "slug": "sample", "family": "Sources"},
@@ -53,14 +53,14 @@
     "loom.struct.spread_sum": "loom.struct.spread-sum"
   },
   "allowed_prefixes": {
-    "role": "slot roles, not modules (ADR-0073)",
-    "internal": "loom.internal.unknown, the graph's placeholder (ADR-0073)",
+    "role": "slot roles, not modules (ADR-0075)",
+    "internal": "loom.internal.unknown, the graph's placeholder (ADR-0075)",
     "devtel": "development telemetry attribute names, not module IDs",
     "test": "development telemetry attributes of test runs (docs/dev/test-runs.md), not module IDs; test modules are `test.*`"
   },
   "text_extensions": ["rs", "ron", "md", "py", "dict", "yml", "yaml", "toml", "json", "jsonl", "txt", "sh"],
   "frozen": {
-    "docs/adr/": "decisions are frozen once accepted; ADR-0073 names the old IDs on purpose",
+    "docs/adr/": "decisions are frozen once accepted; ADR-0075 names the old IDs on purpose",
     "docs/research/": "dated snapshots",
     "docs/plans/": "dated plans",
     "docs/benchmarks/": "dated measurements",

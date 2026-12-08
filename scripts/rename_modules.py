@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rename built-in module IDs and categories (ADR-0073), from one mapping file.
+"""Rename built-in module IDs and categories (ADR-0075), from one mapping file.
 
 Usage:
     python3 scripts/rename_modules.py            # dry run: list what would change, run the guards
