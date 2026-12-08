@@ -1,0 +1,495 @@
+//! Note hold (MT-NOTE-06): sets or scales how long notes last, or keeps them
+//! sounding after the keys are released (`docs/design/note-effects.md`,
+//! Note hold).
+//!
+//! It is a note source (Rules for sources), built from the shared halves in
+//! `crate::note::stream`. A note is keyed by its pitch, so it can outlive the
+//! input voice it came on. The sounding notes and their ends wait in a fixed
+//! list, so nothing is allocated while the module runs.
+
+use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
+use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
+use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use loom_core::signal::GateReader;
+use loom_core::{
+    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget,
+};
+use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
+
+/// The most notes the list keeps (note effects, Note hold).
+pub(crate) const HELD: usize = 32;
+
+/// `loom.note.hold` (MT-NOTE-06): sets or scales note lengths, or keeps notes
+/// sounding after their keys.
+pub static HOLD: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.note.hold",
+    version: 1,
+    name: "Note Hold",
+    category: "Note",
+    family: loom_core::Family::NotesAndPitch,
+    description: "Sets or scales how long notes last, or keeps them sounding after the keys are released.",
+    inputs: &[
+        NOTE_INPUTS[0],
+        NOTE_INPUTS[1],
+        NOTE_INPUTS[2],
+        NOTE_INPUTS[3],
+        NOTE_INPUTS[4],
+        NOTE_INPUTS[5],
+        PortSpec {
+            name: "hold",
+            label: "Hold",
+            description: "While high, notes keep sounding after they end, until it falls.",
+            signal: SignalType::Gate,
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+    ],
+    outputs: &VOICE_OUTPUTS,
+    params: &[
+        ParamSpec {
+            name: "length_mode",
+            label: "Length mode",
+            description: "From input: notes end with their keys. Seconds and Notes: each lasts the set length. Scaled: each lasts Factor times its key's length.",
+            min: 0.0,
+            max: 3.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["From input", "Seconds", "Notes", "Scaled"]),
+        ParamSpec {
+            name: "length",
+            label: "Length",
+            description: "How long each note lasts.",
+            min: 0.001,
+            max: 10.0,
+            default: 0.25,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic()
+        .shown_when("length_mode", &[1]),
+        ParamSpec {
+            name: "note",
+            label: "Note length",
+            description: "How long each note lasts, as a note length at the tempo when it starts.",
+            min: 0.0,
+            max: (RATE_NAMES.len() - 1) as f32,
+            default: 12.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(RATE_NAMES)
+        .shown_when("length_mode", &[2]),
+        ParamSpec {
+            name: "factor",
+            label: "Factor",
+            description: "How many times longer than its key each note lasts.",
+            min: 1.0,
+            max: 8.0,
+            default: 2.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .shown_when("length_mode", &[3]),
+        ParamSpec {
+            name: "latch",
+            label: "Latch",
+            description: "On: notes keep sounding after their keys are released, until the next key is pressed.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Off", "On"]),
+        voices_param(8.0),
+        mode_param(OLDEST),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Hold::new(config))),
+    panel: Panel::new(
+        18,
+        6,
+        &[
+            Widget::select(0, 0, "length_mode"),
+            Widget::select(6, 0, "latch"),
+            Widget::select(12, 0, "mode"),
+            // At most one of the three knobs shows, by the mode (ADR-0030).
+            Widget::knob(0, 2, "length"),
+            Widget::knob(4, 2, "note").captioned("Length"),
+            Widget::knob(8, 2, "factor"),
+            Widget::number(12, 2, "voices").wide(6),
+        ],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// What sets a note's length: the choices of `length_mode`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LengthMode {
+    FromInput,
+    Seconds,
+    Notes,
+    Scaled,
+}
+
+impl LengthMode {
+    /// The mode a stored value picks. NaN gives From input.
+    fn from_value(value: f32) -> Self {
+        match value.round() as i32 {
+            1 => Self::Seconds,
+            2 => Self::Notes,
+            3 => Self::Scaled,
+            _ => Self::FromInput,
+        }
+    }
+}
+
+/// One note the module plays.
+#[derive(Clone, Copy, Debug)]
+struct Held {
+    /// The note's pitch bits.
+    id: NoteId,
+    /// The input voice whose key is down for it, while it is.
+    input: Option<usize>,
+    /// The frame it rose on.
+    rise: u64,
+    /// The frame it ends on, once known.
+    end: Option<u64>,
+    /// Its `factor`, read on its rise, for Scaled.
+    factor: f64,
+    /// Its end has come, and `hold` or `latch` keeps it.
+    waiting: bool,
+    /// It is kept by `latch`, not only by `hold`.
+    latched: bool,
+    /// When it started waiting, so held notes end in that order.
+    serial: u64,
+}
+
+/// Note hold's state, all fixed-size (hard rule 1).
+#[derive(Clone)]
+struct Hold {
+    sample_rate: f32,
+    reader: NoteReader,
+    writer: NoteWriter,
+    hold: GateReader,
+    /// The stored length mode, length, note, factor, latch, and mode.
+    length_mode: LengthMode,
+    length: f32,
+    note: f32,
+    factor: f32,
+    latch: bool,
+    mode: usize,
+    /// The notes that sound.
+    notes: [Option<Held>; HELD],
+    /// The frames since the module started.
+    now: u64,
+    /// Counts the notes that start waiting.
+    serial: u64,
+}
+
+impl Hold {
+    const PITCH_IN: usize = HOLD.input_index("pitch").unwrap();
+    const GATE_IN: usize = HOLD.input_index("gate").unwrap();
+    const VELOCITY_IN: usize = HOLD.input_index("velocity").unwrap();
+    const PRESSURE_IN: usize = HOLD.input_index("pressure").unwrap();
+    const TIMBRE_IN: usize = HOLD.input_index("timbre").unwrap();
+    const LEVEL_IN: usize = HOLD.input_index("level").unwrap();
+    const HOLD_IN: usize = HOLD.input_index("hold").unwrap();
+    const PITCH_OUT: usize = HOLD.output_index("pitch").unwrap();
+    const GATE_OUT: usize = HOLD.output_index("gate").unwrap();
+    const VELOCITY_OUT: usize = HOLD.output_index("velocity").unwrap();
+    const PRESSURE_OUT: usize = HOLD.output_index("pressure").unwrap();
+    const TIMBRE_OUT: usize = HOLD.output_index("timbre").unwrap();
+    const LENGTH_MODE: usize = HOLD.param_index("length_mode").unwrap();
+    const LENGTH: usize = HOLD.param_index("length").unwrap();
+    const NOTE: usize = HOLD.param_index("note").unwrap();
+    const FACTOR: usize = HOLD.param_index("factor").unwrap();
+    const LATCH: usize = HOLD.param_index("latch").unwrap();
+    const MODE: usize = HOLD.param_index("mode").unwrap();
+    /// The note inputs.
+    const NOTE_INPUTS: NotePorts = NotePorts {
+        pitch: Self::PITCH_IN,
+        gate: Self::GATE_IN,
+        velocity: Self::VELOCITY_IN,
+        pressure: Self::PRESSURE_IN,
+        timbre: Self::TIMBRE_IN,
+    };
+    /// The note outputs.
+    const NOTE_OUTPUTS: NotePorts = NotePorts {
+        pitch: Self::PITCH_OUT,
+        gate: Self::GATE_OUT,
+        velocity: Self::VELOCITY_OUT,
+        pressure: Self::PRESSURE_OUT,
+        timbre: Self::TIMBRE_OUT,
+    };
+    /// The note inputs' declared defaults (ADR-0043).
+    const DEFAULTS: NoteValues = NoteValues {
+        pitch: Self::port_default(Self::PITCH_IN),
+        velocity: Self::port_default(Self::VELOCITY_IN),
+        pressure: Self::port_default(Self::PRESSURE_IN),
+        timbre: Self::port_default(Self::TIMBRE_IN),
+    };
+
+    /// An input's fixed-value default.
+    const fn port_default(port: usize) -> f32 {
+        match HOLD.inputs[port].default {
+            PortDefault::Value(value) => value,
+            _ => panic!("Note hold's note inputs have fixed-value defaults"),
+        }
+    }
+
+    /// The default of parameter `index`.
+    fn default_of(index: usize) -> f32 {
+        HOLD.params[index].default
+    }
+
+    /// A new Note hold with every parameter at its default and no note.
+    fn new(config: &ModuleConfig) -> Self {
+        Self {
+            sample_rate: config.sample_rate,
+            reader: NoteReader::new(Self::DEFAULTS),
+            writer: NoteWriter::default(),
+            hold: GateReader::new(),
+            length_mode: LengthMode::from_value(Self::default_of(Self::LENGTH_MODE)),
+            length: Self::default_of(Self::LENGTH),
+            note: Self::default_of(Self::NOTE),
+            factor: Self::default_of(Self::FACTOR),
+            latch: Self::default_of(Self::LATCH) >= 0.5,
+            mode: Self::default_of(Self::MODE) as usize,
+            notes: [None; HELD],
+            now: 0,
+            serial: 0,
+        }
+    }
+
+    /// A `mode` value as a stored choice from 0 to 3. NaN gives the default.
+    fn mode_from(value: f32) -> usize {
+        if value.is_nan() {
+            Self::default_of(Self::MODE) as usize
+        } else {
+            value.round().clamp(0.0, 3.0) as usize
+        }
+    }
+
+    /// A time in seconds as whole samples, at least one.
+    fn samples(&self, seconds: f64) -> u64 {
+        // A cast from a float to an integer holds at the ends, and NaN gives 0.
+        ((seconds * f64::from(self.sample_rate)).round() as u64).max(1)
+    }
+
+    /// The note a held entry plays, with input voice `voice`'s values.
+    fn note_of(&self, id: NoteId, voice: usize) -> Note {
+        Note {
+            id,
+            ..self.reader.note(voice)
+        }
+    }
+
+    /// Ends note `slot` on the allocator and forgets it.
+    fn end(&mut self, slot: usize) {
+        if let Some(held) = self.notes[slot].take() {
+            self.writer.allocator().note_off(held.id);
+        }
+    }
+
+    /// Ends every waiting note that nothing keeps now, in the order they
+    /// started waiting: with `hold` low, the ones `latch` does not keep.
+    fn end_waiting(&mut self, hold: bool) {
+        if hold {
+            return;
+        }
+        let mut order = [0usize; HELD];
+        let mut count = 0;
+        for (slot, held) in self.notes.iter().enumerate() {
+            if held.is_some_and(|h| h.waiting && !h.latched) {
+                order[count] = slot;
+                count += 1;
+            }
+        }
+        order[..count].sort_unstable_by_key(|&slot| self.notes[slot].map_or(0, |h| h.serial));
+        for &slot in &order[..count] {
+            self.end(slot);
+        }
+    }
+
+    /// Lets go of every latched note: it ends now unless `hold` keeps it.
+    fn release_latched(&mut self, hold: bool) {
+        for held in self.notes.iter_mut().flatten() {
+            held.latched = false;
+        }
+        self.end_waiting(hold);
+    }
+
+    /// A free slot for a new note: the slot of the same pitch, an empty
+    /// slot, or else the oldest note's, which ends to make room.
+    fn slot_for(&mut self, id: NoteId) -> usize {
+        if let Some(slot) = self.notes.iter().position(|h| h.is_some_and(|h| h.id == id)) {
+            return slot;
+        }
+        if let Some(slot) = self.notes.iter().position(Option::is_none) {
+            return slot;
+        }
+        let oldest = (0..HELD)
+            .min_by_key(|&slot| self.notes[slot].map_or(0, |h| h.rise))
+            .unwrap_or(0);
+        self.end(oldest);
+        oldest
+    }
+}
+
+impl Module for Hold {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
+        self.reader.begin(io, Self::NOTE_INPUTS);
+        let inputs = self.reader.inputs();
+        let (length_mode, length, note, factor, latch, mode) = (
+            io.param(Self::LENGTH_MODE),
+            io.param(Self::LENGTH),
+            io.param(Self::NOTE),
+            io.param(Self::FACTOR),
+            io.param(Self::LATCH),
+            io.param(Self::MODE),
+        );
+        let transport = ctx.transport();
+        for frame in 0..io.frames() {
+            let now = self.now;
+            let mode = mode.map_or(frame, self.mode, Self::mode_from);
+            self.writer
+                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
+            // Every key that was down before this frame's edges.
+            let any_down_before = (0..MAX_VOICES).any(|v| self.reader.is_high(v));
+            let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
+            let was_held = self.hold.is_high();
+            let hold = self.hold.read(io.input(Self::HOLD_IN)[frame]);
+            let latch_on = latch.map_or(frame, self.latch, |value| value >= 0.5);
+            // The keys released now: From input and Scaled learn their end.
+            for voice in (0..MAX_VOICES).filter(|&v| edges.falls[v]) {
+                for held in self.notes.iter_mut().flatten().filter(|h| h.input == Some(voice)) {
+                    held.input = None;
+                    if held.end.is_none() {
+                        let pressed = (now - held.rise) as f64;
+                        held.end = Some(held.rise + ((pressed * held.factor).round() as u64).max(1));
+                    }
+                }
+            }
+            // The ends due now: a note ends, or waits while hold or latch keeps it.
+            for slot in 0..HELD {
+                let Some(held) = self.notes[slot] else { continue };
+                if held.waiting || held.end.is_none_or(|end| end > now) {
+                    continue;
+                }
+                if hold || latch_on {
+                    self.serial += 1;
+                    self.notes[slot] = Some(Held {
+                        waiting: true,
+                        latched: latch_on,
+                        serial: self.serial,
+                        ..held
+                    });
+                } else {
+                    self.end(slot);
+                }
+            }
+            if was_held && !hold {
+                self.end_waiting(false);
+            }
+            if !latch_on {
+                self.release_latched(hold);
+            }
+            // This frame's key presses. The first after every key was up lets
+            // go of the latched notes first.
+            if (0..inputs).any(|v| edges.rises[v]) {
+                if !any_down_before {
+                    self.release_latched(hold);
+                }
+                let mode = length_mode.map_or(frame, self.length_mode, LengthMode::from_value);
+                let length = match mode {
+                    LengthMode::Seconds => {
+                        let seconds = length.at_or(frame, self.length);
+                        let seconds = if seconds.is_finite() {
+                            seconds
+                        } else {
+                            Self::default_of(Self::LENGTH)
+                        };
+                        Some(self.samples(f64::from(seconds.clamp(0.001, 10.0))))
+                    }
+                    LengthMode::Notes => {
+                        let rate = rate_index(note.map_or(frame, self.note, |value| value));
+                        Some(self.samples(rate_seconds(rate, transport.tempo(), transport.quarters_per_bar())))
+                    }
+                    LengthMode::FromInput | LengthMode::Scaled => None,
+                };
+                let factor = match mode {
+                    LengthMode::Scaled => {
+                        let value = factor.at_or(frame, self.factor);
+                        let value = if value.is_finite() {
+                            value
+                        } else {
+                            Self::default_of(Self::FACTOR)
+                        };
+                        f64::from(value.clamp(1.0, 8.0))
+                    }
+                    _ => 1.0,
+                };
+                for voice in (0..inputs).filter(|&v| edges.rises[v]) {
+                    let id = NoteId(u64::from(self.reader.note(voice).pitch.to_bits()));
+                    let slot = self.slot_for(id);
+                    self.notes[slot] = Some(Held {
+                        id,
+                        input: Some(voice),
+                        rise: now,
+                        end: length.map(|length| now + length),
+                        factor,
+                        waiting: false,
+                        latched: false,
+                        serial: 0,
+                    });
+                    let note = self.note_of(id, voice);
+                    self.writer.allocator().note_on(note);
+                }
+            }
+            // Held keys' notes follow their input.
+            for held in self.notes.iter().flatten() {
+                if let Some(voice) = held.input.filter(|&v| self.reader.is_high(v)) {
+                    let note = self.note_of(held.id, voice);
+                    self.writer.allocator().update_note(note);
+                }
+            }
+            self.writer.write(io, Self::NOTE_OUTPUTS, frame);
+            self.now = self.now.saturating_add(1);
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::LENGTH_MODE => self.length_mode = LengthMode::from_value(value),
+            Self::LENGTH => self.length = value,
+            Self::NOTE => self.note = value,
+            Self::FACTOR => self.factor = value,
+            Self::LATCH => self.latch = value >= 0.5,
+            Self::MODE => self.mode = Self::mode_from(value),
+            _ => {}
+        }
+    }
+
+    fn reset(&mut self) {
+        self.reader.reset();
+        self.writer.reset();
+        self.hold = GateReader::new();
+        self.notes = [None; HELD];
+        self.now = 0;
+        self.serial = 0;
+    }
+
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+}

@@ -1118,6 +1118,34 @@ fn note_variation() {
         .check(reference!("note_variation"));
 }
 
+/// Note hold: a climbing line of short keys on two input voices, Scaled by
+/// 1.5, with `hold` high over the middle third, into 8 voices.
+#[test]
+fn note_hold() {
+    Harness::new(&loom_modules::note::HOLD)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .param("length_mode", 3.0)
+        .param("factor", 1.5)
+        .bundle_input(
+            "pitch",
+            (0..2)
+                .map(|v| Signal::from_fn(move |frame| ((frame / 600) * 2 + v) as f32 / 120.0))
+                .collect(),
+        )
+        .bundle_input(
+            "gate",
+            (0..2)
+                .map(|v| Signal::from_fn(move |frame| if (frame + v * 300) % 600 < 250 { 1.0 } else { 0.0 }))
+                .collect(),
+        )
+        .input(
+            "hold",
+            Signal::from_fn(|frame| if (1_600..3_200).contains(&frame) { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("note_hold"));
+}
+
 /// Strum: a C major triad struck three times on four input voices (the
 /// fourth adds the octave), strummed 4 ms apart, Alternate, into 8 voices.
 #[test]
@@ -1226,6 +1254,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::note::FILTER,
         &loom_modules::note::VARIATION,
         &loom_modules::note::STRUM,
+        &loom_modules::note::HOLD,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,

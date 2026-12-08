@@ -70,6 +70,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Chord](loom.note.chord.md) | `loom.note.chord` | Plays a progression of chords from its own lane, as notes on several voices. |
 | [Note Filter](loom.note.filter.md) | `loom.note.filter` | Passes notes inside a pitch and velocity range on one gate, and the rest on another. |
+| [Note Hold](loom.note.hold.md) | `loom.note.hold` | Sets or scales how long notes last, or keeps them sounding after the keys are released. |
 | [Note Variation](loom.note.variation.md) | `loom.note.variation` | Small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch. |
 | [Pitch Constant](loom.pitch.constant.md) | `loom.pitch.constant` | Outputs a fixed pitch, set in semitones from middle C. |
 | [Pitch Math](loom.pitch.math.md) | `loom.pitch.math` | Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitch, and gives a pair spread around it. |

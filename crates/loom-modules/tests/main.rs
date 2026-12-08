@@ -38,6 +38,7 @@ mod module_data;
 mod non_finite;
 mod normals;
 mod note_filter;
+mod note_hold;
 mod note_variation;
 mod output_safety;
 mod own_phase;

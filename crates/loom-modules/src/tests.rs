@@ -172,6 +172,9 @@ fn panels_follow_the_spec() {
                 ("loom.note.chord", "mode"),
                 ("loom.note.strum", "direction"),
                 ("loom.note.strum", "mode"),
+                ("loom.note.hold", "length_mode"),
+                ("loom.note.hold", "latch"),
+                ("loom.note.hold", "mode"),
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
@@ -210,7 +213,8 @@ fn panels_follow_the_spec() {
                 | ("loom.fx.delay", "taps")
                 | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
                 | ("loom.note.variation", "scale_steps" | "seed")
-                | ("loom.note.strum", "voices" | "seed") => Some(Number),
+                | ("loom.note.strum", "voices" | "seed")
+                | ("loom.note.hold", "voices") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
@@ -587,6 +591,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
             ("loom.clock.transport", "denominator"),
             ("loom.gate.shaper", "delay_note"),
             ("loom.gate.shaper", "length_note"),
+            ("loom.note.hold", "note"),
         ]
     );
     assert!(lists >= 24, "{lists} lists");
