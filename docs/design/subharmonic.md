@@ -2,7 +2,7 @@
 
 The Subharmonic (`MT-SHAPE-04`): a module that follows the pitch of its input and plays a tone at a whole-number fraction of it.
 
-- **Status:** Agreed, M3 (navigator, 2026-12-08). Not built yet: the whole module.
+- **Status:** Agreed, M3 (navigator, 2026-12-08).
 - **Requirements:** a new catalogue entry, with no FR yet.
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md), for why the tone is a sine from a phase and not a divided square.
 - **Prior art:** octave dividers in bass effects and the sub-octaves of early synthesizers, named only to explain an idea. The design is our own derivation, from the period of a periodic signal and a phase that runs at a fraction of it.
@@ -56,12 +56,12 @@ The navigator's rulings, 2026-12-08: a sine only (a band-limited square could co
 
 ## Acceptance criteria
 
-- [ ] A 110 Hz sine in, Division 2 and Mix 1: the output's peak is at 55 Hz, every other component is at least 40 dB under it, once locked (two input cycles). Division 3: 36.7 Hz. (unit test, loom-dsp)
-- [ ] A 110 Hz saw in: the same, within 1 cent of `f / division`. (unit test)
-- [ ] Lock: at every `division`-th upward crossing of a steady input, the sub's phase is within 0.01 of 0. (unit test)
-- [ ] Silence in gives exact zeros out, from `new`, `reset`, and after the envelope falls. (unit test)
-- [ ] A reference render identical at block sizes 1, 77, and 512, and the registry-wide checks pass. (test)
-- [ ] Help page, catalogue status, module sheet. (review)
+- [x] A 110 Hz sine in, Division 2 and Mix 1: the output's peak is at 55 Hz, every other component is at least 40 dB under it, once locked (two input cycles). Division 3: 36.7 Hz. (unit test, loom-dsp)
+- [x] A 110 Hz saw in: the same, within 1 cent of `f / division`. (unit test)
+- [x] Lock: at every `division`-th upward crossing of a steady input, the sub's phase is within 0.01 of 0. (unit test)
+- [x] Silence in gives exact zeros out, from `new`, `reset`, and after the envelope falls. (unit test)
+- [x] A reference render identical at block sizes 1, 77, and 512, and the registry-wide checks pass. (test)
+- [x] Help page, catalogue status, module sheet. (review)
 
 ## Sources
 

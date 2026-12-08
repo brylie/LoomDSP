@@ -177,6 +177,28 @@ fn a_count_change_fades() {
     assert!(largest_step < 1.5 * typical, "{largest_step} against {typical}");
 }
 
+/// Acceptance: a change of tuning crossfades rather than stepping. The
+/// sine at 220 Hz is a band in both Spaced and Harmonic from 110 Hz.
+#[test]
+fn a_tuning_change_crossfades() {
+    let input = sine(220.0, 0.5, 1.0);
+    let mut module = bank(&[]);
+    let quiet = vec![0.0; input.len()];
+    let first = process(&mut module, &[&input[..24_000], &quiet[..24_000]], 1, 512);
+    module.set_param(Bank::TUNING, 1.0);
+    let second = process(&mut module, &[&input[24_000..], &quiet[24_000..]], 1, 512);
+    let joined = [first[0].clone(), second[0].clone()].concat();
+    let largest_step = joined[23_000..25_000]
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0, f32::max);
+    let typical = joined[22_000..23_000]
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0.0, f32::max);
+    assert!(largest_step < 1.5 * typical, "{largest_step} against {typical}");
+}
+
 /// The same output at block sizes 1, 77, and 512, with a tuning change.
 #[test]
 fn block_size_does_not_change_the_output() {
