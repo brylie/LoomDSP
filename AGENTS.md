@@ -30,7 +30,7 @@ Every other command (tests, reference files, help pages, reports, the command-li
 One line per part. Read its full description in [docs/dev/architecture.md](docs/dev/architecture.md) or its spec before you change the part.
 
 - **Two threads** (ADR-0001): the controller compiles the graph on a control thread, and the engine only runs it, on the audio thread ([Threads](docs/dev/architecture.md#threads)).
-- **Compilation** (ADR-0002). The graph becomes a `Schedule`; feedback loops run one sample at a time, broken by `loom.time.delay1`. A new schedule swaps in at a buffer boundary and module state survives ([Life of an edit](docs/dev/architecture.md#life-of-an-edit), [live patching](docs/design/live-patching.md)).
+- **Compilation** (ADR-0002). The graph becomes a `Schedule`; feedback loops run one sample at a time, broken by a unit delay module. A new schedule swaps in at a buffer boundary and module state survives ([Life of an edit](docs/dev/architecture.md#life-of-an-edit), [live patching](docs/design/live-patching.md)).
 - **Telemetry**: bounded queues to the UI that drop and count, never wait ([spec](docs/design/telemetry.md)).
 - **Algorithms** (ADR-0035): plain DSP code with no ports, which a module wraps ([spec](docs/design/dsp-algorithms.md)).
 - **Modules**: [Describing a module](docs/dev/architecture.md#describing-a-module), [Adding a module](CONTRIBUTING.md#adding-a-module).
@@ -66,7 +66,7 @@ A change that breaks one of these often still builds. Each link gives the detail
 
 - Add `///` doc comments to new structs, functions, and tests.
 - Run `mise run check` once, from the start, on the exact tree you ask to have reviewed, in the background and with `nice`. It runs the quick checks and the tests the change can reach, and waits for the machine-wide test queue ([test runs](docs/dev/test-runs.md)). Do not also run `prek run --all-files` by hand.
-- Never run coverage locally. CI is the coverage gate ([Coverage gate](CONTRIBUTING.md#coverage-gate)).
+- The local check builds no coverage: CI is the coverage gate ([Coverage gate](CONTRIBUTING.md#coverage-gate)). Agents do not run `mise run coverage` or `mise run check-full`.
 - Commit with `git add -A` after the check, so the hooks reuse its passes ([check reuse](docs/dev/check-reuse.md)). Never bypass the hooks with `--no-verify`; fix the cause instead.
 - Push to a draft pull request, read CI there, and mark it ready when CI is green ([Pull requests](CONTRIBUTING.md#pull-requests)).
 - In a new worktree, run `mise trust`, `mise install`, and `scripts/setup-worktree-target.sh` first ([Build and test](CONTRIBUTING.md#build-and-test)).
@@ -82,9 +82,9 @@ Read code in stages, so you keep only what you need in context: find the files, 
 3. **Determinism.** Same patch and input give bit-identical output. Random sources must be seeded.
 4. **Licences.** Only permissive dependencies (ADR-0006). Never add GPL, LGPL, or AGPL code or crates. Check `deny.toml`.
 5. **Stable IDs.** Never rename a released module ID, port name, or parameter name. Patch files depend on them. During the early alpha nothing is released, so a rename that improves the design is allowed; update every patch and test that uses the name in the same change.
-6. **Engine core stays portable.** The engine crates must build for WebAssembly: no threads, files, clocks, or audio APIs. `loom-dsp` and `loom-codecs` have stricter rules still ([Crates](docs/dev/architecture.md#crates)).
+6. **Engine core stays portable.** The engine crates must build for WebAssembly: no threads, files, clocks, or audio APIs. `loom-dsp` and `loom-codecs` have stricter rules still ([portable crates](docs/dev/architecture.md#portable-crates), [Crates](docs/dev/architecture.md#crates)).
 7. **`unsafe` needs a `// SAFETY:` comment** that explains why it is sound.
-8. **Clean room** (ADR-0018). Design modules from first principles and published theory. Do not read the source code of other audio projects, except dependencies accepted under ADR-0006. Do not copy other products' manuals, panel layouts, control names, parameter sets, or presets. If you are asked to make a module "like" another product's, build it from its purpose and the theory. Cite your references in the pull request ([Adding a module](CONTRIBUTING.md#adding-a-module)).
+8. **Clean room** (ADR-0018). Design modules from first principles and published theory (textbooks, papers, standards). Do not read the source code of other audio projects, whatever their licence, except dependencies accepted under ADR-0006. Do not copy or closely paraphrase other products' manuals, panel layouts, control names, parameter sets, or presets. If you are asked to make a module "like" another product's, build it from its purpose and the theory. Cite your references in the pull request ([Adding a module](CONTRIBUTING.md#adding-a-module)).
 
 ## Spec first
 
@@ -96,7 +96,9 @@ Before writing code for a feature, read its specification in `docs/design/` (the
 - Check every acceptance criterion: as a test where possible, otherwise as a manual check listed in the pull request.
 - If the issue and the spec disagree, the spec wins. Say so in the pull request.
 
-No spec is needed for bug fixes, refactoring, tests, or changes that do not change behaviour ([spec first](docs/design/README.md#spec-first)).
+No spec is needed for bug fixes, refactoring, tests, or changes that do not change behaviour.
+
+Why: a gap in the spec gets filled with a guess, and a well-built guess is costly to undo ([spec first](docs/design/README.md#spec-first)).
 
 ## Prior art
 
@@ -106,7 +108,7 @@ Other tools (Bitwig Grid, VCV Rack, Eurorack modules, Reaktor) inspire LoomDSP, 
 - Use our own words and names. Never copy text, module lists, parameter sets, or UI from another product or its documentation.
 - Name another tool only to explain an idea or a convention, for example "like a range switch on a Eurorack module" or "1 V per octave".
 
-Why: working through another product's catalogue makes it the outline of our design, and its selection, names, and wording slip in even by accident.
+Why: working through another product's catalogue makes it the outline of our design, and its selection, names, and wording slip in even by accident. LoomDSP should be original, both legally and in what it offers.
 
 ## Where documentation goes
 
@@ -114,12 +116,14 @@ Each kind of document has one job ([kinds of documents](docs/README.md#kinds-of-
 
 - A **decision** goes in an ADR in `docs/adr/`. An ADR merges into `main` only once it is decided, never as Proposed. Once accepted, do not rewrite it; write a new ADR that supersedes it.
 - **How a feature works** goes in a specification in `docs/design/`. Update it in the same change as the code.
-- **Who needs it and why** goes in `docs/product/`. **Tasks** go in GitHub issues.
+- **Who needs it and why** goes in use cases and requirements in `docs/product/` ([requirements](docs/product/requirements.md)). **Tasks** go in GitHub issues.
 - **Which modules to build** goes in the [module catalogue](docs/product/module-catalogue.md). A new module starts from its catalogue entry; add the entry first if there is none.
 - **What we learned from other products** goes in a dated research snapshot in `docs/research/`. Only research snapshots, ADR "Prior art" sections, and explainers name other products' modules.
 - **The theory behind it** goes in an explainer in `docs/learn/`. Write or update one whenever a feature rests on an idea a newcomer would not know ([docs/learn/README.md](docs/learn/README.md)).
 - **How the code works** goes in [docs/dev/architecture.md](docs/dev/architecture.md), and workflow and commands in [CONTRIBUTING.md](CONTRIBUTING.md) and `docs/dev/`. This file keeps only rules and links.
 
+Why: decisions stay trustworthy only if they do not move, while details must be free to change.
+
 ## Writing style
 
-Docs and comments use short, direct sentences and plain words, because many readers use English as a second language. Explain the reason behind a rule. Specifications are written in the simple present tense, as the design is now ([writing a spec](docs/design/README.md#write-what-is-in-the-present-tense)). Do not use em dashes. Avoid filler words such as "delve", "journey", "landscape", "realm", and "embark".
+Docs and comments use short, direct sentences and plain words, because many readers use English as a second language. Explain the reason behind a rule. Specifications are written in the simple present tense, as the design is now, with no plan steps, phases, or history notes ([writing a spec](docs/design/README.md#write-what-is-in-the-present-tense)). Do not use em dashes. Avoid filler words such as "delve", "journey", "landscape", "realm", and "embark".

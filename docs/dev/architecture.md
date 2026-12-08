@@ -59,6 +59,8 @@ flowchart BT
 
 Of the UI crates, `loom-style` builds for WebAssembly (the `mise.toml` wasm build); `loom-ui`, `loom-canvas`, and `loom-app` are built for the desktop today, though every target is first class for the UI layer ([UI layer](../design/ui-layer.md#design-goals)). The engine crates never depend on UI or device crates. That keeps the same engine usable in the app, the command-line tool, tests, a future plugin, and the browser (NFR-PORT-02).
 
+### Portable crates
+
 The portable crates are `loom-core`, `loom-dsp`, `loom-codecs`, `loom-modules`, `loom-patch`, `loom-rt`, and `loom-theory`. `mise run wasm` builds them for `wasm32-unknown-unknown`. That build cannot catch a file, process, thread, or clock call, because `std` builds those there as stubs that fail only when they run. So `mise run portable` (`scripts/check-portable.sh`) looks for them in these crates' `src`. It skips test files (`tests.rs`, `*_tests.rs`, and files under a `tests` folder), since test code never builds for wasm. The file I/O lives outside them: the desktop host reads patch files and audio files (`loom-host-desktop/src/patch_file.rs`, `audio_file.rs`) and writes the audio beside a patch (`audio_folder.rs`), and the app saves patches (`loom-app/src/patch_file.rs`).
 
 ## Threads
