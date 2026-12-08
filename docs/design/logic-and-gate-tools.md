@@ -1,0 +1,164 @@
+# Logic and Gate Tools Specification
+
+Five modules for building patterns and decisions from gates and values: Function, Shift Register, State Machine, Repeater, and the Euclidean rings built-in.
+
+- **Kind:** living specification.
+- **Status:** Agreed with the navigator on the plan for [#993](https://github.com/brylie/LoomDSP/issues/993) (2026-12-08). Each section gives its own status.
+- **Decision behind it:** [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (one module when the ports and the tile are the same), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (unpatched means normalled), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), [ADR-0075](../adr/0075-one-set-of-rules-for-module-ids-categories-and-names.md) (names).
+- **Requirements:** FR-LIB-05 (math), FR-LIB-22 (state machine), and the catalogue entries MT-MATH-02, MT-LOGIC-06, MT-LOGIC-07, MT-GATE-03, and MT-GATE-04.
+- **Background:** [Triggers and gates](../learn/triggers-and-gates.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
+- **Issues:** [#993](https://github.com/brylie/LoomDSP/issues/993).
+- **Code:** `loom-modules/src/math/function.rs`, `logic/shift_register.rs`, `logic/state_machine.rs`, `gate/repeater.rs`; the built-in `loom-app/library/Euclidean rings.ron`.
+
+## Goal
+
+A player wants to bend a control signal through a curve, loop a short rhythm that slowly changes, move a patch between sections on events, roll a drum hit into a fast burst, and play four interlocking rhythms from one place. Each of these is one module, or one built-in sub-patch, with the same rules for gates, normals, and timing as the rest of the library.
+
+## Function (MT-MATH-02)
+
+**Status:** Implemented. Code: `loom.math.function` in `loom-modules/src/math/function.rs`.
+
+Applies one chosen function to A, and to B where the function takes two values.
+
+| | |
+|---|---|
+| Inputs | `a` (signal, default 0), `b` (signal, default **1**) |
+| Output | `out` |
+| Parameters | `function` ("Function"): a choice from the table below, default Power. |
+| Panel | A select list for `function`. |
+
+| Choice | Output | Uses B |
+|---|---|---|
+| Power | sign(A) × \|A\|^B | yes |
+| Root | sign(A) × \|A\|^(1/B); 0 when B is within 1e-9 of 0 | yes |
+| Exponential | e^A | no |
+| Logarithm | ln(A), with A below 1e-9 read as 1e-9, so never below −20.73 | no |
+| Round | A to the nearest multiple of B, halves away from 0; A itself when B is within 1e-9 of 0 | yes |
+| Round down | the multiple of B at or below A | yes |
+| Round up | the multiple of B at or above A | yes |
+| Absolute | \|A\| | no |
+| Sign | −1, 0, or 1 | no |
+| Minimum | the smaller of A and B | yes |
+| Maximum | the larger of A and B | yes |
+| Mean | (A + B) / 2 | yes |
+| Sine | sin(2π A): A in cycles, as a phase | no |
+| Cosine | cos(2π A) | no |
+
+- **Power and Root keep A's sign.** *Why:* a bipolar signal stays bipolar, and a negative A never gives NaN.
+- **B's normal is 1.** So Power and Root pass A until B is patched, the roundings go to whole numbers, and Mean is the midpoint of A and 1.
+- **The base of Exponential and Logarithm is e,** the mathematical functions. Convert does pitch and decibels.
+- **Rounding uses B as its step,** and a negative B rounds as its size does.
+- **No infinity reaches a cable.** Every result goes through `hold_finite` (ADR-0037). A NaN on an input gives what IEEE gives, as Add does.
+- **Sums run in `f64`,** rounded to `f32` last.
+- **B's description names the functions that do not use it,** so the hover and the inspector say so.
+- **It is stateless,** so every block size gives the same output, with no latency.
+- *Why one module:* every choice has the same ports and the same tile, so one type holds them (ADR-0017), as Convert holds its conversions. It has no fixed scale or offset, which ADR-0072 removes from the arithmetic modules.
+
+## Shift Register (MT-LOGIC-06)
+
+**Status:** Implemented. Code: `loom.logic.shift-register` in `loom-modules/src/logic/shift_register.rs`.
+
+Passes gates or values down a chain of stages on each clock. Theory: a chain of stages, each taking the state of the one before on a clock; fed back from a stage to the first, it repeats with the length of that loop (S. W. Golomb, *Shift Register Sequences*, 1967, chapters 1 to 3; P. Horowitz and W. Hill, *The Art of Electronics*, 3rd ed., 2015, shift registers and the weighted-sum converter).
+
+| | |
+|---|---|
+| Inputs | `in` (signal, default 0), `clock` (gate, default 0), `reset` (gate, default 0) |
+| Outputs | `out1` to `out8` (stages 1 to 8), `stepped` |
+| Parameters | `mode` ("Mode"): Gates (default) or Values. `source` ("Source"): Loop (default) or Input. `length` ("Length"): whole number 1 to 16, default 8. `change` ("Change"): a share, saved 0 to 1 and shown as a percent, default 0. `seed` ("Seed"): in the inspector only. |
+| Displays | `stage1` to `stage8`: lights, lit while their stage is high. |
+| Panel | Select lists for `mode` and `source`, a number for `length`, a knob for `change`, and the eight lights. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+
+- **Sixteen stages.** On each rising edge of `clock`, every stage takes the value of the one before, and stage 1 takes a new value:
+  - **Input:** the input. In Gates mode it is read as a gate, high or low with the gate thresholds (ADR-0068). In Values mode it is the input's value. `change` is not used.
+  - **Loop:** stage `length`, the last stage of the loop. With a chance of `change` it changes on the way round: it flips in Gates mode, and becomes a new seeded value from 0 to 1 in Values mode. `in` is not used. *Why:* a change of 0 gives a fixed loop `length` steps long, a little gives a loop that slowly changes, and 1 in Gates mode gives a loop that inverts each time round, so it repeats every 2 × `length` steps.
+- **In Gates mode a stage outputs 1 or 0.**
+- **`stepped`** is the sum of stages 1 to 8, stage k weighted 2^−k. In Gates mode it is the eight stages read as a binary number from 0 to 255/256, with stage 1 the highest bit.
+- **At the start and on `reset`,** every stage gets a seeded value (in Gates mode, high or low with even odds), and the random stream starts again from the seed (p2-modules.md, the rules for seeds). *Why:* a Gates loop with a change of 0 that started all low would stay silent forever.
+- **On one frame,** `reset` comes before `clock`, so that clock shifts the new state.
+- **Each channel has its own stream,** with the channel mixed into the seed.
+- **Unused controls hide:** `change` shows only in Loop mode (ADR-0030). The `in` description says it is read in Input mode only.
+
+## State Machine (MT-LOGIC-07)
+
+**Status:** Implemented. Code: `loom.logic.state-machine` in `loom-modules/src/logic/state_machine.rs`.
+
+Moves between numbered states on events, with one gate out per state. Theory: a Moore machine, a finite set of states whose outputs depend on the state alone, moved by a function of the state and the input (E. F. Moore, "Gedanken-experiments on Sequential Machines", 1956; J. E. Hopcroft, R. Motwani and J. D. Ullman, *Introduction to Automata Theory, Languages, and Computation*, chapter 2).
+
+| | |
+|---|---|
+| Inputs | `event1` to `event4` (gate, default 0), `reset` (gate, default 0) |
+| Outputs | `gate1` to `gate8` (gate), `state` (the state as a count), `changed` (trigger) |
+| Parameters | `states` ("States"): whole number 2 to 8, default 4. For each state s and event e, `state{s}_event{e}` ("State s, event e"): Stay, or State 1 to State 8. |
+| Displays | `state1` to `state8`: lights, lit on the current state. |
+| Panel | A number for `states` and the eight lights. The 32 moves are in the inspector. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+
+- **The defaults make a cycle:** event 1 moves to the next state, and from the last state to State 1. Events 2 to 4 Stay.
+- **A target above `states`** counts as State 1.
+- **At the start and on `reset`,** the machine is in State 1.
+- **On one frame:** `reset` first, then the events in order. The first event that rises and does not Stay moves the machine; the other events on that frame are not used. *Why:* one move per frame gives the same result at any block size, and the result does not depend on the order cables were added.
+- **`changed`** fires on a move, not on a reset.
+- **`gate{s}`** is high while the machine is in state s. Gates above `states` stay low.
+- **`state`** is the state as a count, `fraction(s − 1, states)` rounded up, so Step Select reading `states` steps reads the same state.
+- **Conditions are patched.** A Logic AND of an event and a gate gives an event that counts only while the gate is high: "go to the ending only when the loop has played". The help page shows it.
+- *Why numbered states and not named ones:* no kind of module data holds a table yet. Named states wait for a table kind.
+
+## Repeater (MT-GATE-03)
+
+**Status:** Implemented. Code: `loom.gate.repeater` in `loom-modules/src/gate/repeater.rs`.
+
+Repeats a gate while it is high, or fires a burst of triggers from one edge.
+
+| | |
+|---|---|
+| Inputs | `gate` (gate, default 0), `reset` (gate, default 0) |
+| Outputs | `trigger`, `gate`, `end` |
+| Parameters | `mode` ("Mode"): While high (default) or Burst. `time_mode` ("Time mode"): Seconds (default) or Notes. `time` ("Time"): the spacing, 0.001 to 2 s, default 0.125 s, on a logarithmic mapping. `note` ("Note length"): the spacing as a note length from the shared list, default 1/16. `count` ("Count"): whole number 1 to 64, default 4. `width` ("Width"): a share of the spacing, saved 0 to 1 and shown as a percent, default 0.5. |
+| Displays | `fired`: a trigger light. |
+| Panel | Select lists for `mode` and `time_mode`; a knob for `time` and one for `note`, of which one shows by `time_mode`, both captioned "Time" (ADR-0030); a number for `count`, shown in Burst mode; a knob for `width`; the light. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+
+- **The first repeat fires on the input's rising edge,** with no latency.
+- **Repeat times are kept in `f64` samples.** Each repeat is due at the last repeat's exact time plus the spacing now, and fires on the first frame at or after it, within a millionth of a frame, so a time typed as 12.5 ms is not read a hair late. *Why:* rounding errors never add up, and the frames are the same at every block size.
+- **The spacing is read at each repeat,** so a turned knob changes the next gap.
+- **While high:** repeats go on while the input is high, and stop at its fall. `end` fires on the frame of the fall, if a repeat fired since the rise.
+- **Burst:** `count` repeats from the edge, whatever the input does after it. `end` fires with the last repeat.
+- **`gate`** is high for `width` of each spacing, at least one frame, and low for at least one frame before the next repeat. In While high mode, the input's fall ends a high `gate` at once.
+- **A new rising edge** restarts the repeats from that edge, in both modes.
+- **Notes** take the tempo at each repeat. Like Gate Shaper's notes, they use the tempo and not the moving position, so they work while the transport is stopped.
+- **`reset`** stops the repeats and lowers `gate`. `end` does not fire.
+- **Unused controls hide:** `count` shows only in Burst mode, and one of `time` and `note` shows by `time_mode` (ADR-0030).
+
+## Euclidean rings (MT-GATE-04)
+
+**Status:** Implemented. A built-in abstraction: `crates/loom-app/library/Euclidean rings.ron`, listed in `builtin.rs` ([sub-patches](sub-patches.md#built-in-abstractions-agreed-2026-11-14)).
+
+Four Euclidean rhythms read from one phase, each with its own steps, hits, and rotation. Source: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005.
+
+- **Inside:** four Euclidean Rhythm modules (`loom.gate.euclidean`) in Phase mode. A Patch Input `phase` feeds the `phase` input of all four. With no cable in it, each ring reads its normal, the bar phase, so all four still read one phase ([sub-patches](sub-patches.md), rule 8). A Patch Output carries `trigger1` to `trigger4` and `gate1` to `gate4`.
+- **On its surface:** the `steps`, `hits`, and `rotation` of each ring, in ring order: 12 controls.
+- **Defaults:** ring 1 16 steps, 4 hits; ring 2 16 steps, 2 hits, rotation 4; ring 3 16 steps, 7 hits; ring 4 16 steps, 3 hits, rotation 2. Four layers of one bar.
+- **Why the hits line up:** all four read one phase, so rings with the same steps share their step lines, and a hit of one ring lands on a step line of the others.
+- **Its look:** a built-in shows the sub-patch tile. The picture of four rings under one hand ([module faces](module-faces.md)) shows on Euclidean Rhythm only, until a sub-patch can show a face.
+
+## Acceptance criteria
+
+- [x] Function gives each choice's value at chosen points, with the guards at 0, negative values, 1e-9, huge values, and NaN, and never infinity (`function` tests).
+- [x] Function ignores B for the functions that do not use it.
+- [x] Shift Register in Loop mode at change 0 repeats with period `length` for 1000 clocks.
+- [x] Shift Register in Input mode puts the input on `out{k}` k clocks later.
+- [x] Shift Register's `stepped` equals its eight stages as bits.
+- [x] Shift Register's changes come at the chance set, and the same seed gives the same output.
+- [x] Shift Register: a reset and a clock on one frame shift the new state.
+- [x] Repeater fires repeat k at k spacings from the edge, at block sizes 1, 77, and 512, with a spacing that is not a whole number of frames.
+- [x] Repeater: a burst of N gives N triggers and `end` with the last; While high stops at the fall; a new edge restarts.
+- [x] Repeater in Notes mode spaces repeats by the note length at the tempo, while stopped too.
+- [x] State Machine at its defaults walks State 1 to `states` and back to State 1 on event 1.
+- [x] State Machine moves by its table; two events on one frame move once, by the first.
+- [x] State Machine resets to State 1 without `changed`; a target above `states` goes to State 1.
+- [x] Euclidean rings loads, flattens, and gives the same triggers as four Euclidean Rhythms on one phase.
+- [x] Each module has a reference render, checked at block sizes 1, 77, and 512, after a reset, and after a state copy.
+
+## Out of scope
+
+- A face for each module. Function's number line face and the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) come later.
+- Named states and a table editor for the State Machine: they wait for a table kind of module data.
+- A Shift Register with more than eight outputs.

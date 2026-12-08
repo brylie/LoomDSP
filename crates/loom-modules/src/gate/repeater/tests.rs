@@ -1,0 +1,210 @@
+use super::*;
+use loom_core::testing::{output_high, run_with_transport};
+use loom_core::{TimeSignature, TransportInfo, TransportSettings};
+
+/// One sample is a millisecond, so times in seconds are easy to read.
+const RATE: f32 = 1_000.0;
+const BURST: f32 = 1.0;
+const NOTES: f32 = 1.0;
+
+/// What the outputs did: the frames of each trigger and end, and the gate as
+/// spans from its first high frame to the frame after its last.
+#[derive(Debug, PartialEq, Clone)]
+struct Played {
+    triggers: Vec<usize>,
+    gates: Vec<(usize, usize)>,
+    ends: Vec<usize>,
+}
+
+/// A repeater at [`RATE`] with these parameters.
+fn repeater(params: &[(usize, f32)]) -> Repeater {
+    let mut module = Repeater::new(&ModuleConfig {
+        sample_rate: RATE,
+        max_block: 512,
+    });
+    for &(index, value) in params {
+        module.set_param(index, value);
+    }
+    module
+}
+
+/// A signal that is high in each span, from its first frame to before its last.
+fn spans(frames: usize, high: &[(usize, usize)]) -> Vec<f32> {
+    (0..frames)
+        .map(|i| trigger(high.iter().any(|&(from, to)| (from..to).contains(&i))))
+        .collect()
+}
+
+/// The frames where `out` is high.
+fn frames_high(out: &[f32]) -> Vec<usize> {
+    (0..out.len()).filter(|&i| output_high(out[i])).collect()
+}
+
+/// A transport at `tempo` in 4/4, running or stopped.
+fn transport(tempo: f64, running: bool) -> TransportInfo {
+    TransportInfo::new(
+        RATE,
+        TransportSettings {
+            tempo,
+            time_signature: TimeSignature::FOUR_FOUR,
+            running,
+        },
+        0.0,
+    )
+}
+
+/// Plays `gate` and `reset` in blocks of `block` frames.
+fn play(module: &mut Repeater, gate: &[f32], reset: &[f32], block: usize, transport: TransportInfo) -> Played {
+    let frames = gate.len();
+    let mut outs = [vec![0.0; frames], vec![0.0; frames], vec![0.0; frames]];
+    let mut at = 0;
+    while at < frames {
+        let to = (at + block).min(frames);
+        let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(|out| &mut out[at..to]).collect();
+        run_with_transport(
+            module,
+            RATE,
+            transport.later(at),
+            &[&gate[at..to], &reset[at..to]],
+            &[true, true],
+            &mut parts,
+            &[],
+        );
+        at = to;
+    }
+    let mut gates: Vec<(usize, usize)> = Vec::new();
+    for i in frames_high(&outs[1]) {
+        match gates.last_mut() {
+            Some(span) if span.1 == i => span.1 = i + 1,
+            _ => gates.push((i, i + 1)),
+        }
+    }
+    Played {
+        triggers: frames_high(&outs[0]),
+        gates,
+        ends: frames_high(&outs[2]),
+    }
+}
+
+/// Plays with no reset and a stopped transport at 120 BPM.
+fn play_simple(module: &mut Repeater, gate: &[f32], block: usize) -> Played {
+    let silent = vec![0.0; gate.len()];
+    play(module, gate, &silent, block, transport(120.0, false))
+}
+
+/// While high, repeat k fires on the first frame at or after k spacings from
+/// the edge, even when the spacing is not a whole number of frames, and the
+/// frames are the same at every block size.
+#[test]
+fn repeats_land_on_exact_spacings_at_every_block_size() {
+    // 12.5 ms at 1 sample per ms: due at 100, 112.5, 125, 137.5, ...
+    let gate = spans(200, &[(100, 160)]);
+    let mut first = None;
+    for block in [1, 77, 512] {
+        let mut module = repeater(&[(Repeater::TIME, 0.0125)]);
+        let played = play_simple(&mut module, &gate, block);
+        assert_eq!(played.triggers, vec![100, 113, 125, 138, 150], "block {block}");
+        if let Some(first) = &first {
+            assert_eq!(&played, first, "block {block}");
+        }
+        first = Some(played);
+    }
+}
+
+/// While high stops at the fall: the gate ends there, and End fires on that
+/// frame because a repeat fired.
+#[test]
+fn while_high_stops_at_the_fall() {
+    let gate = spans(100, &[(10, 45)]);
+    let mut module = repeater(&[(Repeater::TIME, 0.01), (Repeater::WIDTH, 0.8)]);
+    let played = play_simple(&mut module, &gate, 64);
+    assert_eq!(played.triggers, vec![10, 20, 30, 40]);
+    assert_eq!(played.gates, vec![(10, 18), (20, 28), (30, 38), (40, 45)]);
+    assert_eq!(played.ends, vec![45]);
+}
+
+/// A burst fires Count repeats from the edge, whatever the input does, and
+/// End fires with the last.
+#[test]
+fn a_burst_fires_count_repeats() {
+    let gate = spans(200, &[(5, 6)]);
+    let mut module = repeater(&[(Repeater::MODE, BURST), (Repeater::COUNT, 5.0), (Repeater::TIME, 0.02)]);
+    let played = play_simple(&mut module, &gate, 32);
+    assert_eq!(played.triggers, vec![5, 25, 45, 65, 85]);
+    assert_eq!(played.ends, vec![85]);
+    assert_eq!(played.gates.len(), 5);
+    assert_eq!(played.gates[4], (85, 95));
+}
+
+/// A new edge restarts the repeats from that edge, in both modes; an
+/// interrupted burst does not fire End.
+#[test]
+fn a_new_edge_restarts() {
+    let gate = spans(200, &[(0, 1), (30, 31)]);
+    let mut module = repeater(&[(Repeater::MODE, BURST), (Repeater::COUNT, 4.0), (Repeater::TIME, 0.02)]);
+    let played = play_simple(&mut module, &gate, 7);
+    assert_eq!(played.triggers, vec![0, 20, 30, 50, 70, 90]);
+    assert_eq!(played.ends, vec![90]);
+}
+
+/// Reset stops the repeats and lowers the gate, and End does not fire.
+#[test]
+fn reset_stops_without_end() {
+    let gate = spans(100, &[(0, 1)]);
+    let reset = spans(100, &[(25, 26)]);
+    let mut module = repeater(&[(Repeater::MODE, BURST), (Repeater::COUNT, 8.0), (Repeater::TIME, 0.01)]);
+    let played = play(&mut module, &gate, &reset, 13, transport(120.0, false));
+    assert_eq!(played.triggers, vec![0, 10, 20]);
+    assert_eq!(played.gates.last(), Some(&(20, 25)));
+    assert!(played.ends.is_empty());
+}
+
+/// The gate is high at least one frame and low at least one before the
+/// next repeat, at both ends of Width.
+#[test]
+fn the_gate_keeps_one_frame_each_way() {
+    let gate = spans(60, &[(0, 60)]);
+    for (width, length) in [(0.0, 1), (1.0, 9)] {
+        let mut module = repeater(&[(Repeater::TIME, 0.01), (Repeater::WIDTH, width)]);
+        let played = play_simple(&mut module, &gate, 60);
+        assert_eq!(played.gates[0], (0, length), "width {width}");
+        assert_eq!(played.gates[1].0, 10, "width {width}");
+    }
+}
+
+/// Notes space the repeats by the note length at the tempo, while stopped too.
+#[test]
+fn notes_follow_the_tempo() {
+    let gate = spans(1_000, &[(0, 1_000)]);
+    // At 120 BPM and 1 sample per ms, a 1/16 note is 125 samples.
+    for running in [true, false] {
+        let mut module = repeater(&[(Repeater::TIME_MODE, NOTES)]);
+        let silent = vec![0.0; gate.len()];
+        let played = play(&mut module, &gate, &silent, 100, transport(120.0, running));
+        assert_eq!(
+            played.triggers,
+            vec![0, 125, 250, 375, 500, 625, 750, 875],
+            "running {running}"
+        );
+    }
+}
+
+/// A turned knob changes the next gap, not the ones before it.
+#[test]
+fn the_spacing_is_read_at_each_repeat() {
+    let gate = spans(100, &[(0, 100)]);
+    let silent = vec![0.0; gate.len()];
+    let mut module = repeater(&[(Repeater::TIME, 0.01)]);
+    let mut triggers = play(&mut module, &gate[..25], &silent[..25], 25, transport(120.0, false)).triggers;
+    module.set_param(Repeater::TIME, 0.02);
+    let later = play(
+        &mut module,
+        &gate[25..],
+        &silent[25..],
+        75,
+        transport(120.0, false).later(25),
+    );
+    triggers.extend(later.triggers.iter().map(|i| i + 25));
+    // The repeat at 20 set the next due time at 30, before the turn.
+    assert_eq!(triggers, vec![0, 10, 20, 30, 50, 70, 90]);
+}

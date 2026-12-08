@@ -35,8 +35,10 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
+mod repeater;
 mod shaper;
 
+pub use repeater::REPEATER;
 pub use shaper::SHAPER;
 
 /// `loom.gate.euclidean` (MT-GATE-02): spreads a number of hits as evenly as
