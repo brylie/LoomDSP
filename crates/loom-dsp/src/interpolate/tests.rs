@@ -49,9 +49,10 @@ fn each_reader_is_exact_up_to_its_degree() {
                 let want = f64::from(t).powi(power);
                 assert!((at(power) - want).abs() < 1e-5, "degree {power} at {t}");
             }
-            // Halfway, a symmetric reader is also exact one degree up, so
-            // the check one degree past skips t = 0.5.
-            if t == 0.5 {
+            // Halfway, Catmull-Rom is also exact one degree up: its error
+            // term for t^3 is zero at t = 1/2. The 6-point Lagrange read is
+            // not, so only Catmull-Rom skips the check there.
+            if !lagrange && t == 0.5 {
                 continue;
             }
             let past = degree + 1;

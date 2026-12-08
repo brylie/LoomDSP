@@ -698,6 +698,29 @@ fn delay() {
         .check(reference!("delay"));
 }
 
+/// Reference render for `loom.time.delay` at High Quality, to pin the
+/// 6-point read across platforms: the same moving time as [`delay`], on a
+/// sine with treble, where the two reads differ.
+#[test]
+fn delay_high() {
+    Harness::new(&time::DELAY)
+        .seconds(0.1)
+        .input(
+            "in",
+            Signal::from_fn(|frame| {
+                let t = frame as f32 / 48_000.0 * std::f32::consts::TAU;
+                0.4 * (220.0 * t).sin() + 0.3 * (7_000.0 * t).sin()
+            }),
+        )
+        .input(
+            "time",
+            Signal::from_fn(|frame| 0.002 * (frame as f32 * 5.0 / 48_000.0 * std::f32::consts::TAU).sin()),
+        )
+        .param("time", 0.015)
+        .param("quality", 1.0)
+        .check(reference!("delay_high"));
+}
+
 /// Reference render for `loom.time.allpass`.
 #[test]
 fn allpass() {

@@ -13,6 +13,7 @@ use loom_core::{
     ParamMapper, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
+use loom_dsp::blend::{Law, MemberFade};
 use loom_dsp::delay::{self, Interpolation};
 use loom_rt::Smoothed;
 
@@ -68,7 +69,11 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         }
         .logarithmic()
         .smooth(0.01),
-        QUALITY,
+        quality(
+            "How finely the delay reads between samples. High keeps a little more treble when the delay time \
+             moves, as in a chorus, flanger, or vibrato, and costs more CPU. Standard is fine for a fixed delay \
+             or a feedback loop.",
+        ),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
     panel: Panel::new(
@@ -146,7 +151,10 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(0.005),
-        QUALITY,
+        quality(
+            "How finely the all-pass reads between samples. High keeps a little more treble when the time \
+             moves, and costs more CPU. Standard is fine for a fixed time.",
+        ),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Allpass::new(config))),
     panel: Panel::new(
@@ -165,25 +173,25 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// The Quality choice both lines share (TR-06, dsp-algorithms.md,
-/// Quality): how finely a line reads between samples. Standard is the
-/// default, also for a patch saved with no Quality. It takes no modulation:
-/// a change crossfades over [`QUALITY_FADE_SECONDS`], so it is a setting,
-/// not a sound to play.
-const QUALITY: ParamSpec = ParamSpec {
-    name: "quality",
-    label: "Quality",
-    description: "How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. \
-                  High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs \
-                  more CPU.",
-    min: 0.0,
-    max: 1.0,
-    default: 0.0,
-    unit: "",
-    options: ParamOptions::DEFAULT,
+/// Quality), with each line's own `description`: how finely a line reads
+/// between samples. Standard is the default, also for a patch saved with no
+/// Quality. It takes no modulation: a change crossfades over
+/// [`QUALITY_FADE_SECONDS`], so it is a setting, not a sound to play.
+const fn quality(description: &'static str) -> ParamSpec {
+    ParamSpec {
+        name: "quality",
+        label: "Quality",
+        description,
+        min: 0.0,
+        max: 1.0,
+        default: 0.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()
+    .choices(&["Standard", "High"])
+    .unmodulated()
 }
-.integer()
-.choices(&["Standard", "High"])
-.unmodulated();
 
 /// How long a Quality change crossfades from the old read to the new.
 /// *Why:* the two reads differ only in their treble, but a sudden change of
@@ -191,75 +199,30 @@ const QUALITY: ParamSpec = ParamSpec {
 /// a change that must not click.
 const QUALITY_FADE_SECONDS: f32 = 0.005;
 
-/// The read a Quality choice picks.
-const fn interpolation(choice: f32) -> Interpolation {
-    if choice >= 0.5 {
-        Interpolation::Lagrange6
-    } else {
-        Interpolation::CatmullRom
-    }
+/// The reads a Quality choice picks, by member: 0 is Standard, 1 High.
+const READS: [Interpolation; 2] = [Interpolation::CatmullRom, Interpolation::Lagrange6];
+
+/// The member of [`READS`] a Quality choice picks.
+const fn quality_member(choice: f32) -> usize {
+    if choice >= 0.5 { 1 } else { 0 }
 }
 
-/// A line's Quality as it plays: the read it fades from, the read it fades
-/// to, and how many frames of the fade are left. At rest the two are the
-/// same and no frames are left.
-#[derive(Clone, Copy)]
-struct QualityRead {
-    /// The read the fade starts from.
-    from: Interpolation,
-    /// The read the fade ends on, and the Quality chosen.
-    to: Interpolation,
-    /// Frames of the fade still to play. Counted in whole frames, so the
-    /// fade ends exactly on the new read.
-    left: u32,
-    /// Frames in a whole fade.
-    frames: u32,
+/// The fade between a line's two reads, over [`QUALITY_FADE_SECONDS`] in
+/// whole frames, so it ends exactly on the new read. It is the house
+/// crossfade between members with linear gains, because the two reads are
+/// of the same samples and so correlated. A change back during a fade turns
+/// it round where it is, so the output never jumps.
+fn quality_fade(sample_rate: f32) -> MemberFade {
+    MemberFade::new((QUALITY_FADE_SECONDS * sample_rate).round() as u32, 0)
 }
 
-impl QualityRead {
-    /// At rest on Standard, at `sample_rate`.
-    fn new(sample_rate: f32) -> Self {
-        Self {
-            from: Interpolation::CatmullRom,
-            to: Interpolation::CatmullRom,
-            left: 0,
-            frames: ((QUALITY_FADE_SECONDS * sample_rate).round() as u32).max(1),
-        }
-    }
-
-    /// Starts a fade to `to`. A change back to the read the fade comes from
-    /// turns the fade round where it is, so the output never jumps.
-    fn set(&mut self, to: Interpolation) {
-        if to == self.to {
-            return;
-        }
-        if to == self.from && self.left > 0 {
-            core::mem::swap(&mut self.from, &mut self.to);
-            self.left = self.frames - self.left;
-        } else {
-            self.from = self.to;
-            self.to = to;
-            self.left = self.frames;
-        }
-    }
-
-    /// The fade for this frame: the two reads and how far from the first to
-    /// the second, 0 to 1. Then a frame on.
-    #[inline]
-    fn tick(&mut self) -> (Interpolation, Interpolation, f32) {
-        if self.left == 0 {
-            return (self.to, self.to, 1.0);
-        }
-        let mix = 1.0 - self.left as f32 / self.frames as f32;
-        self.left -= 1;
-        (self.from, self.to, mix)
-    }
-
-    /// Ends any fade on the Quality chosen.
-    fn settle(&mut self) {
-        self.from = self.to;
-        self.left = 0;
-    }
+/// One frame of `fade` toward the Quality `member`: the read to fade from,
+/// the read to fade to, and how far from the first to the second, 0 to 1.
+/// At rest both reads are the same, so the line reads once.
+#[inline]
+fn quality_tick(fade: &mut MemberFade, member: usize) -> (Interpolation, Interpolation, f32) {
+    let blend = fade.tick_with(member, Law::Linear);
+    (READS[blend.from], READS[blend.to], blend.gain_to)
 }
 
 /// The time a line plays now, in seconds, up to `most`: the knob plus the
@@ -352,8 +315,10 @@ impl TimeKnob {
 struct Delay {
     sample_rate: f64,
     time: TimeKnob,
-    /// The Quality, and any fade between two reads.
-    quality: QualityRead,
+    /// The Quality chosen, as a member of [`READS`].
+    quality: usize,
+    /// The fade between the two reads after a change of Quality.
+    fade: MemberFade,
     buffer: delay::DelayLine,
     /// The time the last frame read at, in seconds: its `time_now`.
     time_now: f32,
@@ -369,7 +334,8 @@ impl Delay {
         Self {
             sample_rate: f64::from(config.sample_rate),
             time: TimeKnob::new(spec, config.sample_rate),
-            quality: QualityRead::new(config.sample_rate),
+            quality: 0,
+            fade: quality_fade(config.sample_rate),
             buffer: delay::DelayLine::new(spec.max, config.sample_rate),
             time_now: spec.default,
         }
@@ -390,6 +356,7 @@ impl Module for Delay {
         self.sample_rate = other.sample_rate;
         self.time = other.time;
         self.quality = other.quality;
+        self.fade = other.fade;
         self.time_now = other.time_now;
         true
     }
@@ -404,7 +371,7 @@ impl Module for Delay {
             let raw_samples = (f64::from(base_time) + f64::from(time_in[i])) * self.sample_rate;
             // A bad sample must not come out again one delay time later (#127).
             let x = loom_dsp::guard(input[i]);
-            let (from, to, mix) = self.quality.tick();
+            let (from, to, mix) = quality_tick(&mut self.fade, self.quality);
             out[i] = self.buffer.tick_between(x, raw_samples, from, to, mix);
             last = Some(raw_samples);
         }
@@ -422,7 +389,7 @@ impl Module for Delay {
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::TIME => self.time.set_target(value),
-            Self::QUALITY => self.quality.set(interpolation(value)),
+            Self::QUALITY => self.quality = quality_member(value),
             _ => {}
         }
     }
@@ -438,7 +405,7 @@ impl Module for Delay {
     fn reset(&mut self) {
         self.buffer.reset();
         self.time.settle();
-        self.quality.settle();
+        self.fade.reset(self.quality);
         let raw = f64::from(self.time.seconds()) * self.sample_rate;
         self.time_now = (self.buffer.tick_samples(raw) / self.sample_rate) as f32;
     }
@@ -449,8 +416,10 @@ struct Allpass {
     sample_rate: f64,
     time: TimeKnob,
     gain: Smoothed,
-    /// The Quality, and any fade between two reads.
-    quality: QualityRead,
+    /// The Quality chosen, as a member of [`READS`].
+    quality: usize,
+    /// The fade between the two reads after a change of Quality.
+    fade: MemberFade,
     buffer: delay::Allpass,
     /// The time the last frame read at, in seconds: its `time_now`.
     time_now: f32,
@@ -469,7 +438,8 @@ impl Allpass {
             sample_rate: f64::from(config.sample_rate),
             time: TimeKnob::new(time_spec, config.sample_rate),
             gain: Smoothed::new(gain_spec.default, config.sample_rate, gain_spec.options.smooth_seconds),
-            quality: QualityRead::new(config.sample_rate),
+            quality: 0,
+            fade: quality_fade(config.sample_rate),
             buffer: delay::Allpass::new(time_spec.max, config.sample_rate),
             time_now: time_spec.default,
         }
@@ -491,6 +461,7 @@ impl Module for Allpass {
         self.time = other.time;
         self.gain = other.gain;
         self.quality = other.quality;
+        self.fade = other.fade;
         self.time_now = other.time_now;
         true
     }
@@ -505,7 +476,7 @@ impl Module for Allpass {
             let base_time = time_modulated.at_or(i, self.time.tick());
             let gain = gain_modulated.at_or(i, self.gain.tick()).clamp(-0.95, 0.95);
             let raw_samples = (f64::from(base_time) + f64::from(time_in[i])) * self.sample_rate;
-            let (from, to, mix) = self.quality.tick();
+            let (from, to, mix) = quality_tick(&mut self.fade, self.quality);
             out[i] = self
                 .buffer
                 .tick_between(loom_dsp::guard(input[i]), raw_samples, gain, from, to, mix);
@@ -526,7 +497,7 @@ impl Module for Allpass {
         match index {
             Self::TIME => self.time.set_target(value),
             Self::GAIN => self.gain.set_target(value),
-            Self::QUALITY => self.quality.set(interpolation(value)),
+            Self::QUALITY => self.quality = quality_member(value),
             _ => {}
         }
     }
@@ -547,7 +518,7 @@ impl Module for Allpass {
         self.buffer.reset();
         self.time.settle();
         self.gain.reset(self.gain.target());
-        self.quality.settle();
+        self.fade.reset(self.quality);
         let raw = f64::from(self.time.seconds()) * self.sample_rate;
         self.time_now = (self.buffer.tick_samples(raw) / self.sample_rate) as f32;
     }

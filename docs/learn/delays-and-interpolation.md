@@ -50,10 +50,10 @@ Quality High reads six samples instead of four, from age $k - 2$ to $k + 3$, and
 
 Two things it does not do:
 
-- **It never makes a frequency louder.** Its response is at most 1 at every fraction and frequency, so an all-pass built on it still never amplifies.
+- **It never makes a frequency louder.** Its response is at most 1 at every fraction and frequency, so an all-pass built on it still never amplifies. This is a measured fact, not a proven one, so a test checks it on a fine grid.
 - **It never changes the shortest delay.** It needs two samples newer than the read point, so below 3 samples it reads with Catmull-Rom, and from 3 to 4 it blends from one to the other. Quality changes the colour of a delay, never its time.
 
-It costs about half as much again as the cubic read. Why not go further? An all-pass interpolator keeps every frequency at full level, but it has its own memory, and when the delay moves that memory rings. A long windowed-sinc read is cleaner still, but needs a table and many more samples, for little gain at these delays. And a cheaper linear read saved only a few percent of a patch's time, so LoomDSP does not offer it ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)).
+It costs about half as much again as the cubic read. Why not go further? An all-pass interpolator keeps every frequency at full level, but it has its own memory, and when the delay moves that memory rings. A long windowed-sinc read keeps more treble still, but the designs we tried all rise slightly above 1 somewhere, so an all-pass built on one could amplify; it needs a table and three times the samples or more, so it costs several times as much; and it needs more samples newer than the read point, so its shortest delay would be longer. And a cheaper linear read saved only a few percent of a patch's time, so LoomDSP does not offer it ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)).
 
 ## Why the delay position uses `f64`
 

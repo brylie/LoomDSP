@@ -665,6 +665,15 @@ const SWITCH: usize = 1_000;
 /// 5 ms at [`QUALITY_RATE`].
 const FADE: usize = 240;
 
+/// The largest step a linear crossfade from `from` to `to` over [`FADE`]
+/// frames can take over `frames`, by construction: the largest step either
+/// read takes there, plus the most the mix can add in one frame, the
+/// largest gap between the two reads divided by the fade's length.
+fn crossfade_step_bound(from: &[f32], to: &[f32], frames: std::ops::Range<usize>) -> f32 {
+    let gap = frames.clone().map(|i| (to[i] - from[i]).abs()).fold(0.0, f32::max);
+    largest_step(from, frames.clone()).max(largest_step(to, frames)) + gap / FADE as f32
+}
+
 /// Switching Quality crossfades the two reads over 5 ms with linear gains,
 /// on white noise at a fractional delay: the first frame is still the
 /// Standard read, each frame of the fade is the straight line between the
@@ -697,7 +706,7 @@ fn a_quality_change_crossfades_the_delay_lines_reads() {
     assert_eq!(switched[SWITCH + FADE..], high[SWITCH + FADE..]);
     assert_ne!(standard[SWITCH + FADE..], high[SWITCH + FADE..], "High reads otherwise");
     let region = SWITCH - 10..SWITCH + FADE + 10;
-    let bound = largest_step(&standard, region.clone()).max(largest_step(&high, region.clone()));
+    let bound = crossfade_step_bound(&standard, &high, region.clone());
     assert!(largest_step(&switched, region) <= bound);
 }
 
@@ -774,7 +783,7 @@ fn a_quality_change_crossfades_the_allpass() {
     assert_eq!(switched[..=SWITCH], standard[..=SWITCH]);
     assert_ne!(switched[SWITCH + FADE..], standard[SWITCH + FADE..]);
     let region = SWITCH - 10..SWITCH + FADE + 10;
-    let bound = largest_step(&standard, region.clone()).max(largest_step(&high, region.clone()));
+    let bound = crossfade_step_bound(&standard, &high, region.clone());
     assert!(largest_step(&switched, region) <= bound);
     let peak = |out: &[f32]| out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
     assert!(peak(&switched) <= peak(&standard).max(peak(&high)) * 1.05);
@@ -801,5 +810,87 @@ fn quality_is_the_same_setting_on_both_lines() {
             .find(|w| matches!(w.kind, loom_core::WidgetKind::Face { .. }))
             .unwrap();
         assert_eq!(widget.y, face.y + descriptor.widget_size(face).1, "{}", descriptor.id);
+    }
+}
+
+/// Setting the same Quality again during a fade changes nothing: the fade
+/// runs on to its end as if the second change never came.
+#[test]
+fn a_repeated_quality_value_changes_nothing() {
+    let input = white_noise(2_000);
+    let time = 10.37 / QUALITY_RATE - 0.000_1;
+    let render = |changes: &[(usize, f32)]| {
+        let mut m = make_delay(QUALITY_RATE, 0.000_1);
+        play_quality(m.as_mut(), Delay::QUALITY, &input, time, changes, 64)
+    };
+    let once = render(&[(SWITCH, 1.0)]);
+    assert_eq!(render(&[(SWITCH, 1.0), (SWITCH + 100, 1.0)]), once);
+}
+
+/// The time of the reset and copy tests, about 2 ms: a fractional delay,
+/// so the two reads differ.
+const SETTLED_TIME: f32 = 0.002_13;
+
+/// After a reset a line plays its Quality at once, with no fade: set to
+/// High and reset, each line plays white noise exactly as the line of
+/// `loom-dsp` reading High from its first frame.
+#[test]
+fn a_reset_line_plays_its_quality_with_no_fade() {
+    let input = white_noise(1_000);
+    let raw = f64::from(SETTLED_TIME) * f64::from(QUALITY_RATE);
+
+    let mut m = make_delay(QUALITY_RATE, SETTLED_TIME);
+    m.set_param(Delay::QUALITY, 1.0);
+    m.reset();
+    let out = play_quality(m.as_mut(), Delay::QUALITY, &input, 0.0, &[], 64);
+    let mut line = delay::DelayLine::new(DELAY.params[Delay::TIME].max, QUALITY_RATE);
+    let want: Vec<f32> = input
+        .iter()
+        .map(|&x| line.tick_with(x, raw, Interpolation::Lagrange6))
+        .collect();
+    assert_eq!(out, want, "the Delay Line");
+
+    let mut m = make_allpass(QUALITY_RATE, SETTLED_TIME, 0.5);
+    m.set_param(Allpass::QUALITY, 1.0);
+    m.reset();
+    let out = play_quality(m.as_mut(), Allpass::QUALITY, &input, 0.0, &[], 64);
+    let mut line = delay::Allpass::new(ALLPASS.params[Allpass::TIME].max, QUALITY_RATE);
+    let want: Vec<f32> = input
+        .iter()
+        .map(|&x| line.tick_with(x, raw, 0.5, Interpolation::Lagrange6))
+        .collect();
+    assert_eq!(out, want, "the All-Pass");
+}
+
+/// Makes a line settled at [`SETTLED_TIME`].
+type MakeLine = fn() -> Box<dyn Module>;
+
+/// A copy taken in the middle of a Quality fade plays on exactly as the
+/// original does, fade included (ADR-0022), on both lines.
+#[test]
+fn a_copy_taken_mid_fade_plays_as_the_original() {
+    let input = white_noise(1_000);
+    let middle = SWITCH / 2 + 100;
+    let lines: [(MakeLine, usize); 2] = [
+        (|| make_delay(QUALITY_RATE, SETTLED_TIME), Delay::QUALITY),
+        (|| make_allpass(QUALITY_RATE, SETTLED_TIME, 0.5), Allpass::QUALITY),
+    ];
+    for (make, quality) in lines {
+        let mut original = make();
+        play_quality(
+            original.as_mut(),
+            quality,
+            &input[..middle],
+            0.0,
+            &[(SWITCH / 2, 1.0)],
+            64,
+        );
+        let mut copy = make();
+        assert!(copy.copy_state_from(original.as_ref()));
+        let rest = &input[middle..];
+        assert_eq!(
+            play_quality(copy.as_mut(), quality, rest, 0.0, &[], 64),
+            play_quality(original.as_mut(), quality, rest, 0.0, &[], 64),
+        );
     }
 }

@@ -344,9 +344,39 @@ fn a_high_read_at_the_longest_delay_stays_inside_the_buffer() {
         let y = line.tick_with(x, delay, Interpolation::Lagrange6);
         assert_eq!(y, if i == longest { 1.0 } else { 0.0 }, "frame {i}");
     }
-    // Just under the longest delay, the read is fractional and in bounds.
-    let y = line.tick_with(0.0, delay - 0.5, Interpolation::Lagrange6);
-    assert!(y.is_finite());
+    // Half a sample under the longest delay, the read is the Lagrange read
+    // of the six ages from max - 3 to max + 2, all in the buffer and none
+    // wrapped round to the newest samples.
+    let line = noisy_line();
+    let longest = line.max_samples();
+    let k = longest - 1;
+    let ages: [f32; 6] = core::array::from_fn(|i| line.at(k - 2 + i));
+    let want = crate::interpolate::lagrange6(&ages, 0.5);
+    assert_eq!(line.read_with(longest as f64 - 0.5, Interpolation::Lagrange6), want);
+}
+
+/// The fallback threshold and the blend are pinned by value on a noisy
+/// line: a quarter of a sample above [`LAGRANGE6_LOWEST`], the read is a
+/// quarter of the way from the Catmull-Rom read to the Lagrange read, and
+/// three quarters of a sample above, three quarters of the way. At 4.5
+/// samples, past the blend, it is the plain Lagrange read.
+#[test]
+fn the_fallback_threshold_and_blend_are_pinned() {
+    let line = noisy_line();
+    // `read_with` reads before a write: age `k` is `k` samples behind the
+    // write slot, and the stencil runs from age k - 2 to k + 3.
+    let lagrange = |d: f64| {
+        let k = d.floor() as usize;
+        let ages: [f32; 6] = core::array::from_fn(|i| line.at(k - 2 + i));
+        crate::interpolate::lagrange6(&ages, (d - k as f64) as f32)
+    };
+    for part in [0.25, 0.75] {
+        let d = LAGRANGE6_LOWEST + part;
+        let cubic = line.read_with(d, Interpolation::CatmullRom);
+        let want = cubic + part as f32 * (lagrange(d) - cubic);
+        assert_eq!(line.read_with(d, Interpolation::Lagrange6), want, "at {d}");
+    }
+    assert_eq!(line.read_with(4.5, Interpolation::Lagrange6), lagrange(4.5));
 }
 
 /// At gain 0 the all-pass is the delay line, from 2 samples up, at both
