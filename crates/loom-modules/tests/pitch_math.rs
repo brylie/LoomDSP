@@ -264,3 +264,26 @@ fn a_key_change_reaches_pitch_math_on_its_sample() {
         }
     }
 }
+
+/// The patch scale's root changes nothing (note effects, rule 5): the same
+/// classes with each of the 12 roots give bit-identical outputs.
+#[test]
+fn every_root_of_the_patch_scale_moves_alike() {
+    let moved = |root: u8| {
+        Harness::new(&MATH)
+            .frames(300)
+            .scale_tables(ScaleTables {
+                tuning: Tuning::EQUAL_12,
+                scales: ScaleSet::new(&[Scale::from_classes(root, &MAJOR)]).unwrap(),
+            })
+            .param("scale_steps", -3.0)
+            .input("pitch", Signal::from_fn(|f| (f as f32 * 0.021).sin() * 0.2))
+            .check_block_sizes()
+            .output("pitch")
+            .to_vec()
+    };
+    let on_c = moved(0);
+    for root in 1..12 {
+        assert_eq!(moved(root), on_c, "root {root}");
+    }
+}
