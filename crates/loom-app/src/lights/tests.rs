@@ -224,10 +224,52 @@ fn a_value_an_own_text_reads_sends_any_change() {
 #[test]
 fn a_value_an_own_text_reads_waits_the_interval() {
     let start = Instant::now();
-    let mut hold = ReadoutHold::default();
-    assert_eq!(hold.held_any(0.5, start), 0.5);
-    assert_eq!(hold.held_any(0.6, start + READOUT_INTERVAL / 2), 0.5, "too soon");
-    assert_eq!(hold.held_any(0.6, start + READOUT_INTERVAL), 0.6);
+    let mut hold = TextsHold::default();
+    assert_eq!(hold.held(vec![(0, 0.5)], start), [(0, 0.5)]);
+    assert_eq!(
+        hold.held(vec![(0, 0.6)], start + READOUT_INTERVAL / 2),
+        [(0, 0.5)],
+        "too soon"
+    );
+    assert_eq!(hold.held(vec![(0, 0.6)], start + READOUT_INTERVAL), [(0, 0.6)]);
+}
+
+/// The values one module's own texts read change together, on one
+/// interval, so a text never joins a new value with an old one. A Delay's
+/// time moves by a step too small to see at 132 ms, and at 165 ms both its
+/// time and its held state change: the text keeps both old values until
+/// the interval from 132 ms has passed, then takes both new ones. A hold
+/// for each value apart would send the new held state at 165 ms beside the
+/// old time.
+#[test]
+fn a_modules_own_text_values_change_together() {
+    let start = Instant::now();
+    let (_app, lights) = lights_on_screen();
+    let base = lights.levels[0];
+    let field = |read: usize| Entry {
+        light: (base.light.0, TEXTS, read),
+        readout: Some(three_decimals()),
+        ..base
+    };
+    let entries = [field(0), field(1)];
+    let mut tracker = Tracker::default();
+    let mut shown = Vec::new();
+    for (ms, time, held) in [
+        (0, 0.0076, 0.0),
+        (132, 0.007_62, 0.0),
+        (165, 0.02, 1.0),
+        (232, 0.02, 1.0),
+    ] {
+        if let Some(change) = tracker.read(&entries, &[time, held], start + Duration::from_millis(ms)) {
+            tracker.sent(&change);
+            shown.push((ms, change.snapshot[0].1, change.snapshot[1].1));
+        }
+    }
+    assert_eq!(
+        shown,
+        [(0, 0.0076, 0.0), (132, 0.007_62, 0.0), (232, 0.02, 1.0)],
+        "nothing at 165 ms, then both together"
+    );
 }
 
 /// Only a readout gets a readout range.
