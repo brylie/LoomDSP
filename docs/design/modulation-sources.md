@@ -1,0 +1,149 @@
+# Modulation Sources Specification
+
+How the Envelope follower, the Function generator, and Note values turn a sound, a trigger, or the notes being played into control signals.
+
+- **Kind:** living specification.
+- **Status:** Agreed, M3 (navigator, plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08).
+- **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes as per-voice signals), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory in `loom-theory`), and [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds).
+- **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-03, MT-ENV-04, and MT-MOD-03](../product/module-catalogue.md).
+- **Background:** [Dynamics detection](../learn/dynamics-detection.md), section [Following a level](../learn/dynamics-detection.md#following-a-level), for the follower. [Envelopes](../learn/envelopes.md) for the stages and the curve. [Triggers and gates](../learn/triggers-and-gates.md). [Pitch](../learn/pitch.md) for pitch units.
+- **Prior art:** envelope followers, slope or function generators, and key tracking are common in hardware and software synthesizers. We use the ideas and our own names, not any product's design.
+- **Issues:** [#994](https://github.com/brylie/LoomDSP/issues/994).
+- **Code:** `crates/loom-dsp/src/dynamics/follower.rs`; the modules in `crates/loom-modules/src/env/follower.rs`, `crates/loom-modules/src/env/function.rs`, and `crates/loom-modules/src/note/values.rs`; the pitch class in `crates/loom-theory/src/pitch.rs`.
+
+## Goal
+
+> I cable a drum loop into an Envelope follower and let its level open a filter on a pad, so the pad breathes with the drums. A Function generator rises when I hit a pad and falls back to wherever its input sits, or loops on its own as an LFO with a slow rise and a fast fall. Note values gives me key tracking for a filter, how many keys I hold, and a gate for each note name I play, so a chord can switch things on.
+
+## Envelope follower (MT-ENV-04)
+
+`loom.mod.envelope-follower`, category Modulation source.
+
+| | |
+|---|---|
+| Input | `in` (audio, `Channels::Stereo`, default 0) |
+| Outputs | `out` (modulation, unipolar): the level as a linear amplitude. `gate` (gate): high while the level is above the threshold. |
+| Display | `level`: the level in dB, for the meter light |
+
+| Parameter | Range | Default | Shown |
+|---|---|---|---|
+| `detect` | Peak, RMS | Peak | always |
+| `attack` | 0.1 ms to 1 s, logarithmic | 10 ms | always |
+| `release` | 1 ms to 5 s, logarithmic | 150 ms | always |
+| `gain` | 0 to 15.85 (shown as −∞ to +24.0 dB) | 1 (0 dB) | always |
+| `filter` | Off, Low-pass, Band-pass, High-pass | Off | always |
+| `cutoff` | 20 Hz to 20 kHz, logarithmic | 1 kHz | when `filter` is not Off |
+| `threshold` | −60 to 0 dB | −30 dB | always |
+
+### Rules
+
+1. **The signal path:** `in` times `gain`, then the filter, then the detector, then the smoother. *Why gain first:* it sets how hard a quiet source drives the output and the gate, as a trim before a meter does.
+2. **The filter** is the state variable filter (`loom_dsp::filter::svf`) at a Q of 0.707, the output named by `filter`. Off skips it. *Why:* a bass drum's level opens a filter better with the highs cut away, and a hi-hat's with the lows cut away.
+3. **The detector.** Peak reads `|x|`. RMS reads `x²`, smooths that, and takes the square root after the smoother. *Why the root after:* the smoother then averages power, so RMS reads the level that sets loudness, and a full-scale sine reads 1/√2.
+4. **The smoother branches.** Each frame, `y = a·y + (1 − a)·x`, where `a` is the attack's share while the detected value is above `y`, and the release's otherwise. The share is `exp(−1 / (time × rate))`, Dynamics' own function (`loom_dsp::dynamics::pole`). *Why:* a step reaches 63% of its height in one attack time and falls to 37% in one release time, the same meaning the times have on Dynamics ([what an attack time measures](../learn/dynamics-detection.md#what-an-attack-time-measures)). The state is an `f64`, as in Dynamics, so a slow release does not stall.
+5. **The two sides.** A stereo cable is detected side by side, and the level is the larger of the two. *Why:* the mean of an out-of-phase pair is silent, so a downmix would miss a loud signal ([one gain for both sides](../learn/dynamics-detection.md#one-gain-for-both-sides)).
+6. **`out` is linear,** so a full-scale sine reads 1 in Peak. **`level` is in dB,** floored at −120 dB, as Dynamics' detector is.
+7. **`gate` has two thresholds,** as a gate input does (ADR-0068): it goes high when the level rises above `threshold` and low when it falls below `threshold − 6 dB`. *Why:* a level that hovers near one threshold would make the gate chatter.
+8. **Times are not smoothed.** A modulated attack or release takes effect on the frame it arrives, as Envelope's times do. `gain` and `cutoff` glide over 5 ms and report their glide.
+9. **A non-finite input reads as 0,** and a non-finite state is cleared, so a NaN never stays.
+
+**The Sidechain trait** (TR-09) is the module itself: it only detects, so whatever is cabled to `in` is its sidechain. It has no second input.
+
+### Panel
+
+A meter light on `level`, select lists for Detect and Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
+
+## Function generator (MT-ENV-03)
+
+`loom.mod.function-generator`, category Modulation source.
+
+| | |
+|---|---|
+| Inputs | `trigger` (gate, default 0). `in` (modulation, default 0): where a fall goes, and what the output follows while nothing runs. |
+| Outputs | `out` (modulation): the level. `rising` (gate): high during a rise and while it holds the top. `end` (trigger): one frame when a fall reaches its target. |
+
+| Parameter | Range | Default | Shown |
+|---|---|---|---|
+| `rise` | 0.5 ms to 10 s, logarithmic | 10 ms | Seconds |
+| `fall` | 0.5 ms to 10 s, logarithmic | 200 ms | Seconds |
+| `rise_note` | the note lengths, 4 bars to 1/16 triplet | 1/16 | Notes |
+| `fall_note` | the note lengths | 1/4 | Notes |
+| `time_mode` | Seconds, Notes | Seconds | always |
+| `curve` | −1 to 1 | 0 | always |
+| `after` | Fall, Hold | Fall | always |
+| `loop` | Off, On | Off | always |
+
+### Rules
+
+1. **A rising edge on `trigger` starts a rise** from the present level to 1, over the full rise time. It reads through the gate thresholds (ADR-0068). A rise that starts at 1 ends on its first frame.
+2. **At the top, while `trigger` is still high,** the level holds 1 and `rising` stays high. *Why:* a held key sustains, as on Envelope's AR.
+3. **After the top,** with `after` set to Fall, a fall starts from 1 towards the present value of `in`, over the fall time. With `after` set to Hold, the level stays at 1 until a trigger starts a new rise.
+4. **A retrigger starts a rise from the present level,** during a rise, a fall, or the slew. In Hold, a trigger at the top therefore starts nothing new: the rise ends at once and the level holds. *Why:* a jump down to 0 would click on an amplitude path, and Envelope retriggers the same way (navigator, plan round 1, ruling 6).
+5. **The fall's target moves with `in`.** Each frame it is `in`'s value then, so a fall towards a moving input still ends on it.
+6. **A fall that reaches its target fires `end`** for one frame. With `loop` on, the same frame starts a new rise, so the module cycles between `in` and 1 with no trigger: an LFO whose up and down times differ.
+7. **While nothing runs, `out` follows `in` as a slew,** linear, rising by 1 per rise time and falling by 1 per fall time (`loom_dsp::slew::Slew`). `curve` does not apply. *Why:* a curve needs a start and an end, and a moving input has neither.
+8. **The curve** bends the rise and the fall with Envelope's rule ([envelope, curve](envelope.md#curve)): `k = 2^(3·curve)`, a fast start with a slow tail above 0, the mirror below 0, straight at 0.
+9. **Times.** In Seconds, a stage reads its time on every frame, as Envelope does. In Notes, a stage time is the note length in seconds at the transport's tempo, read every frame, so it follows a tempo change and holds its length while the transport is stopped, as Delay's Notes does ([delay, time](delay-effect.md#time)).
+10. **Each timed stage takes its time from where it starts,** as on Envelope: progress runs from 0 to 1 at one step per frame of the stage time.
+11. **A non-finite `in`** reads as 0.
+
+### Panel
+
+A shape preview from the parameters, as Envelope's ([panel widgets](panel-widgets.md#read-only-shape-preview)): the rise, a short hold at the top, then the fall, or a flat top in Hold. Select lists for Time, After, and the toggle Loop; knobs for Rise, Fall, and Curve, or Rise note and Fall note in Notes. Face: none yet; it takes the Transfer curve archetype. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." Reduced motion: no change needed, the preview is still.
+
+## Note values (MT-MOD-03)
+
+`loom.mod.note-values`, category Modulation source.
+
+| | |
+|---|---|
+| Inputs | `pitch` (pitch, `Channels::Voices`, default 0). `gate` (gate, `Channels::Voices`, default 0). |
+| Outputs | `key` (pitch, `Channels::Voices`): key tracking, one value per voice. `count` (modulation): how many voices are held. `c`, `c_sharp`, `d`, `d_sharp`, `e`, `f`, `f_sharp`, `g`, `g_sharp`, `a`, `a_sharp`, `b` (gates): one per note name. |
+
+| Parameter | Range | Default |
+|---|---|---|
+| `centre` | pitch −0.5 to 0.5 (five octaves each way), shown as a note | 0 (middle C) |
+| `track` | 0 to 2 | 1 |
+
+### Rules
+
+1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). A voice past a narrower cable reads its port default, so its gate is low.
+2. **`key` is `(pitch − centre) × track`,** per voice. At `track` 1 into a filter's cutoff input, which takes pitch at 0.1 per octave, the cutoff moves an octave for each octave played: full key tracking. At 0.5 it moves half an octave. *Why pitch units:* a frequency's input adds pitch, so the output fits every cutoff and rate input with no scaling.
+3. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
+4. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `round(pitch × 120) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
+5. **A non-finite pitch** reads as 0.
+
+### Panel
+
+A row of 12 lamps for the note names, a readout of `count`, and knobs for Centre and Track. Face: none yet; it takes the step grid's keys layout, read-only ([panel widgets](panel-widgets.md#step-grid)). Spoken line: "Note values. 3 notes: C, E, G." Reduced motion: a lamp holds 250 ms after it goes dark, with no fade, as event lamps do.
+
+## Acceptance criteria
+
+- [ ] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`loom-dsp` test).
+- [ ] Follower: in RMS, a full-scale sine settles at 1/√2; in Peak, at 1 (test).
+- [ ] Follower: the gate rises above the threshold and falls only 6 dB below it (test).
+- [ ] Follower: an out-of-phase stereo pair reads as loud as one side (test).
+- [ ] Follower: the filter at High-pass 1 kHz lowers a 100 Hz tone's level by at least 30 dB at steady state (test).
+- [ ] Function generator: a rise from 0 reaches 1 on frame `round(rise × rate)` after the trigger, within one frame (test).
+- [ ] Function generator: the level holds 1 while the trigger is high, then falls to `in` (test).
+- [ ] Function generator: in Hold, the level stays at 1 after the trigger falls, and a new trigger does not move it (test).
+- [ ] Function generator: a retrigger during a fall starts the rise from the present level, with no jump (test).
+- [ ] Function generator: with Loop on and `in` at 0, the period is rise plus fall, within two frames (test).
+- [ ] Function generator: with nothing running, `out` follows a step on `in` at 1 per rise time (test).
+- [ ] Function generator: in Notes, the time follows the tempo (test).
+- [ ] Note values: `key` is `(pitch − centre) × track` per voice (test).
+- [ ] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (test).
+- [ ] Note values: a note in 19-note equal temperament lights the nearest name (test).
+- [ ] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (checks).
+
+## Out of scope
+
+- A face for any of the three. Each panel ships with its knobs, lists, and lamps; the faces come with the face archetypes they name.
+- A second, sidechain input on the follower (the follower is the detector).
+- A curve on the Function generator's slew (rule 7).
+- One gate per pitch class of a tuning that is not 12 notes (rule 4).
+- The Segment envelope (MT-ENV-02), which waits for the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)), and the Parameter sequencer (MT-SEQ-02), which goes with the multi-lane sequencer (MT-SEQ-01).
+
+## Open points
+
+None.

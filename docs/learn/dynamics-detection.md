@@ -60,6 +60,16 @@ Duck is the same switch the other way around.
 
 If each side of a stereo signal had its own compressor, a hit on the left would turn only the left down, and the sound would jump to the right. So Dynamics reads the larger side, and both sides get one gain. This is why its ports are `Stereo`: the engine's usual two copies cannot share a gain.
 
+## Following a level
+
+An envelope follower is the first half of a compressor alone: it measures a level and gives it out as a control signal, with no curve and no gain after it. The Envelope follower module does this ([modulation sources](../design/modulation-sources.md#envelope-follower-mt-env-04)).
+
+It smooths the level itself, not a gain in dB, because its output is meant to move other things in proportion to how loud the sound is. Each sample moves the output a fixed share of the way to the detected value: the attack's share while the detected value is above the output, the release's share while it is below. The share is the one Dynamics uses, so 10 ms of attack means the same on both modules: 63% of a step in 10 ms.
+
+Peak follows the size of each sample, so it catches a sharp hit at once. RMS squares the samples, smooths the squares, and takes the square root at the end. It follows power, which is closer to how loud a sound seems, and it reads a sine at 1/√2 of its peak, about −3 dB. A short attack with Peak gives a follower that jumps with every drum hit; a long release with RMS gives a slow swell that follows the loudness of a phrase.
+
+A filter in front of the detector chooses what it listens to. Cut the highs and it follows a bass line; cut the lows and it follows the cymbals.
+
 ## A limiter with no lookahead
 
 A limiter turns down any sample that would pass its ceiling. Here its attack is 0, so the gain falls on the very sample that goes over. There is no delay, so it is safe in a parallel path. The cost is a sudden change of gain, which adds some distortion on a fast peak. Limit has no true-peak mode either: it reads samples, and the wave between two samples can pass the ceiling. So it is for shaping sound in a patch, and is not a mastering limiter.
