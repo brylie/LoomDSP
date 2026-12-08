@@ -156,6 +156,16 @@ class Run(unittest.TestCase):
         self.assertEqual(read_file(os.path.join(root, "docs/modules/loom.eq.eq.md")), "# old\n")
         self.assertIn("help page not moved: docs/modules/loom.eq.eq.md", out.getvalue())
 
+    def test_a_run_during_a_conflict_stops_before_moving_anything(self):
+        root = self.make_repo({"docs/modules/loom.eq.eq.md": "# EQ\n", "docs/a.md": "x\n"})
+        blob = subprocess.check_output(["git", "hash-object", "-w", "docs/a.md"], cwd=root, text=True).strip()
+        entries = "".join(f"100644 {blob} {stage}\tdocs/a.md\n" for stage in (1, 2, 3))
+        subprocess.run(["git", "update-index", "--index-info"], cwd=root, input=entries, text=True, check=True)
+        out = io.StringIO()
+        self.assertEqual(rename_modules.run(True, MAPPING, root, out), 1)
+        self.assertIn("unmerged paths", out.getvalue())
+        self.assertTrue(os.path.exists(os.path.join(root, "docs/modules/loom.eq.eq.md")))
+
 
 class CategoryTable(unittest.TestCase):
     """The script reads its categories from loom-core's `CATEGORIES`, the one table."""

@@ -165,9 +165,6 @@ def is_test_path(path, mapping):
 
 def tracked_files(root=ROOT):
     """Every tracked file, read with `-z` so no path is quoted."""
-    unmerged = subprocess.check_output(["git", "ls-files", "-u"], cwd=root)
-    if unmerged:
-        raise SystemExit("the index has unmerged paths: finish the merge or rebase first")
     out = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
     return sorted({p for p in out.decode("utf-8").split("\0") if p})
 
@@ -239,8 +236,20 @@ def format_rust(root=ROOT):
         return False
 
 
+def has_unmerged_paths(root=ROOT):
+    """True while a merge or rebase has left conflicts in the index."""
+    return bool(subprocess.check_output(["git", "ls-files", "-u"], cwd=root))
+
+
 def run(apply, mapping, root=ROOT, out=sys.stdout):
-    """Runs the rename (or the dry run) and the guards. Returns the exit status."""
+    """Runs the rename (or the dry run) and the guards. Returns the exit status.
+
+    It stops before touching anything while the index has unmerged paths, so
+    a run during a conflict moves no help page.
+    """
+    if has_unmerged_paths(root):
+        print("the index has unmerged paths: finish the merge or rebase first", file=out)
+        return 1
     problems = check_mapping(mapping)
     if problems:
         for p in problems:
