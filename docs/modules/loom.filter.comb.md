@@ -45,3 +45,44 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 - Knob: **Damping** (`damping`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use the Comb Filter to give a sound a pitch. In Peaks it boosts the frequency and all its harmonics; with Feedback near 100% a short burst of noise rings on as a plucked string, and Damping makes the high harmonics fade first, as they do on a real string. Below 0 the peaks move to the odd harmonics an octave down, for a hollow, clarinet-like ring.
+
+In Notches it cuts the frequencies between the harmonics instead. Sweep the frequency slowly for a flanger-like sound.
+
+The highest peak is always at the input's level, so turning Feedback up makes the ring longer, not louder. The frequency input adds pitch at 0.1 per octave: with the knob at 261.6 Hz (middle C), a note's pitch tunes the comb to the note.
+
+## Example patch
+
+A plucked string from noise: each note opens a short burst of noise through an Amplifier, and the comb, tuned to the note, rings it out.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Noise String"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
+        PatchModule(id: 2, kind: "loom.osc.noise@1"),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.02}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1"),
+        PatchModule(id: 5, kind: "loom.filter.comb@1", params: {"frequency": 261.6, "feedback": 0.99, "damping": 0.4}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "out"), to: (4, "in")),
+        PatchCable(from: (3, "out"), to: (4, "level")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (1, "pitch"), to: (5, "frequency")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Pitch at 0.1 per octave](../learn/pitch.md)
+- [Delay Line](loom.fx.delay-line.md)
+- [Low-Pass Gate](loom.filter.low-pass-gate.md)

@@ -44,3 +44,40 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 - Knob: **Resonance** (`resonance`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use the Low-Pass Gate to close a sound the way a struck object fades: darker as it gets quieter. One control, Open, moves a low-pass filter and an amplifier together. At half open the sound is 12 dB down and much duller.
+
+Strike it with a trigger for a pluck: the gate opens at once, then closes over Decay. The close always has a soft, slow tail, so even a short Decay sounds natural rather than clipped. An envelope in the open input does the same with any shape you like.
+
+Filter only keeps the level and moves only the brightness. Amplifier only keeps the brightness and moves only the level. Resonance gives the filter a ring as it closes.
+
+## Example patch
+
+A struck pluck: a saw, played by notes, through a gate that each note strikes.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Struck Pluck"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
+        PatchModule(id: 2, kind: "loom.osc.saw@1"),
+        PatchModule(id: 3, kind: "loom.filter.low-pass-gate@1", params: {"decay": 0.6, "resonance": 0.3}),
+        PatchModule(id: 4, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (1, "gate"), to: (3, "trigger")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Triggers and gates](../learn/triggers-and-gates.md)
+- [Amplifier](loom.level.amplifier.md)
+- [Envelope](loom.mod.envelope.md)

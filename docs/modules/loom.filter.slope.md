@@ -42,3 +42,43 @@ A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per o
 - Knob: **Cutoff** (`cutoff`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use the Slope Filter when you want a plain, steep cut with no character of its own. Pick Low-pass or High-pass, then the steepness: 6 dB per octave is gentle, 48 dB per octave is close to a wall. The cutoff is where the level is 3 dB down, at every slope, and there is no resonance peak, so it suits clean jobs such as taking the rumble out of a bass or the fizz off a distorted sound.
+
+All-pass leaves every frequency at the same level and only delays them by different amounts. Mixed with the dry signal it gives a phaser's notches; on its own it softens the edges of a click.
+
+The cutoff input adds pitch at 0.1 per octave.
+
+## Example patch
+
+A saw through a 48 dB low-pass, with a slow LFO sweeping the cutoff one and a half octaves either way. A Scale sets the depth: a factor of 0.15 gives ±1.5 octaves.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Steep Sweep"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
+        PatchModule(id: 2, kind: "loom.osc.saw@1"),
+        PatchModule(id: 3, kind: "loom.filter.slope@1", params: {"slope": 5, "cutoff": 800}),
+        PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 0.2}),
+        PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.15}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (3, "cutoff")),
+        PatchCable(from: (3, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)
+- [SVF](loom.filter.multimode.md)
+- [All-Pass Stage](loom.filter.all-pass-stage.md)
