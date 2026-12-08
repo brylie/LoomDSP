@@ -84,7 +84,7 @@ pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
         4,
         &[
             Widget::readout_text(0, 0, 6, "names", names_text),
-            Widget::readout(0, 2, 3, "count"),
+            Widget::readout(1, 2, 3, "count"),
         ],
     )
     .spoken(spoken_line),
