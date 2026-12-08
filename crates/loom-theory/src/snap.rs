@@ -74,6 +74,20 @@ pub fn nearest(tuning: &Tuning, scale: Scale, cents: f64) -> Option<Note> {
     })
 }
 
+/// The highest note of `scale` at or below `cents` in `tuning`: step 0 when
+/// a module counts scale steps upward from a frequency (scale-and-tuning.md,
+/// Counting scale steps). `None` when the scale has no class of the tuning
+/// in, or `cents` is not finite.
+#[inline]
+pub fn at_or_below(tuning: &Tuning, scale: Scale, cents: f64) -> Option<Note> {
+    let scale = scale.fit(tuning.count());
+    if scale.bits() == 0 || !cents.is_finite() {
+        return None;
+    }
+    let octave = (cents / tuning.period_cents()).floor() as i32;
+    highest_at_or_below(tuning, scale, octave, cents)
+}
+
 /// The next note of `scale` below `note`, in the same octave or the one
 /// below. `None` when the scale has no class of the tuning in. With one
 /// class in, it is that class an octave down.

@@ -173,3 +173,19 @@ fn no_input_panics() {
         assert!(above(&tuning, c_major(), edge).is_some());
     }
 }
+
+/// `at_or_below` finds the scale note at or below a pitch: the note itself
+/// when the pitch is on one, the one under it between notes, and the last
+/// note of the octave below under the scale's first class.
+#[test]
+fn at_or_below_finds_the_note_under_a_pitch() {
+    let tuning = BuiltIn::Equal12.tuning();
+    let scale = c_major();
+    let cents = |class: usize, octave: i32| tuning.cents_of(class, octave);
+    assert_eq!(at_or_below(&tuning, scale, cents(4, 0)), Some(note(4, 0)));
+    assert_eq!(at_or_below(&tuning, scale, cents(4, 0) - 1e-9), Some(note(2, 0)));
+    assert_eq!(at_or_below(&tuning, scale, cents(1, 2)), Some(note(0, 2)));
+    assert_eq!(at_or_below(&tuning, scale, cents(0, 0) - 50.0), Some(note(11, -1)));
+    assert_eq!(at_or_below(&tuning, Scale::from_classes(0, &[]), 0.0), None);
+    assert_eq!(at_or_below(&tuning, scale, f64::NAN), None);
+}
