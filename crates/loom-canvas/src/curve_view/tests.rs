@@ -185,3 +185,32 @@ fn a_curve_is_no_focus_stop_and_no_control() {
     assert!(!widget.is_focus_stop());
     assert_eq!(widget.size(), (9, 6));
 }
+
+/// A curve's hover text has its label as the title and its words, the
+/// ones its node says, as the value line; with no data yet it has none.
+#[test]
+fn a_curve_s_hover_text_says_its_words() {
+    let scene = Scene::new(vec![tile(1, 0.0)], vec![]);
+    let none = BTreeSet::new();
+    let mut views = DataViews::default();
+    views.set_curve(
+        1,
+        0,
+        CurveData {
+            words: "4 points, time 0.00 to 1.00".into(),
+            ..data(1.0)
+        },
+    );
+    let model = CanvasModel::new(&scene, &none).data(&views);
+    let (title, _, value, _) = model
+        .hover_content(&CanvasInput::default(), crate::hover::HoverTarget::Control(1, 0))
+        .expect("a curve has hover text");
+    assert_eq!(title, "Shape");
+    assert_eq!(value.as_deref(), Some("4 points, time 0.00 to 1.00"));
+    let empty = DataViews::default();
+    let model = CanvasModel::new(&scene, &none).data(&empty);
+    let (_, _, value, _) = model
+        .hover_content(&CanvasInput::default(), crate::hover::HoverTarget::Control(1, 0))
+        .expect("a curve has hover text");
+    assert_eq!(value, None);
+}
