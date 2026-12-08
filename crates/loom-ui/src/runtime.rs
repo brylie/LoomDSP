@@ -38,7 +38,7 @@ use crate::event::{AccessEvent, DriverEvent, WindowEvent, WindowState};
 use crate::field::{FieldAction, FieldEvent};
 use crate::focus::{Focus, FocusStep};
 use crate::hit::Hit;
-use crate::pointer::Pointer;
+use crate::pointer::{EndHolds, Pointer};
 use crate::view::{Layer, View};
 use crate::waker::{Wake, Waker};
 use crate::widget::{Cx, GroupSteps, KeyPress};
@@ -2097,8 +2097,10 @@ impl<A: App> Runtime<A> {
         let stale = std::mem::take(&mut self.view_stale) || listed;
         if updates > 0 || self.view.is_none() || stale {
             redraw |= self.rebuild(driver);
-            // A layer the input layer rose above holds no hover or press.
-            redraw |= self.pointer.below(self.app.input().layer);
+            // A layer the input layer rose above holds no hover, press, or
+            // drag (section 5, rule 21), whichever update raised it.
+            let input = self.app.input().layer;
+            redraw |= self.panels().end_holds(EndHolds::LayerRose(input));
         }
 
         redraw |= self.panels().shown_pressed() != pressed;
@@ -2183,11 +2185,11 @@ impl<A: App> Runtime<A> {
     fn settle_customs(&mut self, now: Instant, driver: &mut impl Driver<A::Message>, updates: &mut usize) -> bool {
         let mut redraw = false;
         loop {
+            // A hold in a layer the input layer rose above ends (section
+            // 5, rule 21): a capture, a slider's or a thumb's drag, a drag
+            // source, and a press.
             let layer = self.app.input().layer;
-            self.panels().cancel_capture_below(layer);
-            // So is a drag from a drag source (section 5, rule 20).
-            let cancelled = self.pointer.drags.cancel_below(layer);
-            self.panels().report_dragged(cancelled);
+            redraw |= self.panels().end_holds(EndHolds::LayerRose(layer));
             if *updates > 0 {
                 self.panels().tick_due(now, true);
             }
@@ -2363,14 +2365,14 @@ impl<A: App> Runtime<A> {
         // a slider's drag where it is, with its End, as a release does
         // (section 5, rule 16). It reaches no element.
         if let Event::Pointer(PointerEvent::Lost) = event {
-            return self.end_pointer_holds();
+            return self.panels().end_holds(EndHolds::Lost);
         }
-        // A drag source's drag goes on outside the window with no point,
-        // and a release there, which has no position, ends it (section 5,
-        // rule 20).
+        // The pointer leaving the window ends a press and a thumb's drag;
+        // a slider's or a drag source's drag goes on outside, and a
+        // release there, which has no position, ends it (section 5, rules
+        // 16, 20, and 21).
         if let Event::Pointer(PointerEvent::LeftWindow) = event {
-            let left = self.pointer.drags.left();
-            self.panels().report_dragged(left);
+            return self.panels().end_holds(EndHolds::LeftWindow);
         }
         if let (Event::Pointer(PointerEvent::Released(loom_ui_core::PointerButton::Left)), None) = (event, pointer)
             && self.pointer.drags.holds()
@@ -2381,7 +2383,6 @@ impl<A: App> Runtime<A> {
             return false;
         }
         let point = match (event, pointer) {
-            (Event::Pointer(PointerEvent::LeftWindow), _) => return self.pointer.clear(),
             (Event::Pointer(_), Some(point)) => point,
             _ => {
                 // Step 5: a key goes to the window's home element while
@@ -2582,8 +2583,7 @@ impl<A: App> Runtime<A> {
                     // any time (section 9, rule 1), and a drag on the
                     // runtime's own slider or scroll thumb ends as a lost
                     // pointer ends it (section 5, rule 16).
-                    self.panels().cancel_capture();
-                    redraw = self.end_pointer_holds();
+                    redraw = self.panels().end_holds(EndHolds::Lost);
                     // A composition over a selection is cancelled, so the
                     // selected text stays (section 8, rule 4).
                     // The tree is sent again, so a screen reader stops
@@ -2597,8 +2597,7 @@ impl<A: App> Runtime<A> {
                 }
             }
             WindowEvent::Hidden(true) => {
-                self.panels().cancel_capture();
-                redraw = self.end_pointer_holds();
+                redraw = self.panels().end_holds(EndHolds::Lost);
             }
             WindowEvent::Motion(motion) => self.window.motion = *motion,
             WindowEvent::Hidden(false)
@@ -2618,37 +2617,11 @@ impl<A: App> Runtime<A> {
         self.customs.let_stick = true;
     }
 
-    /// Cancels a drag from a drag source on a press of Escape. Returns true
-    /// when it did, so the key is taken.
+    /// Cancels a drag from a drag source on a press of Escape (section 5,
+    /// rule 21). Returns true when it did, so the key is taken.
     fn escape_drag(&mut self, event: &Event) -> bool {
-        if !matches!(event, Event::Key(KeyEvent::Pressed { key: Key::Escape, .. })) {
-            return false;
-        }
-        if self.pointer.drags.dragging().is_none() {
-            return false;
-        }
-        let cancelled = self.pointer.drags.cancel(true);
-        self.panels().report_dragged(cancelled);
-        true
-    }
-
-    /// Ends what the pointer holds on the runtime's own elements, as a lost
-    /// pointer does: a press ends with no click, a scroll thumb stops, and
-    /// a slider's drag ends where it is, with its one End (section 5, rule
-    /// 16). A lost pointer, the window losing the keys, and the window
-    /// hiding all end them, so a drag never outlives the window's input.
-    /// Returns true when what is drawn changed.
-    fn end_pointer_holds(&mut self) -> bool {
-        let pressed = self.panels().shown_pressed();
-        self.pointer.pressed = None;
-        self.pointer.thumb = None;
-        let ended = self.pointer.slide.released();
-        let slid = ended.is_some();
-        self.panels().report_slid(ended);
-        // A drag from a drag source is cancelled (section 5, rule 20).
-        let cancelled = self.pointer.drags.cancel(false);
-        self.panels().report_dragged(cancelled);
-        self.panels().shown_pressed() != pressed || slid
+        matches!(event, Event::Key(KeyEvent::Pressed { key: Key::Escape, .. }))
+            && self.panels().end_holds(EndHolds::Escape)
     }
 
     /// Runs one update and its effects. Returns true when an effect asked
