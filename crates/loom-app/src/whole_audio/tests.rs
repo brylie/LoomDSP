@@ -705,7 +705,7 @@ fn a_panel_and_audio_of_an_item_come_together() {
         let path = dir.join("Sampler.ron");
         let mut item = crate::patch_file::load(&path).unwrap();
         item.modules
-            .push(loom_patch::PatchModule::new(3, "loom.filter.multimode@1"));
+            .push(loom_patch::PatchModule::new(3, "loom.filter.multimode@2"));
         item.exposed = ron::from_str(r#"[(name: "Cutoff", module: 3, param: "cutoff")]"#).unwrap();
         let panel = r#"Panel(size: (12, 8), widgets: [Widget(kind: Knob, at: (6, 2), bind: "Cutoff")])"#;
         item.panel = Some(ron::from_str(panel).unwrap());

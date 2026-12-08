@@ -62,7 +62,7 @@ fn a_patch_has_exactly_one_transport() {
 /// the jump trigger once.
 #[test]
 fn run_and_reset_on_the_panel() {
-    let (mut parts, transport) = engine(256, |c, t| listen(c, (t, "bar-phase"), (t, "jump")));
+    let (mut parts, transport) = engine(256, |c, t| listen(c, (t, "bar_phase"), (t, "jump")));
     let (bar, jump) = render_with(&mut parts, 16 * 1024, 256, &[], |frame, parts| {
         let c = &mut parts.controller;
         match frame {
@@ -97,7 +97,7 @@ fn the_reset_trigger_fires_only_on_a_reset() {
             let c = &mut parts.controller;
             match frame / STEP {
                 _ if frame % STEP != 0 => {}
-                2 => drop(c.set_param_named(transport, "numerator", 3.0)),
+                2 => drop(c.set_param_named(transport, "beats", 3.0)),
                 3 => drop(c.set_param_named(transport, "run", 0.0)),
                 4 => drop(c.set_param_named(transport, "reset", 1.0)),
                 5 => drop(c.set_param_named(transport, "run", 1.0)),
@@ -166,7 +166,7 @@ fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
 /// the bar and beat phase outputs, in normal playback.
 #[test]
 fn bar_and_beat_triggers_agree_with_phase_trigger() {
-    for (phase, trigger) in [("bar-phase", "bar"), ("beat-phase", "beat")] {
+    for (phase, trigger) in [("bar_phase", "on_bar"), ("beat_phase", "on_beat")] {
         let (mut parts, _) = engine(512, |c, t| {
             let watch = c.add_module("loom.phase.trigger").unwrap();
             c.connect_named(t, phase, watch, "phase").unwrap();
@@ -176,7 +176,7 @@ fn bar_and_beat_triggers_agree_with_phase_trigger() {
         assert_eq!(highs(&own), highs(&watched), "{trigger}");
         // Bar 1 fires on frame 0 too, but the output's fade-in, which runs
         // even with the safety stage off, scales that frame to 0.
-        let expected: Vec<usize> = if trigger == "bar" {
+        let expected: Vec<usize> = if trigger == "on_bar" {
             vec![BAR, 2 * BAR]
         } else {
             (1..=8).map(|beat| beat * BAR / 4).collect()
@@ -194,7 +194,7 @@ fn unpatched_phase_trigger_follows_the_running_bar() {
             c.connect_named(b, "gate", t, "run").unwrap();
             button = Some(b);
             let watch = c.add_module("loom.phase.trigger").unwrap();
-            listen(c, (t, "bar"), (watch, "trigger"));
+            listen(c, (t, "on_bar"), (watch, "trigger"));
         });
         let (bar, watched) = render(&mut parts, 2048, block, &[]);
         assert!(highs(&bar).is_empty(), "block {block}: transport stopped");
@@ -217,9 +217,9 @@ fn the_beat_follows_the_bottom_number() {
     for block in [1, 77, 512] {
         for (numerator, denominator, bar, beats) in [(6.0, 3.0, 72_000, 6), (2.0, 1.0, BAR, 2)] {
             let (mut parts, _) = engine(block, |c, t| {
-                c.set_param_named(t, "numerator", numerator).unwrap();
-                c.set_param_named(t, "denominator", denominator).unwrap();
-                listen(c, (t, "beat"), (t, "beat-phase"));
+                c.set_param_named(t, "beats", numerator).unwrap();
+                c.set_param_named(t, "beat_unit", denominator).unwrap();
+                listen(c, (t, "on_beat"), (t, "beat_phase"));
             });
             let (beat, phase) = render(&mut parts, bar + 1, block, &[]);
             let at = format!("{numerator}/{denominator}, block {block}");
@@ -238,11 +238,11 @@ fn the_beat_follows_the_bottom_number() {
 #[test]
 fn a_time_signature_change_is_one_jump() {
     let run = |block: usize| {
-        let (mut parts, transport) = engine(block, |c, t| listen(c, (t, "jump"), (t, "bar")));
+        let (mut parts, transport) = engine(block, |c, t| listen(c, (t, "jump"), (t, "on_bar")));
         render_with(&mut parts, 3 * BAR, block, &[], |frame, parts| {
             // Half way through bar 2, in buffers of every size.
             if frame == 147 * 1024 {
-                parts.controller.set_param_named(transport, "numerator", 3.0).unwrap();
+                parts.controller.set_param_named(transport, "beats", 3.0).unwrap();
             }
         })
     };
@@ -279,7 +279,7 @@ fn run_and_reset_inputs_are_read_on_the_grid() {
             let (run, reset) = sources(c);
             c.connect_named(run, "out", t, "run").unwrap();
             c.connect_named(reset, "out", t, "reset").unwrap();
-            listen(c, (t, "playing"), (t, "bar-phase"));
+            listen(c, (t, "playing"), (t, "bar_phase"));
         });
         render(&mut parts, frames, block, &[])
     };
@@ -319,7 +319,7 @@ fn removing_the_run_cable_leaves_the_transport_as_it_was() {
     let (mut parts, transport) = engine(256, |c, t| {
         let button = c.add_module("loom.control.button").unwrap();
         c.connect_named(button, "gate", t, "run").unwrap();
-        listen(c, (t, "playing"), (t, "bar-phase"));
+        listen(c, (t, "playing"), (t, "bar_phase"));
     });
     // The button's gate is low, so the transport stops, though Run is on.
     let (playing, _) = render(&mut parts, 1024, 256, &[]);
@@ -355,7 +355,7 @@ fn a_fresh_transport_waits_for_a_low_run_cable() {
             let b = c.add_module("loom.control.button").unwrap();
             c.connect_named(b, "gate", t, "run").unwrap();
             button = Some(b);
-            listen(c, (t, "playing"), (t, "bar"));
+            listen(c, (t, "playing"), (t, "on_bar"));
         });
         let (playing, bar) = render(&mut parts, 2048, block, &[]);
         assert!(playing.iter().all(|&x| x == 0.0), "block {block}: playing");
@@ -375,7 +375,7 @@ fn run_edited_off_and_on_after_the_cable_goes_starts() {
     let (mut parts, transport) = engine(256, |c, t| {
         let button = c.add_module("loom.control.button").unwrap();
         c.connect_named(button, "gate", t, "run").unwrap();
-        listen(c, (t, "playing"), (t, "bar-phase"));
+        listen(c, (t, "playing"), (t, "bar_phase"));
     });
     let (playing, _) = render(&mut parts, 1024, 256, &[]);
     assert_eq!(*playing.last().unwrap(), 0.0);
@@ -397,7 +397,7 @@ fn run_edited_off_and_on_after_the_cable_goes_starts() {
 #[test]
 fn midi_clock_does_not_wrap_until_the_bar_pulse() {
     let render_clock = |block| {
-        let (mut parts, _) = engine(block, |c, t| listen(c, (t, "bar-phase"), (t, "bar")));
+        let (mut parts, _) = engine(block, |c, t| listen(c, (t, "bar_phase"), (t, "on_bar")));
         let input = loom_core::MidiInputId(1);
         parts.controller.open_midi_input(input).unwrap();
         parts.controller.select_midi_clock(Some(input), false).unwrap();

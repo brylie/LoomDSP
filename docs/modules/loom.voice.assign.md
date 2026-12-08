@@ -72,7 +72,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Random melody on 8 voices"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1"),
+        PatchModule(id: 1, kind: "loom.clock.clock@2"),
         PatchModule(id: 2, kind: "loom.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 3, kind: "loom.voice.assign@1", params: {"voices": 8, "mode": 0}),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),

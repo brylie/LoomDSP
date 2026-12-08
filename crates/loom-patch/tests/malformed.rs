@@ -108,11 +108,11 @@ fn edge_cases_load_safely() {
         (one_module("id: 1, kind: \"loom.osc.sine@99999999999\""), false),
         (one_module("id: 1, kind: \"loom.osc.sine@0\""), true),
         (
-            one_module("id: 1, kind: \"loom.filter.multimode@1\", params: {\"cutoff\": NaN, \"resonance\": inf}"),
+            one_module("id: 1, kind: \"loom.filter.multimode@2\", params: {\"cutoff\": NaN, \"resonance\": inf}"),
             true,
         ),
         (
-            one_module("id: 1, kind: \"loom.filter.multimode@1\", params: {\"cutoff\": -inf, \"resonance\": 1e38}"),
+            one_module("id: 1, kind: \"loom.filter.multimode@2\", params: {\"cutoff\": -inf, \"resonance\": 1e38}"),
             true,
         ),
         (one_module(&format!("id: 1, {sine}, position: Some((NaN, inf))")), true),
@@ -133,11 +133,11 @@ fn edge_cases_load_safely() {
             false,
         ),
         (
-            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@1\")], modulation: [PatchModulation(source: (1, \"lowpass\"), target: (1, \"cutoff\"), depth: NaN)])".to_string(),
+            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@2\")], modulation: [PatchModulation(source: (1, \"lowpass\"), target: (1, \"cutoff\"), depth: NaN)])".to_string(),
             true,
         ),
         (
-            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@1\")], midi: [PatchMidiMapping(target: (1, \"cutoff\"), channel: 255, controller: 255)])".to_string(),
+            "Patch(version: 1, modules: [PatchModule(id: 1, kind: \"loom.filter.multimode@2\")], midi: [PatchMidiMapping(target: (1, \"cutoff\"), channel: 255, controller: 255)])".to_string(),
             false,
         ),
     ];

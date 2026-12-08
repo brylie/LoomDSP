@@ -19,7 +19,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
         // Resonant lowpass filter. Its cutoff knob is the base that both
         // assignments move.
-        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.6}),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.195737}),
         // LFO: a free-running sine at 2 Hz (shape 0 is sine).
         PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 2.0, "shape": 0.0}),
         // Filter envelope. It reaches the cutoff only through an assignment.
@@ -36,7 +36,7 @@ Patch(
         PatchCable(from: (3, "out"), to: (4, "in")),
         PatchCable(from: (1, "gate"), to: (6, "gate")),
         PatchCable(from: (1, "gate"), to: (7, "gate")),
-        PatchCable(from: (4, "lowpass"), to: (8, "in")),
+        PatchCable(from: (4, "low_pass"), to: (8, "in")),
         PatchCable(from: (7, "out"), to: (8, "level")),
         PatchCable(from: (8, "out"), to: (9, "in")),
     ],

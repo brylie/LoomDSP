@@ -100,13 +100,13 @@ fn a_cold_right_copy_clicks_and_a_crossfade_only_hides_it() {
     // other than 1000 Hz also glided from the built-in cutoff, as ADR-0022
     // measured.
     for (output, cutoff, resonance) in [
-        ("lowpass", 200.0, 0.2),
-        ("lowpass", 1_000.0, 0.2),
-        ("lowpass", 2_000.0, 0.2),
-        ("lowpass", 500.0, 0.9),
-        ("highpass", 200.0, 0.2),
-        ("highpass", 2_000.0, 0.2),
-        ("bandpass", 500.0, 0.9),
+        ("low_pass", 200.0, 0.2),
+        ("low_pass", 1_000.0, 0.2),
+        ("low_pass", 2_000.0, 0.2),
+        ("low_pass", 500.0, 0.9),
+        ("high_pass", 200.0, 0.2),
+        ("high_pass", 2_000.0, 0.2),
+        ("band_pass", 500.0, 0.9),
     ] {
         let cold = svf_cold_error(output, cutoff, resonance, join, frames);
         let faded = crossfaded(&cold, fade);
@@ -137,7 +137,7 @@ fn a_cold_highpass_copy_steps_in_one_sample() {
     // cold copy steps by the size of the input at the join. A crossfade
     // turns that step into a ramp.
     let join = 4_800;
-    let cold = svf_cold_error("highpass", 200.0, 0.2, join, join + 4_800);
+    let cold = svf_cold_error("high_pass", 200.0, 0.2, join, join + 4_800);
     let faded = crossfaded(&cold, 240);
     assert!(cold[0].abs() > 0.1, "step {}", cold[0]);
     assert!(largest_step(&faded) < CLICK, "{}", largest_step(&faded));

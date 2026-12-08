@@ -53,12 +53,12 @@ Patch(
     metadata: Metadata(name: "Wind Noise"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"colour": 1, "seed": 42}),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 500, "resonance": 0.6}),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 500, "resonance": 0.195737}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
-        PatchCable(from: (2, "bandpass"), to: (3, "in")),
+        PatchCable(from: (2, "band_pass"), to: (3, "in")),
     ],
 )
 ```

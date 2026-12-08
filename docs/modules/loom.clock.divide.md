@@ -57,14 +57,14 @@ Patch(
     metadata: Metadata(name: "Clock Divider"),
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 8, "shape": 4}),
-        PatchModule(id: 2, kind: "loom.clock.divide@1", params: {"n": 4, "offset": 0}),
+        PatchModule(id: 2, kind: "loom.clock.divide@1", params: {"division": 4, "offset": 0}),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.1, "sustain": 0, "release": 0.1}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
         PatchModule(id: 5, kind: "loom.level.amplifier@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "out"), to: (2, "trigger")),
+        PatchCable(from: (1, "out"), to: (2, "clock")),
         PatchCable(from: (2, "trigger"), to: (3, "gate")),
         PatchCable(from: (4, "out"), to: (5, "in")),
         PatchCable(from: (3, "out"), to: (5, "level")),

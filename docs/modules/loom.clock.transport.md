@@ -75,7 +75,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96}),
         PatchModule(id: 2, kind: "loom.control.button@1", params: {"on": 1}),
-        PatchModule(id: 3, kind: "loom.clock.clock@1", params: {"rate": 15, "width": 10}),
+        PatchModule(id: 3, kind: "loom.clock.clock@2", params: {"note": 15, "width": 0.1}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.001, "decay": 0.05, "sustain": 0, "release": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1"),

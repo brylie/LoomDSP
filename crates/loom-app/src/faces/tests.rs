@@ -70,7 +70,7 @@ fn svf_draws_its_patched_responses_and_says_them() {
     assert_eq!(none.curves.len(), 1);
     assert_eq!(none.curves[0].name, "Lowpass");
     let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
-        matches!(output, "lowpass" | "bandpass")
+        matches!(output, "low_pass" | "band_pass")
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Lowpass", "Bandpass"]);
@@ -826,7 +826,7 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     assert_eq!(value_key(d, node, 48_000.0, &none), key, "nothing changed");
     assert_ne!(value_key(d, node, 44_100.0, &none), key, "the rate");
     assert_ne!(
-        value_key(d, node, 48_000.0, &|o: &str| o == "bandpass"),
+        value_key(d, node, 48_000.0, &|o: &str| o == "band_pass"),
         key,
         "a patched output"
     );
@@ -927,7 +927,7 @@ fn a_reading_goes_at_the_next_message_and_only_a_face_reads() {
     ui.step(&[s()]);
     assert_eq!(ui.app().alerts.severity(), crate::alerts::Severity::Normal, "a tile");
     ui.a11y_action(
-        &tile_id(SVF_TILE).with("output").with("lowpass"),
+        &tile_id(SVF_TILE).with("output").with("low_pass"),
         accesskit::Action::Focus,
     );
     let _ = ui.redraw();

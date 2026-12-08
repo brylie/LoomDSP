@@ -80,7 +80,7 @@ Patch(
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "beat"), to: (5, "step")),
+        PatchCable(from: (1, "on_beat"), to: (5, "clock")),
         PatchCable(from: (2, "out"), to: (5, "in1")),
         PatchCable(from: (3, "out"), to: (5, "in2")),
         PatchCable(from: (4, "out"), to: (5, "in3")),

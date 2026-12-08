@@ -335,7 +335,7 @@ pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Ge
         c.connect_named(note, "pitch", phase, "pitch")?;
         c.connect_named(phase, "phase", saw, "phase")?;
         c.connect_named(saw, "out", svf, "in")?;
-        c.connect_named(svf, "lowpass", amp, "in")?;
+        c.connect_named(svf, "low_pass", amp, "in")?;
         filters.push(svf);
         c.connect_named(note, "gate", amp, "level")?;
         c.set_param_named(amp, "gain", if voice == 0 { 0.2 } else { 0.0 })?;
@@ -354,7 +354,7 @@ pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Ge
             // the Spectrum listens before it.
             if v % SPECTRUM_EVERY == 0 {
                 let spectrum = c.add_module("loom.display.spectrum")?;
-                c.connect_named(*svf, "lowpass", spectrum, "in")?;
+                c.connect_named(*svf, "low_pass", spectrum, "in")?;
             }
         }
     }

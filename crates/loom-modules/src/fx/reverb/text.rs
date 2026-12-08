@@ -15,10 +15,10 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
     let mode = Reverb::mode_of(params[Reverb::MODE]);
     let decay = time_text(params[Reverb::DECAY]);
     let predelay = time_text(params[Reverb::PREDELAY]);
-    let size = params[Reverb::SIZE].round();
+    let size = (params[Reverb::SIZE].clamp(0.0, 1.0) * 100.0).round();
     let name = if mode == SHIMMER {
         let interval = INTERVALS[Reverb::interval_of(params[Reverb::INTERVAL]) as usize].to_lowercase();
-        let amount = params[Reverb::SHIMMER].clamp(0.0, 100.0).round();
+        let amount = (params[Reverb::SHIMMER].clamp(0.0, 1.0) * 100.0).round();
         format!("{}, {interval}. Shimmer {amount}%", MODES[mode as usize])
     } else {
         MODES[mode as usize].to_string()

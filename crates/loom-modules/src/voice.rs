@@ -142,8 +142,8 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Sum", "Average", "Last", "Lowest", "Highest"]),
         ParamSpec {
-            name: "handoff",
-            label: "Gate hand-off",
+            name: "hand_off",
+            label: "Hand-off",
             description: "When the selected voice changes between held voices: keep the gate high, or drop it for one sample so an envelope starts again.",
             min: 0.0,
             max: 1.0,
@@ -156,7 +156,7 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[2, 3, 4]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "handoff")]),
+    panel: Panel::new(6, 4, &[Widget::select(0, 0, "mode"), Widget::select(0, 2, "hand_off")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -187,7 +187,7 @@ impl Merge {
     const OUT: usize = MERGE.output_index("out").unwrap();
     const GATE_OUT: usize = MERGE.output_index("gate").unwrap();
     const MODE: usize = MERGE.param_index("mode").unwrap();
-    const HANDOFF: usize = MERGE.param_index("handoff").unwrap();
+    const HANDOFF: usize = MERGE.param_index("hand_off").unwrap();
 
     /// True when `candidate` should replace `previous` in Lowest (mode 3) or
     /// Highest (mode 4). A non-finite value never wins over a finite one

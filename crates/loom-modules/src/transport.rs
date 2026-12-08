@@ -51,8 +51,8 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         PortSpec {
-            name: "bar-phase",
-            label: "Bar",
+            name: "bar_phase",
+            label: "Bar phase",
             signal: SignalType::Phase,
             description: "Rises from 0 to 1 once per bar.",
             default: PortDefault::Value(0.0),
@@ -60,8 +60,8 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "beat-phase",
-            label: "Beat",
+            name: "beat_phase",
+            label: "Beat phase",
             signal: SignalType::Phase,
             description: "Rises from 0 to 1 once per beat. A beat is the note value of the bottom number, so an eighth note in 6/8.",
             default: PortDefault::Value(0.0),
@@ -78,7 +78,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "bar",
+            name: "on_bar",
             label: "On bar",
             signal: SignalType::Gate,
             description: "Fires at the start of each bar while the transport runs.",
@@ -87,7 +87,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "beat",
+            name: "on_beat",
             label: "On beat",
             signal: SignalType::Gate,
             description: "Fires at the start of each beat while the transport runs.",
@@ -127,8 +127,8 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         }
         .key_step(1.0),
         ParamSpec {
-            name: "numerator",
-            label: "Beats",
+            name: "beats",
+            label: "Beats per bar",
             description: "The top number of the time signature: how many beats in a bar.",
             min: 1.0,
             max: 32.0,
@@ -138,8 +138,8 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         }
         .integer(),
         ParamSpec {
-            name: "denominator",
-            label: "Note",
+            name: "beat_unit",
+            label: "Beat unit",
             description: "The bottom number of the time signature: the note value of one beat.",
             min: 0.0,
             max: 4.0,
@@ -184,8 +184,8 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             Widget::light(3, crate::phase::RING_ONE_ROWS, "beat"),
             Widget::momentary(0, crate::phase::RING_ONE_ROWS + 2, "reset"),
             Widget::number(6, crate::phase::RING_ONE_ROWS, "tempo"),
-            Widget::knob(6, crate::phase::RING_ONE_ROWS + 2, "numerator"),
-            Widget::knob(9, crate::phase::RING_ONE_ROWS + 2, "denominator"),
+            Widget::knob(6, crate::phase::RING_ONE_ROWS + 2, "beats"),
+            Widget::knob(9, crate::phase::RING_ONE_ROWS + 2, "beat_unit"),
         ],
     ),
     displays: &[
@@ -224,7 +224,7 @@ pub static TRANSPORT: ModuleDescriptor = ModuleDescriptor {
 const TRANSPORT_FACE: loom_core::FaceSpec = crate::phase::ring_face(
     &[],
     loom_core::RingForm::One {
-        output: "bar-phase",
+        output: "bar_phase",
         words: "Bar phase",
         from_transport: false,
         running: None,
@@ -233,8 +233,8 @@ const TRANSPORT_FACE: loom_core::FaceSpec = crate::phase::ring_face(
 
 /// Parameter indices.
 const TEMPO: usize = TRANSPORT.param_index("tempo").unwrap();
-const NUMERATOR: usize = TRANSPORT.param_index("numerator").unwrap();
-const DENOMINATOR: usize = TRANSPORT.param_index("denominator").unwrap();
+const NUMERATOR: usize = TRANSPORT.param_index("beats").unwrap();
+const DENOMINATOR: usize = TRANSPORT.param_index("beat_unit").unwrap();
 const RUN: usize = TRANSPORT.param_index("run").unwrap();
 const RESET: usize = TRANSPORT.param_index("reset").unwrap();
 

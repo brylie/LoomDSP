@@ -88,7 +88,7 @@ pub static SOURCE: RoleDescriptor = RoleDescriptor {
             "Position in the wave, from 0 to 1. Replaces the source's own phase.",
         ),
         optional_port(
-            "pm",
+            "phase_mod",
             "Phase mod",
             SignalType::Modulation,
             "Moves where the wave is read, in cycles: 1 is one whole cycle. A smooth modulator, such as a sine, keeps the pitch.",

@@ -52,7 +52,7 @@ fn wet(mode: f32, seconds: f64) -> Harness {
         .sample_rate(RATE)
         .seconds(seconds)
         .param("mode", mode)
-        .param("predelay", 0.0)
+        .param("pre_delay", 0.0)
         .param("modulation", 0.0)
         .param("mix", 1.0)
 }
@@ -166,10 +166,9 @@ fn the_tail_at_250_hz_falls_in_the_decay() {
 /// diffusion 70% and 100% (rules 10 and 11).
 #[test]
 fn cloud_at_full_diffusion_falls_in_the_decay() {
-    let mut cases: Vec<(f32, f32, f32, f32, f64)> =
-        [0.5, 2.8, 20.0].map(|decay| (decay, 100.0, 70.0, RATE, 0.1)).to_vec();
-    cases.push((1.0, 70.0, 100.0, 44_100.0, 0.05));
-    cases.push((1.0, 100.0, 100.0, 44_100.0, 0.05));
+    let mut cases: Vec<(f32, f32, f32, f32, f64)> = [0.5, 2.8, 20.0].map(|decay| (decay, 1.0, 0.7, RATE, 0.1)).to_vec();
+    cases.push((1.0, 0.7, 1.0, 44_100.0, 0.05));
+    cases.push((1.0, 1.0, 1.0, 44_100.0, 0.05));
     for (decay, diffusion, size, rate, within) in cases {
         for (side_index, measured) in cloud_decay(decay, diffusion, size, rate).into_iter().enumerate() {
             assert!(
@@ -188,14 +187,14 @@ fn cloud_at_full_diffusion_falls_in_the_decay() {
 #[test]
 fn cloud_short_decays_ring_at_most_a_fifth_longer() {
     for rate in [44_100.0, 48_000.0] {
-        for (side_index, measured) in cloud_decay(0.5, 100.0, 100.0, rate).into_iter().enumerate() {
+        for (side_index, measured) in cloud_decay(0.5, 1.0, 1.0, rate).into_iter().enumerate() {
             let longer = measured / 0.5 - 1.0;
             assert!(
                 (-0.1..0.2).contains(&longer),
                 "0.5 s, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
             );
         }
-        for (side_index, measured) in cloud_decay(0.3, 100.0, 100.0, rate).into_iter().enumerate() {
+        for (side_index, measured) in cloud_decay(0.3, 1.0, 1.0, rate).into_iter().enumerate() {
             assert!(
                 measured <= 1.8 * 0.3,
                 "0.3 s, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
@@ -226,7 +225,7 @@ fn cloud_decay(decay: f32, diffusion: f32, size: f32, rate: f32) -> [f64; 2] {
 /// alone (rule 12).
 #[test]
 fn modulation_leaves_the_decay_alone() {
-    let render = impulse_response(1.0, 2.8, &[("modulation", 25.0)]);
+    let render = impulse_response(1.0, 2.8, &[("modulation", 0.25)]);
     for side_index in 0..2 {
         let low = band(side(&render, side_index), 250.0, 1.0);
         let measured = decay_time(&low, deepest(2.8));
@@ -276,7 +275,7 @@ fn burst_decay(mode: f32, hz: f32, changes: &[(&str, f32)]) -> f64 {
 /// within 15%, and the decay at 250 Hz is within 10% of 2.8 s (rule 11).
 #[test]
 fn full_damping_makes_highs_fade_ten_times_faster() {
-    let changes = [("damping", 100.0), ("size", 70.0)];
+    let changes = [("damping", 1.0), ("size", 0.7)];
     for (mode, name) in MODES {
         let low = burst_decay(mode, 250.0, &changes);
         let high = burst_decay(mode, 5_000.0, &changes);
@@ -313,9 +312,9 @@ fn the_output_is_bounded_and_the_tail_falls_at_the_longest_decay() {
                 .seconds(playing + falling)
                 .param("mode", mode)
                 .param("decay", 60.0)
-                .param("output", 24.0)
+                .param("output", 3.981072)
                 .param("mix", 1.0)
-                .param("shimmer", 100.0)
+                .param("shimmer", 1.0)
                 .stereo_input("in", [stopping(1), stopping(2)]);
             if swept {
                 for step in 0..((playing + falling) * 100.0) as usize {
@@ -406,12 +405,12 @@ fn the_mix_is_equal_power() {
 #[test]
 fn spring_falls_in_the_decay_at_250_hz() {
     let mut cases = Vec::new();
-    for size in [0.0, 70.0, 100.0] {
+    for size in [0.0, 0.7, 1.0] {
         for decay in [1.0, 2.8, 20.0] {
             cases.push((size, decay));
         }
     }
-    cases.extend([(0.0, 0.5), (70.0, 0.5)]);
+    cases.extend([(0.0, 0.5), (0.7, 0.5)]);
     for (size, decay) in cases {
         let render = impulse_response(4.0, decay, &[("size", size)]);
         for side_index in 0..2 {
@@ -432,7 +431,7 @@ fn spring_falls_in_the_decay_at_250_hz() {
 #[test]
 fn spring_falls_in_the_decay_at_other_rates() {
     for rate in [44_100.0, 96_000.0] {
-        for size in [0.0, 100.0] {
+        for size in [0.0, 1.0] {
             for decay in [1.0f32, 2.8] {
                 let render = wet(4.0, 1.5 * f64::from(decay))
                     .sample_rate(rate)
@@ -484,12 +483,12 @@ fn energy_left_db(signal: &[f32]) -> Vec<f64> {
 fn shimmer_falls_60_db_within_twice_the_decay_or_0_6_s() {
     let cases = [
         (0.1_f32, 0.0),
-        (0.1, 70.0),
-        (0.1, 100.0),
-        (0.3, 70.0),
-        (1.0, 70.0),
-        (3.0, 70.0),
-        (10.0, 70.0),
+        (0.1, 0.7),
+        (0.1, 1.0),
+        (0.3, 0.7),
+        (1.0, 0.7),
+        (3.0, 0.7),
+        (10.0, 0.7),
     ];
     for (interval, name) in [(0.0, "octave up"), (1.0, "fifth up"), (2.0, "octave down")] {
         for (decay, size) in cases {
@@ -502,7 +501,7 @@ fn shimmer_falls_60_db_within_twice_the_decay_or_0_6_s() {
                 .param("decay", decay)
                 .param("size", size)
                 .param("damping", 0.0)
-                .param("shimmer", 100.0)
+                .param("shimmer", 1.0)
                 .param("interval", interval)
                 .stereo_input("in", [impulse(1.0), impulse(1.0)])
                 .render();
@@ -565,7 +564,7 @@ fn shimmer_moves_the_tail_by_its_interval() {
     };
     let tail = |interval: f32| {
         wet(5.0, 1.5)
-            .param("shimmer", 100.0)
+            .param("shimmer", 1.0)
             .param("interval", interval)
             .stereo_input("in", [burst(), burst()])
             .render()
@@ -595,7 +594,7 @@ fn shimmer_moves_the_tail_by_its_interval() {
 fn shimmer_at_zero_sounds_as_hall() {
     let play = |mode: f32, interval: f32| {
         wet(mode, 1.0)
-            .param("modulation", 25.0)
+            .param("modulation", 0.25)
             .param("mix", 0.4)
             .param("shimmer", 0.0)
             .param("interval", interval)
@@ -643,9 +642,9 @@ fn the_predelay_reaches_0_without_a_click() {
         .param("mode", 0.0)
         .param("modulation", 0.0)
         .param("mix", 1.0)
-        .param("predelay", 0.02)
-        .param_at(1.0, "predelay", 0.0)
-        .param_at(2.0, "predelay", 0.02);
+        .param("pre_delay", 0.02)
+        .param_at(1.0, "pre_delay", 0.0)
+        .param_at(2.0, "pre_delay", 0.02);
     let render = harness.check_block_sizes();
     let left = side(&render, 0);
     let second = RATE as usize;
@@ -679,7 +678,7 @@ fn an_assignment_across_the_bottom_of_the_predelay_does_not_click() {
         c.set_param_named(level, "gain", 0.02).unwrap();
         c.connect_named(sine, "out", level, "in").unwrap();
         let reverb = c.add_module("loom.fx.reverb").unwrap();
-        for (name, value) in [("mode", 0.0), ("modulation", 0.0), ("mix", 1.0), ("predelay", 0.005)] {
+        for (name, value) in [("mode", 0.0), ("modulation", 0.0), ("mix", 1.0), ("pre_delay", 0.005)] {
             c.set_param_named(reverb, name, value).unwrap();
         }
         c.connect_named(level, "out", reverb, "in").unwrap();
@@ -687,7 +686,7 @@ fn an_assignment_across_the_bottom_of_the_predelay_does_not_click() {
         c.set_param_named(lfo, "rate", 0.5).unwrap();
         // 5 ms sits at about 0.29 of the travel, so a depth of 0.4 reaches
         // below the bottom on each cycle, and up to about 45 ms.
-        c.add_assignment_named(lfo, "out", reverb, "predelay", 0.4).unwrap();
+        c.add_assignment_named(lfo, "out", reverb, "pre_delay", 0.4).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(reverb, "out", out, "in").unwrap();
         c.commit().unwrap();

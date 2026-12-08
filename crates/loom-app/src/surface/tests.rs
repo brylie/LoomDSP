@@ -143,7 +143,7 @@ const THREE: &str = r#"Patch(
             metadata: Metadata(name: "Mix"),
             modules: [
                 PatchModule(id: 1, kind: "loom.mix.mixer@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 500.0}, position: Some((300.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0}, position: Some((300.0, 0.0))),
             ],
             exposed: [
                 Exposed(name: "Resonance", module: 2, param: "resonance"),

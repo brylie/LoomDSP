@@ -4,26 +4,6 @@
     "loom.io.midi-note": {
       "params": {
         "bend-range": "bend_range"
-      },
-      "values": {
-        "mode": {
-          "voice_mode": true
-        }
-      }
-    },
-    "loom.voice.assign": {
-      "values": {
-        "mode": {
-          "voice_mode": true
-        }
-      }
-    },
-    "loom.io.midi-controller": {
-      "version": 2,
-      "values": {
-        "source": {
-          "bend_source": true
-        }
       }
     },
     "loom.clock.transport": {
@@ -137,7 +117,8 @@
       },
       "values": {
         "resonance": {
-          "svf_resonance": true
+          "svf_resonance": true,
+          "old_default": 0.2
         }
       }
     },
@@ -194,7 +175,8 @@
           "scale": 0.01
         },
         "output": {
-          "db_to_gain": true
+          "db_to_gain": true,
+          "most": 3.981072
         },
         "note": {
           "add": 6
@@ -223,7 +205,8 @@
           "scale": 0.01
         },
         "output": {
-          "db_to_gain": true
+          "db_to_gain": true,
+          "most": 3.981072
         }
       }
     },
@@ -234,7 +217,8 @@
       },
       "values": {
         "output": {
-          "db_to_gain": true
+          "db_to_gain": true,
+          "most": 15.848932
         }
       }
     },
@@ -245,7 +229,8 @@
       },
       "values": {
         "output": {
-          "db_to_gain": true
+          "db_to_gain": true,
+          "most": 3.981072
         }
       }
     },
@@ -253,7 +238,8 @@
       "version": 2,
       "values": {
         "output": {
-          "db_to_gain": true
+          "db_to_gain": true,
+          "most": 3.981072
         }
       }
     },
@@ -264,8 +250,14 @@
           "scale": 0.01
         },
         "output": {
-          "db_to_gain": true
+          "db_to_gain": true,
+          "most": 3.981072
         }
+      }
+    },
+    "loom.role.source": {
+      "inputs": {
+        "pm": "phase_mod"
       }
     }
   }

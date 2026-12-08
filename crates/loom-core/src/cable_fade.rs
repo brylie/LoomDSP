@@ -37,7 +37,7 @@ pub const SELECT_MEMBER_INPUT: &str = "member";
 /// The parameter of a Member module that holds the member it picks.
 pub const MEMBER_PARAM: &str = "member";
 /// The parameter of a Sum that scales the sum.
-pub const SUM_GAIN_PARAM: &str = "gain";
+pub const SUM_FACTOR_PARAM: &str = "factor";
 /// The parameter of a Select that counts its members.
 pub const SELECT_MEMBERS_PARAM: &str = "members";
 /// The display value a Swap fade sets to 1 once it plays its new part alone.

@@ -685,8 +685,8 @@ fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
     let c = &mut ui.app_mut().session.controller;
     let transport = c.transport_module().unwrap();
     c.set_param_named(transport, "tempo", 60.0).unwrap();
-    c.set_param_named(transport, "numerator", 6.0).unwrap();
-    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    c.set_param_named(transport, "beats", 6.0).unwrap();
+    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
     assert_steps_apart(&mut ui, 3, 0, 460..=540);
 }
 

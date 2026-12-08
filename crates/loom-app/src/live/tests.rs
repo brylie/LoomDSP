@@ -198,7 +198,7 @@ fn meters_on_the_subtractive_patch_rise_fall_and_change_colour() {
         parts.controller.output_ref(meter, "out").unwrap()
     };
     let vca = level_meter(8, "out");
-    let filter = level_meter(4, "lowpass");
+    let filter = level_meter(4, "low_pass");
     let mut live = Live::new();
     live.sync(&mut parts.controller, &BTreeSet::from([vca, filter]));
     parts.controller.commit().unwrap();

@@ -329,7 +329,7 @@ fn handed_off_with(mode: f32, handoff: f32) -> loom_test::Render {
     Harness::new(&MERGE)
         .frames(1024)
         .param("mode", mode)
-        .param("handoff", handoff)
+        .param("hand_off", handoff)
         .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
         .bundle_input(
             "gate",
@@ -388,7 +388,7 @@ fn establishing_the_choice_is_not_a_hand_off() {
     // From Sum into Highest at frame 350 moves the choice to voice 2.
     let from_sum = Harness::new(&MERGE)
         .frames(1024)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .bundle_input("in", values())
         .bundle_input("gate", gates())
         .param_at(350.0 / 48000.0, "mode", 4.0)
@@ -401,7 +401,7 @@ fn establishing_the_choice_is_not_a_hand_off() {
         .param("mode", 2.0)
         .bundle_input("in", values())
         .bundle_input("gate", gates())
-        .param_at(300.0 / 48000.0, "handoff", 1.0)
+        .param_at(300.0 / 48000.0, "hand_off", 1.0)
         .check_block_sizes();
     assert_eq!(switched_on.output("out")[300], 2.0);
     assert_eq!(low_frames(&switched_on), []);
@@ -410,7 +410,7 @@ fn establishing_the_choice_is_not_a_hand_off() {
     let first_frame = Harness::new(&MERGE)
         .frames(256)
         .param("mode", 4.0)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .bundle_input("in", values())
         .check_block_sizes();
     assert_eq!(first_frame.output("out")[0], 2.0);
@@ -423,7 +423,7 @@ fn a_change_between_selection_modes_hands_off() {
     let render = Harness::new(&MERGE)
         .frames(1024)
         .param("mode", 3.0)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
         .param_at(200.0 / 48000.0, "mode", 4.0)
         .check_block_sizes();
@@ -440,7 +440,7 @@ fn consecutive_hand_offs_each_drop_the_gate() {
     let render = Harness::new(&MERGE)
         .frames(512)
         .param("mode", 2.0)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .bundle_input(
             "in",
             vec![Signal::constant(1.0), Signal::constant(2.0), Signal::constant(3.0)],
@@ -460,7 +460,7 @@ fn a_stereo_hand_off_drops_both_gate_sides() {
     let render = Harness::new(&MERGE)
         .frames(512)
         .param("mode", 3.0)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .stereo_bundle_input(
             "in",
             vec![
@@ -500,7 +500,7 @@ fn a_move_from_a_released_voice_is_not_a_hand_off() {
         Harness::new(&MERGE)
             .frames(512)
             .param("mode", 2.0)
-            .param("handoff", handoff)
+            .param("hand_off", handoff)
             .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
             .bundle_input(
                 "gate",
@@ -527,7 +527,7 @@ fn reset_and_copy_keep_the_hand_off_rule() {
     let harness = Harness::new(&MERGE)
         .frames(512)
         .param("mode", 2.0)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .bundle_input("in", vec![Signal::constant(1.0), Signal::constant(2.0)])
         .bundle_input("gate", vec![Signal::constant(1.0), rise(100)]);
     let render = harness.check_block_sizes();

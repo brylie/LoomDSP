@@ -25,7 +25,7 @@ fn lit_comb() -> String {
                 PatchModule(id: 7, kind: "loom.display.meter@1"),
                 PatchModule(id: 8, kind: "loom.osc.sine@1"),
                 PatchModule(id: 9, kind: "loom.display.scope@1"),
-                PatchModule(id: 10, kind: "loom.clock.clock@1"),
+                PatchModule(id: 10, kind: "loom.clock.clock@2"),
             ],
             cables: [
                 PatchCable(from: (5, "out"), to: (6, "gate")),
@@ -77,7 +77,7 @@ fn widget(app: &App, part: u32, name: &str) -> usize {
 
 /// Swaps the slot to the SVF, and plays past the fade.
 fn to_svf(app: &mut App, slot: u32) {
-    let to = SwapTarget::Module("loom.filter.multimode@1".to_string());
+    let to = SwapTarget::Module("loom.filter.multimode@2".to_string());
     let _ = app.send(Message::SwapSlot { slot, to });
     app.process(600);
     let _ = app.send(Message::Tick);

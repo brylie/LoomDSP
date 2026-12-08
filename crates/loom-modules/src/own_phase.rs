@@ -86,7 +86,7 @@ pub(crate) const PHASE_PORT: PortSpec = PortSpec {
 /// adds to the phase the wave reads, after the own phase or a cable is
 /// chosen (oscillators.md, rules 10 and 11).
 pub(crate) const PM_PORT: PortSpec = PortSpec {
-    name: "pm",
+    name: "phase_mod",
     label: "Phase mod",
     signal: SignalType::Modulation,
     description: "Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch.",
@@ -192,7 +192,10 @@ impl OwnPhasePorts {
             matches!(descriptor.input_index("phase"), Some(1)),
             "phase must be input 1"
         );
-        assert!(matches!(descriptor.input_index("pm"), Some(2)), "pm must be input 2");
+        assert!(
+            matches!(descriptor.input_index("phase_mod"), Some(2)),
+            "phase_mod must be input 2"
+        );
         Self {
             phase_in: 1,
             tune: descriptor.param_index("tune").unwrap(),

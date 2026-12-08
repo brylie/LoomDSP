@@ -231,7 +231,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         .add_assignment_named(source, "out", filter, "cutoff", 0.2)
         .unwrap();
     let off = controller
-        .add_assignment_named(filter, "lowpass", filter, "cutoff", 0.1)
+        .add_assignment_named(filter, "low_pass", filter, "cutoff", 0.1)
         .unwrap();
     controller.set_assignment_enabled(off, false).unwrap();
     let d = controller.graph().node(filter).unwrap().descriptor;
@@ -564,13 +564,13 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
 }
 
 /// The controls whose longest values are cut in their caption's place while
-/// they have the focus: a Clock rate's dotted and triplet names, which Gate
+/// they have the focus: a Clock note length's dotted and triplet names, which Gate
 /// Shaper's two note knobs share. The value field and the inspector show
 /// them whole. An octave is a whole number, so its value fits.
 const VALUES_CUT: [(&str, &str); 3] = [
-    ("loom.clock.clock", "rate"),
+    ("loom.clock.clock", "note"),
     ("loom.gate.shaper", "delay_note"),
-    ("loom.gate.shaper", "length_note"),
+    ("loom.gate.shaper", "note"),
 ];
 
 /// Every built-in module's parameter values at their defaults, and again at
@@ -1110,7 +1110,7 @@ fn tiles_show_labels_not_names() {
     let knob = &panel_view(divide).widgets[0];
     assert_eq!(knob.label, "Division");
     assert_eq!(knob.hover.description, "Fires on every Nth trigger.");
-    assert_eq!(knob.hover.name.as_deref(), Some("n"));
+    assert_eq!(knob.hover.name.as_deref(), Some("division"));
     let reset = port_view(&divide.inputs[1], loom_core::Width::MONO);
     assert_eq!(reset.label, "Reset");
     assert_eq!(reset.hover.name, None, "`reset` reads the same as \"Reset\"");
@@ -2499,9 +2499,9 @@ fn the_played_transport_is_the_transport_tiles() {
     let transport = c.add_module("loom.clock.transport").unwrap();
     c.commit().unwrap();
     c.set_param_named(transport, "tempo", 90.0).unwrap();
-    c.set_param_named(transport, "numerator", 6.0).unwrap();
+    c.set_param_named(transport, "beats", 6.0).unwrap();
     // The denominator's choices are 1, 2, 4, 8, and 16.
-    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
     assert_eq!(played_tempo(c), 90.0);
     assert_eq!(played_signature(c), loom_core::TimeSignature::new(6, 8));
 }

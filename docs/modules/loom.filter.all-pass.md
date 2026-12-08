@@ -62,7 +62,7 @@ Patch(
     metadata: Metadata(name: "Allpass Diffuser"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.pulse@1", params: {"width": 0.1}),
-        PatchModule(id: 2, kind: "loom.filter.all-pass@1", params: {"time": 0.02, "gain": 0.6}),
+        PatchModule(id: 2, kind: "loom.filter.all-pass@1", params: {"time": 0.02, "feedback": 0.6}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],
     cables: [

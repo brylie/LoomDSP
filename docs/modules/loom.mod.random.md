@@ -69,7 +69,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 3, kind: "loom.phase.trigger@1"),
-        PatchModule(id: 4, kind: "loom.mod.random@1", params: {"mode": 1, "low": -0.2, "high": 0.2, "step": 0.3, "glide": 0.05}),
+        PatchModule(id: 4, kind: "loom.mod.random@1", params: {"mode": 1, "low": -0.2, "high": 0.2, "walk_size": 0.3, "glide": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),

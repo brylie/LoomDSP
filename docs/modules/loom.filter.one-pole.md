@@ -62,7 +62,7 @@ Patch(
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
-        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+        PatchCable(from: (2, "low_pass"), to: (3, "in")),
     ],
 )
 ```

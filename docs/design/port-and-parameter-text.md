@@ -11,7 +11,7 @@ Every port and parameter carries a short label and a one-sentence description, s
 
 ## Goal
 
-A user hovers over the `division` knob on Clock Divide and wants to know what it does. The knob should say "Division", and the tooltip "Fires on every Nth trigger."
+A user hovers over the `division` knob on Clock Divide and wants to know what it does. The knob should say "Division", and the tooltip "How many clocks make one firing."
 
 ## Behaviour
 
@@ -180,7 +180,7 @@ For the parameters of modules a player can add, the label says what the control 
 
 ### Rules
 
-1. **A share of a whole is saved 0 to 1, or -1 to 1 where it has a sign.** `.percent()` shows it as the value times 100: 0.55 reads "55%", and a typed "55%" sets 0.55. A parameter never has the unit "%". *Why:* a saved 0.5 then means half on every module (audit A-02).
+1. **A share of a whole is saved 0 to 1, or -1 to 1 where it has a sign.** `.percent()` shows it as the value times 100: 0.55 reads "55%", and a typed "55%" sets 0.55. A parameter never has the unit "%". A percent past 100 is allowed only for a factor whose usual display is a percent, such as Width, saved 0 to 2 and shown 0 to 200%; the registry test lists each by module and key. *Why:* a saved 0.5 then means half on every module (audit A-02).
 2. **A trim on a signal is saved as a linear factor** and uses the decibel mapping ([modulation](modulation.md#parameter-mapping)), so its knob reaches silence at the bottom. *Why:* the gain modules multiply, and one form for every trim means `"output": 0.5` is −6 dB everywhere (audit A-03).
 3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Level Constant's level. It is read as written.
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
@@ -200,7 +200,7 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 
 - [ ] Every key of every built-in module follows the key rules: the form, and every word is a whole word or on the allowed list (test over the registry).
 - [ ] Every label and choice name is in sentence case, with the allowed acronyms and symbols (test over the registry).
-- [ ] No parameter has the unit "%"; every percent parameter lies within -1 to 1 (test over the registry).
+- [ ] No parameter has the unit "%"; every percent parameter lies within -1 to 1, except a listed factor shown past 100% (test over the registry).
 - [ ] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry).
 - [ ] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test).
 - [ ] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`).

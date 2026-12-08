@@ -18,14 +18,14 @@ const VOICE: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.4}, position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.109482}, position: Some((200.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("high"), position: Some((400.0, 120.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
-                PatchCable(from: (3, "highpass"), to: (5, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
+                PatchCable(from: (3, "high_pass"), to: (5, "in")),
             ],
             exposed: [Exposed(name: "Cutoff", module: 3, param: "cutoff")],
         ),
@@ -605,7 +605,7 @@ const COMB_SLOT: &str = r#"Patch(
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
                 PatchCable(from: (2, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],
             roles: ["loom.role.filter@1"],
@@ -619,7 +619,7 @@ const COMB_SLOT: &str = r#"Patch(
                 PatchModule(id: 9, kind: "loom.struct.slot@1", label: Some("Filter"), slot: Some(Slot(
                     role: "loom.role.filter@1",
                     part: Some(3),
-                    held: {Module("loom.filter.multimode@1"): Held(params: {"cutoff": 800.0, "resonance": 0.4})},
+                    held: {Module("loom.filter.multimode@2"): Held(params: {"cutoff": 800.0, "resonance": 0.4})},
                 ))),
             ],
             cables: [
@@ -684,7 +684,7 @@ fn undo_restores_the_links_a_swap_removed() {
     );
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@1".to_string()),
+        to: SwapTarget::Module("loom.filter.multimode@2".to_string()),
     });
     assert_eq!(
         app.alerts.status(),
@@ -781,7 +781,7 @@ fn swapping_back_to_a_held_sub_patch_from_the_app() {
     let slot = inside(&app, 9);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@1".to_string()),
+        to: SwapTarget::Module("loom.filter.multimode@2".to_string()),
     });
     app.process(600);
     app.session.selection = std::collections::BTreeSet::from([slot]);
@@ -1297,7 +1297,7 @@ fn slot_steps_in_a_row_come_back() {
     for sub_patch in [false, true] {
         let mut app = if sub_patch { app_with(COMB_SLOT) } else { app_of(sine) };
         let (slot, kinds) = if sub_patch {
-            (inside(&app, 9), ["loom.filter.ladder@1", "loom.filter.multimode@1"])
+            (inside(&app, 9), ["loom.filter.ladder@1", "loom.filter.multimode@2"])
         } else {
             let role = "loom.role.source".to_string();
             let _ = app.send(Message::MakeSlot { module: 2, role });

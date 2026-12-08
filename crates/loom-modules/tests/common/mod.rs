@@ -215,7 +215,7 @@ pub fn selector(mode: f32) -> Harness {
         .param("mode", mode)
         .param("count", 8.0)
         .param("fade", 0.0)
-        .input("step", pulses(500));
+        .input("clock", pulses(500));
     (1..=8).fold(harness, |h, n| {
         h.input(&format!("in{n}"), Signal::constant(n as f32 / 8.0))
     })

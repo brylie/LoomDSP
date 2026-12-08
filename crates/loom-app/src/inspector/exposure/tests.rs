@@ -161,7 +161,7 @@ fn a_surface_control_has_expose_further_out_and_unexpose_on_its_own_surface() {
     let mut app = app_of(VOICE);
     let random = module_of(&app, "loom.mod.random");
     let step = app.session.controller.graph().node(ModuleId(random)).unwrap();
-    let step = step.descriptor.param_index("step").unwrap();
+    let step = step.descriptor.param_index("walk_size").unwrap();
     let _ = app.send(Message::Inspector(crate::inspector::Message::Expose {
         module: random,
         index: step,
@@ -382,7 +382,7 @@ const NESTED: &str = r#"Patch(
     subpatches: {
         "inner": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((0.0, 0.0)))],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         ),
         "outer": SubPatch(

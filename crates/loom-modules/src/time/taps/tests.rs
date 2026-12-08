@@ -116,7 +116,7 @@ fn pass_response(gain: f32, block: usize, length: usize) -> Vec<f32> {
         max_block: block,
     });
     module.set_param(PASS_TIME, 0.01);
-    module.set_param(PASS_GAIN, gain);
+    module.set_param(PASS_FEEDBACK, gain);
     module.reset();
     let impulse: Vec<f32> = (0..length).map(|i| if i == 0 { 1.0 } else { 0.0 }).collect();
     let silence = vec![0.0; block];
@@ -216,7 +216,7 @@ fn the_time_handle_names_the_stem_it_sits_on() {
     let pass = |seconds: f32, gain: f32, rate: f64| {
         let mut params: Vec<f32> = ALLPASS.params.iter().map(|p| p.default).collect();
         params[PASS_TIME] = seconds;
-        params[PASS_GAIN] = gain;
+        params[PASS_FEEDBACK] = gain;
         pass_stems(&params, TEMPO, rate).handle_stems
     };
     assert_eq!(pass(0.0103, 0.5, 48_000.0), [Some(1)], "after the stem at 0");

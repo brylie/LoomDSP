@@ -79,7 +79,7 @@ fn the_sidechain_sets_the_gain() {
         .param("attack", 0.001)
         .param("release", 0.01)
         .render();
-    let gain = render.output("gain");
+    let gain = render.output("factor");
     assert_eq!(gain[11_000], 1.0, "a quiet key leaves it alone");
     assert!((db(gain[gain.len() - 1]) - -20.0).abs() < 0.01, "a loud key ducks it");
 }
@@ -92,7 +92,7 @@ fn with_no_sidechain_the_input_sets_the_gain() {
         .input("in", sine(1.0))
         .param("attack", 0.001)
         .render();
-    assert!(peak(render.output("gain"), 1) < 1.0);
+    assert!(peak(render.output("factor"), 1) < 1.0);
 }
 
 /// With level match on, a compressed signal comes back to the loudness of the input.
@@ -180,11 +180,11 @@ fn every_module_recovers_from_huge_samples() {
                         .param("match", level_match)
                         .render();
                     let name = format!("{huge} mode {mode} detect {detect} match {level_match}");
-                    check(name.clone(), &render, &["out", "gain"], 1.0);
+                    check(name.clone(), &render, &["out", "factor"], 1.0);
                     // Quiet input, below the default threshold: it passes
                     // unless Expand or Gate has closed. Either way the gain is
                     // not stuck at nothing or at a bad value.
-                    let gain = *render.output("gain").last().unwrap();
+                    let gain = *render.output("factor").last().unwrap();
                     assert!((0.0..=1.0).contains(&gain), "{name}: gain {gain}");
                 }
             }
@@ -381,7 +381,7 @@ fn the_dynamics_curve_agrees_with_the_sound() {
             harness = harness.param(spec.name, *value);
         }
         let render = harness.render();
-        let measured = level + db(peak(render.output("gain"), 4_800));
+        let measured = level + db(peak(render.output("factor"), 4_800));
         let drawn = sample(&values, (level + 60.0) / 60.0, RATE) * 60.0 - 60.0;
         assert!(
             (measured - drawn).abs() < 0.1,

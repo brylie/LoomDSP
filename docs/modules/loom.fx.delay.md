@@ -94,7 +94,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.2}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.4}),
-        PatchModule(id: 5, kind: "loom.fx.delay@1", params: {"mode": 1, "time_mode": 1, "feedback": 50, "spread": 70, "mix": 0.4}),
+        PatchModule(id: 5, kind: "loom.fx.delay@2", params: {"mode": 1, "time_mode": 1, "feedback": 0.5, "spread": 0.7, "mix": 0.4}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

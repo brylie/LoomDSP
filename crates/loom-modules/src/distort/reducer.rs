@@ -4,7 +4,9 @@
 //! [`loom_dsp::filter::svf`] low-pass. Explainer:
 //! `docs/learn/distortion-and-aliasing.md`.
 
+use crate::fx::{OUTPUT_TOP, output_level};
 use crate::osc::{channel_seed, stream_channel};
+use crate::time::MappedKnob;
 use loom_core::signal::pitch;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
@@ -12,7 +14,6 @@ use loom_core::{
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::blend::{Law, MemberFade};
-use loom_dsp::decibels::db_to_gain;
 use loom_dsp::filter::svf::{self, Svf};
 use loom_dsp::reduce::{Dither, Hold, round_to, step_size};
 use loom_rt::Smoothed;
@@ -37,7 +38,7 @@ const SMOOTH_MOVE: f32 = 0.001;
 /// `loom.distort.reducer`: a sample-and-hold, then rounding.
 pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
     id: "loom.distort.reducer",
-    version: 1,
+    version: 2,
     name: "Bit Reducer",
     category: "Distortion",
     family: loom_core::Family::FiltersAndEffects,
@@ -90,11 +91,12 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
             label: "Jitter",
             description: "Moves the length of each hold at random, around the rate.",
             min: 0.0,
-            max: 100.0,
+            max: 1.0,
             default: 0.0,
-            unit: "%",
+            unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .percent()
         .smooth(GLIDE_SECONDS),
         ParamSpec {
             name: "dither",
@@ -131,17 +133,7 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(GLIDE_SECONDS),
-        ParamSpec {
-            name: "output",
-            label: "Output",
-            description: "The level after everything else.",
-            min: -24.0,
-            max: 24.0,
-            default: 0.0,
-            unit: "dB",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(GLIDE_SECONDS),
+        output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Reducer::new(config))),
     panel: Panel::new(
@@ -182,7 +174,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
     let bits = REDUCER.params[Reducer::BITS].value_text(params[Reducer::BITS]);
     let rate = rate_words(params[Reducer::RATE]);
-    let jitter = params[Reducer::JITTER].round() + 0.0;
+    let jitter = (params[Reducer::JITTER] * 100.0).round() + 0.0;
     let mut line = format!("Bit Reducer. {bits} at {rate}, jitter {jitter}%");
     if params[Reducer::DITHER] >= 0.5 {
         line.push_str(", dither");
@@ -216,7 +208,7 @@ struct Reducer {
     rate_hz: f32,
     jitter: Smoothed,
     mix: Smoothed,
-    output: Smoothed,
+    output: MappedKnob,
     dither_on: bool,
     smooth_on: bool,
     hold: Hold,
@@ -261,7 +253,7 @@ impl Reducer {
             rate_hz: rate_default,
             jitter: smoothed(Self::JITTER),
             mix: smoothed(Self::MIX),
-            output: smoothed(Self::OUTPUT),
+            output: MappedKnob::new(&params[Self::OUTPUT], rate),
             dither_on: params[Self::DITHER].default >= 0.5,
             smooth_on,
             hold: Hold::new(channel_seed(JITTER_SEED, 0)),
@@ -320,7 +312,7 @@ impl Module for Reducer {
             };
             let rate = rate_p.at_or(i, glided);
             let rate = loom_dsp::guard(rate).clamp(20.0, 96_000.0);
-            let jitter = loom_dsp::guard(jitter_p.at_or(i, self.jitter.tick())).clamp(0.0, 100.0) / 100.0;
+            let jitter = loom_dsp::guard(jitter_p.at_or(i, self.jitter.tick())).clamp(0.0, 1.0);
             let dithering = dither_p.at_or(i, f32::from(u8::from(self.dither_on))) >= 0.5;
             let smoothing = smooth_p.at_or(i, f32::from(u8::from(self.smooth_on))) >= 0.5;
 
@@ -349,7 +341,7 @@ impl Module for Reducer {
             }
 
             let mix = loom_dsp::guard(mix_p.at_or(i, self.mix.tick())).clamp(0.0, 1.0);
-            let gain = db_to_gain(loom_dsp::guard(output_p.at_or(i, self.output.tick())));
+            let gain = loom_dsp::guard(output_p.at_or(i, self.output.tick()));
             out[i] = gain * ((1.0 - mix) * dry + mix * wet);
         }
     }
@@ -384,15 +376,10 @@ impl Module for Reducer {
     /// The phase to 1, so the next frame is taken; both streams from their
     /// seeds; the filter and the crossfade cleared (rule 25).
     fn reset(&mut self) {
-        for smoothed in [
-            &mut self.bits,
-            &mut self.rate,
-            &mut self.jitter,
-            &mut self.mix,
-            &mut self.output,
-        ] {
+        for smoothed in [&mut self.bits, &mut self.rate, &mut self.jitter, &mut self.mix] {
             smoothed.reset(smoothed.target());
         }
+        self.output.settle();
         self.hold.reset();
         self.dither.reset();
         self.held = 0.0;

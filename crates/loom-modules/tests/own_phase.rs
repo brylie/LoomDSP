@@ -113,14 +113,14 @@ fn every_own_phase_module_runs_its_own_phase() {
 fn every_pm_input_is_input_2_and_moves_the_wave() {
     let modules: Vec<&ModuleDescriptor> = loom_modules::registry()
         .iter()
-        .filter(|d| d.role.factory().is_some() && d.input_index("pm").is_some())
+        .filter(|d| d.role.factory().is_some() && d.input_index("phase_mod").is_some())
         .collect();
     assert!(modules.len() >= 4, "the four oscillators take pm");
     let zeros = [0.0; FRAMES];
     let quarter = [0.25; FRAMES];
     let mut failed = Vec::new();
     for descriptor in modules {
-        let pm = descriptor.input_index("pm").unwrap_or_default();
+        let pm = descriptor.input_index("phase_mod").unwrap_or_default();
         if pm != 2 {
             failed.push(format!("{}: pm is input {pm}, not 2", descriptor.id));
             continue;

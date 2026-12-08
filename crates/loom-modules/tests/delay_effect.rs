@@ -113,7 +113,7 @@ fn each_repeat_is_exactly_half_the_last() {
     let frames = (0.1 * f64::from(RATE)) as usize;
     let render = both(plain(0.1), impulse(0.4), impulse(0.4))
         .param("time", 0.01)
-        .param("feedback", 50.0)
+        .param("feedback", 0.5)
         .render();
     let left = side(&render, 0);
     let input = blocked_impulse(0.4, frames);
@@ -147,7 +147,7 @@ fn feedback_at_100_percent_holds_below_the_knee() {
         let render = both(plain(61.0), burst(level), burst(level))
             .param("mode", mode)
             .param("time", 0.5)
-            .param("feedback", 100.0)
+            .param("feedback", 1.0)
             .param("tone", 0.0)
             .render();
         let left = side(&render, 0);
@@ -202,10 +202,10 @@ fn the_output_is_bounded_at_full_feedback() {
             .param("mode", mode)
             .param("interval", interval)
             .param("taps", 4.0)
-            .param("feedback", 100.0)
+            .param("feedback", 1.0)
             .param("mix", 0.3)
-            .param("output", 24.0)
-            .param("spread", 50.0)
+            .param("output", 3.981072)
+            .param("spread", 0.5)
             .render();
         for s in 0..2 {
             for &y in side(&render, s) {
@@ -244,7 +244,7 @@ fn a_tail_falls_as_feedback_predicts() {
         let render = both(plain(predicted + 2.0), burst(step), burst(step))
             .param("mode", mode)
             .param("time", time as f32)
-            .param("feedback", 70.0)
+            .param("feedback", 0.7)
             .render();
         let left = side(&render, 0);
         let start = ((predicted + 1.0) * f64::from(RATE)) as usize;
@@ -341,8 +341,8 @@ fn a_fade_never_clicks() {
 fn spread_bounces_and_centres() {
     let render = both(plain(0.06), impulse(0.4), Signal::constant(0.0))
         .param("time", 0.01)
-        .param("feedback", 50.0)
-        .param("spread", 100.0)
+        .param("feedback", 0.5)
+        .param("spread", 1.0)
         .render();
     let (left, right) = (side(&render, 0), side(&render, 1));
     for k in 1..=4 {
@@ -355,8 +355,8 @@ fn spread_bounces_and_centres() {
 
     let render = both(plain(0.06), impulse(0.4), Signal::constant(0.0))
         .param("time", 0.01)
-        .param("feedback", 50.0)
-        .param("spread", 50.0)
+        .param("feedback", 0.5)
+        .param("spread", 0.5)
         .render();
     let (left, right) = (side(&render, 0), side(&render, 1));
     assert!(left[480] > 0.0 && right[480] == 0.0);
@@ -415,7 +415,7 @@ fn a_mono_input_gives_equal_sides() {
     let delay = c.add_module("loom.fx.delay").unwrap();
     c.connect_named(voice, "out", delay, "in").unwrap();
     c.connect_named(delay, "out", out, "in").unwrap();
-    c.set_param_named(delay, "feedback", 60.0).unwrap();
+    c.set_param_named(delay, "feedback", 0.6).unwrap();
     c.commit().unwrap();
     let note = Note {
         note: 60,
@@ -539,7 +539,7 @@ fn an_offset_cannot_climb_in_the_loop() {
     };
     let render = both(plain(10.0), pulse(), pulse())
         .param("time", 0.1037)
-        .param("feedback", 90.0)
+        .param("feedback", 0.9)
         .render();
     let (_, top) = loudest(side(&render, 0), 0, 480_000);
     assert!(top.abs() < 0.6 * KNEE, "the loop reached {top}");
@@ -634,8 +634,8 @@ fn every_mode_is_block_size_invariant() {
             .input("in", burst)
             .param("mode", mode)
             .param("time", 0.08)
-            .param("feedback", 80.0)
-            .param("spread", 40.0)
+            .param("feedback", 0.8)
+            .param("spread", 0.4)
             .param_at(0.3, "time", 0.051)
             .param_at(0.4, "tone", -0.5)
             .param("taps", 3.0)
@@ -671,7 +671,7 @@ fn a_mode_change_keeps_the_echoes() {
             .input("in", sine())
             .param("mode", from)
             .param("time", 0.1)
-            .param("feedback", 70.0)
+            .param("feedback", 0.7)
             .param("mix", 1.0)
             .param_at(0.35, "mode", to)
             .render();
@@ -760,7 +760,7 @@ fn reset_copy_and_recovery() {
         .seconds(0.5)
         .input("in", Signal::from_fn(|frame| (frame as f32 * 0.02).sin() * 0.5))
         .param("mode", 1.0)
-        .param("feedback", 70.0)
+        .param("feedback", 0.7)
         .param("time", 0.05);
     harness.check_reset();
     harness.check_copy_state_repeatable(9_000);
@@ -778,7 +778,7 @@ fn taps_split_the_time_and_keep_the_feedback() {
     let render = both(plain(0.25), impulse(1.0), impulse(1.0))
         .param("time", 0.1)
         .param("taps", 4.0)
-        .param("feedback", 50.0)
+        .param("feedback", 0.5)
         .render();
     let out = side(&render, 0);
     let input = blocked_impulse(1.0, frames);
@@ -878,7 +878,7 @@ fn leaving_a_wobble_with_taps_does_not_step() {
             .param("mode", from)
             .param("time", 0.12)
             .param("taps", 4.0)
-            .param("wobble", 100.0)
+            .param("wobble", 1.0)
             .param("change", 1.0)
             .param("feedback", 0.0)
             .param("mix", 1.0)
@@ -921,7 +921,7 @@ fn a_new_number_of_taps_with_wobble_crossfades() {
         let render = both(plain(1.0), sine(), sine())
             .param("mode", mode)
             .param("time", 0.06)
-            .param("wobble", 100.0)
+            .param("wobble", 1.0)
             .param("taps", 1.0)
             .param_at(0.5, "taps", 4.0)
             .render();
@@ -1047,7 +1047,7 @@ fn analog_holds_no_dc_at_full_feedback() {
     let render = both(plain(10.0), tone(), tone())
         .param("mode", 3.0)
         .param("time", 0.1)
-        .param("feedback", 100.0)
+        .param("feedback", 1.0)
         .render();
     let left = side(&render, 0);
     for second in 1..10 {
@@ -1065,7 +1065,7 @@ fn analog_resets_and_copies() {
         .seconds(0.6)
         .input("in", Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5))
         .param("mode", 3.0)
-        .param("feedback", 70.0)
+        .param("feedback", 0.7)
         .param("time", 0.05)
         .param("taps", 2.0);
     harness.check_reset();
@@ -1087,7 +1087,7 @@ fn reverse_and_shimmer_reset_and_copy() {
             .seconds(0.6)
             .input("in", Signal::from_fn(|frame| (frame as f32 * 0.03).sin() * 0.5))
             .param("mode", mode)
-            .param("feedback", 70.0)
+            .param("feedback", 0.7)
             .param("time", 0.05);
         harness.check_reset();
         assert!(harness.check_copy_state(9_000), "mode {mode}");
@@ -1190,7 +1190,7 @@ fn reverse_at_full_feedback_fades_very_slowly() {
     let render = both(plain(60.0), noise_burst(7, 0.2, 0.5), noise_burst(7, 0.2, 0.5))
         .param("mode", REVERSE)
         .param("time", 1.0)
-        .param("feedback", 100.0)
+        .param("feedback", 1.0)
         .render();
     check_slow_tail(side(&render, 0), 2.5, 3.0, Low::NeverRises, "Reverse");
 }
@@ -1392,9 +1392,9 @@ fn leaving_tape_for_shimmer_stays_within_its_bound() {
     let render = both(plain(4.0), noise_burst(3, 4.0, 1.0), noise_burst(4, 4.0, 1.0))
         .param("mode", 1.0)
         .param("interval", 1.0)
-        .param("feedback", 100.0)
-        .param("wobble", 100.0)
-        .param("spread", 50.0)
+        .param("feedback", 1.0)
+        .param("wobble", 1.0)
+        .param("spread", 0.5)
         .param_at(2.0, "mode", SHIMMER)
         .render();
     for s in 0..2 {
@@ -1516,7 +1516,7 @@ fn octave_down_at_full_feedback_fades_and_holds_no_rumble() {
         .param("mode", SHIMMER)
         .param("interval", 2.0)
         .param("time", 1.0)
-        .param("feedback", 100.0)
+        .param("feedback", 1.0)
         .render();
     check_slow_tail(side(&render, 0), 2.5, 3.0, Low::Under(15.0), "Octave down");
 }

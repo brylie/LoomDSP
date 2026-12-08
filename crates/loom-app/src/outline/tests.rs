@@ -994,7 +994,7 @@ fn an_all_heard_patch_has_no_not_heard_section() {
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "in")),
-            PatchCable(from: (3, "beat"), to: (1, "phase")),
+            PatchCable(from: (3, "on_beat"), to: (1, "phase")),
         ],
     )"#,
     );

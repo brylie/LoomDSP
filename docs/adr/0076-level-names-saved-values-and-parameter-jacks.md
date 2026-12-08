@@ -49,7 +49,7 @@ For the parameters of modules a player can add, the label says what the control 
 
 ### Values in the patch file
 
-1. **A share of a whole is saved 0 to 1 (or -1 to 1 where it has a sign), and a descriptor may show it as a percent.** The percent is the saved value times 100. Only the saved range freezes.
+1. **A share of a whole is saved 0 to 1 (or -1 to 1 where it has a sign), and a descriptor may show it as a percent.** The percent is the saved value times 100. Only the saved range freezes. A percent past 100 is allowed only for a factor whose usual display is a percent, such as a stereo width saved 0 to 2 and shown 0 to 200%. The registry test lists each one by module and key, with its reason.
 2. **A trim on a signal is saved as a linear factor and shown in dB** (the decibel mapping): Amplifier and Audio In Gain, Mixer Level, every effect's Output. It reaches silence at the bottom of its knob.
 3. **A value that is itself a number of dB, not a trim, is saved in dB:** Level Constant's level, an EQ band's boost or cut, a threshold, a knee, a range of reduction. It is read as written.
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds, hertz are hertz, and no value is saved in percent or milliseconds.
@@ -75,7 +75,7 @@ A **parameter's jack** is an input that changes a parameter. It follows [modulat
    - A share's jack adds in shares of 0 to 1: a jack at 0.25 adds 25 points to a percent knob. A dB parameter's jack adds dB.
    - Any other parameter's jack adds in the parameter's own unit.
 3. **A jack that does anything other than add has a name of its own,** not the parameter's. A jack on a level multiplies by a linear factor, so it is named apart, as the Amplifier's Level is. An oscillator's Pitch sets the frequency, and Tune and Octave add to it.
-4. **A gate jack on a switch decides over the switch while it is connected,** as Transport's Run does.
+4. **A gate jack on a switch decides over the switch while it is connected,** as Transport's Run does. This is a class of the switched inputs [ADR-0043](0043-unpatched-means-normalled.md) allows (decision 3): a gate input with the same key as an on and off parameter. While a cable is in it, the gate decides; pulled, the switch decides, read with `is_connected`. A module in the class needs no exception of its own, and the normals test knows the class. Transport's Run and Reset are its first members, and Mute's gate is the next.
 5. **Phase, gate, and trigger inputs follow their own rules** (ADR-0043, ADR-0066), not this one.
 
 ## Consequences

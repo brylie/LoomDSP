@@ -419,7 +419,7 @@ fn the_widest_text_is_found_with_few_measures() {
     assert_eq!(count.0, choices(&euclid.params[steps]).count());
 
     let clock = module_view::find("loom.clock.clock", false).unwrap();
-    let choice = clock.param_index("rate").expect("Clock has a rate");
+    let choice = clock.param_index("note").expect("Clock has a note length");
     let found = widest(clock, choice, &mut Counting::default());
     let names = clock.params[choice].options.choices;
     assert!(names.contains(&found.words.as_str()));
@@ -916,7 +916,7 @@ fn each_case_holds_what_it_names() {
         "Notes"
     );
     assert_eq!(
-        param::format(spec("time_note"), held[module.param_index("time_note").unwrap()]),
+        param::format(spec("note"), held[module.param_index("note").unwrap()]),
         "1 bar dotted"
     );
     let graph = delay.patches[notes.patch].session.controller.graph();

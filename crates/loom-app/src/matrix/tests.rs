@@ -128,11 +128,11 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
         version: 1,
         subpatches: {"filter": SubPatch(
             metadata: Metadata(name: "Sweep"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0})],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
             exposed: [Exposed(name: "Brightness", module: 1, param: "cutoff")],
         ), "filter-copy": SubPatch(
             metadata: Metadata(name: "Sweep"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0})],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0})],
             exposed: [Exposed(name: "Brightness", module: 1, param: "cutoff")],
         )},
         modules: [

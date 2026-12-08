@@ -97,8 +97,8 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 |---|---|
 | Inputs | `in1` to `in4` (gates, default 0) |
 | Output | `out` |
-| Parameters | `op`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | A select list for `op`, a toggle |
+| Parameters | `mode`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
+| Panel | A select list for `mode`, a toggle |
 
 - **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
@@ -308,12 +308,18 @@ The Envelope, `loom.mod.envelope`, has its own specification: [Envelope](envelop
 
 Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
+### SVF resonance `loom.filter.multimode`
+
+- **Resonance steps the Q evenly in its logarithm.** The damping is `k = 2 × 100^(−resonance)` and `Q = 1/k`, so Q runs from 0.5 at 0 to 50 at 1, and each tenth of the knob multiplies Q by the same amount (about 1.58). *Why:* a straight line in `k` packed most of the audible change into the last tenth of the knob (module audit, A-19).
+- **The default 0.2 gives a small peak:** Q ≈ 1.26, so the low-pass is 1.98 dB up at the cutoff and peaks 2.73 dB up just below it.
+- The Multimode is at version 2 for this change. An old patch's resonance converts as `r_new = log10(2 / (2 − 1.98 r_old)) / 2`, which keeps its Q ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)).
+
 ### One-Pole `loom.filter.one-pole`
 
 | | |
 |---|---|
 | Input | `in`, `cutoff` (pitch, default 0) |
-| Outputs | `lowpass`, `highpass` |
+| Outputs | `low_pass`, `high_pass` |
 | Parameter | `cutoff`: 1 to 20000 Hz, logarithmic, default 1000 |
 
 - First order, 6 dB per octave. `highpass = in − lowpass`.

@@ -154,7 +154,7 @@ fn the_transport_and_top_level_ports_stay_outside() {
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "a")),
-            PatchCable(from: (4, "beat-phase"), to: (5, "phase")),
+            PatchCable(from: (4, "beat_phase"), to: (5, "phase")),
             PatchCable(from: (5, "out"), to: (2, "b")),
             PatchCable(from: (2, "out"), to: (3, "in")),
         ],
@@ -299,7 +299,7 @@ fn a_pass_through_made_by_hand_joins_the_outside_cables() {
     let now = cables(&controller);
     assert!(now.contains(&((2, "phase".to_string()), (9, "in".to_string()))));
     assert!(now.contains(&((2, "phase".to_string()), (11, "in".to_string()))));
-    assert!(!now.contains(&((4, "lowpass".to_string()), (9, "in".to_string()))));
+    assert!(!now.contains(&((4, "low_pass".to_string()), (9, "in".to_string()))));
     assert!(hierarchy.is_implied(
         controller.graph(),
         OutputRef {
@@ -488,7 +488,7 @@ fn dissolving_inside_a_sub_patch_keeps_the_outer_exposure() {
     let svf = definition
         .modules
         .iter()
-        .find(|m| m.kind == "loom.filter.multimode@1")
+        .find(|m| m.kind == "loom.filter.multimode@2")
         .expect("the filter is in the Voice now");
     assert_eq!(definition.exposed.len(), 1);
     assert_eq!(definition.exposed[0].module, svf.id);
@@ -849,16 +849,16 @@ const TWINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.filter.multimode@1"),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 3, kind: "loom.mod.envelope@1"),
-                PatchModule(id: 4, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("part")),
             ],
         ),
         "part": SubPatch(
             metadata: Metadata(name: "Part"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         ),
     },

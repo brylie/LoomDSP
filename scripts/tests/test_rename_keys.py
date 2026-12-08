@@ -12,17 +12,22 @@ MAPPING = {
     "loom.fx.delay": {
         "version": 2,
         "params": {"time_note": "note"},
-        "values": {"feedback": {"scale": 0.01}, "output": {"db_to_gain": True}, "note": {"add": 6}},
+        "values": {
+            "feedback": {"scale": 0.01},
+            "output": {"db_to_gain": True, "most": 3.981072},
+            "note": {"add": 6},
+        },
     },
     "loom.clock.transport": {"outputs": {"bar-phase": "bar_phase"}, "params": {"numerator": "beats"}},
     "loom.filter.multimode": {
         "version": 2,
         "outputs": {"lowpass": "low_pass"},
-        "values": {"resonance": {"svf_resonance": True}},
+        "values": {"resonance": {"svf_resonance": True, "old_default": 0.2}},
     },
     "loom.io.midi-note": {"values": {"mode": {"voice_mode": True}}},
     "loom.io.midi-controller": {"version": 2, "values": {"source": {"bend_source": True}}},
     "loom.gate.shaper": {"version": 2, "values": {"delay_note": {"delay_note": True}}},
+    "loom.role.source": {"inputs": {"pm": "phase_mod"}},
 }
 
 
@@ -68,6 +73,19 @@ class RenameTests(unittest.TestCase):
         self.assertIn('from: (1, "bar_phase"), to: (2, "bar-phase")', new)
         self.assertIn('param: "beats"', new)
 
+    def test_a_cable_to_a_slot_follows_its_role(self):
+        text = """Patch(
+    modules: [
+        PatchModule(id: 1, kind: "loom.source.constant@1"),
+        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(2)))),
+        PatchModule(id: 3, kind: "loom.struct.slot@1"),
+    ],
+    cables: [PatchCable(from: (1, "out"), to: (9, "pm")), PatchCable(from: (1, "out"), to: (3, "pm"))],
+)"""
+        new = rewrite(text)
+        self.assertIn('to: (9, "phase_mod")', new)
+        self.assertIn('to: (3, "pm")', new)
+
     def test_a_nested_subpatch_maps_its_own_ids(self):
         text = """Patch(
     subpatches: {
@@ -106,6 +124,24 @@ class ValueTests(unittest.TestCase):
         new = rewrite('Patch(modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {"resonance": 0.5})])')
         # Old damping 2 - 1.98 * 0.5 = 1.01; new 2 * 100^-r gives r = log10(2 / 1.01) / 2.
         self.assertIn('"resonance": 0.148354', new)
+
+    def test_an_old_default_is_written_converted(self):
+        new = rewrite('Patch(modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {"cutoff": 500.0})])')
+        # Old damping 2 - 1.98 * 0.2 = 1.604; r = log10(2 / 1.604) / 2 = 0.0479128.
+        self.assertIn('params: {"resonance": 0.0479128, "cutoff": 500.0}', new)
+        new = rewrite('Patch(modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {})])')
+        self.assertIn('params: {"resonance": 0.0479128}', new)
+        self.assertEqual(rewrite(new), new)
+        new = rewrite('Patch(modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", position: None)])')
+        self.assertIn('kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: None', new)
+        self.assertEqual(rewrite(new), new)
+
+    def test_a_value_past_the_new_top_is_listed(self):
+        text = self.DELAY.replace('"output": -6.0', '"output": 18.0')
+        _, notes = rk.rewrite_text(text, MAPPING, "test")
+        self.assertTrue(any("above the top" in n for n in notes), notes)
+        _, notes = rk.rewrite_text(self.DELAY, MAPPING, "test")
+        self.assertEqual(notes, [])
 
     def test_voice_mode_splits(self):
         text = 'Patch(modules: [PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 8.0, "mode": %s})])'

@@ -11,7 +11,7 @@ const LINE_TIME: usize = DELAY.param_index("time").unwrap();
 /// The All-Pass's Time parameter.
 const PASS_TIME: usize = ALLPASS.param_index("time").unwrap();
 /// The All-Pass's Gain parameter.
-const PASS_GAIN: usize = ALLPASS.param_index("gain").unwrap();
+const PASS_FEEDBACK: usize = ALLPASS.param_index("feedback").unwrap();
 /// The smallest echo a face counts: -60 dB of the input (module-faces.md,
 /// Counting echoes).
 const FLOOR: f32 = 0.001;
@@ -101,9 +101,9 @@ pub(super) fn pass_time(params: &[f32], _: Tempo, rate: f64) -> (f64, bool) {
 /// The All-Pass's gain as its `process` uses it, kept inside +-0.95.
 fn pass_gain(params: &[f32]) -> f32 {
     params
-        .get(PASS_GAIN)
+        .get(PASS_FEEDBACK)
         .copied()
-        .unwrap_or(ALLPASS.params[PASS_GAIN].default)
+        .unwrap_or(ALLPASS.params[PASS_FEEDBACK].default)
         .clamp(-0.95, 0.95)
 }
 

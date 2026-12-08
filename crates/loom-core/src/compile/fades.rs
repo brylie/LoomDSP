@@ -6,7 +6,7 @@
 use super::*;
 use crate::cable_fade::{
     MEMBER_MODULE, MEMBER_PARAM, SELECT_MEMBER_INPUT, SELECT_MEMBERS_PARAM, SELECT_MODULE, SPREAD_SUM_MODULE,
-    SUM_GAIN_PARAM, SUM_MODULE, SWAP_FADE_DONE, SWAP_FADE_MODULE, input_key,
+    SUM_FACTOR_PARAM, SUM_MODULE, SWAP_FADE_DONE, SWAP_FADE_MODULE, input_key,
 };
 use crate::display::DisplaySource;
 
@@ -280,7 +280,7 @@ fn select_choice(graph: &Graph, id: ModuleId, node: &Node, inputs: &[Option<Outp
 
 /// A Sum's gain, by name.
 fn sum_gain(node: &Node) -> Option<f32> {
-    node.params.get(node.descriptor.param_index(SUM_GAIN_PARAM)?).copied()
+    node.params.get(node.descriptor.param_index(SUM_FACTOR_PARAM)?).copied()
 }
 
 /// What fades in the next schedule.

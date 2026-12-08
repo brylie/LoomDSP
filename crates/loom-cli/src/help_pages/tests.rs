@@ -284,7 +284,7 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     assert!(role_page.contains("| Optional |"));
     assert!(role_page.contains("| Required |"));
     assert!(role_page.contains("[SVF](loom.filter.multimode.md)"));
-    let filter = registry.resolve("loom.filter.multimode@1").unwrap();
+    let filter = registry.resolve("loom.filter.multimode@2").unwrap();
     assert!(page(filter).contains("[Filter](loom.role.filter.md)"));
 }
 

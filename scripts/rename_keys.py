@@ -26,6 +26,12 @@ Value transforms, applied to the new key:
     {"bend_source": true}   MIDI Controller's Pitch bend leaves `source` (audit A-17)
     {"delay_note": true}    Gate Shaper's "None" leaves `delay_note` for Delay mode Off
 
+Beside a transform:
+    "most": k               a converted value above k is listed for a hand fix,
+                            not clamped (an Output above the new +12 dB top)
+    "old_default": k        a module that left the key at its old default k
+                            gets the converted k written, so it sounds the same
+
 What it reads: every tracked `.ron` file, and every raw string in a tracked
 `.rs` file that holds a `Patch(`. In each patch level (the top, and every
 `SubPatch`) it maps each module's `id` to its `kind`, then renames:
@@ -33,6 +39,8 @@ What it reads: every tracked `.ron` file, and every raw string in a tracked
     - cable ends (`from` takes outputs, `to` takes inputs);
     - assignments (`source` an output, `target` a parameter) and MIDI mappings;
     - `Exposed` items (`param`, `input`, `output`).
+A slot module's ports are its role's, so a cable end on a slot is renamed by
+the role's entry (`loom.role.source`), not the slot's.
 Values convert only on a module at an older version than the mapping's, and
 its kind is set to the new version in the same edit, so a rerun after a merge
 converts only what the merge brought, and never twice. A patch at the old
@@ -252,6 +260,15 @@ def convert(rule, v):
 SPECIAL = ("voice_mode", "bend_source", "delay_note")
 
 
+def converted(rule, v, notes, label):
+    """The number text of `v` converted by `rule`, noting a value past its `most`."""
+    new = convert(rule, v)
+    most = rule.get("most")
+    if most is not None and new > most + 1e-6:
+        notes.append(f"{label}: {v} converts to {new:.6g}, above the top {most}: fix it by hand")
+    return number_text(new)
+
+
 # ---------------------------------------------------------------- rewriting
 
 
@@ -287,6 +304,22 @@ def map_entry(node, key):
     return None
 
 
+def slot_role(module):
+    """The role of a slot module, `Some(Slot(role: "id@v", ...))`, or None.
+
+    A cable to a slot names a port of its role, so the role's entry in the
+    mapping renames it (a role's ports follow the same key rules).
+    """
+    some = module.field("slot")
+    if some is None or some.kind != "tuple" or some.name != "Some" or len(some.items) != 1:
+        return None
+    slot = some.items[0]
+    role = slot.field("role") if slot.kind == "struct" else None
+    if role is None or role.kind != "str":
+        return None
+    return split_kind(role.value)[0]
+
+
 def rewrite_level(level, mapping, edits, notes, where):
     """Renames and converts inside one patch level (a `Patch` or `SubPatch`)."""
     kinds = {}
@@ -300,7 +333,7 @@ def rewrite_level(level, mapping, edits, notes, where):
         if mid is None or kind is None:
             continue
         base, version = split_kind(kind.value)
-        kinds[mid.value] = base
+        kinds[mid.value] = slot_role(m) or base
         entry = mapping.get(base)
         if not entry:
             continue
@@ -312,8 +345,17 @@ def rewrite_level(level, mapping, edits, notes, where):
         params = m.field("params")
         renames = entry.get("params", {})
         values = entry.get("values", {})
-        if params is not None and rewrite_params(params, renames, values, converting, edits):
+        label = f"{where}: {base} {mid.value}"
+        if params is not None and rewrite_params(params, renames, values, converting, edits, notes, label):
             bend_ids.add(mid.value)
+        elif params is None and converting:
+            olds = [
+                f'"{key}": {converted(rule, rule["old_default"], notes, label)}'
+                for key, rule in values.items()
+                if "old_default" in rule
+            ]
+            if olds:
+                edits.put(kind.end, kind.end, ", params: {" + ", ".join(olds) + "}")
         ranges = m.field("ranges")
         if ranges is not None:
             for k, v in ranges.items:
@@ -323,7 +365,7 @@ def rewrite_level(level, mapping, edits, notes, where):
                 rule = values.get(new)
                 if converting and rule and not any(s in rule for s in SPECIAL):
                     for end in v.items:
-                        edits.put(end.start, end.end, number_text(convert(rule, float(end.value))))
+                        edits.put(end.start, end.end, converted(rule, float(end.value), notes, f"{where}: range {new}"))
     for name, direction in (("cables", None), ("modulation", None), ("midi", None)):
         lst = level.field(name)
         for item in lst.items if lst else []:
@@ -370,13 +412,13 @@ def rewrite_level(level, mapping, edits, notes, where):
                 inner = rng.items[0] if rng.items else None
                 if inner is not None and inner.kind == "tuple" and not any(s in rule for s in SPECIAL):
                     for end in inner.items:
-                        edits.put(end.start, end.end, number_text(convert(rule, float(end.value))))
+                        edits.put(end.start, end.end, converted(rule, float(end.value), notes, f"{where}: exposed {key}"))
     spread = level.field("spread")
     if spread is not None and spread.items:
         notes.append(f"{where}: a sub-patch spread: check its keys by hand")
 
 
-def rewrite_params(params, renames, values, converting, edits):
+def rewrite_params(params, renames, values, converting, edits, notes, label):
     """Renames a module's `params` keys, and converts its values at an old version.
 
     Returns True when a MIDI Controller lost Pitch bend from `source`, so its
@@ -395,6 +437,12 @@ def rewrite_params(params, renames, values, converting, edits):
         if rule.get("voice_mode"):
             continue
         if key not in present:
+            if "old_default" in rule:
+                text = f'"{key}": {converted(rule, rule["old_default"], notes, label)}'
+                if params.items:
+                    edits.put(params.items[0][0].start, params.items[0][0].start, text + ", ")
+                else:
+                    edits.put(params.start + 1, params.start + 1, text)
             continue
         k, v = present[key]
         if rule.get("bend_source"):
@@ -407,7 +455,7 @@ def rewrite_params(params, renames, values, converting, edits):
             continue
         if rule.get("delay_note"):
             continue
-        edits.put(v.start, v.end, number_text(convert(rule, float(v.value))))
+        edits.put(v.start, v.end, converted(rule, float(v.value), notes, f"{label} {key}"))
     # Gate Shaper: "None" at 0 leaves the list; Delay mode Off takes its place.
     if any(r.get("delay_note") for r in values.values()):
         mode = present.get("delay_mode")

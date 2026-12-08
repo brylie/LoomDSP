@@ -5,7 +5,8 @@
 //! `docs/learn/distortion-and-aliasing.md`.
 
 use super::fade::Fading;
-use crate::fx::TONE_WORDS;
+use crate::fx::{OUTPUT_TOP, TONE_WORDS, output_level};
+use crate::time::MappedKnob;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
@@ -38,7 +39,7 @@ const GLIDE_SECONDS: f32 = 0.01;
 /// `loom.distort.shaper`: one curve, driven, matched, and toned.
 pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     id: "loom.distort.shaper",
-    version: 1,
+    version: 2,
     name: "Shaper",
     category: "Distortion",
     family: loom_core::Family::FiltersAndEffects,
@@ -144,17 +145,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(GLIDE_SECONDS),
-        ParamSpec {
-            name: "output",
-            label: "Output",
-            description: "The level after everything else.",
-            min: -24.0,
-            max: 24.0,
-            default: 0.0,
-            unit: "dB",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(GLIDE_SECONDS),
+        output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
     // Harmonic, a count shown only for the Harmonic curve, is a Number
@@ -282,7 +273,7 @@ struct Shaper {
     bias: Smoothed,
     tone: Smoothed,
     mix: Smoothed,
-    output: Smoothed,
+    output: MappedKnob,
     /// Match's weight `s`, from 0 off to 1 on.
     match_weight: Smoothed,
     curve: f32,
@@ -319,7 +310,7 @@ impl Shaper {
             bias: smoothed(Self::BIAS),
             tone: smoothed(Self::TONE),
             mix: smoothed(Self::MIX),
-            output: smoothed(Self::OUTPUT),
+            output: MappedKnob::new(&params[Self::OUTPUT], rate),
             match_weight: Smoothed::new(f32::from(u8::from(match_on)), rate, GLIDE_SECONDS),
             curve,
             harmonic,
@@ -393,7 +384,7 @@ impl Module for Shaper {
             let wet = self.tone_filter.tick(wet, self.tone_coefficients);
 
             let mix = mix_p.at_or(i, self.mix.tick()).clamp(0.0, 1.0);
-            let gain = db_to_gain(output_p.at_or(i, self.output.tick()));
+            let gain = output_p.at_or(i, self.output.tick());
             out[i] = gain * ((1.0 - mix) * dry + mix * wet);
         }
     }
@@ -425,15 +416,10 @@ impl Module for Shaper {
 
     fn reset(&mut self) {
         self.fade.reset(Side::new(curve_of(self.curve, self.harmonic)));
-        for smoothed in [
-            &mut self.drive,
-            &mut self.bias,
-            &mut self.tone,
-            &mut self.mix,
-            &mut self.output,
-        ] {
+        for smoothed in [&mut self.drive, &mut self.bias, &mut self.tone, &mut self.mix] {
             smoothed.reset(smoothed.target());
         }
+        self.output.settle();
         self.match_weight.reset(f32::from(u8::from(self.match_on)));
         self.dc.reset();
         self.tone_filter.reset();

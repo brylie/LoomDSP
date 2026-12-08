@@ -59,7 +59,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.control.button@1", params: {"mode": 0, "on": 1}),
         PatchModule(id: 2, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 3, kind: "loom.logic.logic@1", params: {"op": 0, "invert": 0}),
+        PatchModule(id: 3, kind: "loom.logic.logic@1", params: {"mode": 0, "invert": 0}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1"),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1"),

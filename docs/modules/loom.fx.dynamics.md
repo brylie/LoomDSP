@@ -94,7 +94,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.3}),
-        PatchModule(id: 4, kind: "loom.fx.dynamics@1", params: {"mode": 4, "threshold": -30, "range": 18, "release": 0.2}),
+        PatchModule(id: 4, kind: "loom.fx.dynamics@2", params: {"mode": 4, "threshold": -30, "range": 18, "release": 0.2}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

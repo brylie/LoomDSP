@@ -16,7 +16,7 @@ const EMPTY: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}, position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}, position: Some((200.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
             ],
@@ -293,7 +293,7 @@ fn a_nested_exposure_keeps_its_identity_while_its_slot_is_empty() {
             "inner": SubPatch(
                 metadata: Metadata(name: "Inner"),
                 modules: [
-                    PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                    PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                     PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
                 ],
                 exposed: [Exposed(name: "cutoff", module: 9, param: "cutoff")],
@@ -357,7 +357,7 @@ const STACKED: &str = r#"Patch(
             copies: 4,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -548,7 +548,7 @@ fn stacked(copies: u32, part: bool) -> String {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.filter.multimode@1\"),\n",
+            "                PatchModule(id: 3, kind: \"loom.filter.multimode@2\"),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -706,7 +706,7 @@ fn every_direction_of_an_empty_slot_swap_inside_a_stack_fades_every_copy() {
     check(&mut app, "redo of Remove part", 0);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@1".into()),
+        to: SwapTarget::Module("loom.filter.multimode@2".into()),
     });
     check(&mut app, "a swap in", 4);
     app.undo();
@@ -731,7 +731,7 @@ fn a_swap_into_an_empty_slot_at_the_limit_is_refused_whole() {
         let undo = ui.app().undo_hint();
         let _ = ui.app_mut().send(Message::SwapSlot {
             slot,
-            to: SwapTarget::Module("loom.filter.multimode@1".into()),
+            to: SwapTarget::Module("loom.filter.multimode@2".into()),
         });
         assert_eq!(
             ui.app().alerts.status(),
@@ -813,7 +813,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
         let slot = inside(&app, 9);
         let _ = app.send(Message::SwapSlot {
             slot,
-            to: SwapTarget::Module("loom.filter.multimode@1".into()),
+            to: SwapTarget::Module("loom.filter.multimode@2".into()),
         });
         assert_eq!(app.alerts.status(), "Swapped Filter to SVF.");
         app.process(600);
@@ -873,7 +873,7 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
     let before = graph_of(&app);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.multimode@1".into()),
+        to: SwapTarget::Module("loom.filter.multimode@2".into()),
     });
     assert_eq!(app.alerts.status(), no_room(&app, "Cannot swap Filter", true));
     assert_eq!(graph_of(&app), before, "nothing is kept");
@@ -886,12 +886,12 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
 fn stereo_effect(part: bool) -> String {
     let text = stacked(4, true)
         .replace("loom.role.filter@1", "loom.role.effect@1")
-        .replace("loom.filter.multimode@1", "loom.fx.dynamics@1");
+        .replace("loom.filter.multimode@2", "loom.fx.dynamics@2");
     if part {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.fx.dynamics@1\"),\n",
+            "                PatchModule(id: 3, kind: \"loom.fx.dynamics@2\"),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -927,7 +927,7 @@ fn a_swap_in_of_a_stereo_effect_at_the_limit_is_refused() {
     let before = graph_of(&app);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.fx.dynamics@1".into()),
+        to: SwapTarget::Module("loom.fx.dynamics@2".into()),
     });
     assert_eq!(app.alerts.status(), no_room(&app, "Cannot swap Effect", true));
     assert_eq!(graph_of(&app), before, "nothing is kept");
@@ -944,8 +944,8 @@ const TWO_SLOTS: &str = r#"Patch(
     metadata: Metadata(name: "Two slots"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1"),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
         PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),

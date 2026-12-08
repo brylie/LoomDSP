@@ -240,10 +240,10 @@ fn a_held_note_says_held_and_points_past_the_end() {
     let bar = DELAY
         .params
         .iter()
-        .find(|p| p.name == "time_note")
+        .find(|p| p.name == "note")
         .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar"))
         .unwrap();
-    controller.set_param_named(id, "time_note", bar as f32).unwrap();
+    controller.set_param_named(id, "note", bar as f32).unwrap();
     let slow = Tempo {
         bpm: 20.0,
         quarters_per_bar: 4.0,
@@ -399,12 +399,12 @@ fn note_now(ui: &crate::ui_test::Ui) -> f32 {
         .graph()
         .node(loom_core::ModuleId(7))
         .unwrap();
-    node.params[DELAY.param_index("time_note").unwrap()]
+    node.params[DELAY.param_index("note").unwrap()]
 }
 
 /// Note's choice index named `name`.
 fn note_index(name: &str) -> f32 {
-    let spec = &DELAY.params[DELAY.param_index("time_note").unwrap()];
+    let spec = &DELAY.params[DELAY.param_index("note").unwrap()];
     spec.options.choices.iter().position(|c| *c == name).expect(name) as f32
 }
 
@@ -416,15 +416,11 @@ fn note_index(name: &str) -> f32 {
 fn the_note_handle_is_a_slider_over_the_choice_index() {
     let mut ui = crate::ui_test::Ui::open("tape-echo.ron");
     ui.app_mut()
-        .set_param(7, DELAY.param_index("time_note").unwrap(), note_index("1 bar"));
+        .set_param(7, DELAY.param_index("note").unwrap(), note_index("1 bar"));
     let _ = ui.redraw();
     let tree = ui.a11y_tree();
     let slider = tree.node("Note handle");
-    let last = DELAY.params[DELAY.param_index("time_note").unwrap()]
-        .options
-        .choices
-        .len()
-        - 1;
+    let last = DELAY.params[DELAY.param_index("note").unwrap()].options.choices.len() - 1;
     assert_eq!(slider.range(), Some((0.0, last as f64)));
     assert_eq!(slider.numeric_step(), Some(1.0));
     assert_eq!(slider.number(), Some(f64::from(note_index("1 bar"))));
@@ -474,7 +470,7 @@ fn the_feedback_handle_says_what_its_height_means() {
         ui.app_mut().set_param(7, DELAY.param_index(name).unwrap(), value);
     };
     set(&mut ui, "time_mode", 0.0);
-    set(&mut ui, "feedback", 40.0);
+    set(&mut ui, "feedback", 0.4);
     for (mode, meaning) in [
         ("Clean", "the height of the second repeat"),
         ("Reverse", "the level the next pass comes back at"),
@@ -515,13 +511,13 @@ fn notes_at(ui: &mut crate::ui_test::Ui, bpm: f32, numerator: f32, note: &str) {
         .node(loom_core::ModuleId(1))
         .unwrap()
         .descriptor;
-    for (name, value) in [("tempo", bpm), ("numerator", numerator), ("denominator", 2.0)] {
+    for (name, value) in [("tempo", bpm), ("beats", numerator), ("beat_unit", 2.0)] {
         let index = transport.param_index(name).expect(name);
         ui.app_mut().set_param(1, index, value);
     }
     ui.app_mut().set_param(7, DELAY.param_index("time_mode").unwrap(), 1.0);
     ui.app_mut()
-        .set_param(7, DELAY.param_index("time_note").unwrap(), note_index(note));
+        .set_param(7, DELAY.param_index("note").unwrap(), note_index(note));
     let _ = ui.redraw();
 }
 
@@ -575,7 +571,7 @@ fn the_note_handle_snaps_to_the_nearest_true_place() {
         assert_eq!(note_now(&ui), note_index(note), "{seconds} s");
         let _ = ui.wake_after(std::time::Duration::from_secs(1));
         ui.app_mut()
-            .set_param(7, DELAY.param_index("time_note").unwrap(), note_index("1/2"));
+            .set_param(7, DELAY.param_index("note").unwrap(), note_index("1/2"));
         let _ = ui.redraw();
     }
 }
@@ -627,7 +623,7 @@ fn a_note_drag_puts_back_a_change_made_during_it() {
     ui.move_to(at);
     assert_eq!(note_now(&ui), note_index("1/8"));
     ui.app_mut()
-        .set_param(7, DELAY.param_index("time_note").unwrap(), note_index("1/4"));
+        .set_param(7, DELAY.param_index("note").unwrap(), note_index("1/4"));
     let _ = ui.redraw();
     ui.move_to(loom_ui_core::Point::new(at.x, at.y + 3.0));
     ui.release();
@@ -1076,7 +1072,7 @@ fn delay_with_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, loom
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let c = &mut app.session.controller;
     let delay = c.add_module("loom.fx.delay").unwrap();
-    if param == "time_note" {
+    if param == "note" {
         c.set_param_named(delay, "time_mode", 1.0).unwrap();
     }
     if rate > 0.0 {
@@ -1151,7 +1147,7 @@ fn an_assignment_on_the_delays_time_shows_a_band_from_t_to_time_now() {
 #[test]
 fn an_assignment_on_note_in_notes_mode_shows_a_band_and_says_it() {
     let index = delay_face_index();
-    let (mut app, id) = delay_with_lfo_on("time_note", 2.0, false);
+    let (mut app, id) = delay_with_lfo_on("note", 2.0, false);
     let mut tracker = crate::lights::Tracker::default();
     for _ in 0..12 {
         delay_frame(&mut app, &mut tracker);
@@ -1286,7 +1282,7 @@ fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
     let tile = "Delay, Filters and effects";
     for (name, start, handle, twin, key) in [
         ("time", 0.3, "Time handle", "Time", Key::Right),
-        ("feedback", 40.0, "Feedback handle", "Feedback", Key::Up),
+        ("feedback", 0.4, "Feedback handle", "Feedback", Key::Up),
     ] {
         let handle_path: &[&str] = &[tile, handle];
         let twin_path: &[&str] = &["Patch canvas", tile, twin];
@@ -1303,10 +1299,10 @@ fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
     // Up and Right raise it, Down and Left lower it, each one step of its
     // twin (module-faces.md, The taps face, The handles).
     let feedback: &[&str] = &[tile, "Feedback handle"];
-    let up = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Up, Modifiers::NONE);
-    let right = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Right, Modifiers::NONE);
-    let down = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Down, Modifiers::NONE);
-    let left = after_key(&mut ui, ("feedback", 40.0), feedback, Key::Left, Modifiers::NONE);
+    let up = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Up, Modifiers::NONE);
+    let right = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Right, Modifiers::NONE);
+    let down = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Down, Modifiers::NONE);
+    let left = after_key(&mut ui, ("feedback", 0.4), feedback, Key::Left, Modifiers::NONE);
     assert!(up > 40.0 && down < 40.0, "up {up}, down {down}");
     assert_eq!((right, left), (up, down), "Right as Up, Left as Down");
 }
@@ -1490,8 +1486,8 @@ fn the_face_reads_the_transports_signature_as_the_engine_does() {
     assert_eq!(quarters(&app), 4.0, "4/4 by default");
     let c = &mut app.session.controller;
     let transport = c.transport_module().expect("the Transport");
-    c.set_param_named(transport, "numerator", 6.0).unwrap();
-    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    c.set_param_named(transport, "beats", 6.0).unwrap();
+    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
     assert_eq!(quarters(&app), 3.0, "6/8");
 }
 

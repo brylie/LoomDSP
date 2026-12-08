@@ -282,13 +282,13 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     name: "Clock Divide",
     category: "Clock",
     family: Family::TimeAndRhythm,
-    description: "Fires on the first trigger after a reset, then every N, so a fast clock makes slower rhythms. Offset makes the first fire later.",
+    description: "Fires on the first clock after a reset, then once every Division clocks, so a fast clock makes slower rhythms. Offset makes each firing later.",
     inputs: &[
         PortSpec {
-            name: "trigger",
-            label: "Trigger",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
-            description: "The triggers to count.",
+            description: "The clock to count.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -298,9 +298,9 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     outputs: &[/* ... */],
     params: &[
         ParamSpec {
-            name: "n",
+            name: "division",
             label: "Division",
-            description: "Fires on every Nth trigger.",
+            description: "How many clocks make one firing.",
             min: 1.0,
             max: 64.0,
             default: 2.0,

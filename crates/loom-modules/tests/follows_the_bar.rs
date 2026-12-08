@@ -96,7 +96,7 @@ fn a_time_signature_change_fires_no_hit_mid_step() {
     let at = 38_400;
     let change = |frame: usize, c: &mut loom_core::Controller, transport| {
         if frame == at {
-            c.set_param_named(transport, "numerator", 3.0).unwrap();
+            c.set_param_named(transport, "beats", 3.0).unwrap();
         }
     };
     let fires = fired(&euclid("trigger", 70_000, change));
@@ -226,7 +226,7 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
     let clock = c.add_module("loom.clock.clock").unwrap();
-    c.set_param_named(clock, "rate", 0.0).unwrap();
+    c.set_param_named(clock, "note", 0.0).unwrap();
     let difference = c.add_module("loom.math.subtract").unwrap();
     c.connect_named(clock, "phase", difference, "a").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -270,7 +270,7 @@ fn a_pulled_cable_hands_phase_scale_to_the_bar() {
     // Rate 0 is "4 bars" and rate 3 "2 bars".
     let clock = |c: &mut loom_core::Controller, rate: f32| {
         let clock = c.add_module("loom.clock.clock").unwrap();
-        c.set_param_named(clock, "rate", rate).unwrap();
+        c.set_param_named(clock, "note", rate).unwrap();
         clock
     };
     let four = clock(c, 0.0);

@@ -50,7 +50,7 @@ const ARP_FILE: &str = r#"Patch(
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
-        PatchCable(from: (5, "beat-phase"), to: (3, "phase")),
+        PatchCable(from: (5, "beat_phase"), to: (3, "phase")),
         PatchCable(from: (6, "pitch"), to: (2, "reset")),
         PatchCable(from: (3, "out"), to: (4, "in")),
     ],
@@ -1216,7 +1216,7 @@ const COMB_FILE: &str = r#"Patch(
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
-        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+        PatchCable(from: (2, "low_pass"), to: (3, "in")),
     ],
     exposed: [Exposed(name: "cutoff", module: 2, param: "cutoff")],
     roles: ["loom.role.filter@1"],
@@ -1228,7 +1228,7 @@ const SLOT_HOST: &str = r#"Patch(
     metadata: Metadata(name: "Host"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}, position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2))), position: Some((200.0, 0.0))),

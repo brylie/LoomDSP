@@ -460,12 +460,12 @@ fn the_skip_is_the_same_at_every_block_size() {
         Harness::new(descriptor)
             .frames(2_000)
             .input("pitch", Signal::constant(0.05))
-            .input("pm", pm())
+            .input("phase_mod", pm())
             .check_block_sizes();
         Harness::new(descriptor)
             .frames(2_000)
             .input("phase", Signal::from_fn(|frame| 2.5 - frame as f32 * 0.0137))
-            .input("pm", pm())
+            .input("phase_mod", pm())
             .check_block_sizes();
     }
 }

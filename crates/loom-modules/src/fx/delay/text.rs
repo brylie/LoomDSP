@@ -2,7 +2,7 @@
 //! aloud, the readout, and the spoken line
 //! (delay-effect.md, Panel and The Taps face).
 
-use super::{CLEAN, DIFFUSE, Delay, INTERVALS, MODES, NOTE_NAMES, NOTES_FROM, REVERSE, SHIMMER, TAPPED};
+use super::{CLEAN, DIFFUSE, Delay, INTERVALS, MODES, NOTE_NAMES, REVERSE, SHIMMER, TAPPED};
 use crate::clock::rate_seconds;
 use crate::fx::time_text::time_text;
 use loom_core::PanelRead;
@@ -65,7 +65,7 @@ pub(super) fn readout_text(read: &PanelRead<'_>) -> String {
 /// The note a time in seconds is within 1% of at the tempo, if any.
 fn matching_note(seconds: f64, tempo: f64, quarters_per_bar: f64) -> Option<&'static str> {
     (0..NOTE_NAMES.len())
-        .map(|i| (i, rate_seconds(NOTES_FROM + i, tempo, quarters_per_bar)))
+        .map(|i| (i, rate_seconds(i, tempo, quarters_per_bar)))
         .find_map(|(i, note)| ((seconds - note).abs() <= 0.01 * note).then_some(NOTE_NAMES[i]))
 }
 
@@ -92,9 +92,9 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
         1 => time,
         count => format!("{time}, {count} taps"),
     };
-    let feedback = params[Delay::FEEDBACK].clamp(0.0, 100.0);
+    let feedback = (params[Delay::FEEDBACK] * 100.0).clamp(0.0, 100.0);
     let shown = feedback.round();
-    let share = f64::from(feedback) / 100.0;
+    let share = super::feedback_read(params);
     // Reverse's and Shimmer's repeats are not copies at fixed levels, so
     // they say no count. At exactly 100% they say the repeats fade slowly,
     // as the other modes that lose a little on each pass do. Shimmer says

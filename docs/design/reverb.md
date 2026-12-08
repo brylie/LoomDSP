@@ -47,16 +47,18 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 | Parameter | Label | Range | Default | Mapping and notes | Shown in |
 |---|---|---|---|---|---|
 | `mode` | Mode | the six modes above | Hall | Choice | All |
-| `size` | Size | 0 to 100% | 70% | Linear. Not smoothed as a value, as the Delay's Time is not: the lengths it sets glide ([rule 13](#changes-while-it-plays)) | All |
+| `size` | Size | 0 to 1, shown as 0 to 100% | 0.7 | Linear. Not smoothed as a value, as the Delay's Time is not: the lengths it sets glide ([rule 13](#changes-while-it-plays)) | All |
 | `decay` | Decay | 0.1 to 60 s | 2.8 s | Logarithmic, smoothed 50 ms on its 0 to 1 position, the curve the engine glides on ([modulation, rule 9](modulation.md#rules)). The time for the tail to fall 60 dB at low frequencies | All |
-| `predelay` | Pre-delay | 0 to 250 ms | 20 ms | On the [time mapping](modulation.md#parameter-mapping), so 0 is on the knob, smoothed 50 ms on its position. The read point then moves at most 0.5 ms per ms, so the jump between 0 and 1 ms at the bottom of the travel, by hand or by an assignment, never clicks, and a 0 to 250 ms turn lands in about 0.5 s. While the time moves, the pre-delayed sound shifts in pitch, like tape past a moving head: down to half speed, an octave, while it rises, and up to 1.5 times while it falls. The read point never stands still, so the tail is never fed one held sample. It is read between samples | All |
-| `diffusion` | Diffusion | 0 to 100% | 70% | Linear, smoothed 10 ms | All but Spring |
-| `damping` | Damping | 0 to 100% | 40% | Linear, smoothed 10 ms. How much faster high sounds fade | All |
-| `modulation` | Modulation | 0 to 100% | 25% | Linear, smoothed 10 ms | All |
+| `pre_delay` | Pre-delay | 0 to 250 ms | 20 ms | On the [time mapping](modulation.md#parameter-mapping), so 0 is on the knob, smoothed 50 ms on its position. The read point then moves at most 0.5 ms per ms, so the jump between 0 and 1 ms at the bottom of the travel, by hand or by an assignment, never clicks, and a 0 to 250 ms turn lands in about 0.5 s. While the time moves, the pre-delayed sound shifts in pitch, like tape past a moving head: down to half speed, an octave, while it rises, and up to 1.5 times while it falls. The read point never stands still, so the tail is never fed one held sample. It is read between samples | All |
+| `diffusion` | Diffusion | 0 to 1, shown as 0 to 100% | 0.7 | Linear, smoothed 10 ms | All but Spring |
+| `damping` | Damping | 0 to 1, shown as 0 to 100% | 0.4 | Linear, smoothed 10 ms. How much faster high sounds fade | All |
+| `modulation` | Modulation | 0 to 1, shown as 0 to 100% | 0.25 | Linear, smoothed 10 ms | All |
 | `interval` | Interval | 0 Octave up, 1 Fifth up, 2 Octave down | Octave up | Choice. The Delay's list ([delay, Parameters](delay-effect.md#parameters)) | Shimmer |
-| `shimmer` | Shimmer | 0 to 100% | 30% | Linear, smoothed 10 ms | Shimmer |
+| `shimmer` | Shimmer | 0 to 1, shown as 0 to 100% | 0.3 | Linear, smoothed 10 ms | Shimmer |
 | `mix` | Mix | 0 to 1 | 0.25 | Linear, smoothed 10 ms. Equal power. No unit, as the Effect role's `mix` | All |
-| `output` | Output | -24 to 24 dB | 0 dB | Smoothed 10 ms | All |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | Decibel mapping, smoothed 10 ms | All |
+
+Shares are saved from 0 to 1 and shown as percents, and Output is saved as a gain and shown in decibels ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). The rules below say "70%" for a share of 0.7. The Reverb is at version 2.
 
 Interval and Shimmer show only in Shimmer, and Diffusion is hidden in Spring, which has no input all-passes. ADR-0030 hides only a control that does nothing.
 
@@ -267,7 +269,7 @@ For each side:
 
 ## Acceptance criteria
 
-- [x] Registers as `loom.fx.reverb` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic` (with `predelay` on the time mapping), and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
+- [x] Registers as `loom.fx.reverb` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic` (with `pre_delay` on the time mapping), and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [x] Pre-delay at the bottom of its travel: in Room at Mix 100% with a 220 Hz tone at 0.5, a pre-delay of 20 ms, then 0 at 1 s, then 20 ms at 2 s, bends the output by less than 0.03 (largest second difference) at block sizes 1, 77, and 512; an LFO assignment that crosses the bottom from a base of 5 ms stays under the same bound, scaled to its level (`the_predelay_reaches_0_without_a_click`, `an_assignment_across_the_bottom_of_the_predelay_does_not_click`). While the pre-delay rises from 0 to 250 ms, its read point moves forward at least half a sample per frame at block sizes 1, 77, and 512, and a reset while it moves lands it on the new time at once (`the_predelay_read_point_never_stands_still`, `a_reset_lands_the_predelay_at_once`).
 - [x] The matrix is orthogonal: `QᵀQ = I` within 1e-6. The two output rows are orthogonal. (unit test)
 - [x] Decay: for Room, Hall, Plate, and Cloud at decays of 0.5, 2.8, and 20 s, with modulation 0, and Cloud also at diffusion 100% and size 70%, whose in-line all-passes lengthen each pass, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. Hall at 2.8 s with modulation 25% does too, so the moving lengths do not change the decay. Cloud from 1 s up is pinned at 1 s, size 100%, and 44.1 kHz, at diffusion 70% and 100%, within 5%. (unit test)
@@ -275,7 +277,7 @@ For each side:
 - [x] Damping: at damping 100%, size 70%, decay 2.8 s, and modulation 0, in Room, Hall, Plate, and Cloud, measured from a tone burst at the band's centre, in a third-octave band, because an impulse also rings the slower frequencies beside the band, which outlast it: the decay at 5 kHz is a tenth of the decay at 250 Hz within 15%, and the decay at 250 Hz is within 10% of 2.8 s. (unit test)
 - [x] Absorption: over the grid of rule 11, the filter's gain is below 1 at every frequency, its 250 Hz decay is within 1% of `decay`, its 5 kHz decay within 5% of the target where f_c is not held, and f_c is never below 1 kHz. (unit test)
 - [x] Headroom: full-scale stereo noise at size 70% and decay 2.8 s, in every mode, Shimmer at its default 30%: no line or spring loop holds a sample above 0.5, half the knee, so the limit never bends. (unit test)
-- [x] Bounded: full-scale stereo noise for 60 s at decay 60 s and output +24 dB, every mode, Shimmer at Shimmer 100%: every output sample is finite and within rule 16's bound for its mode, and no line holds a sample larger than 2. The same with `size` swept by a 0.5 Hz sine from 0 to 100% throughout. After the input stops, the tail falls 60 dB within the decay plus 10%, and in Shimmer within twice the decay, and in every mode the RMS of the last second is at least 32 dB below the RMS of the second after the stop. (unit test)
+- [x] Bounded: full-scale stereo noise for 60 s at decay 60 s and output +12 dB, every mode, Shimmer at Shimmer 100%: every output sample is finite and within rule 16's bound for its mode, and no line holds a sample larger than 2. The same with `size` swept by a 0.5 Hz sine from 0 to 100% throughout. After the input stops, the tail falls 60 dB within the decay plus 10%, and in Shimmer within twice the decay, and in every mode the RMS of the last second is at least 32 dB below the RMS of the second after the stop. (unit test)
 - [x] Shimmer decay: damping 0 and shimmer 100%, at each interval, at 70% size and decays of 0.3, 1, 3, and 10 s, and at 0.1 s at sizes 0, 70, and 100%: the tail after an impulse falls 60 dB within 2.5 times the decay or 0.6 s, whichever is longer, below 1 s, and within twice the decay from 1 s up (rule 18). (unit test)
 - [x] Shimmer's interval fade: at Shimmer 100%, a change, a change back 10 ms later, a third interval 10 or 20 ms later, and Interval swept from 0 to 2 in 20 ms each stay below the mode changes' click ceiling above 8 kHz (rule 18). (unit test)
 - [x] Shimmer's path after silence holds no subnormal: its high-pass and what it returns are exactly 0, and its shifters hold nothing (rule 16). (unit test)

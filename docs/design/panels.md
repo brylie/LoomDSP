@@ -916,7 +916,7 @@ The whole app redraws only when something visible changes ([#90](https://github.
 
 ### Goal
 
-A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest the mouse on it and read "Fires on every Nth trigger." They never leave the canvas to learn what a control does (product principle 11).
+A user zooms in on Clock Divide. The knob says "Division". They rest the mouse on it and read "How many clocks make one firing." They never leave the canvas to learn what a control does (product principle 11).
 
 ### Where each text shows
 
@@ -933,7 +933,7 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 
 **Agreed (2026-11-19).** The hover text of an editable knob, fader, or number adds “Enter to type a value”. Focusing it puts “Arrows change, Enter types a value, Escape leaves” in the status line. Selecting a module with Tab shows “Enter for its controls” when the module has a control to enter. Warnings and errors take precedence over these hints, and the typing hint stays hidden in MIDI learn mode.
 
-- **Names stay out of sight, except in hover text.** The hover text shows the stable name below the description, dimmed, when it differs from the label other than in letter case. So `n` shows under "Division", but `cutoff` does not repeat under "Cutoff". *Why:* names are what patch files and `loom modules` use, so a user who edits a RON file can find the port. Everywhere else, the label is the better text.
+- **Names stay out of sight, except in hover text.** The hover text shows the stable name below the description, dimmed, when it differs from the label other than in letter case. So `beats` shows under "Beats per bar", but `cutoff` does not repeat under "Cutoff". *Why:* names are what patch files and `loom modules` use, so a user who edits a RON file can find the port. Everywhere else, the label is the better text.
 - **Captions and radio options are cut, never wrapped.** A label that does not fit is cut with "…", and the hover text shows it in full. Radio buttons are 6 units wide, so a short choice name fits. Every built-in choice name fits its [select list](panel-widgets.md#select-list)'s box whole; a test checks this for every module. A longer name from a third-party module is cut and shows in full in the inspector. Widths are estimated per character, with narrow letters counting less. *Why:* the grid layout of tiles does not change with text length, and estimating keeps text layout out of every frame.
 - **Labels use empty space before they are cut** ([#455](https://github.com/brylie/LoomDSP/issues/455)). A port label runs inward along its row, which the panel no longer shares, and stops 4 px short of the tile's middle, at the inner edge of the port row's focus ring ([#945](https://github.com/brylie/LoomDSP/issues/945); [visual system, How a jack is drawn](visual-system.md#how-a-jack-is-drawn)). A caption may grow on both sides along its line: up to 3 units before another widget's drawn part (a knob's ring and range arc, a radio's buttons), halfway into a gap it shares with other text less 1.5 units, up to 3 units before a port label, and no further than the port markers' inset. A caption that fits is centred on its widget. One that fits only off centre moves the least it needs toward the free side, and its centre stays over its widget. A shape that reaches 1 unit or less into a line of text does not count, because the line's box is taller than its letters. Labels grow only within the tile's grid size, so tiles never change size with text. A test checks every built-in module: no port label or caption is cut, and no two pieces of text are closer than 1 unit. *Why:* "Resonance" and "Highpass" were cut on the filters although empty space sat beside them. Where no rule finds room, the panel layout changes: SVF's panel is 8 units wide with centred knobs, and MIDI Controller's Smoothing knob sits under Channel.
 
@@ -966,7 +966,7 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 
 ### Acceptance criteria: labels and hover text
 
-- [x] Port labels, control captions, and meter captions show labels. A test builds the scene for Clock Divide and finds "Division", not `n`.
+- [x] Port labels, control captions, and meter captions show labels. A test builds the scene for Clock Divide and finds the label "Division".
 - [x] Inspector rows show labels, and hovering one shows its description, and its name when it differs (`a_row_label_shows_its_hover_text`).
 - [x] Resting the pointer on a port or control for 500 ms shows its label, description, and (when it differs) name. Leaving both the part and its text hides it at once.
 - [x] Resting on a port's label shows the port's hover text. Resting on empty tile space shows none.

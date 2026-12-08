@@ -254,14 +254,14 @@ fn a_playing_clock_copies_its_running_state() {
 /// flash (#417).
 #[test]
 fn a_playing_transport_copies_its_beat_state() {
-    check_playing_copy(&playing(&loom_modules::transport::TRANSPORT, 70_000), "beat");
+    check_playing_copy(&playing(&loom_modules::transport::TRANSPORT, 70_000), "on_beat");
 }
 
 /// A Transport copied while it plays keeps its bar detector. The third bar
 /// starts past frame 177,000.
 #[test]
 fn a_playing_transport_copies_its_bar_state() {
-    check_playing_copy(&playing(&loom_modules::transport::TRANSPORT, 180_000), "bar");
+    check_playing_copy(&playing(&loom_modules::transport::TRANSPORT, 180_000), "on_bar");
 }
 
 /// A Selector copy takes the whole random stream, so a new right side makes the

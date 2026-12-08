@@ -110,7 +110,7 @@ fn delay_lines_do_not_keep_bad_values() {
     Harness::new(&time::ALLPASS)
         .seconds(SECONDS)
         .param("time", 0.001)
-        .param("gain", 0.9)
+        .param("feedback", 0.9)
         .input("in", Signal::non_finite_busy())
         .check_non_finite_recovery();
 }
