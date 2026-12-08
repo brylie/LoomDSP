@@ -308,9 +308,11 @@ def ci(run_id: str | None) -> dict:
     # disagree with it.
     found = re.search(r"github\.com/([^/]+/[^/]+)/actions", meta.get("url", ""))
     repo = found.group(1) if found else ""
-    jobs, missing = {}, []
+    jobs, missing, shards = {}, [], {}
     for job in meta.get("jobs", []):
-        if not re.match(r"Test \(|Coverage$", job["name"]):
+        # A Test matrix job, and the Coverage tests shards ("Coverage tests
+        # (1/4)" and so on), whose tests are read as one job.
+        if not re.match(r"Test \(|Coverage tests \(", job["name"]):
             continue
         # nextest colours its output. gh 2.98 and later refuse to print
         # escape sequences unless told to; older gh has no such flag.
@@ -325,9 +327,20 @@ def ci(run_id: str | None) -> dict:
             # no tests: the format changed, or the output was refused.
             missing.append(f"{job['name']} (log read, no test lines found)")
             continue
+        name = re.sub(r" \(\d+/\d+\)$", "", job["name"])
+        if name in shards:
+            # Another shard of the same run: add its tests. The shards run
+            # side by side, so the run time is the slowest shard's.
+            whole = shards[name]
+            whole["tests"] += parsed["tests"]
+            for status, count in parsed["statuses"].items():
+                whole["statuses"][status] = whole["statuses"].get(status, 0) + count
+            whole["run_seconds"] = max(filter(None, (whole["run_seconds"], parsed["run_seconds"])), default=None)
+            parsed = whole
+        shards[name] = parsed
         parsed["slowest"] = sorted(parsed["tests"], key=lambda t: -t["seconds"])[:TOP]
         parsed["binaries"] = by_binary(parsed["tests"])
-        jobs[job["name"]] = parsed
+        jobs[name] = parsed
     recent = json.loads(gh("run", "list", "--branch", "main", "--workflow", "ci.yml", "--limit", "50",
                            "--json", "databaseId,attempt,conclusion,headSha") or "[]")
     return {
