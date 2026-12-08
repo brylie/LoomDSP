@@ -210,3 +210,15 @@ opt-level = 3
 
 [profile.dev.package.rtrb]
 opt-level = 3
+
+# Tests also read and write patches of megabytes, and check licence
+# expressions. Unoptimised, the parser and these crates spend most of that
+# time in bounds and precondition checks.
+[profile.dev.package.ron]
+opt-level = 3
+
+[profile.dev.package.serde_core]
+opt-level = 3
+
+[profile.dev.package.spdx]
+opt-level = 3
