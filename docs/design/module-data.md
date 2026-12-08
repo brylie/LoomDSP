@@ -95,7 +95,7 @@ PatchModule(id: 8, kind: "loom.seq.note-cycle@1", data: {
 ### Curves
 
 - A curve is written when it is not the straight line from (0, 0) to (1, 1) that a new slot holds, or another shape the module declares as its default.
-- Each point is `(x, y, bend)`. The bend belongs to the segment that starts at the point, so the last point's is 0. `markers` gives each marker that is set the number of its point, counted from 0.
+- Each point is `(x, y, bend)`. The bend belongs to the segment that starts at the point, so the last point's is 0. How a reader reads between two points, the bend's shape included, is in [the curve data kind](panel-widgets.md#curve). `markers` gives each marker that is set the number of its point, counted from 0.
 - **Cut to fit:** of more than 64 points, the first 63 and the last are kept. The first point is moved to `x = 0` and the last to `x = 1`. A point left of the one before it is moved to the same `x`. Values outside 0 to 1, and bends outside -1 to 1, are limited. A curve of fewer than 2 points becomes the slot's own default, with a message. A marker stays on its point. One that the slot does not have, that names no point, or whose point is left out, is left out.
 - A slot that **wraps** gets its first `y` at the end too. With odd symmetry as well, it starts and ends at 0.5.
 - A slot with **odd symmetry** takes its left half from its right half, turned around the centre (0.5, 0.5). A curve that is odd already is not changed.
@@ -699,4 +699,3 @@ Recording:
 - Converting data between kinds or between parts.
 - Editing audio (cut, fade, normalise). The waveform widget only sets markers.
 - The module that reads notes, and its editor: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). Chord and its picker are in [P2 modules](p2-modules.md#chord-mt-note-02).
-- How a module reads a curve between two points: the shape of a bend belongs to the curve widget and its readers ([#281](https://github.com/brylie/LoomDSP/issues/281)).

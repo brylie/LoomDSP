@@ -339,9 +339,16 @@ fn a_jump_takes_the_right_point() {
     assert_eq!(step.value_at(0.5), 0.9);
     let before = step.value_at(0.499_999);
     assert!((before - 0.2).abs() < 1e-5, "{before}");
-    let mut hint = 0;
-    assert_eq!(step.value_from(0.5, &mut hint), 0.9);
-    assert_eq!(hint, 2);
+    for start in [0, 1, 2] {
+        let mut hint = start;
+        assert_eq!(step.value_from(0.5, &mut hint), 0.9, "from {start}");
+        assert_eq!(hint, 2, "from {start}");
+    }
+    // Just left of the jump, a hint past it searches back to the first segment.
+    let mut hint = 2;
+    let back = step.value_from(0.499_999, &mut hint);
+    assert_eq!(back.to_bits(), before.to_bits());
+    assert_eq!(hint, 0);
 }
 
 /// The walk from a hint gives the same bits as the search by halves, for rising

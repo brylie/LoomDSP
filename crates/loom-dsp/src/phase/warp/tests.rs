@@ -203,7 +203,8 @@ fn skew_at_corner_is_skew_with_its_corner() {
 }
 
 /// `bend_within` keeps both ends exact at every amount, gives `t` itself at amount 0,
-/// and is `bend` inside the cycle, where `bend` does not wrap.
+/// and inside is Schlick's bias `t / (t + r(1 - t))`, with
+/// `r = (1 + 7/9 a) / (1 - 7/9 a)`.
 #[test]
 fn bend_within_keeps_both_ends() {
     for amount in AMOUNTS {
@@ -211,9 +212,12 @@ fn bend_within_keeps_both_ends() {
         assert_eq!(bend_within(1.0, amount), 1.0, "{amount}");
         assert_eq!(bend_within(2.0, amount), 1.0, "held at the end");
         assert_eq!(bend_within(f64::NAN, amount), 0.0);
-        for t in [0.001_f32, 0.25, 0.5, 0.75, 0.999] {
-            let inside = bend_within(f64::from(t), amount);
-            assert_eq!(out(inside), bend(t, amount), "{t} {amount}");
+        let x = 7.0 / 9.0 * f64::from(amount);
+        let r = (1.0 + x) / (1.0 - x);
+        for t in [0.001, 0.25, 0.5, 0.75, 0.999] {
+            let closed = t / (t + r * (1.0 - t));
+            let inside = bend_within(t, amount);
+            assert!((inside - closed).abs() < 1e-12, "{t} {amount}");
         }
     }
     for t in [0.1, 1.0 / 3.0, 0.999_999] {
