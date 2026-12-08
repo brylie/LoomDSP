@@ -1011,7 +1011,11 @@ fn quantise() {
         .param("steps", 4.0)
         .input(
             "trigger",
-            Signal::from_fn(|frame| if frame % 2_777 < 400 { 1.0 } else { 0.0 }),
+            // No pulses from 0.3 to 0.6 s, so the gate falls on the grid.
+            Signal::from_fn(|frame| {
+                let gap = (4_800..9_600).contains(&frame);
+                if !gap && frame % 2_777 < 400 { 1.0 } else { 0.0 }
+            }),
         );
     // A reset or a copy cannot replay a schedule of changes, so they are
     // checked on the steady tempo.
@@ -1068,6 +1072,7 @@ fn start_reset() {
     // checked on cables and a steady tempo.
     cabled.check_reset();
     assert!(cabled.check_copy_state(5_000));
+    cabled.check_block_sizes();
     // With no cables, `run` follows the play gate and `reset` the transport
     // reset (ADR-0043): a stop, a start, a reset, and a tempo change.
     let stopped = TransportSettings {
