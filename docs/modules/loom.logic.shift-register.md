@@ -15,7 +15,7 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **In** (`in`) | modulation | 0 | In Input mode, the value stage 1 takes on each clock: read as a gate in Gates mode. Not used in Loop mode. |
+| **In** (`in`) | modulation | 0 | When Source is Input, the value stage 1 takes on each clock: read as a gate in Gates mode. Not used when Source is Loop. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge moves every stage one step down the chain. |
 | **Reset** (`reset`) | gate | 0 | A rising edge fills the stages again from the seed and restarts the random sequence. |
 
@@ -39,13 +39,13 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 |---|---|---|---|
 | **Mode** (`mode`) | Gates or Values | Gates | Gates: each stage is high or low. Values: each stage holds a value. |
 | **Source** (`source`) | Loop or Input | Loop | Loop: stage 1 takes the last stage of the loop, which may change on the way. Input: stage 1 takes the input. |
-| **Length** (`length`) | 1 to 16, whole numbers | 8 | How many stages the loop has. Its last stage feeds stage 1 in Loop mode. |
+| **Length** (`length`) | 1 to 16, whole numbers | 8 | How many stages the loop has. Its last stage feeds stage 1 when Source is Loop. |
 | **Change** (`change`) | 0 to 100% | 0% | The chance that the stage coming round the loop changes: it flips in Gates mode, and takes a new random value in Values mode. 0 gives a fixed loop. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the starting stages and the changes. The same seed gives the same pattern. |
 
 ## Panel
 
-12 by 7 grid units.
+12 by 9 grid units.
 
 - Select: **Mode** (`mode`)
 - Select: **Source** (`source`)
@@ -57,7 +57,7 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 
 ## When to use it
 
-Use Shift Register for patterns that repeat and slowly change. In Loop mode the last stage of the loop, set by Length, feeds the first again, so with Change at 0 the first Length stages repeat for ever. Turn Change up a little and the pattern changes now and then as it comes round; at 100 % in Gates mode it inverts each time round. In Input mode stage 1 takes the input on each clock, so each output is the input one clock later than the one before it.
+Use Shift Register for patterns that repeat and slowly change. When Source is Loop, the last stage of the loop, set by Length, feeds the first again, so with Change at 0 the first Length stages repeat for ever. Turn Change up a little and the pattern changes now and then as it comes round; at 100% in Gates mode it inverts each time round. When Source is Input, stage 1 takes the input on each clock, so each output is the input one clock later than the one before it.
 
 In Gates mode each stage is high or low; Stepped reads the first eight stages as one number, which makes a stepped melody from a gate pattern. In Values mode each stage holds a value from 0 to 1. The stages start from the seed, so a loop plays from the first clock, and Reset starts them again.
 

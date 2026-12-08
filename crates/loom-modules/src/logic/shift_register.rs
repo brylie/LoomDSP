@@ -73,7 +73,7 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
             name: "in",
             label: "In",
             signal: SignalType::Modulation,
-            description: "In Input mode, the value stage 1 takes on each clock: read as a gate in Gates mode. Not used in Loop mode.",
+            description: "When Source is Input, the value stage 1 takes on each clock: read as a gate in Gates mode. Not used when Source is Loop.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -128,7 +128,7 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "length",
             label: "Length",
-            description: "How many stages the loop has. Its last stage feeds stage 1 in Loop mode.",
+            description: "How many stages the loop has. Its last stage feeds stage 1 when Source is Loop.",
             min: 1.0,
             max: STAGES as f32,
             default: 8.0,
@@ -153,13 +153,13 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ShiftRegister::new())),
     panel: Panel::new(
         12,
-        7,
+        9,
         &[
             Widget::select(0, 0, "mode"),
             Widget::select(6, 0, "source"),
-            Widget::number(1, 2, "length"),
-            Widget::knob(7, 2, "change"),
-            Widget::readout_text(0, 5, 12, "stages", stages_text),
+            Widget::number(1, 3, "length"),
+            Widget::knob(7, 3, "change"),
+            Widget::readout_text(0, 7, 12, "stages", stages_text),
         ],
     ),
     displays: &[DisplaySpec {
@@ -231,7 +231,11 @@ impl ShiftRegister {
     /// from it: high or low with even odds in Gates mode, a value from 0 to
     /// 1 in Values mode.
     fn restart(&mut self, values: bool) {
-        self.rng = stream(self.active, self.channel.unwrap_or(0), STREAM);
+        // A copy that refills before it runs (a reset, or a new seed) is no
+        // longer a copy: it refills again for its own channel when it runs,
+        // as a fresh module does.
+        let channel = *self.channel.get_or_insert(0);
+        self.rng = stream(self.active, channel, STREAM);
         for stage in &mut self.stages {
             let draw = self.rng.draw();
             *stage = if values { draw } else { gate_value(draw >= 0.5) };
@@ -377,9 +381,6 @@ impl Module for ShiftRegister {
         self.clock.reset();
         self.reset_in.reset();
         self.gate.reset();
-        // A copy reset before it runs refills its stages for its own channel
-        // when it runs, as a fresh module does.
-        self.channel.get_or_insert(0);
         self.restart(self.values);
     }
 }

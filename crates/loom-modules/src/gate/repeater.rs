@@ -138,7 +138,7 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         14,
         9,
         &[
-            Widget::select(1, 0, "mode"),
+            Widget::select(2, 0, "mode"),
             Widget::light(9, 0, "fired"),
             Widget::select(1, 3, "time_mode"),
             Widget::number(8, 3, "count"),

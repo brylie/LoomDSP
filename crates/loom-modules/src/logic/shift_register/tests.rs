@@ -197,21 +197,6 @@ fn a_copy_keeps_its_stages() {
 /// stream, as a fresh module on that side does.
 #[test]
 fn a_reset_copy_refills_for_its_own_side() {
-    let run_right = |module: &mut ShiftRegister| {
-        let still = vec![0.0; 1];
-        let mut outs = vec![vec![0.0; 1]; OUTPUTS + 1];
-        let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
-        loom_core::testing::run_with_transport_and_channel(
-            module,
-            RATE,
-            loom_core::TransportInfo::default(),
-            &[&still, &still, &still],
-            &[true, true, true],
-            &mut parts,
-            &[],
-            1,
-        );
-    };
     let mut fresh = register(&[]);
     run_right(&mut fresh);
     let original = register(&[]);
@@ -220,4 +205,62 @@ fn a_reset_copy_refills_for_its_own_side() {
     copy.reset();
     run_right(&mut copy);
     assert_eq!(copy.stages, fresh.stages);
+}
+
+/// Plays `clock` on `channel`, with `in` and `reset` silent, and returns the outputs.
+fn run_on(module: &mut ShiftRegister, channel: usize, clock: &[f32]) -> Vec<Vec<f32>> {
+    let frames = clock.len();
+    let still = vec![0.0; frames];
+    let mut outs = vec![vec![0.0; frames]; OUTPUTS + 1];
+    let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+    loom_core::testing::run_with_transport_and_channel(
+        module,
+        RATE,
+        loom_core::TransportInfo::default(),
+        &[&still, clock, &still],
+        &[true, true, true],
+        &mut parts,
+        &[],
+        channel,
+    );
+    outs
+}
+
+/// Plays one silent frame on the right side.
+fn run_right(module: &mut ShiftRegister) {
+    run_on(module, 1, &[0.0]);
+}
+
+/// A copy given a new seed before it runs fills its stages from its own
+/// side's stream for that seed, as a fresh module on that side does, so the
+/// two sides never become one (stereo spec, rule 27).
+#[test]
+fn a_new_seed_on_a_copy_refills_for_its_own_side() {
+    let mut fresh = register(&[(ShiftRegister::SEED, 7.0)]);
+    run_right(&mut fresh);
+    let original = register(&[]);
+    let mut copy = register(&[]);
+    assert!(copy.copy_state_from(&original));
+    copy.set_param(ShiftRegister::SEED, 7.0);
+    run_right(&mut copy);
+    assert_eq!(copy.stages, fresh.stages);
+    let mut left = register(&[(ShiftRegister::SEED, 7.0)]);
+    run_on(&mut left, 0, &[0.0]);
+    assert_ne!(copy.stages, left.stages, "the sides differ");
+}
+
+/// In Loop mode with changes, a copy keeps the stages but draws its changes
+/// from its own side's stream from the start, so its later changes are not
+/// the original's.
+#[test]
+fn a_copy_draws_changes_from_its_own_stream() {
+    let mut original = register(&[(ShiftRegister::CHANGE, 0.5)]);
+    let clock = clocks(64);
+    run_on(&mut original, 0, &clocks(4));
+    let mut copy = register(&[(ShiftRegister::CHANGE, 0.5)]);
+    assert!(copy.copy_state_from(&original));
+    assert_eq!(copy.stages, original.stages);
+    let left = run_on(&mut original, 0, &clock);
+    let right = run_on(&mut copy, 1, &clock);
+    assert_ne!(left[0], right[0], "the copy draws its own changes");
 }

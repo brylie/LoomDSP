@@ -110,7 +110,7 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
             name: "state",
             label: "State",
             signal: SignalType::Phase,
-            description: "The state as a count of States, so Step Select with as many steps reads the same state.",
+            description: "The state as a phase: state 1 is 0 and each state adds 1 / States, so Step Select with as many steps reads the same state.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -168,7 +168,7 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         2,
         &[
             Widget::number(0, 0, "states"),
-            Widget::readout(5, 0, 3, "state"),
+            Widget::readout(6, 0, 3, "state"),
             Widget::light(9, 0, "changed"),
         ],
     ),

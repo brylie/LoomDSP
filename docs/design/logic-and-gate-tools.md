@@ -78,7 +78,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 - **Sixteen stages.** On each rising edge of `clock`, every stage takes the value of the one before, and stage 1 takes a new value:
   - **Input:** the input. In Gates mode it is read as a gate, high or low with the gate thresholds (ADR-0068). In Values mode it is the input's value. `change` is not used.
   - **Loop:** stage `length`, the last stage of the loop. With a chance of `change` it changes on the way round: it flips in Gates mode, and becomes a new seeded value from 0 to 1 in Values mode. `in` is not used. *Why:* a change of 0 gives a fixed loop `length` steps long, a little gives a loop that slowly changes, and 1 in Gates mode gives a loop that inverts each time round, so it repeats every 2 × `length` steps.
-- **All sixteen stages always shift,** whatever `length` is. So in Loop mode `out1` to `out8` past a short loop are delayed copies of the loop.
+- **All sixteen stages always shift,** whatever `length` is. So when `source` is Loop, `out1` to `out8` past a short loop are delayed copies of the loop.
 - **In Gates mode a stage outputs 1 or 0.** A stage keeps its value across a change of mode: Gates mode reads a stage as high from 0.5, and Values mode outputs the value it holds.
 - **A NaN on `in`** in Values mode is stored as IEEE gives, as Function passes it.
 - **`stepped`** is the sum of stages 1 to 8, stage k weighted 2^−k. In Gates mode it is the eight stages read as a binary number from 0 to 255/256, with stage 1 the highest bit.
@@ -86,8 +86,8 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 - **A changed seed** refills every stage and restarts the stream on the frame it changes, as a reset does.
 - **On one frame,** `reset` comes before `clock`, so that clock shifts the new state.
 - **Each voice and each side has its own stream,** with the voice and the side mixed into the seed ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27).
-- **A state copy keeps every stage.** Only its stream starts again from the seed, for the copy's own voice and side (stereo rule 27). *Why:* a swap must not change the pattern that plays.
-- **Unused controls hide:** `change` shows only in Loop mode (ADR-0030). The `in` description says it is read in Input mode only.
+- **A state copy keeps every stage.** Only its stream starts again from the seed, for the copy's own voice and side (stereo rule 27). *Why:* a swap must not change the pattern that plays. A reset or a new seed that reaches the copy before it runs refills its stages for its own voice and side, as a fresh module's are.
+- **Unused controls hide:** `change` shows only when `source` is Loop (ADR-0030). The `in` description says it is read only when `source` is Input.
 
 ## State Machine (MT-LOGIC-07)
 
@@ -131,11 +131,11 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 
 - **The first repeat fires on the input's rising edge,** with no latency.
 - **Repeat times are kept in `f64` samples.** Each repeat is due at the last repeat's exact time plus the gap after it, and fires on the first frame at or after it, within a tolerance. *Why:* rounding errors never add up, and the frames are the same at every block size.
-- **The tolerance** is a millionth of the time since the edge plus a millionth of a frame, and at most half a frame. *Why:* a time knob is an `f32`, so 12.5 ms is 0.012500000186 s, and at 48 kHz each gap is a hair over 600 frames. The error grows with each repeat, so the tolerance does too. Uncapped, the tolerance would pass a whole frame after a million frames, about 21 s at 48 kHz, and a repeat due on a whole frame would fire a frame early. *The cost of the ceiling:* once the tolerance is large, a repeat whose due time lies less than it past a frame fires on that frame, so at the ceiling a repeat lands on its nearest frame and not the first at or after it. And after about 8 million frames of one run, about 3 minutes at 48 kHz, the `f32` error of a time can pass half a frame, so a repeat can land a frame late.
+- **The tolerance** is a millionth of the time since the edge plus a millionth of a frame, and at most half a frame, which it reaches about 500,000 frames after the edge, about 10 s at 48 kHz. *Why:* a time knob is an `f32`, so 12.5 ms is 0.012500000186 s, and at 48 kHz each gap is a hair over 600 frames. The error grows with each repeat, so the tolerance does too. Uncapped, the tolerance would pass a whole frame after a million frames, about 21 s at 48 kHz, and a repeat due on a whole frame would fire a frame early. *The cost of the ceiling:* once the tolerance is large, a repeat whose due time lies less than it past a frame fires on that frame, so at the ceiling a repeat lands on its nearest frame and not the first at or after it. And after about 8 million frames of one run, about 3 minutes at 48 kHz, the `f32` error of a time can pass half a frame, so a repeat can land a frame late.
 - **The gap after a repeat is the spacing on the frame it fires,** and the gate length, `width` of that spacing rounded to whole frames, is fixed with it. A turned knob changes the next gap, not the one that runs.
 - **The spacing is at least two frames,** one high and one low. A NaN time takes that floor, a NaN count reads as 1, and a NaN width gives a one-frame gate.
 - **`mode` is read at the rising edge** and holds until the next edge, as Gate Shaper's gates keep their settings ([p2 modules](p2-modules.md#gate-shaper-mt-gate-01)).
-- **`count` is read at each due repeat.** Lowered below the repeats already fired, the burst ends at its next due time with `end` and no repeat.
+- **`count` is read at each due repeat.** Lowered to or below the repeats already fired, the burst ends at its next due time with `end` and no repeat.
 - **While high:** repeats go on while the input is high, and stop at its fall. `end` fires once per run, on the frame of the fall, and only if a repeat fired since the rise. A run that `reset` stopped has no repeat left to end, so its fall fires nothing.
 - **Burst:** `count` repeats from the edge, whatever the input does after it. `end` fires with the last repeat.
 - **On one frame:** `reset`, the input's fall, its rise, then a repeat that is due. An input that is high at a reset must fall and rise again. A new edge drops the running repeats without `end`.
@@ -162,13 +162,13 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, and r
 - [x] Function gives each choice's value at chosen points, with the guards at 0, negative values, 1e-9, huge values, and NaN, and never infinity (`function` tests).
 - [x] Function ignores B for the functions that do not use it.
 - [x] Function's Power and Root give 0 at A = ±0, and at A within 1e-9 of 0 with B below 0 (`power_and_root_at_zero_give_zero`).
-- [x] Shift Register in Loop mode at change 0 repeats with period `length` for 1000 clocks.
-- [x] Shift Register in Input mode puts the input on `out{k}` k clocks later.
+- [x] Shift Register with `source` Loop at change 0 repeats with period `length` for 1000 clocks.
+- [x] Shift Register with `source` Input puts the input on `out{k}` k clocks later.
 - [x] Shift Register's `stepped` equals its eight stages as bits.
 - [x] Shift Register's changes come at the chance set, and the same seed gives the same output.
 - [x] Shift Register: a reset and a clock on one frame shift the new state.
 - [x] Shift Register's `in` uses the gate thresholds in Gates mode, and the stages start seeded.
-- [x] Shift Register: a state copy in Input mode keeps every stage on the copy's own side (`a_copy_keeps_its_stages`).
+- [x] Shift Register: a state copy with `source` Input keeps every stage on the copy's own side (`a_copy_keeps_its_stages`), draws its changes from its own stream (`a_copy_draws_changes_from_its_own_stream`), and refills for its own side after a reset or a new seed before it runs (`a_reset_copy_refills_for_its_own_side`, `a_new_seed_on_a_copy_refills_for_its_own_side`).
 - [x] Repeater fires repeat k at k spacings from the edge, at block sizes 1, 77, and 512, with a spacing that is not a whole number of frames.
 - [x] Repeater: a burst of N gives N triggers and `end` with the last; While high stops at the fall, with `end` on the fall; a new edge restarts and fires no `end` for the run it drops.
 - [x] Repeater: `reset` stops the repeats without `end`, and an input high at a reset must fall and rise again.

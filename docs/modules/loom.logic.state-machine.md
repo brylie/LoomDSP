@@ -33,7 +33,7 @@ Moves between numbered states when an event rises, by a table of moves, with one
 | **Gate 6** (`gate6`) | gate | unipolar | High while the machine is in state 6. |
 | **Gate 7** (`gate7`) | gate | unipolar | High while the machine is in state 7. |
 | **Gate 8** (`gate8`) | gate | unipolar | High while the machine is in state 8. |
-| **State** (`state`) | phase | unipolar | The state as a count of States, so Step Select with as many steps reads the same state. |
+| **State** (`state`) | phase | unipolar | The state as a phase: state 1 is 0 and each state adds 1 / States, so Step Select with as many steps reads the same state. |
 | **Changed** (`changed`) | gate | unipolar | Fires when the machine moves to another state. |
 
 ## Parameters
