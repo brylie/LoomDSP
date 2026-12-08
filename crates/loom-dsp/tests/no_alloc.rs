@@ -18,6 +18,7 @@ use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
 use loom_dsp::filter::{crossover, eq, ladder, one_pole, svf};
+use loom_dsp::gradient_noise::Fbm;
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
 use loom_dsp::noise::{Colour, Noise};
@@ -34,6 +35,9 @@ use loom_dsp::sample_read::{Events, Markers, SampleRead, Source};
 use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
 use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
+use loom_dsp::systems::bounce::Bounce;
+use loom_dsp::systems::brownian::{Brownian, Settings as BrownianSettings};
+use loom_dsp::systems::pulse_coupled::PulseCoupled;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use loom_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
 use loom_dsp::wavetable::levels::{ALL_SAMPLES, LevelBuilder, UPPER_SAMPLES};
@@ -666,5 +670,31 @@ fn the_sample_reader_never_allocates() {
                 crossfade: 100.0,
             },
         );
+    });
+}
+
+/// The living systems' algorithms: a tick, a reset, and new settings
+/// allocate nothing.
+#[test]
+fn living_systems_never_allocate() {
+    assert_no_alloc(|| {
+        let mut noise = Fbm::new(3);
+        let mut ball = Bounce::new();
+        let mut particle = Brownian::new(5);
+        let mut phases = PulseCoupled::new([0.0, 0.25, 0.5, 0.75]);
+        for i in 0..FRAMES {
+            noise.tick(0.01, (i % 8) as u32 + 1);
+            if i % 300 == 0 {
+                ball.release();
+            }
+            ball.tick(0.01, 0.6, 0.001);
+            let settings = BrownianSettings::new(0.2, 0.1 + (i % 7) as f64 * 0.1, RATE);
+            particle.tick(&settings);
+            phases.tick(&[0.001, 0.0011, 0.0009, 0.001], 0.1);
+        }
+        noise.reset();
+        ball.reset();
+        particle.restart(5);
+        phases.set_phases([0.0; 4]);
     });
 }
