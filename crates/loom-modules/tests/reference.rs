@@ -260,6 +260,55 @@ fn envelope_ar() {
         .check(reference!("envelope_ar"));
 }
 
+/// Reference render for `loom.mod.envelope-follower`: a 220 Hz tone that
+/// swells and falls, followed in RMS with the band-pass on, and its gate, which opens
+/// on the swell and closes on the quiet tail.
+#[test]
+fn envelope_follower() {
+    let tone = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let swell = (t * 10.0).min(1.0) * if t < 0.12 { 1.0 } else { 0.1 };
+            swell * (std::f32::consts::TAU * 220.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.3)
+        .stereo_input("in", [tone(), tone()])
+        .param("detect", 1.0)
+        .param("attack", 0.005)
+        .param("release", 0.04)
+        .param("filter", 2.0)
+        .param("cutoff", 220.0)
+        .param("threshold", -12.0)
+        .check(reference!("envelope_follower"));
+}
+
+/// Reference render for `loom.mod.function-generator`: a trigger, a
+/// retrigger in the middle of the fall, then Loop with `in` at 0.2, with a
+/// bent curve.
+#[test]
+fn function_generator() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (2_400..2_880).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .input("in", Signal::constant(0.2))
+        .param("rise", 0.01)
+        .param("fall", 0.03)
+        .param("curve", 0.4)
+        .param("loop", 1.0)
+        .check(reference!("function_generator"));
+}
+
 /// Reference render for `loom.mod.envelope` in AD mode with loop: cycles
 /// while the gate is high, a retrigger during the delay, one during the
 /// hold, and one in the middle of a looped cycle; the cycle running when the
