@@ -7,7 +7,7 @@ use super::{
 
 mod curve;
 mod grid;
-pub use curve::CURVE_MIN;
+pub use curve::{CURVE_MIN, CurveWidget};
 pub use grid::{BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS};
 
 /// Most values a select list can offer. A list this long still scrolls and
@@ -761,13 +761,8 @@ pub enum WidgetKind {
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
     /// name.
     Curve {
-        /// Width in grid units, at least [`CURVE_MIN`]'s.
-        width: u8,
-        /// Height in grid units, at least [`CURVE_MIN`]'s.
-        height: u8,
-        /// The display value, from 0 to 1, that says where the module reads
-        /// the curve, drawn as a line across it. `None` draws no line.
-        position: Option<&'static str>,
+        /// Its size and what it shows besides its points.
+        spec: &'static CurveWidget,
     },
     /// The attribute picker of a step grid (panel-widgets.md, Step grid,
     /// Step attributes): a select list of Value, Chance, Repeat, and Accent
@@ -843,7 +838,7 @@ impl WidgetKind {
             Self::Shape { width, .. } => (width, 5),
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
-            Self::Curve { width, height, .. } => (width, height),
+            Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 2),
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 2),
             Self::Segmented { width } => (width, 2),
@@ -929,18 +924,7 @@ impl PartialEq for WidgetKind {
                 },
             ) => a == b && aw == bw && ah == bh,
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
-            (
-                Self::Curve {
-                    width: aw,
-                    height: ah,
-                    position: ap,
-                },
-                Self::Curve {
-                    width: bw,
-                    height: bh,
-                    position: bp,
-                },
-            ) => aw == bw && ah == bh && ap == bp,
+            (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
             (Self::GridShow, Self::GridShow) => true,
             (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
             // Every kind is named here, not matched by `_`, so a new kind
@@ -1443,13 +1427,8 @@ impl ModuleDescriptor {
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
-            } else if let WidgetKind::Curve {
-                width,
-                height,
-                position,
-            } = widget.kind
-            {
-                self.check_curve(i, (width, height), position).map_err(name)?;
+            } else if let WidgetKind::Curve { spec } = widget.kind {
+                self.check_curve(i, spec).map_err(name)?;
             } else if let WidgetKind::GridShow = widget.kind {
                 self.check_grid_show(i).map_err(name)?;
             } else if let WidgetKind::ChordField { field } = widget.kind {

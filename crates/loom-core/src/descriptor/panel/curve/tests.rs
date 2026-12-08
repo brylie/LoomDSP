@@ -61,6 +61,14 @@ fn module(widgets: &'static [Widget]) -> ModuleDescriptor {
     }
 }
 
+/// The smallest curve a panel takes.
+static SMALLEST: CurveWidget = CurveWidget::new(9, 6);
+
+/// `spec`, kept for the rest of the test run, as a panel's spec is.
+fn kept(spec: CurveWidget) -> &'static CurveWidget {
+    Box::leak(Box::new(spec))
+}
+
 /// `widgets`, kept for the rest of the test run, as a panel's widgets are.
 fn panel(widgets: Vec<Widget>) -> &'static [Widget] {
     Box::leak(widgets.into_boxed_slice())
@@ -71,7 +79,8 @@ fn panel(widgets: Vec<Widget>) -> &'static [Widget] {
 /// declares.
 #[test]
 fn a_curve_binds_its_slot_and_no_parameter() {
-    static PANEL: [Widget; 1] = [Widget::curve(0, 0, "curve", 12, 7, Some("place"))];
+    static SPEC: CurveWidget = CurveWidget::new(12, 7).position("place");
+    static PANEL: [Widget; 1] = [Widget::curve(0, 0, "curve", &SPEC)];
     let module = module(&PANEL);
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
     let curve = &PANEL[0];
@@ -82,48 +91,37 @@ fn a_curve_binds_its_slot_and_no_parameter() {
     assert_eq!(curve.params().count(), 0);
     assert!(!curve.kind.takes_modulation());
     assert_eq!(module.widget_size(curve), (12, 7));
-    assert_eq!(
-        curve.kind,
-        WidgetKind::Curve {
-            width: 12,
-            height: 7,
-            position: Some("place"),
-        }
-    );
-    assert_ne!(
-        curve.kind,
-        WidgetKind::Curve {
-            width: 12,
-            height: 7,
-            position: None,
-        }
-    );
+    assert_eq!(curve.kind, WidgetKind::Curve { spec: &SPEC });
+    static PLAIN: CurveWidget = CurveWidget::new(12, 7);
+    assert_ne!(curve.kind, WidgetKind::Curve { spec: &PLAIN });
 }
 
 /// The registry refuses each kind of bad curve, with a message that names
 /// the curve and its slot.
 #[test]
 fn the_registry_refuses_each_bad_curve() {
-    let on = |slot, position| panel(vec![Widget::curve(0, 0, slot, 9, 6, position)]);
+    let spec = |width, height, position| {
+        kept(CurveWidget {
+            width,
+            height,
+            position,
+        })
+    };
+    let on = |slot, position| panel(vec![Widget::curve(0, 0, slot, spec(9, 6, position))]);
+    let sized = |width, height| panel(vec![Widget::curve(0, 0, "curve", spec(width, height, None))]);
     let cases: [(&'static [Widget], &str); 8] = [
         (on("nothing", None), "no such data slot"),
         (on("pattern", None), "needs a curve slot"),
+        (sized(8, 6), "at least 9 units wide and 6 high"),
+        (sized(9, 5), "at least 9 units wide and 6 high"),
         (
-            panel(vec![Widget::curve(0, 0, "curve", 8, 6, None)]),
-            "at least 9 units wide and 6 high",
-        ),
-        (
-            panel(vec![Widget::curve(0, 0, "curve", 9, 5, None)]),
-            "at least 9 units wide and 6 high",
-        ),
-        (
-            panel(vec![Widget::curve(0, 0, "curve", 9, 6, None).captioned("Shape")]),
+            panel(vec![Widget::curve(0, 0, "curve", spec(9, 6, None)).captioned("Shape")]),
             "no caption of its own",
         ),
         (
             panel(vec![
-                Widget::curve(0, 0, "curve", 9, 6, None),
-                Widget::curve(10, 0, "curve", 9, 6, None),
+                Widget::curve(0, 0, "curve", spec(9, 6, None)),
+                Widget::curve(10, 0, "curve", spec(9, 6, None)),
             ]),
             "one curve on a panel",
         ),
@@ -154,7 +152,7 @@ fn a_bad_curve_slot_is_the_slot_checks_to_name() {
         saved: true,
         default: DataDefault::Empty,
     }];
-    static PANEL: [Widget; 1] = [Widget::curve(0, 0, "bad", 9, 6, None)];
+    static PANEL: [Widget; 1] = [Widget::curve(0, 0, "bad", &SMALLEST)];
     let module = ModuleDescriptor {
         data: &BAD,
         panel: Panel::new(9, 6, &PANEL),

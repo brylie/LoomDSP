@@ -893,6 +893,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         lanes: &[GridLane::new("Kick")],
         across: 4,
     };
+    static CURVE: crate::CurveWidget = crate::CurveWidget::new(9, 6);
     // A face needs a face description of its own; its arm above still
     // makes it choose.
     for kind in [
@@ -930,11 +931,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             hold: "hold",
         },
         WidgetKind::Grid { spec: &GRID },
-        WidgetKind::Curve {
-            width: 9,
-            height: 6,
-            position: None,
-        },
+        WidgetKind::Curve { spec: &CURVE },
     ] {
         assert_eq!(kind.takes_modulation(), chosen(&kind), "{kind:?}");
     }
