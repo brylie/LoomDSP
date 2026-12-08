@@ -1879,7 +1879,7 @@ fn euclids_ports_follow_its_source_and_a_phase_cable() {
     let mut ui = Ui::open("subtractive.ron");
     let (euclid, clock) = {
         let app = ui.app_mut();
-        let euclid = app.session.controller.add_module("loom.gate.euclid").unwrap();
+        let euclid = app.session.controller.add_module("loom.gate.euclidean").unwrap();
         let clock = app.session.controller.add_module("loom.clock.clock").unwrap();
         app.session.positions.insert(euclid.0, (900.0, 600.0));
         app.session.positions.insert(clock.0, (600.0, 600.0));

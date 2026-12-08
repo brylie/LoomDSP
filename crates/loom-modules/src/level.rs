@@ -13,9 +13,9 @@ use loom_rt::Smoothed;
 /// How far below full level the exponential response reaches, in decibels.
 const EXP_RANGE_DB: f32 = 60.0;
 
-/// `loom.level.amp` (MT-LEVEL-02): `in * curve(level) * gain`.
+/// `loom.level.amplifier` (MT-LEVEL-02): `in * curve(level) * gain`.
 pub static AMP: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.amp",
+    id: "loom.level.amplifier",
     version: 1,
     name: "Amplifier",
     category: "Level",

@@ -42,7 +42,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 | `time` | `Time` | `0.0001` to `2.0` | `0.2` | `"s"` | Logarithmic | `0.01` s | `"How long the signal is delayed."` |
 | `quality` | `Quality` | `Standard`, `High` | `Standard` | | Choices, no modulation | 5 ms crossfade | `"How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs more CPU."` |
 
-### All-Pass (`loom.filter.allpass`, `MT-DELAY-03`)
+### All-Pass (`loom.filter.all-pass`, `MT-DELAY-03`)
 
 - **Name:** `All-Pass`
 - **Category:** `Filter`
@@ -77,7 +77,7 @@ Both modules share one circular buffer and one reader. At Quality Standard it is
 
    where $N_{\max} = \lceil t_{\max} \cdot f_s \rceil$, and the minimum delay is:
    - $d_{\min} = 1$ sample for `loom.fx.delay-line`,
-   - $d_{\min} = 2$ samples for `loom.filter.allpass`.
+   - $d_{\min} = 2$ samples for `loom.filter.all-pass`.
 
    Split $d$ in `f64` into an integer sample offset and a fractional part in `f32`:
 
@@ -106,7 +106,7 @@ Both modules share one circular buffer and one reader. At Quality Standard it is
 
      A non-finite $x[n]$ is written as $0$, so a bad input sample does not come out again one delay time later ([#127](https://github.com/brylie/LoomDSP/issues/127)).
 
-   - **All-Pass (`loom.filter.allpass`):** read $r[n] = \operatorname{read}(d)$ first (since $d \ge 2$, $k - 1 \ge 1$, so all four points $b(k - 1), \dots, b(k + 2)$ are past state samples $w[n - 1]$ or older; at High the six points $b(k - 2), \dots, b(k + 3)$ are past state too, because High reads the Lagrange polynomial only from $d \ge 3$, where $k - 2 \ge 1$), flush denormals on the feedback product, compute the new state $w[n]$ (replacing non-finite $w[n]$ with $0$ so a bad input sample cannot circulate forever) and output $y[n]$, write $w[n]$ at age $0$, and advance the write index:
+   - **All-Pass (`loom.filter.all-pass`):** read $r[n] = \operatorname{read}(d)$ first (since $d \ge 2$, $k - 1 \ge 1$, so all four points $b(k - 1), \dots, b(k + 2)$ are past state samples $w[n - 1]$ or older; at High the six points $b(k - 2), \dots, b(k + 3)$ are past state too, because High reads the Lagrange polynomial only from $d \ge 3$, where $k - 2 \ge 1$), flush denormals on the feedback product, compute the new state $w[n]$ (replacing non-finite $w[n]$ with $0$ so a bad input sample cannot circulate forever) and output $y[n]$, write $w[n]$ at age $0$, and advance the write index:
 
      $$r[n] = \operatorname{read}(d)$$
 
@@ -148,13 +148,13 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 5. **Read position, clamping, and splitting into $k$ and $t$ use `f64`; sample storage and interpolation math use `f32`.** *Why:* at `2.0 s` and `192 kHz`, the buffer index reaches `384,000`, where `f32` has a step size of `1/32` of a sample (`0.03125`). Computing the delay in `f64` keeps fractional steps smooth at every delay length and sample rate, while keeping the buffer in `f32` halves memory bandwidth.
 
-6. **Minimum delay is 1 sample for `loom.fx.delay-line` and 2 samples for `loom.filter.allpass`.** Non-finite `NaN` on the `time` input maps to the minimum delay before clamping. *Why:* a 4-point cubic read centered between $k$ and $k + 1$ needs one newer sample at $k - 1$. In `loom.fx.delay-line`, $x[n]$ is written at age $0$ before the read, so $k \ge 1$ has $k - 1 \ge 0$. In `loom.filter.allpass`, age $0$ will hold $w[n] = x[n] + g \cdot \operatorname{read}(d)$, which is not known until after the read; clamping to $d \ge 2$ ($k \ge 2$) guarantees $k - 1 \ge 1$, so all four points are already known state values $w[n - 1], w[n - 2], \dots$ and the filter remains a true all-pass.
+6. **Minimum delay is 1 sample for `loom.fx.delay-line` and 2 samples for `loom.filter.all-pass`.** Non-finite `NaN` on the `time` input maps to the minimum delay before clamping. *Why:* a 4-point cubic read centered between $k$ and $k + 1$ needs one newer sample at $k - 1$. In `loom.fx.delay-line`, $x[n]$ is written at age $0$ before the read, so $k \ge 1$ has $k - 1 \ge 0$. In `loom.filter.all-pass`, age $0$ will hold $w[n] = x[n] + g \cdot \operatorname{read}(d)$, which is not known until after the read; clamping to $d \ge 2$ ($k \ge 2$) guarantees $k - 1 \ge 1$, so all four points are already known state values $w[n - 1], w[n - 2], \dots$ and the filter remains a true all-pass.
 
 7. **Both modules are ordinary `ModuleRole::Dsp` modules.** External feedback loops made with cables must still pass through `loom.route.delay1` (placed by the user or inserted by the compiler), which adds 1 sample to the loop period. The all-pass's internal feedback stays inside the module and does not form a graph cycle. *Why:* only a fixed 1-sample tap managed by the engine can break a cycle without making the schedule depend on block size or parameter values (ADR-0002, hard rule 2).
 
 8. **Turning the `time` knob glides the read head over 10 ms and bends pitch.** *Why:* sweeping the read position changes the rate at which stored samples are read, just like changing tape speed. Choice of time-change behaviour (pitch glide, crossfade, or jump) belongs to the M3 finished delay (`MT-DELAY-04`).
 
-9. **With `gain = 0`, `loom.filter.allpass` is a plain delay and is bit-identical to `loom.fx.delay-line` for the same delay in samples ($d \ge 2$).** Denormals in the all-pass are flushed to `0.0` only on the feedback product $g \cdot r[n]$ when $|g \cdot r[n]| < 10^{-20}$ (matching `safety.rs`). *Why:* flushing $w[n]$ itself would zero out quiet input samples even when $g = 0$. Flushing only $g \cdot r[n]$ stops idle reverb tails from decaying into denormals while leaving $g = 0$ exact. (Because the two `time` knobs have different maximums, setting the same number of seconds on both knobs can round by 1 ULP in normalised position; the bit-identical guarantee is for the same delay $d$ in samples.)
+9. **With `gain = 0`, `loom.filter.all-pass` is a plain delay and is bit-identical to `loom.fx.delay-line` for the same delay in samples ($d \ge 2$).** Denormals in the all-pass are flushed to `0.0` only on the feedback product $g \cdot r[n]$ when $|g \cdot r[n]| < 10^{-20}$ (matching `safety.rs`). *Why:* flushing $w[n]$ itself would zero out quiet input samples even when $g = 0$. Flushing only $g \cdot r[n]$ stops idle reverb tails from decaying into denormals while leaving $g = 0$ exact. (Because the two `time` knobs have different maximums, setting the same number of seconds on both knobs can round by 1 ULP in normalised position; the bit-identical guarantee is for the same delay $d$ in samples.)
 
 10. **Fractional delays and `time` modulation colour high frequencies near Nyquist slightly.** *Why:* at an integer delay $D$ ($t = 0$), the Schroeder transfer function has $|H(e^{j\omega})| = 1$ at every frequency up to Nyquist. At fractional delays ($t \in (0, 1)$), the 4-point Catmull-Rom FIR interpolator has $|F_t(e^{j\omega})| \le 1$ across the spectrum with high-frequency attenuation near Nyquist (so the fixed-delay Schroeder all-pass never amplifies any steady-state frequency), without introducing extra filter state in the read head when `time` moves (Laakso et al., 1996).
 
@@ -170,9 +170,9 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 - [x] Both modules register in `loom_modules::ALL`, pass `panels_follow_the_spec` and `parameters_in_hz_and_seconds_are_logarithmic`, and build for `wasm32-unknown-unknown`. (test)
 - [x] Given an impulse into `loom.fx.delay-line` at an integer delay of $N$ samples, the output is `1.0` at sample $N$ and `0.0` everywhere else. (unit test)
 - [x] Given a ramp or sine into `loom.fx.delay-line` at a fractional delay, the output matches the 4-point Catmull-Rom formula, and a slow sweep near 2.0 s at 192 kHz changes smoothly without `f32` stepping. (unit test)
-- [x] Given negative values, sub-sample values, `NaN`, `+inf`, and `-inf` on the `time` input, `loom.fx.delay-line` clamps to $[1, N_{\max}]$, `loom.filter.allpass` clamps to $[2, N_{\max}]$, and every output sample is finite. (unit test)
-- [x] Given `gain = 0` and the same delay in samples ($d \ge 2$), `loom.filter.allpass` produces output equal (`==`) to `loom.fx.delay-line`, including for quiet inputs down to $10^{-25}$. (unit test)
-- [x] Given a steady-state sine wave at several frequencies into `loom.filter.allpass` with an integer sample delay and `gain = 0.6`, after settling for several hundred echo periods, the output RMS matches the input RMS within `1e-4` relative error. (unit test)
+- [x] Given negative values, sub-sample values, `NaN`, `+inf`, and `-inf` on the `time` input, `loom.fx.delay-line` clamps to $[1, N_{\max}]$, `loom.filter.all-pass` clamps to $[2, N_{\max}]$, and every output sample is finite. (unit test)
+- [x] Given `gain = 0` and the same delay in samples ($d \ge 2$), `loom.filter.all-pass` produces output equal (`==`) to `loom.fx.delay-line`, including for quiet inputs down to $10^{-25}$. (unit test)
+- [x] Given a steady-state sine wave at several frequencies into `loom.filter.all-pass` with an integer sample delay and `gain = 0.6`, after settling for several hundred echo periods, the output RMS matches the input RMS within `1e-4` relative error. (unit test)
 - [x] Given fractional delays ($t \in (0, 1)$) and audio-rate `time` and `gain` modulation (multi-tone, noise, square-wave sweeps, and wireless assignments) at extreme feedback gains (`±0.95`), both modules remain finite, bounded, and block-size invariant, and the all-pass tail decays after the input stops. (unit and engine tests)
 - [x] Calling `reset()` on either module clears all buffered echoes to `0.0` and settles its parameter smoothers. (unit test)
 - [x] Both modules have reference tests in `crates/loom-modules/tests/reference.rs` with audio-rate `time` modulation ($\pm 2\text{ ms}$) that pass block-size invariance across block sizes 1, 77, and 512. (test)

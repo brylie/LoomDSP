@@ -14,7 +14,8 @@ and its guards still pass. So a branch that rebases onto a renamed main reruns
 it to catch the old IDs it brought.
 
 What it does, in order:
-1. Checks the mapping: no new ID is an old one, no two old IDs share a new one,
+1. Checks the mapping: no new ID is an old one (several old IDs may share a
+   new one, as when a module was renamed twice before release),
    and every new ID's prefix is a category slug.
 2. With --apply, moves each help page `docs/modules/<old>.md` to `<new>.md`
    with `git mv`, so its hand-written notes move with it. A page whose new
@@ -74,9 +75,6 @@ def check_mapping(mapping):
     if len(slugs) != len(mapping["categories"]):
         problems.append("two categories share a slug")
     ids = mapping["ids"]
-    news = list(ids.values())
-    if len(news) != len(set(news)):
-        problems.append("two old IDs map to one new ID")
     for old, new in ids.items():
         if new in ids:
             problems.append(f"{new} is both a new ID and an old one (a chain)")

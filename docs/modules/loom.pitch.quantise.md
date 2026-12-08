@@ -75,7 +75,7 @@ Patch(
         PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.4}),
         PatchModule(id: 6, kind: "loom.osc.saw@1"),
         PatchModule(id: 7, kind: "loom.filter.multimode@1", params: {"cutoff": 1200, "resonance": 0.3}),
-        PatchModule(id: 8, kind: "loom.level.amp@1", params: {"gain": 0.4}),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.4}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
     ],
     cables: [

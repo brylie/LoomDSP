@@ -36,7 +36,7 @@ fn flat(effects: &[(&str, &str)]) -> Patch {
         r#"PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1}),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
         PatchModule(id: 7, kind: "loom.clock.transport@1"),"#,
     );

@@ -6,7 +6,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 
 | | |
 |---|---|
-| ID | `loom.level.amp` |
+| ID | `loom.level.amplifier` |
 | Version | 1 |
 | Family | Level and routing |
 | Category | Level |
@@ -58,7 +58,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
         PatchModule(id: 2, kind: "loom.mod.lfo@1", params: {"rate": 5}),
         PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.5, "offset": 0.5}),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"response": 0}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"response": 0}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -72,5 +72,5 @@ Patch(
 
 ## See also
 
-- [Multiply](loom.math.mul.md)
+- [Multiply](loom.math.multiply.md)
 - [Envelope](loom.mod.envelope.md)

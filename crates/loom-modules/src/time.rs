@@ -90,9 +90,9 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// `loom.filter.allpass`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
+/// `loom.filter.all-pass`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
 pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.allpass",
+    id: "loom.filter.all-pass",
     version: 1,
     name: "All-Pass",
     category: "Filter",
@@ -411,7 +411,7 @@ impl Module for Delay {
     }
 }
 
-/// Runtime state for `loom.filter.allpass`.
+/// Runtime state for `loom.filter.all-pass`.
 struct Allpass {
     sample_rate: f64,
     time: TimeKnob,

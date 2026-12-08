@@ -22,7 +22,7 @@ const VOICE_FILE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
     cables: [
@@ -1211,7 +1211,7 @@ const COMB_FILE: &str = r#"Patch(
     metadata: Metadata(name: "Comb"),
     modules: [
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-        PatchModule(id: 2, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
+        PatchModule(id: 2, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
         PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
     ],
     cables: [
@@ -1347,7 +1347,7 @@ fn pasting_a_bad_panel_says_what_was_put_right() {
         version: 1,
         subpatches: {"amp": SubPatch(
             metadata: Metadata(name: "Amp"),
-            modules: [PatchModule(id: 1, kind: "loom.level.amp@1")],
+            modules: [PatchModule(id: 1, kind: "loom.level.amplifier@1")],
             exposed: [Exposed(name: "gain", module: 1, param: "gain")],
             panel: Some(Panel(size: (300, 4))),
         )},

@@ -71,7 +71,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.phase.trigger@1"),
         PatchModule(id: 4, kind: "loom.mod.random@1", params: {"mode": 1, "low": -0.2, "high": 0.2, "step": 0.3, "glide": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
-        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.3}),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
     cables: [

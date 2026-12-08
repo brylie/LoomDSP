@@ -303,7 +303,7 @@ fn members_patch(mode: &str, instance: &str) -> String {
         PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("layer"){instance}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 11, kind: "loom.mod.lfo@1"),
-        PatchModule(id: 12, kind: "loom.math.mul@1"),
+        PatchModule(id: 12, kind: "loom.math.multiply@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (7, "pitch")),

@@ -132,7 +132,7 @@ fn svf() {
         .check(reference!("svf"));
 }
 
-/// Reference render for `loom.filter.onepole`: a square wave through a
+/// Reference render for `loom.filter.one-pole`: a square wave through a
 /// cutoff that sweeps up an octave.
 #[test]
 fn onepole() {
@@ -302,7 +302,7 @@ fn add() {
         .check(reference!("add"));
 }
 
-/// Reference render for `loom.math.mul`: a phase ramp times a constant.
+/// Reference render for `loom.math.multiply`: a phase ramp times a constant.
 #[test]
 fn mul() {
     Harness::new(&math::MUL)
@@ -312,7 +312,7 @@ fn mul() {
         .check(reference!("mul"));
 }
 
-/// Reference render for `loom.math.sub`: a phase ramp minus a constant.
+/// Reference render for `loom.math.subtract`: a phase ramp minus a constant.
 #[test]
 fn sub() {
     Harness::new(&math::SUB)
@@ -322,7 +322,7 @@ fn sub() {
         .check(reference!("sub"));
 }
 
-/// Reference render for `loom.math.div`: B is 0 for the first 100 frames
+/// Reference render for `loom.math.divide`: B is 0 for the first 100 frames
 /// (output 0), then 2 (halves A).
 #[test]
 fn div() {
@@ -333,7 +333,7 @@ fn div() {
         .check(reference!("div"));
 }
 
-/// Reference render for `loom.level.amp`: exponential response, a falling level.
+/// Reference render for `loom.level.amplifier`: exponential response, a falling level.
 #[test]
 fn amp() {
     Harness::new(&level::AMP)
@@ -736,7 +736,7 @@ fn delay_high() {
         .check(reference!("delay_high"));
 }
 
-/// Reference render for `loom.filter.allpass`.
+/// Reference render for `loom.filter.all-pass`.
 #[test]
 fn allpass() {
     // A short 330 Hz tone burst diffused through a 7 ms Schroeder all-pass
@@ -917,7 +917,7 @@ fn macro_value() {
     assert!(render.output("out").iter().all(|&value| value == 0.6));
 }
 
-/// Reference render for `loom.gate.euclid`, driven by a phase: each hit lands on
+/// Reference render for `loom.gate.euclidean`, driven by a phase: each hit lands on
 /// the same sample at every block size (the harness compares them).
 #[test]
 fn euclid_phase() {

@@ -41,7 +41,7 @@ fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
     let adsr = c.add_module("loom.mod.envelope").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
-    let vca = c.add_module("loom.math.mul").unwrap();
+    let vca = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(note, "gate", adsr, "gate").unwrap();
     c.connect_named(note, "pitch", phase, "pitch").unwrap();
     c.connect_named(phase, "phase", sine, "phase").unwrap();

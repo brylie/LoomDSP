@@ -76,7 +76,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.sine@1"),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.02, "decay": 0.3, "sustain": 0.5, "release": 0.4, "curve": 0.5}),
-        PatchModule(id: 4, kind: "loom.level.amp@1"),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

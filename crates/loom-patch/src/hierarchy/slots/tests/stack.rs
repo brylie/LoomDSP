@@ -571,7 +571,7 @@ const STACKED_MODULATOR: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
                 PatchModule(id: 3, kind: "test.modulator@1"),
-                PatchModule(id: 5, kind: "loom.level.amp@1"),
+                PatchModule(id: 5, kind: "loom.level.amplifier@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.modulator@1", part: Some(3)))),
             ],
@@ -611,7 +611,7 @@ fn a_stacked_modulator_drives_each_copy_through_its_fade() {
             .filter(|(_, a)| {
                 graph
                     .node(a.target)
-                    .is_some_and(|n| n.descriptor.id == "loom.level.amp")
+                    .is_some_and(|n| n.descriptor.id == "loom.level.amplifier")
             })
             .map(|(_, a)| graph.node(a.source.module).unwrap().descriptor.id)
             .collect();

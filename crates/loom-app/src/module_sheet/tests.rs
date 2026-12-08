@@ -224,7 +224,7 @@ fn each_cell_holds_what_its_label_says() {
     let plain: &[f32] = &[0.0, 16.0, 4.0, 0.0];
     let widest: &[f32] = &[0.0, 10.0, 10.0, 10.0];
     holds(
-        &sheet("loom.gate.euclid", SHORT),
+        &sheet("loom.gate.euclidean", SHORT),
         &[
             ("Close, 200%", 2.0, Normal, plain),
             ("100%", 1.0, Normal, plain),
@@ -412,7 +412,7 @@ fn the_widest_text_is_found_with_few_measures() {
     assert_eq!(found.words.len() as f32, found.width);
     assert!(found.width >= 5.0, "a seed of five digits, not {}", found.words);
     // A number with few values has few texts, and each is measured once.
-    let euclid = module_view::find("loom.gate.euclid", false).unwrap();
+    let euclid = module_view::find("loom.gate.euclidean", false).unwrap();
     let steps = euclid.param_index("steps").expect("Euclid has steps");
     let mut count = Counting::default();
     widest(euclid, steps, &mut count);
@@ -579,7 +579,7 @@ fn a_choice_a_span_follows_is_a_mode() {
 /// The minimum, maximum, and widest cells keep every mode at its default.
 #[test]
 fn the_extremes_keep_the_modes() {
-    let euclid = sheet("loom.gate.euclid", SHORT);
+    let euclid = sheet("loom.gate.euclidean", SHORT);
     let found = modes(euclid.module);
     assert!(!found.is_empty());
     for label in [

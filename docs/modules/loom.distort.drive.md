@@ -96,7 +96,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.distort.drive@1", params: {"mode": 3.0, "drive": 0.55, "lowcut": 120.0}),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

@@ -78,8 +78,8 @@ pub const CATEGORIES: &[Category] = &[
         family: Family::Modulation,
     },
     Category {
-        name: "Number",
-        slug: "num",
+        name: "Pattern",
+        slug: "pattern",
         family: Family::Modulation,
     },
     Category {

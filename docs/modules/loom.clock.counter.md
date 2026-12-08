@@ -74,7 +74,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.clock.counter@1", params: {"steps": 4}),
         PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.2}),
         PatchModule(id: 4, kind: "loom.osc.triangle@1"),
-        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.3}),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

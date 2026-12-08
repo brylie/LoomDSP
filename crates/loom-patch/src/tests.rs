@@ -41,7 +41,7 @@ fn load_text(text: &str) -> (Controller, Vec<String>) {
 /// transient `reset` is never saved.
 #[test]
 fn every_patch_loads_with_exactly_one_transport() {
-    let patch = Patch::from_ron(r#"Patch(version: 1, modules: [(id: 3, kind: "loom.math.mul@1")])"#).unwrap();
+    let patch = Patch::from_ron(r#"Patch(version: 1, modules: [(id: 3, kind: "loom.math.multiply@1")])"#).unwrap();
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let notes = patch.load_into(&mut parts.controller).unwrap();
     assert_eq!(notes, [LoadWarning::TransportAdded { module: 4 }]);
@@ -170,7 +170,7 @@ fn a_range_never_changes_a_loaded_value() {
     // A range for a parameter the module does not have is an error, as
     // for a value.
     let patch = Patch::from_ron(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.mul@1", ranges: {"nope": (0.0, 1.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.math.multiply@1", ranges: {"nope": (0.0, 1.0)})])"#,
     )
     .unwrap();
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
@@ -619,7 +619,7 @@ fn bad_mapping_options_do_not_load() {
 #[test]
 fn labels_survive_load_and_save_exactly() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 1, kind: "loom.math.mul@1", label: Some("Bass filter")),
+        (id: 1, kind: "loom.math.multiply@1", label: Some("Bass filter")),
         (id: 2, kind: "loom.osc.sine@1", label: Some(" ")),
         (id: 3, kind: "future.effect@9", label: Some("Shimmer")),
         (id: 4, kind: "loom.osc.sine@1"),

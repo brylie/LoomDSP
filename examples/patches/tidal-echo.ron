@@ -55,7 +55,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.006, "curve": 0.4, "decay": 0.12, "mode": 1.0}, position: Some((-180.0, -360.0))),
         PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 0.22}, position: Some((270.0, -450.0))),
         PatchModule(id: 5, kind: "loom.osc.pulse@1", params: {"octave": -2.0, "tune": 3.0, "width": 0.34}, position: Some((-510.0, -90.0))),
-        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.3}, position: Some((-180.0, -45.0))),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((-180.0, -45.0))),
         PatchModule(id: 10, kind: "loom.io.audio-out@1", position: Some((585.0, 300.0))),
         PatchModule(id: 11, kind: "loom.struct.subpatch@1", subpatch: Some("tidal-echo"), params: {"Cutoff": 1000.0, "Feedback": 0.39, "Time": 0.278}, position: Some((180.0, -105.0))),
     ],

@@ -27,7 +27,7 @@ fn voice(c: &mut Controller) -> [ModuleId; 6] {
     c.set_param_named(lfo_phase, "tune", 3.0).unwrap();
     let lfo_a = c.add_module("loom.osc.sine").unwrap();
     let lfo_b = c.add_module("loom.osc.saw").unwrap();
-    let vca = c.add_module("loom.level.amp").unwrap();
+    let vca = c.add_module("loom.level.amplifier").unwrap();
     c.connect_named(phase, "phase", sine, "phase").unwrap();
     c.connect_named(sine, "out", vca, "in").unwrap();
     c.connect_named(lfo_phase, "phase", lfo_a, "phase").unwrap();
@@ -269,7 +269,7 @@ fn paste_reads_hand_edited_text_and_ignores_midi_mappings() {
         version: 1,
         metadata: Metadata(name: "Somebody's patch"),
         modules: [
-            (id: 10, kind: "loom.level.amp", params: {"gain": 0.25}),
+            (id: 10, kind: "loom.level.amplifier", params: {"gain": 0.25}),
             (id: 20, kind: "loom.osc.sine"),
         ],
         cables: [(from: (20, "out"), to: (10, "in"))],
@@ -453,7 +453,7 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
     let mut parts = create_engine(loom_modules::registry(), config);
     let mut positions = BTreeMap::new();
     let mut voice_ids = Vec::new();
-    for kind in ["loom.phase.generator", "loom.osc.sine", "loom.level.amp"] {
+    for kind in ["loom.phase.generator", "loom.osc.sine", "loom.level.amplifier"] {
         voice_ids.push(parts.controller.add_module(kind).unwrap());
     }
     let c = &mut parts.controller;
@@ -589,7 +589,7 @@ const NESTED: &str = r#"Patch(
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+                PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -732,7 +732,7 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
 fn a_refused_slot_paste_keeps_existing_midi_mappings() {
     let mut engine = parts();
     let controller = &mut engine.controller;
-    let amp = controller.add_module("loom.level.amp@1").unwrap();
+    let amp = controller.add_module("loom.level.amplifier@1").unwrap();
     let control = MidiControl {
         channel: 0,
         controller: 74,
@@ -747,7 +747,7 @@ fn a_refused_slot_paste_keeps_existing_midi_mappings() {
         subpatches: {"effect": SubPatch(metadata: Metadata(name: "Effect"), roles: ["loom.role.effect@1"],
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 2, kind: "loom.level.amp@1"),
+                PatchModule(id: 2, kind: "loom.level.amplifier@1"),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in")), PatchCable(from: (2, "out"), to: (3, "in"))],
@@ -807,7 +807,7 @@ fn pasting_a_slot_skips_an_optional_parameter_its_part_lacks() {
     let patch = r#"Patch(version: 1,
         modules: [
             PatchModule(id: 1, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
-            PatchModule(id: 2, kind: "loom.filter.onepole@1"),
+            PatchModule(id: 2, kind: "loom.filter.one-pole@1"),
             PatchModule(id: 3, kind: "loom.math.constant@1"),
         ],
         modulation: [

@@ -97,7 +97,7 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 |---|---|---|---|---|---|---|
 | MT-FILTER-01 | State variable filter | A resonant filter with low-pass, high-pass, band-pass, and notch outputs at once. | Character | M1 | FR-LIB-03 | Built (`loom.filter.multimode`: low-pass, band-pass, high-pass, and notch outputs) |
 | MT-FILTER-02 | Ladder low-pass | A resonant low-pass built from up to four stages, with a selectable slope and saturation in its feedback path. | Character, Quality | M1 to M3 | FR-LIB-03 | Built in part (`loom.filter.ladder`, [M1 modules](../design/p1-modules.md#ladder-low-pass-loomfilterladder); its Quality is oversampling, which waits for #538) |
-| MT-FILTER-03 | One-pole filter | First-order low-pass and high-pass, for smoothing and gentle tone control. | | M1 | FR-LIB-03 | Built (`loom.filter.onepole`) |
+| MT-FILTER-03 | One-pole filter | First-order low-pass and high-pass, for smoothing and gentle tone control. | | M1 | FR-LIB-03 | Built (`loom.filter.one-pole`) |
 | MT-FILTER-04 | Slope filter | Low-pass, high-pass, or all-pass with a selectable steepness. Proposed: blending its stages to give further response shapes. | | M3 | FR-LIB-03 | Planned |
 | MT-FILTER-05 | Comb filter | A tuned delay with feedback that boosts or cuts a harmonic series. | | M3 | FR-LIB-15 | Planned |
 | MT-FILTER-06 | Low-pass gate | A filter and an amplifier closed together by one control, for plucked and percussive tones. | Character | M3 | New | Planned |
@@ -124,7 +124,7 @@ Modulation assignments already scale and offset any parameter (ADR-0014), so the
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-LEVEL-01 | Constant | Outputs a fixed value in a chosen unit: a plain number, decibels (as a level), or pitch. Built as one module per unit. Proposed: the sample rate as a value, for patches that work out their own coefficients. | Smoothing | M1 | FR-LIB-05 | Built (`loom.math.constant`: a plain number; `loom.level.constant`: decibels; `loom.pitch.constant`: semitones; see [M1 modules](../design/p1-modules.md#constant-family-mt-level-01)). Ratio is withdrawn from this entry; the sample rate value is proposed, not built |
-| MT-LEVEL-02 | Amplifier | Scales a signal by a control signal, with linear or exponential response. | | M1 | FR-LIB-05 | Built (`loom.level.amp`) |
+| MT-LEVEL-02 | Amplifier | Scales a signal by a control signal, with linear or exponential response. | | M1 | FR-LIB-05 | Built (`loom.level.amplifier`) |
 | MT-LEVEL-03 | Scale | Multiplies by a factor from -10 to +10 (a negative factor inverts) and adds an offset, or maps one range onto another, including bipolar to unipolar and back. | | M1 to M3 | FR-LIB-05 | Built (`loom.level.factor-offset` for factor and offset; `loom.level.remap`, which maps one range onto another, [M1 modules](../design/p1-modules.md#remap-loomlevelremap)) |
 | MT-LEVEL-04 | Slew | Limits how fast a signal can rise or fall, with separate times for each direction. | | M1 | FR-LIB-04 | Built (`loom.level.slew`) |
 | MT-LEVEL-05 | Clamp | Keeps a signal between a lower and an upper limit. | | M1 | FR-LIB-05 | Built (`loom.level.clamp`) |
@@ -186,7 +186,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-MATH-01 | Arithmetic | Adds, subtracts, multiplies, or divides two or more signals. | | M1 | FR-LIB-05 | Built (`loom.math.add`, `loom.math.sub`, `loom.math.mul`, `loom.math.div`, none with a parameter: a fixed scale or offset is MT-LEVEL-03, [ADR-0072](../adr/0072-math-modules-are-single-purpose.md); Divide outputs 0 while B is within 1e-9 of zero) |
+| MT-MATH-01 | Arithmetic | Adds, subtracts, multiplies, or divides two or more signals. | | M1 | FR-LIB-05 | Built (`loom.math.add`, `loom.math.subtract`, `loom.math.multiply`, `loom.math.divide`, none with a parameter: a fixed scale or offset is MT-LEVEL-03, [ADR-0072](../adr/0072-math-modules-are-single-purpose.md); Divide outputs 0 while B is within 1e-9 of zero) |
 | MT-MATH-02 | Function | Applies one chosen function: power, root, exponential, logarithm, rounding, absolute value and sign, minimum, maximum, mean, or trigonometry. The tile shows the symbol. | | M3 | New | Planned |
 | MT-MATH-03 | Convert | Converts between units: linear and decibels, frequency and pitch. Proposed: between a pair of X and Y values and an angle with a distance, with the angle as a phase. | | M1 | FR-SIG-05 | Built (`loom.math.convert`: dB, level, pitch, Hz; limits are -120 to 120 dB, 0.001 Hz, and pitch 1.0); the X and Y conversion is proposed, not built |
 | MT-MATH-04 | Expression | Evaluates a short typed formula on its inputs. The formula is data, parsed and checked when the patch loads, never run as code (vision, principle 7). | | M3 | New | Planned |
@@ -206,7 +206,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-GATE-01 | Gate shaper | Sets the length of a gate, delays it, or turns its start or end into a trigger. Proposed: several delayed copies on separate outputs, and a rest time after each gate during which new ones are ignored. | Timebase | M3 | New | Built (`loom.gate.shaper`, [spec](../design/p2-modules.md#gate-shaper-mt-gate-01)); the proposed parts are not built |
-| MT-GATE-02 | Euclidean rhythm | Spreads N hits as evenly as possible over M steps, with rotation. | | M2 | FR-LIB-08 | Built (`loom.gate.euclid`) |
+| MT-GATE-02 | Euclidean rhythm | Spreads N hits as evenly as possible over M steps, with rotation. | | M2 | FR-LIB-08 | Built (`loom.gate.euclidean`) |
 | MT-GATE-03 | Repeater | Repeats a gate at a rate while it is high, or fires a quick burst of N triggers from one trigger. | Timebase | M3 | New | Planned |
 | MT-GATE-04 | Euclidean rings (abstraction) | Four Euclidean rhythms read from one phase, each with its own hits, steps, and rotation, so the hits that land together line up under one hand. | | M3 | New | Planned |
 
@@ -260,7 +260,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 |---|---|---|---|---|---|---|
 | MT-DELAY-01 | One-sample delay | Delays by exactly one sample, to close feedback loops. | | M0 | FR-LIB-06 | Built (`loom.route.delay1`) |
 | MT-DELAY-02 | Delay line | An interpolated delay with a modulated time, for building effects and models. | Quality | M1 to M3 | FR-LIB-06 | Built (`loom.fx.delay-line`, with Quality: Standard reads Catmull-Rom, High the 6-point Lagrange; [delay](../design/delay.md)) |
-| MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 to M3 | FR-LIB-06 | Built (`loom.filter.allpass`, with Quality, as the Delay line; [delay](../design/delay.md)) |
+| MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 to M3 | FR-LIB-06 | Built (`loom.filter.all-pass`, with Quality, as the Delay line; [delay](../design/delay.md)) |
 | MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes: a pitch glide or a crossfade. | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Built in part (`loom.fx.delay`: all six modes, with up to four taps, [delay](../design/delay-effect.md); the Taps face to come) |
 | MT-DELAY-05 | Modulated delay | Short delays moved by an LFO. Planned modes are Chorus, Ensemble, Flanger, Through-zero flanger, Vibrato, and Doubler. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Built (`loom.fx.reverb`: all six modes, [reverb](../design/reverb.md); the Taps face to come) |

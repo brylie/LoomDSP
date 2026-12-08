@@ -153,7 +153,7 @@ LAYERS = [
     },
     {
         "osc": "loom.osc.triangle", "octave": 1.0, "detune": 0.0002, "seed": 3.0, "lfo": -0.92,
-        "filter": "loom.filter.onepole", "filter_out": "lowpass", "filter_params": {"cutoff": 2000.0},
+        "filter": "loom.filter.one-pole", "filter_out": "lowpass", "filter_params": {"cutoff": 2000.0},
         "filter_env": {"attack": 0.005, "decay": 0.8, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.3, "decay": 0.5, "sustain": 0.8, "release": 1.5},
     },
@@ -202,7 +202,7 @@ def build():
         cutoff = p.add(row, 10, "loom.math.add")
         filt = p.add(row, 11, layer["filter"], layer["filter_params"])
         amp_env = p.add(row, 12, "loom.mod.envelope", layer["amp_env"])
-        amp = p.add(row, 13, "loom.level.amp")
+        amp = p.add(row, 13, "loom.level.amplifier")
         p.cable(vibrato_pitch, "out", spread, "in")
         p.cable(spread, "out", phase, "pitch")
         p.cable(phase, "phase", osc, "phase")
@@ -226,12 +226,12 @@ def build():
     tail = 5
     mixer = p.add(tail, 0, "loom.mix.mixer", {f"level{i + 1}": level for i, level in enumerate(LAYER_LEVELS)},
                   comment="The voice's tail.")
-    noise_amp = p.add(tail, 1, "loom.level.amp", {"gain": 0.05})
+    noise_amp = p.add(tail, 1, "loom.level.amplifier", {"gain": 0.05})
     with_noise = p.add(tail, 2, "loom.math.add")
-    drive = p.add(tail, 3, "loom.math.mul")
+    drive = p.add(tail, 3, "loom.math.multiply")
     clip = p.add(tail, 4, "loom.level.clamp", {"low": -0.6, "high": 0.6})
     final_filter = p.add(tail, 5, "loom.filter.ladder", {"cutoff": 2500.0, "resonance": 0.25, "drive": 0.2})
-    out_amp = p.add(tail, 6, "loom.level.amp")
+    out_amp = p.add(tail, 6, "loom.level.amplifier")
     for i, amp in enumerate(layer_amps):
         p.cable(amp, "out", mixer, f"in{i + 1}")
     p.cable(layer_amp_envs[0], "out", noise_amp, "level")
@@ -255,12 +255,12 @@ def build():
     echo_right = p.add(fx, 3, "loom.fx.delay-line", {"time": 0.45})
     mix_right = p.add(fx, 4, "loom.mix.crossfade", {"mix": 0.25})
     join = p.add(fx, 5, "loom.mix.join")
-    diffusion = [p.add(fx, 6 + i, "loom.filter.allpass", {"time": t, "gain": 0.5})
+    diffusion = [p.add(fx, 6 + i, "loom.filter.all-pass", {"time": t, "gain": 0.5})
                  for i, t in enumerate([0.0047, 0.0061, 0.0083, 0.0109, 0.0137, 0.0171])]
     eq = p.add(fx, 12, "loom.filter.eq", {"low_cut": 60.0, "high_gain": -2.0})
     dynamics = p.add(fx, 13, "loom.fx.dynamics", {"threshold": -12.0, "ratio": 3.0})
     wet_dry = p.add(fx, 14, "loom.mix.crossfade", {"mix": 0.5})
-    master = p.add(fx, 15, "loom.level.amp", {"gain": MASTER_GAIN},
+    master = p.add(fx, 15, "loom.level.amplifier", {"gain": MASTER_GAIN},
                    comment="The master gain keeps 8 held notes under -1 dBFS.")
     out = p.add(fx, 16, "loom.io.audio-out")
     p.cable(out_amp, "out", merge, "in")
@@ -293,7 +293,7 @@ def build():
     drive_macro = p.add(mod, 6, "loom.control.macro", {"value": 0.8}, comment="Drive.")
     vibrato = p.add(mod, 7, "loom.mod.lfo", {"rate": 5.0}, comment="Vibrato: 5 Hz, its depth set by the macro.")
     vibrato_macro = p.add(mod, 8, "loom.control.macro", {"value": 0.3})
-    vibrato_amount = p.add(mod, 9, "loom.math.mul")
+    vibrato_amount = p.add(mod, 9, "loom.math.multiply")
     vibrato_depth = p.add(mod, 10, "loom.level.factor-offset", {"factor": 0.002}, {"factor": (-0.01, 0.01)})
     p.add(mod, 11, "loom.clock.transport", comment="The patch transport: 120 BPM, 4/4, running.")
     p.cable(vibrato, "out", vibrato_amount, "a")

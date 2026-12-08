@@ -32,7 +32,7 @@ fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
                 {svf}
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.level.amp@1"),
+                PatchModule(id: 5, kind: "loom.level.amplifier@1"),
                 PatchModule(id: 6, kind: "loom.osc.noise@1"),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"{holds}))),
             ],
@@ -296,7 +296,7 @@ fn a_destination_deleted_during_a_stack_fade_is_not_wired_again() {
         controller.remove_module(*id).unwrap();
     }
     hierarchy.sync(&mut controller).unwrap();
-    assert_eq!(count_of(&controller, "loom.level.amp"), 0, "gone from every copy");
+    assert_eq!(count_of(&controller, "loom.level.amplifier"), 0, "gone from every copy");
     for fade in all_fades(&fading) {
         assert!(
             controller.graph().cables().all(|(from, _)| from.module != fade),
@@ -330,7 +330,7 @@ fn a_sub_patch_part_into_an_empty_slot_in_a_stack_wires_every_copy_s_inner_outpu
         assert_eq!(fed_by(&controller, *amp, "in"), Some((fade.0, "out".to_string())));
         let b = fed_by(&controller, fade, "b").expect("b is fed");
         let node = controller.graph().node(ModuleId(b.0)).unwrap();
-        assert_eq!(node.descriptor.id, "loom.filter.onepole", "the comb's output module");
+        assert_eq!(node.descriptor.id, "loom.filter.one-pole", "the comb's output module");
         if k > 0 {
             let level = &fading.copies[k - 1].level;
             assert!(hierarchy.path_of(ModuleId(b.0)).starts_with(level), "in copy {k}");

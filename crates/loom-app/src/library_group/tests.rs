@@ -28,7 +28,7 @@ const HOST: &str = r#"Patch(
         PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
         PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
         PatchModule(id: 7, kind: "loom.mod.envelope@1", position: Some((240.0, 435.0))),
-        PatchModule(id: 8, kind: "loom.level.amp@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
         PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1320.0, 405.0))),
         PatchModule(id: 10, kind: "loom.clock.transport@1", position: Some((0.0, 285.0))),
     ],

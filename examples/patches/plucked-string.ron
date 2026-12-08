@@ -22,7 +22,7 @@ Patch(
             "mode": 1.0,
         }),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
-        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.6}),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.6}),
         PatchModule(id: 6, kind: "loom.math.add@1"),
         PatchModule(id: 7, kind: "loom.filter.multimode@1", params: {"cutoff": 3500.0, "resonance": 0.0}),
         PatchModule(id: 8, kind: "loom.level.factor-offset@1", params: {"factor": 0.985}),

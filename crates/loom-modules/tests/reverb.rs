@@ -675,7 +675,7 @@ fn an_assignment_across_the_bottom_of_the_predelay_does_not_click() {
         c.connect_named(phase, "phase", sine, "phase").unwrap();
         // Quiet, so the wet tone stays far below the engine's final clip,
         // whose corners would bend too.
-        let level = c.add_module("loom.level.amp").unwrap();
+        let level = c.add_module("loom.level.amplifier").unwrap();
         c.set_param_named(level, "gain", 0.02).unwrap();
         c.connect_named(sine, "out", level, "in").unwrap();
         let reverb = c.add_module("loom.fx.reverb").unwrap();

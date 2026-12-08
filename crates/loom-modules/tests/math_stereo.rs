@@ -51,9 +51,9 @@ fn a_left_only_stereo_a_keeps_its_sides() {
     for block in [1, 77, 512] {
         for (kind, b) in [
             ("loom.math.add", 0.0),
-            ("loom.math.sub", 0.0),
-            ("loom.math.mul", 1.0),
-            ("loom.math.div", 1.0),
+            ("loom.math.subtract", 0.0),
+            ("loom.math.multiply", 1.0),
+            ("loom.math.divide", 1.0),
         ] {
             assert_eq!(
                 sides(kind, (0.5, Some(0.0)), (b, None), block),
@@ -69,9 +69,9 @@ fn a_left_only_stereo_a_keeps_its_sides() {
 fn a_stereo_b_keeps_its_sides() {
     for (kind, expected) in [
         ("loom.math.add", [1.5, 0.75]),
-        ("loom.math.sub", [0.5, 1.25]),
-        ("loom.math.mul", [0.5, -0.25]),
-        ("loom.math.div", [2.0, -4.0]),
+        ("loom.math.subtract", [0.5, 1.25]),
+        ("loom.math.multiply", [0.5, -0.25]),
+        ("loom.math.divide", [2.0, -4.0]),
     ] {
         assert_eq!(sides(kind, (1.0, None), (0.5, Some(-0.25)), 77), expected, "{kind}");
     }

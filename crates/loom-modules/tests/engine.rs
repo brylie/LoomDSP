@@ -534,9 +534,9 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
             // the all-pass is a 10-sample delay, so each side is delayed by
             // `200 + 10 = 210` samples.
             let delay_l = c.add_module("loom.fx.delay-line").unwrap();
-            let ap_l = c.add_module("loom.filter.allpass").unwrap();
+            let ap_l = c.add_module("loom.filter.all-pass").unwrap();
             let delay_r = c.add_module("loom.fx.delay-line").unwrap();
-            let ap_r = c.add_module("loom.filter.allpass").unwrap();
+            let ap_r = c.add_module("loom.filter.all-pass").unwrap();
             c.set_param_named(ap_l, "gain", 0.0).unwrap();
             c.set_param_named(ap_r, "gain", 0.0).unwrap();
             c.connect_named(sine_l, "out", delay_l, "in").unwrap();
@@ -657,7 +657,7 @@ fn plucked_string_patch_rings_at_a3() {
     );
 }
 
-/// Checks that `loom.fx.delay-line` and `loom.filter.allpass` stay bounded and
+/// Checks that `loom.fx.delay-line` and `loom.filter.all-pass` stay bounded and
 /// block-size invariant when modulated at audio rate through both the `time`
 /// input cable and wireless parameter assignments on `time` and `gain`.
 #[test]
@@ -687,7 +687,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
 
         let delay = c.add_module("loom.fx.delay-line").unwrap();
         c.set_param_named(delay, "time", 0.008).unwrap();
-        let allpass = c.add_module("loom.filter.allpass").unwrap();
+        let allpass = c.add_module("loom.filter.all-pass").unwrap();
         c.set_param_named(allpass, "time", 0.008).unwrap();
         c.set_param_named(allpass, "gain", 0.9).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();

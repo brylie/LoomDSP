@@ -144,12 +144,12 @@ fn each_number_line_says_its_line() {
         line(&c, id, &[0.64, -0.58], 0.06, None),
         "Add number line. A 0.64 plus B minus 0.58 equals 0.06."
     );
-    let id = add(&mut c, "loom.math.sub", &[]);
+    let id = add(&mut c, "loom.math.subtract", &[]);
     assert_eq!(
         line(&c, id, &[0.64, 0.2], 0.44, None),
         "Subtract number line. A 0.64 minus B 0.20 equals 0.44."
     );
-    let id = add(&mut c, "loom.math.div", &[]);
+    let id = add(&mut c, "loom.math.divide", &[]);
     assert_eq!(
         line(&c, id, &[0.5, 0.25], 2.0, Some([(0.0, false), (0.0, false)])),
         "Divide number line. A 0.50 over B 0.25 equals 2.00. Guarded 0 times, clipped 0 times."

@@ -233,7 +233,7 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         // The Amplifier gets the lowest module ID, so the compiler puts its
         // delay on the Amplifier's level input (the lowest ID with the
         // fewest inputs in the loop).
-        let vca = parts.controller.add_module("loom.level.amp").unwrap();
+        let vca = parts.controller.add_module("loom.level.amplifier").unwrap();
         // Half scale, so the output stays below the final clip.
         parts.controller.set_param_named(vca, "gain", 0.5).unwrap();
         let source = sine(&mut parts);

@@ -807,7 +807,7 @@ const ONE_SLOT: &str = r#"Patch(
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
-        PatchModule(id: 6, kind: "loom.level.amp@1"),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1"))),
     ],
     cables: [
@@ -902,8 +902,8 @@ fn a_swapped_part_is_counted_once() {
 fn one_slot_and_stereo() -> String {
     ONE_SLOT
         .replace(
-            r#"PatchModule(id: 6, kind: "loom.level.amp@1"),"#,
-            r#"PatchModule(id: 6, kind: "loom.level.amp@1"),
+            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),"#,
+            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),
         PatchModule(id: 7, kind: "loom.mix.join@1"),
         PatchModule(id: 8, kind: "loom.filter.multimode@1"),"#,
         )
@@ -1111,7 +1111,7 @@ fn a_removal_yields_its_fade_when_a_width_was_stale() {
         .replace(
             r#"PatchModule(id: 8, kind: "loom.filter.multimode@1"),"#,
             r#"PatchModule(id: 8, kind: "loom.filter.multimode@1"),
-        PatchModule(id: 10, kind: "loom.level.amp@1"),"#,
+        PatchModule(id: 10, kind: "loom.level.amplifier@1"),"#,
         )
         .replace(
             r#"PatchCable(from: (7, "out"), to: (8, "in")),"#,

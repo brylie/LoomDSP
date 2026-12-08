@@ -375,7 +375,7 @@ fn low_must_be_below_high() {
 #[test]
 fn a_whole_number_is_rounded_first() {
     let exposed = r#"Exposed(name: "Steps", module: 1, param: "steps")"#;
-    let (mut parts, mut hierarchy) = one("loom.gate.euclid", "", exposed);
+    let (mut parts, mut hierarchy) = one("loom.gate.euclidean", "", exposed);
     let item = hierarchy
         .item_range(parts.controller.graph(), &root(), "Steps")
         .unwrap();
@@ -805,7 +805,7 @@ fn a_swap_carries_a_value_into_the_parts_range() {
 /// [`SLOT_FILE`] with a Comb that holds its filter one level further in:
 /// the Comb's item spans `outer`, and the level inside it spans `inner`.
 fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
-    let comb = r#"PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
+    let comb = r#"PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -832,7 +832,7 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
             metadata: Metadata(name: "Inner"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {{"cutoff": 500.0}}),
+                PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {{"cutoff": 500.0}}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [

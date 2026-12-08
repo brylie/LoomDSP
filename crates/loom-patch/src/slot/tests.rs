@@ -14,7 +14,7 @@ pub(crate) const SLOT_FILE: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
                 PatchModule(id: 2, kind: "loom.fx.delay-line@1", params: {"time": 0.002}),
-                PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
+                PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [

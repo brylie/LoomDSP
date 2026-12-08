@@ -96,8 +96,8 @@ Patch(
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.triangle@1"),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
-        PatchModule(id: 7, kind: "loom.level.amp@1"),
-        PatchModule(id: 8, kind: "loom.level.amp@1"),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1"),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1"),
         PatchModule(id: 9, kind: "loom.mix.mixer@1", params: {"level1": 0.5, "level2": 0.2}),
         PatchModule(id: 10, kind: "loom.io.audio-out@1"),
     ],
@@ -120,4 +120,4 @@ Patch(
 
 - [Triggers and gates](../learn/triggers-and-gates.md)
 - [Clock](loom.clock.clock.md)
-- [Euclidean Rhythm](loom.gate.euclid.md)
+- [Euclidean Rhythm](loom.gate.euclidean.md)

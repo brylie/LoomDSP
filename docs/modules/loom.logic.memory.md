@@ -61,7 +61,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.control.button@1", params: {"mode": 1}),
         PatchModule(id: 2, kind: "loom.logic.memory@1", params: {"mode": 1}),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
-        PatchModule(id: 4, kind: "loom.level.amp@1"),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

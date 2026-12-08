@@ -76,7 +76,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.phase.trigger@1"),
         PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
-        PatchModule(id: 7, kind: "loom.level.amp@1"),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1"),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [

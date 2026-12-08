@@ -22,7 +22,7 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((400.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
                 PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}, position: Some((600.0, 0.0))),
-                PatchModule(id: 6, kind: "loom.math.mul@1", position: Some((600.0, 200.0))),
+                PatchModule(id: 6, kind: "loom.math.multiply@1", position: Some((600.0, 200.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -164,7 +164,9 @@ fn an_edit_inside_reaches_every_copy_as_one_step() {
             .controller
             .graph()
             .cables()
-            .filter(|(_, to)| app.session.controller.graph().node(to.module).unwrap().descriptor.id == "loom.math.mul")
+            .filter(|(_, to)| {
+                app.session.controller.graph().node(to.module).unwrap().descriptor.id == "loom.math.multiply"
+            })
             .count()
     };
     let _ = app.send(AppMessage::Canvas(loom_canvas::CanvasEvent::Connect {
@@ -806,7 +808,10 @@ fn refusing_a_member_edit_leaves_the_whole_document_in_place() {
 #[test]
 fn a_member_past_the_data_limit_is_refused() {
     let data = crate::tests::unknown_data();
-    let text = VOICE.replace("\"loom.math.mul@1\",", &format!("\"loom.math.mul@1\", {data},"));
+    let text = VOICE.replace(
+        "\"loom.math.multiply@1\",",
+        &format!("\"loom.math.multiply@1\", {data},"),
+    );
     let mut app = app_with(&text);
     let tile = 2;
     mode(

@@ -82,7 +82,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"scales": 2, "root2": 7}),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.3, "sustain": 0, "release": 0.1}),
-        PatchModule(id: 5, kind: "loom.level.amp@1"),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

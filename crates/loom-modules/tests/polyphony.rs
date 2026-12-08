@@ -353,7 +353,7 @@ fn play_filtered_voice(voice: usize, block: usize, first_pitch: Option<f32>) -> 
         join
     };
     let filter = c.add_module("loom.filter.multimode").unwrap();
-    let amplifier = c.add_module("loom.level.amp").unwrap();
+    let amplifier = c.add_module("loom.level.amplifier").unwrap();
     c.set_param_named(amplifier, "gain", 0.25).unwrap();
     c.connect_named(source, "out", filter, "in").unwrap();
     c.connect_named(filter, "lowpass", amplifier, "in").unwrap();
@@ -778,7 +778,7 @@ fn a_voice_past_a_narrower_phase_cable_keeps_its_mode() {
     let c = &mut parts.controller;
     let phases = c.add_module("test.voices").unwrap();
     let clocks = c.add_module("test.voices").unwrap();
-    let euclid = c.add_module("loom.gate.euclid").unwrap();
+    let euclid = c.add_module("loom.gate.euclidean").unwrap();
     let split = c.add_module("loom.voice.split").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(phases, "voices", 4.0).unwrap();
@@ -1285,7 +1285,7 @@ fn a_voice_past_a_narrower_level_bundle_plays_at_unity() {
     let c = &mut parts.controller;
     let signal = c.add_module("test.voices").unwrap();
     let level = c.add_module("test.voices").unwrap();
-    let amp = c.add_module("loom.level.amp").unwrap();
+    let amp = c.add_module("loom.level.amplifier").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(signal, "voices", 8.0).unwrap();
     c.set_param_named(level, "voices", 4.0).unwrap();

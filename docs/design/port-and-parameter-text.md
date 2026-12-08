@@ -105,11 +105,11 @@ A module's name and one-line summary are the first text a user meets: in the bro
 
 ## Module IDs and categories
 
-**Status:** Agreed and implemented, M3 ([ADR-0075](../adr/0075-one-set-of-rules-for-module-ids-names-and-units.md)). Code: `CATEGORIES` in `crates/loom-core/src/descriptor/category.rs`; tests `module_ids_follow_their_category` in `crates/loom-modules/src/tests.rs` and `test_the_mapping_matches_categories_in_loom_core` in `scripts/tests/test_rename_modules.py`.
+**Status:** Agreed and implemented, M3 ([ADR-0075](../adr/0075-one-set-of-rules-for-module-ids-categories-and-names.md)). Code: `CATEGORIES` in `crates/loom-core/src/descriptor/category.rs`; tests `module_ids_follow_their_category` in `crates/loom-modules/src/tests.rs` and `test_the_mapping_matches_categories_in_loom_core` in `scripts/tests/test_rename_modules.py`.
 
 A **category** names one job a player looks for, such as Filter or Clock. It belongs to exactly one family ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), which sets the module's icon and its group in the browser. The category is the finer label: search matches it and the module's help page shows it, but a row in the browser does not, since the browser groups by family. Its **slug** is the prefix of a built-in module's ID.
 
-1. **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by hyphens. It may leave out the category's word (Phase Mirror is `loom.phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `sample-hold`), and may use a common abbreviation (`lfo`, `amp`, `delay1`). Where the name is an abbreviation or a single general word, the ID may use a descriptive word instead (Phase is `loom.phase.generator`); the module's description then holds that word, so a search for it finds the module, and the help page shows both the name and the ID. *Why hyphens:* port and parameter names use underscores, so an ID is never mistaken for one.
+1. **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by hyphens. It may leave out the category's word (Phase Mirror is `loom.phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `sample-hold`). Words are spelled out (`multiply`, `amplifier`), except an acronym (`lfo`, `svf`, `midi`, `adsr`). A word that is one word in the module's label stays one word in the ID, and words the label spells apart are joined by hyphens (`all-pass`, `one-pole`). Where the name is an abbreviation or a single general word, the ID may use a descriptive word instead (Phase is `loom.phase.generator`); the module's description then holds that word, so a search for it finds the module, and the help page shows both the name and the ID. *Why hyphens:* port and parameter names use underscores, so an ID is never mistaken for one.
 2. **The descriptor's `category` is its slug's name, and its `family` is its slug's family.**
 3. **Outside the rule:** `loom.role.*` (slot roles, not modules), `loom.internal.*`, and IDs outside `loom.`, such as the `test.*` modules.
 4. **A job is a category once the [module catalogue](../product/module-catalogue.md) holds three entries for it,** built or not, so the first module of a job finds its prefix waiting. No view lists a category that holds no built module: the browser groups by family, and search and help read only built descriptors.
@@ -124,22 +124,22 @@ The table, in family order. It matches `CATEGORIES`.
 | Oscillator | `osc` | Sources | Makes a periodic wave or noise. |
 | Sample | `sample` | Sources | Records and plays audio. |
 | Filter | `filter` | Filters and effects | Shapes the spectrum, from a low-pass to an EQ and an all-pass. |
-| Effect | `fx` | Filters and effects | A whole sound process with its own controls: echo, reverb, a compressor, chorus, pitch shift. |
+| Effect | `fx` | Filters and effects | A whole sound process with its own controls: echo, reverb, a compressor, chorus, pitch shift, or a delay or space building block such as a delay line. |
 | Distortion | `distort` | Filters and effects | Bends a signal through a curve, or lowers its resolution. |
 | Spectral | `spectral` | Filters and effects | Works on a sound frame by frame in the frequency domain. |
-| Modulation source | `mod` | Modulation | A control signal that moves on its own: envelopes, LFOs, random values. |
+| Modulation source | `mod` | Modulation | Makes a control signal, on its own or each time a trigger arrives: envelopes, LFOs, random values. |
 | Physics | `phys` | Modulation | A simulated physical body: springs, pendulums, orbits. |
 | Life | `life` | Modulation | Simulated living behaviour: flocks, tiring, growth. |
 | Field | `field` | Modulation | A surface or field read at a point. |
 | Geometry | `geo` | Modulation | A figure or solid walked by a phase. |
-| Number | `num` | Modulation | A number system played as a signal. |
+| Pattern | `pattern` | Modulation | Plays a pattern found in numbers: primes, factors, iterated maps, fractals. |
 | Clock | `clock` | Time and rhythm | Makes and counts musical time. |
 | Gate | `gate` | Time and rhythm | Makes, passes, or shapes gates and triggers. |
 | Phase | `phase` | Time and rhythm | Makes or changes a phase. |
 | Sequencer | `seq` | Time and rhythm | Steps through stored values, notes, or parts. |
 | Pitch | `pitch` | Notes and pitch | Makes or changes a pitch, with scales and tuning. |
 | Note | `note` | Notes and pitch | Makes or changes notes and chords. |
-| Logic | `logic` | Logic and math | Compares, combines, and remembers gates. |
+| Logic | `logic` | Logic and math | Compares signals, and combines and remembers gates. |
 | Math | `math` | Logic and math | Arithmetic and unit conversion. |
 | Level | `level` | Level and routing | Changes a signal's size or range. |
 | Mix | `mix` | Level and routing | Combines signals, or opens and closes a stereo cable. |

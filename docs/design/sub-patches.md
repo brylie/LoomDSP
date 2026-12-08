@@ -164,8 +164,8 @@ A single sub-patch named `Synth voice`, mono, one note. Feed it a polyphonic bun
 | Mod envelope | Envelope slot | Envelope, attack 0.005 s, decay 0.3 s, sustain 0.2, release 0.3 s | gate in; out to Env amount |
 | Env amount | `loom.level.factor-offset` | factor 0.3 (+3 octaves at the peak) | out to Filter `cutoff` input |
 | Amp envelope | Envelope slot | Envelope, attack 0.005 s, decay 0.2 s, sustain 0.7, release 0.3 s | gate in; out to Velocity `in` |
-| Velocity | `loom.level.amp` | gain 1 | Patch input `velocity` into `level` (normal 1: full level unpatched); out to Amp `level` |
-| Amp | `loom.level.amp` | gain set with the mixer for the −6 dBFS peak | out to Patch output `out` |
+| Velocity | `loom.level.amplifier` | gain 1 | Patch input `velocity` into `level` (normal 1: full level unpatched); out to Amp `level` |
+| Amp | `loom.level.amplifier` | gain set with the mixer for the −6 dBFS peak | out to Patch output `out` |
 
 - **Surface, in order:** `cutoff` and `res` (the Filter slot's cutoff and resonance, so the tile menu offers `Swap Filter to Ladder`), `env mod` (the filter envelope's depth, range 0 to 0.5), `attack`, `decay`, `sustain`, `release` (the amplitude envelope; each control's hover text names it), `fine tune` (−1 to 1, which is ±1 semitone at the ends), and `level` (range 0 to 1). `env mod` reads as a percent of its range ([panels](panels.md#values-on-the-front-panel)), and `level` in decibels, −∞ to 0 dB, because it is the Amplifier's gain, a level trim ([parameter mapping](modulation.md#parameter-mapping)). Exposed names are lowercase and short enough that no caption is cut on the tile (settled with the maintainer in the build review, 2026-11-14).
 - **Unison.** Set Mode to Stack, raise Copies, and spread `fine tune`. A spread `s` moves copy *i*'s pitch by `2·s·o_i` semitones (`o_i` from −1 to 1), since the spread is a share of the factor's −1 to 1 range. **A spread of 0.1 puts the outer copies at ±20 cents**, a usual unison detune; the inner copies of 4 sit at ±6.7 cents. A fresh stack's copies start in phase, so the first moments are louder until the detune spreads them ([unison](../learn/unison.md)).

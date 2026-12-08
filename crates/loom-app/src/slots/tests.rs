@@ -361,7 +361,7 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
     assert!(rows.other_params.iter().all(|(l, _, _)| l != "Cutoff"));
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.onepole@1".to_string()),
+        to: SwapTarget::Module("loom.filter.one-pole@1".to_string()),
     });
     let Inspector::Slot(rows) = app.inspector_model() else {
         panic!("a slot inspector");
@@ -599,7 +599,7 @@ const COMB_SLOT: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
                 PatchModule(id: 2, kind: "loom.fx.delay-line@1", params: {"time": 0.002}),
-                PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
+                PatchModule(id: 3, kind: "loom.filter.one-pole@1", params: {"cutoff": 500.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -816,7 +816,7 @@ fn swapping_back_to_a_held_sub_patch_from_the_app() {
         .graph()
         .node(loom_core::ModuleId(*module))
         .unwrap();
-    assert_eq!(inner.descriptor.id, "loom.filter.onepole");
+    assert_eq!(inner.descriptor.id, "loom.filter.one-pole");
     assert_eq!(
         rows.role_params.iter().map(|(l, _, _)| l.as_str()).collect::<Vec<_>>(),
         ["cutoff"]
@@ -963,13 +963,13 @@ fn swapping_a_part_makes_its_controls_new_elements() {
 
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.onepole@1".to_string()),
+        to: SwapTarget::Module("loom.filter.one-pole@1".to_string()),
     });
     let (after_id, after_node, tile_after, all) = look(&mut app);
 
     assert_eq!(
         after_id,
-        part_id(slot, SlotPart::Module("loom.filter.onepole"))
+        part_id(slot, SlotPart::Module("loom.filter.one-pole"))
             .with("param")
             .with("cutoff")
     );

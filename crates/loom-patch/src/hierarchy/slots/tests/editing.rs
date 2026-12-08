@@ -336,7 +336,7 @@ fn a_swap_during_a_fade_finishes_the_first_and_a_bad_part_is_refused() {
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
     let second = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.onepole@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.one-pole@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -432,7 +432,7 @@ fn swapping_to_a_held_sub_patch_restores_its_definition() {
     // The comb's one-pole cutoff took the ladder's 1200 Hz.
     let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap();
     let node = controller.graph().node(target.module).unwrap();
-    assert_eq!(node.descriptor.id, "loom.filter.onepole");
+    assert_eq!(node.descriptor.id, "loom.filter.one-pole");
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 1200.0);
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();

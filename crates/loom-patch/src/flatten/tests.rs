@@ -55,7 +55,7 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
-                PatchModule(id: 6, kind: "loom.level.amp@1"),
+                PatchModule(id: 6, kind: "loom.level.amplifier@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -142,8 +142,8 @@ fn exposed_values_assignments_and_mappings_reach_inside() {
 fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
     let patch = VOICE
         .replace(
-            r#"PatchModule(id: 6, kind: "loom.level.amp@1"),"#,
-            r#"PatchModule(id: 6, kind: "loom.level.amp@1"), PatchModule(id: 8, kind: "loom.level.factor-offset@1", ranges: {"factor": (0.0, 1.0)}),"#,
+            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),"#,
+            r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"), PatchModule(id: 8, kind: "loom.level.factor-offset@1", ranges: {"factor": (0.0, 1.0)}),"#,
         )
         .replace(
             r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
@@ -198,8 +198,8 @@ fn a_port_fans_out() {
         modules: [
             PatchModule(id: 1, kind: "loom.io.midi-note@1"),
             PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("two")),
-            PatchModule(id: 3, kind: "loom.math.mul@1"),
-            PatchModule(id: 4, kind: "loom.math.mul@1"),
+            PatchModule(id: 3, kind: "loom.math.multiply@1"),
+            PatchModule(id: 4, kind: "loom.math.multiply@1"),
         ],
         cables: [
             PatchCable(from: (1, "gate"), to: (2, "gate")),
@@ -267,7 +267,7 @@ fn a_pass_through_port_continues_from_outside() {
             PatchModule(id: 1, kind: "loom.osc.sine@1"),
             PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("thru")),
             PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
-            PatchModule(id: 4, kind: "loom.math.mul@1"),
+            PatchModule(id: 4, kind: "loom.math.multiply@1"),
             PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("thru 3")),
         ],
         cables: [
@@ -686,7 +686,7 @@ fn every_mistake_is_refused_by_name() {
             "sub-patch `d` is used by modules 1 and 2 › 5",
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.osc.sine@1"), PatchModule(id: 4, kind: "loom.math.mul@1")], cables: [PatchCable(from: (3, "out"), to: (4, "a")), PatchCable(from: (2, "out"), to: (4, "a"))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.osc.sine@1"), PatchModule(id: 4, kind: "loom.math.multiply@1")], cables: [PatchCable(from: (3, "out"), to: (4, "a")), PatchCable(from: (2, "out"), to: (4, "a"))]"#, ""),
             r#"in sub-patch "Def": two cables go into input `a` of module 4"#,
         ),
         (

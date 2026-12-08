@@ -87,7 +87,7 @@ Patch(
             params: {"attack": 0.25, "decay": 0.6, "sustain": 0.8, "release": 1.2},
         ),
         // Gain 0.1 leaves headroom for 8 voices (see above).
-        PatchModule(id: 9, kind: "loom.level.amp@1", params: {"gain": 0.1}),
+        PatchModule(id: 9, kind: "loom.level.amplifier@1", params: {"gain": 0.1}),
         // Sum.
         PatchModule(id: 10, kind: "loom.voice.merge@1"),
         PatchModule(id: 11, kind: "loom.io.audio-out@1"),

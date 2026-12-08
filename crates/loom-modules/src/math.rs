@@ -128,10 +128,10 @@ impl Module for Add {
     }
 }
 
-/// `loom.math.mul`: `a * b`, with no parameter (ADR-0072). An unconnected
+/// `loom.math.multiply`: `a * b`, with no parameter (ADR-0072). An unconnected
 /// `b` counts as 1.
 pub static MUL: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.mul",
+    id: "loom.math.multiply",
     version: 1,
     name: "Multiply",
     category: "Math",
@@ -192,9 +192,9 @@ impl Module for Mul {
     }
 }
 
-/// `loom.math.sub`: `a - b`.
+/// `loom.math.subtract`: `a - b`.
 pub static SUB: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.sub",
+    id: "loom.math.subtract",
     version: 1,
     name: "Subtract",
     category: "Math",
@@ -272,11 +272,11 @@ impl Module for Sub {
 /// Divisors with a magnitude at or below this give 0, not infinity.
 const DIVISOR_FLOOR: f32 = 1e-9;
 
-/// `loom.math.div`: `a / b`. An unconnected `b` counts as 1, and a `b` near
+/// `loom.math.divide`: `a / b`. An unconnected `b` counts as 1, and a `b` near
 /// zero gives 0, because cables are never clipped (ADR-0007) and infinity
 /// would reach every module downstream.
 pub static DIV: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.math.div",
+    id: "loom.math.divide",
     version: 1,
     name: "Divide",
     category: "Math",

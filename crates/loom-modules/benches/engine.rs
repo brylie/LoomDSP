@@ -652,7 +652,7 @@ fn new_groups() -> Vec<Case> {
     ));
     cases.push(Case::new("finite/add", || finite_chain("loom.math.add", &["a", "b"])));
     cases.push(Case::new("finite/multiply", || {
-        finite_chain("loom.math.mul", &["a", "b"])
+        finite_chain("loom.math.multiply", &["a", "b"])
     }));
     cases.push(Case::new("finite/mixer", || {
         finite_chain("loom.mix.mixer", &["in1", "in2", "in3", "in4"])

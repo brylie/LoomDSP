@@ -82,7 +82,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Euclidean rhythm (MT-GATE-02)
 
-`loom.gate.euclid`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
+`loom.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
 
 | | |
 |---|---|

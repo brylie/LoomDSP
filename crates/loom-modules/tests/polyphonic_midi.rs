@@ -195,7 +195,7 @@ fn synth(voices: usize, channel: u8) -> loom_core::EngineParts {
     let saw = c.add_module("loom.osc.saw").unwrap();
     let filter = c.add_module("loom.filter.multimode").unwrap();
     let envelope = c.add_module("loom.mod.envelope").unwrap();
-    let amp = c.add_module("loom.level.amp").unwrap();
+    let amp = c.add_module("loom.level.amplifier").unwrap();
     let merge = c.add_module("loom.voice.merge").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(amp, "gain", 0.03).unwrap();

@@ -67,7 +67,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.logic.compare@1", params: {"mode": 0, "hysteresis": 0.05}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1"),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
-        PatchModule(id: 6, kind: "loom.level.amp@1"),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1"),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
     cables: [

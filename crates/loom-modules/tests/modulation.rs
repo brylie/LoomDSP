@@ -789,7 +789,7 @@ fn depth_zero_on_a_settled_logarithmic_knob_is_bit_identical() {
 fn depth_zero_on_a_settled_delay_time_is_bit_identical() {
     for (kind, times) in [
         ("loom.fx.delay-line", [0.2, 0.05, 0.3, 0.7]),
-        ("loom.filter.allpass", [0.1, 0.05, 0.03, 0.007]),
+        ("loom.filter.all-pass", [0.1, 0.05, 0.03, 0.007]),
     ] {
         for time in times {
             let [without, with] = settled_with_depth_zero(kind, &[("time", time)], "time", noise_in);
@@ -900,7 +900,7 @@ fn removing_the_only_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical
     for (kind, param, values) in [
         ("loom.mod.lfo", "rate", [0.15, 0.7, 2.0, 13.0]),
         ("loom.fx.delay-line", "time", [0.2, 0.05, 0.3, 0.7]),
-        ("loom.filter.allpass", "time", [0.1, 0.05, 0.03, 0.007]),
+        ("loom.filter.all-pass", "time", [0.1, 0.05, 0.03, 0.007]),
     ] {
         for value in values {
             let run = |assigned: bool| {

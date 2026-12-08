@@ -257,7 +257,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ### Ring Modulator panel
 
-**Sibling: Multiply** (`loom.math.mul`), whose job it shares, and SVF, for two knobs on one row. The panel is **7 × 3**.
+**Sibling: Multiply** (`loom.math.multiply`), whose job it shares, and SVF, for two knobs on one row. The panel is **7 × 3**.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|

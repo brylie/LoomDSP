@@ -4,13 +4,13 @@ How to spread hits evenly over a number of steps with one line of arithmetic, wh
 
 - **Kind:** explainer.
 - **Used by:** [M2 modules specification](../design/p2-modules.md#euclidean-rhythm-mt-gate-02).
-- **Code:** `loom_dsp::euclid::Pattern`, `loom.gate.euclid`.
+- **Code:** `loom_dsp::euclid::Pattern`, `loom.gate.euclidean`.
 
 ## The idea
 
 Take 8 steps and 3 hits, and spread the hits as evenly as you can. You get `x..x..x.`: gaps of 3, 3, and 2. Say it aloud and it is a rhythm heard in much of the world's music. Godfried Toussaint showed in 2005 that this is no accident. Euclid's algorithm for the greatest common divisor, when it is used to share hits among steps, produces a large family of traditional rhythms. Several of them are famous: 3 in 8, 5 in 8, and 5 in 16 among them.
 
-The module is [Euclidean Rhythm](../modules/loom.gate.euclid.md).
+The module is [Euclidean Rhythm](../modules/loom.gate.euclidean.md).
 
 ## Spreading hits with one line
 

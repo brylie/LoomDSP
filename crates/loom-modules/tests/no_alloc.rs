@@ -427,7 +427,7 @@ fn audio_thread_never_allocates() {
     }
 }
 
-/// Checks that `loom.fx.delay-line` and `loom.filter.allpass` never allocate on the
+/// Checks that `loom.fx.delay-line` and `loom.filter.all-pass` never allocate on the
 /// audio thread while their `time` and `gain` parameters and `time` input
 /// cables change during playback.
 #[test]
@@ -437,7 +437,7 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.level.amp")
+        .find(|(_, node)| node.descriptor.id == "loom.level.amplifier")
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
@@ -450,7 +450,7 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     let lfo = c.add_module("loom.osc.sine").unwrap();
     let lfo_scale = c.add_module("loom.level.factor-offset").unwrap();
     let delay = c.add_module("loom.fx.delay-line").unwrap();
-    let allpass = c.add_module("loom.filter.allpass").unwrap();
+    let allpass = c.add_module("loom.filter.all-pass").unwrap();
     c.set_param_named(lfo_scale, "factor", 0.005).unwrap();
     c.connect_named(lfo_phase, "phase", lfo, "phase").unwrap();
     c.connect_named(lfo, "out", lfo_scale, "in").unwrap();
@@ -495,7 +495,7 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.level.amp")
+        .find(|(_, node)| node.descriptor.id == "loom.level.amplifier")
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
@@ -551,7 +551,7 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
     let voice = c
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.level.amp")
+        .find(|(_, node)| node.descriptor.id == "loom.level.amplifier")
         .map(|(id, _)| id)
         .expect("sine.ron has a VCA");
     let out = c
@@ -1320,10 +1320,10 @@ fn divide_counting_never_allocates() {
     let half = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(half, "value", 0.5).unwrap();
     let zero = c.add_module("loom.math.constant").unwrap();
-    let clipping = c.add_module("loom.math.div").unwrap();
+    let clipping = c.add_module("loom.math.divide").unwrap();
     c.connect_named(scale, "out", clipping, "a").unwrap();
     c.connect_named(half, "out", clipping, "b").unwrap();
-    let guarding = c.add_module("loom.math.div").unwrap();
+    let guarding = c.add_module("loom.math.divide").unwrap();
     c.connect_named(half, "out", guarding, "a").unwrap();
     c.connect_named(zero, "out", guarding, "b").unwrap();
     for module in [clipping, guarding] {

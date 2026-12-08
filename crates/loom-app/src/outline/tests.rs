@@ -808,7 +808,7 @@ fn feedback_fixture(with_delay: bool) -> (App, loom_core::ModuleId, loom_core::M
         .add_module(if with_delay {
             "loom.route.delay1"
         } else {
-            "loom.math.mul"
+            "loom.math.multiply"
         })
         .unwrap();
     c.connect_named(a, "out", out, "in").unwrap();
@@ -855,9 +855,9 @@ fn loop_rows_describe_user_delays_and_assignment_delays() {
 fn loop_rows_keep_run_order_when_it_differs_from_id_order() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let a = c.add_module("loom.math.mul").unwrap();
-    let b = c.add_module("loom.math.mul").unwrap();
-    let d = c.add_module("loom.math.mul").unwrap();
+    let a = c.add_module("loom.math.multiply").unwrap();
+    let b = c.add_module("loom.math.multiply").unwrap();
+    let d = c.add_module("loom.math.multiply").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(a, "out", d, "a").unwrap();
     c.connect_named(d, "out", b, "a").unwrap();

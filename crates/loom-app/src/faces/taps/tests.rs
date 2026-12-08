@@ -64,7 +64,7 @@ fn the_delay_lines_face_shows_its_time() {
 /// handle; and its words (module-faces.md, The taps face, by module).
 #[test]
 fn the_all_pass_face_shows_its_impulse_response() {
-    let (controller, id) = one("loom.filter.allpass");
+    let (controller, id) = one("loom.filter.all-pass");
     let node = controller.graph().node(id).unwrap();
     let d = node.descriptor;
     let (_, face) = d.face().expect("the All-Pass has a face");
@@ -773,7 +773,7 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
         quarters_per_bar: 4.0,
     };
     assert_eq!(beats_at("loom.fx.delay", slow), places(&[0.75, 1.5, 3.0, 6.0]));
-    for module in ["loom.fx.delay-line", "loom.filter.allpass"] {
+    for module in ["loom.fx.delay-line", "loom.filter.all-pass"] {
         assert!(beats_at(module, TEMPO).is_empty(), "{module} has no tempo");
     }
 }

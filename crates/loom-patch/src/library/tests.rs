@@ -19,7 +19,7 @@ const ARP: &str = r#"Patch(
         PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 200.0))),
         PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((200.0, 0.0))),
         PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((200.0, 100.0))),
-        PatchModule(id: 5, kind: "loom.level.amp@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", position: Some((400.0, 0.0))),
         PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
         PatchModule(id: 7, kind: "loom.pitch.scale@1", position: Some((0.0, 300.0))),
         PatchModule(id: 8, kind: "loom.phase.generator@1", position: Some((200.0, 300.0))),
@@ -52,7 +52,7 @@ const VOICE: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
         PatchModule(id: 2, kind: "loom.phase.generator@1"),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
     ],
     cables: [
@@ -77,7 +77,7 @@ const LINKED: &str = r#"Patch(
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.9}),
+                PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.9}),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -772,7 +772,7 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
                     PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                     PatchModule(id: 2, kind: "loom.phase.generator@1"),
                     PatchModule(id: 3, kind: "loom.osc.sine@1"),
-                    PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.9}),
+                    PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.9}),
                     PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
                 ],
                 cables: [
@@ -889,7 +889,7 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 4, kind: "loom.level.amp@1")],
+                modules: [PatchModule(id: 4, kind: "loom.level.amplifier@1")],
                 exposed: [Exposed(name: "gain", module: 4, param: "gain")],
                 library: Some("Voices/Voice.ron"),
             ),
@@ -902,7 +902,7 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
     let file = r#"Patch(
         version: 1,
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 4, kind: "loom.level.amp@1")],
+        modules: [PatchModule(id: 4, kind: "loom.level.amplifier@1")],
         exposed: [Exposed(name: "level", module: 4, param: "gain")],
     )"#;
     let mut nested = patch(text);
@@ -1135,7 +1135,7 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
         format!(
             "\"{name}\": SubPatch(metadata: Metadata(name: \"{name}\"), library: Some(\"{name}.ron\"), modules: [\
              (id: 1, kind: \"loom.struct.subpatch@1\", subpatch: Some(\"shared\")), \
-             (id: 2, kind: \"loom.level.amp@1\", params: {{\"gain\": {gain}}})])"
+             (id: 2, kind: \"loom.level.amplifier@1\", params: {{\"gain\": {gain}}})])"
         )
     };
     let text = format!(
@@ -1149,7 +1149,7 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
     let item = |name: &str| {
         format!(
             "Patch(version: 1, metadata: Metadata(name: \"{name}\"), modules: [\
-             (id: 2, kind: \"loom.level.amp@1\", params: {{\"gain\": 0.25}})])"
+             (id: 2, kind: \"loom.level.amplifier@1\", params: {{\"gain\": 0.25}})])"
         )
     };
     let refreshed = |names: &[&str]| {

@@ -606,9 +606,9 @@ fn inputs_that_read_1_unplugged_fade_from_1() {
     let a = 0.25;
     let plugged = 0.5;
     let modules: [(&str, &str, Apply); 3] = [
-        ("loom.level.amp", "level", |a, level| a * level),
-        ("loom.math.mul", "b", |a, b| a * b),
-        ("loom.math.div", "b", |a, b| a / b),
+        ("loom.level.amplifier", "level", |a, level| a * level),
+        ("loom.math.multiply", "b", |a, b| a * b),
+        ("loom.math.divide", "b", |a, b| a / b),
     ];
     for (kind, port, apply) in modules {
         for block in BLOCKS {
@@ -843,7 +843,7 @@ fn a_divide_moved_across_zero_stays_under_the_ceiling() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let divide = c.add_module("loom.math.div").unwrap();
+    let divide = c.add_module("loom.math.divide").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(divide, "out", out, "in").unwrap();
     let source = sine(&mut parts);
@@ -874,7 +874,7 @@ fn a_divide_moved_across_zero_stays_under_the_ceiling() {
     // With safety off, the output is `-a` again from the end of the fade.
     let mut plain = engine();
     let c = &mut plain.controller;
-    let divide = c.add_module("loom.math.div").unwrap();
+    let divide = c.add_module("loom.math.divide").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(divide, "out", out, "in").unwrap();
     let source = sine(&mut plain);

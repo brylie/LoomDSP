@@ -6,7 +6,7 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 
 | | |
 |---|---|
-| ID | `loom.filter.onepole` |
+| ID | `loom.filter.one-pole` |
 | Version | 1 |
 | Family | Filters and effects |
 | Category | Filter |
@@ -57,7 +57,7 @@ Patch(
     metadata: Metadata(name: "Filtered Noise"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.filter.onepole@1", params: {"cutoff": 800}),
+        PatchModule(id: 2, kind: "loom.filter.one-pole@1", params: {"cutoff": 800}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],
     cables: [

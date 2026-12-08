@@ -11,7 +11,7 @@ A 2 second delay at 48 kHz holds 96,000 samples. Shifting 96,000 numbers by one 
 
 Instead, the samples stay where they are in a fixed array, and a **write index** steps forward by one slot on every frame, wrapping back to 0 at the end of the array. To read a sample from $k$ frames ago, step backward $k$ slots from the write index (wrapping around the end). Only one sample is written and a few are read on each frame.
 
-Because the audio thread can never allocate memory (NFR-RT-01, NFR-RT-02), the array is allocated once on the control thread for the maximum delay time (`2.0 s` for `loom.fx.delay-line`, `0.2 s` for `loom.filter.allpass`) when the module is created.
+Because the audio thread can never allocate memory (NFR-RT-01, NFR-RT-02), the array is allocated once on the control thread for the maximum delay time (`2.0 s` for `loom.fx.delay-line`, `0.2 s` for `loom.filter.all-pass`) when the module is created.
 
 ## Why fractional delays happen
 
@@ -31,7 +31,7 @@ Suppose the buffer holds samples at integer ages $k$ and $k + 1$, and we need th
 
 ## 4-point Catmull-Rom cubic interpolation
 
-To keep a smooth curve and preserve high frequencies better across fractional positions, `loom.fx.delay-line` and `loom.filter.allpass` read four neighbouring samples around the delay $d = k + t$:
+To keep a smooth curve and preserve high frequencies better across fractional positions, `loom.fx.delay-line` and `loom.filter.all-pass` read four neighbouring samples around the delay $d = k + t$:
 
 | Point | Age in samples | Meaning |
 |---|---|---|
@@ -66,7 +66,7 @@ Computing `(base_time + time_in) * sample_rate`, clamping, and splitting $d$ int
 Look at the newest of the four points in the Catmull-Rom read: $y_{-1}$ at age $k - 1$.
 
 - **In `loom.fx.delay-line`:** the module writes the current input sample $x[n]$ into the buffer at age $0$ *before* it reads. When $d \ge 1$, $k = \lfloor d \rfloor \ge 1$, so $k - 1 \ge 0$. At $k = 1$, the four points are ages `0, 1, 2, 3`, which are $x[n], x[n-1], x[n-2], x[n-3]$. All four exist. Below 1 sample ($0 \le d < 1$), $k - 1$ would be $-1$, meaning the future sample $x[n + 1]$, which does not exist yet. So `loom.fx.delay-line` clamps $d$ to at least `1` sample.
-- **In `loom.filter.allpass`:** the buffer does not store the dry input $x[n]$; it stores the feedback state $w[n] = x[n] + g \cdot \operatorname{read}(d)$. Because $w[n]$ depends on $\operatorname{read}(d)$, age $0$ ($w[n]$) does not exist yet when $\operatorname{read}(d)$ runs! The newest sample in the buffer during the read is $w[n - 1]$ at age $1$. Clamping `loom.filter.allpass` to $d \ge 2$ samples guarantees $k \ge 2$ and $k - 1 \ge 1$, so all four points ($w[n-1], w[n-2], w[n-3], w[n-4]$) are already known state values.
+- **In `loom.filter.all-pass`:** the buffer does not store the dry input $x[n]$; it stores the feedback state $w[n] = x[n] + g \cdot \operatorname{read}(d)$. Because $w[n]$ depends on $\operatorname{read}(d)$, age $0$ ($w[n]$) does not exist yet when $\operatorname{read}(d)$ runs! The newest sample in the buffer during the read is $w[n - 1]$ at age $1$. Clamping `loom.filter.all-pass` to $d \ge 2$ samples guarantees $k \ge 2$ and $k - 1 \ge 1$, so all four points ($w[n-1], w[n-2], w[n-3], w[n-4]$) are already known state values.
 
 **A wrong turn:** writing $x[n]$ into age $0$ before the all-pass read so that $1 \le d < 2$ has a value at age $0$. For any $g \ne 0$, $x[n] \ne w[n]$, so the cubic read mixes the dry input into $y_{-1}$ and the filter is no longer an all-pass. Clamping the all-pass to 2 samples ($0.042\text{ ms}$ at 48 kHz, well below its `0.1 ms` knob minimum at standard sample rates) keeps the math exact.
 

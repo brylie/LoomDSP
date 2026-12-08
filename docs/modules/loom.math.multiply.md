@@ -6,7 +6,7 @@ Multiplies two signals, for ring modulation or to shape one signal by another. F
 
 | | |
 |---|---|
-| ID | `loom.math.mul` |
+| ID | `loom.math.multiply` |
 | Version | 1 |
 | Family | Logic and math |
 | Category | Math |
@@ -47,8 +47,8 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1", params: {"tune": 0}),
         PatchModule(id: 2, kind: "loom.osc.sine@1", params: {"tune": 7}),
-        PatchModule(id: 3, kind: "loom.math.mul@1"),
-        PatchModule(id: 4, kind: "loom.level.amp@1", params: {"gain": 0.5}),
+        PatchModule(id: 3, kind: "loom.math.multiply@1"),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -62,6 +62,6 @@ Patch(
 
 ## See also
 
-- [Amplifier](loom.level.amp.md)
+- [Amplifier](loom.level.amplifier.md)
 - [Scale](loom.level.factor-offset.md)
-- [Divide](loom.math.div.md)
+- [Divide](loom.math.divide.md)

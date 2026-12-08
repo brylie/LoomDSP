@@ -43,6 +43,10 @@ class Mapping(unittest.TestCase):
         bad = dict(MAPPING, ids={"loom.a.x": "loom.fx.y", "loom.fx.y": "loom.fx.z"})
         self.assertTrue(any("chain" in p for p in rename_modules.check_mapping(bad)))
 
+    def test_two_old_ids_may_share_a_new_one(self):
+        both = dict(MAPPING, ids={"loom.time.delay": "loom.fx.delay-line", "loom.fx.delayline": "loom.fx.delay-line"})
+        self.assertEqual(rename_modules.check_mapping(both), [])
+
     def test_a_prefix_outside_the_table_is_refused(self):
         bad = dict(MAPPING, ids={"loom.a.x": "loom.nope.x"})
         self.assertTrue(any("not a category slug" in p for p in rename_modules.check_mapping(bad)))

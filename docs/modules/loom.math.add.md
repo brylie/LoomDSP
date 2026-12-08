@@ -71,6 +71,6 @@ Patch(
 ## See also
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
-- [Subtract](loom.math.sub.md)
+- [Subtract](loom.math.subtract.md)
 - [Scale](loom.level.factor-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

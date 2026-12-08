@@ -26,7 +26,7 @@ ID `loom.role.effect` · Version 1
 
 ## Modules that fill this role
 
-- [All-Pass](loom.filter.allpass.md)
+- [All-Pass](loom.filter.all-pass.md)
 - [Bit Reducer](loom.distort.reducer.md)
 - [Delay](loom.fx.delay.md)
 - [Delay Line](loom.fx.delay-line.md)

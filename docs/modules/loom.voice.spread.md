@@ -67,7 +67,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.voice.spread@1", params: {"mode": 2, "amount": 0.0005}, ranges: {"amount": (-0.01, 0.01)}),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "release": 0.4}),
-        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.2}),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

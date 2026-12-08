@@ -54,8 +54,8 @@ fn wide_panels_do_not_overlap_the_next_column() {
     let mut parts = create_engine(crate::registry(true), EngineConfig::default());
     let c = &mut parts.controller;
     let wide = c.add_module("test.panel").unwrap();
-    let next = c.add_module("loom.math.mul").unwrap();
-    let after = c.add_module("loom.math.mul").unwrap();
+    let next = c.add_module("loom.math.multiply").unwrap();
+    let after = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(wide, "uni", next, "a").unwrap();
     c.connect_named(next, "out", after, "a").unwrap();
     c.commit().unwrap();
@@ -148,8 +148,8 @@ fn a_tile_sits_beside_its_source() {
     let upper = c.add_module("loom.math.constant").unwrap();
     let lower = c.add_module("loom.math.constant").unwrap();
     // The lower source's target has the lower ID.
-    let from_lower = c.add_module("loom.math.mul").unwrap();
-    let from_upper = c.add_module("loom.math.mul").unwrap();
+    let from_lower = c.add_module("loom.math.multiply").unwrap();
+    let from_upper = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(lower, "out", from_lower, "a").unwrap();
     c.connect_named(upper, "out", from_upper, "a").unwrap();
     c.commit().unwrap();
@@ -170,11 +170,11 @@ fn tiles_that_tie_follow_their_targets() {
     let shared = c.add_module("loom.math.constant").unwrap();
     let bottom = c.add_module("loom.math.constant").unwrap();
     // Both fed by `shared` alone, so their sources tie.
-    let to_low = c.add_module("loom.math.mul").unwrap();
-    let to_high = c.add_module("loom.math.mul").unwrap();
+    let to_low = c.add_module("loom.math.multiply").unwrap();
+    let to_high = c.add_module("loom.math.multiply").unwrap();
     // One target is pulled down by `bottom`, the other up by `top`.
-    let low = c.add_module("loom.math.mul").unwrap();
-    let high = c.add_module("loom.math.mul").unwrap();
+    let low = c.add_module("loom.math.multiply").unwrap();
+    let high = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(shared, "out", to_low, "a").unwrap();
     c.connect_named(shared, "out", to_high, "a").unwrap();
     c.connect_named(to_low, "out", low, "a").unwrap();
@@ -198,11 +198,11 @@ fn targets_never_override_sources() {
     let upper = c.add_module("loom.math.constant").unwrap();
     let lower = c.add_module("loom.math.constant").unwrap();
     let bottom = c.add_module("loom.math.constant").unwrap();
-    let from_upper = c.add_module("loom.math.mul").unwrap();
-    let from_lower = c.add_module("loom.math.mul").unwrap();
+    let from_upper = c.add_module("loom.math.multiply").unwrap();
+    let from_lower = c.add_module("loom.math.multiply").unwrap();
     // The upper tile's target is pulled down, the lower one's up.
-    let low = c.add_module("loom.math.mul").unwrap();
-    let high = c.add_module("loom.math.mul").unwrap();
+    let low = c.add_module("loom.math.multiply").unwrap();
+    let high = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(upper, "out", from_upper, "a").unwrap();
     c.connect_named(lower, "out", from_lower, "a").unwrap();
     c.connect_named(bottom, "out", low, "a").unwrap();
@@ -271,7 +271,7 @@ fn placed_modules_stay_and_new_ones_go_below() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let a = c.add_module("loom.math.constant").unwrap();
-    let b = c.add_module("loom.math.mul").unwrap();
+    let b = c.add_module("loom.math.multiply").unwrap();
     c.connect_named(a, "out", b, "a").unwrap();
     c.commit().unwrap();
     let mut positions = BTreeMap::from([(a.0, (240.0, 480.0))]);

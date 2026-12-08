@@ -6,7 +6,7 @@ Divides signal A by signal B. Outputs 0 while B is near zero.
 
 | | |
 |---|---|
-| ID | `loom.math.div` |
+| ID | `loom.math.divide` |
 | Version | 1 |
 | Family | Logic and math |
 | Category | Math |
@@ -51,7 +51,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 2, "shape": 1}),
         PatchModule(id: 2, kind: "loom.math.constant@1", params: {"value": 2}),
-        PatchModule(id: 3, kind: "loom.math.div@1"),
+        PatchModule(id: 3, kind: "loom.math.divide@1"),
         PatchModule(id: 4, kind: "loom.osc.sine@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
@@ -72,6 +72,6 @@ To start the counts again, press **Reset counts** in the inspector, or double-cl
 
 ## See also
 
-- [Multiply](loom.math.mul.md)
+- [Multiply](loom.math.multiply.md)
 - [Scale](loom.level.factor-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

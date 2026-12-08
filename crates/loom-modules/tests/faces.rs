@@ -37,7 +37,7 @@ fn filter_with_a_ramp(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
 /// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
 fn a_filter_publishes_the_cutoff_it_uses() {
-    for id in ["loom.filter.multimode", "loom.filter.ladder", "loom.filter.onepole"] {
+    for id in ["loom.filter.multimode", "loom.filter.ladder", "loom.filter.one-pole"] {
         let mut seen = Vec::new();
         for block in [1, 77, 512] {
             let (mut parts, module) = filter_with_a_ramp(id, 700.0);
@@ -156,14 +156,14 @@ fn the_built_faces_match_their_archetype() {
     use loom_core::FaceKind::{NumberLine, PhaseRing, ResponseCurve, Taps};
     let built = [
         ("loom.filter.multimode", ResponseCurve),
-        ("loom.filter.onepole", ResponseCurve),
+        ("loom.filter.one-pole", ResponseCurve),
         ("loom.filter.ladder", ResponseCurve),
         ("loom.filter.eq", ResponseCurve),
         ("loom.filter.crossover", ResponseCurve),
         ("loom.display.spectrum", ResponseCurve),
         ("loom.math.add", NumberLine),
-        ("loom.math.sub", NumberLine),
-        ("loom.math.div", NumberLine),
+        ("loom.math.subtract", NumberLine),
+        ("loom.math.divide", NumberLine),
         ("loom.level.factor-offset", NumberLine),
         ("loom.level.remap", NumberLine),
         ("loom.level.clamp", NumberLine),
@@ -183,9 +183,9 @@ fn the_built_faces_match_their_archetype() {
         ("loom.phase.from-clock", PhaseRing),
         ("loom.clock.clock", PhaseRing),
         ("loom.clock.transport", PhaseRing),
-        ("loom.gate.euclid", PhaseRing),
+        ("loom.gate.euclidean", PhaseRing),
         ("loom.fx.delay-line", Taps),
-        ("loom.filter.allpass", Taps),
+        ("loom.filter.all-pass", Taps),
         ("loom.fx.delay", Taps),
     ];
     let registry = loom_modules::registry();
@@ -251,8 +251,8 @@ fn the_number_lines_have_exactly_their_handles() {
     let registry = loom_modules::registry();
     for (id, handles) in [
         ("loom.math.add", &[][..]),
-        ("loom.math.sub", &[]),
-        ("loom.math.div", &[]),
+        ("loom.math.subtract", &[]),
+        ("loom.math.divide", &[]),
         ("loom.level.factor-offset", &["offset"]),
         ("loom.level.remap", &[]),
         ("loom.level.clamp", &["low", "high"]),
@@ -309,7 +309,7 @@ fn converts_map_is_the_modules_output() {
 /// Builds a Euclidean Rhythm with `steps`, `hits`, and `rotation`, in
 /// Phase (0) or Clock (1) mode.
 fn euclid(source: f32, steps: f32, hits: f32, rotation: f32) -> Box<dyn loom_core::Module> {
-    let d = loom_modules::registry().get("loom.gate.euclid").unwrap();
+    let d = loom_modules::registry().get("loom.gate.euclidean").unwrap();
     let config = loom_core::ModuleConfig {
         sample_rate: SAMPLE_RATE,
         max_block: 512,
@@ -332,7 +332,7 @@ fn euclid(source: f32, steps: f32, hits: f32, rotation: f32) -> Box<dyn loom_cor
 #[test]
 fn the_euclid_faces_pattern_is_the_modules_gates() {
     use loom_core::{FaceDraw, RingForm, testing::run};
-    let d = loom_modules::registry().get("loom.gate.euclid").unwrap();
+    let d = loom_modules::registry().get("loom.gate.euclidean").unwrap();
     let FaceDraw::PhaseRing {
         form: RingForm::Euclid { pattern, .. },
     } = d.face().unwrap().1.draws
@@ -418,7 +418,7 @@ fn the_phase_rings_have_exactly_their_handles() {
         ("loom.phase.from-clock", &[]),
         ("loom.clock.clock", &[]),
         ("loom.clock.transport", &[]),
-        ("loom.gate.euclid", &[]),
+        ("loom.gate.euclidean", &[]),
     ] {
         let d = registry.get(id).expect(id);
         let (_, face) = d.face().expect("a face");

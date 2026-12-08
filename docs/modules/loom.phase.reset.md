@@ -57,7 +57,7 @@ Patch(
         PatchModule(id: 4, kind: "loom.phase.generator@1"),
         PatchModule(id: 5, kind: "loom.phase.reset@1"),
         PatchModule(id: 6, kind: "loom.osc.sine@1"),
-        PatchModule(id: 7, kind: "loom.level.amp@1", params: {"gain": 0.3}),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [

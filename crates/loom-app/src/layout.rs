@@ -331,7 +331,7 @@ pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Ge
         let phase = c.add_module("loom.phase.generator")?;
         let saw = c.add_module("loom.osc.saw")?;
         let svf = c.add_module("loom.filter.multimode")?;
-        let amp = c.add_module("loom.level.amp")?;
+        let amp = c.add_module("loom.level.amplifier")?;
         c.connect_named(note, "pitch", phase, "pitch")?;
         c.connect_named(phase, "phase", saw, "phase")?;
         c.connect_named(saw, "out", svf, "in")?;

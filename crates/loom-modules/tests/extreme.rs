@@ -77,7 +77,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A huge trigger is a real rising edge, so it takes a value at another moment.",
     ),
     (
-        "loom.filter.allpass",
+        "loom.filter.all-pass",
         "in",
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
     ),
@@ -94,7 +94,7 @@ const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a
 /// True for an input that swings a delay time up to nearly a second, which
 /// rightly keeps the huge value in the line past the end of the check.
 fn sets_delay_time(descriptor: &ModuleDescriptor, port: &str) -> bool {
-    port == "time" && matches!(descriptor.id, "loom.fx.delay-line" | "loom.filter.allpass")
+    port == "time" && matches!(descriptor.id, "loom.fx.delay-line" | "loom.filter.all-pass")
 }
 
 /// The inputs a run uses, as [`AllInputException`] names them.
@@ -311,7 +311,7 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
     // Whole: it has no choice parameter, and all four of its runs fail.
     AllInputException {
-        module: "loom.filter.allpass",
+        module: "loom.filter.all-pass",
         inputs: Inputs::Any,
         setting: None,
         reason: "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",

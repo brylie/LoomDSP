@@ -96,7 +96,7 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
         (place.y - 0.25).abs() < 1e-6,
         "resonance through its knob's mapping: {place:?}"
     );
-    let (mut controller, one_pole) = one("loom.filter.onepole");
+    let (mut controller, one_pole) = one("loom.filter.one-pole");
     controller.set_param_named(one_pole, "cutoff", 1.0).unwrap();
     let node = controller.graph().node(one_pole).unwrap();
     let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
@@ -537,7 +537,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     // The All-Pass is the one signed face: each half has half the plot, so
     // its face is a row taller and a stem at gain 0 shows under its handle.
     // Each panel has its Quality list under the face (delay.md, rule 11).
-    for (id, size) in [("loom.fx.delay-line", (9, 10)), ("loom.filter.allpass", (9, 11))] {
+    for (id, size) in [("loom.fx.delay-line", (9, 10)), ("loom.filter.all-pass", (9, 11))] {
         let d = loom_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }
@@ -944,7 +944,7 @@ fn each_face_says_its_line() {
     let mut app = crate::tests::app();
     let mut add = |kind: &str| app.session.controller.add_module(kind).unwrap();
     let svf = add("loom.filter.multimode");
-    let one_pole = add("loom.filter.onepole");
+    let one_pole = add("loom.filter.one-pole");
     let ladder = add("loom.filter.ladder");
     let eq = add("loom.filter.eq");
     let crossover = add("loom.filter.crossover");
@@ -1468,7 +1468,7 @@ fn every_built_in_faces_legend_has_a_slot_for_each_output() {
     legends.sort_unstable();
     assert_eq!(
         legends,
-        ["loom.filter.crossover", "loom.filter.multimode", "loom.filter.onepole"]
+        ["loom.filter.crossover", "loom.filter.multimode", "loom.filter.one-pole"]
     );
 }
 
@@ -1481,7 +1481,7 @@ fn a_knob_and_its_face_say_a_frequency_alike() {
     let kinds = [
         "loom.filter.multimode",
         "loom.filter.ladder",
-        "loom.filter.onepole",
+        "loom.filter.one-pole",
         "loom.filter.eq",
         "loom.filter.crossover",
     ];

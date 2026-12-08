@@ -32,7 +32,7 @@ fn a_staged_paste_says_which_panels_were_put_right() {
         ..EngineConfig::default()
     });
     let modules: Vec<String> = (1..10)
-        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.level.amp@1\")"))
+        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.level.amplifier@1\")"))
         .collect();
     let text = format!(
         r#"Patch(version: 1, subpatches: {{"amp": SubPatch(
@@ -62,7 +62,7 @@ fn a_staged_paste_says_what_was_left_out() {
         ..EngineConfig::default()
     };
     let modules: Vec<String> = (2..10)
-        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.math.mul@1\")"))
+        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.math.multiply@1\")"))
         .collect();
     let paste = |module: &str| {
         let mut app = app_with_engine(config);
@@ -1159,7 +1159,7 @@ pub(crate) fn command_key(c: char) -> Message {
 /// A sine into an Amplifier, both selected, at known places.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
     let sine = app.session.controller.add_module("loom.osc.sine").unwrap();
-    let vca = app.session.controller.add_module("loom.level.amp").unwrap();
+    let vca = app.session.controller.add_module("loom.level.amplifier").unwrap();
     app.session.controller.connect_named(sine, "out", vca, "in").unwrap();
     app.session.controller.set_param_named(vca, "gain", 0.4).unwrap();
     app.session.positions.insert(sine.0, (0.0, 0.0));

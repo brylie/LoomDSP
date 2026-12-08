@@ -84,4 +84,4 @@ Patch(
 - [How a ladder filter sings](../learn/ladder-filter.md)
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [SVF](loom.filter.multimode.md)
-- [One-Pole](loom.filter.onepole.md)
+- [One-Pole](loom.filter.one-pole.md)

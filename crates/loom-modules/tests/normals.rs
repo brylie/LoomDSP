@@ -48,7 +48,7 @@ const SWITCHED: &[(&str, &str, &str)] = &[
     // the record and for `every_mode_source_input_is_switched`.
     ("loom.mod.lfo", "phase", "Free mode runs at the rate while unplugged"),
     (
-        "loom.gate.euclid",
+        "loom.gate.euclidean",
         "phase",
         "Clock mode steps on each clock while unplugged",
     ),

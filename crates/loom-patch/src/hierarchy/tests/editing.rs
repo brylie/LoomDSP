@@ -147,7 +147,7 @@ fn the_transport_and_top_level_ports_stay_outside() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "loom.struct.input@1"),
-            PatchModule(id: 2, kind: "loom.math.mul@1"),
+            PatchModule(id: 2, kind: "loom.math.multiply@1"),
             PatchModule(id: 3, kind: "loom.io.audio-out@1"),
             PatchModule(id: 4, kind: "loom.clock.transport@1"),
             PatchModule(id: 5, kind: "loom.osc.sine@1"),

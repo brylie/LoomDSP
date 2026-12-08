@@ -135,9 +135,9 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Module | `out` | `b` with no cable |
 |---|---|---|
 | Add `loom.math.add` | `a + b` | 0 |
-| Subtract `loom.math.sub` | `a − b` | 0 |
-| Multiply `loom.math.mul` | `a × b` | 1 |
-| Divide `loom.math.div` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
+| Subtract `loom.math.subtract` | `a − b` | 0 |
+| Multiply `loom.math.multiply` | `a × b` | 1 |
+| Divide `loom.math.divide` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
 
 - **Each does its arithmetic and nothing else.** A fixed scale or offset is Scale, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module would be a second copy of each of these, and it leads patches to use Multiply for loudness.
 - `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
@@ -147,7 +147,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-02, MT-LEVEL-03, MT-LEVEL-05)
 
-### Amplifier `loom.level.amp`
+### Amplifier `loom.level.amplifier`
 
 | | |
 |---|---|
@@ -308,7 +308,7 @@ The Envelope, `loom.mod.envelope`, has its own specification: [Envelope](envelop
 
 Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
-### One-Pole `loom.filter.onepole`
+### One-Pole `loom.filter.one-pole`
 
 | | |
 |---|---|

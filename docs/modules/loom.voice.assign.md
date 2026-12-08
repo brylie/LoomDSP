@@ -77,7 +77,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.voice.assign@1", params: {"voices": 8, "mode": 0}),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
         PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"release": 1.5}),
-        PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.2}),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 7, kind: "loom.voice.merge@1"),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],

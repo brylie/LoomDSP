@@ -644,7 +644,7 @@ fn a_late_audio_failure_keeps_an_over_budget_edit_repairable() {
     .start();
     let c = &mut run.app.session.controller;
     let join = c.add_module("loom.mix.join").unwrap();
-    let mul = c.add_module("loom.math.mul").unwrap();
+    let mul = c.add_module("loom.math.multiply").unwrap();
     while c.free_module_slots() > 0 {
         c.add_module("loom.math.constant").unwrap();
     }

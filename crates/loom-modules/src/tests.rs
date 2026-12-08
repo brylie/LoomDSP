@@ -86,7 +86,7 @@ fn panels_follow_the_spec() {
                 continue;
             }
             // The amplifier's response is a list, not a knob.
-            if descriptor.id == "loom.level.amp" && param.name == "response" {
+            if descriptor.id == "loom.level.amplifier" && param.name == "response" {
                 assert!(
                     matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
                     "amp.response"
@@ -110,7 +110,7 @@ fn panels_follow_the_spec() {
                 ("loom.voice.spread", "mode"),
                 ("loom.io.audio-in", "pair"),
                 ("loom.io.audio-in", "mute"),
-                ("loom.gate.euclid", "source"),
+                ("loom.gate.euclidean", "source"),
                 ("loom.route.selector", "mode"),
                 ("loom.phase.wrap", "mode"),
                 ("loom.phase.warp", "shape"),
@@ -170,7 +170,7 @@ fn panels_follow_the_spec() {
                 ("loom.note.chord", "mode"),
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
-                ("loom.filter.allpass", "quality"),
+                ("loom.filter.all-pass", "quality"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -193,7 +193,7 @@ fn panels_follow_the_spec() {
                 | ("loom.distort.shaper", "harmonic")
                 | ("loom.voice.assign", "voices" | "unison")
                 | ("loom.clock.transport", "tempo")
-                | ("loom.gate.euclid", "steps" | "hits" | "rotation")
+                | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
                 | ("loom.io.midi-controller", "controller" | "channel")
                 | ("loom.mod.lfo", "cycles")
                 | ("loom.route.selector", "count")
@@ -343,7 +343,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
             // The two Mixers' levels, Amplifier gain, and Audio In gain read in
             // decibels (modulation.md, Parameter mapping).
             let trim =
-                [("loom.level.amp", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
+                [("loom.level.amplifier", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
             let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
             if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });

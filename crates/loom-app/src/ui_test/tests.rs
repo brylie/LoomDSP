@@ -762,7 +762,12 @@ fn select_new(ui: &mut Ui, kind: &str) -> ModuleId {
 fn resizing_scope_with_pointer_and_keyboard() {
     let mut ui = Ui::open("modulation.ron");
     let scope = select_new(&mut ui, "loom.display.scope");
-    let target = ui.app_mut().session.controller.add_module("loom.math.mul").unwrap();
+    let target = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.math.multiply")
+        .unwrap();
     ui.app_mut()
         .session
         .controller

@@ -529,7 +529,7 @@ fn a_swap_inside_moves_no_widget_outside() {
         .map(|(_, id)| id)
         .unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.onepole@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.one-pole@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     for level in [ModulePath::top(2), ModulePath::top(2).child(1)] {

@@ -6,7 +6,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 | | |
 |---|---|
-| ID | `loom.gate.euclid` |
+| ID | `loom.gate.euclidean` |
 | Version | 1 |
 | Family | Time and rhythm |
 | Category | Gate |
@@ -66,10 +66,10 @@ Patch(
     metadata: Metadata(name: "Three in Eight"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.gate.euclid@1", params: {"steps": 8, "hits": 3}),
+        PatchModule(id: 2, kind: "loom.gate.euclidean@1", params: {"steps": 8, "hits": 3}),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
-        PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.3}),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
