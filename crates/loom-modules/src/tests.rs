@@ -48,6 +48,7 @@ fn panels_follow_the_spec() {
         ("loom.note.chord", "root"),
         ("loom.pitch.math", "scale"),
         ("loom.note.variation", "scale"),
+        ("loom.note.repeat", "scale"),
     ];
     for descriptor in super::ALL {
         // The modules the editor and the flattener add have no panel: they
@@ -178,6 +179,9 @@ fn panels_follow_the_spec() {
                 ("loom.note.arpeggiator", "read"),
                 ("loom.note.arpeggiator", "pattern"),
                 ("loom.note.arpeggiator", "mode"),
+                ("loom.note.repeat", "pattern"),
+                ("loom.note.repeat", "time_mode"),
+                ("loom.note.repeat", "mode"),
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
@@ -218,7 +222,8 @@ fn panels_follow_the_spec() {
                 | ("loom.note.variation", "scale_steps" | "seed")
                 | ("loom.note.strum", "voices" | "seed")
                 | ("loom.note.hold", "voices")
-                | ("loom.note.arpeggiator", "division" | "octaves" | "voices" | "seed") => Some(Number),
+                | ("loom.note.arpeggiator", "division" | "octaves" | "voices" | "seed")
+                | ("loom.note.repeat", "repeats" | "scale_steps" | "voices") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
@@ -596,6 +601,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
             ("loom.gate.shaper", "delay_note"),
             ("loom.gate.shaper", "length_note"),
             ("loom.note.hold", "note"),
+            ("loom.note.repeat", "note"),
         ]
     );
     assert!(lists >= 24, "{lists} lists");

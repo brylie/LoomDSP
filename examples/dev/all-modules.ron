@@ -95,6 +95,7 @@ Patch(
         PatchModule(id: 105, kind: "loom.note.strum@1", position: Some((2100.0, 6780.0))),
         PatchModule(id: 106, kind: "loom.note.hold@1", position: Some((0.0, 7380.0))),
         PatchModule(id: 107, kind: "loom.note.arpeggiator@1", position: Some((900.0, 7380.0))),
+        PatchModule(id: 108, kind: "loom.note.repeat@1", position: Some((1800.0, 7380.0))),
     ],
     cables: [],
 )

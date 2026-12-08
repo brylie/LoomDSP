@@ -1118,6 +1118,43 @@ fn note_variation() {
         .check(reference!("note_variation"));
 }
 
+/// Note repeat: three keys a fifth apart, Bounce with 5 repeats at a ratio
+/// of 0.7 from a 15 ms gap, each copy one scale step up in C major.
+#[test]
+fn note_repeat() {
+    Harness::new(&loom_modules::note::REPEAT)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .scale_tables(c_major_tables())
+        .param("pattern", 2.0)
+        .param("time", 0.015)
+        .param("repeats", 5.0)
+        .param("ratio", 0.7)
+        .param("scale_steps", 1.0)
+        .param("gate_length", 0.6)
+        .bundle_input(
+            "pitch",
+            [0, 7, 14]
+                .map(|semitones| Signal::constant(semitones as f32 / 120.0))
+                .into(),
+        )
+        .bundle_input(
+            "gate",
+            (0..3)
+                .map(|v| {
+                    Signal::from_fn(move |frame| {
+                        if (v * 1_500..v * 1_500 + 300).contains(&frame) {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    })
+                })
+                .collect(),
+        )
+        .check(reference!("note_repeat"));
+}
+
 /// Arpeggiator: C, E, and G held, then A added, Up and down over two
 /// octaves, one note per clock every 300 frames, Gate length 60 %.
 #[test]
@@ -1290,6 +1327,7 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::note::STRUM,
         &loom_modules::note::HOLD,
         &loom_modules::note::ARPEGGIATOR,
+        &loom_modules::note::REPEAT,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,
