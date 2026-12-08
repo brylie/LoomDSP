@@ -42,6 +42,12 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "gate",
         "A huge gate is a real rising edge, so a note really plays, and its released voice holds the note's values until its next note (polyphony spec, rule 24).",
     ),
+    ("loom.note.arpeggiator", "gate", NOTE_HOLDS),
+    ("loom.note.arpeggiator", "pitch", NOTE_HOLDS),
+    ("loom.note.arpeggiator", "velocity", NOTE_HOLDS),
+    ("loom.note.hold", "gate", NOTE_HOLDS),
+    ("loom.note.repeat", "gate", NOTE_HOLDS),
+    ("loom.note.strum", "gate", NOTE_HOLDS),
     ("loom.osc.pulse", "pitch", OWN_PHASE_PITCH),
     ("loom.osc.saw", "pitch", OWN_PHASE_PITCH),
     ("loom.osc.sine", "pitch", OWN_PHASE_PITCH),
@@ -82,6 +88,40 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
     ),
 ];
+
+/// Why a note source keeps a huge note: a huge gate is a real rising edge, so
+/// a note really plays, with the values its source read at the rise (note
+/// effects, rules for sources, rule 3), and its voice holds them after it ends
+/// until its next note (polyphony spec, rule 24).
+const NOTE_HOLDS: &str = "A huge gate is a real rising edge, so a note really plays, with the values read at its rise, and its released voice holds them until its next note (polyphony spec, rule 24).";
+
+/// Note sources that only have to stay finite with every input huge at once,
+/// in every run. Each reads a note's values at its rise (note effects, rules
+/// for sources, rule 3), and a released voice holds them until its next note
+/// (polyphony spec, rule 24). With up to 8 voices taken in turn, the voice of
+/// the huge note may not be taken again before the check ends; the
+/// Arpeggiator keeps a key's values while it is down, and the busy gate holds
+/// it past the check; Note Repeat's copies of the huge note go on for a second
+/// at the defaults. So neither recovery nor the next edge bounds them.
+const NOTE_SOURCES_HOLD: &[&str] = &[
+    "loom.note.arpeggiator",
+    "loom.note.hold",
+    "loom.note.repeat",
+    "loom.note.strum",
+];
+
+/// Inputs that only have to stay finite, one at a time, each with its reason:
+/// Note Repeat reads them at a note's rise, and the copies of a note that took
+/// the huge value go on past the next edge (a second at the defaults).
+const FINITE_INPUTS: &[(&str, &str, &str)] = &[
+    ("loom.note.repeat", "pitch", REPEAT_COPIES),
+    ("loom.note.repeat", "pressure", REPEAT_COPIES),
+    ("loom.note.repeat", "timbre", REPEAT_COPIES),
+    ("loom.note.repeat", "velocity", REPEAT_COPIES),
+];
+
+/// Why Note Repeat keeps a huge value read at a rise.
+const REPEAT_COPIES: &str = "Each copy takes the value its note had at its rise, and at the defaults the copies go on for a second, past the next edge.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
@@ -155,9 +195,11 @@ impl Run {
         }
     }
 
-    /// True when this run only has to stay finite ([`HOLDS_UNTIL_NEXT_TRIGGER`]).
+    /// True when this run only has to stay finite ([`NOTE_SOURCES_HOLD`],
+    /// [`HOLDS_UNTIL_NEXT_TRIGGER`]).
     fn holds(&self) -> bool {
-        !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
+        NOTE_SOURCES_HOLD.contains(&self.descriptor.id)
+            || !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
     }
 
     /// True when `entry` of [`HOLDS_UNTIL_NEXT_TRIGGER`] names this run's
@@ -365,13 +407,23 @@ fn turned_up(descriptor: &'static ModuleDescriptor, harness: Harness) -> Harness
 }
 
 /// Every input of every DSP module in part `part` ([`in_part`]), on
-/// `running` and `busy`: one with an exception stays bounded, and any other
-/// recovers. Panics with all that fail, not only the first.
+/// `running` and `busy`: one in [`FINITE_INPUTS`] stays finite, one with an
+/// exception stays bounded, and any other recovers. Panics with all that fail, not only the first.
 fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
     for descriptor in in_part(dsp_modules(), part) {
         let harness = harness(descriptor, running, busy);
-        for port in descriptor.inputs {
+        let finite = |name: &str| {
+            FINITE_INPUTS
+                .iter()
+                .any(|(id, input, _)| *id == descriptor.id && *input == name)
+        };
+        if descriptor.inputs.iter().any(|port| finite(port.name)) {
+            // The harness has no finite check for one input, so every input
+            // takes it, which those that recover pass too.
+            failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
+        }
+        for port in descriptor.inputs.iter().filter(|port| !finite(port.name)) {
             let excused = EXCEPTIONS
                 .iter()
                 .any(|(id, input, _)| *id == descriptor.id && *input == port.name);
@@ -731,5 +783,44 @@ fn drive_recovers_with_low_cut_at_its_top() {
                 .param("lowcut", lowcut)
                 .check_extreme_recovery_all();
         }
+    }
+}
+
+/// Each note source in [`NOTE_SOURCES_HOLD`] still fails the bounded check
+/// with every input huge in some run, so the list cannot go stale.
+#[test]
+fn every_note_source_hold_is_needed() {
+    for id in NOTE_SOURCES_HOLD {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        let needed = RUNS
+            .into_iter()
+            .flat_map(|(running, busy)| Run::each(descriptor, running, busy))
+            .any(|run| failure(id, || run.harness().check_extreme_stays_bounded_all()).is_some());
+        assert!(
+            needed,
+            "{id} returns to a normal size with every input huge, so it needs no entry"
+        );
+    }
+}
+
+/// Each input in [`FINITE_INPUTS`] still fails the bounded check, so the
+/// list cannot go stale.
+#[test]
+fn every_finite_input_is_needed() {
+    for (id, input, _) in FINITE_INPUTS {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        let needed = RUNS.into_iter().any(|(running, busy)| {
+            failure(id, || {
+                harness(descriptor, running, busy).check_extreme_stays_bounded_on(input)
+            })
+            .is_some()
+        });
+        assert!(needed, "{id} `{input}` returns to a normal size, so it needs no entry");
     }
 }
