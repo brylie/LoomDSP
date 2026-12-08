@@ -161,7 +161,8 @@ impl Shape {
 /// Back coefficients held so both poles lie within radius [`POLE_LIMIT`],
 /// and whether they were moved (rule 47). The poles of `z² + a1 z + a2` are
 /// inside the unit circle exactly when `|a2| < 1` and `|a1| < 1 + a2`, the
-/// stability triangle (Smith, "Stability Revisited"). Writing `z = R w`
+/// stability triangle, found from the two roots (Smith, "Stability
+/// Revisited", states the criterion: every pole inside the circle). Writing `z = R w`
 /// scales the triangle to radius `R`: `|a2| ≤ R²` and `|a1| ≤ R + a2 / R`.
 /// `a2` is clamped first, then `a1`. A pair already within `R` is left
 /// alone, however close to 1 a low cutoff puts it.

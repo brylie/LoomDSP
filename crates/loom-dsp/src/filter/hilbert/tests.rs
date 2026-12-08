@@ -58,6 +58,8 @@ fn the_recorded_error_is_the_fits() {
         })
         .fold(0.0, f64::max);
     assert!(worst > PHASE_ERROR_DEGREES - 0.1, "{worst}");
+    // Rule 42 states the figure as 0.501 degree.
+    assert!(PHASE_ERROR_DEGREES <= 0.501 && worst <= 0.501, "{worst}");
 }
 
 /// The envelope of a 1 kHz sine of amplitude 0.5 is 0.5 within 1% after

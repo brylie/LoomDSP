@@ -23,7 +23,7 @@ Splits a signal into two outputs with the same level and a phase 90 degrees apar
 |---|---|---|---|
 | **Real** (`real`) | audio | bipolar | The input, with its phase moved. |
 | **Imaginary** (`imaginary`) | audio | bipolar | The same, 90 degrees behind Real at every frequency in the band. |
-| **Envelope** (`envelope`) | modulation | bipolar | The input's amplitude, the length of Real and Imaginary together, without the ripple of a rectifier. |
+| **Envelope** (`envelope`) | modulation | unipolar | The input's amplitude, the length of Real and Imaginary together, without the ripple of a rectifier. |
 
 ## Parameters
 
@@ -38,9 +38,11 @@ The Hilbert Pair turns one signal into two that are the same in level and a quar
 - **A frequency shifter.** Multiply Real by a cosine and Imaginary by a sine at the shift frequency, and subtract: every frequency in the sound moves up by the same number of hertz. Unlike a pitch shift, this breaks the harmonic spacing, so a tone turns bell-like or metallic. Add instead of subtracting to shift down.
 - **A smooth envelope.** Envelope is the length of the pair, `sqrt(real² + imaginary²)`: the input's amplitude, without the ripple a rectifier leaves at twice the input's frequency.
 
-The quarter cycle holds within 0.5 degree from about 5 Hz at 48 kHz (20 Hz at 192 kHz) up to 0.45 of the sample rate. Outside that band the difference drifts from 90 degrees, and a frequency shifter then lets some of the mirror image through: a faint copy that moves the other way. Inside the band the mirror image is about 47 dB down.
+The quarter cycle holds within 0.501 degree from about 5 Hz at 48 kHz (20 Hz at 192 kHz) up to 0.45 of the sample rate. Outside that band the difference drifts from 90 degrees, and a frequency shifter then lets some of the mirror image through: a faint copy that moves the other way. Inside the band the mirror image is about 47 dB down.
 
 Neither output is the input delayed: both have their phase moved, by amounts that change with frequency. Mixed back with the dry input, either output colours it like a phaser. The pair has no latency.
+
+The pair holds its input to ±1000 (+60 dB) inside the module, far above any real signal, so a runaway value from a feedback patch rings away in about a second instead of staying huge. Below that it is exactly linear, and the cable itself is never clipped.
 
 ## Example patch
 

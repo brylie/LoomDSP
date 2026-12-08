@@ -38,7 +38,7 @@ const HIGHEST_SHARE: f32 = 0.45;
 /// How far above a scale note, in cents, a frequency may round and still
 /// count it as step 0: far above an `f32` pitch's rounding, and far below
 /// any step a player hears.
-const ON_A_NOTE_CENTS: f64 = 0.001;
+const ON_A_NOTE_CENTS: f64 = 0.01;
 
 /// The highest Q, at Resonance 1 (the lowest is 1, at 0).
 const MOST_Q: f32 = 500.0;

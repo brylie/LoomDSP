@@ -34,7 +34,7 @@ pub const BAND_HIGH: f64 = 0.45;
 pub const PHASE_ERROR_DEGREES: f64 = 0.5007;
 
 /// Fitted by scripts/hilbert_pair_fit.py: 7 + 7 sections,
-/// band 0.000104 f_s to 0.45 f_s, largest phase error 0.5006 degrees. The
+/// band 0.000104 f_s to 0.45 f_s, largest phase error 0.5007 degrees. The
 /// Real chain's coefficients, from the lowest pole frequency up.
 pub(crate) const REAL: [f64; SECTIONS] = [
     -0.9990073339270873,

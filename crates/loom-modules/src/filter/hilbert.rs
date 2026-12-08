@@ -51,7 +51,7 @@ pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
             signal: SignalType::Modulation,
             description: "The input's amplitude, the length of Real and Imaginary together, without the ripple of a rectifier.",
             default: PortDefault::Value(0.0),
-            range: PortRange::Signal,
+            range: PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
         },
     ],

@@ -58,6 +58,8 @@ The frequency input moves the whole bank as pitch, 0.1 per octave.
 
 **Resonance** narrows every band, from a Q of 1 to 500. At high settings the bank rings like a set of tuned bars: a click into it gives a chord of decaying sines, each ringing for about `Q / (π f)` seconds per neper, so the low bands ring longest. A click carries little energy at any one frequency, so a narrow bank is quiet with clicks; noise or a bright, sustained sound drives it harder.
 
+The bank holds its input to ±1000 (+60 dB) inside the module, far above any real signal, so a runaway value from a feedback patch rings away quickly instead of staying huge. Below that it is exactly linear, and the cable itself is never clipped.
+
 The output is the sum of the bands times `1 / sqrt(bands)`, so one band and sixteen sound about as loud on noise. A band above 0.45 of the sample rate is silent, so the top bands of a high Harmonic bank drop out instead of piling up at the top. Changing the count fades the bands that come or go over 10 ms.
 
 ## Example patch
