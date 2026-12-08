@@ -1386,3 +1386,17 @@ fn set_value_on_a_slot_s_grid_names_it_on_the_slot_s_tile() {
     let found = crate::targets::find(graph, &app.session.hierarchy, 9, "data:pattern");
     assert_eq!(found, Ok(crate::targets::Part::Data(9, grid)));
 }
+
+/// The Swap menu lists the built-in parts by name, not by module ID, so a
+/// rename of an ID never reorders it (ADR-0075).
+#[test]
+fn the_swap_menu_lists_modules_by_name() {
+    let (app, slot, _) = with_slot();
+    let modules: Vec<String> = app
+        .swap_choices(slot)
+        .into_iter()
+        .filter(|c| matches!(c.to, SwapTarget::Module(_)))
+        .map(|c| c.label)
+        .collect();
+    assert_eq!(modules, ["Ladder", "One-Pole", "SVF"]);
+}

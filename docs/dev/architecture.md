@@ -251,7 +251,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.clock.divide",
     version: 1,
     name: "Clock Divide",
-    category: "Logic",
+    category: "Clock",
     family: Family::TimeAndRhythm,
     description: "Fires on the first trigger after a reset, then every N, so a fast clock makes slower rhythms. Offset makes the first fire later.",
     inputs: &[

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Runs a phase at multiply / divide times its speed, locked to the input. With no cable it follows the bar.
+Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.
 
 | | |
 |---|---|

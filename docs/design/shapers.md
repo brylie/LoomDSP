@@ -351,7 +351,7 @@ The answers to the [checklist for a new module](visual-system.md#checklist-for-a
 
 1. **Anatomy:** header, ports, a shape preview where the module has one, then controls, as each panel table gives them.
 2. **Face:** "none yet" for all four. The Shaper and Drive take the Transfer curve; the Bit Reducer and the Ring Modulator take the Time trace. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
-3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effects, with the Delay.
+3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effect, with the Delay.
 4. **Spoken line:** written first, in each module's rules, and carried in the tile's description until the face is built.
 5. **Handles:** none until the faces are built.
 6. **Reduced motion:** nothing moves. A shape preview changes only when a parameter changes, so it needs no other form.
@@ -385,7 +385,7 @@ The questions raised while this spec was drafted, and what was decided.
 | Bit Reducer | Smooth is an on and off toggle; the output is not clipped; jitter and dither seeds mix in the channel and the voice. |
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
 | Ring Modulator | `mod` is switched, with its own fade and words; the control is `mix`, filling the Effect role; no `phase` input. |
-| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effects. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
+| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
 | Drive's modes | Six modes, gentle to harsh, as starting values to be tuned by listening. |
 | Docs | Two explainers, and the simulation as a dated research snapshot with its script. |
 | Panels | The grids and siblings of each panel table; no preview on the Bit Reducer; an 8-wide Curve list. |

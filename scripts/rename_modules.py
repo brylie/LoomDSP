@@ -5,7 +5,10 @@ Usage:
     python3 scripts/rename_modules.py            # dry run: list what would change, run the guards
     python3 scripts/rename_modules.py --apply    # move the help pages, rewrite the files, run the guards
 
-The mapping is `scripts/rename-modules.json`. The script holds no module names.
+The mapping is `scripts/rename-modules.json`. The categories come from
+loom-core's `CATEGORIES` (`crates/loom-core/src/descriptor/category.rs`), the
+one table, which a Rust test checks against the specification. The script
+holds no module names.
 It is safe to run again: a tree that is already renamed has nothing to change,
 and its guards still pass. So a branch that rebases onto a renamed main reruns
 it to catch the old IDs it brought.
@@ -42,16 +45,23 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPPING = os.path.join(ROOT, "scripts", "rename-modules.json")
+CATEGORY_SOURCE = os.path.join(ROOT, "crates", "loom-core", "src", "descriptor", "category.rs")
 DESCRIPTORS = "crates/loom-modules/src/"
 
 # A module ID token: `loom.` and two parts of lowercase letters, digits, `-`, `_`.
 ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_.-])loom\.([a-z0-9_-]+)\.([a-z0-9_-]+)(?![A-Za-z0-9_-])")
 
 
-def load_mapping(path=MAPPING):
-    """Reads the mapping file."""
+def load_mapping(path=MAPPING, categories=CATEGORY_SOURCE):
+    """Reads the mapping file, and the categories from loom-core's `CATEGORIES`."""
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        mapping = json.load(f)
+    with open(categories, encoding="utf-8") as f:
+        rows = categories_in_rust(f.read())
+    if not rows:
+        raise SystemExit(f"no categories found in {categories}")
+    mapping["categories"] = [{"name": n, "slug": s, "family": fam} for n, s, fam in rows]
+    return mapping
 
 
 def check_mapping(mapping):
@@ -155,8 +165,11 @@ def is_test_path(path, mapping):
 
 def tracked_files(root=ROOT):
     """Every tracked file, read with `-z` so no path is quoted."""
+    unmerged = subprocess.check_output(["git", "ls-files", "-u"], cwd=root)
+    if unmerged:
+        raise SystemExit("the index has unmerged paths: finish the merge or rebase first")
     out = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
-    return [p for p in out.decode("utf-8").split("\0") if p]
+    return sorted({p for p in out.decode("utf-8").split("\0") if p})
 
 
 def tracked_text_files(mapping, root=ROOT):

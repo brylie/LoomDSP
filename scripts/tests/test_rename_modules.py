@@ -158,16 +158,13 @@ class Run(unittest.TestCase):
 
 
 class CategoryTable(unittest.TestCase):
-    """The mapping's categories and loom-core's `CATEGORIES` stay the same table."""
+    """The script reads its categories from loom-core's `CATEGORIES`, the one table."""
 
-    SOURCE = os.path.join(rename_modules.ROOT, "crates", "loom-core", "src", "descriptor", "category.rs")
-
-    def test_the_mapping_matches_categories_in_loom_core(self):
-        if not os.path.exists(self.SOURCE):
-            self.skipTest("CATEGORIES is added by the rename's own pull request")
-        rows = rename_modules.categories_in_rust(read_file(self.SOURCE))
-        want = [(c["name"], c["slug"], c["family"]) for c in rename_modules.load_mapping()["categories"]]
-        self.assertEqual(rows, want)
+    def test_the_shipped_mapping_takes_categories_from_loom_core(self):
+        rows = rename_modules.categories_in_rust(read_file(rename_modules.CATEGORY_SOURCE))
+        self.assertGreater(len(rows), 0)
+        got = [(c["name"], c["slug"], c["family"]) for c in rename_modules.load_mapping()["categories"]]
+        self.assertEqual(got, rows)
 
     def test_rows_are_read_from_the_rust_table(self):
         text = (

@@ -695,13 +695,21 @@ fn frequencies_stop_at_20_khz() {
 /// Every built-in module ID is `loom.<slug>.<name>` (ADR-0075): the slug is a
 /// category in `CATEGORIES`, the descriptor's category is that slug's name,
 /// its family is that slug's family, and the name is lowercase words joined
-/// by hyphens. `loom.internal.*` and IDs outside `loom.` are outside the rule.
+/// by hyphens. Every module in `ALL` has an ID that starts with `loom.`; the
+/// `loom.` modules among the test modules (such as the Buffer Reader while it
+/// is a test module) follow the same rule. `loom.internal.*` is outside it.
 #[test]
 fn module_ids_follow_their_category() {
     for d in super::ALL {
-        let Some(rest) = d.id.strip_prefix("loom.") else {
-            continue;
-        };
+        assert!(
+            d.id.starts_with("loom."),
+            "{}: a built-in module ID starts with `loom.`",
+            d.id
+        );
+    }
+    let loom_tests = super::test_modules::ALL.iter().filter(|d| d.id.starts_with("loom."));
+    for d in super::ALL.iter().chain(loom_tests) {
+        let rest = &d.id["loom.".len()..];
         let (slug, name) = rest
             .split_once('.')
             .unwrap_or_else(|| panic!("{}: no name after the slug", d.id));

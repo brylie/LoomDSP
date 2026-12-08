@@ -11,7 +11,7 @@ Status: **Draft** (2026-10-17). Open for discussion.
 
 ## How to read it
 
-Each entry is a **module type**, not a module ID. A type says what a module does. A built module has a released ID such as `loom.osc.sine`, and released IDs never change (AGENTS.md, hard rule 5).
+Each entry is a **module type**, not a module ID. A type says what a module does. A built module has an ID such as `loom.osc.sine`. IDs never change after the first release (AGENTS.md, hard rule 5); before it, a rename that improves the design is allowed.
 
 - One type can be built as more than one module. For example, the Oscillator type is built today as `loom.osc.sine`, `loom.osc.saw`, `loom.osc.pulse`, and `loom.osc.triangle`. A cheap special-purpose module is often worth keeping next to a general one.
 - **A built module's ID prefix is its category's slug,** from the table in [Module IDs and categories](../design/port-and-parameter-text.md#module-ids-and-categories). A job becomes a category once this catalogue holds three entries for it, so a new module finds its prefix there (ADR-0075).

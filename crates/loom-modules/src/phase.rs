@@ -50,7 +50,7 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     name: "Phase",
     category: "Phase",
     family: loom_core::Family::TimeAndRhythm,
-    description: "A ramp from 0 to 1 at a pitch, to share between oscillators or to bend.",
+    description: "A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend.",
     inputs: &[
         PortSpec {
             name: "pitch",
@@ -386,7 +386,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     name: "Phase Scale",
     category: "Phase",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Runs a phase at multiply / divide times its speed, locked to the input. With no cable it follows the bar.",
+    description: "Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.",
     inputs: &[
         PortSpec {
             name: "phase",

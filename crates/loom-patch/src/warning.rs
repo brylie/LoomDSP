@@ -300,11 +300,19 @@ impl fmt::Display for Text<'_> {
                 } else {
                     String::new()
                 };
-                let noun = if kinds.len() == 1 { "module is" } else { "modules are" };
+                // Modules and kinds are counted apart: five copies of one
+                // missing module read "5 modules of 1 kind".
+                let count = match (kinds.len(), distinct.len()) {
+                    (1, _) => "1 module is".to_string(),
+                    (modules, k) if modules == k => format!("{modules} modules are"),
+                    (modules, 1) => format!("{modules} modules of 1 kind are"),
+                    (modules, k) => format!("{modules} modules of {k} kinds are"),
+                };
+                // No old-to-new lookup: before the first release a module
+                // that was renamed is simply unknown (ADR-0075).
                 write!(
                     f,
-                    "{} {noun} not in this version: {names}{extra}. They make no sound. Their settings are kept when you save. Open the patch in a newer LoomDSP to play them.",
-                    kinds.len()
+                    "{count} not in this version: {names}{extra}. They make no sound. Their settings are kept when you save. A newer LoomDSP may have them, or they were renamed."
                 )
             }
             Warning::TransportAdded { module } => write!(

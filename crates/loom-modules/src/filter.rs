@@ -65,7 +65,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     name: "SVF",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
+    description: "A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",

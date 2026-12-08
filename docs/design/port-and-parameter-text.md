@@ -107,14 +107,15 @@ A module's name and one-line summary are the first text a user meets: in the bro
 
 **Status:** Agreed and implemented, M3 ([ADR-0075](../adr/0075-one-set-of-rules-for-module-ids-names-and-units.md)). Code: `CATEGORIES` in `crates/loom-core/src/descriptor/category.rs`; tests `module_ids_follow_their_category` in `crates/loom-modules/src/tests.rs` and `test_the_mapping_matches_categories_in_loom_core` in `scripts/tests/test_rename_modules.py`.
 
-A **category** names one job a player looks for, such as Filter or Clock. It belongs to exactly one family ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), which sets the module's icon and its group in the browser. The category is the finer label: help and search show it, and its **slug** is the prefix of a built-in module's ID.
+A **category** names one job a player looks for, such as Filter or Clock. It belongs to exactly one family ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), which sets the module's icon and its group in the browser. The category is the finer label: search matches it and the module's help page shows it, but a row in the browser does not, since the browser groups by family. Its **slug** is the prefix of a built-in module's ID.
 
-1. **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by hyphens. It may leave out the category's word (Phase Mirror is `loom.phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `sample-hold`), and may use a common abbreviation (`lfo`, `amp`, `delay1`). *Why hyphens:* port and parameter names use underscores, so an ID is never mistaken for one.
+1. **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by hyphens. It may leave out the category's word (Phase Mirror is `loom.phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `sample-hold`), and may use a common abbreviation (`lfo`, `amp`, `delay1`). Where the name is an abbreviation or a single general word, the ID may use a descriptive word instead (Phase is `loom.phase.generator`); the module's description then holds that word, so a search for it finds the module, and the help page shows both the name and the ID. *Why hyphens:* port and parameter names use underscores, so an ID is never mistaken for one.
 2. **The descriptor's `category` is its slug's name, and its `family` is its slug's family.**
 3. **Outside the rule:** `loom.role.*` (slot roles, not modules), `loom.internal.*`, and IDs outside `loom.`, such as the `test.*` modules.
 4. **A job is a category once the [module catalogue](../product/module-catalogue.md) holds three entries for it,** built or not, so the first module of a job finds its prefix waiting. No view lists a category that holds no built module: the browser groups by family, and search and help read only built descriptors.
 5. **A module's source file need not sit in a folder named for its slug.**
 6. **After the first release an ID never changes,** even if its module later moves category. Help then shows the new category beside the old prefix.
+7. **Search finds a module by its name, ID, category, family, and description.** A word from an old prefix (`time`, `rand`, `env`) finds a module only where one of those holds it. Before the first release that is accepted: IDs and categories are still moving.
 
 The table, in family order. It matches `CATEGORIES`.
 
@@ -123,7 +124,7 @@ The table, in family order. It matches `CATEGORIES`.
 | Oscillator | `osc` | Sources | Makes a periodic wave or noise. |
 | Sample | `sample` | Sources | Records and plays audio. |
 | Filter | `filter` | Filters and effects | Shapes the spectrum, from a low-pass to an EQ and an all-pass. |
-| Effect | `fx` | Filters and effects | A finished sound process: delay, reverb, dynamics, pitch and space. |
+| Effect | `fx` | Filters and effects | A whole sound process with its own controls: echo, reverb, a compressor, chorus, pitch shift. |
 | Distortion | `distort` | Filters and effects | Bends a signal through a curve, or lowers its resolution. |
 | Spectral | `spectral` | Filters and effects | Works on a sound frame by frame in the frequency domain. |
 | Modulation source | `mod` | Modulation | A control signal that moves on its own: envelopes, LFOs, random values. |

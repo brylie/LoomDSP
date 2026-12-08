@@ -1,35 +1,5 @@
 {
-  "about": "The module ID and category rename of ADR-0075 (PR A). Read by scripts/rename_modules.py. Each list is data; the script holds no names.",
-  "categories": [
-    {"name": "Oscillator", "slug": "osc", "family": "Sources"},
-    {"name": "Sample", "slug": "sample", "family": "Sources"},
-    {"name": "Filter", "slug": "filter", "family": "FiltersAndEffects"},
-    {"name": "Effect", "slug": "fx", "family": "FiltersAndEffects"},
-    {"name": "Distortion", "slug": "distort", "family": "FiltersAndEffects"},
-    {"name": "Spectral", "slug": "spectral", "family": "FiltersAndEffects"},
-    {"name": "Modulation source", "slug": "mod", "family": "Modulation"},
-    {"name": "Physics", "slug": "phys", "family": "Modulation"},
-    {"name": "Life", "slug": "life", "family": "Modulation"},
-    {"name": "Field", "slug": "field", "family": "Modulation"},
-    {"name": "Geometry", "slug": "geo", "family": "Modulation"},
-    {"name": "Number", "slug": "num", "family": "Modulation"},
-    {"name": "Clock", "slug": "clock", "family": "TimeAndRhythm"},
-    {"name": "Gate", "slug": "gate", "family": "TimeAndRhythm"},
-    {"name": "Phase", "slug": "phase", "family": "TimeAndRhythm"},
-    {"name": "Sequencer", "slug": "seq", "family": "TimeAndRhythm"},
-    {"name": "Pitch", "slug": "pitch", "family": "NotesAndPitch"},
-    {"name": "Note", "slug": "note", "family": "NotesAndPitch"},
-    {"name": "Logic", "slug": "logic", "family": "LogicAndMath"},
-    {"name": "Math", "slug": "math", "family": "LogicAndMath"},
-    {"name": "Level", "slug": "level", "family": "LevelAndRouting"},
-    {"name": "Mix", "slug": "mix", "family": "LevelAndRouting"},
-    {"name": "Route", "slug": "route", "family": "LevelAndRouting"},
-    {"name": "Voice", "slug": "voice", "family": "LevelAndRouting"},
-    {"name": "I/O", "slug": "io", "family": "Interface"},
-    {"name": "Display", "slug": "display", "family": "Interface"},
-    {"name": "Control", "slug": "control", "family": "Interface"},
-    {"name": "Structure", "slug": "struct", "family": "Interface"}
-  ],
+  "about": "The module ID rename of ADR-0075 (PR A). Read by scripts/rename_modules.py, which takes the categories from loom-core's CATEGORIES. Each list is data; the script holds no names.",
   "ids": {
     "loom.eq.eq": "loom.filter.eq",
     "loom.time.allpass": "loom.filter.allpass",
@@ -58,7 +28,20 @@
     "devtel": "development telemetry attribute names, not module IDs",
     "test": "development telemetry attributes of test runs (docs/dev/test-runs.md), not module IDs; test modules are `test.*`"
   },
-  "text_extensions": ["rs", "ron", "md", "py", "dict", "yml", "yaml", "toml", "json", "jsonl", "txt", "sh"],
+  "text_extensions": [
+    "rs",
+    "ron",
+    "md",
+    "py",
+    "dict",
+    "yml",
+    "yaml",
+    "toml",
+    "json",
+    "jsonl",
+    "txt",
+    "sh"
+  ],
   "frozen": {
     "docs/adr/": "decisions are frozen once accepted; ADR-0075 names the old IDs on purpose",
     "docs/research/": "dated snapshots",
@@ -71,5 +54,11 @@
   "needs_approval": {
     "AGENTS.md": "edited only on the maintainer's word"
   },
-  "test_paths": ["/tests/", "/tests.rs", "_tests.rs", "/test_", "fuzz/"]
+  "test_paths": [
+    "/tests/",
+    "/tests.rs",
+    "_tests.rs",
+    "/test_",
+    "fuzz/"
+  ]
 }

@@ -9,11 +9,11 @@ fn each_warning_keeps_its_text() {
     };
     assert_eq!(
         unknown(&["loom.fx.shimmer@1"]).to_string(),
-        "1 module is not in this version: `loom.fx.shimmer@1`. They make no sound. Their settings are kept when you save. Open the patch in a newer LoomDSP to play them."
+        "1 module is not in this version: `loom.fx.shimmer@1`. They make no sound. Their settings are kept when you save. A newer LoomDSP may have them, or they were renamed."
     );
     assert_eq!(
         unknown(&["a@1", "b@1", "a@1", "c@1", "d@1", "e@1"]).to_string(),
-        "6 modules are not in this version: `a@1`, `b@1`, `c@1` and 2 more. They make no sound. Their settings are kept when you save. Open the patch in a newer LoomDSP to play them."
+        "6 modules of 5 kinds are not in this version: `a@1`, `b@1`, `c@1` and 2 more. They make no sound. Their settings are kept when you save. A newer LoomDSP may have them, or they were renamed."
     );
     assert_eq!(
         LoadWarning::TransportAdded { module: 9 }.to_string(),
@@ -205,4 +205,20 @@ fn long_names_are_cut() {
     for warning in &warnings {
         assert!(warning.to_string().chars().count() < 500, "{warning}");
     }
+}
+
+/// The unknown-module note counts modules and kinds apart, so five copies of
+/// one missing module do not read as five different modules.
+#[test]
+fn unknown_modules_count_kinds_apart() {
+    let unknown = |kinds: &[&str]| {
+        LoadWarning::UnknownModules {
+            kinds: kinds.iter().map(|k| k.to_string()).collect(),
+        }
+        .to_string()
+    };
+    assert!(unknown(&["x@1"; 5]).starts_with("5 modules of 1 kind are not in this version: `x@1`. They"));
+    assert!(unknown(&["x@1", "y@1"]).starts_with("2 modules are not in this version: `x@1`, `y@1`. They"));
+    assert!(unknown(&["x@1", "x@1", "y@1"]).starts_with("3 modules of 2 kinds are not in this version: `x@1`, `y@1`."));
+    assert!(unknown(&["x@1"]).ends_with("A newer LoomDSP may have them, or they were renamed."));
 }
