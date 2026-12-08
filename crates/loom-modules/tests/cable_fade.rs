@@ -910,7 +910,7 @@ fn a_unit_delay_input_fades() {
     for block in BLOCKS {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let delay = c.add_module("loom.route.delay1").unwrap();
+        let delay = c.add_module("loom.route.one-sample-delay").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(delay, "out", out, "in").unwrap();
         let source = constant(&mut parts, 0.8);

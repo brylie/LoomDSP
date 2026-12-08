@@ -13,7 +13,7 @@
     "loom.logic.divide": "loom.clock.divide",
     "loom.logic.counter": "loom.clock.counter",
     "loom.logic.step-select": "loom.gate.step-select",
-    "loom.time.delay1": "loom.route.delay1",
+    "loom.time.delay1": "loom.route.one-sample-delay",
     "loom.midi.note": "loom.io.midi-note",
     "loom.midi.controller": "loom.io.midi-controller",
     "loom.ui.button": "loom.control.button",
@@ -27,7 +27,8 @@
     "loom.math.div": "loom.math.divide",
     "loom.math.sub": "loom.math.subtract",
     "loom.level.amp": "loom.level.amplifier",
-    "loom.gate.euclid": "loom.gate.euclidean"
+    "loom.gate.euclid": "loom.gate.euclidean",
+    "loom.route.delay1": "loom.route.one-sample-delay"
   },
   "allowed_prefixes": {
     "role": "slot roles, not modules (ADR-0075)",

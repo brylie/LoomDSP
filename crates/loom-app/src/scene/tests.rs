@@ -855,7 +855,7 @@ fn headers_show_their_family() {
         ("loom.osc.sine", loom_core::Family::Sources),
         ("loom.mod.lfo", loom_core::Family::Modulation),
         ("loom.clock.divide", loom_core::Family::TimeAndRhythm),
-        ("loom.route.delay1", loom_core::Family::LevelAndRouting),
+        ("loom.route.one-sample-delay", loom_core::Family::LevelAndRouting),
     ];
     for (kind, _) in cases {
         parts.controller.add_module(kind).unwrap();

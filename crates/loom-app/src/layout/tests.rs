@@ -104,7 +104,7 @@ fn a_loop_opens_where_the_signal_enters() {
     let c = &mut parts.controller;
     // Made first, so they have the lowest IDs.
     let delay = c.add_module("loom.fx.delay-line").unwrap();
-    let back = c.add_module("loom.route.delay1").unwrap();
+    let back = c.add_module("loom.route.one-sample-delay").unwrap();
     let add = c.add_module("loom.math.add").unwrap();
     let noise = c.add_module("loom.osc.noise").unwrap();
     c.connect_named(noise, "out", add, "a").unwrap();

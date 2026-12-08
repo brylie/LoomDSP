@@ -51,7 +51,7 @@ Patch(
         PatchModule(id: 42, kind: "loom.mod.sample-hold@1", position: Some((1995.0, 1980.0))),
         PatchModule(id: 43, kind: "loom.filter.all-pass@1", position: Some((0.0, 2280.0))),
         PatchModule(id: 44, kind: "loom.fx.delay-line@1", position: Some((405.0, 2280.0))),
-        PatchModule(id: 45, kind: "loom.route.delay1@1", position: Some((795.0, 2280.0))),
+        PatchModule(id: 45, kind: "loom.route.one-sample-delay@1", position: Some((795.0, 2280.0))),
         PatchModule(id: 46, kind: "loom.control.button@1", position: Some((1200.0, 2280.0))),
         PatchModule(id: 47, kind: "loom.phase.reset@1", position: Some((1605.0, 2280.0))),
         PatchModule(id: 48, kind: "loom.gate.chance@1", position: Some((0.0, 2580.0))),

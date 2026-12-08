@@ -5,7 +5,7 @@ Why a loop in a patch needs a one-sample delay, why the engine runs loops one sa
 - **Kind:** explainer.
 - **Used by:** [ADR-0002](../adr/0002-graph-execution-and-feedback.md) (graph execution and feedback), [live patching specification](../design/live-patching.md), [modulation specification](../design/modulation.md) (rule 8).
 - **Related:** [Block-size invariance](block-size-invariance.md), [Hot patching](hot-patching.md), [Delays and interpolation](delays-and-interpolation.md), [Feedback FM](feedback-fm.md).
-- **Code:** `crates/loom-core/src/compile.rs` (Tarjan's algorithm in `compile/order.rs`, in `compile/steps.rs`, `LoopOrder` orders each loop and picks the cables to break, and `Plan::add_loop` inserts their delays), `loom.route.delay1`.
+- **Code:** `crates/loom-core/src/compile.rs` (Tarjan's algorithm in `compile/order.rs`, in `compile/steps.rs`, `LoopOrder` orders each loop and picks the cables to break, and `Plan::add_loop` inserts their delays), `loom.route.one-sample-delay`.
 
 ## A loop has no first step
 
@@ -45,7 +45,7 @@ The modules in a loop are called with block size 1, so they must give the same o
 
 ## Where the delay goes
 
-You can place the delay yourself with a **1-Sample Delay** module (`loom.route.delay1`). Then you choose where the loop is broken, and that matters for sound: the delay moves the whole loop's timing, and some places add it where you hear it less.
+You can place the delay yourself with a **1-Sample Delay** module (`loom.route.one-sample-delay`). Then you choose where the loop is broken, and that matters for sound: the delay moves the whole loop's timing, and some places add it where you hear it less.
 
 If a loop has no delay, the compiler inserts one, and says so:
 

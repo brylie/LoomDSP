@@ -806,7 +806,7 @@ fn feedback_fixture(with_delay: bool) -> (App, loom_core::ModuleId, loom_core::M
     let a = c.add_module("loom.level.factor-offset").unwrap();
     let b = c
         .add_module(if with_delay {
-            "loom.route.delay1"
+            "loom.route.one-sample-delay"
         } else {
             "loom.math.multiply"
         })

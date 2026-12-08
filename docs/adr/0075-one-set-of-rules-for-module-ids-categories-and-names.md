@@ -77,7 +77,7 @@ The categories Envelope, Random, Dynamics, EQ, Time, and MIDI end. Their modules
 
 ### IDs
 
-- **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by **hyphens**. It may leave out the category's word ("Phase Mirror" is `phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `from-clock`, `xy`, `join`, `sample-hold`). Words are spelled out (`multiply`, `amplifier`), except an acronym (`lfo`, `svf`, `midi`, `adsr`). A word that is one word in the module's label stays one word in the ID, and words the label spells apart are joined by hyphens (`all-pass`, `one-pole`).
+- **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by **hyphens**. It may leave out the category's word ("Phase Mirror" is `phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `from-clock`, `xy`, `join`, `sample-hold`). Words are spelled out (`multiply`, `amplifier`), except an acronym (`lfo`, `svf`, `midi`, `adsr`). A word that is one word in the module's label stays one word in the ID, and words the label spells apart are joined by hyphens (`all-pass`, `one-pole`). A number in the label is spelled out, so an ID never starts with a digit (`one-sample-delay`).
 - **Outside this rule:** `loom.role.*` (roles are not modules), `loom.internal.*`, and IDs outside `loom.`, such as the `test.*` modules, which never reach a player.
 - **After the first release an ID never changes,** even if its module later moves category or family. The category shown in help can then differ from the prefix.
 - **Catalogue IDs (`MT-…`) do not change.** They name module types, not modules.

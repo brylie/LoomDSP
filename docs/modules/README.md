@@ -91,7 +91,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 
 | Module | ID | Description |
 |---|---|---|
-| [1-Sample Delay](loom.route.delay1.md) | `loom.route.delay1` | Delays the input by one sample. Marks where a feedback loop is broken. |
+| [1-Sample Delay](loom.route.one-sample-delay.md) | `loom.route.one-sample-delay` | Delays the input by one sample. Marks where a feedback loop is broken. |
 | [Amplifier](loom.level.amplifier.md) | `loom.level.amplifier` | Scales a signal by a control signal, with a linear or exponential response. |
 | [Clamp](loom.level.clamp.md) | `loom.level.clamp` | Limits a signal to the range between two limits. NaN becomes 0 first, so Clamp makes a signal safe. |
 | [Crossfade](loom.mix.crossfade.md) | `loom.mix.crossfade` | Blends two signals. Equal power keeps the loudness of audio steady; linear is exact for control signals. |

@@ -214,7 +214,7 @@ fn a_feedback_loop_carries_every_voice() {
     let c = &mut parts.controller;
     let source = c.add_module("test.voices").unwrap();
     let add = c.add_module("loom.math.add").unwrap();
-    let delay = c.add_module("loom.route.delay1").unwrap();
+    let delay = c.add_module("loom.route.one-sample-delay").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(source, "voices", 4.0).unwrap();
     c.connect_named(source, "out", add, "a").unwrap();

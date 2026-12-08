@@ -120,18 +120,18 @@ Both modules share one circular buffer and one reader. At Quality Standard it is
 
 ### Worked example: a plucked string with a delay line in a loop
 
-When you patch `loom.fx.delay-line` in a feedback loop with cables, the compiler runs the loop one sample at a time and requires a one-sample delay (`loom.route.delay1`) in the cycle (ADR-0002). If you do not place one, the compiler inserts one automatically.
+When you patch `loom.fx.delay-line` in a feedback loop with cables, the compiler runs the loop one sample at a time and requires a one-sample delay (`loom.route.one-sample-delay`) in the cycle (ADR-0002). If you do not place one, the compiler inserts one automatically.
 
 Suppose you build a Karplus-Strong plucked string (`examples/patches/plucked-string.ron`):
 1. A short noise burst from `loom.osc.noise` shaped by `loom.mod.envelope` excites `loom.math.add`.
-2. The sum feeds `loom.fx.delay-line`, then a low-pass filter (`loom.filter.multimode`) to soften each echo, a `loom.level.factor-offset` with `factor` just below `1.0` (for example `0.985`), and `loom.route.delay1` back into `loom.math.add`.
+2. The sum feeds `loom.fx.delay-line`, then a low-pass filter (`loom.filter.multimode`) to soften each echo, a `loom.level.factor-offset` with `factor` just below `1.0` (for example `0.985`), and `loom.route.one-sample-delay` back into `loom.math.add`.
 
 The total delay around the loop is the sum of three parts:
 
 $$\text{loop period} = t_{\text{delay}} + \frac{1}{f_s} + \tau_{\text{filter}}(f_0)$$
 
 - $t_{\text{delay}}$ is the delay line's `time` setting.
-- $1 / f_s$ is the extra sample from `loom.route.delay1`.
+- $1 / f_s$ is the extra sample from `loom.route.one-sample-delay`.
 - $\tau_{\text{filter}}(f_0)$ is the phase delay of the loop's low-pass filter at the fundamental frequency $f_0$.
 
 Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,000\text{ Hz}$ has a period of $48\,000 / 220 \approx 218.18\text{ samples}$ ($4.5455\text{ ms}$). Subtracting $1\text{ sample}$ for `delay1` leaves $217.18\text{ samples}$, and subtracting the phase delay of `loom.filter.multimode` at $220\text{ Hz}$ (about $4.28\text{ samples}$ when `cutoff` is $3\,500\text{ Hz}$ and `resonance` is $0.0$) leaves $212.90\text{ samples}$ ($\approx 0.004435\text{ s}$).
@@ -150,7 +150,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 6. **Minimum delay is 1 sample for `loom.fx.delay-line` and 2 samples for `loom.filter.all-pass`.** Non-finite `NaN` on the `time` input maps to the minimum delay before clamping. *Why:* a 4-point cubic read centered between $k$ and $k + 1$ needs one newer sample at $k - 1$. In `loom.fx.delay-line`, $x[n]$ is written at age $0$ before the read, so $k \ge 1$ has $k - 1 \ge 0$. In `loom.filter.all-pass`, age $0$ will hold $w[n] = x[n] + g \cdot \operatorname{read}(d)$, which is not known until after the read; clamping to $d \ge 2$ ($k \ge 2$) guarantees $k - 1 \ge 1$, so all four points are already known state values $w[n - 1], w[n - 2], \dots$ and the filter remains a true all-pass.
 
-7. **Both modules are ordinary `ModuleRole::Dsp` modules.** External feedback loops made with cables must still pass through `loom.route.delay1` (placed by the user or inserted by the compiler), which adds 1 sample to the loop period. The all-pass's internal feedback stays inside the module and does not form a graph cycle. *Why:* only a fixed 1-sample tap managed by the engine can break a cycle without making the schedule depend on block size or parameter values (ADR-0002, hard rule 2).
+7. **Both modules are ordinary `ModuleRole::Dsp` modules.** External feedback loops made with cables must still pass through `loom.route.one-sample-delay` (placed by the user or inserted by the compiler), which adds 1 sample to the loop period. The all-pass's internal feedback stays inside the module and does not form a graph cycle. *Why:* only a fixed 1-sample tap managed by the engine can break a cycle without making the schedule depend on block size or parameter values (ADR-0002, hard rule 2).
 
 8. **Turning the `time` knob glides the read head over 10 ms and bends pitch.** *Why:* sweeping the read position changes the rate at which stored samples are read, just like changing tape speed. Choice of time-change behaviour (pitch glide, crossfade, or jump) belongs to the M3 finished delay (`MT-DELAY-04`).
 
@@ -177,7 +177,7 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 - [x] Calling `reset()` on either module clears all buffered echoes to `0.0` and settles its parameter smoothers. (unit test)
 - [x] Both modules have reference tests in `crates/loom-modules/tests/reference.rs` with audio-rate `time` modulation ($\pm 2\text{ ms}$) that pass block-size invariance across block sizes 1, 77, and 512. (test)
 - [x] `crates/loom-modules/tests/no_alloc.rs` runs both modules while their `time` and `gain` parameters and `time` input change during playback, with zero allocations on the audio thread. (test)
-- [x] Given `loom.fx.delay-line` patched in a cable feedback loop without `loom.route.delay1`, the compiler reports 1 inserted delay, the echo period is `delay_samples + 1`, and the output is bit-identical at host buffer sizes 1, 32, 77, and 1024. (engine test)
+- [x] Given `loom.fx.delay-line` patched in a cable feedback loop without `loom.route.one-sample-delay`, the compiler reports 1 inserted delay, the echo period is `delay_samples + 1`, and the output is bit-identical at host buffer sizes 1, 32, 77, and 1024. (engine test)
 - [x] Both modules declare `in: PerChannel`, `time: Downmix`, and `out: PerChannel`, and independent left and right delay and all-pass paths through the engine process each channel without crosstalk. (engine test)
 - [x] Each read is exact on polynomials up to its degree (Catmull-Rom 2, Lagrange 5), exact on whole samples, matches the levels of rule 11 at $t = 0.5$ within 0.01 dB, and never gains on a grid of $t$ and frequency (`each_reader_is_exact_up_to_its_degree`, `each_reader_keeps_its_treble_halfway_between_samples`, `neither_reader_amplifies`). (unit test)
 - [x] Below 3 samples High reads Catmull-Rom; it crosses 3 and 4 samples smoothly; at 3.25 and 3.75 samples it is a quarter and three quarters of the way from the Catmull-Rom read to the Lagrange read, and at 4.5 the plain Lagrange read; a fine scan from 2 to 6 samples finds no step; a High read at the longest delay, and half a sample under it, reads the six samples it should from the buffer; and the All-Pass at `gain = 0` equals the Delay Line at both levels (`below_its_fallback_a_high_read_is_catmull_rom`, `a_high_read_crosses_its_fallback_smoothly`, `the_fallback_threshold_and_blend_are_pinned`, `a_high_read_has_no_step_from_2_to_6_samples`, `a_high_read_at_the_longest_delay_stays_inside_the_buffer`, `allpass_with_no_gain_is_a_delay_at_both_levels`). (unit test)

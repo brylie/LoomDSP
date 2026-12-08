@@ -144,7 +144,7 @@ fn steps_follow_each_other_in_a_loop() {
             let counter = add(c, "loom.clock.counter", &[("steps", 3.0)]);
             let select = add(c, "loom.gate.step-select", &[("steps", 3.0)]);
             let any = add(c, "loom.logic.logic", &[("op", 1.0)]);
-            let delay = add(c, "loom.route.delay1", &[]);
+            let delay = add(c, "loom.route.one-sample-delay", &[]);
             c.connect_named(counter, "phase", select, "phase").unwrap();
             c.connect_named(any, "out", delay, "in").unwrap();
             c.connect_named(delay, "out", counter, "trigger").unwrap();
@@ -194,7 +194,7 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
         c.connect_named(select, gate, end, "in2").unwrap();
         c.connect_named(end, "out", ends, input).unwrap();
     }
-    let delay = add(c, "loom.route.delay1", &[]);
+    let delay = add(c, "loom.route.one-sample-delay", &[]);
     // N 2 and Offset 1: each Divide fires after two triggers, on the second.
     let each = add(c, "loom.clock.divide", &[("n", 2.0), ("offset", 1.0)]);
     let counter = add(c, "loom.clock.counter", &[("steps", 2.0)]);
@@ -211,7 +211,7 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
     // that frame, so the clock plays loop 1. The restart is a gate, so a Gate
     // Shaper's Start makes the clock a trigger, and the Divide's triggers
     // still reach the Counter while the part plays.
-    let restart = add(c, "loom.route.delay1", &[]);
+    let restart = add(c, "loom.route.one-sample-delay", &[]);
     let start = add(c, "loom.gate.shaper", &[]);
     c.connect_named(restart, "out", start, "gate").unwrap();
     c.connect_named(start, "start", step, "in2").unwrap();

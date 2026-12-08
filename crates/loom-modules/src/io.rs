@@ -2,13 +2,13 @@
 
 use loom_core::{Channels, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortSpec, SignalType};
 
-/// `loom.route.delay1`: delays its input by exactly one sample.
+/// `loom.route.one-sample-delay`: delays its input by exactly one sample.
 ///
 /// Put one in a feedback loop to choose where the loop's delay sits. A loop
 /// without one gets a delay inserted automatically (ADR-0002). See
 /// `docs/learn/feedback-loops.md`.
 pub static UNIT_DELAY: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.route.delay1",
+    id: "loom.route.one-sample-delay",
     version: 1,
     name: "1-Sample Delay",
     category: "Route",

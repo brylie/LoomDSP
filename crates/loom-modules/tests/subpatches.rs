@@ -51,7 +51,7 @@ fn three_levels_render_bit_identical_to_the_flat_patch() {
 
 /// A feedback loop that crosses a sub-patch boundary gets a unit delay
 /// where a flat loop would, and none when the definition holds a
-/// `loom.route.delay1` of its own.
+/// `loom.route.one-sample-delay` of its own.
 #[test]
 fn a_loop_across_a_boundary_gets_a_unit_delay() {
     let text = |inside: &str| {
@@ -99,7 +99,7 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
     assert!(feedback.modules.contains(&ModuleId(1)) && feedback.modules.contains(&ModuleId(2)));
     assert_eq!(feedback.inserted_delays.len(), 1);
 
-    let delayed = r#"PatchModule(id: 3, kind: "loom.route.delay1@1"),"#;
+    let delayed = r#"PatchModule(id: 3, kind: "loom.route.one-sample-delay@1"),"#;
     let parts = load(&Patch::from_ron(&text(delayed)).unwrap());
     let report = parts.controller.last_report();
     assert_eq!(report.loops.len(), 1);

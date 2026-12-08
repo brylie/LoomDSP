@@ -5232,7 +5232,7 @@ fn an_empty_panels_tile_says_its_neighbours_then_what_it_is() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
     let lfo = c.add_module("loom.mod.lfo").unwrap();
-    let delay1 = c.add_module("loom.route.delay1").unwrap();
+    let delay1 = c.add_module("loom.route.one-sample-delay").unwrap();
     c.connect_named(lfo, "out", delay1, "in").unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -6481,7 +6481,11 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
         let (w, h) = d.widget_size(&d.panel.widgets[index]);
         faces.push(crate::faces::view(d, face, w, h, &node.params).name);
     }
-    let delay1 = app.session.controller.add_module("loom.route.delay1").unwrap();
+    let delay1 = app
+        .session
+        .controller
+        .add_module("loom.route.one-sample-delay")
+        .unwrap();
     app.commit();
     assert!(faces.len() >= 29, "{} faces", faces.len());
     let mut ui = crate::ui_test::Ui::with_app(app);

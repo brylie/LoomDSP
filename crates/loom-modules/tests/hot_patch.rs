@@ -248,7 +248,7 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         c.connect_named(scale, "out", bias, "in").unwrap();
         c.connect_named(vca, "out", out, "in").unwrap();
         let delay = explicit.then(|| {
-            let delay = c.add_module("loom.route.delay1").unwrap();
+            let delay = c.add_module("loom.route.one-sample-delay").unwrap();
             c.connect_named(bias, "out", delay, "in").unwrap();
             delay
         });
@@ -299,7 +299,7 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
         c.connect_named(mix, "out", scale, "in").unwrap();
         c.connect_named(mix, "out", out, "in").unwrap();
         let delay = explicit.then(|| {
-            let delay = c.add_module("loom.route.delay1").unwrap();
+            let delay = c.add_module("loom.route.one-sample-delay").unwrap();
             c.connect_named(scale, "out", delay, "in").unwrap();
             delay
         });

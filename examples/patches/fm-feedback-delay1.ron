@@ -18,7 +18,7 @@ Patch(
         // The VCA: an Amplifier at a gain of 0.3, about -10.5 dB.
         PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 9, kind: "loom.route.delay1@1"),
+        PatchModule(id: 9, kind: "loom.route.one-sample-delay@1"),
         // The patch transport: 120 BPM, 4/4, running.
         PatchModule(id: 10, kind: "loom.clock.transport@1"),
     ],

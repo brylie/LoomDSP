@@ -959,7 +959,7 @@ fn depth_zero_does_not_reverse_a_mute_fade() {
 fn assignment_to_non_dsp_module_is_rejected() {
     let mut parts = engine();
     let source = parts.controller.add_module("loom.math.constant").unwrap();
-    let delay = parts.controller.add_module("loom.route.delay1").unwrap();
+    let delay = parts.controller.add_module("loom.route.one-sample-delay").unwrap();
     let audio = parts.controller.add_module("loom.io.audio-out").unwrap();
     let source_out = parts.controller.output_ref(source, "out").unwrap();
 

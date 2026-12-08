@@ -438,12 +438,12 @@ fn removing_a_probe_or_its_module_stops_telemetry() {
 }
 
 /// Checks that `loom.fx.delay-line` in a feedback loop without an explicit
-/// `loom.route.delay1` gets 1 compiler-inserted unit delay and renders
+/// `loom.route.one-sample-delay` gets 1 compiler-inserted unit delay and renders
 /// identically across host buffer sizes 1, 32, 77, and 1024.
 #[test]
 fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
     // docs/design/delay.md, rule 10: `loom.fx.delay-line` is a normal DSP module,
-    // not a `UnitDelay`. A cable loop without an explicit `loom.route.delay1`
+    // not a `UnitDelay`. A cable loop without an explicit `loom.route.one-sample-delay`
     // gets a 1-sample unit delay inserted by the compiler, so the loop period
     // is `delay_samples + 1`.
     let build = || {

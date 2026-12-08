@@ -6,7 +6,7 @@ Delays the input by one sample. Marks where a feedback loop is broken.
 
 | | |
 |---|---|
-| ID | `loom.route.delay1` |
+| ID | `loom.route.one-sample-delay` |
 | Version | 1 |
 | Family | Level and routing |
 | Category | Route |
@@ -44,7 +44,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
         PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 0.15}),
-        PatchModule(id: 3, kind: "loom.route.delay1@1"),
+        PatchModule(id: 3, kind: "loom.route.one-sample-delay@1"),
         PatchModule(id: 4, kind: "loom.math.add@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],

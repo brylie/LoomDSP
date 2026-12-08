@@ -224,7 +224,7 @@ const TOKENS: &[&str] = &[
     "Some(",
     "None",
     "true",
-    "\"loom.route.delay1@1\"",
+    "\"loom.route.one-sample-delay@1\"",
     "\"loom.io.audio-out@1\"",
     "PatchModule(id: 4294967295, kind: \"loom.osc.sine@1\"),",
     "PatchCable(from: (1, \"out\"), to: (1, \"in\")),",

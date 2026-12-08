@@ -77,7 +77,7 @@
 "loom.mod.sample-hold@1"
 "loom.filter.all-pass@1"
 "loom.fx.delay-line@1"
-"loom.route.delay1@1"
+"loom.route.one-sample-delay@1"
 "loom.control.button@1"
 "@2"
 "@0"
