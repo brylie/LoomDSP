@@ -122,11 +122,10 @@ impl Message {
             },
 
             // The player's side, with no change to the patch: a label
-            // still being typed, where focus went, the status line, the
+            // still being typed, the status line, the
             // window's look, and work already decided on (a recovery
             // offer, an audio check, a save, a Quit).
             Self::Inspector(inspector::Message::UnknownLabelDraft { .. })
-            | Self::FocusMoved(_)
             | Self::AskRecovery
             | Self::AudioChecked(_)
             | Self::AudioLooked(..)
@@ -137,6 +136,12 @@ impl Message {
             | Self::ToolbarMeasured(_)
             | Self::FieldPasteRefused
             | Self::FieldCopyRefused => QUIET,
+
+            // Focus leaving a field commits its draft (a value, the MIDI
+            // range, a tag, the authors), so a focus move may change the
+            // patch (#900). It used to be listed as keeping it, with a
+            // hand call in its handler to make autosave look again.
+            Self::FocusMoved(_) => EDIT,
 
             // Everything else may change the patch.
             Self::File(_)

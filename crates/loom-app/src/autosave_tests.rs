@@ -723,3 +723,37 @@ fn polling_for_a_lost_device_lets_autosave_go_idle() {
     );
     assert_eq!(app.timers.due(Timer::Autosave), None, "the autosave timer is off");
 }
+
+/// Focus leaving a value field commits its draft into the patch, so the
+/// move of focus is a message that can change the patch: autosave looks
+/// again and copies the committed value (#900, #1097).
+#[test]
+fn focus_leaving_a_field_lets_autosave_copy_its_draft() {
+    let setup = Setup::new("draft-focus");
+    let mut app = setup.boot(Some(setup.file()), &mut Answer::new(Choice::NotNow));
+    let dir = folder(&app);
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(4)));
+    app.type_value_draft(4, 1, "0.5".into());
+    let t0 = Instant::now();
+    settle(&mut app, t0, |app| !app.run_files.autosave_due(&app.session.document));
+    assert!(!dir.join("patch.ron").exists(), "no copy for a draft");
+    let _ = app.send(Message::FocusMoved(None));
+    assert!(
+        app.session.value_draft.is_none(),
+        "leaving the field committed the draft"
+    );
+    assert!(
+        app.run_files.autosave_due(&app.session.document),
+        "the committed draft is a change autosave looks at"
+    );
+    let seen = t0 + recovery::TICK;
+    app.autosave(seen);
+    settle(&mut app, seen + recovery::QUIET, |_| dir.join("info.ron").is_file());
+    let copy = crate::patch_file::load(dir.join("patch.ron")).unwrap();
+    let resonance = copy
+        .modules
+        .iter()
+        .find(|m| m.id == 4)
+        .and_then(|m| m.params.get("resonance").copied());
+    assert_eq!(resonance, Some(0.5), "the copy holds the committed draft");
+}

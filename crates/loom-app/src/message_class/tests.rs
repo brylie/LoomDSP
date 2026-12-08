@@ -42,3 +42,12 @@ fn frame_causes_are_kept() {
     assert_eq!(Message::File(crate::FileAction::New).class().frame, FrameCause::Other);
     assert_eq!(Message::Undo.class().frame, FrameCause::Other);
 }
+
+/// A focus move may change the patch: focus leaving a field commits its
+/// draft (#900). `focus_leaving_a_field_lets_autosave_copy_its_draft`
+/// shows the effect.
+#[test]
+fn a_focus_move_may_change_the_patch() {
+    assert!(!Message::FocusMoved(None).keeps_patch());
+    assert!(!Message::FocusMoved(None).is_background());
+}
