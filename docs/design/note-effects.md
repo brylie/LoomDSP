@@ -3,13 +3,13 @@
 Modules that change notes on their way to a synth, and modules a player plays or reads to check a setup: pitch math, note filters, random variation, and the shared rules they follow.
 
 - **Kind:** living specification.
-- **Status:** Implemented: the shared rules, the shared halves of a note source, Pitch math, Note filter, and Note variation. Agreed with the M3 navigator on 2026-12-08 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
+- **Status:** Implemented: the shared rules, the rules for sources, the shared halves of a note source, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, and Note repeat. Agreed with the M3 navigator on 2026-12-08 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
 - **Decision behind it:** [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes are per-voice signals), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals).
 - **Use case and requirements:** UC2 (live play), UC10 (sequence chords and note clips). FR-LIB-13, FR-VOICE-02 to FR-VOICE-04.
 - **Background:** [Voices and polyphony](../learn/voices-and-polyphony.md), [Notes and chords](../learn/notes-and-chords.md), [Pitch](../learn/pitch.md), [Repeatable randomness](../learn/repeatable-randomness.md).
 - **Prior art:** none needed. Transposing by scale steps and random humanising are common ideas in music software; the rules and names here are our own.
 - **Issues:** [#997](https://github.com/brylie/LoomDSP/issues/997) (note effects), [#1003](https://github.com/brylie/LoomDSP/issues/1003) (players and monitors).
-- **Code:** `crates/loom-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`), `crates/loom-modules/src/pitch/math.rs`, and `loom_theory::snap::steps_from` (`crates/loom-theory/src/snap.rs`). Tests are in `crates/loom-modules/tests/pitch_math.rs`, `note_filter.rs`, and `note_variation.rs`, with reference renders in `tests/reference.rs`.
+- **Code:** `crates/loom-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`, `hold.rs`, `strum.rs`, `arpeggiator.rs`, `repeat.rs`), `crates/loom-modules/src/pitch/math.rs`, and `loom_theory::snap::steps_from` (`crates/loom-theory/src/snap.rs`). Tests are in `crates/loom-modules/tests/pitch_math.rs`, `note_filter.rs`, `note_variation.rs`, `note_hold.rs`, `strum.rs`, `arpeggiator.rs`, and `note_repeat.rs`, with reference renders in `tests/reference.rs`.
 
 ## Goal
 
@@ -233,10 +233,20 @@ Voice assigner uses both, and its reference renders are unchanged by the move.
 - [x] Note variation: a late note keeps its length; a new rise while a late note sounds gives a one-sample low first (`a_late_note_keeps_its_length`, `a_note_due_while_a_late_one_sounds_gets_a_low_sample`).
 - [x] Note variation: the same seed gives the same notes at block sizes 1, 77, and 512, and two voices of one bundle vary apart (`two_voices_vary_apart`, and every test at three block sizes).
 - [x] Voice assigner's reference renders are bit-identical after the move to the shared halves (checked at tolerance 0 in the commit that moved them).
-- [x] Each module has a reference render, a help page, a module sheet, and its catalogue status (`reference::note_filter`, `reference::pitch_math`, `reference::note_variation`; `docs/modules/`; the sheets were drawn and looked at for review).
+- [x] Note hold: From input passes notes through; Seconds and Notes set every length; Scaled 2 doubles each note (`from_input_ends_each_note_with_its_key`, `seconds_sets_every_length`, `notes_sets_the_length_at_the_tempo`, `scaled_doubles_each_note`).
+- [x] Note hold: `hold` keeps released notes until it falls; `latch` keeps a chord until the next one, and turning it Off ends them; a held pitch pressed again retriggers its voice (`hold_keeps_notes_until_it_falls`, `latch_keeps_a_chord_until_the_next_one`, `turning_latch_off_ends_the_latched_notes`, `a_held_pitch_pressed_again_retriggers_its_voice`).
+- [x] Strum: C E G on one frame start `time` apart, low first for Up and high first for Down, and each ends with its key; a single note is not delayed; a key released before its start never plays (`up_spreads_the_chord_from_the_lowest_note`, `down_spreads_the_chord_from_the_highest_note`, `each_note_ends_with_its_key`, `a_single_note_starts_on_its_rise`, `a_key_released_before_its_start_never_plays`).
+- [x] Strum: Alternate turns on each chord; Random repeats from the seed and after `reset` (`alternate_turns_on_each_chord`, `random_orders_repeat_from_the_seed_and_after_a_reset`).
+- [x] Arpeggiator: Up, Down, Up and down (C E G E C), As played, and two octaves play the sequences of the spec; Random picks from the set by the seed (one test each in `arpeggiator.rs`).
+- [x] Arpeggiator: Gate length follows the clock and the phase; a chord struck on a step's frame plays on that step; `reset` goes back to the first note (`clock_gate_length_follows_the_clock`, `phase_steps_follow_the_bar`, `a_chord_on_a_step_frame_plays_on_that_step`, `reset_goes_back_to_the_first_note`).
+- [x] Note repeat: Echo velocities fall by `velocity` per copy; Bounce gaps shrink by `ratio`; Roll repeats while the key is down; copies climb by scale steps; a note keeps its settings (one test each in `note_repeat.rs`).
+- [x] Note repeat: a full list drops the start due last and keeps every end (`a_full_list_drops_the_start_due_last`).
+- [x] Each module has a reference render, a help page, a module sheet, and its catalogue status (`reference::note_filter`, `reference::pitch_math`, `reference::note_variation`, `reference::note_hold`, `reference::strum`, `reference::arpeggiator`, `reference::note_repeat`; `docs/modules/`; the sheets were drawn and looked at for review).
 
 ## Out of scope
 
 - **Keeping a pitch inside a register** (Pitch math, proposed in the catalogue).
 - **Dropping a note that repeats one still sounding** (Note filter, proposed in the catalogue).
 - **Routing by MIDI channel** (Note filter, above).
+- **Accents, ratchets, and a step lane on the Arpeggiator.** A sequencer does those.
+- **A gather window on Strum** for chords played by hand: a hand already spreads its notes.
