@@ -314,19 +314,19 @@ fn set_value_on_the_field_is_the_query() {
 }
 
 /// The app with the browser open over a library of `count` sub-patches,
-/// all matching the query "zz", so the list scrolls.
+/// all matching the query "qx", which no module matches, so the list scrolls.
 fn with_long_library(count: usize) -> Ui {
     let mut ui = open();
     let items = (0..count)
         .map(|n| LibraryItem {
-            path: std::path::PathBuf::from(format!("zz {n:02}.ron")),
-            library: format!("zz {n:02}.ron"),
-            name: format!("zz {n:02}"),
+            path: std::path::PathBuf::from(format!("qx {n:02}.ron")),
+            library: format!("qx {n:02}.ron"),
+            name: format!("qx {n:02}"),
             roles: Vec::new(),
         })
         .collect();
     ui.send(crate::Message::Browser(Message::Library(items)));
-    ui.typewrite("zz");
+    ui.typewrite("qx");
     let _ = ui.redraw();
     ui
 }
@@ -349,7 +349,7 @@ fn wheel(ui: &mut Ui, lines: f32) {
 fn the_menu_follows_its_row_and_closes_when_the_row_scrolls_away() {
     let mut ui = with_long_library(20);
     tap(&mut ui, Key::ContextMenu);
-    let row = library_row("zz 00.ron");
+    let row = library_row("qx 00.ron");
     let menu = menu_id(&row);
     let before = bounds(&mut ui, &menu);
     wheel(&mut ui, -0.3);
