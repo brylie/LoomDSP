@@ -7,6 +7,9 @@
 //! input voice it came on. The sounding notes and their ends wait in a fixed
 //! list, so nothing is allocated while the module runs.
 
+#[cfg(test)]
+mod tests;
+
 use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};

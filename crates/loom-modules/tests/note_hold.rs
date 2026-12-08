@@ -137,3 +137,53 @@ fn a_held_pitch_pressed_again_retriggers_its_voice() {
     // The first note is cut by the retrigger, which ends 0.1 s after it.
     assert_eq!(notes(&render), vec![(100, 1_000, 0), (1_001, 5_800, 0)]);
 }
+
+/// Two keys down on one pitch hand the note to the later key: the note
+/// follows it, and the earlier key's release does nothing.
+#[test]
+fn a_second_key_on_a_pitch_takes_the_note() {
+    let render = Harness::new(&HOLD)
+        .frames(2_000)
+        .bundle_input("pitch", vec![pitch(0), pitch(0)])
+        .bundle_input("gate", vec![gate(100, 1_000), gate(500, 1_500)])
+        .check_block_sizes();
+    // The second key retriggers the note, after its one-sample low.
+    assert_eq!(notes(&render), vec![(100, 500, 0), (501, 1_500, 0)]);
+}
+
+/// `hold` keeps latched notes when `latch` turns Off, until it falls.
+#[test]
+fn hold_keeps_latched_notes_when_latch_turns_off() {
+    let render = one_key(0.0, &[(100, 300)])
+        .param("latch", 1.0)
+        .param_at(0.02, "latch", 0.0)
+        .input("hold", gate(200, 2_000))
+        .check_block_sizes();
+    assert_eq!(notes(&render), vec![(100, 2_000, 0)]);
+}
+
+/// A note that outlives its key keeps the pressure and timbre it had when
+/// the key was released (rule 6).
+#[test]
+fn a_note_past_its_key_keeps_its_pressure_and_timbre() {
+    let ramp = || Signal::from_fn(|f| f as f32 / 4_000.0);
+    let render = one_key(1.0, &[(100, 300)])
+        .param("length", 0.05)
+        .input("pressure", ramp())
+        .input("timbre", ramp())
+        .check_block_sizes();
+    for output in ["pressure", "timbre"] {
+        let values = render.voice_output(output, 0, 0);
+        // The last frame the key was down, and every frame after.
+        assert_eq!(values[299], 299.0 / 4_000.0);
+        assert!(values[300..2_000].iter().all(|&v| v == values[299]), "{output}");
+    }
+}
+
+/// `Module::reset` returns Note hold to its start, a latched note included.
+#[test]
+fn module_reset_returns_to_the_start() {
+    one_key(1.0, &[(100, 300), (1_000, 1_100)])
+        .param("latch", 1.0)
+        .check_reset();
+}

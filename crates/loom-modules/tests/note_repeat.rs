@@ -125,3 +125,42 @@ fn a_note_keeps_its_settings() {
         .check_block_sizes();
     assert_eq!(notes(&render).len(), 3 + 2);
 }
+
+/// Every Bounce copy lasts Gate length of the first gap, however short its
+/// own gap.
+#[test]
+fn bounce_copies_last_gate_length_of_the_first_gap() {
+    let render = one_key(2.0, 150)
+        .param("repeats", 3.0)
+        .param("ratio", 0.5)
+        .check_block_sizes();
+    let lengths: Vec<usize> = notes(&render).iter().skip(1).map(|n| n.1 - n.0).collect();
+    // Gate length 0.5 of 480 frames; the third copy's own gap is 120.
+    assert_eq!(lengths, vec![240, 240, 240]);
+}
+
+/// A copy keeps the pressure and timbre its input note had at its rise,
+/// though the input moves on (rule 6).
+#[test]
+fn a_copy_keeps_the_pressure_and_timbre_of_the_rise() {
+    let ramp = || Signal::from_fn(|f| f as f32 / 6_000.0);
+    let render = one_key(0.0, 300)
+        .param("repeats", 1.0)
+        .input("pressure", ramp())
+        .input("timbre", ramp())
+        .check_block_sizes();
+    let copy = played(&render, 8)[1];
+    for output in ["pressure", "timbre"] {
+        let values = render.voice_output(output, copy.voice, 0);
+        assert!(
+            values[copy.start..copy.end].iter().all(|&v| v == 100.0 / 6_000.0),
+            "{output}"
+        );
+    }
+}
+
+/// `Module::reset` returns Note repeat to its start, with copies waiting.
+#[test]
+fn module_reset_returns_to_the_start() {
+    one_key(0.0, 300).check_reset();
+}

@@ -13,7 +13,7 @@ Modules that change notes on their way to a synth, and modules a player plays or
 
 ## Goal
 
-> I play chords on my keyboard into an 8-voice synth. I put Pitch math after Note input and set it to 2 scale steps, so every chord is a third higher and stays in key. I add Note filter to send my low notes to a bass and the rest to a pad. Then Note variation makes the pad a little loose: some notes start a few milliseconds late and some a little softer, and the same patch plays the same way each time it loads.
+> I play chords on my keyboard into an 8-voice synth. I put Pitch math after Note input and set it to 2 scale steps, so every chord is a third higher and stays in key. I add Note filter to send my low notes to a bass and the rest to a pad. Then Note variation makes the pad a little loose: some notes start a few milliseconds late and some a little softer, and the same patch plays the same way each time it loads. For a second part I latch the chord with Note hold, arpeggiate it in time with the bar, strum the pad's chords, and let Note repeat echo the lead in scale steps.
 
 ## Which modules see every voice
 
@@ -134,10 +134,10 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 |---|---|
 | Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
 | Outputs | The five note outputs. |
-| Parameters | `length_mode`: 0 From input (default), 1 Seconds, 2 Notes, 3 Scaled. `length`: 0.001 to 10 s, logarithmic, default 0.25 (Seconds only). `note`: a note length from the shared list, default 1/4 (Notes only). `factor`: 1 to 8, default 2 (Scaled only). `latch`: 0 Off (default), 1 On. `voices` default 8, `mode` default Oldest. |
+| Parameters | `length_mode`: 0 From input (default), 1 Seconds, 2 Notes, 3 Scaled. `length`: 0.001 to 10 s, logarithmic, default 0.25 (Seconds only). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/4 (Notes only). `factor`: 1 to 8, default 2 (Scaled only). `latch`: 0 Off (default), 1 On. `voices` default 8, `mode` default Oldest. |
 | Panel | `length_mode`, `latch`, and `mode` as selects on the top row; `length`, `note` (captioned "Length"), and `factor` as knobs below, of which one shows by the mode, and `voices` as a number 6 units wide. 18 × 6. |
 
-- **A note is keyed by its pitch,** not by its input voice: its `NoteId` is the pitch's bits, as on Chord. *Why:* a held note outlives its key, and the source upstream gives that input voice to the next key. A key pressed again on a pitch that still sounds retriggers its voice (polyphony, rule 22) and does not play it twice.
+- **A note is keyed by its pitch,** not by its input voice: its `NoteId` is the pitch's bits, as on Chord. *Why:* a held note outlives its key, and the source upstream gives that input voice to the next key. A key pressed again on a pitch that still sounds retriggers its voice (polyphony, rule 22) and does not play it twice. Two keys down on one pitch hand the note to the later key: the note follows that key, and the earlier key's release does nothing.
 - **How long a note lasts,** by `length_mode`, decided on its rise (rule 3):
   - **From input:** it ends when its key is released.
   - **Seconds** and **Notes:** it ends `length`, or `note` at the tempo of its rise frame, after its rise, whether the key is still down or not.
@@ -160,11 +160,12 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 | Parameters | `time`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0.03. `direction`: 0 Up (default), 1 Down, 2 Alternate, 3 Random. `seed` (rule 7, Random only). `voices` default 8, `mode` default Oldest. |
 | Panel | `direction` and `mode` as selects and `time` as a knob on the top row; `voices` and `seed` as numbers 6 units wide below, `seed` shown for Random. 16 × 4. |
 
-- **A chord is the notes whose keys rise on one frame.** *Why one frame:* Chord, a sequencer, and a step source send a chord on one frame, and a chord played by hand is already spread by the hand. Notes that rise on later frames start a chord of their own.
-- **The order** is by pitch, low first for Up and high first for Down, with equal pitches in input voice order. Alternate plays Up, then Down, then Up again, one chord each. Random shuffles the chord with one draw per note (stream 69 of `crate::rand::stream`).
-- **Note `k` of the order** starts `k × time` after the rise, rounded to whole samples once. The first starts on the rise frame, so a single note is not delayed.
+- **A chord is the notes whose keys rise on one frame.** *Why one frame:* Chord, a sequencer, and a step source send a chord on one frame, and a chord played by hand is already spread by the hand. Notes that rise on later frames start a chord of their own. A single note is a chord too, so it turns Alternate.
+- **Each note is its input voice's note,** as on Voice assigner ([polyphony](polyphony.md), rule 22): a key pressed again on its voice retriggers that note.
+- **The order** is by pitch, low first for Up and high first for Down, with equal pitches in input voice order. Alternate plays Up, then Down, then Up again, one chord each. Random shuffles the Up order with one draw per note (stream 69 of `crate::rand::stream`).
+- **Note `k` of the order** starts `k × time` after the rise, rounded to whole samples once. The first starts on the rise frame, so a single note is not delayed. A delayed note starts with its key's values on its start frame.
 - **A note ends with its key.** A key released before its note starts never plays.
-- **`reset`** restarts the Random stream from the seed and sets Alternate back to Up, before any rise on the same frame, so a chord struck with a reset plays as the first after it.
+- **`reset`** restarts the Random stream from the seed and sets Alternate back to Up, before any rise on the same frame, so a chord struck with a reset plays as the first after it. A change of `seed` does the same.
 - **The list** holds 16 starts, one per input voice, so nothing is dropped.
 - **Words:** module "Spreads the notes of a chord in time, from low to high or high to low." `time` "Time between two notes of a strum." `direction` "Up: from the lowest note. Down: from the highest. Alternate: up, then down. Random: a new order for each chord." `reset` "A rising edge starts the random order again from the seed, and Alternate again from Up."
 
@@ -202,7 +203,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 |---|---|
 | Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. |
 | Outputs | The five note outputs. |
-| Parameters | `pattern`: 0 Echo (default), 1 Roll, 2 Bounce. `time_mode`: 0 Seconds (default), 1 Notes. `time`: 0.01 to 2 s, logarithmic, default 0.25 (Seconds). `note`: a note length from the shared list, default 1/8 (Notes). `repeats`: whole 1 to 16, default 4 (Echo and Bounce). `velocity`: 0 to 1, shown as a percent, default 0.7. `ratio`: 0.5 to 2, default 0.75 (Bounce). `scale_steps`: whole −7 to 7, default 0. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `scale`: 0 Patch (default), 1 Own (rule 5). `voices` default 8, `mode` default Oldest. |
+| Parameters | `pattern`: 0 Echo (default), 1 Roll, 2 Bounce. `time_mode`: 0 Seconds (default), 1 Notes. `time`: 0.01 to 2 s, logarithmic, default 0.25 (Seconds). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/8 (Notes). `repeats`: whole 1 to 16, default 4 (Echo and Bounce). `velocity`: 0 to 1, shown as a percent, default 0.7. `ratio`: 0.5 to 2, default 0.75 (Bounce). `scale_steps`: whole −7 to 7, default 0. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `scale`: 0 Patch (default), 1 Own (rule 5). `voices` default 8, `mode` default Oldest. |
 | Data | `scale`: as on Pitch math (Own only). |
 | Panel | `pattern`, `time_mode`, and `mode` as selects on the top row; `time` and `note` (captioned "Time", one shown by the mode), `velocity`, `ratio`, and `gate_length` as knobs; `repeats`, `scale_steps`, and `voices` as numbers 6 units wide on the last row. 20 × 8. `scale` in the inspector. |
 

@@ -177,3 +177,89 @@ fn a_reset_on_a_rise_frame_acts_before_the_chord() {
     let order: Vec<i32> = starts(&render).into_iter().map(|(_, semitones)| semitones).collect();
     assert_eq!(order, vec![0, 4, 7, 0, 4, 7]);
 }
+
+/// Two chords, held over 100 to 1,500 and 2,000 to 3,500.
+fn twice() -> Signal {
+    Signal::from_fn(|f| {
+        if (100..1_500).contains(&f) || (2_000..3_500).contains(&f) {
+            1.0
+        } else {
+            0.0
+        }
+    })
+}
+
+/// A single note is a chord too, so it turns Alternate: the chord after it
+/// goes down.
+#[test]
+fn a_single_note_turns_alternate() {
+    let render = Harness::new(&STRUM)
+        .frames(4_000)
+        .param("direction", 2.0)
+        .param("time", 0.005)
+        .bundle_input("pitch", vec![pitch(0), pitch(4), pitch(7)])
+        // One note first, then all three.
+        .bundle_input("gate", vec![twice(), gate(2_000, 3_500), gate(2_000, 3_500)])
+        .check_block_sizes();
+    let order: Vec<i32> = starts(&render).into_iter().map(|(_, semitones)| semitones).collect();
+    assert_eq!(order, vec![0, 7, 4, 0]);
+}
+
+/// A change of `seed` sets Alternate back to Up, as `reset` does.
+#[test]
+fn a_seed_change_sets_alternate_back_to_up() {
+    let render = Harness::new(&STRUM)
+        .frames(4_000)
+        .param("direction", 2.0)
+        .param("time", 0.005)
+        .param_at(1_800.0 / 48_000.0, "seed", 4.0)
+        .bundle_input("pitch", vec![pitch(0), pitch(4), pitch(7)])
+        .bundle_input("gate", (0..3).map(|_| twice()).collect())
+        .check_block_sizes();
+    let order: Vec<i32> = starts(&render).into_iter().map(|(_, semitones)| semitones).collect();
+    assert_eq!(order, vec![0, 4, 7, 0, 4, 7]);
+}
+
+/// A delayed note starts with its key's values on its start frame, not on
+/// its rise frame.
+#[test]
+fn a_delayed_note_starts_with_its_keys_values_then() {
+    let render = Harness::new(&STRUM)
+        .frames(2_000)
+        .param("time", 0.01)
+        .bundle_input(
+            "pitch",
+            vec![pitch(0), Signal::from_fn(|f| if f < 300 { 0.04 } else { 0.05 })],
+        )
+        .bundle_input(
+            "velocity",
+            vec![
+                Signal::constant(1.0),
+                Signal::from_fn(|f| if f < 300 { 0.2 } else { 0.6 }),
+            ],
+        )
+        .bundle_input("gate", (0..2).map(|_| gate(100, 1_500)).collect())
+        .check_block_sizes();
+    let notes = played(&render, 8);
+    assert_eq!(notes[1].start, at(1, 0.01));
+    assert_eq!(((notes[1].pitch * 120.0).round(), notes[1].velocity), (6.0, 0.6));
+}
+
+/// A scheduled note steals a voice by the polyphony rules: on two voices the
+/// third note of a strum takes the oldest. The low sample is on its start
+/// frame, and it rises on the next (polyphony, rule 21).
+#[test]
+fn a_scheduled_note_steals_with_a_one_sample_low() {
+    let render = chord(0.0, 0.01).param("voices", 2.0).check_block_sizes();
+    let notes = played(&render, 2);
+    let c = notes.iter().find(|n| n.start == at(0, 0.01)).expect("C plays");
+    assert_eq!(c.end, at(2, 0.01), "{notes:?}");
+    let g = notes.iter().find(|n| n.start == at(2, 0.01) + 1).expect("G steals");
+    assert_eq!(g.voice, c.voice);
+}
+
+/// `Module::reset` returns Strum to its start.
+#[test]
+fn module_reset_returns_to_the_start() {
+    chord(3.0, 0.01).param("seed", 2.0).check_reset();
+}
