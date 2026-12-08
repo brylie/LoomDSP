@@ -94,7 +94,7 @@ const LINKED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.25, "tune": 0.2}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
@@ -835,7 +835,7 @@ fn refresh_drops_what_used_a_name_that_became_a_display() {
             ),
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+                modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
                 exposed: [Exposed(name: "Level", module: 1, param: "sustain")],
                 library: Some("Voices/Voice.ron"),
             ),
@@ -849,7 +849,7 @@ fn refresh_drops_what_used_a_name_that_became_a_display() {
     let file = r#"Patch(
         version: 1,
         metadata: Metadata(name: "Voice"),
-        modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+        modules: [PatchModule(id: 1, kind: "loom.mod.envelope@1")],
         exposed: [Exposed(name: "Level", module: 1, display: "level")],
     )"#;
     let mut nested = patch(text);
@@ -926,7 +926,7 @@ fn an_unsettled_library_panel_gives_no_second_note() {
         metadata: Metadata(name: "Outer"),
         subpatches: {"in": SubPatch(
             metadata: Metadata(name: "Inner"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
             panel: Some(Panel(widgets: [Widget(kind: Theremin, at: (-4, 900), bind: "Cutoff")])),
         )},
@@ -977,7 +977,7 @@ fn a_refresh_settles_the_panels_around_it() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
                     exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),
@@ -1045,7 +1045,7 @@ fn from_patch_leaves_out_the_items_of_what_stays_behind() {
     let file = patch(
         r#"Patch(version: 1, metadata: Metadata(name: "Timed"), modules: [
             PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1"),
+            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1078,7 +1078,7 @@ fn from_patch_leaves_out_the_items_of_what_stays_behind() {
 fn a_refresh_settles_the_front_panel() {
     let file = r#"Patch(version: 1, metadata: Metadata(name: "Inner"), modules: [
             PatchModule(id: 1, kind: "loom.clock.transport@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1"),
+            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
         ],
         exposed: [
             Exposed(name: "Tempo", module: 1, param: "tempo"),
@@ -1090,7 +1090,7 @@ fn a_refresh_settles_the_front_panel() {
             subpatches: {
                 "in": SubPatch(
                     metadata: Metadata(name: "Inner"),
-                    modules: [PatchModule(id: 2, kind: "loom.filter.svf@1")],
+                    modules: [PatchModule(id: 2, kind: "loom.filter.multimode@1")],
                     exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff")],
                     library: Some("Inner.ron"),
                 ),

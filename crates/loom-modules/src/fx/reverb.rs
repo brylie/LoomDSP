@@ -207,7 +207,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
     id: "loom.fx.reverb",
     version: 1,
     name: "Reverb",
-    category: "Effects",
+    category: "Effect",
     family: loom_core::Family::FiltersAndEffects,
     description: "Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch.",
     inputs: &[stereo_port(

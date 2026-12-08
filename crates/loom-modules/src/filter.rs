@@ -57,10 +57,10 @@ const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
 /// tile and has room for its readouts.
 const FACE_COLUMNS: u8 = 11;
 
-/// `loom.filter.svf`: state variable filter with lowpass, bandpass,
+/// `loom.filter.multimode`: state variable filter with lowpass, bandpass,
 /// highpass, and notch outputs.
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.filter.svf",
+    id: "loom.filter.multimode",
     version: 1,
     name: "SVF",
     category: "Filter",

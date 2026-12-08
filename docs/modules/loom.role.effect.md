@@ -26,12 +26,12 @@ ID `loom.role.effect` · Version 1
 
 ## Modules that fill this role
 
-- [All-Pass](loom.time.allpass.md)
+- [All-Pass](loom.filter.allpass.md)
 - [Bit Reducer](loom.distort.reducer.md)
 - [Delay](loom.fx.delay.md)
-- [Delay Line](loom.time.delay.md)
-- [Dynamics](loom.dyn.dynamics.md)
-- [EQ](loom.eq.eq.md)
+- [Delay Line](loom.fx.delay-line.md)
+- [Dynamics](loom.fx.dynamics.md)
+- [EQ](loom.filter.eq.md)
 - [Reverb](loom.fx.reverb.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

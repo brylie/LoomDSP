@@ -53,7 +53,7 @@ Patch(
     metadata: Metadata(name: "Wind Noise"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"colour": 1, "seed": 42}),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 500, "resonance": 0.6}),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 500, "resonance": 0.6}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -65,5 +65,5 @@ Patch(
 
 ## See also
 
-- [Sample and Hold](loom.rand.sample-hold.md)
-- [SVF](loom.filter.svf.md)
+- [Sample and Hold](loom.mod.sample-hold.md)
+- [SVF](loom.filter.multimode.md)

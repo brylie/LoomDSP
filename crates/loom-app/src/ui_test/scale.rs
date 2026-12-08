@@ -112,7 +112,7 @@ impl Ui {
     pub fn first_cutoff(&self) -> Option<(u32, usize)> {
         let graph = self.app().session.controller.graph();
         graph.nodes().find_map(|(id, node)| {
-            (node.descriptor.id == "loom.filter.svf")
+            (node.descriptor.id == "loom.filter.multimode")
                 .then(|| node.descriptor.param_index("cutoff").map(|index| (id.0, index)))
                 .flatten()
         })

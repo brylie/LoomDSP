@@ -1037,7 +1037,7 @@ impl App {
     }
 
     pub(super) fn add_command(&mut self, kind: &str, at: Option<[f32; 2]>) -> Answer {
-        // Patch files name a kind with its version (`loom.filter.svf@1`).
+        // Patch files name a kind with its version (`loom.filter.multimode@1`).
         let id = kind.split_once('@').map_or(kind, |(id, _)| id);
         let descriptor = self
             .modules

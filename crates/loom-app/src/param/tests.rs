@@ -164,7 +164,7 @@ fn scales_fine_range_shows_a_small_depth() {
 fn scale_factor() -> &'static loom_core::ParamSpec {
     loom_modules::ALL
         .iter()
-        .find(|descriptor| descriptor.id == "loom.level.scale")
+        .find(|descriptor| descriptor.id == "loom.level.factor-offset")
         .and_then(|scale| scale.params.iter().find(|spec| spec.name == "factor"))
         .expect("Scale's factor")
 }

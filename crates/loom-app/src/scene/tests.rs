@@ -108,7 +108,7 @@ fn bundle_cable_and_inspector_use_compiled_voice_width() {
     let graph = ui.app().session.controller.graph();
     let (note, _) = graph
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.midi.note")
+        .find(|(_, node)| node.descriptor.id == "loom.io.midi-note")
         .unwrap();
     assert!(
         ui.app()
@@ -154,7 +154,7 @@ fn modulated_knobs_carry_the_live_value() {
     let controller = &mut parts.controller;
     let source = controller.add_module("loom.math.constant").unwrap();
     controller.set_param_named(source, "value", 0.5).unwrap();
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     let id = controller
         .add_assignment_named(source, "out", filter, "cutoff", 0.2)
         .unwrap();
@@ -184,7 +184,7 @@ fn the_frame_refresh_touches_only_live_dots() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let controller = &mut parts.controller;
     let source = controller.add_module("loom.math.constant").unwrap();
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     controller
         .add_assignment_named(source, "out", filter, "cutoff", 0.2)
         .unwrap();
@@ -226,7 +226,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let controller = &mut parts.controller;
     let source = controller.add_module("loom.math.constant").unwrap();
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     controller
         .add_assignment_named(source, "out", filter, "cutoff", 0.2)
         .unwrap();
@@ -279,7 +279,7 @@ fn a_button_shows_the_parameter_its_mode_chooses() {
 
     let parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let mut controller = parts.controller;
-    let id = controller.add_module("loom.ui.button").unwrap();
+    let id = controller.add_module("loom.control.button").unwrap();
     controller.set_param_named(id, "on", 1.0).unwrap();
     let flat = loom_patch::Hierarchy::flat();
     let index = crate::surface::control_target(
@@ -626,7 +626,7 @@ fn a_focused_value_shows_whole() {
     }
     assert!(checked > 10_000, "{checked} values");
     // A control hidden at the defaults, and a level.
-    assert!(shown.contains(&("loom.dyn.dynamics", "range")), "{shown:?}");
+    assert!(shown.contains(&("loom.fx.dynamics", "range")), "{shown:?}");
     assert_eq!(cut, VALUES_CUT.into_iter().collect(), "controls whose values are cut");
 }
 
@@ -791,7 +791,7 @@ const ROWS_OFF_CENTRE: [(&str, u8); 6] = [
     ("loom.fx.delay", 11),
     ("loom.fx.delay", 12),
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
-    ("loom.midi.note", 2),    // Voices under Mode, beside the light.
+    ("loom.io.midi-note", 2), // Voices under Mode, beside the light.
     ("loom.voice.assign", 2), // Voices under Mode, beside the light.
     ("loom.voice.assign", 4), // Unison under Voices.
 ];
@@ -849,8 +849,8 @@ fn headers_show_their_family() {
     let cases = [
         ("loom.osc.sine", loom_core::Family::Sources),
         ("loom.mod.lfo", loom_core::Family::Modulation),
-        ("loom.logic.divide", loom_core::Family::TimeAndRhythm),
-        ("loom.time.delay1", loom_core::Family::LevelAndRouting),
+        ("loom.clock.divide", loom_core::Family::TimeAndRhythm),
+        ("loom.route.delay1", loom_core::Family::LevelAndRouting),
     ];
     for (kind, _) in cases {
         parts.controller.add_module(kind).unwrap();
@@ -872,7 +872,7 @@ fn headers_show_their_family() {
 #[test]
 fn envelopes_preview_takes_its_outputs_role() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
-    parts.controller.add_module("loom.env.envelope").unwrap();
+    parts.controller.add_module("loom.mod.envelope").unwrap();
     let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
     let tile = scene.modules().first().expect("the envelope's tile");
     let signal = tile
@@ -982,9 +982,9 @@ fn a_filled_slot_shows_its_parts_icon() {
     let registry = app.session.controller.registry();
     let mut seen = 0;
     for (title, part) in [
-        ("Effect 1", "loom.eq.eq"),
-        ("Effect 2", "loom.dyn.dynamics"),
-        ("Effect 3", "loom.time.delay"),
+        ("Effect 1", "loom.filter.eq"),
+        ("Effect 2", "loom.fx.dynamics"),
+        ("Effect 3", "loom.fx.delay-line"),
     ] {
         let tile = app
             .session
@@ -1223,7 +1223,7 @@ fn every_built_in_panel_reaches_the_canvas() {
 #[test]
 fn envelope_preview_follows_parameter_edits() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
-    let envelope = parts.controller.add_module("loom.env.envelope").unwrap();
+    let envelope = parts.controller.add_module("loom.mod.envelope").unwrap();
     let mut values = PanelValues::new();
     update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
     let before = values.get(envelope.0, 0).unwrap().shape.clone();
@@ -1257,7 +1257,7 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
     let curve = |sample_rate: f32| {
         let config = loom_core::EngineConfig::with_sample_rate(sample_rate);
         let mut parts = loom_core::create_engine(loom_modules::registry(), config);
-        let eq = parts.controller.add_module("loom.eq.eq").unwrap();
+        let eq = parts.controller.add_module("loom.filter.eq").unwrap();
         parts.controller.set_param_named(eq, "mid_freq", 16_000.0).unwrap();
         parts.controller.set_param_named(eq, "mid_gain", 12.0).unwrap();
         let mut values = PanelValues::new();
@@ -1429,7 +1429,7 @@ fn a_shared_place_keeps_the_rows_spacing() {
 #[test]
 fn the_inspector_marks_a_hidden_parameter() {
     let mut app = crate::tests::app();
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
     app.session.controller.set_param_named(env, "mode", 1.0).unwrap();
     let _ = app.send(crate::Message::Inspector(crate::inspector::Message::SelectModule(
         env.0,
@@ -2310,7 +2310,7 @@ fn no_tracked_patch_has_overlapping_tiles() {
 fn a_cable_and_a_scope_show_the_signal_of_the_output() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
     let c = &mut parts.controller;
-    let envelope = c.add_module("loom.env.envelope").unwrap();
+    let envelope = c.add_module("loom.mod.envelope").unwrap();
     let scope = c.add_module("loom.display.scope").unwrap();
     let shown = |c: &Controller| {
         let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());

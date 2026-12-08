@@ -31,6 +31,6 @@ ID `loom.role.filter` · Version 1
 
 - [Ladder](loom.filter.ladder.md)
 - [One-Pole](loom.filter.onepole.md)
-- [SVF](loom.filter.svf.md)
+- [SVF](loom.filter.multimode.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

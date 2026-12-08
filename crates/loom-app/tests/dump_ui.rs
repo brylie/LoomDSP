@@ -119,7 +119,7 @@ fn frames_needs_dump_ui_or_screenshot_window() {
 fn prints_open_module_help() {
     let json = json_of(&dump(&["--select", "4", "--show-help"]));
     let help = &json["help"];
-    assert_eq!(help["id"], "loom.filter.svf");
+    assert_eq!(help["id"], "loom.filter.multimode");
     assert!(help["inputs"].as_array().is_some_and(|inputs| !inputs.is_empty()));
     assert!(
         help["notes"]

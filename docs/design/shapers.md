@@ -138,7 +138,7 @@ For each sample:
 
 ### Shaper panel
 
-**Sibling: Dynamics** (`loom.dyn.dynamics`). It has the same parts in the same order: a shape preview on top, a row with a list and the Match toggle, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
+**Sibling: Dynamics** (`loom.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row with a list and the Match toggle, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
 Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **14 × 14**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
 

@@ -57,7 +57,7 @@ fn a_disabled_button_says_why() {
     assert_eq!(button(&app, "new").on, None);
 
     // One edit: a knob turned and let go.
-    let module = app.session.controller.add_module("loom.filter.svf").unwrap().0;
+    let module = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
     app.commit();
     let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::SetControl {
         module,

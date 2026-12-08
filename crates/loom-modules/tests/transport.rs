@@ -190,7 +190,7 @@ fn unpatched_phase_trigger_follows_the_running_bar() {
     for block in [1, 77, 512] {
         let mut button = None;
         let (mut parts, _) = engine(block, |c, t| {
-            let b = c.add_module("loom.ui.button").unwrap();
+            let b = c.add_module("loom.control.button").unwrap();
             c.connect_named(b, "gate", t, "run").unwrap();
             button = Some(b);
             let watch = c.add_module("loom.phase.trigger").unwrap();
@@ -317,7 +317,7 @@ fn run_and_reset_inputs_are_read_on_the_grid() {
 #[test]
 fn removing_the_run_cable_leaves_the_transport_as_it_was() {
     let (mut parts, transport) = engine(256, |c, t| {
-        let button = c.add_module("loom.ui.button").unwrap();
+        let button = c.add_module("loom.control.button").unwrap();
         c.connect_named(button, "gate", t, "run").unwrap();
         listen(c, (t, "playing"), (t, "bar-phase"));
     });
@@ -352,7 +352,7 @@ fn a_fresh_transport_waits_for_a_low_run_cable() {
     for block in [1, 77, 512] {
         let mut button = None;
         let (mut parts, _) = engine(block, |c, t| {
-            let b = c.add_module("loom.ui.button").unwrap();
+            let b = c.add_module("loom.control.button").unwrap();
             c.connect_named(b, "gate", t, "run").unwrap();
             button = Some(b);
             listen(c, (t, "playing"), (t, "bar"));
@@ -373,7 +373,7 @@ fn a_fresh_transport_waits_for_a_low_run_cable() {
 #[test]
 fn run_edited_off_and_on_after_the_cable_goes_starts() {
     let (mut parts, transport) = engine(256, |c, t| {
-        let button = c.add_module("loom.ui.button").unwrap();
+        let button = c.add_module("loom.control.button").unwrap();
         c.connect_named(button, "gate", t, "run").unwrap();
         listen(c, (t, "playing"), (t, "bar-phase"));
     });

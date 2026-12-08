@@ -6,7 +6,7 @@ Four lanes that pass each trigger or gate to output A with a set chance, and to 
 
 | | |
 |---|---|
-| ID | `loom.rand.chance` |
+| ID | `loom.gate.chance` |
 | Version | 1 |
 | Family | Time and rhythm |
 | Category | Random |
@@ -73,10 +73,10 @@ Patch(
     metadata: Metadata(name: "Sometimes"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.phase.scale@1", params: {"multiply": 8}),
+        PatchModule(id: 2, kind: "loom.phase.ratio@1", params: {"multiply": 8}),
         PatchModule(id: 3, kind: "loom.phase.trigger@1"),
-        PatchModule(id: 4, kind: "loom.rand.chance@1", params: {"chance1": 0.75}),
-        PatchModule(id: 5, kind: "loom.env.envelope@1"),
+        PatchModule(id: 4, kind: "loom.gate.chance@1", params: {"chance1": 0.75}),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1"),
         PatchModule(id: 6, kind: "loom.osc.sine@1"),
         PatchModule(id: 7, kind: "loom.level.amp@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
@@ -96,4 +96,4 @@ Patch(
 
 - [Repeatable randomness](../learn/repeatable-randomness.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Random](loom.rand.random.md)
+- [Random](loom.mod.random.md)

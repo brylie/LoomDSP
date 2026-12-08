@@ -52,7 +52,7 @@ Patch(
     metadata: Metadata(name: "Restarted Wave"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.phase.scale@1", params: {"multiply": 4}),
+        PatchModule(id: 2, kind: "loom.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 3, kind: "loom.phase.trigger@1"),
         PatchModule(id: 4, kind: "loom.phase.generator@1"),
         PatchModule(id: 5, kind: "loom.phase.reset@1"),

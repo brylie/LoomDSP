@@ -63,5 +63,5 @@ Patch(
 ## See also
 
 - [Amplifier](loom.level.amp.md)
-- [Scale](loom.level.scale.md)
+- [Scale](loom.level.factor-offset.md)
 - [Divide](loom.math.div.md)

@@ -440,10 +440,10 @@ pub const SCALE_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// `loom.level.scale` (MT-LEVEL-03): `in * factor + offset`, the
+/// `loom.level.factor-offset` (MT-LEVEL-03): `in * factor + offset`, the
 /// attenuverter (ADR-0072).
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.level.scale",
+    id: "loom.level.factor-offset",
     version: 1,
     name: "Scale",
     category: "Level",

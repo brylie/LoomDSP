@@ -197,10 +197,10 @@ The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger o
 | `loom_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
 | `loom.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
 | `loom.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
-| `loom.logic.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |
+| `loom.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |
 | `loom_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
 | `loom_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |
-| `loom.phase.scale`, `loom.phase.wrap`, `loom.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
+| `loom.phase.ratio`, `loom.phase.wrap`, `loom.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
 | `loom.phase.shift`, `loom.phase.reverse` | Move a phase along its cycle, and run it backward. |
 | `loom.phase.warp` (Phase Warp), `loom.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
 | `loom_dsp::phase::warp` | The curves of both, usable outside a patch. |

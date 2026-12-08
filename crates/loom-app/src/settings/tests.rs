@@ -861,7 +861,7 @@ fn turning_an_input_off_releases_its_notes_and_is_saved() {
     let dir = folder("midi");
     let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Pad", "Keys"]));
     let mut app = start(args(&dir), &fake);
-    let note = loom_modules::registry().resolve("loom.midi.note").unwrap();
+    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = *app.session.selection.iter().next().unwrap();
     let gate = app
@@ -908,7 +908,7 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
     let dir = folder("panic");
     let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Pad"]));
     let mut app = start(args(&dir), &fake);
-    let note = loom_modules::registry().resolve("loom.midi.note").unwrap();
+    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = loom_core::ModuleId(*app.session.selection.iter().next().unwrap());
     let gate = app
@@ -961,7 +961,7 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
 /// waits for its gate light to read a value.
 fn note_app(dir: &std::path::Path, fake: &Rc<Fake>) -> (App, impl Fn(&App, f32) -> bool + use<>) {
     let mut app = start(args(dir), fake);
-    let note = loom_modules::registry().resolve("loom.midi.note").unwrap();
+    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = loom_core::ModuleId(*app.session.selection.iter().next().unwrap());
     let gate = note.display_index("gate").unwrap();
@@ -1219,7 +1219,7 @@ fn turning_a_real_input_off_releases_its_notes_and_is_saved() {
     };
     assert_eq!(open(&app).len(), 2, "both ports open: {:?}", open(&app));
 
-    let note = loom_modules::registry().resolve("loom.midi.note").unwrap();
+    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
     app.add_module(note, loom_ui_core::Point::new(100.0, 100.0));
     let id = loom_core::ModuleId(*app.session.selection.iter().next().unwrap());
     let gate = app

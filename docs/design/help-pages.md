@@ -17,7 +17,7 @@ The descriptor already holds this: each port and parameter has a label, a one-se
 
 ## Behaviour
 
-`loom modules --markdown DIR` writes one page per registered module into `DIR`, named after the module's ID (`loom.filter.svf.md`), and an index, `README.md`. The repository's pages live in `docs/modules/`. `mise run help-pages` regenerates them. With `--check`, the command writes nothing and exits with an error if any page is out of date, for scripts.
+`loom modules --markdown DIR` writes one page per registered module into `DIR`, named after the module's ID (`loom.filter.multimode.md`), and an index, `README.md`. The repository's pages live in `docs/modules/`. `mise run help-pages` regenerates them. With `--check`, the command writes nothing and exits with an error if any page is out of date, for scripts.
 
 The same command writes one page per registered slot role from its role descriptor. It lists the required and optional ports and parameters, and links to the registered modules that fill the role. Each module page links to any roles its descriptor declares. The index lists the roles after the module families.
 

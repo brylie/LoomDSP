@@ -42,7 +42,7 @@ fn noise(mode: OutputSafety, gain: f32) -> (EngineParts, ModuleId) {
     let mut parts = engine(mode, SAMPLE_RATE);
     let c = &mut parts.controller;
     let noise = c.add_module("loom.osc.noise").unwrap();
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     c.connect_named(noise, "out", scale, "in").unwrap();
     set_wide(c, scale, "factor", gain);
     play(&mut parts, scale);
@@ -100,7 +100,7 @@ fn each_mode_adds_its_latency() {
             let c = &mut parts.controller;
             let phase = c.add_module("loom.phase.generator").unwrap();
             let trigger = c.add_module("loom.phase.trigger").unwrap();
-            let scale = c.add_module("loom.level.scale").unwrap();
+            let scale = c.add_module("loom.level.factor-offset").unwrap();
             c.set_param_named(phase, "octave", -5.0).unwrap();
             c.set_param_named(scale, "factor", 0.5).unwrap();
             c.connect_named(phase, "phase", trigger, "phase").unwrap();
@@ -376,8 +376,8 @@ fn a_runaway_loop_raises_the_clipped_warning() {
     for mode in MODES {
         let mut parts = engine(mode, SAMPLE_RATE);
         let c = &mut parts.controller;
-        let shift = c.add_module("loom.level.scale").unwrap();
-        let scale = c.add_module("loom.level.scale").unwrap();
+        let shift = c.add_module("loom.level.factor-offset").unwrap();
+        let scale = c.add_module("loom.level.factor-offset").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.set_param_named(shift, "offset", 1.0).unwrap();
         c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();

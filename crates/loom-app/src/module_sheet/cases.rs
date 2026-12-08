@@ -148,8 +148,8 @@ const ALL_PASS: &[Case] = &[
 pub(super) fn of(id: &str) -> &'static [Case] {
     match id {
         "loom.fx.delay" => DELAY,
-        "loom.time.delay" => DELAY_LINE,
-        "loom.time.allpass" => ALL_PASS,
+        "loom.fx.delay-line" => DELAY_LINE,
+        "loom.filter.allpass" => ALL_PASS,
         _ => &[],
     }
 }

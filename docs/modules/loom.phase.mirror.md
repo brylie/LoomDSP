@@ -41,7 +41,7 @@ Use it to play anything that reads a phase forward, then backward: a pattern, a 
 
 It does not wrap, so a [Phase Trigger](loom.phase.trigger.md) after it fires on the first frame only, if the phase starts at 0. For an event per cycle, take the phase from before the mirror. For an event at the turn, take that same phase through a [Phase Shift](loom.phase.shift.md) of 0.5 into the trigger. Do not shift the mirror's output: the trigger would then fire twice per cycle, away from the turn.
 
-The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Scale](loom.phase.scale.md) at **Multiply** 2 does not do the same: it runs forward twice and never backward.
+The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Scale](loom.phase.ratio.md) at **Multiply** 2 does not do the same: it runs forward twice and never backward.
 
 ## Example patch
 
@@ -54,7 +54,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.phase.mirror@1"),
         PatchModule(id: 2, kind: "loom.gate.euclid@1", params: {"steps": 8, "hits": 5}),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
         PatchModule(id: 5, kind: "loom.level.amp@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

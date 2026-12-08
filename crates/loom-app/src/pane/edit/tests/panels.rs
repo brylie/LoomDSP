@@ -11,7 +11,7 @@ use loom_patch::{FRONT_PANEL, ModulePath};
 /// stacks in rows of four.
 fn many(count: u32) -> String {
     let modules: String = (1..=count)
-        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.filter.svf@1\"),"))
+        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.filter.multimode@1\"),"))
         .collect();
     let exposed: String = (1..=count)
         .map(|id| format!("Exposed(name: \"k{id}\", module: {id}, param: \"cutoff\"),"))
@@ -29,8 +29,8 @@ const FULL: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.display.scope@1"),
         PatchModule(id: 2, kind: "loom.display.scope@1"),
-        PatchModule(id: 3, kind: "loom.env.envelope@1"),
-        PatchModule(id: 4, kind: "loom.filter.svf@1"),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1"),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1"),
     ],
     exposed: [
         Exposed(name: "Top", module: 1, output: "out"),

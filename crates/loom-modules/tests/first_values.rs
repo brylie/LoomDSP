@@ -93,7 +93,7 @@ fn added_while_playing(kind: &str, param: &str, value: f32, port: &str, output: 
 #[test]
 fn a_new_scale_starts_at_its_factor() {
     for block in BLOCKS {
-        let out = added_while_playing("loom.level.scale", "factor", 3.0, "in", "out", block);
+        let out = added_while_playing("loom.level.factor-offset", "factor", 3.0, "in", "out", block);
         assert!(out.iter().all(|&x| x == 1.5), "block {block}: {:?}", &out[..8]);
     }
 }
@@ -109,7 +109,7 @@ fn a_new_svf_starts_at_its_cutoff() {
         .input("in", Signal::constant(0.5))
         .render();
     for block in BLOCKS {
-        let out = added_while_playing("loom.filter.svf", "cutoff", 200.0, "in", "lowpass", block);
+        let out = added_while_playing("loom.filter.multimode", "cutoff", 200.0, "in", "lowpass", block);
         assert_eq!(out, settled.output("lowpass"), "block {block}");
     }
 }

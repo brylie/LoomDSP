@@ -33,7 +33,7 @@ const MATCHES: usize = 5;
 #[group(skip)]
 pub struct Options {
     /// For developers: open a new patch with this module, by its ID, such
-    /// as loom.filter.svf, instead of a patch file. It is module 1. It keeps
+    /// as loom.filter.multimode, instead of a patch file. It is module 1. It keeps
     /// no recovery copies.
     #[arg(long, value_name = "ID", conflicts_with_all = ["patch", "generate", "recovery_dir", "bench_autosave_copy"])]
     pub module: Option<String>,

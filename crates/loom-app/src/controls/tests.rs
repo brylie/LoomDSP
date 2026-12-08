@@ -15,7 +15,7 @@ const FINE_AMP: &str = r#"Patch(
     subpatches: {
         "amp": SubPatch(
             metadata: Metadata(name: "Amp"),
-            modules: [PatchModule(id: 1, kind: "loom.level.scale@1", params: {"factor": 0.00041})],
+            modules: [PatchModule(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 0.00041})],
             exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-0.01, 0.01)))],
         ),
     },
@@ -33,7 +33,7 @@ fn fine_amp() -> (App, ModuleId, usize) {
         .controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.level.scale")
+        .find(|(_, n)| n.descriptor.id == "loom.level.factor-offset")
         .expect("the Scale inside Amp");
     let gain = node.parameter_index("factor").unwrap();
     (app, inner, gain)

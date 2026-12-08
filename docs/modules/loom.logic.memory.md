@@ -58,7 +58,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Toggle Memory"),
     modules: [
-        PatchModule(id: 1, kind: "loom.ui.button@1", params: {"mode": 1}),
+        PatchModule(id: 1, kind: "loom.control.button@1", params: {"mode": 1}),
         PatchModule(id: 2, kind: "loom.logic.memory@1", params: {"mode": 1}),
         PatchModule(id: 3, kind: "loom.osc.sine@1"),
         PatchModule(id: 4, kind: "loom.level.amp@1"),
@@ -75,5 +75,5 @@ Patch(
 
 ## See also
 
-- [Button](loom.ui.button.md)
+- [Button](loom.control.button.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)

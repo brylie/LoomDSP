@@ -77,5 +77,5 @@ Patch(
 
 ## See also
 
-- [Dynamics](loom.dyn.dynamics.md)
-- [EQ](loom.eq.eq.md)
+- [Dynamics](loom.fx.dynamics.md)
+- [EQ](loom.filter.eq.md)

@@ -73,5 +73,5 @@ To start the counts again, press **Reset counts** in the inspector, or double-cl
 ## See also
 
 - [Multiply](loom.math.mul.md)
-- [Scale](loom.level.scale.md)
+- [Scale](loom.level.factor-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

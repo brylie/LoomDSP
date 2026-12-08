@@ -324,7 +324,7 @@ fn restore_of_a_never_saved_patch_is_untitled() {
     let setup = Setup::new("untitled");
     let mut app = setup.boot(None, &mut Answer::new(Choice::NotNow));
     let dir = folder(&app);
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let t0 = Instant::now();
     app.autosave(t0);
@@ -401,7 +401,7 @@ fn restore_reports_unknown_modules() {
         crashed.join("patch.ron"),
         r#"Patch(version: 1, metadata: Metadata(name: "x"), modules: [
             PatchModule(id: 1, kind: "future.effect@1"),
-            PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)}),
+            PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)}),
         ])"#,
     )
     .unwrap();

@@ -50,12 +50,12 @@ Patch(
     metadata: Metadata(name: "Inverted Envelope"),
     modules: [
         PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 1}),
-        PatchModule(id: 2, kind: "loom.env.envelope@1", params: {"attack": 0.05, "decay": 0.2, "sustain": 0.3, "release": 0.3}),
+        PatchModule(id: 2, kind: "loom.mod.envelope@1", params: {"attack": 0.05, "decay": 0.2, "sustain": 0.3, "release": 0.3}),
         PatchModule(id: 3, kind: "loom.math.sub@1"),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
-        PatchModule(id: 5, kind: "loom.filter.svf@1"),
+        PatchModule(id: 5, kind: "loom.filter.multimode@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 7, kind: "loom.level.scale@1", params: {"factor": 0.3}),
+        PatchModule(id: 7, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (3, "a")),
@@ -71,5 +71,5 @@ Patch(
 ## See also
 
 - [Add](loom.math.add.md)
-- [Scale](loom.level.scale.md)
+- [Scale](loom.level.factor-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

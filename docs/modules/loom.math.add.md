@@ -51,9 +51,9 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Pitch Vibrato"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.mod.lfo@1", params: {"rate": 5}),
-        PatchModule(id: 3, kind: "loom.level.scale@1", params: {"factor": 0.01}),
+        PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.01}),
         PatchModule(id: 4, kind: "loom.math.add@1"),
         PatchModule(id: 5, kind: "loom.osc.triangle@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
@@ -72,5 +72,5 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Subtract](loom.math.sub.md)
-- [Scale](loom.level.scale.md)
+- [Scale](loom.level.factor-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

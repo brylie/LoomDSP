@@ -92,7 +92,7 @@ fn constant(parts: &mut EngineParts, value: f32) -> ModuleId {
 /// A Scale whose output goes to the audio output: a window on its `in` input.
 fn window(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(scale, "out", out, "in").unwrap();
     scale
@@ -149,7 +149,7 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
         let mut parts = engine();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let svf = c.add_module("loom.filter.svf").unwrap();
+        let svf = c.add_module("loom.filter.multimode").unwrap();
         let audio = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", svf, "in").unwrap();
         c.connect_named(svf, "highpass", audio, "in").unwrap();
@@ -560,7 +560,7 @@ fn mixers_fade_by_what_they_carry() {
     let gate = c.add_module("loom.logic.logic").unwrap();
     let sum = c.add_module("loom.struct.sum").unwrap();
     let inner = c.add_module("loom.struct.sum").unwrap();
-    let seen = c.add_module("loom.level.scale").unwrap();
+    let seen = c.add_module("loom.level.factor-offset").unwrap();
     let logic = c.add_module("loom.logic.logic").unwrap();
     let select = c.add_module("loom.struct.select").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -740,7 +740,7 @@ fn a_stereo_source_into_a_running_mono_filter_fades_both_sides() {
         let c = &mut parts.controller;
         let saw = c.add_module("loom.osc.saw").unwrap();
         let join = c.add_module("loom.mix.join").unwrap();
-        let svf = c.add_module("loom.filter.svf").unwrap();
+        let svf = c.add_module("loom.filter.multimode").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", join, "left").unwrap();
         c.connect_named(saw, "out", join, "right").unwrap();
@@ -910,7 +910,7 @@ fn a_unit_delay_input_fades() {
     for block in BLOCKS {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let delay = c.add_module("loom.time.delay1").unwrap();
+        let delay = c.add_module("loom.route.delay1").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(delay, "out", out, "in").unwrap();
         let source = constant(&mut parts, 0.8);
@@ -1163,8 +1163,8 @@ fn an_assignment_moved_to_another_target_ramps_out_and_in() {
     let mut parts = engine();
     let source = constant(&mut parts, 1.0);
     let c = &mut parts.controller;
-    let first = c.add_module("loom.level.scale").unwrap();
-    let second = c.add_module("loom.level.scale").unwrap();
+    let first = c.add_module("loom.level.factor-offset").unwrap();
+    let second = c.add_module("loom.level.factor-offset").unwrap();
     let join = c.add_module("loom.mix.join").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(first, "out", join, "left").unwrap();
@@ -1290,7 +1290,7 @@ fn a_cable_edit_past_many_shared_mixers_compiles_quickly() {
             c.connect_named(pair[1], "out", pair[0], &format!("in{k}")).unwrap();
         }
     }
-    let seen = c.add_module("loom.level.scale").unwrap();
+    let seen = c.add_module("loom.level.factor-offset").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(seen, "out", out, "in").unwrap();
     c.commit().unwrap();
@@ -1434,7 +1434,7 @@ fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> loom_core::
     c.set_param_named(phase, "tune", -4.65).unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
     c.connect_named(phase, "phase", sine, "phase").unwrap();
-    let seen = c.add_module("loom.level.scale").unwrap();
+    let seen = c.add_module("loom.level.factor-offset").unwrap();
     c.set_param_named(seen, "offset", base).unwrap();
     let join = c.add_module("loom.mix.join").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -1838,7 +1838,7 @@ fn a_target_that_turns_stereo_during_a_blend_blends_both_sides() {
         c.set_param_named(lfo_phase, "octave", -3.0).unwrap();
         let lfo = c.add_module("loom.osc.sine").unwrap();
         c.connect_named(lfo_phase, "phase", lfo, "phase").unwrap();
-        let svf = c.add_module("loom.filter.svf").unwrap();
+        let svf = c.add_module("loom.filter.multimode").unwrap();
         let join = c.add_module("loom.mix.join").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", svf, "in").unwrap();

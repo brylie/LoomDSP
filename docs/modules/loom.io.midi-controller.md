@@ -6,7 +6,7 @@ Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Co
 
 | | |
 |---|---|
-| ID | `loom.midi.controller` |
+| ID | `loom.io.midi-controller` |
 | Version | 1 |
 | Family | Interface |
 | Category | MIDI |
@@ -56,9 +56,9 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Mod Wheel Filter"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.midi.controller@1", params: {"controller": 1}),
+        PatchModule(id: 3, kind: "loom.io.midi-controller@1", params: {"controller": 1}),
         PatchModule(id: 4, kind: "loom.filter.ladder@1", params: {"cutoff": 200, "resonance": 0.5}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
@@ -73,6 +73,6 @@ Patch(
 
 ## See also
 
-- [MIDI Note](loom.midi.note.md)
+- [MIDI Note](loom.io.midi-note.md)
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Ladder](loom.filter.ladder.md)

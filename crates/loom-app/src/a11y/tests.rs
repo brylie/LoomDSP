@@ -21,7 +21,7 @@ mod tab_walk;
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.
 fn app_with_filter() -> (App, u32, usize) {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let id = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let snapshot = app.ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == id.0).unwrap();
@@ -944,7 +944,11 @@ fn node_ids_are_stable_across_builds() {
     let root = ui.node_of(&window_id());
     let cutoff = widget_node(&mut ui, module, knob);
 
-    ui.app_mut().session.controller.add_module("loom.filter.svf").unwrap();
+    ui.app_mut()
+        .session
+        .controller
+        .add_module("loom.filter.multimode")
+        .unwrap();
     ui.app_mut().commit();
     let update = tree(&mut ui);
 
@@ -1300,7 +1304,7 @@ fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
 /// field shows it exactly (rule 5; control-ranges.md, Showing the value).
 #[test]
 fn a_level_is_spoken_as_its_tile_shows_it() {
-    let (mut ui, module, widget, gain) = ui_with_control("loom.eq.eq", "Low gain");
+    let (mut ui, module, widget, gain) = ui_with_control("loom.filter.eq", "Low gain");
     let set = request(Action::SetValue, gain, Some(ActionData::NumericValue(-0.938)));
     let now = ui.now();
     act_at(&mut ui, set, now);
@@ -1327,7 +1331,7 @@ fn a_level_is_spoken_as_its_tile_shows_it() {
 #[test]
 fn set_value_is_exact_at_the_ends_and_on_whole_numbers() {
     let mut app = app_with_every_widget();
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let (mut logarithmic, mut whole) = (0, 0);
     let tiles = app.ui_snapshot().tiles;
@@ -1635,7 +1639,7 @@ fn set_value_is_exact_on_an_xy_pad_and_a_face_axis() {
         assert_eq!(stored(&app, module, pad, ControlPart::Main), level);
     }
 
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let tile = app.ui_snapshot().tiles.into_iter().find(|t| t.id == filter.0).unwrap();
     let face = tile.widgets.iter().position(|w| !w.handles.is_empty()).unwrap();
@@ -1678,7 +1682,13 @@ fn focus_does_not_change_the_selection() {
 #[test]
 fn click_on_a_tile_selects_it() {
     let (mut ui, module, knob) = ui_with_filter();
-    let other = ui.app_mut().session.controller.add_module("loom.filter.svf").unwrap().0;
+    let other = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.filter.multimode")
+        .unwrap()
+        .0;
     ui.app_mut().commit();
     let update = tree(&mut ui);
     let tile = ui.node_of(&tile_id(module));
@@ -2290,7 +2300,7 @@ fn a_meter_reports_the_number_its_text_shows() {
 fn focus_on_a_control_selects_its_tile_and_arrow_keys_reach_it() {
     use loom_ui_core::Key;
     let (mut app, module, knob) = app_with_filter();
-    let other = app.session.controller.add_module("loom.filter.svf").unwrap().0;
+    let other = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
     app.commit();
     let _ = app.send(Message::Canvas(CanvasEvent::Select(vec![other])));
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -2490,7 +2500,13 @@ fn a_focused_field_does_not_rebuild_the_tree_in_a_loop() {
 #[test]
 fn a_click_on_another_tile_drops_focus_from_the_first() {
     let (mut ui, module, knob) = ui_with_filter();
-    let other = ui.app_mut().session.controller.add_module("loom.filter.svf").unwrap().0;
+    let other = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.filter.multimode")
+        .unwrap()
+        .0;
     ui.app_mut().commit();
     let _ = ui.redraw();
     let _ = tree(&mut ui);
@@ -3028,7 +3044,7 @@ fn an_inspector_field_takes_text_and_focus() {
 fn an_inspector_option_click_chooses_it() {
     use crate::inspector::ids::{Kind, part, row};
     let mut app = App::new(crate::tests::app_args());
-    let button = app.session.controller.add_module("loom.ui.button").unwrap();
+    let button = app.session.controller.add_module("loom.control.button").unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let _ = inspector_of(&mut ui, &[button.0]);
@@ -3055,8 +3071,8 @@ fn an_inspector_option_click_chooses_it() {
 fn an_off_and_on_parameter_is_a_switch_in_the_inspector() {
     use crate::inspector::ids::{Kind, part, row};
     let mut app = App::new(crate::tests::app_args());
-    let dynamics = app.session.controller.add_module("loom.dyn.dynamics").unwrap();
-    let eq = app.session.controller.add_module("loom.eq.eq").unwrap();
+    let dynamics = app.session.controller.add_module("loom.fx.dynamics").unwrap();
+    let eq = app.session.controller.add_module("loom.filter.eq").unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let _ = inspector_of(&mut ui, &[dynamics.0]);
@@ -3087,7 +3103,13 @@ fn inspector_node_ids_survive_other_modules_and_are_dropped_when_gone() {
     let _ = inspector_of(&mut ui, &[module]);
     let number = ui.node_of(&row).0;
 
-    let other = ui.app_mut().session.controller.add_module("loom.filter.svf").unwrap().0;
+    let other = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.filter.multimode")
+        .unwrap()
+        .0;
     ui.app_mut().commit();
     let _ = inspector_of(&mut ui, &[module]);
     assert_eq!(ui.node_of(&row).0, number, "another module came");
@@ -3513,7 +3535,7 @@ fn a_screen_reader_target_choice_follows_a_renumbered_row_inside_a_sub_patch() {
         let graph = ui.app().session.controller.graph();
         let (svf, node) = graph
             .nodes()
-            .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+            .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
             .expect("the filter two levels down");
         (svf, node.parameter_index("cutoff").unwrap())
     };
@@ -4329,7 +4351,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
         .controller
         .graph()
         .nodes()
-        .find(|(_, node)| node.descriptor.id == "loom.filter.svf")
+        .find(|(_, node)| node.descriptor.id == "loom.filter.multimode")
         .map(|(id, _)| id)
         .expect("a filter inside the sub-patches");
     let level = ui.app().session.hierarchy.level_of(svf);
@@ -5119,7 +5141,7 @@ fn an_empty_panels_tile_says_its_neighbours_then_what_it_is() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
     let lfo = c.add_module("loom.mod.lfo").unwrap();
-    let delay1 = c.add_module("loom.time.delay1").unwrap();
+    let delay1 = c.add_module("loom.route.delay1").unwrap();
     c.connect_named(lfo, "out", delay1, "in").unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
@@ -6368,7 +6390,7 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
         let (w, h) = d.widget_size(&d.panel.widgets[index]);
         faces.push(crate::faces::view(d, face, w, h, &node.params).name);
     }
-    let delay1 = app.session.controller.add_module("loom.time.delay1").unwrap();
+    let delay1 = app.session.controller.add_module("loom.route.delay1").unwrap();
     app.commit();
     assert!(faces.len() >= 29, "{} faces", faces.len());
     let mut ui = crate::ui_test::Ui::with_app(app);

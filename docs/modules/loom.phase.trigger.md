@@ -53,7 +53,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 4}),
         PatchModule(id: 2, kind: "loom.phase.trigger@1"),
         PatchModule(id: 3, kind: "loom.osc.noise@1"),
-        PatchModule(id: 4, kind: "loom.rand.sample-hold@1"),
+        PatchModule(id: 4, kind: "loom.mod.sample-hold@1"),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],

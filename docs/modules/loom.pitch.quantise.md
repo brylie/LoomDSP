@@ -70,11 +70,11 @@ Patch(
                 Steps(on: [0, 2, 3, 5, 7, 8, 10]),
             ]),
         }),
-        PatchModule(id: 3, kind: "loom.rand.random@1", params: {"mode": 1, "step": 0.3, "glide": 0.4, "low": 0, "high": 0.1}),
+        PatchModule(id: 3, kind: "loom.mod.random@1", params: {"mode": 1, "step": 0.3, "glide": 0.4, "low": 0, "high": 0.1}),
         PatchModule(id: 4, kind: "loom.pitch.quantise@1"),
-        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.4}),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.4}),
         PatchModule(id: 6, kind: "loom.osc.saw@1"),
-        PatchModule(id: 7, kind: "loom.filter.svf@1", params: {"cutoff": 1200, "resonance": 0.3}),
+        PatchModule(id: 7, kind: "loom.filter.multimode@1", params: {"cutoff": 1200, "resonance": 0.3}),
         PatchModule(id: 8, kind: "loom.level.amp@1", params: {"gain": 0.4}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
     ],
@@ -99,4 +99,4 @@ Patch(
 - [Scale and Tuning](loom.pitch.scale.md)
 - [Scale and tuning spec](../design/scale-and-tuning.md)
 - [Pitch quantiser spec](../design/p2-modules.md#pitch-quantiser-mt-pitch-02)
-- [Random](loom.rand.random.md)
+- [Random](loom.mod.random.md)

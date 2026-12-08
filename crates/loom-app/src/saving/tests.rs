@@ -65,7 +65,7 @@ fn answer(ui: &mut Ui, answer: Answer) {
 
 /// Adds a filter, as one undo step.
 fn edit(ui: &mut Ui) -> ModuleId {
-    let svf = loom_modules::registry().resolve("loom.filter.svf").unwrap();
+    let svf = loom_modules::registry().resolve("loom.filter.multimode").unwrap();
     let app = ui.app_mut();
     let before: Vec<ModuleId> = app.session.controller.graph().nodes().map(|(id, _)| id).collect();
     app.add_module(svf, Point::new(300.0, 300.0));
@@ -129,7 +129,7 @@ fn a_save_writes_the_patch_as_it_is_at_the_end() {
     assert_eq!(file(&ui), Some(&*path));
     assert!(!ui.app().unsaved());
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(text.contains("loom.filter.svf"), "{text}");
+    assert!(text.contains("loom.filter.multimode"), "{text}");
     assert_eq!(names(&dir.join("Song.audio")).len(), 1);
     edit(&mut ui);
     assert!(ui.app().unsaved());

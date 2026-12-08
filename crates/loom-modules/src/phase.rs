@@ -378,10 +378,10 @@ impl Module for Wrap {
     }
 }
 
-/// `loom.phase.scale` (MT-PHASE-02): runs a phase faster or slower by a
+/// `loom.phase.ratio` (MT-PHASE-02): runs a phase faster or slower by a
 /// whole-number ratio, and stays locked to it.
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.phase.scale",
+    id: "loom.phase.ratio",
     version: 1,
     name: "Phase Scale",
     category: "Phase",

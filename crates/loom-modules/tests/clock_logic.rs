@@ -96,7 +96,7 @@ fn a_clock_is_multiplied_by_four() {
     for block in BLOCKS {
         let out = play(block, &input, |c, source| {
             let phase = c.add_module("loom.phase.from-clock").unwrap();
-            let scale = c.add_module("loom.phase.scale").unwrap();
+            let scale = c.add_module("loom.phase.ratio").unwrap();
             let fire = c.add_module("loom.phase.trigger").unwrap();
             c.set_param_named(scale, "multiply", 4.0).unwrap();
             c.connect_named(source, "out", phase, "clock").unwrap();
@@ -141,10 +141,10 @@ fn steps_follow_each_other_in_a_loop() {
     const LENGTHS: [usize; 3] = [100, 250, 400];
     for block in BLOCKS {
         let out = play(block, &vec![0.0; FRAMES], |c, _| {
-            let counter = add(c, "loom.logic.counter", &[("steps", 3.0)]);
-            let select = add(c, "loom.logic.step-select", &[("steps", 3.0)]);
+            let counter = add(c, "loom.clock.counter", &[("steps", 3.0)]);
+            let select = add(c, "loom.gate.step-select", &[("steps", 3.0)]);
             let any = add(c, "loom.logic.logic", &[("op", 1.0)]);
-            let delay = add(c, "loom.time.delay1", &[]);
+            let delay = add(c, "loom.route.delay1", &[]);
             c.connect_named(counter, "phase", select, "phase").unwrap();
             c.connect_named(any, "out", delay, "in").unwrap();
             c.connect_named(delay, "out", counter, "trigger").unwrap();
@@ -186,7 +186,7 @@ fn steps_follow_each_other_in_a_loop() {
 /// `transport`'s `reset`, sends the part back to its first loop on the
 /// reset's frame.
 fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
-    let select = add(c, "loom.logic.step-select", &[("steps", 2.0)]);
+    let select = add(c, "loom.gate.step-select", &[("steps", 2.0)]);
     let ends = add(c, "loom.logic.logic", &[("op", 1.0)]);
     for (gate, input) in [("gate1", "in1"), ("gate2", "in2")] {
         let end = add(c, "loom.logic.logic", &[]);
@@ -194,11 +194,11 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
         c.connect_named(select, gate, end, "in2").unwrap();
         c.connect_named(end, "out", ends, input).unwrap();
     }
-    let delay = add(c, "loom.time.delay1", &[]);
+    let delay = add(c, "loom.route.delay1", &[]);
     // N 2 and Offset 1: each Divide fires after two triggers, on the second.
-    let each = add(c, "loom.logic.divide", &[("n", 2.0), ("offset", 1.0)]);
-    let counter = add(c, "loom.logic.counter", &[("steps", 2.0)]);
-    let rounds = add(c, "loom.logic.divide", &[("n", 2.0), ("offset", 1.0)]);
+    let each = add(c, "loom.clock.divide", &[("n", 2.0), ("offset", 1.0)]);
+    let counter = add(c, "loom.clock.counter", &[("steps", 2.0)]);
+    let rounds = add(c, "loom.clock.divide", &[("n", 2.0), ("offset", 1.0)]);
     let step = add(c, "loom.logic.logic", &[("op", 1.0)]);
     c.connect_named(ends, "out", delay, "in").unwrap();
     c.connect_named(delay, "out", each, "trigger").unwrap();
@@ -211,7 +211,7 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
     // that frame, so the clock plays loop 1. The restart is a gate, so a Gate
     // Shaper's Start makes the clock a trigger, and the Divide's triggers
     // still reach the Counter while the part plays.
-    let restart = add(c, "loom.time.delay1", &[]);
+    let restart = add(c, "loom.route.delay1", &[]);
     let start = add(c, "loom.gate.shaper", &[]);
     c.connect_named(restart, "out", start, "gate").unwrap();
     c.connect_named(start, "start", step, "in2").unwrap();
@@ -241,8 +241,8 @@ struct Part {
 /// a Step Select take turns between, clocked by each part's rounds. Gives
 /// the gates of A1, A2, B1, and B2.
 fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, &'static str)> {
-    let song = add(c, "loom.logic.counter", &[("steps", 2.0)]);
-    let parts = add(c, "loom.logic.step-select", &[("steps", 2.0)]);
+    let song = add(c, "loom.clock.counter", &[("steps", 2.0)]);
+    let parts = add(c, "loom.gate.step-select", &[("steps", 2.0)]);
     let done = add(c, "loom.logic.logic", &[("op", 1.0)]);
     c.connect_named(done, "out", song, "trigger").unwrap();
     // The song's first clock is its start: the Transport's Playing,

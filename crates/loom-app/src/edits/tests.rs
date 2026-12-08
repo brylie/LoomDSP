@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 /// still sends its commands until the queue is full.
 fn filter() -> (Controller, ModuleId, usize, BTreeMap<u32, (f32, f32)>) {
     let mut c = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0)).controller;
-    let id = c.add_module("loom.filter.svf").unwrap();
+    let id = c.add_module("loom.filter.multimode").unwrap();
     c.commit().unwrap();
     let cutoff = c.graph().node(id).unwrap().descriptor.param_index("cutoff").unwrap();
     (c, id, cutoff, BTreeMap::new())

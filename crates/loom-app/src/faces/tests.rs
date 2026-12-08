@@ -52,7 +52,7 @@ fn a_faces_name_is_stable_and_names_its_mode() {
         name(d, face_of(node), &node.params),
         "Ladder response curve, 12 dB slope"
     );
-    let (controller, svf) = one("loom.filter.svf");
+    let (controller, svf) = one("loom.filter.multimode");
     let node = controller.graph().node(svf).unwrap();
     assert_eq!(name(node.descriptor, face_of(node), &node.params), "SVF response curve");
 }
@@ -62,7 +62,7 @@ fn a_faces_name_is_stable_and_names_its_mode() {
 /// in the knobs' words (module-faces.md, SVF's responses; G8).
 #[test]
 fn svf_draws_its_patched_responses_and_says_them() {
-    let (controller, svf) = one("loom.filter.svf");
+    let (controller, svf) = one("loom.filter.multimode");
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
     let face = face_of(node);
@@ -87,7 +87,7 @@ fn svf_draws_its_patched_responses_and_says_them() {
 /// handle sits).
 #[test]
 fn a_handle_sits_at_its_frequency_on_the_axis() {
-    let (mut controller, svf) = one("loom.filter.svf");
+    let (mut controller, svf) = one("loom.filter.multimode");
     controller.set_param_named(svf, "resonance", 0.25).unwrap();
     let node = controller.graph().node(svf).unwrap();
     let place = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false).handles[0];
@@ -110,13 +110,13 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
 /// handle stays on the graph (module-faces.md, Past the axis).
 #[test]
 fn a_response_past_the_axis_keeps_its_height() {
-    for id in ["loom.filter.svf", "loom.filter.ladder"] {
+    for id in ["loom.filter.multimode", "loom.filter.ladder"] {
         let (mut controller, filter) = one(id);
         controller.set_param_named(filter, "resonance", 1.0).unwrap();
         let node = controller.graph().node(filter).unwrap();
         let value = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
         let points = &value.curves[0].points;
-        if id == "loom.filter.svf" {
+        if id == "loom.filter.multimode" {
             assert!(points.iter().any(|p| p[1] > 1.0), "its peak is over the top");
         }
         assert!(
@@ -131,7 +131,7 @@ fn a_response_past_the_axis_keeps_its_height() {
     assert_eq!(height_at(&[[0.0, 2.0]], 0.0), 1.0);
     assert_eq!(height_at(&[[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]], 0.25), 0.5);
     // Every response of a filter at the end of the axis is finite too.
-    let (mut controller, svf) = one("loom.filter.svf");
+    let (mut controller, svf) = one("loom.filter.multimode");
     controller.set_param_named(svf, "cutoff", 20_000.0).unwrap();
     let node = controller.graph().node(svf).unwrap();
     let all = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| true);
@@ -164,7 +164,7 @@ fn every_level_has_a_finite_height() {
 
 /// EQ with `params` set, and what its face shows.
 fn eq(params: &[(&str, f32)]) -> FaceValue {
-    let (mut controller, eq) = one("loom.eq.eq");
+    let (mut controller, eq) = one("loom.filter.eq");
     for &(param, to) in params {
         controller.set_param_named(eq, param, to).unwrap();
     }
@@ -175,7 +175,7 @@ fn eq(params: &[(&str, f32)]) -> FaceValue {
 /// Half a curve's stroke as a height on EQ's face, or less: the graph is
 /// lower than the face's box.
 fn half_a_stroke() -> f32 {
-    let (controller, eq) = one("loom.eq.eq");
+    let (controller, eq) = one("loom.filter.eq");
     let node = controller.graph().node(eq).unwrap();
     let widget = &node.descriptor.panel.widgets[node.descriptor.face().unwrap().0];
     let WidgetKind::Face { height, .. } = widget.kind else {
@@ -349,7 +349,7 @@ fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
     assert_eq!(band(cable, 0.2, Some([0.2, 0.2]), axis), None);
     let spec = loom_modules::ALL
         .iter()
-        .find(|d| d.id == "loom.time.delay")
+        .find(|d| d.id == "loom.fx.delay-line")
         .map(|d| d.params[0])
         .unwrap();
     assert_eq!(
@@ -393,7 +393,7 @@ fn all<'a>(node: crate::ui_test::A11yNode<'a>, out: &mut Vec<crate::ui_test::A11
 fn a_face_is_a_stable_group_with_a_slider_for_each_handle_axis() {
     let mut ui = Ui::open("subtractive.ron");
     let node = ui.app().session.controller.graph().node(ModuleId(SVF_TILE)).unwrap();
-    assert_eq!(node.descriptor.id, "loom.filter.svf");
+    assert_eq!(node.descriptor.id, "loom.filter.multimode");
     let face_id = tile_id(SVF_TILE).with("face");
     let tree = ui.a11y_tree();
     let face = tree.node_by_id(&face_id);
@@ -537,7 +537,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     // The All-Pass is the one signed face: each half has half the plot, so
     // its face is a row taller and a stem at gain 0 shows under its handle.
     // Each panel has its Quality list under the face (delay.md, rule 11).
-    for (id, size) in [("loom.time.delay", (9, 10)), ("loom.time.allpass", (9, 11))] {
+    for (id, size) in [("loom.fx.delay-line", (9, 10)), ("loom.filter.allpass", (9, 11))] {
         let d = loom_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }
@@ -574,7 +574,7 @@ fn a_handles_parameter_is_found_on_its_twin() {
 
 /// An EQ added to `ui`, selected and redrawn, with its id.
 fn with_eq(ui: &mut Ui) -> u32 {
-    let eq = ui.app_mut().session.controller.add_module("loom.eq.eq").unwrap().0;
+    let eq = ui.app_mut().session.controller.add_module("loom.filter.eq").unwrap().0;
     ui.app_mut().commit();
     ui.app_mut().session.selection = [eq].into_iter().collect();
     ui.centre_on(eq);
@@ -636,10 +636,10 @@ fn a_band_follows_a_cable_and_an_assignment() {
     use loom_canvas::CanvasEvent;
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let up = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(up, "value", 0.1).unwrap();
-    let eq = c.add_module("loom.eq.eq").unwrap();
+    let eq = c.add_module("loom.filter.eq").unwrap();
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     app.commit();
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![svf.0, eq.0])));
@@ -818,7 +818,7 @@ fn spectrum_says_its_peak_or_silent() {
 /// stays, so a refresh samples no curve again.
 #[test]
 fn a_faces_picture_is_cached_on_what_it_draws_from() {
-    let (mut controller, svf) = one("loom.filter.svf");
+    let (mut controller, svf) = one("loom.filter.multimode");
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
     let none = |_: &str| false;
@@ -943,10 +943,10 @@ fn a_reading_goes_at_the_next_message_and_only_a_face_reads() {
 fn each_face_says_its_line() {
     let mut app = crate::tests::app();
     let mut add = |kind: &str| app.session.controller.add_module(kind).unwrap();
-    let svf = add("loom.filter.svf");
+    let svf = add("loom.filter.multimode");
     let one_pole = add("loom.filter.onepole");
     let ladder = add("loom.filter.ladder");
-    let eq = add("loom.eq.eq");
+    let eq = add("loom.filter.eq");
     let crossover = add("loom.filter.crossover");
     let spectrum = add("loom.display.spectrum");
     app.commit();
@@ -979,7 +979,7 @@ fn an_assignment_moves_a_faces_band_on_each_live_frame() {
     use loom_canvas::CanvasEvent;
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let eq = c.add_module("loom.eq.eq").unwrap();
+    let eq = c.add_module("loom.filter.eq").unwrap();
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     c.set_param_named(lfo, "rate", 2.0).unwrap();
     c.add_assignment_named(lfo, "out", eq, "mid_freq", 0.5).unwrap();
@@ -1014,8 +1014,8 @@ fn with_reduced_motion_a_live_dot_and_a_band_step_every_250_ms() {
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let c = &mut app.session.controller;
-    let eq = c.add_module("loom.eq.eq").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let eq = c.add_module("loom.filter.eq").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     c.set_param_named(lfo, "rate", 8.0).unwrap();
     c.add_assignment_named(lfo, "out", eq, "mid_freq", 0.5).unwrap();
@@ -1082,7 +1082,7 @@ fn with_reduced_motion_lights_between_steps_leave_the_live_dot() {
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let c = &mut app.session.controller;
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     c.set_param_named(lfo, "rate", 8.0).unwrap();
     c.add_assignment_named(lfo, "out", svf, "resonance", 0.5).unwrap();
@@ -1119,7 +1119,7 @@ fn with_reduced_motion_a_new_engine_shows_no_held_dot() {
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let c = &mut app.session.controller;
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let source = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(source, "value", 0.2).unwrap();
     c.add_assignment_named(source, "out", svf, "resonance", 0.5).unwrap();
@@ -1166,7 +1166,7 @@ fn with_reduced_motion_a_new_engine_that_ran_first_shows_its_own_dot() {
     let mut app = crate::tests::app();
     app.clock = crate::clock::Clock::stepped(Instant::now());
     let c = &mut app.session.controller;
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let source = c.add_module("loom.math.constant").unwrap();
     c.set_param_named(source, "value", 0.2).unwrap();
     c.add_assignment_named(source, "out", svf, "resonance", 0.5).unwrap();
@@ -1468,7 +1468,7 @@ fn every_built_in_faces_legend_has_a_slot_for_each_output() {
     legends.sort_unstable();
     assert_eq!(
         legends,
-        ["loom.filter.crossover", "loom.filter.onepole", "loom.filter.svf"]
+        ["loom.filter.crossover", "loom.filter.onepole", "loom.filter.multimode"]
     );
 }
 
@@ -1479,10 +1479,10 @@ fn every_built_in_faces_legend_has_a_slot_for_each_output() {
 fn a_knob_and_its_face_say_a_frequency_alike() {
     let mut app = crate::tests::app();
     let kinds = [
-        "loom.filter.svf",
+        "loom.filter.multimode",
         "loom.filter.ladder",
         "loom.filter.onepole",
-        "loom.eq.eq",
+        "loom.filter.eq",
         "loom.filter.crossover",
     ];
     let ids: Vec<ModuleId> = kinds

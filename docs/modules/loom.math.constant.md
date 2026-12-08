@@ -51,7 +51,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.saw@1"),
         PatchModule(id: 2, kind: "loom.math.constant@1", params: {"value": 0.2}),
-        PatchModule(id: 3, kind: "loom.filter.svf@1"),
+        PatchModule(id: 3, kind: "loom.filter.multimode@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [

@@ -1272,7 +1272,7 @@ fn an_exposed_slider_stores_the_value_over_its_surface_range() {
         let graph = ui.app().session.controller.graph();
         let (svf, node) = graph
             .nodes()
-            .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+            .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
             .expect("the nested filter");
         (
             svf,

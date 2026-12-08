@@ -63,7 +63,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Two voices on meters"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", params: {"voices": 2}),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 2}),
         PatchModule(id: 2, kind: "loom.voice.split@1"),
         PatchModule(id: 3, kind: "loom.display.meter@1"),
         PatchModule(id: 4, kind: "loom.display.meter@1"),

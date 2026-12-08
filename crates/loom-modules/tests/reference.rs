@@ -178,7 +178,7 @@ fn ladder_18() {
         .check(reference!("ladder_18"));
 }
 
-/// Reference render for `loom.env.envelope` in ADSR mode, with a bent
+/// Reference render for `loom.mod.envelope` in ADSR mode, with a bent
 /// curve.
 #[test]
 fn envelope() {
@@ -193,7 +193,7 @@ fn envelope() {
         .check(reference!("envelope"));
 }
 
-/// Reference render for `loom.env.envelope` in AD mode: three triggers, the
+/// Reference render for `loom.mod.envelope` in AD mode: three triggers, the
 /// second in the middle of the attack and the third in the middle of the
 /// decay (envelope.md, Retrigger).
 #[test]
@@ -215,7 +215,7 @@ fn envelope_ad() {
         .check(reference!("envelope_ad"));
 }
 
-/// Reference render for `loom.env.envelope` with all six stages: a delay of
+/// Reference render for `loom.mod.envelope` with all six stages: a delay of
 /// 10 ms, a hold of 15 ms, and a bent curve, with a second note that rises
 /// during the first note's release, so the release goes on falling through
 /// the delay (envelope.md, Delay).
@@ -240,7 +240,7 @@ fn envelope_dahdsr() {
         .check(reference!("envelope_dahdsr"));
 }
 
-/// Reference render for `loom.env.envelope` in AR mode: a rise, a held 1,
+/// Reference render for `loom.mod.envelope` in AR mode: a rise, a held 1,
 /// a release, and a retrigger in the middle of the release.
 #[test]
 fn envelope_ar() {
@@ -260,7 +260,7 @@ fn envelope_ar() {
         .check(reference!("envelope_ar"));
 }
 
-/// Reference render for `loom.env.envelope` in AD mode with loop: cycles
+/// Reference render for `loom.mod.envelope` in AD mode with loop: cycles
 /// while the gate is high, a retrigger during the delay, one during the
 /// hold, and one in the middle of a looped cycle; the cycle running when the
 /// gate falls finishes.
@@ -529,7 +529,7 @@ fn voice_spread() {
         .check(reference!("voice_spread"));
 }
 
-/// Reference render for `loom.midi.controller`: controller 1 moves and
+/// Reference render for `loom.io.midi-controller`: controller 1 moves and
 /// is smoothed, and a message for another controller changes nothing.
 #[test]
 fn controller_in() {
@@ -545,7 +545,7 @@ fn controller_in() {
         .check(reference!("controller_in"));
 }
 
-/// Reference render for `loom.midi.controller` following the pitch bend,
+/// Reference render for `loom.io.midi-controller` following the pitch bend,
 /// with no smoothing.
 #[test]
 fn controller_in_bend() {
@@ -680,7 +680,7 @@ fn button() {
     assert!(render.output("gate").iter().all(|&sample| sample == 1.0));
 }
 
-/// Reference render for `loom.time.delay`.
+/// Reference render for `loom.fx.delay-line`.
 #[test]
 fn delay() {
     // A 220 Hz sine with a slow ±2 ms modulation around a 15 ms delay.
@@ -698,7 +698,7 @@ fn delay() {
         .check(reference!("delay"));
 }
 
-/// Reference render for `loom.time.delay` at High Quality, to pin the
+/// Reference render for `loom.fx.delay-line` at High Quality, to pin the
 /// 6-point read across platforms: the same moving time as [`delay`], on a
 /// sine with treble, where the two reads differ.
 #[test]
@@ -721,7 +721,7 @@ fn delay_high() {
         .check(reference!("delay_high"));
 }
 
-/// Reference render for `loom.time.allpass`.
+/// Reference render for `loom.filter.allpass`.
 #[test]
 fn allpass() {
     // A short 330 Hz tone burst diffused through a 7 ms Schroeder all-pass
@@ -845,7 +845,7 @@ fn from_clock() {
         .check(reference!("from_clock"));
 }
 
-/// Reference render for `loom.logic.counter`: three steps, with a reset on a
+/// Reference render for `loom.clock.counter`: three steps, with a reset on a
 /// trigger's frame and one between triggers.
 #[test]
 fn counter() {
@@ -863,7 +863,7 @@ fn counter() {
         .check(reference!("counter"));
 }
 
-/// Reference render for `loom.logic.step-select`: five steps on a phase, with
+/// Reference render for `loom.gate.step-select`: five steps on a phase, with
 /// enable low for a while.
 #[test]
 fn step_select() {
@@ -891,7 +891,7 @@ fn gate_shaper() {
         .check(reference!("gate_shaper"));
 }
 
-/// Reference render for `loom.ui.macro`: the knob's value on the output, with
+/// Reference render for `loom.control.macro`: the knob's value on the output, with
 /// no glide from its first frame.
 #[test]
 fn macro_value() {
@@ -945,7 +945,7 @@ fn selector_random() {
         .check(reference!("selector_random"));
 }
 
-/// Reference render for `loom.rand.chance`: one clock into lane 1 drives all
+/// Reference render for `loom.gate.chance`: one clock into lane 1 drives all
 /// four lanes, each with its own chance. Every lane fires on the same frames
 /// at every block size, and the same seed gives the same choices.
 #[test]
@@ -962,7 +962,7 @@ fn chance() {
         .check(reference!("chance"));
 }
 
-/// Reference render for `loom.rand.random`: both outputs step on a clock.
+/// Reference render for `loom.mod.random`: both outputs step on a clock.
 #[test]
 fn random_step() {
     Harness::new(&rand::RANDOM)
@@ -976,7 +976,7 @@ fn random_step() {
         .check(reference!("random_step"));
 }
 
-/// Reference render for `loom.rand.random`: a centred walk that glides, and
+/// Reference render for `loom.mod.random`: a centred walk that glides, and
 /// restarts on a reset.
 #[test]
 fn random_walk() {
@@ -1029,7 +1029,7 @@ fn struct_sum() {
         .check(reference!("struct_sum"));
 }
 
-/// Reference render for `loom.struct.spread_sum`: three copies spread from
+/// Reference render for `loom.struct.spread-sum`: three copies spread from
 /// left to right, then four.
 #[test]
 fn struct_spread_sum() {
@@ -1241,7 +1241,7 @@ fn clamp() {
         .check(reference!("clamp"));
 }
 
-/// Reference render for `loom.level.scale`: bipolar to unipolar.
+/// Reference render for `loom.level.factor-offset`: bipolar to unipolar.
 #[test]
 fn scale() {
     Harness::new(&level::SCALE)
@@ -1387,7 +1387,7 @@ fn memory() {
         .check(reference!("memory"));
 }
 
-/// Reference render for `loom.rand.sample-hold`: a ramp held on a trigger.
+/// Reference render for `loom.mod.sample-hold`: a ramp held on a trigger.
 #[test]
 fn sample_hold() {
     Harness::new(&rand::SAMPLE_HOLD)
@@ -1434,7 +1434,7 @@ fn noise_brown() {
         .check(reference!("noise_brown"));
 }
 
-/// Reference render for `loom.phase.scale`: three against two on a 100 Hz phase.
+/// Reference render for `loom.phase.ratio`: three against two on a 100 Hz phase.
 #[test]
 fn phase_scale() {
     Harness::new(&phase::SCALE)

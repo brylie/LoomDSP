@@ -56,7 +56,7 @@ Patch(
     metadata: Metadata(name: "Spectrum of a Saw"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.saw@1"),
-        PatchModule(id: 2, kind: "loom.filter.svf@1"),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1"),
         PatchModule(id: 3, kind: "loom.display.spectrum@1", params: {"hold": 1}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],

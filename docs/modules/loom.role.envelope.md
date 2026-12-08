@@ -29,6 +29,6 @@ ID `loom.role.envelope` · Version 1
 
 ## Modules that fill this role
 
-- [Envelope](loom.env.envelope.md)
+- [Envelope](loom.mod.envelope.md)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

@@ -295,7 +295,7 @@ fn a_swap_fade_with_no_stream_does_not_tick() {
     version: 1,
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.filter.svf@1"),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1"),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
     ],

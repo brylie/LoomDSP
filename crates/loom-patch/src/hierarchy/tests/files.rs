@@ -188,7 +188,7 @@ fn nested_cutoff(controller: &Controller) -> (ModuleId, usize) {
     let (svf, node) = controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     (svf, node.parameter_index("cutoff").unwrap())
 }

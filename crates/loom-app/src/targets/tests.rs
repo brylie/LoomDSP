@@ -4,7 +4,7 @@ use super::*;
 /// on its output, whose meter shares the name `out` with the output.
 fn patch() -> (crate::App, u32, u32) {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
     let meter = app.session.controller.add_module("loom.display.meter").unwrap();
     app.session.controller.connect_named(env, "out", meter, "in").unwrap();
     app.commit();
@@ -169,7 +169,7 @@ fn a_data_widget_shares_its_name_and_round_trips() {
 #[test]
 fn prefixes_and_errors() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let svf = app.session.controller.add_module("loom.filter.svf").unwrap().0;
+    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
     assert!(matches!(find(graph, h, svf, "cutoff"), Ok(Part::Control(..))));
@@ -259,7 +259,7 @@ fn param_and_exposed_prefixes_name_one_kind() {
     assert!(error.contains("exposes no `nonsense`"), "{error}");
 
     let mut app = crate::App::new(crate::tests::app_args());
-    let svf = app.session.controller.add_module("loom.filter.svf").unwrap().0;
+    let svf = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
     assert_eq!(find(graph, h, svf, "param:cutoff"), find(graph, h, svf, "cutoff"));

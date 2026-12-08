@@ -11,12 +11,12 @@ use loom_dsp::phase::fraction;
 /// The most steps a Counter counts.
 const STEPS_MAX: f32 = 64.0;
 
-/// `loom.logic.counter`: counts triggers from 0 to N - 1, then starts again.
+/// `loom.clock.counter`: counts triggers from 0 to N - 1, then starts again.
 pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.counter",
+    id: "loom.clock.counter",
     version: 1,
     name: "Counter",
-    category: "Logic",
+    category: "Clock",
     family: loom_core::Family::TimeAndRhythm,
     description: "Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase.",
     inputs: &[
@@ -107,7 +107,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.counter`.
+/// State for `loom.clock.counter`.
 #[derive(Clone)]
 struct Counter {
     steps: u64,

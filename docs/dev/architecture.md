@@ -248,7 +248,7 @@ A module is a `static` `ModuleDescriptor` plus a struct that implements `Module`
 
 ```rust
 pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.divide",
+    id: "loom.clock.divide",
     version: 1,
     name: "Clock Divide",
     category: "Logic",

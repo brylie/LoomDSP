@@ -16,15 +16,15 @@ Patch(
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((405.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.phase.scale@1", params: {"multiply": 2.0}, position: Some((405.0, 300.0))),
+        PatchModule(id: 3, kind: "loom.phase.ratio@1", params: {"multiply": 2.0}, position: Some((405.0, 300.0))),
         // The modulator, at twice the carrier.
         PatchModule(id: 4, kind: "loom.osc.sine@1", label: Some("Modulator"), position: Some((810.0, 300.0))),
         // The depth, in cycles: the modulator's peak becomes the pm peak.
-        PatchModule(id: 5, kind: "loom.level.scale@1", label: Some("PM depth"), params: {"factor": 0.1}, ranges: {"factor": (0.0, 1.0)}, position: Some((1215.0, 300.0))),
+        PatchModule(id: 5, kind: "loom.level.factor-offset@1", label: Some("PM depth"), params: {"factor": 0.1}, ranges: {"factor": (0.0, 1.0)}, position: Some((1215.0, 300.0))),
         PatchModule(id: 6, kind: "loom.osc.sine@1", label: Some("Carrier"), position: Some((1620.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.env.envelope@1", position: Some((1620.0, 450.0))),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", position: Some((1620.0, 450.0))),
         PatchModule(id: 8, kind: "loom.level.amp@1", label: Some("Level"), params: {"gain": 0.5}, position: Some((2025.0, 0.0))),
         PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((2430.0, 0.0))),
         // The patch transport: 120 BPM, 4/4, running.

@@ -82,10 +82,10 @@ fn place(controller: &Controller) -> BTreeMap<u32, (f32, f32)> {
 fn a_chain_sits_on_one_row() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let saw = c.add_module("loom.osc.saw").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     c.connect_named(note, "pitch", phase, "pitch").unwrap();
     c.connect_named(phase, "phase", saw, "phase").unwrap();
     c.connect_named(saw, "out", svf, "in").unwrap();
@@ -103,8 +103,8 @@ fn a_loop_opens_where_the_signal_enters() {
     let mut parts = engine();
     let c = &mut parts.controller;
     // Made first, so they have the lowest IDs.
-    let delay = c.add_module("loom.time.delay").unwrap();
-    let back = c.add_module("loom.time.delay1").unwrap();
+    let delay = c.add_module("loom.fx.delay-line").unwrap();
+    let back = c.add_module("loom.route.delay1").unwrap();
     let add = c.add_module("loom.math.add").unwrap();
     let noise = c.add_module("loom.osc.noise").unwrap();
     c.connect_named(noise, "out", add, "a").unwrap();
@@ -125,7 +125,7 @@ fn a_loop_opens_where_the_signal_enters() {
 fn the_audio_output_goes_last() {
     let mut parts = engine();
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let saw = c.add_module("loom.osc.saw").unwrap();
@@ -223,7 +223,7 @@ fn a_tile_with_no_target_goes_last() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let transport = c.add_module("loom.clock.transport").unwrap();
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let saw = c.add_module("loom.osc.saw").unwrap();
     c.connect_named(note, "pitch", phase, "pitch").unwrap();
@@ -250,7 +250,7 @@ fn the_amp_envelope_sits_beside_its_multiply() {
     let graph = parts.controller.graph();
     let envelopes: Vec<ModuleId> = graph
         .nodes()
-        .filter(|(_, node)| node.descriptor.id == "loom.env.envelope")
+        .filter(|(_, node)| node.descriptor.id == "loom.mod.envelope")
         .map(|(id, _)| id)
         .collect();
     let cabled = |id: &ModuleId| graph.cables().any(|(from, _)| from.module == *id);
@@ -447,7 +447,7 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
             .collect::<Vec<_>>()
     };
     let lfo = *of("loom.mod.lfo").first().expect("an LFO");
-    let filters = of("loom.filter.svf");
+    let filters = of("loom.filter.multimode");
     for svf in &filters {
         assert!(
             graph.cables().any(|(from, to)| from.module == lfo && to.module == *svf),

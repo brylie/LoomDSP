@@ -37,8 +37,8 @@ fn play(parts: &mut EngineParts, source: ModuleId, port: &str) {
 fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
     let mut parts = engine(mode);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
-    let adsr = c.add_module("loom.env.envelope").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
+    let adsr = c.add_module("loom.mod.envelope").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
     let vca = c.add_module("loom.math.mul").unwrap();
@@ -135,11 +135,11 @@ fn a_held_note_stops_without_a_click() {
 fn a_ringing_delay_is_cleared() {
     let mut parts = engine(OutputSafety::Off);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
-    let adsr = c.add_module("loom.env.envelope").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
+    let adsr = c.add_module("loom.mod.envelope").unwrap();
     let add = c.add_module("loom.math.add").unwrap();
-    let delay = c.add_module("loom.time.delay").unwrap();
-    let feedback = c.add_module("loom.level.scale").unwrap();
+    let delay = c.add_module("loom.fx.delay-line").unwrap();
+    let feedback = c.add_module("loom.level.factor-offset").unwrap();
     c.connect_named(note, "gate", adsr, "gate").unwrap();
     c.connect_named(adsr, "out", add, "a").unwrap();
     c.connect_named(delay, "out", feedback, "in").unwrap();
@@ -166,7 +166,7 @@ fn a_ringing_delay_is_cleared() {
 fn the_transport_keeps_running() {
     let render = |panic: bool| {
         let mut parts = engine(OutputSafety::Off);
-        let scale = parts.controller.add_module("loom.phase.scale").unwrap();
+        let scale = parts.controller.add_module("loom.phase.ratio").unwrap();
         let bar = parts.controller.output_ref(scale, "phase").unwrap();
         parts.controller.add_probe(bar, ProbeKind::Scope).unwrap();
         play(&mut parts, scale, "phase");

@@ -6,7 +6,7 @@ Patch(
     metadata: Metadata(name: "Check: loud noise"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 4.0}),
+        PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 4.0}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         // The patch transport: 120 BPM, 4/4, running.
         PatchModule(id: 4, kind: "loom.clock.transport@1"),

@@ -51,9 +51,9 @@ const PANEL: &str = r#"panel: Some(Panel(
 fn with_panel(text: &str, panel: &str) -> String {
     let text = text
         .replacen(
-            r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+            r#"PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
             r#"PatchModule(id: 6, kind: "loom.display.scope@1", position: Some((600.0, 300.0))),
-            PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+            PatchModule(id: 2, kind: "loom.filter.multimode@1","#,
             1,
         )
         .replace(

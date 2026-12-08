@@ -12,7 +12,7 @@ fn closing_a_real_input_releases_its_held_notes() {
     };
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(note, "gate", out, "in").unwrap();
     c.commit().unwrap();

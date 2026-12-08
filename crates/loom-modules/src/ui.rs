@@ -12,14 +12,14 @@ use loom_core::{
 };
 use loom_rt::Smoothed;
 
-/// `loom.ui.button`: a gate from a large button.
+/// `loom.control.button`: a gate from a large button.
 ///
 /// Toggle keeps the gate where the last press left it. Momentary is high
 /// only while the button is held. The canvas reports the gesture; the editor
 /// writes `on` or `hold` from `mode`, and the module sends the one `mode`
 /// chooses.
 pub static BUTTON: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.ui.button",
+    id: "loom.control.button",
     version: 1,
     name: "Button",
     category: "Control",
@@ -118,11 +118,11 @@ impl Module for Button {
     }
 }
 
-/// `loom.ui.macro` (MT-UI-02): one knob whose value is a signal. Assign its
+/// `loom.control.macro` (MT-UI-02): one knob whose value is a signal. Assign its
 /// output to many parameters with different depths, so one knob shapes a whole
 /// sound.
 pub static MACRO: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.ui.macro",
+    id: "loom.control.macro",
     version: 1,
     name: "Macro",
     category: "Control",
@@ -180,7 +180,7 @@ static MACRO_FACE: FaceSpec = line_face(
     },
 );
 
-/// State for `loom.ui.macro`: only the knob's glide.
+/// State for `loom.control.macro`: only the knob's glide.
 #[derive(Clone)]
 struct Macro {
     value: Smoothed,

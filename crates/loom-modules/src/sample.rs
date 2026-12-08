@@ -35,7 +35,7 @@ pub static READER: ModuleDescriptor = ModuleDescriptor {
     id: "loom.sample.reader",
     version: 1,
     name: "Buffer Reader",
-    category: "Samples",
+    category: "Sample",
     family: loom_core::Family::Sources,
     description: "A simple sampler: plays a recording loaded from a file, looped by a phase or once from a trigger.",
     inputs: &[

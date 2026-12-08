@@ -160,7 +160,7 @@ fn moving_a_fading_slot_requires_the_swap_to_finish() {
     let (mut controller, mut hierarchy) = load(&Patch::from_ron(SLOT_FILE).unwrap());
     let slot = inside(&hierarchy, 9);
     hierarchy
-        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.multimode@1")
         .unwrap();
     let level = ModulePath::top(2);
     let before = hierarchy.clone();

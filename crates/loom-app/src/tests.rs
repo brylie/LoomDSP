@@ -331,7 +331,7 @@ fn live_value_overflow_warning_is_latched_per_patch() {
     let source = app.session.controller.add_module("loom.math.constant").unwrap();
     let mut last = None;
     for _ in 0..257 {
-        let target = app.session.controller.add_module("loom.level.scale").unwrap();
+        let target = app.session.controller.add_module("loom.level.factor-offset").unwrap();
         let offset = app
             .session
             .controller
@@ -516,7 +516,7 @@ fn fake_audio_keeps_taking_edits() {
         ..app_args()
     });
     assert!(app.session.engine.stream.is_playing(), "the clock plays the engine");
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     for burst in 0..10 {
         for i in 0..500 {
@@ -543,7 +543,7 @@ fn fake_audio_keeps_taking_edits() {
 fn no_audio_keeps_taking_edits() {
     let mut app = app();
     assert!(!app.session.engine.stream.is_playing() && app.session.engine.stream.is_idle());
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let capacity = loom_core::EngineConfig::default().command_capacity;
     for i in 0..5_000 {
@@ -636,8 +636,8 @@ fn keys_go_to_the_browser_not_the_shortcuts() {
 
 /// An envelope and a filter, with the filter's cutoff knob widget.
 fn env_and_filter(app: &mut App) -> (ModuleId, ModuleId, usize, usize) {
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let d = app.session.controller.graph().node(filter).unwrap().descriptor;
     let cutoff = d.param_index("cutoff").unwrap();
@@ -1500,7 +1500,7 @@ fn the_panic_key_button_and_command_run_panic() {
 #[test]
 fn a_momentary_hold_is_not_part_of_the_patch() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.ui.button").unwrap();
+    let id = app.session.controller.add_module("loom.control.button").unwrap();
     app.session.controller.set_param_named(id, "mode", 1.0).unwrap();
     app.session.positions.insert(id.0, (0.0, 0.0));
     app.commit();
@@ -1603,7 +1603,7 @@ fn a_running_engine_lights_the_envelope() {
     let mut app = app();
     let gate = app.session.controller.add_module("loom.math.constant").unwrap();
     app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
     app.commit();
     let d = app.session.controller.graph().node(env).unwrap().descriptor;
     let light = d.panel.widgets.iter().position(|w| w.binds("level")).unwrap();
@@ -1636,7 +1636,7 @@ fn the_watcher_sends_a_moving_reduction_meter() {
     let mut app = app();
     let source = app.session.controller.add_module("loom.math.constant").unwrap();
     app.session.controller.set_param_named(source, "value", 1.0).unwrap();
-    let dynamics = app.session.controller.add_module("loom.dyn.dynamics").unwrap();
+    let dynamics = app.session.controller.add_module("loom.fx.dynamics").unwrap();
     app.commit();
     let d = app.session.controller.graph().node(dynamics).unwrap().descriptor;
     let meter = d.panel.widgets.iter().position(|w| w.binds("reduction")).unwrap();
@@ -1670,7 +1670,7 @@ fn the_watcher_sends_a_moving_reduction_meter() {
 #[test]
 fn a_meter_says_its_value_past_its_range() {
     let mut app = app();
-    let dynamics = app.session.controller.add_module("loom.dyn.dynamics").unwrap();
+    let dynamics = app.session.controller.add_module("loom.fx.dynamics").unwrap();
     app.commit();
     let d = app.session.controller.graph().node(dynamics).unwrap().descriptor;
     let meter = d.panel.widgets.iter().position(|w| w.binds("reduction")).unwrap();
@@ -1928,7 +1928,7 @@ fn unknown_module_rejects_new_connections_and_undo_restores_it() {
 #[test]
 fn inspector_shows_nominal_port_ranges() {
     let mut app = app();
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(env.0)));
     let inspector::Inspector::Module(rows) = app.ui_snapshot().inspector else {
@@ -1954,7 +1954,7 @@ fn inspector_shows_nominal_port_ranges() {
 #[test]
 fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     let mut app = app();
-    let button = app.session.controller.add_module("loom.ui.button").unwrap();
+    let button = app.session.controller.add_module("loom.control.button").unwrap();
     let lfo = app.session.controller.add_module("loom.mod.lfo").unwrap();
     app.commit();
     let rows = |app: &App, module: ModuleId| {
@@ -2028,7 +2028,7 @@ fn a_range_note_shows_in_the_status_bar() {
     let path = dir.join("range.ron");
     std::fs::write(
             &path,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     let app = App::new(Args {
@@ -2057,7 +2057,7 @@ fn opening_a_patch_names_only_its_load_notes() {
     let noted = dir.join("noted.ron");
     std::fs::write(
             &noted,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     app.open_path(&noted);
@@ -2084,7 +2084,7 @@ fn opening_a_patch_names_only_its_load_notes() {
 #[test]
 fn the_inspector_selects_a_control_range() {
     let mut app = app();
-    let scale = app.session.controller.add_module("loom.level.scale").unwrap();
+    let scale = app.session.controller.add_module("loom.level.factor-offset").unwrap();
     app.session.controller.set_param(scale, 0, 0.5).unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(scale.0)));
@@ -2172,7 +2172,7 @@ fn a_one_sample_trigger_lights_the_divide_light() {
     let mut app = app();
     let gate = app.session.controller.add_module("loom.math.constant").unwrap();
     app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let divide = app.session.controller.add_module("loom.logic.divide").unwrap();
+    let divide = app.session.controller.add_module("loom.clock.divide").unwrap();
     app.session.controller.set_param_named(divide, "n", 1.0).unwrap();
     app.session
         .controller
@@ -2285,7 +2285,7 @@ fn the_run_toggle_follows_a_cable_on_run() {
     let (transport, run) = transport_run(&app.session.controller).expect("a new patch has a Transport");
     let run_param = |app: &App| app.session.controller.graph().node(transport).unwrap().params[run];
     // A Button's gate is low until pressed: it stops the transport.
-    let button = app.session.controller.add_module("loom.ui.button").unwrap();
+    let button = app.session.controller.add_module("loom.control.button").unwrap();
     app.session
         .controller
         .connect_named(button, "gate", transport, "run")
@@ -2337,7 +2337,7 @@ fn a_loaded_run_cable_hands_its_state_to_the_toggle() {
         &path,
         r#"Patch(version: 1, modules: [
                 PatchModule(id: 1, kind: "loom.clock.transport@1"),
-                PatchModule(id: 2, kind: "loom.ui.button@1"),
+                PatchModule(id: 2, kind: "loom.control.button@1"),
             ], cables: [PatchCable(from: (2, "gate"), to: (1, "run"))])"#,
     )
     .unwrap();
@@ -2364,7 +2364,7 @@ fn a_loaded_run_cable_hands_its_state_to_the_toggle() {
 #[test]
 fn the_transport_position_moves_only_while_running() {
     let mut app = app();
-    let scale = app.session.controller.add_module("loom.phase.scale").unwrap();
+    let scale = app.session.controller.add_module("loom.phase.ratio").unwrap();
     let (_, filter, cutoff, widget) = env_and_filter(&mut app);
     app.session
         .controller
@@ -2426,7 +2426,7 @@ fn the_transport_position_moves_only_while_running() {
 fn removed_probes_lose_their_levels() {
     let mut app = app();
     let gate = app.session.controller.add_module("loom.math.constant").unwrap();
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
     app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
     app.commit();
     for _ in 0..20 {
@@ -2562,7 +2562,7 @@ fn the_snapshot_places_what_the_canvas_draws() {
 /// An app with one filter, its ID, and the index of its Cutoff.
 fn app_with_filter() -> (App, u32, usize) {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let id = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let cutoff = app
         .session
@@ -2753,7 +2753,7 @@ fn an_inspector_slider_gesture_closes_at_release_at_the_next_edit_and_at_undo() 
 #[test]
 fn a_release_clears_the_hold_after_a_mode_change() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.ui.button").unwrap();
+    let id = app.session.controller.add_module("loom.control.button").unwrap();
     app.commit();
     let node = app.session.controller.graph().node(id).unwrap();
     let mode = node.descriptor.param_index("mode").unwrap();
@@ -2777,7 +2777,7 @@ fn a_release_clears_the_hold_after_a_mode_change() {
 #[test]
 fn a_momentary_hold_makes_no_step_and_a_toggle_press_does() {
     let mut app = app();
-    let id = app.session.controller.add_module("loom.ui.button").unwrap();
+    let id = app.session.controller.add_module("loom.control.button").unwrap();
     app.commit();
     let node = app.session.controller.graph().node(id).unwrap();
     let mode = node.descriptor.param_index("mode").unwrap();
@@ -2829,7 +2829,7 @@ fn new_says_it_started_an_empty_patch() {
         .controller
         .graph()
         .nodes()
-        .filter(|(_, n)| n.descriptor.id == "loom.filter.svf");
+        .filter(|(_, n)| n.descriptor.id == "loom.filter.multimode");
     assert_eq!(filters.count(), 0, "module {id} went with the old patch");
 }
 

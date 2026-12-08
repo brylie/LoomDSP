@@ -171,9 +171,9 @@ fn each_number_line_says_its_line() {
         line(&c, id, &[], 0.058, None),
         "Pitch Constant number line. Semitones 7, out 0.058."
     );
-    let id = add(&mut c, "loom.ui.macro", &[("value", 0.3)]);
+    let id = add(&mut c, "loom.control.macro", &[("value", 0.3)]);
     assert_eq!(line(&c, id, &[], 0.3, None), "Macro number line. Value 0.30.");
-    let id = add(&mut c, "loom.level.scale", &[("factor", 0.5), ("offset", 0.1)]);
+    let id = add(&mut c, "loom.level.factor-offset", &[("factor", 0.5), ("offset", 0.1)]);
     assert_eq!(
         line(&c, id, &[0.4], 0.3, None),
         "Scale number line. Factor 0.50, offset 0.10. In 0.40, out 0.30."
@@ -230,7 +230,7 @@ fn remaps_rulers_are_its_own_range_ends() {
 #[test]
 fn scales_rulers_follow_the_offsets_chosen_range() {
     let mut c = controller();
-    let id = add(&mut c, "loom.level.scale", &[]);
+    let id = add(&mut c, "loom.level.factor-offset", &[]);
     let offset = c.graph().node(id).unwrap().descriptor.param_index("offset").unwrap();
     let ranges = |c: &Controller| {
         let node = c.graph().node(id).unwrap();
@@ -273,7 +273,7 @@ fn a_face_says_minus_and_never_minus_zero() {
 #[test]
 fn a_number_line_says_its_settings_with_and_without_a_reading() {
     let mut c = controller();
-    for (kind, setting) in [("loom.level.scale", "offset"), ("loom.level.clamp", "low")] {
+    for (kind, setting) in [("loom.level.factor-offset", "offset"), ("loom.level.clamp", "low")] {
         let id = add(&mut c, kind, &[(setting, 0.1)]);
         let node = c.graph().node(id).unwrap();
         let form = form_of(&c, id);
@@ -850,7 +850,7 @@ fn a_polyphonic_number_line_says_voice_1() {
         words(&ui)
     );
     let app = ui.app_mut();
-    let note = app.session.controller.add_module("loom.midi.note").unwrap();
+    let note = app.session.controller.add_module("loom.io.midi-note").unwrap();
     app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
     app.session
         .controller

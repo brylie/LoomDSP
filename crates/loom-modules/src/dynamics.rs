@@ -23,12 +23,12 @@ const RANGED: &[u32] = &[2, 3, 4];
 /// The modes that hold: Gate and Duck.
 const HELD: &[u32] = &[3, 4];
 
-/// `loom.dyn.dynamics`: one gain on both sides, from a level and a curve.
+/// `loom.fx.dynamics`: one gain on both sides, from a level and a curve.
 pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.dyn.dynamics",
+    id: "loom.fx.dynamics",
     version: 1,
     name: "Dynamics",
-    category: "Dynamics",
+    category: "Effect",
     family: loom_core::Family::FiltersAndEffects,
     description: "Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal.",
     inputs: &[
@@ -257,7 +257,7 @@ fn curve_preview(params: &[f32], x: f32) -> f32 {
     ((level_db + curve.gain_db(level_db) + 60.0) / 60.0).clamp(0.0, 1.0)
 }
 
-/// State for `loom.dyn.dynamics`.
+/// State for `loom.fx.dynamics`.
 #[derive(Clone)]
 struct Dynamics {
     sample_rate: f32,

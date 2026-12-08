@@ -23,7 +23,7 @@ fn modulated(name: &str) -> PathBuf {
     assert!(source.contains(modules), "the patch lists its modules");
     let source = source.replacen(
         modules,
-        &format!("{modules}\n        PatchModule(id: 12, kind: \"loom.ui.button@1\"),"),
+        &format!("{modules}\n        PatchModule(id: 12, kind: \"loom.control.button@1\"),"),
         1,
     );
     let end = source.rfind(')').expect("a patch ends with `)`");

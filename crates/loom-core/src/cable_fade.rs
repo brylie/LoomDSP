@@ -22,7 +22,7 @@ use crate::signal::hold_finite;
 /// (sub-patches.md, The modules the flattener adds).
 pub const SUM_MODULE: &str = "loom.struct.sum";
 /// Module ID of the hidden Stereo spread sum of a stack with spread.
-pub const SPREAD_SUM_MODULE: &str = "loom.struct.spread_sum";
+pub const SPREAD_SUM_MODULE: &str = "loom.struct.spread-sum";
 /// Module ID of the hidden Select of a select instance.
 pub const SELECT_MODULE: &str = "loom.struct.select";
 /// Module ID of the hidden Member of a select instance, whose value picks

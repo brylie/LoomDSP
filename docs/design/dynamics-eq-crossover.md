@@ -26,7 +26,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ## Dynamics (MT-DYN-01)
 
-`loom.dyn.dynamics`, category Dynamics, family Filters and effects.
+`loom.fx.dynamics`, category Dynamics, family Filters and effects.
 
 | | |
 |---|---|
@@ -94,7 +94,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ## EQ (MT-EQ-01)
 
-`loom.eq.eq`, category EQ, family Filters and effects.
+`loom.filter.eq`, category EQ, family Filters and effects.
 
 | | |
 |---|---|

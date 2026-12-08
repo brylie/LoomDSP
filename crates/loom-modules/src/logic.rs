@@ -16,7 +16,7 @@ mod step_select;
 pub use counter::COUNTER;
 pub use step_select::STEP_SELECT;
 
-/// `loom.logic.divide`: fires on the first trigger after a reset, then on
+/// `loom.clock.divide`: fires on the first trigger after a reset, then on
 /// every Nth.
 ///
 /// Counting starts again at each reset. Like every module a clock moves one
@@ -26,10 +26,10 @@ pub use step_select::STEP_SELECT;
 /// fires on the Nth trigger, so it counts whole groups; lowering N keeps
 /// that meaning. So an offset of N or more counts as N minus 1.
 pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.divide",
+    id: "loom.clock.divide",
     version: 1,
     name: "Clock Divide",
-    category: "Logic",
+    category: "Clock",
     family: loom_core::Family::TimeAndRhythm,
     description: "With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger.",
     inputs: &[

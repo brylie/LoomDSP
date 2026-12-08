@@ -70,4 +70,4 @@ Patch(
 ## See also
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
-- [SVF](loom.filter.svf.md)
+- [SVF](loom.filter.multimode.md)

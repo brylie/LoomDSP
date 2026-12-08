@@ -517,7 +517,7 @@ fn a_bundle_into_phase_is_read_from_voice_one() {
         };
         let mut parts = loom_core::create_engine(loom_modules::registry(), config);
         let c = &mut parts.controller;
-        let notes = c.add_module("loom.midi.note").unwrap();
+        let notes = c.add_module("loom.io.midi-note").unwrap();
         c.set_param_named(notes, "voices", 4.0).unwrap();
         let spread = c.add_module("loom.voice.spread").unwrap();
         common::set_wide(c, spread, "amount", 0.4);
@@ -663,7 +663,7 @@ fn major_then_minor(parts: &mut EngineParts, multiply: f32) {
         SlotData::Pattern(Arc::new(scales)),
     )
     .unwrap();
-    let times = c.add_module("loom.phase.scale").unwrap();
+    let times = c.add_module("loom.phase.ratio").unwrap();
     c.set_param_named(times, "multiply", multiply).unwrap();
     let trigger = c.add_module("loom.phase.trigger").unwrap();
     c.connect_named(times, "phase", trigger, "phase").unwrap();

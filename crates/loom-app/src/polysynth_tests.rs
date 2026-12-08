@@ -322,7 +322,7 @@ fn midi_notes_mode_says_the_choice_it_plays() {
         .app_mut()
         .session
         .controller
-        .add_module("loom.midi.note")
+        .add_module("loom.io.midi-note")
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.redraw();

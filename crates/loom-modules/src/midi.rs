@@ -6,12 +6,12 @@ use loom_core::{
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 
-/// `loom.midi.note`: polyphonic MIDI notes with per-voice expression.
+/// `loom.io.midi-note`: polyphonic MIDI notes with per-voice expression.
 pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.midi.note",
+    id: "loom.io.midi-note",
     version: 1,
     name: "MIDI Note",
-    category: "MIDI",
+    category: "I/O",
     family: loom_core::Family::Interface,
     description: "Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.",
     inputs: &[PortSpec {
@@ -463,15 +463,15 @@ impl Module for NoteIn {
     }
 }
 
-/// `loom.midi.controller`: one MIDI controller, the pitch bend, or channel
+/// `loom.io.midi-controller`: one MIDI controller, the pitch bend, or channel
 /// aftertouch as a signal (MT-IO-04).
 ///
 /// Spec: `docs/design/p1-modules.md`, Controller input.
 pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.midi.controller",
+    id: "loom.io.midi-controller",
     version: 1,
     name: "MIDI Controller",
-    category: "MIDI",
+    category: "I/O",
     family: loom_core::Family::Interface,
     description: "Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Controllers and aftertouch go from 0 to 1, bend from -1 to 1.",
     inputs: &[],
@@ -549,7 +549,7 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.midi.controller`.
+/// State for `loom.io.midi-controller`.
 #[derive(Clone)]
 struct ControllerIn {
     sample_rate: f32,

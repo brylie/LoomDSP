@@ -69,10 +69,10 @@ const FLAT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Flat"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.phase.generator@1"),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.svf@1", params: {"cutoff": 800.0}),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}),
         PatchModule(id: 5, kind: "loom.mod.lfo@1"),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 10, kind: "loom.clock.transport@1"),

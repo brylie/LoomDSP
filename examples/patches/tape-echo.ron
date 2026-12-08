@@ -20,9 +20,9 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96.0}, position: Some((-525.0, 300.0))),
         PatchModule(id: 2, kind: "loom.clock.clock@1", params: {"rate": 9.0}, position: Some((-525.0, -540.0))),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.003, "curve": 0.45, "decay": 0.2, "mode": 1.0}, position: Some((-180.0, -360.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.003, "curve": 0.45, "decay": 0.2, "mode": 1.0}, position: Some((-180.0, -360.0))),
         PatchModule(id: 4, kind: "loom.osc.saw@1", params: {"octave": -1.0}, position: Some((-525.0, -60.0))),
-        PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1800.0, "resonance": 0.3}, position: Some((-180.0, -60.0))),
+        PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1800.0, "resonance": 0.3}, position: Some((-180.0, -60.0))),
         PatchModule(id: 6, kind: "loom.level.amp@1", params: {"gain": 0.35}, position: Some((150.0, -90.0))),
         PatchModule(id: 7, kind: "loom.fx.delay@1", params: {"mode": 1.0, "time_mode": 1.0, "time_note": 10.0, "feedback": 55.0, "tone": -0.25, "wobble": 60.0, "spread": 70.0, "mix": 0.4}, position: Some((480.0, -90.0))),
         PatchModule(id: 8, kind: "loom.io.audio-out@1", position: Some((960.0, 300.0))),

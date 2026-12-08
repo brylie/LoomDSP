@@ -210,7 +210,7 @@ fn an_edit_while_the_copy_waits_is_asked_about() {
     crash(&tmp);
     let (mut app, held) = restoring(&tmp);
     app.edit(|app| {
-        app.session.controller.add_module("loom.filter.svf").unwrap();
+        app.session.controller.add_module("loom.filter.multimode").unwrap();
         app.commit();
     });
     assert!(app.run_held_work(0));

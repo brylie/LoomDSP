@@ -440,7 +440,7 @@ fn a_loud_side_turns_both_sides_down() {
         let left = c.add_module("loom.math.constant").unwrap();
         let right = c.add_module("loom.math.constant").unwrap();
         let join = c.add_module("loom.mix.join").unwrap();
-        let dynamics = c.add_module("loom.dyn.dynamics").unwrap();
+        let dynamics = c.add_module("loom.fx.dynamics").unwrap();
         let split = c.add_module("loom.mix.split").unwrap();
         c.set_param_named(left, "value", 1.0).unwrap();
         c.set_param_named(right, "value", 0.01).unwrap();
