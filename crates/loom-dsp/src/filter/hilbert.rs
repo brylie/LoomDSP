@@ -7,7 +7,9 @@
 //! Processing in Communications, 1969; A. V. Oppenheim and R. W. Schafer,
 //! *Discrete-Time Signal Processing*, chapter 12. The coefficients are fixed
 //! digital constants, fitted by `scripts/hilbert_pair_fit.py`
-//! (`docs/design/filters.md`, rules 41 and 42).
+//! (`docs/design/filters.md`, rules 41 and 42). To fit them again, run
+//! `uv run --no-project --with numpy --with scipy python -I
+//! scripts/hilbert_pair_fit.py`; it prints the same numbers on every run.
 //!
 //! ```
 //! use loom_dsp::filter::hilbert::Hilbert;
