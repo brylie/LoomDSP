@@ -269,7 +269,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Drive (MT-FX-14)
 
-`loom.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "Six kinds of drive, from warm saturation to fuzz: pick a Mode, then set how hard to push it."
+`loom.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it."
 
 A filter before, a curve, filters after, and level match, set by one Mode list. It is a module of its own that reuses the Shaper's curves, method, and DC blocker from `loom-dsp`. Its structure, low-order filters around a static curve, is the usual one for a drive (Yeh, Abel, and Smith 2007, sections 1 and 6).
 

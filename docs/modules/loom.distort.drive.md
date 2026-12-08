@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Six kinds of drive, from warm saturation to fuzz: pick a Mode, then set how hard to push it.
+Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it.
 
 | | |
 |---|---|

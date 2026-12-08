@@ -69,7 +69,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
     name: "Drive",
     category: "Distortion",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Six kinds of drive, from warm saturation to fuzz: pick a Mode, then set how hard to push it.",
+    description: "Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it.",
     inputs: &[PortSpec {
         name: "in",
         label: "Input",
