@@ -175,27 +175,26 @@ fn a_late_note_keeps_its_length() {
 }
 
 /// Criterion: a new rise while a late note sounds gives a one-sample low
-/// first. The first note is late by most of the delay, the second, right
-/// after it, is due while the first still sounds.
+/// first. Notes 6 frames apart and late by up to 48 frames (1 ms, the
+/// time mapping's floor) overlap often, but no more than 9 wait at once, so
+/// none is dropped. Without the low
+/// sample two notes would merge into one span, so the output has exactly
+/// as many notes as the input.
 #[test]
 fn a_note_due_while_a_late_one_sounds_gets_a_low_sample() {
-    // Notes of 5 frames, 6 frames apart, late by up to 200 frames at
-    // 48 kHz: many fall due while an earlier one still sounds.
-    let gate = Signal::from_fn(|f| if f % 6 < 5 { 1.0 } else { 0.0 });
+    // 250 notes of 5 frames, 6 frames apart, then silence for the late
+    // ones to finish.
+    let gate = Signal::from_fn(|f| if f < 1_500 && f % 6 < 5 { 1.0 } else { 0.0 });
+    let rises = (0..1_500).filter(|f| f % 6 == 0).count();
     let render = Harness::new(&VARIATION)
         .frames(2_000)
-        .param("delay", 0.004)
+        .param("delay", 0.001)
         .param("seed", 3.0)
         .input("gate", gate)
         .check_block_sizes();
     let spans = note_spans(render.output("gate"));
-    assert!(spans.len() > 10, "{} notes", spans.len());
-    // Every note lasts at least one sample, and notes never touch: there is
-    // a low sample between any two.
-    for pair in spans.windows(2) {
-        assert!(pair[0].1 > pair[0].0);
-        assert!(pair[1].0 > pair[0].1, "{pair:?}");
-    }
+    assert_eq!(rises, 250);
+    assert_eq!(spans.len(), rises, "{spans:?}");
     // Some notes were cut short by a note that fell due.
     assert!(spans.iter().any(|&(start, end)| end - start < 5), "{spans:?}");
 }
@@ -231,6 +230,28 @@ fn reset_starts_the_choices_again() {
         .input(
             "reset",
             Signal::from_fn(|f| if (2_000..2_005).contains(&f) { 1.0 } else { 0.0 }),
+        )
+        .check_block_sizes();
+    let spans = note_spans(render.output("gate"));
+    let delays: Vec<usize> = spans.iter().map(|&(start, _)| (start - 10) % 200).collect();
+    assert_eq!(delays.len(), 20);
+    assert_eq!(delays[..10], delays[10..], "{delays:?}");
+}
+
+/// A reset on the same frame as a rise acts first (M2 rule 2): the rise
+/// draws the first numbers of the seed, so the note after the reset is
+/// as late as the first note.
+#[test]
+fn a_reset_on_a_rise_acts_before_the_draw() {
+    let render = Harness::new(&VARIATION)
+        .frames(FRAMES)
+        .param("delay", 0.002)
+        .param("seed", 7.0)
+        .input("gate", notes())
+        // Rises on the eleventh note's rise, frame 2,010.
+        .input(
+            "reset",
+            Signal::from_fn(|f| if (2_010..2_015).contains(&f) { 1.0 } else { 0.0 }),
         )
         .check_block_sizes();
     let spans = note_spans(render.output("gate"));

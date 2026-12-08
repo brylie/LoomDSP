@@ -55,7 +55,7 @@ Put it after a note source to send some notes one way and the rest another: low 
 
 ## Example patch
 
-A random melody over two octaves: notes below middle C play a sine bass, and the rest a saw.
+A random melody over two octaves, snapped to the patch scale: notes below middle C play a sine bass, and the rest a saw.
 
 ```ron
 Patch(
@@ -73,13 +73,15 @@ Patch(
         PatchModule(id: 9, kind: "loom.level.amplifier@1", params: {"gain": 0.15}),
         PatchModule(id: 10, kind: "loom.mix.mixer@1"),
         PatchModule(id: 11, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 12, kind: "loom.pitch.quantise@1"),
     ],
     cables: [
         PatchCable(from: (1, "trigger"), to: (2, "trigger")),
         PatchCable(from: (1, "gate"), to: (3, "gate")),
-        PatchCable(from: (2, "out"), to: (3, "pitch")),
-        PatchCable(from: (2, "out"), to: (4, "pitch")),
-        PatchCable(from: (2, "out"), to: (5, "pitch")),
+        PatchCable(from: (2, "out"), to: (12, "in")),
+        PatchCable(from: (12, "out"), to: (3, "pitch")),
+        PatchCable(from: (12, "out"), to: (4, "pitch")),
+        PatchCable(from: (12, "out"), to: (5, "pitch")),
         PatchCable(from: (3, "gate"), to: (6, "gate")),
         PatchCable(from: (3, "rest"), to: (7, "gate")),
         PatchCable(from: (4, "out"), to: (8, "in")),

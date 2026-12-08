@@ -188,7 +188,7 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// One note that plays, in output time.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Waiting {
     /// The frame its gate rises at.
     start: u64,
@@ -254,6 +254,15 @@ impl Variation {
     /// The four amounts, in the order of `amounts`.
     const AMOUNTS: [usize; 4] = [Self::CHANCE, Self::DELAY, Self::VELOCITY, Self::SCALE_STEPS];
 
+    /// The fixed value an unpatched input reads (ADR-0043), so the held
+    /// pitch and velocity start from the descriptor and not a literal.
+    const fn port_default(port: usize) -> f32 {
+        match VARIATION.inputs[port].default {
+            PortDefault::Value(value) => value,
+            _ => panic!("Note Variation's inputs have fixed-value defaults"),
+        }
+    }
+
     /// A voice with every parameter at its default and no note.
     fn new(sample_rate: f32) -> Self {
         let mut variation = Self {
@@ -275,11 +284,21 @@ impl Variation {
             was_high: false,
             offset: 0.0,
             factor: 1.0,
-            pitch: 0.0,
-            velocity: 1.0,
+            pitch: Self::port_default(Self::PITCH_IN),
+            velocity: Self::port_default(Self::VELOCITY_IN),
         };
         variation.restart(1);
         variation
+    }
+
+    /// Amount `n` of `AMOUNTS`, with a non-finite value read as its default
+    /// (note effects, rule 6).
+    fn amount(n: usize, value: f32) -> f32 {
+        if value.is_finite() {
+            value
+        } else {
+            VARIATION.params[Self::AMOUNTS[n]].default
+        }
     }
 
     /// Starts the four streams again from `seed`.
@@ -406,15 +425,7 @@ impl Module for Variation {
             let was_high = self.gate.is_high();
             let high = self.gate.read(io.input(Self::GATE_IN)[frame]);
             if high && !was_high {
-                // A non-finite amount reads its default (rule 6).
-                let amounts = std::array::from_fn(|n| {
-                    let value = params[n].at_or(frame, self.amounts[n]);
-                    if value.is_finite() {
-                        value
-                    } else {
-                        VARIATION.params[Self::AMOUNTS[n]].default
-                    }
-                });
+                let amounts = std::array::from_fn(|n| Self::amount(n, params[n].at_or(frame, self.amounts[n])));
                 self.rise(ctx, own, frame, pitch, amounts);
             } else if !high && was_high {
                 self.fall();
@@ -473,3 +484,6 @@ impl Module for Variation {
         true
     }
 }
+
+#[cfg(test)]
+mod tests;

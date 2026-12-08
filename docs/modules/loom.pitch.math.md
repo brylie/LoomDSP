@@ -64,7 +64,7 @@ Put a pitch through it to move it in ways a player means: a third up in key, an 
 
 ## Example patch
 
-A random melody snapped to C major, played on a saw, with Pitch Math adding a third above it in key on a slightly detuned pair.
+A random melody snapped to C major, played on a saw, with Pitch Math adding a third above, as a detuned pair, over the root.
 
 ```ron
 Patch(
