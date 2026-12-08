@@ -7,7 +7,7 @@
 //! `loom_theory::snap::steps_from`, in cents, in `f64`, on the scale the
 //! `scale` setting picks (note effects, rule 5).
 
-use super::{own_bits, own_scale_slot, scale_param};
+use super::{own_scale, own_scale_slot, scale_param, step_pitch};
 use loom_core::scale::Scale;
 use loom_core::signal::hold_finite;
 use loom_core::{
@@ -15,11 +15,7 @@ use loom_core::{
     PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_rt::Smoothed;
-use loom_theory::snap::steps_from;
-
-/// Cents in one unit of pitch: 0.1 per octave, so 1,200 cents are 0.1, as
-/// `loom_theory::snap::cents_of_pitch` counts them.
-const CENTS_PER_PITCH: f64 = 12_000.0;
+use loom_theory::snap::CENTS_PER_PITCH;
 
 /// A pitch port of Pitch Math: `Downmix` for an input, so a bundle copies
 /// the module per voice, and `PerChannel` for an output.
@@ -215,11 +211,7 @@ impl PitchMath {
     /// ratio. 0 everywhere returns `pitch` unchanged.
     fn moved(tuning: &loom_core::scale::Tuning, scale: Scale, pitch: f64, moves: [i32; 5]) -> f64 {
         let [steps, octave, semitones, top, bottom] = moves;
-        let stepped = if steps == 0 {
-            pitch
-        } else {
-            steps_from(tuning, scale, pitch * CENTS_PER_PITCH, steps) / CENTS_PER_PITCH
-        };
+        let stepped = step_pitch(tuning, scale, pitch, steps);
         let ratio = if top == bottom {
             0.0
         } else {
@@ -235,9 +227,7 @@ impl Module for PitchMath {
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let tuning = *ctx.tuning();
         let count = tuning.count();
-        let own = self
-            .own
-            .then(|| Scale::new(0, own_bits(io, Self::SCALE_DATA)).fit(count));
+        let own = self.own.then(|| own_scale(io, Self::SCALE_DATA, count));
         let params = Self::WHOLE.map(|index| io.param(index));
         let spread_param = io.param(Self::SPREAD);
         for frame in 0..io.frames() {

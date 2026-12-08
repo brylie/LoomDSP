@@ -99,3 +99,22 @@ fn a_turned_range_reaches_the_next_note() {
     assert!((10..100).all(|f| high(&render, "gate", f)));
     assert!((200..300).all(|f| high(&render, "rest", f)));
 }
+
+/// Every MIDI note, as its `f32` pitch from `pitch_of`, passes a range that
+/// starts and ends on it: an `f32` pitch can land a hair under its semitone
+/// (63 reads 62.999996), and the note ends still include it.
+#[test]
+fn every_note_passes_a_range_of_itself() {
+    let tuning = loom_core::scale::Tuning::EQUAL_12;
+    for semitone in -60i32..=67 {
+        let pitch = tuning.pitch_of(semitone.rem_euclid(12) as usize, semitone.div_euclid(12));
+        let render = Harness::new(&FILTER)
+            .frames(40)
+            .param("lowest_note", semitone as f32)
+            .param("highest_note", semitone as f32)
+            .input("pitch", Signal::constant(pitch))
+            .input("gate", gate(10, 30))
+            .check_block_sizes();
+        assert!(high(&render, "gate", 20), "semitone {semitone}");
+    }
+}

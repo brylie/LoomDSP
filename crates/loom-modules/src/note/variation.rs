@@ -9,7 +9,7 @@
 //! A late note waits in a small queue of output times. The queue is a fixed
 //! array, so nothing is allocated while the module runs.
 
-use crate::pitch::{own_bits, own_scale_slot, scale_param};
+use crate::pitch::{own_scale, own_scale_slot, scale_param, step_pitch};
 use crate::rand::{VARIATION_STREAMS, seed_from, seed_param, stream};
 use loom_core::scale::Scale;
 use loom_core::signal::{EdgeDetector, GateReader, hold_finite};
@@ -18,10 +18,6 @@ use loom_core::{
     PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::random::Rng;
-use loom_theory::snap::steps_from;
-
-/// Cents in one unit of pitch: 0.1 per octave.
-const CENTS_PER_PITCH: f64 = 12_000.0;
 
 /// The most notes that wait at once. A note that would be one more does not
 /// play (note effects, Note variation).
@@ -305,8 +301,8 @@ impl Variation {
         }
         let tuning = ctx.tuning();
         let scale = own.unwrap_or_else(|| ctx.scale_at(frame).scale.fit(tuning.count()));
-        let cents = f64::from(pitch) * CENTS_PER_PITCH;
-        (steps_from(tuning, scale, cents, steps) - cents) / CENTS_PER_PITCH
+        let pitch = f64::from(pitch);
+        step_pitch(tuning, scale, pitch, steps) - pitch
     }
 
     /// A new note rises on the input at `frame`: draws its four numbers, and
@@ -389,9 +385,7 @@ impl Module for Variation {
             self.restart(self.active);
         }
         let count = ctx.tuning().count();
-        let own = self
-            .own
-            .then(|| Scale::new(0, own_bits(io, Self::SCALE_DATA)).fit(count));
+        let own = self.own.then(|| own_scale(io, Self::SCALE_DATA, count));
         let seed = io.param(Self::SEED);
         let params = Self::AMOUNTS.map(|index| io.param(index));
         for frame in 0..io.frames() {

@@ -151,6 +151,21 @@ fn scale_steps_count_on_the_input_note() {
     all_near(&render, "pitch", pitch(500.0));
 }
 
+/// One scale step from F5, as the `f32` pitch a keyboard sends, gives G5.
+/// F5's `f32` lands a hair under F5, and the move must still count from F
+/// and not from the E below it (`ANCHOR_TOLERANCE` in `loom_theory::snap`).
+#[test]
+fn one_step_from_f5_gives_g5() {
+    let tuning = Tuning::EQUAL_12;
+    let render = Harness::new(&MATH)
+        .frames(64)
+        .scale_tables(tables(&MAJOR))
+        .param("scale_steps", 1.0)
+        .input("pitch", Signal::constant(tuning.pitch_of(5, 1)))
+        .check_block_sizes();
+    all_near(&render, "pitch", tuning.pitch_of(7, 1));
+}
+
 /// With `scale` Own, the slot's scale is used and the patch scale is not:
 /// 2 steps from C in an own C minor give Eb while the patch is C major.
 #[test]

@@ -3,6 +3,7 @@
 //! (`docs/design/p2-modules.md`), and the own-scale pieces every
 //! scale-aware module shares (TR-08, scale-and-tuning.md, Scale awareness).
 
+use loom_core::scale::{Scale, Tuning};
 use loom_core::{DataDefault, DataKind, DataSlotSpec, LaneKind, ParamOptions, ParamSpec, PatternSpec, PortIo};
 
 mod math;
@@ -74,4 +75,22 @@ pub(crate) fn own_bits(io: &PortIo<'_>, slot: usize) -> u64 {
     (0..CLASSES).fold(0u64, |bits, class| {
         bits | (u64::from(pattern.step(0, class).on) << class)
     })
+}
+
+/// The own scale in data slot `slot`, fitted to a tuning of `count`
+/// classes. It counts no steps from a root, so its root is 0.
+pub(crate) fn own_scale(io: &PortIo<'_>, slot: usize, count: usize) -> Scale {
+    Scale::new(0, own_bits(io, slot)).fit(count)
+}
+
+/// `pitch`, in LoomDSP's units, moved `steps` notes along `scale`: through
+/// cents in `f64` and `loom_theory::snap::steps_from`, and back
+/// (`docs/design/note-effects.md`, Moving a pitch by scale steps). Pitch
+/// Math and Note Variation share it. 0 steps return `pitch` unchanged.
+pub(crate) fn step_pitch(tuning: &Tuning, scale: Scale, pitch: f64, steps: i32) -> f64 {
+    use loom_theory::snap::{CENTS_PER_PITCH, steps_from};
+    if steps == 0 {
+        return pitch;
+    }
+    steps_from(tuning, scale, pitch * CENTS_PER_PITCH, steps) / CENTS_PER_PITCH
 }

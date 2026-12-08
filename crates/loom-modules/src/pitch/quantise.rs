@@ -9,7 +9,7 @@
 //! reset, a key change, a tuning change, an empty scale, and an input that
 //! is not a number do.
 
-use super::{own_bits, own_scale_slot, scale_param};
+use super::{own_scale_slot, scale_param};
 use loom_core::scale::{Scale, Tuning};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
@@ -173,7 +173,7 @@ impl Quantiser {
     /// on, until the slot is edited. The scale counts no steps, so its root
     /// is 0.
     fn own_scale(io: &PortIo<'_>, count: usize) -> Scale {
-        Scale::new(0, own_bits(io, SCALE_DATA)).fit(count)
+        super::own_scale(io, SCALE_DATA, count)
     }
 
     /// Holds `note` and its band in `scale`, and says whether `changed`

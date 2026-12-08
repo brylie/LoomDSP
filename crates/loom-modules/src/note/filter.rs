@@ -153,6 +153,11 @@ pub static FILTER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// How far outside a note end, in semitones, a pitch still counts as on
+/// it: far above an `f32` pitch's rounding, far below a tuning's smallest
+/// interval.
+const SEMITONE_SLACK: f32 = 1e-4;
+
 /// Where the note that sounds was sent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Route {
@@ -215,9 +220,9 @@ impl NoteFilter {
 
     /// True when `value` lies between `a` and `b`, both included, whichever
     /// is lower (panel widgets, Range: a crossed range reads the lower value
-    /// as the low end).
-    fn between(value: f32, a: f32, b: f32) -> bool {
-        a.min(b) <= value && value <= a.max(b)
+    /// as the low end), give or take `slack`.
+    fn between(value: f32, a: f32, b: f32, slack: f32) -> bool {
+        a.min(b) - slack <= value && value <= a.max(b) + slack
     }
 }
 
@@ -240,8 +245,10 @@ impl Module for NoteFilter {
                     std::array::from_fn(|i| params[i].at_or(frame, self.ends[i]));
                 // 0.1 per octave, so a semitone is 1/120.
                 let semitones = self.pitch * 120.0;
-                self.route = if Self::between(semitones, low_note, high_note)
-                    && Self::between(self.velocity, low_velocity, high_velocity)
+                // A note's f32 pitch can land a hair under its semitone
+                // (63 reads 62.999996), so a note end has a little slack.
+                self.route = if Self::between(semitones, low_note, high_note, SEMITONE_SLACK)
+                    && Self::between(self.velocity, low_velocity, high_velocity, 0.0)
                 {
                     Route::In
                 } else {

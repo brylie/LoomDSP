@@ -264,3 +264,43 @@ fn the_root_does_not_change_a_move() {
         }
     }
 }
+
+/// Every note of a scale, built as its `f32` pitch from `pitch_of`, moves
+/// to the scale note `steps` away, within a thousandth of a cent. An `f32`
+/// pitch's cents land a little under the note, and the anchor's tolerance
+/// keeps that from anchoring on the note below (note-effects.md, Moving a
+/// pitch by scale steps).
+fn every_note_moves_to_its_neighbour(tuning: Tuning, classes: &[usize]) {
+    let scale = Scale::from_classes(0, classes);
+    let notes = classes.len() as i32;
+    for octave in -5..=5 {
+        for (place, &class) in classes.iter().enumerate() {
+            let cents = cents_of_pitch(tuning.pitch_of(class, octave));
+            for steps in [-7, -2, -1, 1, 2, 7] {
+                let moved = place as i32 + steps;
+                let target = tuning.cents_of(
+                    classes[moved.rem_euclid(notes) as usize],
+                    octave + moved.div_euclid(notes),
+                );
+                let got = steps_from(&tuning, scale, cents, steps);
+                assert!(
+                    (got - target).abs() < 1e-3,
+                    "class {class} octave {octave} by {steps}: {got} against {target}"
+                );
+            }
+        }
+    }
+}
+
+/// Every note of C major in 12 equal, octaves −5 to +5, moves by ±1, ±2,
+/// and ±7 steps to the right note: F5 up one is G5, not F#5.
+#[test]
+fn every_note_of_c_major_moves_to_the_right_note() {
+    every_note_moves_to_its_neighbour(Tuning::EQUAL_12, &MAJOR);
+}
+
+/// Every note of a seven-note scale in 19 equal moves to the right note.
+#[test]
+fn every_note_of_a_19_equal_scale_moves_to_the_right_note() {
+    every_note_moves_to_its_neighbour(BuiltIn::Equal19.tuning(), &[0, 3, 6, 8, 11, 14, 17]);
+}

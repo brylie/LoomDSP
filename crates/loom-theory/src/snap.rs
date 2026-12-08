@@ -20,7 +20,14 @@ use crate::scale::Scale;
 use crate::tuning::Tuning;
 
 /// Cents in one unit of LoomDSP pitch: 0.1 is an octave of 1,200 cents.
-const CENTS_PER_PITCH: f64 = 12_000.0;
+pub const CENTS_PER_PITCH: f64 = 12_000.0;
+
+/// How far above a pitch a scale note may be and still be its anchor in
+/// [`steps_from`], in cents. A note's pitch is an `f32` from
+/// [`Tuning::pitch_of`], so its cents can land about 1e-5 cents under the
+/// note itself; 0.01 cents is far above that rounding and far below any
+/// interval a tuning has.
+pub const ANCHOR_TOLERANCE: f64 = 0.01;
 
 /// A pitch in LoomDSP's units as cents from pitch 0.0, exactly.
 #[inline]
@@ -117,15 +124,17 @@ pub fn contains(tuning: &Tuning, scale: Scale, note: Note) -> bool {
 /// distance from its anchor, in cents (note-effects.md, Moving a pitch by
 /// scale steps).
 ///
-/// The anchor is the scale note at or below `cents`, the rule Chord uses to
+/// The anchor is the scale note at or below `cents`, or up to
+/// [`ANCHOR_TOLERANCE`] above it, so a note's own `f32` pitch anchors on
+/// that note. This is the rule Chord uses to
 /// count scale steps from a root that is not in the scale (p2-modules.md,
 /// Resolving a chord, item 3). It moves `steps` notes, up for a positive
 /// count and down for a negative one, on into the next or the last period,
 /// and the result keeps `cents`' distance above it, so a bent note stays as
 /// bent and a scale note lands on a scale note. A scale with no class of the
 /// tuning in counts as chromatic. `steps` of 0, and a `cents` that is not
-/// finite, return `cents` unchanged. The cost is one pass over the tuning's
-/// classes, however many steps.
+/// finite, return `cents` unchanged. The cost does not grow with the number
+/// of steps: a few passes over the tuning's classes.
 #[inline]
 pub fn steps_from(tuning: &Tuning, scale: Scale, cents: f64, steps: i32) -> f64 {
     if steps == 0 || !cents.is_finite() {
@@ -138,8 +147,9 @@ pub fn steps_from(tuning: &Tuning, scale: Scale, cents: f64, steps: i32) -> f64 
     } else {
         fitted
     };
-    let octave = (cents / tuning.period_cents()).floor() as i32;
-    let Some(anchor) = highest_at_or_below(tuning, scale, octave, cents) else {
+    let reach = cents + ANCHOR_TOLERANCE;
+    let octave = (reach / tuning.period_cents()).floor() as i32;
+    let Some(anchor) = highest_at_or_below(tuning, scale, octave, reach) else {
         return cents;
     };
     // The anchor's place among the scale's classes, lowest first.
