@@ -21,12 +21,17 @@ fn clock() -> Signal {
     Signal::from_fn(|f| if f >= 100 && (f - 100) % 200 < 10 { 1.0 } else { 0.0 })
 }
 
+/// Retrigger, the `mode` that gives each step its own rise.
+const RETRIGGER: f32 = 3.0;
+
 /// The Arpeggiator in Clock mode with C, E, and G down from frame 0, given
-/// out of order (G, C, E), in `pattern`.
+/// out of order (G, C, E), in `pattern`. It plays in Retrigger, so the first
+/// note, which lasts to the second clock, does not tie into the next.
 fn three_keys(pattern: f32) -> Harness {
     Harness::new(&ARPEGGIATOR)
         .frames(2_100)
         .param("read", 1.0)
+        .param("mode", RETRIGGER)
         .param("pattern", pattern)
         .bundle_input("pitch", vec![pitch(7), pitch(0), pitch(4)])
         .bundle_input("gate", (0..3).map(|_| gate(0, 5_000)).collect())
@@ -69,6 +74,7 @@ fn as_played_keeps_the_key_order() {
         .frames(1_300)
         .param("read", 1.0)
         .param("pattern", 3.0)
+        .param("mode", RETRIGGER)
         .bundle_input("pitch", vec![pitch(0), pitch(4), pitch(7)])
         // G, then C, then E.
         .bundle_input("gate", vec![gate(20, 5_000), gate(30, 5_000), gate(10, 5_000)])
@@ -167,4 +173,136 @@ fn each_note_keeps_its_keys_velocity() {
         .check_block_sizes();
     let velocities: Vec<f32> = played(&render, 1).iter().take(3).map(|n| n.velocity).collect();
     assert_eq!(velocities, vec![0.6, 0.9, 0.3]);
+}
+
+/// Releasing the last key ends the note that plays on that frame, in Clock
+/// mode before a second clock has come.
+#[test]
+fn the_last_release_ends_the_note_after_one_clock() {
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(1_000)
+        .param("read", 1.0)
+        .input("pitch", pitch(4))
+        .input("gate", gate(0, 180))
+        .input("clock", clock())
+        .check_block_sizes();
+    let notes: Vec<(usize, usize)> = played(&render, 1).iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(notes, vec![(100, 180)]);
+}
+
+/// With nothing on `phase`, stopping the transport ends the note that plays
+/// on the stop frame, though the key stays down.
+#[test]
+fn a_transport_stop_ends_the_note_under_the_bar_phase() {
+    let stop_frame = 1_200;
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(4_000)
+        .transport(TransportSettings::default())
+        .transport_at(
+            stop_frame as f64 / 48_000.0,
+            TransportSettings {
+                running: false,
+                ..TransportSettings::default()
+            },
+        )
+        .input("pitch", pitch(0))
+        .input("gate", gate(0, 20_000))
+        .check_block_sizes();
+    let notes: Vec<(usize, usize)> = played(&render, 1).iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(notes, vec![(0, stop_frame)]);
+}
+
+/// In Legato on one voice, Gate length 1 ties the steps: the gate stays high
+/// and the pitch moves on each step. Retrigger gives each step a one-sample
+/// low instead.
+#[test]
+fn legato_at_full_gate_length_ties_the_steps() {
+    let tied = |mode: f32| {
+        Harness::new(&ARPEGGIATOR)
+            .frames(800)
+            .param("read", 1.0)
+            .param("gate_length", 1.0)
+            .param("mode", mode)
+            .bundle_input("pitch", vec![pitch(0), pitch(4)])
+            .bundle_input("gate", (0..2).map(|_| gate(0, 5_000)).collect())
+            .input("clock", clock())
+            .check_block_sizes()
+    };
+    let legato = tied(2.0);
+    let notes: Vec<(usize, usize)> = played(&legato, 1).iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(notes, vec![(100, 800)]);
+    let pitches = legato.voice_output("pitch", 0, 0);
+    assert_eq!((pitches[150] * 120.0).round(), 0.0);
+    assert_eq!((pitches[350] * 120.0).round(), 4.0);
+    let retrigger = tied(RETRIGGER);
+    let notes: Vec<(usize, usize)> = played(&retrigger, 1).iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(notes, vec![(100, 300), (301, 500), (501, 700), (701, 800)]);
+}
+
+/// The first frame enters a step: a note entered past its gate length lasts
+/// to the next step, and the next note ends at its gate length.
+#[test]
+fn a_note_entered_past_its_gate_length_lasts_to_the_next_step() {
+    // One cycle per 1,000 frames from 0.7, so the first step boundary is at
+    // frame 300.
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(1_200)
+        .param("division", 1.0)
+        .param("mode", RETRIGGER)
+        .input("phase", Signal::from_fn(|f| ((0.7 + f as f64 / 1_000.0) % 1.0) as f32))
+        .input("pitch", pitch(0))
+        .input("gate", gate(0, 5_000))
+        .check_block_sizes();
+    let notes: Vec<(usize, usize)> = played(&render, 1).iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(notes, vec![(0, 300), (301, 800)]);
+}
+
+/// A key pressed between steps waits for the next step.
+#[test]
+fn a_key_pressed_between_steps_waits_for_the_next_step() {
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(800)
+        .param("read", 1.0)
+        .input("pitch", pitch(2))
+        .input("gate", gate(150, 5_000))
+        .input("clock", clock())
+        .check_block_sizes();
+    assert_eq!(played(&render, 1)[0].start, 300);
+}
+
+/// Adding a key moves on from where the pattern is, not from its start.
+#[test]
+fn an_added_key_keeps_the_place_in_the_pattern() {
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(1_300)
+        .param("read", 1.0)
+        .param("mode", RETRIGGER)
+        .bundle_input("pitch", vec![pitch(0), pitch(4), pitch(7)])
+        // C and E from the start; G joins after the second note.
+        .bundle_input("gate", vec![gate(0, 5_000), gate(0, 5_000), gate(350, 5_000)])
+        .input("clock", clock())
+        .check_block_sizes();
+    // Count 0 and 1 play C and E; count 2 of C E G is G, then C, E, G.
+    assert_eq!(melody(&render), vec![0, 4, 7, 0, 4, 7]);
+}
+
+/// In Clock mode a reset forgets the time between clocks, so the next note
+/// lasts its whole step again.
+#[test]
+fn a_clock_reset_forgets_the_interval() {
+    let render = three_keys(0.0)
+        .param("gate_length", 0.25)
+        // Between the fourth and fifth clocks.
+        .input("reset", gate(750, 760))
+        .check_block_sizes();
+    let notes = played(&render, 1);
+    assert_eq!(notes[3].end - notes[3].start, 50, "{notes:?}");
+    // The note at the fifth clock, after the reset, lasts to the sixth.
+    assert_eq!((notes[4].start, notes[4].end), (900, 1_100), "{notes:?}");
+}
+
+/// `Module::reset` returns the Arpeggiator to its start.
+#[test]
+fn module_reset_returns_to_the_start() {
+    three_keys(4.0).param("seed", 3.0).check_reset();
 }

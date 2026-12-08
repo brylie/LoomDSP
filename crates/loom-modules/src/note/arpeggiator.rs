@@ -4,8 +4,10 @@
 //! It is a note source (Rules for sources), built from the shared halves in
 //! `crate::note::stream` and Chord's step reader (`crate::steps`). Each frame
 //! runs in this order: `reset`; the keys' note-offs and note-ons, which
-//! change the held set; the end of the note that plays, when its gate length
-//! has passed; then the step, which ends that note and starts the next.
+//! change the held set, and the end of the note that plays when the last key
+//! is released or the transport stops under the bar phase; the end of the
+//! note that plays, when its gate length has passed; then the step, which
+//! starts the next note and ends the one before.
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{ARPEGGIATOR_STREAM, seed_from, seed_param, stream};
@@ -227,13 +229,30 @@ struct Key {
     order: u64,
 }
 
-/// The note that plays, and when it ends.
+/// The note that plays, and when it ends. The gate length and the division
+/// are read on its step and kept for it (rule 3).
 #[derive(Clone, Copy, Debug)]
 struct Playing {
     id: NoteId,
-    /// Clock mode's end frame; `None` until two clocks have come, so the
-    /// note lasts the whole step.
-    end: Option<u64>,
+    /// When it ends, or `None` when it lasts to the next step.
+    end: Option<End>,
+}
+
+/// When the note that plays ends.
+#[derive(Clone, Copy, Debug)]
+enum End {
+    /// Clock mode: the end frame.
+    Frame(u64),
+    /// Phase mode: when `start` plus the steps of phase passed since `from`
+    /// reaches `length`. A step that starts on a step's edge has `start` 0;
+    /// one entered inside a step, on the first frame or after a reset, has
+    /// its place in that step.
+    Phase {
+        from: f64,
+        start: f64,
+        division: u32,
+        length: f32,
+    },
 }
 
 /// The Arpeggiator's state, all fixed-size (hard rule 1).
@@ -265,6 +284,11 @@ struct Arpeggiator {
     /// The frame of the last clock step, and the frames between the last two.
     last_clock: Option<u64>,
     interval: Option<u64>,
+    /// True until the first step after the start or a reset, which enters
+    /// the lane inside a step.
+    entering: bool,
+    /// Whether the transport played on the last call.
+    was_playing: bool,
 }
 
 impl Arpeggiator {
@@ -350,6 +374,8 @@ impl Arpeggiator {
             now: 0,
             last_clock: None,
             interval: None,
+            entering: true,
+            was_playing: false,
         }
     }
 
@@ -364,6 +390,13 @@ impl Arpeggiator {
     /// The source a `read` value picks: Phase or Clock only.
     fn read_from(value: f32) -> Source {
         Source::from_value(Self::whole_of(Self::READ, value) as f32)
+    }
+
+    /// Ends the note that plays, if one does.
+    fn end_playing(&mut self) {
+        if let Some(playing) = self.playing.take() {
+            self.writer.allocator().note_off(playing.id);
+        }
     }
 
     /// Starts the Random stream from `seed`.
@@ -418,6 +451,8 @@ impl Module for Arpeggiator {
         let period = (ctx.tuning().period_cents() / CENTS_PER_PITCH) as f32;
         let transport = *ctx.transport();
         let cabled = !io.uses_default(Self::PHASE_IN);
+        let stopped = self.was_playing && !transport.playing();
+        self.was_playing = transport.playing();
         self.reader.begin(io, Self::NOTE_INPUTS);
         let inputs = self.reader.inputs();
         let [read, division, pattern, octaves, gate_length, seed, mode] = [
@@ -454,6 +489,7 @@ impl Module for Arpeggiator {
                 self.restart(self.active);
                 self.last_clock = None;
                 self.interval = None;
+                self.entering = true;
             }
             // The keys.
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
@@ -469,6 +505,12 @@ impl Module for Arpeggiator {
                     order: self.order,
                 });
             }
+            // The last key released, or the transport stopped under the bar
+            // phase, ends the note that plays.
+            let follows_bar = !cabled && matches!(step_frame.position, Position::Cycles { .. });
+            if self.keys.iter().all(Option::is_none) || frame == 0 && stopped && follows_bar {
+                self.end_playing();
+            }
             // The note that plays ends when its gate length has passed.
             let length = gate_length.at_or(frame, self.gate_length);
             let length = if length.is_finite() {
@@ -479,17 +521,22 @@ impl Module for Arpeggiator {
             let division = division.map_or(frame, self.division, |value| {
                 Self::whole_of(Self::DIVISION, value) as u32
             });
-            if let Some(playing) = self.playing {
-                let over = match step_frame.position {
-                    Position::Cycles { at, .. } => {
-                        let place = at * f64::from(division);
-                        place - place.floor() >= f64::from(length)
-                    }
-                    _ => playing.end.is_some_and(|end| now >= end),
+            if let Some(Playing { end: Some(end), .. }) = self.playing {
+                let over = match (end, step_frame.position) {
+                    (End::Frame(end), _) => now >= end,
+                    (
+                        End::Phase {
+                            from,
+                            start,
+                            division,
+                            length,
+                        },
+                        Position::Cycles { at, .. },
+                    ) => start + (at - from).abs() * f64::from(division) >= f64::from(length),
+                    _ => false,
                 };
                 if over {
-                    self.writer.allocator().note_off(playing.id);
-                    self.playing = None;
+                    self.end_playing();
                 }
             }
             // The step: the note that plays ends, and the next one starts.
@@ -498,9 +545,10 @@ impl Module for Arpeggiator {
                     self.interval = self.last_clock.map(|last| now - last);
                     self.last_clock = Some(now);
                 }
-                if let Some(playing) = self.playing.take() {
-                    self.writer.allocator().note_off(playing.id);
-                }
+                let entering = std::mem::replace(&mut self.entering, false);
+                // The next note starts before the one that plays ends, so in
+                // Legato on one voice a note that lasts to its step ties.
+                let before = self.playing.take();
                 let pattern = pattern.map_or(frame, self.pattern, Pattern::from_value);
                 let octaves = octaves.map_or(frame, self.octaves, |value| {
                     Self::whole_of(Self::OCTAVES, value) as usize
@@ -515,10 +563,29 @@ impl Module for Arpeggiator {
                         pressure: 0.0,
                         timbre: 0.0,
                     });
-                    let end = self
-                        .interval
-                        .map(|interval| now + ((interval as f64 * f64::from(length)).round() as u64).max(1));
+                    let end = match step_frame.position {
+                        _ if length >= 1.0 => None,
+                        Position::Cycles { at, origin } => {
+                            let start = if entering {
+                                ((at - origin) * f64::from(division)).rem_euclid(1.0)
+                            } else {
+                                0.0
+                            };
+                            (start < f64::from(length)).then_some(End::Phase {
+                                from: at,
+                                start,
+                                division,
+                                length,
+                            })
+                        }
+                        _ => self.interval.map(|interval| {
+                            End::Frame(now + ((interval as f64 * f64::from(length)).round() as u64).max(1))
+                        }),
+                    };
                     self.playing = Some(Playing { id, end });
+                }
+                if let Some(before) = before {
+                    self.writer.allocator().note_off(before.id);
                 }
             }
             self.writer.write(io, Self::NOTE_OUTPUTS, frame);
@@ -558,6 +625,8 @@ impl Module for Arpeggiator {
             now: 0,
             last_clock: None,
             interval: None,
+            entering: true,
+            was_playing: false,
             ..fresh
         };
         self.restart(self.active);
