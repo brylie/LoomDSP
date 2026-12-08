@@ -44,6 +44,7 @@ use crate::waker::{Wake, Waker};
 use crate::widget::{Cx, GroupSteps, KeyPress};
 use crate::window::Window;
 use accesskit::{Action as KitAction, ActionData, ScrollUnit};
+use key_route::{KEY_ROUTE, KeyStep, KeyTurn};
 use loom_ui_core::{
     Cursor, Event, Key, KeyEvent, Modifiers, Platform, Point, PointerEvent, Rect, Size, TextMeasure, UiId,
 };
@@ -2024,88 +2025,24 @@ impl<A: App> Runtime<A> {
                 // key is the input method's, Tab and Space too: the field
                 // takes them before Tab or a button can.
                 let composing = matches!(event, Event::Key(_)) && self.composing();
-                // A focused select's keys come first, so Tab from an open
-                // list chooses before it moves the focus (section 6, rule 12).
-                // Step 1: a key that is always heard, such as Panic, is
-                // asked first, before any element, the Question layer and a
-                // composing field included (section 6, rule 6).
-                let always = match &event {
-                    Event::Key(key @ KeyEvent::Pressed { .. }) => self.app.always_key(key),
-                    _ => None,
+                // The input route, one step at a time until a step takes
+                // the event (`runtime/key_route.rs`).
+                let mut turn = KeyTurn {
+                    composing,
+                    custom: false,
+                    redraw,
+                    reported,
                 };
-                let heard = always.is_some();
-                batch.extend(always);
-                let (mut taken, changed) = if heard {
-                    (true, false)
-                } else if self.escape_drag(&event) {
-                    // Escape cancels a drag from a drag source, and is
-                    // taken (section 5, rule 20).
-                    (true, false)
-                } else if composing {
-                    (false, false)
-                } else {
-                    self.widget_key_first(&event, now)
-                };
-                redraw |= changed;
-                // Escape on hover text comes before the keys an element
-                // takes first (section 5, rule 11).
-                if !taken && !composing {
-                    let (hid, changed) = self.escape_hint(&event);
-                    taken = hid;
-                    redraw |= changed;
-                }
-                // A focused custom element is step 3's focused element: the
-                // keys an element around it takes first (step 2b) come
-                // before it, and it comes before Tab, so Tab moves inside
-                // it until it lets Tab go (section 9, rule 2).
-                let custom = !composing && self.panels().focused_custom().is_some();
-                if !taken && custom {
-                    taken = self.panel_key(&event, &mut batch) || self.panels().key_to_focused(&event);
-                }
-                if !taken {
-                    let (tabbed, moved) = if composing { (false, false) } else { self.tab(&event) };
-                    taken = tabbed;
-                    redraw |= moved;
-                }
-                if !taken && !composing && !custom {
-                    taken = self.panel_key(&event, &mut batch);
-                }
-                if !taken && !composing {
-                    let (activated, changed) = self.activate(&event);
-                    taken = activated;
-                    redraw |= changed;
-                }
-                if !taken && !composing {
-                    let (used, changed) = self.widget_key(&event, now);
-                    taken = used;
-                    redraw |= changed;
-                }
-                if !taken && !composing {
-                    let (used, changed) = self.scroll_key(&event);
-                    taken = used;
-                    redraw |= changed;
-                }
-                if !taken {
-                    let (used, changed) = self.field_key(&event, now, driver, &mut batch);
-                    redraw |= changed;
-                    reported |= changed;
-                    if used {
-                        // A key a field took is the field's alone.
-                    } else if self.bubble_scroll_key(&event) {
-                        // A scroll key the focused element left moved a
-                        // container around it, and goes no further.
-                        redraw = true;
-                    } else if let Event::Key(key @ KeyEvent::Pressed { .. }) = &event
-                        && self.app.input().layer == Layer::Question
-                    {
-                        // An open question has every key (section 6, rule
-                        // 6, step 2): the app's question keys, or Panic,
-                        // and none goes further.
-                        batch.extend(self.app.question_key(key));
-                    } else {
-                        redraw |= self.route(&event, pointer, &mut batch);
+                for step in KEY_ROUTE {
+                    if turn.composing && !step.while_composing() {
+                        continue;
+                    }
+                    if self.key_step(step, &event, pointer, now, &mut turn, driver, &mut batch) {
+                        break;
                     }
                 }
+                redraw = turn.redraw;
+                reported = turn.reported;
                 // A focus the event moved is the first thing the app hears
                 // this turn, so no update reads a focus it was not told of.
                 if let Some(report) = self.panels().focus_report() {
@@ -2371,6 +2308,99 @@ impl<A: App> Runtime<A> {
             }
         }
         redraw
+    }
+
+    /// Runs one step of the input route on `event` (`KEY_ROUTE`), and
+    /// returns true when the step took it, so it goes no further.
+    #[allow(clippy::too_many_arguments)]
+    fn key_step(
+        &mut self,
+        step: KeyStep,
+        event: &Event,
+        pointer: Option<Point>,
+        now: Instant,
+        turn: &mut KeyTurn,
+        driver: &mut impl Driver<A::Message>,
+        batch: &mut Vec<A::Message>,
+    ) -> bool {
+        match step {
+            KeyStep::Always => {
+                let always = match event {
+                    Event::Key(key @ KeyEvent::Pressed { .. }) => self.app.always_key(key),
+                    _ => None,
+                };
+                let heard = always.is_some();
+                batch.extend(always);
+                heard
+            }
+            KeyStep::EscapeDrag => self.escape_drag(event),
+            KeyStep::WidgetFirst => {
+                let (taken, changed) = self.widget_key_first(event, now);
+                turn.redraw |= changed;
+                taken
+            }
+            KeyStep::EscapeHint => {
+                let (hid, changed) = self.escape_hint(event);
+                turn.redraw |= changed;
+                hid
+            }
+            KeyStep::FocusedCustom => {
+                turn.custom = self.panels().focused_custom().is_some();
+                turn.custom && (self.panel_key(event, batch) || self.panels().key_to_focused(event))
+            }
+            KeyStep::Tab => {
+                let (tabbed, moved) = self.tab(event);
+                turn.redraw |= moved;
+                tabbed
+            }
+            KeyStep::TakenFirst => !turn.custom && self.panel_key(event, batch),
+            KeyStep::Activate => {
+                let (activated, changed) = self.activate(event);
+                turn.redraw |= changed;
+                activated
+            }
+            KeyStep::Widget => {
+                let (used, changed) = self.widget_key(event, now);
+                turn.redraw |= changed;
+                used
+            }
+            KeyStep::Scroll => {
+                let (used, changed) = self.scroll_key(event);
+                turn.redraw |= changed;
+                used
+            }
+            KeyStep::Field => {
+                // A key a field took is the field's alone.
+                let (used, changed) = self.field_key(event, now, driver, batch);
+                turn.redraw |= changed;
+                turn.reported |= changed;
+                used
+            }
+            KeyStep::ScrollAround => {
+                // A scroll key the focused element left moved a container
+                // around it, and goes no further.
+                let moved = self.bubble_scroll_key(event);
+                turn.redraw |= moved;
+                moved
+            }
+            KeyStep::Question => {
+                // An open question has every key (section 6, rule 6, step
+                // 2): the app's question keys, or Panic, and none goes
+                // further.
+                let Event::Key(key @ KeyEvent::Pressed { .. }) = event else {
+                    return false;
+                };
+                if self.app.input().layer != Layer::Question {
+                    return false;
+                }
+                batch.extend(self.app.question_key(key));
+                true
+            }
+            KeyStep::Elsewhere => {
+                turn.redraw |= self.route(event, pointer, batch);
+                true
+            }
+        }
     }
 
     /// Routes one input event that Tab did not take (section 5, rule 10).
@@ -3009,6 +3039,8 @@ fn scroll_change(key: Key, modifiers: Modifiers) -> Option<crate::window::scroll
         _ => return None,
     })
 }
+
+mod key_route;
 
 #[cfg(test)]
 mod tests;
