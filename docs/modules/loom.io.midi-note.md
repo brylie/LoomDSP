@@ -9,7 +9,7 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 | ID | `loom.io.midi-note` |
 | Version | 1 |
 | Family | Interface |
-| Category | MIDI |
+| Category | I/O |
 
 ## Inputs
 

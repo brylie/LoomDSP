@@ -22,7 +22,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 
 ## Behaviour
 
-`loom.fx.delay`, name "Delay", category Effects, family Filters and effects.
+`loom.fx.delay`, name "Delay", category Effect, family Filters and effects.
 
 | | |
 |---|---|

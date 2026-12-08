@@ -9,7 +9,7 @@ Moves one step on each trigger and starts again after the last, and after a rese
 | ID | `loom.clock.counter` |
 | Version | 1 |
 | Family | Time and rhythm |
-| Category | Logic |
+| Category | Clock |
 
 ## Inputs
 

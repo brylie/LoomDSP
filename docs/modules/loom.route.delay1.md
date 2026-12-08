@@ -9,7 +9,7 @@ Delays the input by one sample. Marks where a feedback loop is broken.
 | ID | `loom.route.delay1` |
 | Version | 1 |
 | Family | Level and routing |
-| Category | Time |
+| Category | Route |
 
 ## Inputs
 

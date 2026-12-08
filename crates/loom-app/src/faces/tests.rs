@@ -1468,7 +1468,7 @@ fn every_built_in_faces_legend_has_a_slot_for_each_output() {
     legends.sort_unstable();
     assert_eq!(
         legends,
-        ["loom.filter.crossover", "loom.filter.onepole", "loom.filter.multimode"]
+        ["loom.filter.crossover", "loom.filter.multimode", "loom.filter.onepole"]
     );
 }
 

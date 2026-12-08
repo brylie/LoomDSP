@@ -9,7 +9,7 @@ Four modules that add harmonics and grit: the Shaper (`MT-SHAPE-01`), the Bit Re
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md). The explainer on ring modulation is not written yet ([Help pages and explainers](#help-pages-and-explainers)). The figures come from the research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script.
 - **Prior art:** guitar pedals, tape machines, early digital samplers, and ring modulators, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Issues:** [#991](https://github.com/brylie/LoomDSP/issues/991). Related: [#767](https://github.com/brylie/LoomDSP/issues/767) (empty Shaper slots), [#281](https://github.com/brylie/LoomDSP/issues/281) (curve editor), [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#951](https://github.com/brylie/LoomDSP/issues/951) (faces).
-- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is not built yet; it goes in `crates/loom-modules/src/distort/`, and the Ring Modulator in `crates/loom-modules/src/fx/ring.rs`, as their IDs follow their categories ([M1 modules, rule 1](p1-modules.md#rules-for-all-modules-here)).
+- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is not built yet; it goes in `crates/loom-modules/src/distort/`, and the Ring Modulator in `crates/loom-modules/src/fx/ring.rs`, as their IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -221,7 +221,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Ring Modulator (MT-SHAPE-03)
 
-`loom.fx.ring`, name "Ring Modulator", category Effects, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
+`loom.fx.ring`, name "Ring Modulator", category Effect, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
 
 | | |
 |---|---|

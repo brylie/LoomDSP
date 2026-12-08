@@ -25,7 +25,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 ### Delay Line (`loom.fx.delay-line`, `MT-DELAY-02`)
 
 - **Name:** `Delay Line`
-- **Category:** `Time`
+- **Category:** `Effect`
 - **Description:** `"Interpolated delay line. The time input adds seconds to the time knob."`
 - **Panel:** `9 × 10` grid units: the taps face, `9 × 5`, at `(0, 0)`, the select list for `quality` at `(1, 5)`, right under it, and the knob for `time` at `(3, 7)`, centred.
 - **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 2 s: one stem at the time, with the Time handle at height 1, clamped one handle radius below the plot's top, and a "Time 200 ms" readout, and a band to the time it uses while a cable or an assignment moves the time ([module faces, The taps face](module-faces.md#the-taps-face)).
@@ -45,7 +45,7 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 ### All-Pass (`loom.filter.allpass`, `MT-DELAY-03`)
 
 - **Name:** `All-Pass`
-- **Category:** `Time`
+- **Category:** `Filter`
 - **Description:** `"Delay-line all-pass filter. Passes all frequencies at equal steady-state level while smearing phase, for reverbs and diffusers."`
 - **Panel:** `9 × 11` grid units: the taps face, `9 × 6`, at `(0, 0)`, the select list for `quality` at `(1, 6)`, right under the face as on the Delay Line, and the knobs for `time` at `(1, 8)` and `gain` at `(5, 8)`. The face is a row taller than the Delay Line's because it is signed: each half of the plot has half the height, and the extra row keeps the stem at gain 0 visible under its handle.
 - **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 200 ms, with the axis at the plot's middle: its impulse response as stems, the stem at 0 at the axis start, a negative stem below the axis and hollow, close stems merged into a dashed falling line, with the Time handle at the height of its first echo, `1 - gain²`, and a "Time 10.0 ms" readout, and a band while a cable or an assignment moves the time. Gain stays a knob ([module faces, The taps face](module-faces.md#the-taps-face)).

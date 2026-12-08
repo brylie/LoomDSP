@@ -9,7 +9,7 @@ With Offset 0 it fires on the first trigger after the start or a reset, then eve
 | ID | `loom.clock.divide` |
 | Version | 1 |
 | Family | Time and rhythm |
-| Category | Logic |
+| Category | Clock |
 
 ## Inputs
 

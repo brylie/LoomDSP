@@ -9,7 +9,7 @@ Turns a MIDI controller, the pitch bend, or channel aftertouch into a signal. Co
 | ID | `loom.io.midi-controller` |
 | Version | 1 |
 | Family | Interface |
-| Category | MIDI |
+| Category | I/O |
 
 ## Inputs
 

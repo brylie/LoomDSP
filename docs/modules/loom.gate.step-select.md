@@ -9,7 +9,7 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 | ID | `loom.gate.step-select` |
 | Version | 1 |
 | Family | Time and rhythm |
-| Category | Logic |
+| Category | Gate |
 
 ## Inputs
 

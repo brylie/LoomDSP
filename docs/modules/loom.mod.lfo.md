@@ -9,7 +9,7 @@ A slow wave. Free mode runs at a rate in Hz, synced mode follows the bar phase, 
 | ID | `loom.mod.lfo` |
 | Version | 1 |
 | Family | Modulation |
-| Category | Modulation |
+| Category | Modulation source |
 | Fills roles | [Modulator](loom.role.modulator.md) |
 
 ## Inputs
