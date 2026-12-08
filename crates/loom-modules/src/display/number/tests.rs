@@ -5,11 +5,12 @@ use loom_core::testing::run;
 const RATE: f32 = 48_000.0;
 
 /// The readout's text for `value`, with or without a cable, shown as
-/// choice `show`.
+/// choice `show`. The choice is the module's `shown_as` display, as the app
+/// passes it, and the knob is left at Value.
 fn shown(value: f32, connected: bool, show: usize) -> String {
     text(&PanelRead {
-        displays: &[value, if connected { 1.0 } else { 0.0 }],
-        params: &[show as f32],
+        displays: &[value, if connected { 1.0 } else { 0.0 }, show as f32],
+        params: &[VALUE as f32],
         tempo: 120.0,
         quarters_per_bar: 4.0,
     })
@@ -64,22 +65,21 @@ fn each_choice_writes_its_unit() {
 }
 
 /// The readout writes the choice the module played, from its `shown_as`
-/// display, not the knob's choice: Value on the knob, moved to Percent by
-/// an assignment, reads as a percent.
+/// display, never the knob's choice: Value on the knob, moved to Percent by
+/// an assignment, reads as a percent, and Percent on the knob, played as
+/// Value, reads as a value.
 #[test]
 fn the_readout_follows_the_choice_the_module_played() {
-    let read = |displays: &[f32]| {
+    let read = |knob: usize, played: usize| {
         text(&PanelRead {
-            displays,
-            params: &[VALUE as f32],
+            displays: &[0.25, 1.0, played as f32],
+            params: &[knob as f32],
             tempo: 120.0,
             quarters_per_bar: 4.0,
         })
     };
-    assert_eq!(read(&[0.25, 1.0, PERCENT as f32]), "25.0 %");
-    assert_eq!(read(&[0.25, 1.0, VALUE as f32]), "0.250");
-    // Before the first reading, with no `shown_as`, the knob's choice.
-    assert_eq!(read(&[0.25, 1.0]), "0.250");
+    assert_eq!(read(VALUE, PERCENT), "25.0 %");
+    assert_eq!(read(PERCENT, VALUE), "0.250");
 }
 
 /// No cable reads "Not connected" in every choice, and a value that is not

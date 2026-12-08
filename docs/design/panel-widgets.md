@@ -411,7 +411,7 @@ A signal's value as a number on the tile: the number mode of the Probe (MT-VIEW-
 | Inputs | `in` (default 0), per channel |
 | Outputs | `out`, the input passed through bit for bit |
 | Parameters | `show`, labelled "Show as": a select list of Value (default), Note, Pitch in Hz, Peak dB, and Percent |
-| Displays | `value` (Level): the number the readout writes. `connected` (Level): 1 while `in` has a cable, 0 without |
+| Displays | `value` (Level): the number the readout writes. `connected` (Level): 1 while `in` has a cable, 0 without. `shown_as` (Level): the Show as choice the module plays, 0 to 4 |
 | Panel | 6 × 4: the select list on top and the readout under it, each 6 wide |
 
 - **What each choice writes:**
@@ -425,17 +425,20 @@ A signal's value as a number on the tile: the number mode of the Probe (MT-VIEW-
 - **Which value it shows.** Value, Note, Pitch in Hz, and Percent show the latest sample. Peak dB shows the peak, kept per sample in the module, with the house meter's ballistic: it rises at once and falls 60 dB a second, the whole 60 dB range of the [level meter](panels.md#meter-widget) in about a second. A peak below -120 dB counts as silence and reads "−∞ dB", a second after it passes the meter's floor. *Why a floor:* a peak falling for ever would reach the slow subnormal numbers and never read silence. *Why:* a control signal is read for where it is now, and a level for how loud it got, as a meter is. A peak per sample is the same at any block size.
 - **No cable.** With no cable in `in`, the readout says "Not connected". Before its first reading, a Number with a cable says "Not connected" too: with no audio device, in a screenshot taken before any frame, or for a moment at start. *Why:* until a reading arrives the app has nothing to show, and showing a made-up value would be worse. *Why:* the readout shows an absence, not a made-up 0, so it fits [ADR-0043](../adr/0043-unpatched-means-normalled.md). *Why words, not "--":* a screen reader speaks a readout's text, and "dash dash" tells a listener nothing. The words are clearer to a sighted player too.
 - **Values that are not finite** read "--", and they do not enter the dB peak, so it recovers. Minus infinity reads "--" in Pitch in Hz too.
-- **Changing Show as.** The readout writes the new unit at once, from the last reading. For one light tick it can show the old reading in the new unit, such as a sample value written as a peak, until the next reading arrives.
+- **Show as follows modulation.** The readout writes the choice the module plays, which it reports as `shown_as`, not the knob's choice. An assignment on Show as changes the unit the readout writes, and which value it shows. *Why:* every parameter can be a modulation target, and a readout that kept the knob's unit would lie. A Quality takes no modulation because a change crossfades over 5 ms ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md), decision 4). A change of Show as only changes how the number is written, and switching a readout's unit from a macro or a sequence has uses.
+- **Changing Show as.** The value and its unit come from the same block, unless a read overlaps a write, so the readout never writes a sample value as a peak. A knob change shows once the engine has run the next block and the readout's 10th of a second has passed. While the engine is not running, the readout keeps the last block's value and unit.
 - **Voices and stereo.** The module runs per voice and per side, and the readout reads voice 1 and the left side, as every display does ([polyphony](polyphony.md), rule 9; [stereo](stereo.md), rule 16).
 - **Not built:** a hold choice that keeps the highest or lowest value.
 - **Acceptance criteria:**
   - [x] Each choice writes its unit for known values: middle C as "C4", an octave up as "C5", A4 as "A4" and "440.0 Hz", 0.25 Hz as "0.25 Hz", 9.99 Hz as "9.99 Hz", 9.996 Hz as "10.0 Hz", 10.5 Hz as "10.5 Hz", 12 cents sharp as "A4 +12¢", 0.25 as "0.250" and "25.0 %", -1.5 as "−1.500" and -0.25 as "−25.0 %", a peak of 1.0 as "0.0 dB", 0.5 as "−6.0 dB", and 2.0 as "+6.0 dB" (`each_choice_writes_its_unit`).
   - [x] No cable reads "Not connected" in every choice; a value that is not a number reads "--"; silence reads "−∞ dB" (`absence_and_silence`, `no_cable_reads_as_not_connected`).
   - [x] The input passes through unchanged, and Value shows the latest sample (`passes_through_and_shows_the_latest_sample`).
+  - [x] The readout writes the choice the module played, not the knob's (`the_readout_follows_the_choice_the_module_played`).
+  - [x] An assignment moves Show as, and the module reports the choice it played and the value that choice shows: Percent the latest sample, Peak dB the peak (`number_follows_a_modulated_show_as`, `number_reports_the_peak_for_a_modulated_peak_db`).
   - [x] The dB peak rises at once, reads -30 dB half a second after a full-scale sample and -60 dB a second after, the same at block sizes 1, 77, and 512 (`the_db_peak_rises_at_once_and_falls_60_db_a_second`).
   - [x] The peak reaches silence and ignores values that are not finite (`the_peak_reaches_silence_and_ignores_values_that_are_not_finite`).
   - [x] The peak flushes to silence at -120 dB: above 0 at 1.9 s after a full-scale sample and exactly 0 at 2.01 s, at block sizes 1, 77, and 512 (`the_peak_flushes_to_silence_at_minus_120_db`).
-  - [x] A readout with its own text sends any change in its value once the interval has passed (`a_value_an_own_text_reads_sends_any_change`, `a_value_an_own_text_reads_waits_the_interval`), and the values of one module change together (`a_modules_own_text_values_change_together`).
+  - [x] A readout with its own text sends any change in its value once the interval has passed (`a_value_an_own_text_reads_sends_any_change`, `a_value_an_own_text_reads_waits_the_interval`), and the values of one module change together (`a_modules_own_text_values_change_together`); a module whose text lights are new shows its reading at once (`a_module_back_with_new_text_lights_shows_its_reading_at_once`).
 
 ### Level history
 

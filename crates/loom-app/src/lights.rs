@@ -313,14 +313,22 @@ impl Tracker {
     /// The values each module's own texts show after this read, by module
     /// and display index. A module's values are held together, so its text
     /// never joins a value from one interval with a value from another,
-    /// such as a new held state beside an old time.
+    /// such as a new held state beside an old time. A module whose text
+    /// lights are new, or read a new source, starts a fresh hold, as each
+    /// light does, so a module restored by undo shows its reading at once.
+    /// Called after `kept` forgets the lights whose source changed.
     fn hold_texts(&mut self, lights: &[Entry], readings: &[f32], now: Instant) -> HashMap<(u32, usize), f32> {
         let mut fresh: HashMap<u32, Vec<(usize, f32)>> = HashMap::new();
         for (entry, &reading) in lights.iter().zip(readings) {
             if entry.light.1 == TEXTS && entry.readout.is_some() {
                 fresh.entry(entry.light.0).or_default().push((entry.light.2, reading));
+                if !self.kept.contains_key(&entry.light) {
+                    self.texts.remove(&entry.light.0);
+                }
             }
         }
+        // Only frees the holds of modules no longer listed: one that comes
+        // back has new lights, and starts fresh above.
         self.texts.retain(|id, _| fresh.contains_key(id));
         let mut held = HashMap::new();
         for (id, reads) in fresh {

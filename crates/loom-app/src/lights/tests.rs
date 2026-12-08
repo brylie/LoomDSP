@@ -272,6 +272,43 @@ fn a_modules_own_text_values_change_together() {
     );
 }
 
+/// A module whose text lights are new starts a fresh hold, as each light
+/// does, so it shows its reading at once, though its last values changed
+/// less than 100 ms before. This covers a module whose lights read a new
+/// source, as after undo restores it in another slot, and one that leaves
+/// the list and comes back.
+#[test]
+fn a_module_back_with_new_text_lights_shows_its_reading_at_once() {
+    let start = Instant::now();
+    let (_app, lights) = lights_on_screen();
+    let [old, new] = lights.levels;
+    let fields = |source: &Entry| {
+        [0, 1].map(|read| Entry {
+            light: (old.light.0, TEXTS, read),
+            readout: Some(three_decimals()),
+            source: source.source,
+            ..old
+        })
+    };
+    let at = |ms| start + Duration::from_millis(ms);
+    let shown = |change: Option<Change>| change.map(|c| (c.snapshot[0].1, c.snapshot[1].1));
+    // A new source for the same lights.
+    let mut tracker = Tracker::default();
+    assert_eq!(shown(tracker.read(&fields(&old), &[1.0, 0.0], at(0))), Some((1.0, 0.0)));
+    assert_eq!(
+        shown(tracker.read(&fields(&new), &[2.0, 1.0], at(33))),
+        Some((2.0, 1.0))
+    );
+    // The module leaves the list and comes back.
+    let mut tracker = Tracker::default();
+    assert_eq!(shown(tracker.read(&fields(&old), &[1.0, 0.0], at(0))), Some((1.0, 0.0)));
+    assert_eq!(tracker.read(&[], &[], at(33)), None);
+    assert_eq!(
+        shown(tracker.read(&fields(&old), &[2.0, 1.0], at(66))),
+        Some((2.0, 1.0))
+    );
+}
+
 /// Only a readout gets a readout range.
 #[test]
 fn only_a_readout_writes_its_value_as_text() {

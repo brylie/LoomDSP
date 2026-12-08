@@ -128,6 +128,33 @@ fn number_follows_a_modulated_show_as() {
     assert_eq!(parts.controller.display(number, 0), Some(0.25));
 }
 
+/// The value Number reports follows the choice it plays, not the knob's: a
+/// constant of -0.25, Show as moved from Value to Peak dB, reports the peak,
+/// 0.25, not the latest sample, -0.25. A depth is a share of the range 0 to
+/// 4, so 0.75 is three choices up.
+#[test]
+fn number_reports_the_peak_for_a_modulated_peak_db() {
+    let mut parts = engine();
+    let input = module(&mut parts.controller, "loom.math.constant", "value", -0.25);
+    let amount = source(&mut parts.controller, 1.0);
+    let number = module(&mut parts.controller, "loom.display.number", "show", 0.0);
+    parts.controller.connect_named(input, "out", number, "in").unwrap();
+    parts
+        .controller
+        .add_assignment_named(amount, "out", number, "show", 0.75)
+        .unwrap();
+    listen(&mut parts.controller, number, "out");
+    parts.controller.commit().unwrap();
+    render(&mut parts, 64);
+    let peak_db = 3.0;
+    assert_eq!(parts.controller.display(number, 2), Some(peak_db));
+    assert_eq!(
+        parts.controller.display(number, 0),
+        Some(0.25),
+        "the peak, not the latest"
+    );
+}
+
 /// A Compare in Above (its base) with A from one source and B from another,
 /// its `mode` moved by an assignment of `depth` from a source of 1. A depth
 /// is a share of the whole range, 0 to 5, so a depth of 0.2 is one choice.

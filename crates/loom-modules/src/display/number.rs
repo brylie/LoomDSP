@@ -121,7 +121,7 @@ pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
                 min: 0.0,
                 max: (SHOW_AS.len() - 1) as f32,
                 unit: "",
-                format: DisplayFormat::Number { decimals: 0 },
+                format: DisplayFormat::Choices(SHOW_AS),
             },
             text: None,
         },
@@ -132,8 +132,9 @@ pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
 
 /// The readout's text, from the value, whether `in` has a cable, and Show
 /// as. Show as is the choice the module played, from its `shown_as`
-/// display, so a modulated choice reads as it plays. Without that display
-/// it is the knob's choice. Runs on the UI thread.
+/// display, not the knob's, so a modulated choice reads as it plays, and
+/// the value and its unit come from the same block, unless a read overlaps
+/// a write. Runs on the UI thread.
 pub(crate) fn text(read: &PanelRead<'_>) -> String {
     let value = read.displays.first().copied().unwrap_or(f32::NAN);
     let connected = read.displays.get(1).is_some_and(|c| *c >= 0.5);
@@ -141,11 +142,7 @@ pub(crate) fn text(read: &PanelRead<'_>) -> String {
         // Words, not "--": a screen reader speaks the readout's text.
         return NOT_CONNECTED.to_string();
     }
-    let show = read
-        .displays
-        .get(2)
-        .or_else(|| read.params.get(Number::SHOW))
-        .map_or(VALUE, |s| s.round().max(0.0) as usize);
+    let show = read.displays.get(2).map_or(VALUE, |s| s.round().max(0.0) as usize);
     let number = |value: f32, decimals: u8, unit: &'static str| {
         DisplayRange {
             min: 0.0,
