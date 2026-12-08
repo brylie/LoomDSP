@@ -127,8 +127,9 @@ pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
     }
 }
 
-/// The values a driven module gets because it has no input to drive, or
-/// because what it holds as it comes never changes.
+/// The values a driven module gets because it has no input to drive,
+/// because what it holds as it comes never changes, or, for Bounce, because
+/// its default fall is too long for End to fire within the run.
 fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     if descriptor.id == ui::BUTTON.id {
         &[("on", 1.0)]
