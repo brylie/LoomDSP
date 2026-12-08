@@ -44,3 +44,41 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time. 
 - Light: **Fired** (`fired`): Flashes when an event goes through.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use Quantise to Clock when an event arrives at any moment but should land on the beat or the bar: a button pressed by hand, a gate from another patch, a random trigger. The event waits, the Waiting light shows it, and it goes out on the next grid point.
+
+With no cable in Phase the grid is the bar line, split into Steps parts: Steps 4 in 4/4 is each beat. Patch a phase to use its cycle instead. In Clock mode each clock is a grid point. A gate keeps its length in whole grid steps: it rises on the grid point after it rises, and falls on the grid point after it falls. Reset drops an event that is waiting.
+
+## Example patch
+
+A slow LFO square, which has no link to the tempo, lands its hits on the beat.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Launch on the Beat"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1"),
+        PatchModule(id: 7, kind: "loom.mod.lfo@1", params: {"rate": 1.3, "shape": 4}),
+        PatchModule(id: 2, kind: "loom.clock.quantise@1", params: {"steps": 4}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 4, kind: "loom.osc.noise@1"),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (7, "out"), to: (2, "trigger")),
+        PatchCable(from: (2, "trigger"), to: (3, "gate")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (3, "out"), to: (5, "level")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Triggers and gates](../learn/triggers-and-gates.md)
+- [Euclidean Rhythm](loom.gate.euclidean.md)

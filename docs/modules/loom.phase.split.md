@@ -46,3 +46,41 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 - Number: **Parts** (`parts`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use Phase Split to give each part of a cycle its own phase. With Parts 4 on the bar, Phase 1 runs from 0 to 1 across the first beat and reads 0 for the rest of the bar, Phase 2 across the second beat, and so on. Part phase runs across whichever part plays now, and Part says which part that is, as a count Step Select can read.
+
+Drive a different voice, envelope, or shape from each part, or use one part's phase to play something only in that part of the bar.
+
+## Example patch
+
+A noise hit on the third beat of each bar only, from Phase 3.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Third Beat"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1"),
+        PatchModule(id: 2, kind: "loom.phase.split@1", params: {"parts": 4}),
+        PatchModule(id: 7, kind: "loom.phase.trigger@1"),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 4, kind: "loom.osc.noise@1"),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (2, "phase3"), to: (7, "phase")),
+        PatchCable(from: (7, "trigger"), to: (3, "gate")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (3, "out"), to: (5, "level")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Phase and cycles](../learn/phase-and-cycles.md)
+- [Phase Scale](loom.phase.ratio.md)

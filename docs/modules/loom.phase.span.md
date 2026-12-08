@@ -38,3 +38,39 @@ None.
 - Light: **Fired** (`fired`): Flashes at the start of each span.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use Span Phase for anything that should take a number of bars: a filter sweep over 8 bars, a pattern that changes every 4. Its phase is counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.
+
+Trigger fires at the start of each span, and Bar says which bar of the span plays now, as a count Step Select can read.
+
+## Example patch
+
+A noise hit at the start of every four bars.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Every Four Bars"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1"),
+        PatchModule(id: 2, kind: "loom.phase.span@1", params: {"bars": 4}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 4, kind: "loom.osc.noise@1"),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "gate")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (3, "out"), to: (5, "level")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Phase and cycles](../learn/phase-and-cycles.md)
+- [Clock](loom.clock.clock.md)
