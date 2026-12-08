@@ -82,7 +82,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
         RING_TWO_ROWS + 2,
         &[
             Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SPLIT_FACE),
-            Widget::number(0, RING_TWO_ROWS, "parts"),
+            Widget::number(3, RING_TWO_ROWS, "parts"),
         ],
     ),
     displays: &[],

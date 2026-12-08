@@ -88,8 +88,8 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::select(0, 0, "source"),
             Widget::number(6, 0, "steps").wide(6),
-            Widget::light(0, 2, "waiting"),
-            Widget::light(3, 2, "fired"),
+            Widget::light(3, 2, "waiting"),
+            Widget::light(6, 2, "fired"),
         ],
     ),
     displays: &[
