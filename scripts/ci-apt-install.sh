@@ -37,6 +37,9 @@ if install "$@"; then
 else
     for attempt in 1 2; do
         echo "ci-apt-install: attempt $attempt with apt-get update (limit ${limit}s each)"
+        # A time limit can stop an install mid-unpack; finish what it left,
+        # or the next attempt fails on "dpkg was interrupted".
+        sudo dpkg --configure -a || true
         if update && install "$@"; then
             status=0
             break

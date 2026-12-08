@@ -113,10 +113,14 @@ jobs:
       - uses: jdx/mise-action@v5
       # The package files are cached, and each apt attempt has a time limit
       # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/.apt-archives
-          key: apt-${{ runner.os }}-libasound2-dev
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev
       - run: sh scripts/ci-apt-install.sh libasound2-dev
       - uses: Swatinem/rust-cache@v2
       # Lint groups are configured in the workspace Cargo.toml.
@@ -176,10 +180,14 @@ jobs:
       # WGPU_ADAPTER_NAME=llvmpipe picks this one.
       # The package files are cached, and each apt attempt has a time limit
       # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/.apt-archives
-          key: apt-${{ runner.os }}-libasound2-dev-mesa-vulkan-drivers
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev-mesa-vulkan-drivers
       - run: sh scripts/ci-apt-install.sh libasound2-dev mesa-vulkan-drivers
       # One cache for every shard: they build the same thing.
       - uses: Swatinem/rust-cache@v2
@@ -377,10 +385,14 @@ jobs:
       - uses: jdx/mise-action@v5
       # The package files are cached, and each apt attempt has a time limit
       # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/.apt-archives
-          key: apt-${{ runner.os }}-libasound2-dev
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev
       - run: sh scripts/ci-apt-install.sh libasound2-dev
       - uses: Swatinem/rust-cache@v2
       - name: Doc tests
@@ -410,10 +422,14 @@ jobs:
       # monitor (docs/design/audio-qa.md, Device capture).
       # The package files are cached, and each apt attempt has a time limit
       # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/.apt-archives
-          key: apt-${{ runner.os }}-libasound2-dev-pipewire-pipewire-alsa-pipewire-pulse-wireplumber-pulseaudio-utils
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev-pipewire-pipewire-alsa-pipewire-pulse-wireplumber-pulseaudio-utils
       - run: sh scripts/ci-apt-install.sh libasound2-dev pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
       - name: Null sink
         run: |
