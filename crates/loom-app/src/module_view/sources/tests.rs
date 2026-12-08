@@ -64,6 +64,16 @@ const STEADY: &[(&str, &str, &str)] = &[
         "velocity",
         "its velocity input keeps its default of 1",
     ),
+    (
+        "loom.note.strum",
+        "pitch",
+        "each note takes the next of 8 voices, and the meter reads the first ones, which keep their first notes",
+    ),
+    (
+        "loom.note.hold",
+        "pitch",
+        "each note takes the next of 8 voices, and the meter reads the first ones, which keep their first notes",
+    ),
     ("loom.control.button", "gate", "on throughout"),
     ("loom.control.macro", "out", "one value throughout"),
     (
