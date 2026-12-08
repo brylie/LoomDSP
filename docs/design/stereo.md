@@ -110,7 +110,7 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 ### API
 
-18. **Stereo ports have their own accessors.** `PortIo::stereo_input(index)` returns `[&[f32]; 2]` and `PortIo::stereo_output(index)` returns `[&mut [f32]; 2]`. `PortIo::input`, `output`, and `split` are unchanged and, used on a `Stereo` port, give the left channel. *Why:* mono modules keep exactly the code they have. Only modules that opted in to stereo see two buffers.
+18. **Stereo ports have their own accessors.** `PortIo::stereo_input(index)` returns `[&[f32]; 2]` and `PortIo::stereo_output(index)` returns `[&mut [f32]; 2]`. `PortIo::input`, `output`, and `split` are unchanged and, used on a `Stereo` port, give the left channel. *Why:* mono modules keep exactly the code they have. Only modules that opted in to stereo see two buffers. `PortIo::is_stereo_input(index)` is true while a stereo cable reaches a `Stereo` input, and false for a mono cable or none. When a mono cable takes a stereo one's place, it is false from the new schedule's first call, while the right side still fades to the left (rule 9). *Why:* a module that treats the widths differently, such as the [Stereo Mixer](p1-modules.md#stereo-mixer-loommixstereo), whose pan becomes a balance, must know the cable, and can glide over the same fade. Comparing the two sides would take a correlated stereo source for mono.
 
 19. **The compile report lists the width of every output.** *Why:* the canvas needs it to draw stereo cables (FR-CANVAS-12), and the inspector to show it.
 
@@ -172,7 +172,7 @@ The compiler, engine, module, no-allocation and UI tests cover the cases above. 
 - **Polyphony** (FR-SIG-08, M2). Voice count is another dimension, decided with voice allocation.
 - **Choosing a width by hand,** such as forcing a cable mono. A player who wants that patches through a downmix input or a stereo tool.
 - **Mid/side cables.** Mid/side is a conversion a module does (MT-MIX-03), not a cable width.
-- **Other stereo modules:** pan, width, and mid/side (MT-MIX-03 after M1), a stereo reverb, a stereo mixer. Each follows the catalogue. Join and Split are in scope (rule 21).
+- **Other stereo modules:** pan, width, and mid/side (MT-MIX-03 after M1), a stereo reverb. Each follows the catalogue. The Stereo Mixer is in [p1-modules.md](p1-modules.md#stereo-mixer-loommixstereo). Join and Split are in scope (rule 21).
 - **Cable styles for stereo** (FR-CANVAS-12, M2).
 
 ## Open points

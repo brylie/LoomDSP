@@ -1075,6 +1075,7 @@ fn every_dsp_module_has_a_reference_test() {
         &level::SCALE,
         &level::REMAP,
         &mix::MIXER,
+        &mix::STEREO_MIXER,
         &mix::CROSSFADE,
         &mix::JOIN,
         &mix::SPLIT,
@@ -1263,6 +1264,22 @@ fn mixer() {
         .param("level2", 2.0)
         .param("mute3", 1.0)
         .check(reference!("mixer"));
+}
+
+/// Reference render for `loom.mix.stereo`: a stereo pair balanced to the
+/// right, a mono tone panned half left, and a third input muted.
+#[test]
+fn stereo_mixer() {
+    Harness::new(&mix::STEREO_MIXER)
+        .seconds(0.02)
+        .stereo_input("in1", [Signal::phase(100.0), Signal::phase(150.0)])
+        .input("in2", Signal::from_fn(|frame| (frame as f32 * 0.03).sin()))
+        .input("in3", Signal::constant(0.5))
+        .param("pan1", 0.5)
+        .param("pan2", -0.5)
+        .param("level2", 0.5)
+        .param("mute3", 1.0)
+        .check(reference!("stereo-mixer"));
 }
 
 /// Reference render for `loom.mix.crossfade`: equal power at mix 0.25.

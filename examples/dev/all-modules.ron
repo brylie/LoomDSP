@@ -35,6 +35,7 @@ Patch(
         PatchModule(id: 27, kind: "loom.mix.crossfade@1", position: Some((795.0, 1200.0))),
         PatchModule(id: 28, kind: "loom.mix.join@1", position: Some((1200.0, 1200.0))),
         PatchModule(id: 29, kind: "loom.mix.mixer@1", position: Some((1605.0, 1200.0))),
+        PatchModule(id: 101, kind: "loom.mix.stereo@1", position: Some((2400.0, 6000.0))),
         PatchModule(id: 30, kind: "loom.mix.split@1", position: Some((1995.0, 1200.0))),
         PatchModule(id: 31, kind: "loom.mod.lfo@1", position: Some((0.0, 1500.0))),
         PatchModule(id: 32, kind: "loom.osc.noise@1", position: Some((405.0, 1500.0))),

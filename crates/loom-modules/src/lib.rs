@@ -89,6 +89,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &level::SCALE,
     &level::REMAP,
     &mix::MIXER,
+    &mix::STEREO_MIXER,
     &mix::CROSSFADE,
     &mix::JOIN,
     &mix::SPLIT,

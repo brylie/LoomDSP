@@ -1,4 +1,5 @@
-//! Mixing (MT-MIX-01, MT-MIX-02, FR-LIB-05).
+//! Mixing (MT-MIX-01, MT-MIX-02, FR-LIB-05): the Mixer and the Stereo
+//! Mixer share their strips ([`Strips`]) and their sum ([`Sum`]).
 //!
 //! Spec: `docs/design/p1-modules.md`, Mixing and shaping.
 
@@ -77,7 +78,7 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
     name: "Mixer",
     category: "Mix",
     family: loom_core::Family::LevelAndRouting,
-    description: "Adds four signals, each with its own level and mute. Two mixers in a row make a bigger mix.",
+    description: "Adds four signals, each with its own level and mute. For pan, use Stereo Mixer.",
     inputs: &[
         mixer_input("in1", "In 1"),
         mixer_input("in2", "In 2"),
@@ -574,6 +575,9 @@ impl Module for Split {
         io.output(Self::RIGHT_OUT).copy_from_slice(right);
     }
 }
+
+mod stereo;
+pub use stereo::STEREO_MIXER;
 
 #[cfg(test)]
 mod tests;

@@ -147,6 +147,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1 s holds two beats at 120 BPM: the kick on each, the snare on the
         // second, and the hat between.
         Some("crushed-drums") => (48_000, &[]),
+        // 1 s holds two beats of the same loop, each drum at its place in
+        // the stereo field.
+        Some("panned-drums") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

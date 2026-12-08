@@ -325,6 +325,10 @@ pub(crate) struct RightPtr {
     pub port: u16,
     pub output: bool,
     pub ptr: *mut f32,
+    /// True while a stereo cable reaches the input now. False while the
+    /// right side only fades to the left after a mono cable took the stereo
+    /// one's place (stereo.md, rule 9). Always true on an output.
+    pub stereo: bool,
 }
 
 /// Access to a module's input and output buffers for one call.
@@ -340,7 +344,9 @@ pub struct PortIo<'a> {
     /// its per-sample buffer. Empty when nothing on this module is modulated.
     params: &'a [(u16, *const f32)],
     /// Right-hand buffers of `Stereo` ports. A `Stereo` input missing here
-    /// reads its left buffer on both sides.
+    /// reads its left buffer on both sides. Each input's entry says whether
+    /// a stereo cable reaches it now ([`RightPtr::stereo`]), as `connected`
+    /// says whether any cable does; [`PortIo::is_stereo_input`] reads it.
     right: &'a [RightPtr],
     bundles: &'a [BundlePort],
     connected: u64,
@@ -643,6 +649,23 @@ impl<'a> PortIo<'a> {
             .iter()
             .find(|right| right.port == port && right.output == output)
             .map(|right| right.ptr)
+    }
+
+    /// True when `Stereo` input `index` reads a stereo cable, so its two
+    /// sides may differ. False for a mono cable, no cable, or any input that
+    /// is not `Stereo`. When a mono cable takes a stereo one's place, it is
+    /// false from the first call of the new schedule, while the right side
+    /// fades to the left over the cable fade (stereo.md, rule 9). A module
+    /// that treats the two widths differently, such as a pan that becomes a
+    /// balance, reads it, and can glide over that same fade.
+    #[inline]
+    pub fn is_stereo_input(&self, index: usize) -> bool {
+        let Ok(port) = u16::try_from(index) else {
+            return false;
+        };
+        self.right
+            .iter()
+            .any(|right| right.port == port && !right.output && right.stereo)
     }
 
     /// Both channels of a `Stereo` input, left then right. A mono cable or
@@ -990,6 +1013,7 @@ pub mod testing {
                                 port: port as u16,
                                 output,
                                 ptr,
+                                stereo: true,
                             });
                         }
                     }
@@ -1080,6 +1104,7 @@ pub mod testing {
                 port: u16::try_from(port).expect("port index fits in u16"),
                 output: true,
                 ptr: buffer.as_mut_ptr(),
+                stereo: true,
             })
             .collect();
         let mask = connected
@@ -1132,6 +1157,7 @@ pub mod testing {
                 port: u16::try_from(port).expect("port index fits in u16"),
                 output: true,
                 ptr: buffer.as_mut_ptr(),
+                stereo: true,
             })
             .collect();
         let param_ptrs: Vec<(u16, *const f32)> = assigned

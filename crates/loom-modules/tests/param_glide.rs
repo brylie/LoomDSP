@@ -171,6 +171,7 @@ fn the_run_covers_the_modules_that_smooth() {
         ("loom.filter.crossover", "low_split"),
         ("loom.dyn.dynamics", "threshold"),
         ("loom.mix.mixer", "mute1"),
+        ("loom.mix.stereo", "pan1"),
         ("test.smooth", "level"),
         ("test.panel", "glide"),
         // The reader's `level` glides on its test audio. Its markers and

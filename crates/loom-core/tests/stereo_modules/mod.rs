@@ -265,6 +265,25 @@ impl Module for Add {
     }
 }
 
+/// `test.width`: writes 1 while its `Stereo` input reads a stereo cable,
+/// and 0 otherwise, from [`PortIo::is_stereo_input`].
+pub static WIDTH: ModuleDescriptor = descriptor!(
+    "test.width",
+    ModuleRole::Dsp(|_| Box::new(Width)),
+    &[port("in", SignalType::Audio, Channels::Stereo)],
+    &[port("stereo", SignalType::Audio, Channels::PerChannel)],
+    &[]
+);
+
+struct Width;
+
+impl Module for Width {
+    fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let stereo = if io.is_stereo_input(0) { 1.0 } else { 0.0 };
+        io.output(0).fill(stereo);
+    }
+}
+
 /// `test.split`: one `Stereo` input, one mono output per side.
 pub static SPLIT: ModuleDescriptor = descriptor!(
     "test.split",
@@ -305,7 +324,9 @@ pub static OUT: ModuleDescriptor = descriptor!(
 
 pub fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
-    for descriptor in [&RAMP, &MONO_RAMP, &PAIR, &LAG, &READ, &ADD, &SPLIT, &DELAY, &OUT] {
+    for descriptor in [
+        &RAMP, &MONO_RAMP, &PAIR, &LAG, &READ, &ADD, &SPLIT, &WIDTH, &DELAY, &OUT,
+    ] {
         registry.register(descriptor).unwrap();
     }
     Arc::new(registry)

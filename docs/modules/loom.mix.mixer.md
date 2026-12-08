@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Adds four signals, each with its own level and mute. Two mixers in a row make a bigger mix.
+Adds four signals, each with its own level and mute. For pan, use Stereo Mixer.
 
 | | |
 |---|---|
@@ -58,7 +58,7 @@ Adds four signals, each with its own level and mute. Two mixers in a row make a 
 
 Use Mixer to add up to four signals, each with its own level. Mute silences an input with a 5 ms fade, so it does not click.
 
-Each side of a stereo cable is mixed on its own. For more than four inputs, feed one mixer into another.
+Each side of a stereo cable is mixed on its own. For more than four inputs, feed one mixer into another. To place inputs between left and right, use Stereo Mixer.
 
 ## Example patch
 
@@ -91,4 +91,5 @@ Patch(
 ## See also
 
 - [Crossfade](loom.mix.crossfade.md)
+- [Stereo Mixer](loom.mix.stereo.md)
 - [Stereo cables](../learn/stereo-cables.md)

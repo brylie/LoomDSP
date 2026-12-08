@@ -6,7 +6,7 @@ The ports, parameters, ranges, defaults, and behaviour of the M1 modules that br
 - **Status:** Agreed on merge. Each section is ready to build.
 - **Decision behind it:** none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-03, FR-LIB-04, FR-LIB-05, FR-LIB-07, FR-MIDI-01, FR-SIG-04.
-- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [How a ladder filter sings](../learn/ladder-filter.md).
+- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [How a ladder filter sings](../learn/ladder-filter.md), [Stereo cables, Pan and balance](../learn/stereo-cables.md#pan-and-balance).
 - **Prior art:** none named. Every module is designed from its purpose and from published theory (textbooks and papers), cited where it matters.
 - **Issues:** [#303](https://github.com/brylie/LoomDSP/issues/303) (Constant), [#173](https://github.com/brylie/LoomDSP/issues/173) (Phase wrap and fold), [#39](https://github.com/brylie/LoomDSP/issues/39) (Compare, Logic, Memory), [#38](https://github.com/brylie/LoomDSP/issues/38) (Mixer, Crossfade, Clamp, Scale), [#1027](https://github.com/brylie/LoomDSP/issues/1027) (Compare's other modes, Remap), [#37](https://github.com/brylie/LoomDSP/issues/37) (Sample and hold, Slew), [#36](https://github.com/brylie/LoomDSP/issues/36) (LFO), [#35](https://github.com/brylie/LoomDSP/issues/35) (Envelope AD), [#34](https://github.com/brylie/LoomDSP/issues/34) (Ladder low-pass), [#33](https://github.com/brylie/LoomDSP/issues/33) (One-pole), [#30](https://github.com/brylie/LoomDSP/issues/30) (Controller input).
 - **Code:** `crates/loom-modules/src`.
@@ -171,8 +171,23 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Panel | Four columns, each a fader over a toggle |
 
 - `out = sum(in_n × level_n × (1 - mute_n))`. Level and mute are smoothed together over 5 ms, so a mute fades. *Why:* a hard mute clicks on stage.
-- Four inputs, as the tile stays small. A bigger mix is two mixers in a row. Pan comes with stereo (the [catalogue](../product/module-catalogue.md) entry stays as it is).
+- Four inputs, as the tile stays small. A bigger mix is two mixers in a row. For pan, use the [Stereo Mixer](#stereo-mixer-loommixstereo); the two share their strips (level, mute, the open state, and the sum) in code.
 - Inputs keep their channel count ([stereo](stereo.md)): each is summed per channel.
+
+### Stereo Mixer `loom.mix.stereo`
+
+| | |
+|---|---|
+| Inputs | `in1` to `in4`, `Stereo` (default 0) |
+| Output | `out`, `Stereo` |
+| Parameters | `level1` to `level4` and `mute1` to `mute4`, as on the Mixer. `pan1` to `pan4`: −1 (left) to 1 (right), default 0, read as "L 40%", "Centre", and "R 40%", smoothed over 5 ms. *Why letters:* a focused knob shows its value whole in its 3 units, and "Right 100%" does not fit |
+| Panel | The Mixer's four columns, each a fader over a toggle, with a pan knob under each toggle. 12 × 11 |
+
+- **The Mixer with a pan on each strip.** Level and mute work as on the Mixer, with the same sum (rule 7). It sits beside the Mixer in the browser. *Why a second module:* a pan needs a stereo output, and a `Stereo` port is never copied ([stereo](stereo.md), rule 5). A stereo output on the Mixer would make everything after every Mixer run twice, in every patch that has one. Every port here is `Stereo`, so nothing is copied, and a mono cable into a `Stereo` input costs nothing (rule 12). It runs per voice, as any module does ([polyphony](polyphony.md), rule 4).
+- **A mono cable is panned** with the constant-power law: `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996; U. Zölzer (ed.), *DAFX*, 2nd ed., Wiley, 2011; `loom_dsp::blend::pan`). At the centre each side is −3 dB, so a centred mono source is 3 dB quieter than through the Mixer. *Why constant power:* a sound panned across keeps its loudness, where a linear law dips 3 dB at the centre. In a mono downmix, the sum of the two sides, a centred source then sits 3 dB above a hard-panned one.
+- **A stereo cable is balanced.** At the centre both sides pass at unity. Turned right, the left side falls by `cos(pan·π/2)` and the right stays at unity; turned left is the mirror (`loom_dsp::blend::balance`, from first principles). *Why it differs from the pan* ([Pan and balance](../learn/stereo-cables.md#pan-and-balance)): a stereo source already has its image, and the pan law would take 3 dB off both sides of a centred stereo return. The pan knob's hover text says so: "Pan for a mono cable, balance for a stereo cable."
+- **Telling the widths apart.** The module asks `PortIo::is_stereo_input` ([stereo](stereo.md), rule 18). When a cable's width changes, each side's gain glides from one law to the other with the input's 5 ms cable fade, with the same one-pole smoothing as the levels, so it is 99.3% of the way at the fade's end. A patch that opens with a stereo cable starts as a balance, with no glide.
+- **The pan glides as a position** over 5 ms, and the gains are taken from it, so a pan sweep keeps the law at every step. The pans and the levels report their glide (`param_glide`).
 
 ### Crossfade `loom.mix.crossfade`
 
@@ -356,6 +371,7 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
 - [x] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7. Tests: `compare_follows_a_modulated_mode_to_equal`, `..._to_window`, `..._to_rises_and_falls`, `rises_and_falls_fire_once_per_noisy_crossing_at_b`, `a_mode_switch_with_steady_inputs_fires_nothing`, `the_first_frame_after_a_reset_fires_nothing`, `equal_holds_a_counters_step_equal_to_a_typed_value`; references `compare_window`, `compare_rises`, `compare_falls` at block sizes 1, 77, and 512.
 - [x] Remap maps its defaults from −1 to 1 onto 0 to 1; crossed ends invert; a zero-width input range gives `out_low`; a smoothed `in_low` sliding across `in_high`, and a width too small for a normal `f32`, give only finite output from a finite input; a non-finite input follows the rules above. Tests: `the_defaults_turn_bipolar_into_unipolar`, `crossed_ends_invert`, `a_zero_width_input_range_gives_out_low`, `in_low_sliding_across_in_high_gives_only_finite_output`, `a_subnormal_width_gives_only_finite_values`, `an_overflow_holds_at_the_largest_finite_value`, `a_non_finite_input_follows_ieee_rules`; reference `remap`.
+- [x] Stereo Mixer: a mono input at the centre is −3 dB on each side and all on one side at each end, with its power held; a stereo input passes at unity at the centre and loses only its far side; levels, mutes, and the sum match the Mixer; the output is the same at block sizes 1, 77, and 512; a change of width glides with the cable fade and a patch that opens on a stereo cable starts as a balance. Tests: `stereo_mixer::a_mono_input_is_panned_with_the_constant_power_law`, `a_stereo_input_is_balanced`, `levels_mutes_and_the_sum_match_the_mixer`, `block_sizes_give_the_same_output`, `a_change_of_width_glides_over_the_cable_fade`; reference `stereo_mixer`.
 - [x] Mixer mute fades over 5 ms. Crossfade equal power gives 0.7071 of each side at mix 0.5, linear gives 0.5. Clamp swaps crossed limits and turns NaN into a value inside the limits. Scale inverts at factor −1. Tests: `mixer_mute_fades`, `crossfade_laws_at_the_middle`, `clamp_limits_swaps_and_cleans_nan`, `scale_inverts_and_offsets`.
 - [x] Scale's factor and offset reach −10 to 10, start on −1 to 1, and offer −0.01 to 0.01 before the wide list; every Scale in the examples loads on the range it should; a new Scale plays its factor from its first frame. Tests: `scale_holds_a_result_that_overflows` (factor ±10), `scales_ranges_are_the_wide_list_with_a_finer_one_first`, `every_example_scale_loads_on_its_intended_range`, `first_values::a_new_scale_starts_at_its_factor`.
 - [x] Scale holds a finite result that overflows at the largest finite value, keeping its sign, and passes a non-finite input by IEEE rules; its factor and offset each glide over 5 ms from the frame of a change. Tests: `scale_holds_a_result_that_overflows`, `a_non_finite_input_still_passes_through`, `live_changes::a_smoothed_parameter_glides_from_its_frame`.
@@ -371,7 +387,7 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 
 ## Out of scope
 
-- Mixer pan; Constant ratio; LFO shape source, retrigger, and spread; ladder oversampling; per-note expression.
+- Constant ratio; LFO shape source, retrigger, and spread; ladder oversampling; per-note expression.
 
 ## Open points
 
