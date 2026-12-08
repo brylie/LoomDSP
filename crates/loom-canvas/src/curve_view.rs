@@ -36,7 +36,8 @@ pub struct CurveData {
 
 /// Where a curve lies in its widget's rectangle: the plot, a box above the
 /// caption row, and the area inside it where `x` and `y` from 0 to 1 fall,
-/// inset by half a point so a point at an edge is drawn whole.
+/// inset by half a point and a preview's margin, so a point at an edge is
+/// drawn whole and clear of the box.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurveLayout {
     plot: Rect,
@@ -60,7 +61,8 @@ impl CurveLayout {
     /// The layout of a curve that fills `plot`, with no caption row: the
     /// form a larger view takes.
     pub fn in_plot(plot: Rect, style: &Style) -> Self {
-        let inset = (style.canvas.controls.curve_point * 0.5 + style.canvas.controls.edge)
+        let controls = &style.canvas.controls;
+        let inset = (controls.curve_point * 0.5 + controls.edge + controls.preview_inset)
             .min(plot.width * 0.5)
             .min(plot.height * 0.5);
         let area = Rect::new(

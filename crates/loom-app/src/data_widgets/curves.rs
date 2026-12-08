@@ -19,13 +19,35 @@ pub(crate) fn curve_view(spec: &CurveWidget) -> CurveView {
     }
 }
 
-/// The curve in the slot the curve widget `widget` of `node` edits, if the
-/// slot holds one.
-pub(super) fn slot_curve(node: &Node, widget: &Widget) -> Option<Arc<Curve>> {
+/// The curve in the slot the curve widget `widget` of `node` edits, or
+/// `None` while the slot is at its default.
+fn slot_curve(node: &Node, widget: &Widget) -> Option<Arc<Curve>> {
     let index = widget.data_slot().and_then(|name| node.descriptor.data_index(name))?;
     match node.data(index) {
         Some(SlotData::Curve(curve)) => Some(curve.clone()),
         _ => None,
+    }
+}
+
+/// The curve the slot the curve widget `widget` of `node` edits holds at
+/// its default: the descriptor's points, or the straight line a new slot
+/// holds. Control thread only, as it allocates.
+fn default_curve(node: &Node, widget: &Widget) -> Curve {
+    let spec = widget
+        .data_slot()
+        .and_then(|name| node.descriptor.data_index(name))
+        .map(|index| &node.descriptor.data[index]);
+    match spec.map(SlotData::played_default) {
+        Some(SlotData::Curve(curve)) => (*curve).clone(),
+        _ => Curve::straight(),
+    }
+}
+
+/// What the curve widget `widget` of `node` draws now, from `source`.
+pub(super) fn shown(node: &Node, widget: &Widget, source: &CurveSource) -> CurveData {
+    match source.curve.as_deref() {
+        Some(curve) => curve_data(curve),
+        None => curve_data(&default_curve(node, widget)),
     }
 }
 
@@ -59,8 +81,9 @@ pub(crate) fn curve_data(curve: &Curve) -> CurveData {
 }
 
 /// What a curve's picture is worked out from: the module, and its slot's
-/// curve, held so that it is never freed while kept. A new curve is a new
-/// allocation, so an edit is seen by its address alone.
+/// curve, held so that it is never freed while kept, or none at the slot's
+/// default. A new curve is a new allocation, so an edit is seen by its
+/// address alone.
 #[derive(Debug, Clone)]
 pub(super) struct CurveSource {
     module: u32,
@@ -75,11 +98,6 @@ impl CurveSource {
             module,
             curve: slot_curve(node, widget),
         }
-    }
-
-    /// The curve it holds, if the slot holds one.
-    pub(super) fn curve(&self) -> Option<&Curve> {
-        self.curve.as_deref()
     }
 }
 

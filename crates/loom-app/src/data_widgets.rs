@@ -441,7 +441,7 @@ impl DataWidgets {
                     let source = curves::CurveSource::of(id.0, node, widget);
                     if self.curve_sources.get(&key) != Some(&source) {
                         self.builds += 1;
-                        let data = source.curve().map(curves::curve_data).unwrap_or_default();
+                        let data = curves::shown(node, widget, &source);
                         self.views.set_curve(key.0, key.1, data);
                         self.curve_sources.insert(key, source);
                     }

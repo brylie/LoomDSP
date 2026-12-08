@@ -51,3 +51,33 @@ fn a_jump_is_an_upright_piece() {
     ]));
     assert_eq!(data.line, [[0.0, 0.0], [0.5, 0.2], [0.5, 0.9], [1.0, 1.0]]);
 }
+
+/// A slot at its default draws its default: the descriptor's points, or
+/// the straight line a new slot holds. A refresh with nothing new works no
+/// curve out again.
+#[test]
+fn a_slot_at_its_default_draws_its_default() {
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module("test.sequence").unwrap();
+    app.commit();
+    app.refresh_values();
+    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let on = |slot| {
+        descriptor
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.data_slot() == Some(slot))
+            .unwrap()
+    };
+    let tile = crate::surface::drawn_tile(&app.session.hierarchy, id.0);
+    let views = app.session.data_widgets.views();
+    assert_eq!(views.curve(tile, on("curve")).unwrap().points, [[0.0, 0.0], [1.0, 1.0]]);
+    assert_eq!(
+        views.curve(tile, on("shape")).unwrap().points,
+        [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]
+    );
+    let builds = app.session.data_widgets.builds();
+    app.refresh_values();
+    assert_eq!(app.session.data_widgets.builds(), builds);
+}
