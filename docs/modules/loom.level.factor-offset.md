@@ -6,7 +6,7 @@ Multiplies a signal by a factor and adds an offset: an attenuverter, which is a 
 
 | | |
 |---|---|
-| ID | `loom.level.scale` |
+| ID | `loom.level.factor-offset` |
 | Version | 1 |
 | Family | Level and routing |
 | Category | Level |
@@ -58,9 +58,9 @@ Patch(
     metadata: Metadata(name: "Bipolar to Unipolar"),
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 1}),
-        PatchModule(id: 2, kind: "loom.level.scale@1", params: {"factor": 0.15, "offset": 0.15}),
+        PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 0.15, "offset": 0.15}),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.svf@1"),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

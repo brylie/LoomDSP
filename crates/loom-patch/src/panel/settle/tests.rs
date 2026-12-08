@@ -55,7 +55,7 @@ fn at(patch: &Patch, name: &str) -> (i64, i64) {
 
 /// A filter's cutoff, as an item called `name`.
 fn knob(name: &str) -> (&str, &'static str, ItemRef) {
-    (name, "loom.filter.svf@1", ItemRef::param("cutoff"))
+    (name, "loom.filter.multimode@1", ItemRef::param("cutoff"))
 }
 
 /// A panel that matches its items is left as it is.
@@ -285,7 +285,7 @@ fn the_note_lists_what_changed() {
 #[test]
 fn the_front_panel_settles_too() {
     let mut patch = Patch::new("P");
-    patch.modules.push(PatchModule::new(1, "loom.filter.svf@1"));
+    patch.modules.push(PatchModule::new(1, "loom.filter.multimode@1"));
     patch.exposed.push(Exposed {
         name: "Cutoff".into(),
         module: 1,
@@ -345,7 +345,7 @@ fn a_shorter_panel_is_said_beside_the_rest() {
 
 /// `count` lights, and an item for each.
 fn lights(count: usize) -> Vec<PanelItem> {
-    let patch = file(&[("L", "loom.env.envelope@1", ItemRef::display("level"))], "Panel()");
+    let patch = file(&[("L", "loom.mod.envelope@1", ItemRef::display("level"))], "Panel()");
     let light = patch.item_facts(&loom_modules::registry(), "voice")[0].1;
     (0..count).map(|index| (format!("L{index}"), light)).collect()
 }

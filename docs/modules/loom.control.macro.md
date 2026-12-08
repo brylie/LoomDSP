@@ -6,7 +6,7 @@ One knob whose value is a signal. Assign it to many parameters, so one knob shap
 
 | | |
 |---|---|
-| ID | `loom.ui.macro` |
+| ID | `loom.control.macro` |
 | Version | 1 |
 | Family | Interface |
 | Category | Control |
@@ -55,7 +55,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.filter.ladder@1", params: {"cutoff": 300.0}),
         PatchModule(id: 3, kind: "loom.level.amp@1", params: {"gain": 0.2}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
-        PatchModule(id: 5, kind: "loom.ui.macro@1"),
+        PatchModule(id: 5, kind: "loom.control.macro@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
@@ -72,5 +72,5 @@ Patch(
 ## See also
 
 - [Modulation without cables](../learn/modulation-without-cables.md)
-- [Button](loom.ui.button.md)
+- [Button](loom.control.button.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

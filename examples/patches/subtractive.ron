@@ -8,15 +8,15 @@ Patch(
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.filter.svf@1", params: {"cutoff": 300.0, "resonance": 0.6}, position: Some((870.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.6}, position: Some((870.0, 0.0))),
         // Filter envelope, scaled to +3 octaves (pitch units: 0.1 per octave).
-        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"decay": 0.4, "sustain": 0.2}, position: Some((240.0, 180.0))),
-        PatchModule(id: 6, kind: "loom.level.scale@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}, position: Some((240.0, 180.0))),
+        PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
         // Amplitude envelope and an Amplifier as the VCA. Its gain, 0.3, is
         // about -10.5 dB, which leaves headroom.
-        PatchModule(id: 7, kind: "loom.env.envelope@1", params: {"attack": 0.005, "release": 0.4}, position: Some((240.0, 435.0))),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "release": 0.4}, position: Some((240.0, 435.0))),
         PatchModule(id: 8, kind: "loom.level.amp@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
         PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((1320.0, 405.0))),
         // The patch transport: 120 BPM, 4/4, running.

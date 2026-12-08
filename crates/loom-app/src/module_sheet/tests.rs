@@ -69,7 +69,7 @@ fn every_module_has_a_sheet() {
 #[test]
 fn a_face_of_each_kind_runs_to_the_end() {
     for (id, kind) in [
-        ("loom.filter.svf", FaceKind::ResponseCurve),
+        ("loom.filter.multimode", FaceKind::ResponseCurve),
         ("loom.math.add", FaceKind::NumberLine),
         ("loom.phase.generator", FaceKind::PhaseRing),
     ] {
@@ -122,7 +122,7 @@ fn reduced_motion_draws_the_same_each_time() {
 fn each_pose_shows() {
     let poses: &[(&str, &[&str])] = &[
         (
-            "loom.filter.svf",
+            "loom.filter.multimode",
             &[
                 " hover text",
                 " focused, widest text",
@@ -195,7 +195,7 @@ fn each_cell_holds_what_its_label_says() {
     let (wide, reduced, header) = (9.0 / 11.0, 7.5 / 11.0, 5.625 / 11.0);
     let plain: &[f32] = &[1_000.0, 0.2];
     holds(
-        &sheet("loom.filter.svf", SHORT),
+        &sheet("loom.filter.multimode", SHORT),
         &[
             ("Close, 200%", 2.0, Normal, plain),
             ("100%", 1.0, Normal, plain),
@@ -265,7 +265,7 @@ fn the_moving_cells_are_played() {
         };
         record(&mut sheet, &Cell::new("before", 0))
     };
-    let mut svf = sheet("loom.filter.svf", RUN);
+    let mut svf = sheet("loom.filter.multimode", RUN);
     let module = svf.module;
     let shown = cell(&svf, "Every control modulated");
     assert_ne!(
@@ -323,9 +323,9 @@ fn a_still_cell_runs_for_a_moment() {
 /// one has no inside, so the face itself has the keys.
 #[test]
 fn a_handle_has_the_keys_only_inside_a_face() {
-    let one = sheet("loom.filter.svf", SHORT);
+    let one = sheet("loom.filter.multimode", SHORT);
     assert_eq!(cell(&one, "Face handle focused").pose.handle, None);
-    let mut several = sheet("loom.eq.eq", SHORT);
+    let mut several = sheet("loom.filter.eq", SHORT);
     let inside = cell(&several, "Face handle focused");
     assert_eq!(inside.pose.handle, Some(0));
     let face = inside.clone().posed(Pose {
@@ -339,7 +339,7 @@ fn a_handle_has_the_keys_only_inside_a_face() {
 /// description, and the key that types a value.
 #[test]
 fn the_hovered_cell_has_its_hover_text() {
-    let mut sheet = sheet("loom.filter.svf", SHORT);
+    let mut sheet = sheet("loom.filter.multimode", SHORT);
     let hovered = cell(&sheet, " hover text");
     let texts = |painted: Vec<Painted>| -> Vec<String> {
         painted.iter().filter_map(|p| p.as_text().map(str::to_owned)).collect()
@@ -360,7 +360,7 @@ fn the_hovered_cell_has_its_hover_text() {
 /// No cell shows the patch map, though its patch reaches out of view.
 #[test]
 fn no_cell_shows_the_map() {
-    let mut sheet = sheet("loom.filter.svf", SHORT);
+    let mut sheet = sheet("loom.filter.multimode", SHORT);
     let close = cell(&sheet, "Driven").at(2.0);
     let (_, without) = record(&mut sheet, &close);
     let app = &sheet.patches[close.patch];
@@ -403,7 +403,7 @@ impl TextMeasure for Counting {
 /// measures. A choice is tried at each of its names.
 #[test]
 fn the_widest_text_is_found_with_few_measures() {
-    let random = module_view::find("loom.rand.random", false).unwrap();
+    let random = module_view::find("loom.mod.random", false).unwrap();
     let seed = random.param_index("seed").expect("Random has a seed");
     let mut count = Counting::default();
     let found = widest(random, seed, &mut count);
@@ -603,7 +603,7 @@ fn a_held_button_is_never_set() {
 /// An LFO reaches every parameter that takes one.
 #[test]
 fn every_control_is_modulated() {
-    let svf = module_view::find("loom.filter.svf", false).unwrap();
+    let svf = module_view::find("loom.filter.multimode", false).unwrap();
     let patch = modulated(svf).expect("the SVF takes modulation");
     let targets: BTreeSet<_> = patch.modulation.iter().map(|m| m.target.1.as_str()).collect();
     assert!(
@@ -617,7 +617,7 @@ fn every_control_is_modulated() {
 /// is one, and the face's spoken line or "none".
 #[test]
 fn the_header_says_what_it_is() {
-    let svf = sheet("loom.filter.svf", SHORT);
+    let svf = sheet("loom.filter.multimode", SHORT);
     let lines = svf.header(2.0, None);
     assert_eq!(lines[0], format!("SVF: {}", svf.module.kind()));
     assert_eq!(lines[1], "Scale 2");
@@ -667,7 +667,7 @@ fn cells_do_not_cover_each_other() {
 /// error, with no GPU and before anything is drawn. The default is not.
 #[test]
 fn a_huge_scale_is_an_error() {
-    let svf = sheet("loom.filter.svf", 1);
+    let svf = sheet("loom.filter.multimode", 1);
     let mut text = loom_ui::paint::Typesetter::new();
     let mut lay_out = |scale: f32| draw::Layout::new(&svf, scale, None, &mut text).map(|_| ());
     for scale in [1.0, 2.0, 4.0] {
@@ -696,7 +696,7 @@ fn a_huge_scale_is_an_error() {
 #[test]
 fn flags_that_do_not_go_together_are_refused() {
     let parse = |flags: &[&str]| Args::try_parse_from([&["loom-app"], flags].concat());
-    let sheet = ["--module", "loom.filter.svf", "--module-sheet", "a.png"];
+    let sheet = ["--module", "loom.filter.multimode", "--module-sheet", "a.png"];
     let args = parse(&sheet).expect("one module");
     assert_eq!(args.view.scale, 2.0, "twice the pixels, unless --scale says");
     let scaled = parse(&[&sheet[..], &["--scale", "1", "--test-modules"]].concat()).expect("a scale");
@@ -724,8 +724,8 @@ fn flags_that_do_not_go_together_are_refused() {
 /// A sheet's file is named by the module's ID, with no version.
 #[test]
 fn a_sheet_is_named_by_its_module() {
-    let svf = module_view::find("loom.filter.svf", false).unwrap();
-    assert_eq!(file_name(svf), "loom.filter.svf.png");
+    let svf = module_view::find("loom.filter.multimode", false).unwrap();
+    assert_eq!(file_name(svf), "loom.filter.multimode.png");
 }
 
 /// Only the sheet and tests step the clock: the running app always follows
@@ -767,7 +767,7 @@ fn a_sheet_draws() {
         );
         return;
     };
-    let mut svf = sheet("loom.filter.svf", SHORT);
+    let mut svf = sheet("loom.filter.multimode", SHORT);
     let background = crate::canvas::canvas_style().surfaces.canvas;
     let background = [background.r, background.g, background.b].map(|part| (part * 255.0).round() as u8);
     for index in 0..svf.cells.len() {
@@ -820,7 +820,7 @@ fn a_sheet_draws() {
 /// handle it shows, each naming its handle; a face of one names none.
 #[test]
 fn each_handle_has_a_focused_and_a_dragged_cell() {
-    let eq = sheet("loom.eq.eq", SHORT);
+    let eq = sheet("loom.filter.eq", SHORT);
     let (widget, shown) = eq.face_handles().expect("the EQ has a face");
     assert!(shown.len() > 1, "{shown:?}");
     for (n, &handle) in shown.iter().enumerate() {
@@ -835,7 +835,7 @@ fn each_handle_has_a_focused_and_a_dragged_cell() {
         assert_eq!(others, 1, "{name}");
         assert!(n < eq.drags.len());
     }
-    let svf = sheet("loom.filter.svf", SHORT);
+    let svf = sheet("loom.filter.multimode", SHORT);
     let labels: Vec<&str> = svf
         .cells
         .iter()
@@ -849,7 +849,7 @@ fn each_handle_has_a_focused_and_a_dragged_cell() {
 /// no other parameter.
 #[test]
 fn a_drag_moves_only_its_handles_twins() {
-    let eq = sheet("loom.eq.eq", SHORT);
+    let eq = sheet("loom.filter.eq", SHORT);
     let module = eq.module;
     let defaults = module.default_params();
     let (widget, shown) = eq.face_handles().expect("the EQ has a face");
@@ -871,7 +871,7 @@ fn a_drag_moves_only_its_handles_twins() {
 /// patch drawn still, and from the plain cell.
 #[test]
 fn a_dragged_cell_draws_the_drag() {
-    let mut svf = sheet("loom.filter.svf", SHORT);
+    let mut svf = sheet("loom.filter.multimode", SHORT);
     let dragged = cell(&svf, "Face handle dragged");
     let plain = cell(&svf, "100%");
     let still = Cell {
@@ -887,7 +887,7 @@ fn a_dragged_cell_draws_the_drag() {
 /// that names what the module does not have is an error.
 #[test]
 fn each_case_holds_what_it_names() {
-    let line = sheet("loom.time.delay", SHORT);
+    let line = sheet("loom.fx.delay-line", SHORT);
     let time = line.module.param_index("time").unwrap();
     for (words, value) in [("Time 1.0 ms", 0.001), ("Time 200 ms", 0.2), ("Time 2.0 s", 2.0)] {
         assert_eq!(params(&line, &cell(&line, words))[time], value, "{words}");
@@ -959,7 +959,7 @@ fn each_case_holds_what_it_names() {
 /// one that no handle moves is an error.
 #[test]
 fn a_case_names_its_handle_by_a_parameter() {
-    let svf = sheet("loom.filter.svf", 1);
+    let svf = sheet("loom.filter.multimode", 1);
     let (widget, _) = svf.face_handles().unwrap();
     assert_eq!(svf.handle_of("cutoff"), Some((widget, 0)));
     assert_eq!(svf.handle_of("resonance"), Some((widget, 0)));

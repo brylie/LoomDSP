@@ -9,7 +9,7 @@
 //!     version: 1,
 //!     metadata: Metadata(name: "Simple sine"),
 //!     modules: [
-//!         (id: 1, kind: "loom.midi.note@1"),
+//!         (id: 1, kind: "loom.io.midi-note@1"),
 //!         (id: 2, kind: "loom.phase.generator@1"),
 //!         (id: 3, kind: "loom.osc.sine@1"),
 //!         (id: 4, kind: "loom.io.audio-out@1"),

@@ -199,7 +199,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **If `low` is above `high`, the limits swap.** *Why:* silence or a stuck value would be a bad surprise, and a modulated limit can cross the other.
 - NaN becomes 0 before clamping. *Why:* Clamp is the tool for making a signal safe.
 
-### Scale `loom.level.scale`
+### Scale `loom.level.factor-offset`
 
 | | |
 |---|---|
@@ -233,7 +233,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Sample and Hold, and Slew (MT-RAND-02, MT-LEVEL-04)
 
-### Sample and Hold `loom.rand.sample-hold`
+### Sample and Hold `loom.mod.sample-hold`
 
 | | |
 |---|---|
@@ -285,11 +285,11 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Envelope (MT-ENV-01)
 
-The Envelope, `loom.env.envelope`, has its own specification: [Envelope](envelope.md). It covers its three modes (ADSR, AD, and AR), its six stages with delay and hold, its loop, its curve, and what happens when the mode changes while it plays.
+The Envelope, `loom.mod.envelope`, has its own specification: [Envelope](envelope.md). It covers its three modes (ADSR, AD, and AR), its six stages with delay and hold, its loop, its curve, and what happens when the mode changes while it plays.
 
 ## Filters (MT-FILTER-02, MT-FILTER-03)
 
-Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
+Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
 ### One-Pole `loom.filter.onepole`
 
@@ -325,7 +325,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 
 ## Controller input (MT-IO-04)
 
-`loom.midi.controller`: one module for the type, with a `source` setting. *Why one module:* the ports are the same kind and the tile is similar ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
+`loom.io.midi-controller`: one module for the type, with a `source` setting. *Why one module:* the ports are the same kind and the tile is similar ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
 
 | | |
 |---|---|

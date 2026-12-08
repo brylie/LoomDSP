@@ -284,7 +284,7 @@ fn a_light_change_draws_a_frame() {
     let mut ui = Ui::open("subtractive.ron");
     let (module, widget) = {
         let app = ui.app_mut();
-        let module = app.session.controller.add_module("loom.env.envelope").unwrap().0;
+        let module = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
         app.session.positions.insert(module, (600.0, 0.0));
         app.commit();
         let descriptor = app

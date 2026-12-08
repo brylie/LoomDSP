@@ -80,7 +80,7 @@ cargo run --release -p loom-app -- examples/patches/subtractive.ron --fake-audio
 echo '{"cmd":"set","module":4,"param":"cutoff","value":800}' | nc -U loom.sock   # also snapshot, locate, screenshot, sample, note, key, type, press, hover, drag, undo, new, quit
 echo '{"cmd":"audio","device":"BlackHole"}' | nc -U loom.sock   # real devices only, not --fake-audio; also output_safety, midi; snapshot's "audio" says if the device calls back
 scripts/bundle-macos.sh                                              # LoomDSP.app, so macOS automation tools can drive the window
-cargo run --release -p loom-app -- --module loom.filter.svf --fake-audio   # the app on one module, module 1; --drive runs test signals into it
+cargo run --release -p loom-app -- --module loom.filter.multimode --fake-audio   # the app on one module, module 1; --drive runs test signals into it
 ```
 
 ## Looking at the app
@@ -94,6 +94,6 @@ cargo run --release -p loom-app -- examples/patches/subtractive.ron --screenshot
 cargo run --release -p loom-app -- examples/patches/subtractive.ron --dump-ui --select 4   # what the UI shows, as JSON
 cargo run --release -p loom-app -- examples/patches/subtractive.ron --dump-ui --frames 4800   # run the engine first, so live values, lights, and meters show; also with --screenshot-window
 cargo run --release -p loom-app -- examples/dev/test-widgets.ron --test-modules   # the `test.` modules: every panel widget, with assignments on each
-cargo run --release -p loom-app -- --module loom.filter.svf --module-sheet /tmp/svf.png   # one picture of its states (needs a GPU); --module all writes a folder
+cargo run --release -p loom-app -- --module loom.filter.multimode --module-sheet /tmp/svf.png   # one picture of its states (needs a GPU); --module all writes a folder
 cargo run --release -p loom-app -- examples/patches/subtractive.ron --screenshot /tmp/wire.png --zoom 2 --pointer 4:resonance --wire 3:out   # also --hover-text, --pin, --depth
 ```

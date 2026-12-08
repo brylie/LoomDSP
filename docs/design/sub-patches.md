@@ -141,12 +141,12 @@ A single sub-patch named `Synth voice`, mono, one note. Feed it a polyphonic bun
 | Osc 1 | Sound source slot | Saw | Pitch sum into `pitch`; out to Mixer in 1 |
 | Osc 2 | Sound source slot | Pulse, width 0.5, octave −1 | Pitch sum into `pitch`; out to Mixer in 2 |
 | Fine tune span | `loom.pitch.constant` | 1 st (1/120 in pitch units) | out to Fine tune `in` |
-| Fine tune | `loom.level.scale` | factor 0 | out to Pitch sum `b` |
+| Fine tune | `loom.level.factor-offset` | factor 0 | out to Pitch sum `b` |
 | Pitch sum | `loom.math.add` | | Patch input `pitch` into `a` |
 | Mixer | `loom.mix.mixer` | levels set so one note peaks near −6 dBFS | out to Filter in |
 | Filter | Filter slot | SVF, cutoff 1200 Hz, resonance 0.3 | out to Amp in; `cutoff` input from Env amount |
 | Mod envelope | Envelope slot | Envelope, attack 0.005 s, decay 0.3 s, sustain 0.2, release 0.3 s | gate in; out to Env amount |
-| Env amount | `loom.level.scale` | factor 0.3 (+3 octaves at the peak) | out to Filter `cutoff` input |
+| Env amount | `loom.level.factor-offset` | factor 0.3 (+3 octaves at the peak) | out to Filter `cutoff` input |
 | Amp envelope | Envelope slot | Envelope, attack 0.005 s, decay 0.2 s, sustain 0.7, release 0.3 s | gate in; out to Velocity `in` |
 | Velocity | `loom.level.amp` | gain 1 | Patch input `velocity` into `level` (normal 1: full level unpatched); out to Amp `level` |
 | Amp | `loom.level.amp` | gain set with the mixer for the −6 dBFS peak | out to Patch output `out` |
@@ -287,7 +287,7 @@ All are registered as internal: not in the browser or the help pages, checked by
 | Module | Inputs | Output | Parameters | For |
 |---|---|---|---|---|
 | `loom.struct.sum@1` (Sum) | `in1` to `in16` | `out` | `gain` | each output of a layer (gain 1) and of a mono stack (gain 1/√N) |
-| `loom.struct.spread_sum@1` (Stereo spread sum) | `in1` to `in16` | `out`, stereo | `copies` | each output of a stack with stereo spread |
+| `loom.struct.spread-sum@1` (Stereo spread sum) | `in1` to `in16` | `out`, stereo | `copies` | each output of a stack with stereo spread |
 | `loom.struct.member@1` (Member) | | `out` | `member`, 1 to 16, whole number | a select instance's Member control |
 | `loom.struct.select@1` (Select) | `in1` to `in16`, `member` | `out` | `members`, `fade` (Off, Linear, Equal power) | each output of a select instance |
 
@@ -350,7 +350,7 @@ Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "loom.osc.saw@1"),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 800.0}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [/* ... */],
@@ -414,7 +414,7 @@ modules: [
         role: "loom.role.filter@1",
         part: Some(3),
         held: {
-            Module("loom.filter.svf@1"): Held(params: {"cutoff": 800.0, "resonance": 0.4}),
+            Module("loom.filter.multimode@1"): Held(params: {"cutoff": 800.0, "resonance": 0.4}),
             SubPatch("comb"): Held(params: {"cutoff": 800.0}),
         },
     ))),
@@ -500,7 +500,7 @@ The design for [#768](https://github.com/brylie/LoomDSP/issues/768), worked out 
     - inside a stack: `Cannot swap Filter: the patch would have more than 1024 modules. Delete modules or lower Copies on Voice to make room.`
     - an undo or redo: `Cannot undo swap Filter: the patch would have more than 1024 modules. Delete modules to make room.` (`Cannot redo` for a redo), with the stack's Copies hint when the slot is inside a stack.
   - **An edit that removes a part** (Remove part, undo of a swap-in, redo of Remove part) never fails for lack of room. When its fades do not fit the limit, it adds none: in every copy the slot's inputs change as a cable change, and live-patching rule 9 ramps them over 5 ms. This holds inside and outside a stack. *Why:* removing a part makes room, so refusing it would leave the player stuck at the limit with no way out but Delete, and the 5 ms ramp is still click-free.
-  - **The room is measured with the commit's own rule, after the sync.** How many engine slots a module takes depends on its ports and on what feeds it, and only the width inference knows. A module with stereo or voice ports takes 1 slot but sends a stereo or many-voice output (`width.rs`). The Swap fade's ports are per channel (`Channels::PerChannel`, `crates/loom-modules/src/structure.rs`), so a stereo output that feeds it makes it run as one copy per side and voice, each with its own slot (`Controller::commit`). For example, Dynamics (`loom.dyn.dynamics`) in an Effect slot on a mono signal, in a stack of 4, takes 4 slots, but its 4 fades take 8. A count by hand would pass and then fail at the commit with `TooManyModules`. So the controller gains one read, `Controller::slots_needed()`: the slots the next commit would take for stereo and voice copies, worked out by the same function `commit_synced` uses (`width::infer` and the list of copies to start), so the two can never disagree. An edit fits when `slots_needed()` is at most `Controller::free_module_slots()`. A fade's width follows the cables the sync gives it, so the measure is taken after the sync and before the commit. Every subtraction in these counts saturates at 0.
+  - **The room is measured with the commit's own rule, after the sync.** How many engine slots a module takes depends on its ports and on what feeds it, and only the width inference knows. A module with stereo or voice ports takes 1 slot but sends a stereo or many-voice output (`width.rs`). The Swap fade's ports are per channel (`Channels::PerChannel`, `crates/loom-modules/src/structure.rs`), so a stereo output that feeds it makes it run as one copy per side and voice, each with its own slot (`Controller::commit`). For example, Dynamics (`loom.fx.dynamics`) in an Effect slot on a mono signal, in a stack of 4, takes 4 slots, but its 4 fades take 8. A count by hand would pass and then fail at the commit with `TooManyModules`. So the controller gains one read, `Controller::slots_needed()`: the slots the next commit would take for stereo and voice copies, worked out by the same function `commit_synced` uses (`width::infer` and the list of copies to start), so the two can never disagree. An edit fits when `slots_needed()` is at most `Controller::free_module_slots()`. A fade's width follows the cables the sync gives it, so the measure is taken after the sync and before the commit. Every subtraction in these counts saturates at 0.
   - **A removal: add, measure, and fall back if it does not fit.** `swap_to_empty` adds every copy's fades, as when there is room, and the caller syncs. When a fade cannot even be added, because the engine has no slot left for its module, `swap_to_empty` takes back what it added and lets the part go at once itself, so a removal never fails for room on the way either. A part that goes at once names every copy's leaving part in `gone`, inside a stack too, so nothing leaves the graph before the caller's sync succeeds. If the edit then does not fit, the caller calls `Hierarchy::drop_removal_fades(controller, slot)`. It removes the fades the removal added, which were never sent to the engine, so their slots are free at once (`Slots::release`) and their copies were never given slots. It turns the slot's record into the path it takes today for a role with no thru, `Fading` with no fades, and returns the leaving part as `gone`. The caller syncs again without `gone`, removes it, and commits. So the rollback is exact, nothing is half-added, and live-patching rule 9 ramps each copy over 5 ms. `remove_part` does this, and so do undo and redo (below).
   - **A swap in: add, measure, and refuse if it does not fit.** In `swap_now`, after the candidate's sync, an edit that does not fit is refused as a failed sync is today: `remove_added_since` and `restore_links` take back what was added, and the live hierarchy, which was never replaced by the candidate, syncs again so the graph's cables are as they were. Nothing is kept, and the status gives the refusal text above.
   - **A running fade is finished and committed before the measure.** A removed module's slot is free only after the next commit (`Controller::free_module_slots`). Every app path that reaches `swap_to_empty` calls `App::finish_all_fades` first, which finishes, syncs, and commits: `swap_slot` before it calls `remove_part`, and `App::step` (`editing.rs`), which undo and redo share, before `undo::check`. So the finished fade's modules are free when the measure is taken, and the `Hierarchy::finish_fade` call inside `swap_to_empty` has nothing left to finish. A caller that reaches `swap_to_empty` without that commit, such as a library user, gets a conservative measure: the old fade's slots still count as used, so the removal falls back to the 5 ms ramp sooner, never later.

@@ -61,7 +61,7 @@ const HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 3, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
     ],
@@ -1177,7 +1177,7 @@ const SLOT_HOST: &str = r#"Patch(
     metadata: Metadata(name: "Host"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0}, position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}, position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2))), position: Some((200.0, 0.0))),

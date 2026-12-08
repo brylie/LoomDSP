@@ -323,14 +323,14 @@ pub const SPECTRUM_EVERY: usize = 3;
 pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Generate) -> Result<(), LoomError> {
     let c = controller;
     let out = c.add_module("loom.io.audio-out")?;
-    let note = c.add_module("loom.midi.note")?;
+    let note = c.add_module("loom.io.midi-note")?;
     let mut made = 2;
     let mut voice = 0;
     let mut filters = Vec::new();
     while made + 4 <= n {
         let phase = c.add_module("loom.phase.generator")?;
         let saw = c.add_module("loom.osc.saw")?;
-        let svf = c.add_module("loom.filter.svf")?;
+        let svf = c.add_module("loom.filter.multimode")?;
         let amp = c.add_module("loom.level.amp")?;
         c.connect_named(note, "pitch", phase, "pitch")?;
         c.connect_named(phase, "phase", saw, "phase")?;

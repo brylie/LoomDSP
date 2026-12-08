@@ -185,7 +185,9 @@ fn undoing_the_sub_patch_of_a_held_button_lets_go() {
     let _ = ui.redraw();
     let hold = |ui: &Ui| {
         let graph = ui.app().session.controller.graph();
-        let held = graph.nodes().filter(|(_, node)| node.descriptor.id == "loom.ui.button");
+        let held = graph
+            .nodes()
+            .filter(|(_, node)| node.descriptor.id == "loom.control.button");
         held.map(|(id, node)| (id, node.params[node.descriptor.param_index("hold").expect("a hold")]))
             .collect::<Vec<(ModuleId, f32)>>()
     };

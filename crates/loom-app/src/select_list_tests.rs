@@ -210,7 +210,7 @@ fn closing_a_list_by_keys_keeps_the_focus_on_its_control() {
 /// moves on to the tile's next control.
 #[test]
 fn tab_in_an_open_list_picks_and_moves_on() {
-    let (mut ui, random) = with_module("loom.rand.random");
+    let (mut ui, random) = with_module("loom.mod.random");
     let (mode, shape) = (control(random, "mode"), control(random, "shape"));
     ui.a11y_action(&mode, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
@@ -224,7 +224,7 @@ fn tab_in_an_open_list_picks_and_moves_on() {
 /// Shift with Tab picks too, and moves back.
 #[test]
 fn shift_tab_in_an_open_list_picks_and_moves_back() {
-    let (mut ui, random) = with_module("loom.rand.random");
+    let (mut ui, random) = with_module("loom.mod.random");
     let (mode, shape) = (control(random, "mode"), control(random, "shape"));
     ui.a11y_action(&shape, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
@@ -242,7 +242,7 @@ fn shift_tab_in_an_open_list_picks_and_moves_back() {
 /// knob keeps Up for more.
 #[test]
 fn a_closed_list_steps_in_the_order_the_open_list_shows() {
-    for (kind, param) in [("loom.osc.noise", "colour"), ("loom.eq.eq", "low_slope")] {
+    for (kind, param) in [("loom.osc.noise", "colour"), ("loom.filter.eq", "low_slope")] {
         let (mut ui, module) = with_module(kind);
         let id = control(module, param);
         ui.a11y_action(&id, Action::Expand);
@@ -320,7 +320,7 @@ fn a_list_is_worked_by_plain_keys_alone() {
 /// number, at one voice and at eight.
 #[test]
 fn a_list_with_choices_by_count_stores_the_choice_it_shows() {
-    let (mut ui, note) = with_module("loom.midi.note");
+    let (mut ui, note) = with_module("loom.io.midi-note");
     let id = control(note, "mode");
     for (voices, names, stored) in [
         (1.0, ["Legato", "Retrigger"], [2.0, 3.0]),

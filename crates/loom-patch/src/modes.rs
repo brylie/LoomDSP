@@ -81,7 +81,7 @@ pub const MEMBER_PARAM: &str = "member";
 pub const SUM_KIND: &str = "loom.struct.sum@1";
 /// The kind of the Stereo spread sum the flattener adds for a stack with
 /// stereo spread.
-pub const SPREAD_SUM_KIND: &str = "loom.struct.spread_sum@1";
+pub const SPREAD_SUM_KIND: &str = "loom.struct.spread-sum@1";
 /// The kind of the Member module the flattener adds for a select.
 pub const MEMBER_KIND: &str = "loom.struct.member@1";
 /// The kind of the Select the flattener adds for each output of a select.

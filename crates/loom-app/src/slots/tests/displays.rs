@@ -21,7 +21,7 @@ fn lit_comb() -> String {
                 PatchCable(from: (1, "out"), to: (2, "in")),"#,
             r#"                PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 5, kind: "loom.math.constant@1", params: {"value": 0.75}),
-                PatchModule(id: 6, kind: "loom.env.envelope@1"),
+                PatchModule(id: 6, kind: "loom.mod.envelope@1"),
                 PatchModule(id: 7, kind: "loom.display.meter@1"),
                 PatchModule(id: 8, kind: "loom.osc.sine@1"),
                 PatchModule(id: 9, kind: "loom.display.scope@1"),
@@ -77,7 +77,7 @@ fn widget(app: &App, part: u32, name: &str) -> usize {
 
 /// Swaps the slot to the SVF, and plays past the fade.
 fn to_svf(app: &mut App, slot: u32) {
-    let to = SwapTarget::Module("loom.filter.svf@1".to_string());
+    let to = SwapTarget::Module("loom.filter.multimode@1".to_string());
     let _ = app.send(Message::SwapSlot { slot, to });
     app.process(600);
     let _ = app.send(Message::Tick);
@@ -105,7 +105,7 @@ fn a_slots_tile_shows_its_parts_light() {
             .replace(
                 r#"        PatchModule(id: 4, kind: "loom.clock"#,
                 r#"        PatchModule(id: 5, kind: "loom.math.constant@1", params: {"value": 1.0}),
-        PatchModule(id: 6, kind: "loom.env.envelope@1"),
+        PatchModule(id: 6, kind: "loom.mod.envelope@1"),
         PatchModule(id: 4, kind: "loom.clock"#,
             )
             .replace(

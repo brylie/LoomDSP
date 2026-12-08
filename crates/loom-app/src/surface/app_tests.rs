@@ -22,7 +22,7 @@ pub(super) const KIT: &str = r#"Patch(
             metadata: Metadata(name: "Kit"),
             modules: [
                 PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.75}, position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.env.envelope@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.mod.envelope@1", position: Some((200.0, 0.0))),
                 PatchModule(id: 3, kind: "loom.display.meter@1", position: Some((200.0, 300.0))),
                 PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((0.0, 600.0))),
                 PatchModule(id: 5, kind: "loom.display.scope@1", position: Some((200.0, 600.0))),
@@ -147,7 +147,7 @@ const SCOPES: &str = r#"Patch(
         "inner": SubPatch(
             metadata: Metadata(name: "Inner"),
             modules: [
-                PatchModule(id: 1, kind: "loom.env.envelope@1"),
+                PatchModule(id: 1, kind: "loom.mod.envelope@1"),
                 PatchModule(id: 2, kind: "loom.display.scope@1"),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
@@ -1185,7 +1185,7 @@ fn make_slot_names_the_displays_it_takes_off_the_front_panel() {
     let text = KIT.replace(
         "    modules: [\n        PatchModule(id: 1, kind: \"loom.struct.subpatch@1\"",
         "    exposed: [Exposed(name: \"Glow\", module: 3, display: \"level\")],\n    modules: [\n        \
-         PatchModule(id: 3, kind: \"loom.env.envelope@1\"),\n        \
+         PatchModule(id: 3, kind: \"loom.mod.envelope@1\"),\n        \
          PatchModule(id: 1, kind: \"loom.struct.subpatch@1\"",
     );
     let mut app = app_of(&text);

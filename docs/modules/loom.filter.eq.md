@@ -6,7 +6,7 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 
 | | |
 |---|---|
-| ID | `loom.eq.eq` |
+| ID | `loom.filter.eq` |
 | Version | 1 |
 | Family | Filters and effects |
 | Category | EQ |
@@ -80,9 +80,9 @@ Patch(
     version: 1,
     metadata: Metadata(name: "EQ on a Saw"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.eq.eq@1", params: {"low_slope": 2, "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
+        PatchModule(id: 3, kind: "loom.filter.eq@1", params: {"low_slope": 2, "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -95,6 +95,6 @@ Patch(
 
 ## See also
 
-- [SVF](loom.filter.svf.md)
+- [SVF](loom.filter.multimode.md)
 - [Crossover](loom.filter.crossover.md)
-- [Dynamics](loom.dyn.dynamics.md)
+- [Dynamics](loom.fx.dynamics.md)

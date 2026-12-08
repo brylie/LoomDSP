@@ -6,7 +6,7 @@ body:
     id: name
     attributes:
       label: Module name and ID
-      description: For example "Wavefolder", loom.shaper.fold
+      description: For example "Wavefolder", loom.distort.fold
     validations:
       required: true
   - type: input

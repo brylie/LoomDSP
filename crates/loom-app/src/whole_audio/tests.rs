@@ -79,7 +79,7 @@ fn is_open(app: &App, dir: &TempDir) -> bool {
 
 /// Adds a module, as one undo step.
 fn edit(app: &mut App) {
-    let svf = loom_modules::registry().resolve("loom.filter.svf").unwrap();
+    let svf = loom_modules::registry().resolve("loom.filter.multimode").unwrap();
     app.add_module(svf, Point::new(300.0, 300.0));
 }
 
@@ -256,7 +256,11 @@ fn a_save_during_the_check_reads_again() {
     while app.run_held_work(0) {}
     drop(held);
     let kinds = app.current_patch().modules;
-    assert!(kinds.iter().any(|module| module.kind.starts_with("loom.filter.svf")));
+    assert!(
+        kinds
+            .iter()
+            .any(|module| module.kind.starts_with("loom.filter.multimode"))
+    );
 
     // The item, with other audio, while the patch is opened again.
     let other = dir.join("other.wav");
@@ -699,7 +703,8 @@ fn a_panel_and_audio_of_an_item_come_together() {
         let dir = library("whole-panel");
         let path = dir.join("Sampler.ron");
         let mut item = crate::patch_file::load(&path).unwrap();
-        item.modules.push(loom_patch::PatchModule::new(3, "loom.filter.svf@1"));
+        item.modules
+            .push(loom_patch::PatchModule::new(3, "loom.filter.multimode@1"));
         item.exposed = ron::from_str(r#"[(name: "Cutoff", module: 3, param: "cutoff")]"#).unwrap();
         let panel = r#"Panel(size: (12, 8), widgets: [Widget(kind: Knob, at: (6, 2), bind: "Cutoff")])"#;
         item.panel = Some(ron::from_str(panel).unwrap());

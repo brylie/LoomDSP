@@ -80,6 +80,6 @@ Patch(
 
 ## See also
 
-- [Scale](loom.level.scale.md)
+- [Scale](loom.level.factor-offset.md)
 - [Clamp](loom.level.clamp.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

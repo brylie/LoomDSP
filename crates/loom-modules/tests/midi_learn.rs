@@ -183,7 +183,7 @@ fn other_channels_and_controllers_do_not_move_it() {
 #[test]
 fn values_follow_the_parameter_mapping() {
     let registry = loom_modules::registry();
-    let svf = registry.resolve("loom.filter.svf").unwrap();
+    let svf = registry.resolve("loom.filter.multimode").unwrap();
     let cutoff = &svf.params[svf.param_index("cutoff").unwrap()];
     let control_value = |value: u8| cutoff.denormalize(f32::from(value) / 127.0);
     assert_eq!(control_value(0), cutoff.min);

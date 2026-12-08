@@ -6,7 +6,7 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 
 | | |
 |---|---|
-| ID | `loom.midi.note` |
+| ID | `loom.io.midi-note` |
 | Version | 1 |
 | Family | Interface |
 | Category | MIDI |
@@ -63,9 +63,9 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Monophonic Synth"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", params: {"channel": 0, "bend-range": 2}),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"channel": 0, "bend-range": 2}),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.env.envelope@1"),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1"),
         PatchModule(id: 4, kind: "loom.level.amp@1"),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],

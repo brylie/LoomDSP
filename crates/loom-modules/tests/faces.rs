@@ -17,7 +17,7 @@ fn filter_with_a_ramp(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
     let c = &mut parts.controller;
     let module = c.add_module(filter).unwrap();
     let ramp = c.add_module("loom.osc.saw").unwrap();
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(scale, "factor", 0.05).unwrap();
@@ -37,7 +37,7 @@ fn filter_with_a_ramp(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
 /// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
 fn a_filter_publishes_the_cutoff_it_uses() {
-    for id in ["loom.filter.svf", "loom.filter.ladder", "loom.filter.onepole"] {
+    for id in ["loom.filter.multimode", "loom.filter.ladder", "loom.filter.onepole"] {
         let mut seen = Vec::new();
         for block in [1, 77, 512] {
             let (mut parts, module) = filter_with_a_ramp(id, 700.0);
@@ -155,37 +155,37 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 fn the_built_faces_match_their_archetype() {
     use loom_core::FaceKind::{NumberLine, PhaseRing, ResponseCurve, Taps};
     let built = [
-        ("loom.filter.svf", ResponseCurve),
+        ("loom.filter.multimode", ResponseCurve),
         ("loom.filter.onepole", ResponseCurve),
         ("loom.filter.ladder", ResponseCurve),
-        ("loom.eq.eq", ResponseCurve),
+        ("loom.filter.eq", ResponseCurve),
         ("loom.filter.crossover", ResponseCurve),
         ("loom.display.spectrum", ResponseCurve),
         ("loom.math.add", NumberLine),
         ("loom.math.sub", NumberLine),
         ("loom.math.div", NumberLine),
-        ("loom.level.scale", NumberLine),
+        ("loom.level.factor-offset", NumberLine),
         ("loom.level.remap", NumberLine),
         ("loom.level.clamp", NumberLine),
         ("loom.math.constant", NumberLine),
         ("loom.level.constant", NumberLine),
         ("loom.pitch.constant", NumberLine),
         ("loom.math.convert", NumberLine),
-        ("loom.ui.macro", NumberLine),
+        ("loom.control.macro", NumberLine),
         ("loom.phase.wrap", NumberLine),
         ("loom.phase.generator", PhaseRing),
         ("loom.phase.reset", PhaseRing),
         ("loom.phase.reverse", PhaseRing),
         ("loom.phase.mirror", PhaseRing),
-        ("loom.phase.scale", PhaseRing),
+        ("loom.phase.ratio", PhaseRing),
         ("loom.phase.shift", PhaseRing),
         ("loom.phase.trigger", PhaseRing),
         ("loom.phase.from-clock", PhaseRing),
         ("loom.clock.clock", PhaseRing),
         ("loom.clock.transport", PhaseRing),
         ("loom.gate.euclid", PhaseRing),
-        ("loom.time.delay", Taps),
-        ("loom.time.allpass", Taps),
+        ("loom.fx.delay-line", Taps),
+        ("loom.filter.allpass", Taps),
         ("loom.fx.delay", Taps),
     ];
     let registry = loom_modules::registry();
@@ -253,14 +253,14 @@ fn the_number_lines_have_exactly_their_handles() {
         ("loom.math.add", &[][..]),
         ("loom.math.sub", &[]),
         ("loom.math.div", &[]),
-        ("loom.level.scale", &["offset"]),
+        ("loom.level.factor-offset", &["offset"]),
         ("loom.level.remap", &[]),
         ("loom.level.clamp", &["low", "high"]),
         ("loom.math.constant", &["value"]),
         ("loom.level.constant", &["level"]),
         ("loom.pitch.constant", &["semitones"]),
         ("loom.math.convert", &[]),
-        ("loom.ui.macro", &["value"]),
+        ("loom.control.macro", &["value"]),
         ("loom.phase.wrap", &[]),
     ] {
         let d = registry.get(id).expect(id);
@@ -412,7 +412,7 @@ fn the_phase_rings_have_exactly_their_handles() {
         ("loom.phase.reset", &[]),
         ("loom.phase.reverse", &[]),
         ("loom.phase.mirror", &[]),
-        ("loom.phase.scale", &[]),
+        ("loom.phase.ratio", &[]),
         ("loom.phase.shift", &["offset"]),
         ("loom.phase.trigger", &[]),
         ("loom.phase.from-clock", &[]),

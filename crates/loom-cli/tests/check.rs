@@ -13,7 +13,7 @@ fn check_reports_a_saved_transient_value() {
     let path = dir.join("held.ron");
     std::fs::write(
         &path,
-        r#"Patch(version: 1, modules: [(id: 7, kind: "loom.ui.button@1", params: {"mode": 1.0, "hold": 1.0})])"#,
+        r#"Patch(version: 1, modules: [(id: 7, kind: "loom.control.button@1", params: {"mode": 1.0, "hold": 1.0})])"#,
     )
     .unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_loom"))

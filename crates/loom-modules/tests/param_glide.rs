@@ -167,9 +167,9 @@ fn the_run_covers_the_modules_that_smooth() {
         .map(|(descriptor, _, spec)| (descriptor.id, spec.name))
         .collect();
     for wanted in [
-        ("loom.eq.eq", "mid_q"),
+        ("loom.filter.eq", "mid_q"),
         ("loom.filter.crossover", "low_split"),
-        ("loom.dyn.dynamics", "threshold"),
+        ("loom.fx.dynamics", "threshold"),
         ("loom.mix.mixer", "mute1"),
         ("test.smooth", "level"),
         ("test.panel", "glide"),

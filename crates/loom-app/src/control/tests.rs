@@ -506,7 +506,7 @@ fn commands_change_the_app_as_the_ui_would() {
     let seen = app.session.controller.last_control_change().unwrap();
     assert_eq!((seen.control.controller, seen.value), (3, 99));
 
-    let added = run(&mut app, r#"{"cmd": "add", "kind": "loom.filter.svf@1"}"#).unwrap();
+    let added = run(&mut app, r#"{"cmd": "add", "kind": "loom.filter.multimode@1"}"#).unwrap();
     let module = added["module"].as_u64().unwrap();
     let from = run(
         &mut app,
@@ -842,7 +842,7 @@ fn sample_follows_a_live_value_frame_by_frame() {
     // frame count does not depend on how fast this machine draws. A
     // held envelope stands in for a played note, which needs audio.
     let (mut app, env) = held_envelope();
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let resonance = app
         .session
@@ -970,7 +970,7 @@ fn held_envelope() -> (App, u32) {
     let mut app = App::new(crate::tests::app_args());
     let gate = app.session.controller.add_module("loom.math.constant").unwrap();
     app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap();
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap();
     app.session.controller.set_param_named(env, "decay", 0.3).unwrap();
     app.session.controller.set_param_named(env, "sustain", 0.2).unwrap();
     app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
@@ -1498,7 +1498,7 @@ fn toolbar_commands_follow_the_visible_button_model() {
     app.arrow_event(crate::edits::ArrowEvent::Step(std::time::Instant::now()));
     assert_matches_view(&app);
     app.end_gesture();
-    let module = app.session.controller.add_module("loom.filter.svf").unwrap().0;
+    let module = app.session.controller.add_module("loom.filter.multimode").unwrap().0;
     app.commit();
     app.edit(|app| app.set_param(module, 0, 0.25));
     assert_matches_view(&app);
@@ -1618,7 +1618,12 @@ fn drive(ui: &mut crate::ui_test::Ui, line: &str) -> (Answer, Vec<Message>) {
 #[test]
 fn a_script_reads_the_typed_field_from_the_snapshot() {
     let mut ui = typing_ui();
-    let id = ui.app_mut().session.controller.add_module("loom.filter.svf").unwrap();
+    let id = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.filter.multimode")
+        .unwrap();
     ui.app_mut().commit();
     let _ = ui
         .app_mut()
@@ -2133,7 +2138,7 @@ fn type_filters_the_open_browser() {
     let browser = ui.app().overlays.browser().unwrap();
     let names: Vec<&str> = browser.results().iter().map(|d| d.id).collect();
     assert!(names.len() < before, "the list was filtered");
-    assert!(names.contains(&"loom.time.allpass"), "found {names:?}");
+    assert!(names.contains(&"loom.filter.allpass"), "found {names:?}");
 }
 
 /// With no text field in focus nothing is typed. A letter would otherwise
@@ -2236,7 +2241,7 @@ fn locate_finds_lights_and_meters() {
         .app_mut()
         .session
         .controller
-        .add_module("loom.env.envelope")
+        .add_module("loom.mod.envelope")
         .unwrap()
         .0;
     let meter = ui
@@ -2944,7 +2949,7 @@ fn open_keeps_load_notes_in_the_status_line() {
     let noted = dir.join("noted.ron");
     std::fs::write(
         &noted,
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
     )
     .unwrap();
     let line = serde_json::json!({ "cmd": "open", "path": noted }).to_string();
@@ -3383,7 +3388,7 @@ fn the_control_watcher_hands_each_call_to_the_app() {
 fn voice_count_crossings_switch_mode_and_undo_together() {
     let mut app = crate::tests::app();
     app.add_module(
-        loom_modules::registry().resolve("loom.midi.note").unwrap(),
+        loom_modules::registry().resolve("loom.io.midi-note").unwrap(),
         loom_ui_core::Point::new(100.0, 100.0),
     );
     let module = *app.session.selection.iter().next().unwrap();
@@ -3986,7 +3991,7 @@ fn a_scripted_tab_after_a_click_stays_in_the_column() {
 fn save_commits_a_draft_or_says_why_not() {
     let dir = loom_test::TempDir::new("control-save-draft");
     let mut app = crate::tests::app();
-    let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let filter = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let index = {
         let node = app.session.controller.graph().node(filter).unwrap();

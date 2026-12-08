@@ -6,7 +6,7 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 
 | | |
 |---|---|
-| ID | `loom.logic.step-select` |
+| ID | `loom.gate.step-select` |
 | Version | 1 |
 | Family | Time and rhythm |
 | Category | Logic |
@@ -48,7 +48,7 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 
 ## When to use it
 
-Use it to take turns: one gate is high at a time, and the phase says which. With a [Counter](loom.logic.counter.md) on **Phase**, each trigger moves to the next gate. With the bar phase, which is what it follows with no cable, the bar is split into equal steps.
+Use it to take turns: one gate is high at a time, and the phase says which. With a [Counter](loom.clock.counter.md) on **Phase**, each trigger moves to the next gate. With the bar phase, which is what it follows with no cable, the bar is split into equal steps.
 
 Patch the gates into whatever should take its turn: the play inputs of loops, the gates of envelopes, or the **Enable** of another Step Select. That last one makes levels: parts that hold loops, and a song that holds parts.
 
@@ -61,7 +61,7 @@ With no cable on **Phase**, it follows the bar. When you stop the transport, the
 Use two, and a third to choose between them. For 16 steps:
 
 - Patch the phase into a third Step Select with 2 steps. Its gates go to **Enable** on the first two.
-- Patch the same phase through [Phase Scale](loom.phase.scale.md), multiplied by 2, into the first two. Each then runs through its 8 steps in half a cycle.
+- Patch the same phase through [Phase Scale](loom.phase.ratio.md), multiplied by 2, into the first two. Each then runs through its 8 steps in half a cycle.
 
 ## A reversed phase
 
@@ -77,10 +77,10 @@ Patch(
     metadata: Metadata(name: "Taking Turns"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 15}),
-        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4}),
-        PatchModule(id: 3, kind: "loom.logic.step-select@1", params: {"steps": 4}),
+        PatchModule(id: 2, kind: "loom.clock.counter@1", params: {"steps": 4}),
+        PatchModule(id: 3, kind: "loom.gate.step-select@1", params: {"steps": 4}),
         PatchModule(id: 4, kind: "loom.logic.logic@1", params: {"op": 1}),
-        PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),
+        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),
         PatchModule(id: 6, kind: "loom.osc.noise@1"),
         PatchModule(id: 7, kind: "loom.level.amp@1"),
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
@@ -101,5 +101,5 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Counter](loom.logic.counter.md)
-- [Phase Scale](loom.phase.scale.md)
+- [Counter](loom.clock.counter.md)
+- [Phase Scale](loom.phase.ratio.md)

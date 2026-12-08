@@ -221,7 +221,7 @@ fn a_newly_ready_tile_can_precede_an_independent_source() {
     let mut app = crate::tests::app();
     let controller = &mut app.session.controller;
     let a = controller.add_module("loom.osc.sine").unwrap();
-    let b = controller.add_module("loom.filter.svf").unwrap();
+    let b = controller.add_module("loom.filter.multimode").unwrap();
     let c = controller.add_module("loom.osc.sine").unwrap();
     controller
         .connect(OutputRef { module: a, port: 0 }, InputRef { module: b, port: 0 })
@@ -803,10 +803,10 @@ fn feedback_fixture(with_delay: bool) -> (App, loom_core::ModuleId, loom_core::M
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
     let out = c.add_module("loom.io.audio-out").unwrap();
-    let a = c.add_module("loom.level.scale").unwrap();
+    let a = c.add_module("loom.level.factor-offset").unwrap();
     let b = c
         .add_module(if with_delay {
-            "loom.time.delay1"
+            "loom.route.delay1"
         } else {
             "loom.math.mul"
         })

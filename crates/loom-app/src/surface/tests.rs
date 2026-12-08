@@ -22,7 +22,7 @@ fn a_module_control_resolves_to_its_own_parameter() {
     let graph = controller.graph();
     let (id, node) = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     let widget = find_control(graph, &hierarchy, id.0, "cutoff").unwrap();
     let target = control_target(
@@ -60,7 +60,7 @@ fn a_surface_control_resolves_to_the_inner_parameter() {
     let graph = controller.graph();
     let (svf, node) = graph
         .nodes()
-        .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
+        .find(|(_, n)| n.descriptor.id == "loom.filter.multimode")
         .unwrap();
     assert_eq!(find_control(graph, &hierarchy, 2, "cutoff"), Some(0));
     assert_eq!(find_control(graph, &hierarchy, 2, "resonance"), None);
@@ -143,7 +143,7 @@ const THREE: &str = r#"Patch(
             metadata: Metadata(name: "Mix"),
             modules: [
                 PatchModule(id: 1, kind: "loom.mix.mixer@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 500.0}, position: Some((300.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 500.0}, position: Some((300.0, 0.0))),
             ],
             exposed: [
                 Exposed(name: "Resonance", module: 2, param: "resonance"),
@@ -574,11 +574,11 @@ fn an_exposed_voice_count_cannot_take_modulation() {
 /// parameter by the one rule, as the module's own tile does (#431).
 #[test]
 fn an_exposed_note_voice_count_takes_no_drop() {
-    let app = voices_app_kind("loom.midi.note");
+    let app = voices_app_kind("loom.io.midi-note");
     let tile = app.session.scene.module(1).unwrap();
     let widget = &tile.panel.widgets[0];
     assert_eq!(widget.label, "Voices");
-    let note = loom_modules::registry().resolve("loom.midi.note").unwrap();
+    let note = loom_modules::registry().resolve("loom.io.midi-note").unwrap();
     let inside = note.panel.widgets.iter().find(|w| w.binds("voices")).unwrap();
     assert!(inside.kind.takes_modulation(), "the kind alone would take one");
     assert!(!widget.takes_modulation);
@@ -624,7 +624,7 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
 /// An exposed Note count applies the mode crossing as part of its single undo step.
 #[test]
 fn an_exposed_note_count_switches_mode_and_undo_together() {
-    let mut app = voices_app_kind("loom.midi.note");
+    let mut app = voices_app_kind("loom.io.midi-note");
     let target = app
         .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
         .unwrap();

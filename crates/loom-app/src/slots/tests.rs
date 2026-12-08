@@ -18,7 +18,7 @@ const VOICE: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 800.0, "resonance": 0.4}, position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.4}, position: Some((200.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("high"), position: Some((400.0, 120.0))),
             ],
@@ -306,7 +306,7 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
     assert_eq!(back, svf, "the SVF comes back at its id");
     {
         let node = app.session.controller.graph().node(loom_core::ModuleId(svf)).unwrap();
-        assert_eq!(node.descriptor.id, "loom.filter.svf");
+        assert_eq!(node.descriptor.id, "loom.filter.multimode");
         assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.4);
     }
     app.process(600);
@@ -598,7 +598,7 @@ const COMB_SLOT: &str = r#"Patch(
             metadata: Metadata(name: "Comb"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 2, kind: "loom.time.delay@1", params: {"time": 0.002}),
+                PatchModule(id: 2, kind: "loom.fx.delay-line@1", params: {"time": 0.002}),
                 PatchModule(id: 3, kind: "loom.filter.onepole@1", params: {"cutoff": 500.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
@@ -619,7 +619,7 @@ const COMB_SLOT: &str = r#"Patch(
                 PatchModule(id: 9, kind: "loom.struct.slot@1", label: Some("Filter"), slot: Some(Slot(
                     role: "loom.role.filter@1",
                     part: Some(3),
-                    held: {Module("loom.filter.svf@1"): Held(params: {"cutoff": 800.0, "resonance": 0.4})},
+                    held: {Module("loom.filter.multimode@1"): Held(params: {"cutoff": 800.0, "resonance": 0.4})},
                 ))),
             ],
             cables: [
@@ -684,7 +684,7 @@ fn undo_restores_the_links_a_swap_removed() {
     );
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.svf@1".to_string()),
+        to: SwapTarget::Module("loom.filter.multimode@1".to_string()),
     });
     assert_eq!(
         app.alerts.status(),
@@ -781,7 +781,7 @@ fn swapping_back_to_a_held_sub_patch_from_the_app() {
     let slot = inside(&app, 9);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.svf@1".to_string()),
+        to: SwapTarget::Module("loom.filter.multimode@1".to_string()),
     });
     app.process(600);
     app.session.selection = std::collections::BTreeSet::from([slot]);
@@ -955,7 +955,7 @@ fn swapping_a_part_makes_its_controls_new_elements() {
     let (before_id, before_node, tile_before, _) = look(&mut app);
     assert_eq!(
         before_id,
-        part_id(slot, SlotPart::Module("loom.filter.svf"))
+        part_id(slot, SlotPart::Module("loom.filter.multimode"))
             .with("param")
             .with("cutoff")
     );
@@ -980,8 +980,8 @@ fn swapping_a_part_makes_its_controls_new_elements() {
 
     // A sub-patch part is keyed apart from a module type of the same name.
     assert_ne!(
-        part_id(slot, SlotPart::SubPatch("loom.filter.svf")),
-        part_id(slot, SlotPart::Module("loom.filter.svf"))
+        part_id(slot, SlotPart::SubPatch("loom.filter.multimode")),
+        part_id(slot, SlotPart::Module("loom.filter.multimode"))
     );
 }
 
@@ -1255,7 +1255,7 @@ fn a_slots_face_sits_under_its_part_and_a_swap_gives_it_new_ids() {
     use crate::a11y::tree::{SlotPart, part_id};
     let (app, slot, _) = with_slot();
     let mut ui = crate::ui_test::Ui::with_app(app);
-    let svf = part_id(slot, SlotPart::Module("loom.filter.svf")).with("face");
+    let svf = part_id(slot, SlotPart::Module("loom.filter.multimode")).with("face");
     let tree = ui.a11y_tree();
     assert_eq!(tree.node_by_id(&svf).role(), accesskit::Role::Group);
     assert_eq!(
@@ -1297,7 +1297,7 @@ fn slot_steps_in_a_row_come_back() {
     for sub_patch in [false, true] {
         let mut app = if sub_patch { app_with(COMB_SLOT) } else { app_of(sine) };
         let (slot, kinds) = if sub_patch {
-            (inside(&app, 9), ["loom.filter.ladder@1", "loom.filter.svf@1"])
+            (inside(&app, 9), ["loom.filter.ladder@1", "loom.filter.multimode@1"])
         } else {
             let role = "loom.role.source".to_string();
             let _ = app.send(Message::MakeSlot { module: 2, role });

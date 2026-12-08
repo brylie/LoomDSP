@@ -6,7 +6,7 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 | | |
 |---|---|
-| ID | `loom.logic.counter` |
+| ID | `loom.clock.counter` |
 | Version | 1 |
 | Family | Time and rhythm |
 | Category | Logic |
@@ -43,7 +43,7 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 ## When to use it
 
-Use it to move through steps with triggers: bars, the ends of loops, or presses of a button. **Phase** says which step it is on, so anything that reads a phase can follow it: [Step Select](loom.logic.step-select.md) for one gate per step, or a pattern that reads a phase.
+Use it to move through steps with triggers: bars, the ends of loops, or presses of a button. **Phase** says which step it is on, so anything that reads a phase can follow it: [Step Select](loom.gate.step-select.md) for one gate per step, or a pattern that reads a phase.
 
 **Wrap** fires when it starts again. Patch it into another Counter to count rounds, or into whatever should happen after N times.
 
@@ -71,8 +71,8 @@ Patch(
     metadata: Metadata(name: "Four Steps"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1"),
-        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4}),
-        PatchModule(id: 3, kind: "loom.level.scale@1", params: {"factor": 0.2}),
+        PatchModule(id: 2, kind: "loom.clock.counter@1", params: {"steps": 4}),
+        PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.2}),
         PatchModule(id: 4, kind: "loom.osc.triangle@1"),
         PatchModule(id: 5, kind: "loom.level.amp@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
@@ -89,6 +89,6 @@ Patch(
 
 ## See also
 
-- [Step Select](loom.logic.step-select.md)
-- [Clock Divide](loom.logic.divide.md), which at Offset 0 fires on the first trigger after a reset, then on every Nth
+- [Step Select](loom.gate.step-select.md)
+- [Clock Divide](loom.clock.divide.md), which at Offset 0 fires on the first trigger after a reset, then on every Nth
 - [Phase and cycles](../learn/phase-and-cycles.md)

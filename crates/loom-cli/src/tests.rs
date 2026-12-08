@@ -338,7 +338,7 @@ fn every_physical_midi_port_owns_its_notes() {
         },
     );
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     let output = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(note, "gate", output, "in").unwrap();
     c.commit().unwrap();

@@ -54,7 +54,7 @@ fn a_port_tile() {
 /// model the view draws.
 fn filter_inspector() -> (crate::ui_test::Ui, super::super::ModuleRows) {
     let mut app = crate::tests::app();
-    let id = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let id = app.session.controller.add_module("loom.filter.multimode").unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
     ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![id.0])));

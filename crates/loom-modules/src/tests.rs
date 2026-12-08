@@ -19,14 +19,14 @@ fn panels_follow_the_spec() {
     // `on` is the button itself. Its `mode` stays in the inspector.
     let inspector_only = [
         ("loom.osc.noise", "seed"),
-        ("loom.rand.chance", "seed"),
-        ("loom.rand.random", "seed"),
+        ("loom.gate.chance", "seed"),
+        ("loom.mod.random", "seed"),
         ("loom.route.selector", "seed"),
         ("loom.route.selector", "repeats"),
         ("loom.voice.spread", "seed"),
-        ("loom.midi.note", "channel"),
-        ("loom.midi.note", "bend-range"),
-        ("loom.ui.button", "mode"),
+        ("loom.io.midi-note", "channel"),
+        ("loom.io.midi-note", "bend-range"),
+        ("loom.control.button", "mode"),
         ("loom.display.scope", "slope"),
         ("loom.display.meter", "view"),
         ("loom.display.meter", "window"),
@@ -58,7 +58,7 @@ fn panels_follow_the_spec() {
         let panel = &descriptor.panel;
         for param in descriptor.params {
             let widget = panel.widgets.iter().find(|w| w.binds(param.name));
-            if descriptor.id == "loom.ui.button" && param.name == "on" {
+            if descriptor.id == "loom.control.button" && param.name == "on" {
                 assert!(
                     matches!(
                         widget.map(|w| w.kind),
@@ -103,7 +103,7 @@ fn panels_follow_the_spec() {
             }
             // Choice controls that stand in for a knob on these modules.
             let non_knob = [
-                ("loom.midi.note", "mode"),
+                ("loom.io.midi-note", "mode"),
                 ("loom.voice.assign", "mode"),
                 ("loom.voice.merge", "mode"),
                 ("loom.voice.merge", "handoff"),
@@ -123,22 +123,22 @@ fn panels_follow_the_spec() {
                 ("loom.logic.logic", "op"),
                 ("loom.logic.logic", "invert"),
                 ("loom.logic.memory", "mode"),
-                ("loom.rand.sample-hold", "mode"),
-                ("loom.rand.random", "mode"),
-                ("loom.rand.random", "shape"),
+                ("loom.mod.sample-hold", "mode"),
+                ("loom.mod.random", "mode"),
+                ("loom.mod.random", "shape"),
                 ("loom.osc.noise", "colour"),
                 ("loom.mod.lfo", "sync"),
                 ("loom.mod.lfo", "shape"),
-                ("loom.env.envelope", "mode"),
+                ("loom.mod.envelope", "mode"),
                 ("loom.filter.ladder", "slope"),
-                ("loom.midi.controller", "source"),
+                ("loom.io.midi-controller", "source"),
                 ("loom.clock.transport", "run"),
                 ("loom.filter.crossover", "bands"),
-                ("loom.dyn.dynamics", "mode"),
-                ("loom.dyn.dynamics", "detect"),
-                ("loom.dyn.dynamics", "match"),
-                ("loom.eq.eq", "low_slope"),
-                ("loom.eq.eq", "high_slope"),
+                ("loom.fx.dynamics", "mode"),
+                ("loom.fx.dynamics", "detect"),
+                ("loom.fx.dynamics", "match"),
+                ("loom.filter.eq", "low_slope"),
+                ("loom.filter.eq", "high_slope"),
                 ("loom.display.xy", "range"),
                 ("loom.display.xy", "rotate"),
                 ("loom.gate.shaper", "length_mode"),
@@ -159,7 +159,7 @@ fn panels_follow_the_spec() {
                 ("loom.pitch.scale", "mode"),
                 ("loom.pitch.quantise", "mode"),
                 ("loom.pitch.quantise", "scale"),
-                ("loom.env.envelope", "loop"),
+                ("loom.mod.envelope", "loop"),
                 ("loom.note.chord", "read"),
                 ("loom.note.chord", "mode"),
             ];
@@ -179,25 +179,25 @@ fn panels_follow_the_spec() {
             // widget, moves off a knob.
             use loom_core::WidgetKind::{Fader, Number, Range};
             let moved = match (descriptor.id, param.name) {
-                ("loom.midi.note", "voices")
+                ("loom.io.midi-note", "voices")
                 | ("loom.note.chord", "voices" | "division" | "steps" | "inversion" | "spread")
                 | ("loom.distort.shaper", "harmonic")
                 | ("loom.voice.assign", "voices" | "unison")
                 | ("loom.clock.transport", "tempo")
                 | ("loom.gate.euclid", "steps" | "hits" | "rotation")
-                | ("loom.midi.controller", "controller" | "channel")
+                | ("loom.io.midi-controller", "controller" | "channel")
                 | ("loom.mod.lfo", "cycles")
                 | ("loom.route.selector", "count")
                 | ("loom.pitch.scale", "scales")
-                | ("loom.logic.divide", "n" | "offset")
-                | ("loom.logic.counter", "steps")
-                | ("loom.logic.step-select", "steps")
-                | ("loom.phase.scale", "multiply" | "divide")
+                | ("loom.clock.divide", "n" | "offset")
+                | ("loom.clock.counter", "steps")
+                | ("loom.gate.step-select", "steps")
+                | ("loom.phase.ratio", "multiply" | "divide")
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps") => Some(Number),
                 ("loom.mix.mixer", "level1" | "level2" | "level3" | "level4") => Some(Fader { vertical: true }),
                 ("loom.mix.crossfade", "mix") => Some(Fader { vertical: false }),
-                ("loom.rand.random" | "loom.level.clamp", "low" | "high") => Some(Range {
+                ("loom.mod.random" | "loom.level.clamp", "low" | "high") => Some(Range {
                     high: "high",
                     vertical: false,
                 }),
@@ -218,18 +218,18 @@ fn panels_follow_the_spec() {
             .map(|w| w.bind())
             .collect();
         let expected: &[&str] = match descriptor.id {
-            "loom.midi.note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
+            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
             "loom.io.audio-in" => &["active"],
-            "loom.env.envelope" => &["level"],
+            "loom.mod.envelope" => &["level"],
             "loom.logic.memory" => &["state"],
             // Trigger lights (panels.md, Lights for one-sample triggers).
             // Phase Trigger's face has the lamp instead (module-faces.md,
             // Which phase ring is which; #947 plan, question 12).
-            "loom.logic.divide" => &["fired"],
+            "loom.clock.divide" => &["fired"],
             "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
-            "loom.logic.counter" => &["wrapped"],
+            "loom.clock.counter" => &["wrapped"],
             "loom.gate.shaper" => &["gate"],
             _ => &[],
         };
@@ -242,7 +242,7 @@ fn panels_follow_the_spec() {
             .collect();
         let expected: &[&str] = match descriptor.id {
             "loom.display.meter" => &["out"],
-            "loom.dyn.dynamics" => &["reduction"],
+            "loom.fx.dynamics" => &["reduction"],
             _ => &[],
         };
         assert_eq!(meters, expected, "{}", descriptor.id);
@@ -282,7 +282,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
             // The controller's smoothing starts at 0 (none), and a
             // logarithmic range needs a minimum above 0 (p1-modules.md,
             // Controller input).
-            if (descriptor.id, param.name) == ("loom.midi.controller", "smoothing") {
+            if (descriptor.id, param.name) == ("loom.io.midi-controller", "smoothing") {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
@@ -290,11 +290,11 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
             // pre-delay, and the Envelope's delay and hold start at 0
             // (instant), for the same reason.
             if [
-                ("loom.rand.random", "glide"),
+                ("loom.mod.random", "glide"),
                 ("loom.route.selector", "fade"),
                 ("loom.gate.shaper", "delay"),
-                ("loom.env.envelope", "delay"),
-                ("loom.env.envelope", "hold"),
+                ("loom.mod.envelope", "delay"),
+                ("loom.mod.envelope", "hold"),
                 ("loom.fx.reverb", "predelay"),
             ]
             .contains(&(descriptor.id, param.name))
@@ -311,7 +311,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 continue;
             }
             // A ratio and a Q are heard as multiples, as a frequency is.
-            let multiple = [("loom.dyn.dynamics", "ratio"), ("loom.eq.eq", "mid_q")];
+            let multiple = [("loom.fx.dynamics", "ratio"), ("loom.filter.eq", "mid_q")];
             let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
                 ParamMapping::Logarithmic
             } else {
@@ -414,7 +414,7 @@ fn module_text_follows_the_rules() {
 /// A choice parameter's range and default read as its choice names.
 #[test]
 fn choice_ranges_read_as_names() {
-    let env = crate::registry().resolve("loom.env.envelope").unwrap();
+    let env = crate::registry().resolve("loom.mod.envelope").unwrap();
     let mode = env.params.iter().find(|p| p.name == "mode").unwrap();
     assert_eq!(mode.range_text(), "ADSR, AD, or AR");
     assert_eq!(mode.default_text(), "ADSR");
@@ -469,7 +469,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     // or a Button on its tile.
     let mut switches = vec![
         ("loom.clock.transport", "run"),
-        ("loom.ui.button", "on"),
+        ("loom.control.button", "on"),
         ("loom.mix.mixer", "mute1"),
         ("loom.mix.mixer", "mute2"),
         ("loom.mix.mixer", "mute3"),

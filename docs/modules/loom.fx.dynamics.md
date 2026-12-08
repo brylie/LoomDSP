@@ -6,7 +6,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 
 | | |
 |---|---|
-| ID | `loom.dyn.dynamics` |
+| ID | `loom.fx.dynamics` |
 | Version | 1 |
 | Family | Filters and effects |
 | Category | Dynamics |
@@ -91,10 +91,10 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Ducked Saw"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"mode": 1, "decay": 0.3}),
-        PatchModule(id: 4, kind: "loom.dyn.dynamics@1", params: {"mode": 4, "threshold": -30, "range": 18, "release": 0.2}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.3}),
+        PatchModule(id: 4, kind: "loom.fx.dynamics@1", params: {"mode": 4, "threshold": -30, "range": 18, "release": 0.2}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -111,4 +111,4 @@ Patch(
 - [How a dynamics processor hears a level](../learn/dynamics-detection.md)
 - [Output safety](../learn/output-safety.md)
 - [Crossover](loom.filter.crossover.md)
-- [EQ](loom.eq.eq.md)
+- [EQ](loom.filter.eq.md)

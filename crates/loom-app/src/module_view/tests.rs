@@ -62,8 +62,11 @@ fn every_module_opens_as_number_one() {
 /// An ID works with its version too.
 #[test]
 fn an_id_works_with_its_version() {
-    assert_eq!(find("loom.filter.svf@1", false).unwrap().id, "loom.filter.svf");
-    assert!(find("loom.filter.svf@900", false).unwrap_err().contains("900"));
+    assert_eq!(
+        find("loom.filter.multimode@1", false).unwrap().id,
+        "loom.filter.multimode"
+    );
+    assert!(find("loom.filter.multimode@900", false).unwrap_err().contains("900"));
 }
 
 /// An ID that cannot open says why: what is near it, that it is internal, or
@@ -73,7 +76,10 @@ fn an_id_that_cannot_open_says_why() {
     let error = find("loom.filter.svff", false).unwrap_err();
     assert!(error.contains("loom.filter.ladder"), "the same category: {error}");
     let error = find("loom.nowhere.svf", false).unwrap_err();
-    assert!(error.contains("loom.filter.svf"), "the browser's matches: {error}");
+    assert!(
+        error.contains("loom.filter.multimode"),
+        "the browser's matches: {error}"
+    );
     let error = find("nothing-like-this", false).unwrap_err();
     assert!(error.contains("loom modules"), "{error}");
     for internal in loom_modules::INTERNAL {
@@ -93,7 +99,7 @@ fn an_id_that_cannot_open_says_why() {
 #[test]
 fn the_opening_view_holds_the_tile_alone() {
     // The canvas of an ordinary window, with the panels round it.
-    let canvas = Ui::with_app(view("loom.filter.svf")).canvas().bounds.size();
+    let canvas = Ui::with_app(view("loom.filter.multimode")).canvas().bounds.size();
     for descriptor in every_module() {
         for (size, drive) in [(canvas, false), (canvas, true), (Size::new(5120.0, 2880.0), true)] {
             let mut args = args(descriptor.id);
@@ -128,10 +134,10 @@ fn the_opening_view_holds_the_tile_alone() {
 #[test]
 fn a_picture_has_the_opening_view() {
     let size = Size::new(1280.0, 800.0);
-    let opening = opening_camera(&view("loom.filter.svf"), size);
+    let opening = opening_camera(&view("loom.filter.multimode"), size);
     let middle = |camera: Camera| camera.to_world(Point::new(size.width / 2.0, size.height / 2.0));
     let picture = |zoom, center: Option<&str>| {
-        let mut args = args("loom.filter.svf");
+        let mut args = args("loom.filter.multimode");
         args.view.zoom = zoom;
         args.view.center = center.map(|text| text.parse().expect("a point"));
         crate::screenshot::picture_camera(&args, size)
@@ -151,7 +157,7 @@ fn a_picture_has_the_opening_view() {
 #[test]
 fn a_measured_run_shows_the_module() {
     for (zoom, center) in [(None, None), (Some(2.0), None), (None, Some("1:cutoff"))] {
-        let mut args = args("loom.filter.svf");
+        let mut args = args("loom.filter.multimode");
         args.bench.measure = true;
         args.view.zoom = zoom;
         args.view.center = center.map(|text: &str| text.parse().expect("a point"));
@@ -174,7 +180,7 @@ fn a_measured_run_shows_the_module() {
 #[test]
 fn drive_plays_the_midi_a_module_reads() {
     for drive in [false, true] {
-        let mut note = args("loom.midi.note");
+        let mut note = args("loom.io.midi-note");
         note.module_view.drive = drive;
         let gate = |app: &App| {
             let widgets = midi_note_gate(app);
@@ -187,7 +193,7 @@ fn drive_plays_the_midi_a_module_reads() {
         window.process(4_800);
         assert_eq!(gate(&window), drive, "in the window");
 
-        let mut controller = args("loom.midi.controller");
+        let mut controller = args("loom.io.midi-controller");
         controller.module_view.drive = drive;
         controller.frames = Some(4_800);
         let app = crate::snapshot::headless(&controller).unwrap();
@@ -208,13 +214,13 @@ fn midi_note_gate(app: &App) -> Option<f32> {
 /// `--drive` plays MIDI Note its note, so a second held note is refused.
 #[test]
 fn a_second_note_is_refused() {
-    let mut args = args("loom.midi.note");
+    let mut args = args("loom.io.midi-note");
     args.hold_note = true;
     assert!(args.module_view.check(&args).is_ok());
     args.module_view.drive = true;
     let error = args.module_view.check(&args).unwrap_err();
     assert!(error.contains("--hold-note"), "{error}");
-    args.module_view.module = Some("loom.filter.svf".to_owned());
+    args.module_view.module = Some("loom.filter.multimode".to_owned());
     assert!(
         args.module_view.check(&args).is_ok(),
         "another module hears no note of its own"
@@ -225,7 +231,7 @@ fn a_second_note_is_refused() {
 /// as in any patch, and New frames its patch as usual.
 #[test]
 fn only_the_first_view_is_the_modules() {
-    let mut ui = Ui::with_app(view("loom.filter.svf"));
+    let mut ui = Ui::with_app(view("loom.filter.multimode"));
     let opened = ui.canvas();
     let mut fitted = Camera::default();
     let Some(Opening::Fit { tile, least, most }) = ui.app().opening else {
@@ -235,7 +241,7 @@ fn only_the_first_view_is_the_modules() {
     assert_eq!(opened.camera, fitted);
 
     for key in [Key::Home, Key::Character('f')] {
-        let mut ui = Ui::with_app(view("loom.filter.svf"));
+        let mut ui = Ui::with_app(view("loom.filter.multimode"));
         let view = ui.canvas();
         ui.move_to(view.bounds.center());
         ui.tap(key, Modifiers::default());
@@ -260,7 +266,7 @@ fn only_the_first_view_is_the_modules() {
 /// Inside a sub-patch the canvas frames as usual: the tile is at the root.
 #[test]
 fn the_opening_is_for_the_root() {
-    let fit = fit(&view("loom.filter.svf").session.scene);
+    let fit = fit(&view("loom.filter.multimode").session.scene);
     assert_eq!(opening_at(fit, &ModulePath::root()), fit);
     let inside = ModulePath::root().child(4);
     assert_eq!(opening_at(fit, &inside), None);
@@ -274,10 +280,10 @@ fn the_opening_is_for_the_root() {
 /// A module view keeps no recovery copies, and still asks to save an edit.
 #[test]
 fn it_keeps_no_copies_and_asks_to_save() {
-    let args = args("loom.filter.svf");
+    let args = args("loom.filter.multimode");
     assert!(args.recovery_root().is_none());
 
-    let mut ui = Ui::with_app(view("loom.filter.svf"));
+    let mut ui = Ui::with_app(view("loom.filter.multimode"));
     ui.app_mut().edit(|app| {
         app.session.controller.add_module("loom.osc.sine").unwrap();
         app.commit();
@@ -302,7 +308,7 @@ fn a_patch_file_still_keeps_copies() {
 fn flags_that_do_not_go_together_are_refused() {
     use clap::Parser;
     let parse = |flags: &[&str]| Args::try_parse_from([&["loom-app"], flags].concat());
-    let module = ["--module", "loom.filter.svf"];
+    let module = ["--module", "loom.filter.multimode"];
     assert!(parse(&module).is_ok());
     assert!(parse(&[&module[..], &["--drive", "--fake-audio"]].concat()).is_ok());
     assert!(parse(&[&module[..], &["--screenshot", "a.png", "--zoom", "2"]].concat()).is_ok());

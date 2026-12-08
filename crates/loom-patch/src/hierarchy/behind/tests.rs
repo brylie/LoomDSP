@@ -199,7 +199,7 @@ const TWO_EXITS: &str = r#"Patch(version: 1, modules: [
     PatchModule(id: 11, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
     PatchModule(id: 12, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
     PatchModule(id: 20, kind: "loom.io.audio-out@1"),
-    PatchModule(id: 30, kind: "loom.filter.svf@1"),
+    PatchModule(id: 30, kind: "loom.filter.multimode@1"),
 ], cables: [
     PatchCable(from: (10, "out"), to: (11, "in")),
     PatchCable(from: (10, "out"), to: (30, "in")),
@@ -221,7 +221,7 @@ fn a_loop_with_two_ways_out_keeps_an_input_it_reaches() {
     let node = |kind: &str| graph.nodes().find(|(_, n)| n.descriptor.id == kind).unwrap().0;
     let (output, svf) = (
         (node("loom.io.audio-out"), "in".to_string()),
-        (node("loom.filter.svf"), "in".to_string()),
+        (node("loom.filter.multimode"), "in".to_string()),
     );
     let plain = |id: u32| {
         hierarchy

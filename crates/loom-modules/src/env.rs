@@ -10,14 +10,14 @@ use loom_core::{
 use loom_core::{FillsRole, roles};
 use loom_dsp::envelope::{self, Mode, Settings, fall, power};
 
-/// `loom.env.envelope`: an envelope with an ADSR mode that follows a gate,
+/// `loom.mod.envelope`: an envelope with an ADSR mode that follows a gate,
 /// an AD mode that runs once from a gate or a trigger, and an AR mode that
 /// holds 1 while the gate is high, with a delay, a hold, and a loop.
 pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.env.envelope",
+    id: "loom.mod.envelope",
     version: 1,
     name: "Envelope",
-    category: "Envelope",
+    category: "Modulation source",
     family: loom_core::Family::Modulation,
     description: "A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs once, so a trigger also starts it, with an optional delay, hold, and loop.",
     inputs: &[PortSpec {
@@ -264,7 +264,7 @@ fn envelope_preview(params: &[f32], x: f32) -> f32 {
 #[cfg(test)]
 mod preview_tests;
 
-/// State for `loom.env.envelope`.
+/// State for `loom.mod.envelope`.
 #[derive(Clone)]
 struct Envelope {
     envelope: envelope::Envelope,

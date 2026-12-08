@@ -491,7 +491,7 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
 #[test]
 fn copy_and_paste_keep_control_ranges() {
     let mut c = parts().controller;
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     c.set_range(scale, 0, ParamRange::new(-5.0, 5.0)).unwrap();
     c.set_param(scale, 0, 4.0).unwrap();
     let mut positions = spread(&c);
@@ -609,7 +609,7 @@ const NESTED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"gain": 0.25}, position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),

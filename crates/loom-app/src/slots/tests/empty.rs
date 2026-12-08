@@ -16,7 +16,7 @@ const EMPTY: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 800.0}, position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}, position: Some((200.0, 0.0))),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3))), position: Some((200.0, 0.0))),
             ],
@@ -293,7 +293,7 @@ fn a_nested_exposure_keeps_its_identity_while_its_slot_is_empty() {
             "inner": SubPatch(
                 metadata: Metadata(name: "Inner"),
                 modules: [
-                    PatchModule(id: 3, kind: "loom.filter.svf@1"),
+                    PatchModule(id: 3, kind: "loom.filter.multimode@1"),
                     PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
                 ],
                 exposed: [Exposed(name: "cutoff", module: 9, param: "cutoff")],
@@ -357,7 +357,7 @@ const STACKED: &str = r#"Patch(
             copies: 4,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.svf@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -509,7 +509,7 @@ fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
     });
     assert_eq!(
         (
-            count(&app, "loom.filter.svf"),
+            count(&app, "loom.filter.multimode"),
             count(&app, "loom.filter.ladder"),
             count(&app, "loom.struct.fade")
         ),
@@ -520,7 +520,7 @@ fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
     assert_eq!(app.session.hierarchy.fading_slots().len(), 1, "undo fades back");
     assert_eq!(
         (
-            count(&app, "loom.filter.svf"),
+            count(&app, "loom.filter.multimode"),
             count(&app, "loom.filter.ladder"),
             count(&app, "loom.struct.fade")
         ),
@@ -532,7 +532,7 @@ fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
     assert!(app.session.hierarchy.fading_slots().is_empty(), "the fade finished");
     assert_eq!(
         (
-            count(&app, "loom.filter.svf"),
+            count(&app, "loom.filter.multimode"),
             count(&app, "loom.filter.ladder"),
             count(&app, "loom.struct.fade")
         ),
@@ -547,8 +547,11 @@ fn stacked(copies: u32, part: bool) -> String {
     if part {
         text
     } else {
-        text.replace("                PatchModule(id: 3, kind: \"loom.filter.svf@1\"),\n", "")
-            .replace(", part: Some(3)", "")
+        text.replace(
+            "                PatchModule(id: 3, kind: \"loom.filter.multimode@1\"),\n",
+            "",
+        )
+        .replace(", part: Some(3)", "")
     }
 }
 
@@ -689,7 +692,7 @@ fn every_direction_of_an_empty_slot_swap_inside_a_stack_fades_every_copy() {
         assert_eq!(fading_now(app, slot), (3, 4), "{what}: a fade in every copy");
         app.process(600);
         assert_eq!(fading_now(app, slot), (0, 0), "{what}: the fades finished");
-        assert_eq!(count_of(app, "loom.filter.svf"), parts, "{what}");
+        assert_eq!(count_of(app, "loom.filter.multimode"), parts, "{what}");
     };
     let _ = app.send(Message::SwapSlot {
         slot,
@@ -703,7 +706,7 @@ fn every_direction_of_an_empty_slot_swap_inside_a_stack_fades_every_copy() {
     check(&mut app, "redo of Remove part", 0);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.svf@1".into()),
+        to: SwapTarget::Module("loom.filter.multimode@1".into()),
     });
     check(&mut app, "a swap in", 4);
     app.undo();
@@ -728,7 +731,7 @@ fn a_swap_into_an_empty_slot_at_the_limit_is_refused_whole() {
         let undo = ui.app().undo_hint();
         let _ = ui.app_mut().send(Message::SwapSlot {
             slot,
-            to: SwapTarget::Module("loom.filter.svf@1".into()),
+            to: SwapTarget::Module("loom.filter.multimode@1".into()),
         });
         assert_eq!(
             ui.app().alerts.status(),
@@ -761,7 +764,7 @@ fn remove_part_at_the_limit_ramps_and_its_undo_is_refused() {
         });
         assert_eq!(app.alerts.status(), "Removed SVF from Filter.");
         assert_eq!(fading_now(app, slot), (0, 0), "no fade module");
-        assert_eq!(count_of(app, "loom.filter.svf"), 0, "every copy's part went");
+        assert_eq!(count_of(app, "loom.filter.multimode"), 0, "every copy's part went");
         assert!(
             app.session.controller.last_report().cable_fades >= copies as usize,
             "a 5 ms ramp in every copy"
@@ -810,7 +813,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
         let slot = inside(&app, 9);
         let _ = app.send(Message::SwapSlot {
             slot,
-            to: SwapTarget::Module("loom.filter.svf@1".into()),
+            to: SwapTarget::Module("loom.filter.multimode@1".into()),
         });
         assert_eq!(app.alerts.status(), "Swapped Filter to SVF.");
         app.process(600);
@@ -818,7 +821,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
         app.undo();
         assert_eq!(app.alerts.status(), "Undo: swap Filter");
         assert_eq!(fading_now(&app, slot), (0, 0), "no fade module");
-        assert_eq!(count_of(&app, "loom.filter.svf"), 0);
+        assert_eq!(count_of(&app, "loom.filter.multimode"), 0);
         assert!(
             app.session.controller.last_report().cable_fades >= copies as usize,
             "a 5 ms ramp in every copy"
@@ -827,7 +830,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
         app.redo();
         assert_eq!(app.alerts.status(), no_room(&app, "Cannot redo swap Filter", in_stack));
         assert_eq!(app.redo_hint(), Ok("Redo: swap Filter".to_string()));
-        assert_eq!(count_of(&app, "loom.filter.svf"), 0, "nothing is kept");
+        assert_eq!(count_of(&app, "loom.filter.multimode"), 0, "nothing is kept");
     }
 }
 
@@ -862,7 +865,7 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
     });
     assert_eq!(app.alerts.status(), "Removed SVF from Filter.");
     assert_eq!(fading_now(&app, slot), (0, 0), "no fade module");
-    assert_eq!(count_of(&app, "loom.filter.svf"), 0);
+    assert_eq!(count_of(&app, "loom.filter.multimode"), 0);
     assert!(app.session.controller.last_report().cable_fades > 0, "the 5 ms ramp");
 
     let mut app = app_with_room(&stereo_stacked(false), 4);
@@ -870,7 +873,7 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
     let before = graph_of(&app);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.filter.svf@1".into()),
+        to: SwapTarget::Module("loom.filter.multimode@1".into()),
     });
     assert_eq!(app.alerts.status(), no_room(&app, "Cannot swap Filter", true));
     assert_eq!(graph_of(&app), before, "nothing is kept");
@@ -883,12 +886,12 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
 fn stereo_effect(part: bool) -> String {
     let text = stacked(4, true)
         .replace("loom.role.filter@1", "loom.role.effect@1")
-        .replace("loom.filter.svf@1", "loom.dyn.dynamics@1");
+        .replace("loom.filter.multimode@1", "loom.fx.dynamics@1");
     if part {
         text
     } else {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.dyn.dynamics@1\"),\n",
+            "                PatchModule(id: 3, kind: \"loom.fx.dynamics@1\"),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -909,7 +912,7 @@ fn remove_part_with_a_stereo_effect_on_a_mono_signal_at_the_limit() {
     });
     assert_eq!(app.alerts.status(), "Removed Dynamics from Effect.");
     assert_eq!(fading_now(&app, slot), (0, 0), "no fade module");
-    assert_eq!(count_of(&app, "loom.dyn.dynamics"), 0);
+    assert_eq!(count_of(&app, "loom.fx.dynamics"), 0);
     assert!(app.session.controller.last_report().cable_fades > 0, "the 5 ms ramp");
 }
 
@@ -924,7 +927,7 @@ fn a_swap_in_of_a_stereo_effect_at_the_limit_is_refused() {
     let before = graph_of(&app);
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module("loom.dyn.dynamics@1".into()),
+        to: SwapTarget::Module("loom.fx.dynamics@1".into()),
     });
     assert_eq!(app.alerts.status(), no_room(&app, "Cannot swap Effect", true));
     assert_eq!(graph_of(&app), before, "nothing is kept");
@@ -941,8 +944,8 @@ const TWO_SLOTS: &str = r#"Patch(
     metadata: Metadata(name: "Two slots"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 2, kind: "loom.filter.svf@1"),
-        PatchModule(id: 3, kind: "loom.filter.svf@1"),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 3, kind: "loom.filter.multimode@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
         PatchModule(id: 10, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),

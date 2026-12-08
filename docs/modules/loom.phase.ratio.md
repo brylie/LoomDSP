@@ -6,7 +6,7 @@ Runs a phase at multiply / divide times its speed, locked to the input. With no 
 
 | | |
 |---|---|
-| ID | `loom.phase.scale` |
+| ID | `loom.phase.ratio` |
 | Version | 1 |
 | Family | Time and rhythm |
 | Category | Phase |
@@ -57,7 +57,7 @@ Patch(
     metadata: Metadata(name: "Sub Octave Phase"),
     modules: [
         PatchModule(id: 1, kind: "loom.phase.generator@1"),
-        PatchModule(id: 2, kind: "loom.phase.scale@1", params: {"multiply": 1, "divide": 2}),
+        PatchModule(id: 2, kind: "loom.phase.ratio@1", params: {"multiply": 1, "divide": 2}),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
         PatchModule(id: 4, kind: "loom.osc.pulse@1", params: {"width": 0.5}),
         PatchModule(id: 5, kind: "loom.mix.crossfade@1", params: {"mix": 0.3}),

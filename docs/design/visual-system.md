@@ -924,7 +924,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
 
 #### The module view
 
-`--module loom.filter.svf` opens a new patch with that module.
+`--module loom.filter.multimode` opens a new patch with that module.
 
 1. The ID works with or without its version.
 2. The module is number 1, so `--focus 1:cutoff`, `--select`, and control commands have a fixed address. The Transport is number 2. If the module is the Transport, it is number 1 and there is no second one.
@@ -976,7 +976,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
 | `--drive` | none | `--module ID`, with no sheet | without `--module`; with `--hold-note` on MIDI Note |
 | `--module-sheet PATH` | a PNG file for one ID, a folder for `all` | `--module`, `--scale` (default 2), `--test-modules` | the other picture flags, `--drive`, `--control`, `--control-script`, `--record`, the measuring flags |
 
-17. With `all`, a missing folder is made, and a path that is a file is refused. With one ID, a path that is a folder is refused. Files are named by ID with no version: `loom.filter.svf.png`. The internal modules have no sheet. A cell, a label, or the header is at most 8,192 pixels on a side, as any picture is, and a sheet has at most 268 million pixels (1 GiB in memory). A larger `--scale` is an error.
+17. With `all`, a missing folder is made, and a path that is a file is refused. With one ID, a path that is a folder is refused. Files are named by ID with no version: `loom.filter.multimode.png`. The internal modules have no sheet. A cell, a label, or the header is at most 8,192 pixels on a side, as any picture is, and a sheet has at most 268 million pixels (1 GiB in memory). A larger `--scale` is an error.
 
 #### The test signals
 

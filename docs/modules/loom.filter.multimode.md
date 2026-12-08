@@ -6,7 +6,7 @@ A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cu
 
 | | |
 |---|---|
-| ID | `loom.filter.svf` |
+| ID | `loom.filter.multimode` |
 | Version | 1 |
 | Family | Filters and effects |
 | Category | Filter |
@@ -60,9 +60,9 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Resonant Filter"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 600, "resonance": 0.4}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 600, "resonance": 0.4}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [

@@ -10,7 +10,7 @@ fn modulated() -> (EngineParts, ModuleId, ModuleId, usize) {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let source = c.add_module("loom.math.constant").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     c.add_assignment_named(source, "out", svf, "resonance", 0.5).unwrap();
     let param = c
         .graph()

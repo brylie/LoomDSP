@@ -6,7 +6,7 @@ Sends a gate from a large button. Toggle keeps it on; Momentary is high only whi
 
 | | |
 |---|---|
-| ID | `loom.ui.button` |
+| ID | `loom.control.button` |
 | Version | 1 |
 | Family | Interface |
 | Category | Control |
@@ -52,7 +52,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Manual Gate Button"),
     modules: [
-        PatchModule(id: 1, kind: "loom.ui.button@1", params: {"mode": 0, "on": 1}),
+        PatchModule(id: 1, kind: "loom.control.button@1", params: {"mode": 0, "on": 1}),
         PatchModule(id: 2, kind: "loom.osc.sine@1"),
         PatchModule(id: 3, kind: "loom.level.amp@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),

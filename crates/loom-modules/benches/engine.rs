@@ -98,7 +98,7 @@ fn chain(n: usize, feedback: bool, kind: &str) -> EngineParts {
 fn feedback_regions(c: &mut Criterion) {
     let mut left = vec![0.0f32; BLOCK];
     let mut right = vec![0.0f32; BLOCK];
-    for kind in ["loom.math.add", "loom.filter.svf"] {
+    for kind in ["loom.math.add", "loom.filter.multimode"] {
         let short = kind.rsplit('.').next().unwrap();
         let mut group = c.benchmark_group(format!("feedback/{short}"));
         for n in [1usize, 10, 50] {
@@ -106,7 +106,7 @@ fn feedback_regions(c: &mut Criterion) {
             for feedback in [false, true] {
                 // The SVF's input is named "in", not "a"; use the add chain
                 // shape with a mul in front for it.
-                let mut parts = if kind == "loom.filter.svf" {
+                let mut parts = if kind == "loom.filter.multimode" {
                     svf_chain(n, feedback)
                 } else {
                     chain(n, feedback, kind)
@@ -134,7 +134,7 @@ fn svf_chain(n: usize, feedback: bool) -> EngineParts {
     let mut previous = mix;
     let mut last_port = "out";
     for _ in 0..n {
-        let module = c.add_module("loom.filter.svf").unwrap();
+        let module = c.add_module("loom.filter.multimode").unwrap();
         c.connect_named(previous, last_port, module, "in").unwrap();
         previous = module;
         last_port = "lowpass";
@@ -239,7 +239,7 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let noise = c.add_module("loom.osc.noise").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     c.set_param_named(svf, "cutoff", 800.0).unwrap();
     c.connect_named(noise, "out", svf, "in").unwrap();
     let phase = c.add_module("loom.phase.generator").unwrap();
@@ -271,7 +271,7 @@ fn assigned_svf(n: usize) -> EngineParts {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let noise = c.add_module("loom.osc.noise").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     c.set_param_named(svf, "cutoff", 800.0).unwrap();
     c.connect_named(noise, "out", svf, "in").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -639,7 +639,12 @@ fn new_groups() -> Vec<Case> {
         "in1",
         "level1",
     ));
-    cases.extend(Case::moving("modulation/delay_time", "loom.time.delay", "in", "time"));
+    cases.extend(Case::moving(
+        "modulation/delay_time",
+        "loom.fx.delay-line",
+        "in",
+        "time",
+    ));
     cases.push(Case::new("finite/add", || finite_chain("loom.math.add", &["a", "b"])));
     cases.push(Case::new("finite/multiply", || {
         finite_chain("loom.math.mul", &["a", "b"])
@@ -771,7 +776,7 @@ fn dynamics_on_a_sine() -> EngineParts {
     let phase = c.add_module("loom.phase.generator").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
     c.connect_named(phase, "phase", sine, "phase").unwrap();
-    let dynamics = c.add_module("loom.dyn.dynamics").unwrap();
+    let dynamics = c.add_module("loom.fx.dynamics").unwrap();
     c.connect_named(sine, "out", dynamics, "in").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(dynamics, "out", out, "in").unwrap();
@@ -804,7 +809,7 @@ fn voice(key: &str) -> String {
             modules: [
                 PatchModule(id: 1, kind: "loom.phase.generator@1"),
                 PatchModule(id: 2, kind: "loom.osc.saw@1"),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {{"cutoff": 800.0}}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {{"cutoff": 800.0}}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -1053,7 +1058,7 @@ fn delay_widening() {
     let mut parts = create_engine(loom_modules::registry(), config);
     let c = &mut parts.controller;
     let source = c.add_module("loom.math.constant").unwrap();
-    let delay = c.add_module("loom.time.delay").unwrap();
+    let delay = c.add_module("loom.fx.delay-line").unwrap();
     let join = c.add_module("loom.mix.join").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(source, "value", 0.25).unwrap();
@@ -1109,7 +1114,7 @@ fn gate_shaper_edges(rate: f32) -> f64 {
             },
         );
         let c = &mut parts.controller;
-        let note = c.add_module("loom.midi.note").unwrap();
+        let note = c.add_module("loom.io.midi-note").unwrap();
         c.set_param_named(note, "voices", 16.0).unwrap();
         let edges = c.add_module("loom.phase.generator").unwrap();
         c.set_param_named(edges, "octave", 10.0).unwrap();
@@ -1164,7 +1169,7 @@ fn gate_shaper_burst() {
     for (name, delay, source) in cases {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(RATE));
         let c = &mut parts.controller;
-        let note = c.add_module("loom.midi.note").unwrap();
+        let note = c.add_module("loom.io.midi-note").unwrap();
         c.set_param_named(note, "voices", 16.0).unwrap();
         let edges = c.add_module("loom.phase.generator").unwrap();
         c.set_param_named(edges, "octave", 10.0).unwrap();

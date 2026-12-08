@@ -1,6 +1,6 @@
 # Envelope Specification
 
-How the Envelope (`loom.env.envelope`) turns a gate into a level: its modes, its six stages, its loop, and what happens when the mode changes while it plays.
+How the Envelope (`loom.mod.envelope`) turns a gate into a level: its modes, its six stages, its loop, and what happens when the mode changes while it plays.
 
 - **Kind:** living specification.
 - **Status:** Implemented (agreed in the navigator's D3 plan rulings, 2026-12-05).

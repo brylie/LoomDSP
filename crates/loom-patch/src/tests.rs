@@ -8,7 +8,7 @@ Patch(
     metadata: Metadata(name: "Simple sine"),
     modules: [
         (id: 3, kind: "loom.osc.sine@1"),
-        (id: 1, kind: "loom.midi.note@1"),
+        (id: 1, kind: "loom.io.midi-note@1"),
         (id: 2, kind: "loom.phase.generator@1", params: {"tune": 12.0}),
         (id: 4, kind: "loom.io.audio-out@1"),
         (id: 5, kind: "loom.clock.transport@1"),
@@ -118,7 +118,7 @@ fn factor(controller: &Controller) -> (f32, Option<ParamRange>) {
 #[test]
 fn ranges_save_and_reload() {
     let (mut c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1"), (id: 2, kind: "loom.level.scale@1")])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1"), (id: 2, kind: "loom.level.factor-offset@1")])"#,
     );
     assert!(notes.is_empty());
     assert_eq!(factor(&c), (1.0, Some(ParamRange::new(-1.0, 1.0))), "the default range");
@@ -145,13 +145,14 @@ fn ranges_save_and_reload() {
 /// value does the same, with a note.
 #[test]
 fn a_range_never_changes_a_loaded_value() {
-    let (c, notes) =
-        load_text(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0})])"#);
+    let (c, notes) = load_text(
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0})])"#,
+    );
     assert!(notes.is_empty());
     assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
     );
     assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
     assert_eq!(notes.len(), 1);
@@ -161,7 +162,7 @@ fn a_range_never_changes_a_loaded_value() {
     );
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.scale@1", params: {"factor": 0.5}, ranges: {"factor": (-2.0, 2.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.level.factor-offset@1", params: {"factor": 0.5}, ranges: {"factor": (-2.0, 2.0)})])"#,
     );
     assert_eq!(factor(&c), (0.5, Some(ParamRange::new(-1.0, 1.0))));
     assert!(notes[0].contains("does not offer"), "{notes:?}");
@@ -248,7 +249,7 @@ fn example_patches_keep_their_values() {
 fn a_transient_hold_is_never_saved_or_loaded() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let id = c.add_module("loom.ui.button").unwrap();
+    let id = c.add_module("loom.control.button").unwrap();
     c.set_param_named(id, "mode", 1.0).unwrap();
     c.set_param_named(id, "hold", 1.0).unwrap();
     c.commit().unwrap();
@@ -257,7 +258,8 @@ fn a_transient_hold_is_never_saved_or_loaded() {
     assert!(!text.contains("hold"), "{text}");
     assert!(text.contains("mode"), "{text}");
 
-    let file = r#"Patch(version: 1, modules: [(id: 1, kind: "loom.ui.button@1", params: {"hold": 1.0, "on": 1.0})])"#;
+    let file =
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.control.button@1", params: {"hold": 1.0, "on": 1.0})])"#;
     let patch = Patch::from_ron(file).unwrap();
     let registry = loom_modules::registry();
     assert_eq!(patch.transient_values(&registry), vec![(1, "hold".to_string())]);
@@ -371,8 +373,8 @@ Patch(
     metadata: Metadata(name: "Modulated"),
     modules: [
         (id: 1, kind: "loom.math.constant@1", params: {"value": 1.0}),
-        (id: 2, kind: "loom.env.envelope@1"),
-        (id: 3, kind: "loom.filter.svf@1"),
+        (id: 2, kind: "loom.mod.envelope@1"),
+        (id: 3, kind: "loom.filter.multimode@1"),
         (id: 4, kind: "loom.clock.transport@1"),
     ],
     modulation: [
@@ -422,7 +424,7 @@ fn assignment_order_survives_save_and_load() {
     let controller = &mut parts.controller;
     let low = controller.add_module("loom.math.constant").unwrap();
     let high = controller.add_module("loom.math.constant").unwrap();
-    let filter = controller.add_module("loom.filter.svf").unwrap();
+    let filter = controller.add_module("loom.filter.multimode").unwrap();
     // Made from the higher module id first, so sorting by source would
     // swap them.
     controller
@@ -449,7 +451,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Mapped"),
     modules: [
-        (id: 1, kind: "loom.filter.svf@1"),
+        (id: 1, kind: "loom.filter.multimode@1"),
         (id: 2, kind: "loom.clock.transport@1"),
     ],
     midi: [
@@ -532,7 +534,7 @@ fn engine() -> loom_core::EngineParts {
 /// A patch with a mapping in each mode, as `midi-learn.md` writes them.
 const MAPPING_MODES: &str = r#"Patch(
     version: 1,
-    modules: [(id: 1, kind: "loom.filter.svf@1")],
+    modules: [(id: 1, kind: "loom.filter.multimode@1")],
     midi: [
         (target: (1, "cutoff"), channel: 0, controller: 74, mode: Pickup, range: (0.2, 0.8), invert: true),
         (target: (1, "resonance"), channel: 0, controller: 20, mode: Relative(Offset64)),
@@ -574,7 +576,7 @@ fn mapping_modes_round_trip() {
     assert!(text.contains("mode: Relative(Offset64)"), "{text}");
 
     let plain = Patch::from_ron(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.svf@1")],
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@1")],
            midi: [(target: (1, "cutoff"), channel: 0, controller: 74)])"#,
     )
     .unwrap();
@@ -598,7 +600,7 @@ fn bad_mapping_options_do_not_load() {
         "mode: Relative(SignBit), invert: true",
     ] {
         let text = format!(
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.svf@1")],
+            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@1")],
                midi: [(target: (1, "cutoff"), channel: 0, controller: 74, {fields})])"#
         );
         let patch = Patch::from_ron(&text).unwrap();

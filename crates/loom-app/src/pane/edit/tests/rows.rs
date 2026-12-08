@@ -810,7 +810,7 @@ const GAINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
             modules: [
-                PatchModule(id: 1, kind: "loom.level.scale@1"),
+                PatchModule(id: 1, kind: "loom.level.factor-offset@1"),
                 PatchModule(id: 2, kind: "loom.struct.output@1"),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],

@@ -17,7 +17,7 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),
+                PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
@@ -29,7 +29,7 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 1200.0}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 10, kind: "loom.clock.transport@1"),

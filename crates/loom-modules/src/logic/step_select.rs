@@ -24,12 +24,12 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// `loom.logic.step-select`: up to 8 gates, one high at a time.
+/// `loom.gate.step-select`: up to 8 gates, one high at a time.
 pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
-    id: "loom.logic.step-select",
+    id: "loom.gate.step-select",
     version: 1,
     name: "Step Select",
-    category: "Logic",
+    category: "Gate",
     family: loom_core::Family::TimeAndRhythm,
     description: "Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled.",
     inputs: &[
@@ -116,7 +116,7 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `loom.logic.step-select`.
+/// State for `loom.gate.step-select`.
 #[derive(Clone)]
 struct StepSelect {
     steps: usize,

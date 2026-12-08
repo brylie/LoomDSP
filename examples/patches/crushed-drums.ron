@@ -26,21 +26,21 @@ Patch(
         PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
         // Kick: every beat.
         PatchModule(id: 2, kind: "loom.gate.euclid@1", label: Some("Kick"), params: {"hits": 4.0}, position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.env.envelope@1", label: Some("Kick level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((480.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.env.envelope@1", label: Some("Kick pitch"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((480.0, -500.0))),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Kick level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((480.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((480.0, -500.0))),
         PatchModule(id: 5, kind: "loom.osc.sine@1", params: {"octave": -2.0}, position: Some((960.0, -500.0))),
         PatchModule(id: 6, kind: "loom.level.amp@1", label: Some("Kick amp"), params: {"gain": 0.7}, position: Some((1440.0, 0.0))),
         // Snare: beats 2 and 4.
         PatchModule(id: 7, kind: "loom.gate.euclid@1", label: Some("Snare"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 500.0))),
-        PatchModule(id: 8, kind: "loom.env.envelope@1", label: Some("Snare level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((480.0, 500.0))),
+        PatchModule(id: 8, kind: "loom.mod.envelope@1", label: Some("Snare level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((480.0, 500.0))),
         PatchModule(id: 9, kind: "loom.osc.noise@1", params: {"seed": 7.0}, position: Some((960.0, 500.0))),
-        PatchModule(id: 10, kind: "loom.filter.svf@1", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.35}, position: Some((1440.0, 500.0))),
+        PatchModule(id: 10, kind: "loom.filter.multimode@1", label: Some("Snare tone"), params: {"cutoff": 1800.0, "resonance": 0.35}, position: Some((1440.0, 500.0))),
         PatchModule(id: 11, kind: "loom.level.amp@1", label: Some("Snare amp"), params: {"gain": 0.6}, position: Some((1920.0, 500.0))),
         // Hat: the offbeat eighths.
         PatchModule(id: 12, kind: "loom.gate.euclid@1", label: Some("Hat"), params: {"hits": 4.0, "rotation": 2.0}, position: Some((0.0, 1000.0))),
-        PatchModule(id: 13, kind: "loom.env.envelope@1", label: Some("Hat level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((480.0, 1000.0))),
+        PatchModule(id: 13, kind: "loom.mod.envelope@1", label: Some("Hat level"), params: {"mode": 1.0, "attack": 0.0005, "decay": 0.04, "curve": 0.6}, position: Some((480.0, 1000.0))),
         PatchModule(id: 14, kind: "loom.osc.noise@1", params: {"seed": 11.0}, position: Some((960.0, 1000.0))),
-        PatchModule(id: 15, kind: "loom.filter.svf@1", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.2}, position: Some((1440.0, 1000.0))),
+        PatchModule(id: 15, kind: "loom.filter.multimode@1", label: Some("Hat tone"), params: {"cutoff": 7000.0, "resonance": 0.2}, position: Some((1440.0, 1000.0))),
         PatchModule(id: 16, kind: "loom.level.amp@1", label: Some("Hat amp"), params: {"gain": 0.35}, position: Some((1920.0, 1000.0))),
         // The mix, crushed.
         PatchModule(id: 17, kind: "loom.mix.mixer@1", position: Some((2400.0, 500.0))),

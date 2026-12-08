@@ -54,7 +54,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Portamento"),
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.level.slew@1", params: {"rise": 1.0, "fall": 1.0}),
         PatchModule(id: 3, kind: "loom.osc.triangle@1"),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),

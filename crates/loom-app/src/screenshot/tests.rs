@@ -124,7 +124,7 @@ fn a_window_drag_draws_over_the_inspector() {
 #[test]
 fn pointer_and_center_find_lights_and_meters() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let env = app.session.controller.add_module("loom.env.envelope").unwrap().0;
+    let env = app.session.controller.add_module("loom.mod.envelope").unwrap().0;
     let meter = app.session.controller.add_module("loom.display.meter").unwrap().0;
     app.commit();
     let named = |s: String| s.parse::<Named>().unwrap();

@@ -230,7 +230,7 @@ fn audio_thread_never_allocates() {
         for i in 0..400usize {
             // Control thread: allocation allowed here.
             if i % 7 == 0 {
-                let id = parts.controller.add_module("loom.filter.svf").unwrap();
+                let id = parts.controller.add_module("loom.filter.multimode").unwrap();
                 let lowpass = parts.controller.output_ref(id, "lowpass").unwrap();
                 parts.controller.add_probe(lowpass, ProbeKind::Scope).unwrap();
                 // A pair comes and goes too, with the queue drained and full.
@@ -422,7 +422,7 @@ fn audio_thread_never_allocates() {
     }
 }
 
-/// Checks that `loom.time.delay` and `loom.time.allpass` never allocate on the
+/// Checks that `loom.fx.delay-line` and `loom.filter.allpass` never allocate on the
 /// audio thread while their `time` and `gain` parameters and `time` input
 /// cables change during playback.
 #[test]
@@ -443,9 +443,9 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
         .expect("sine.ron has an audio-out");
     let lfo_phase = c.add_module("loom.phase.generator").unwrap();
     let lfo = c.add_module("loom.osc.sine").unwrap();
-    let lfo_scale = c.add_module("loom.level.scale").unwrap();
-    let delay = c.add_module("loom.time.delay").unwrap();
-    let allpass = c.add_module("loom.time.allpass").unwrap();
+    let lfo_scale = c.add_module("loom.level.factor-offset").unwrap();
+    let delay = c.add_module("loom.fx.delay-line").unwrap();
+    let allpass = c.add_module("loom.filter.allpass").unwrap();
     c.set_param_named(lfo_scale, "factor", 0.005).unwrap();
     c.connect_named(lfo_phase, "phase", lfo, "phase").unwrap();
     c.connect_named(lfo, "out", lfo_scale, "in").unwrap();
@@ -600,7 +600,7 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
 fn voice_assigner_never_allocates_at_eight_voices() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     c.set_param_named(note, "voices", 8.0).unwrap();
     c.set_param_named(note, "mode", 0.0).unwrap();
     let assign = c.add_module("loom.voice.assign").unwrap();
@@ -681,7 +681,7 @@ fn a_slot_swap_never_allocates() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0}),
+            PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}),
             PatchModule(id: 3, kind: "loom.io.audio-out@1"),
             PatchModule(id: 4, kind: "loom.clock.transport@1"),
             PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -734,7 +734,7 @@ fn remove_part_never_allocates() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 300.0}),
+            PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}),
             PatchModule(id: 3, kind: "loom.io.audio-out@1"),
             PatchModule(id: 4, kind: "loom.clock.transport@1"),
             PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -860,7 +860,7 @@ fn cable_fades_never_allocate() {
     let c = &mut parts.controller;
     let phase = c.add_module("loom.phase.generator").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let other = c.add_module("loom.osc.saw").unwrap();
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -952,7 +952,7 @@ fn assignment_changes_never_allocate() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let noise = c.add_module("loom.osc.noise").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     let other = c.add_module("loom.mod.lfo").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
@@ -1025,7 +1025,7 @@ fn phase_cable_changes_never_allocate() {
     let other = c.add_module("loom.phase.generator").unwrap();
     let shift = c.add_module("loom.phase.shift").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
-    let svf = c.add_module("loom.filter.svf").unwrap();
+    let svf = c.add_module("loom.filter.multimode").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(shift, "phase", sine, "phase").unwrap();
     c.connect_named(sine, "out", svf, "in").unwrap();
@@ -1087,7 +1087,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
             spread: {"cutoff": 0.2},
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {"cutoff": 2000.0}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 2000.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -1149,7 +1149,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
     parts.controller.commit().unwrap();
     assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.svf@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.multimode@1")
         .unwrap();
     assert_eq!(hierarchy.fading_slots().len(), 1, "every copy fades in");
     hierarchy.sync(&mut parts.controller).unwrap();
@@ -1170,7 +1170,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
 fn polyphonic_midi_and_merge_never_allocate() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
-    let note = c.add_module("loom.midi.note").unwrap();
+    let note = c.add_module("loom.io.midi-note").unwrap();
     c.set_param_named(note, "voices", 8.0).unwrap();
     c.open_midi_input(loom_core::MidiInputId(1)).unwrap();
     let merge = c.add_module("loom.voice.merge").unwrap();
@@ -1305,8 +1305,8 @@ fn divide_counting_never_allocates() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     // x = 10 * (x + 1) each sample: held at the largest f32 within a block.
-    let shift = c.add_module("loom.level.scale").unwrap();
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let shift = c.add_module("loom.level.factor-offset").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     c.set_param_named(shift, "offset", 1.0).unwrap();
     c.set_range(scale, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
     c.set_param_named(scale, "factor", 10.0).unwrap();

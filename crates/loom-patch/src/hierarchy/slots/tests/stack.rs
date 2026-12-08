@@ -62,7 +62,7 @@ fn remove_part_fades_a_thru_slot_and_lets_any_other_go_at_once() {
     let filter = hierarchy.id_at(&ModulePath::root(), 9).unwrap();
     let envelope = hierarchy.id_at(&ModulePath::root(), 10).unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &layout, filter, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, filter, "loom.filter.multimode@1")
         .expect("into an empty Filter slot");
     let fading = hierarchy
         .slot(filter)
@@ -88,12 +88,16 @@ fn remove_part_fades_a_thru_slot_and_lets_any_other_go_at_once() {
     assert_eq!(fading.leaving, Some(hierarchy.path_of(svf).last()));
     let law = controller.graph().node(fading.fades[0].1).unwrap().params[0];
     assert_eq!(law, 1.0, "Linear");
-    assert!(state.held.contains_key(&PartKey::Module("loom.filter.svf@1".into())));
+    assert!(
+        state
+            .held
+            .contains_key(&PartKey::Module("loom.filter.multimode@1".into()))
+    );
     assert!(hierarchy.is_hidden(svf), "the leaving part is not a tile");
     hierarchy.sync(&mut controller).expect("syncs while fading");
 
     hierarchy
-        .swap_to_module(&mut controller, &layout, envelope, "loom.env.envelope@1")
+        .swap_to_module(&mut controller, &layout, envelope, "loom.mod.envelope@1")
         .expect("into an empty Envelope slot");
     assert_eq!(
         hierarchy.slot(envelope).unwrap().fading,
@@ -196,7 +200,7 @@ pub(super) fn stacked_slot(copies: u32) -> String {
             spread: {{"cutoff": 0.2}},
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.svf@1", params: {{"cutoff": 800.0}}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {{"cutoff": 800.0}}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -285,7 +289,7 @@ fn a_swap_inside_a_stack_fades_every_copy() {
     let saved = written(&hierarchy, &controller).to_ron().unwrap();
     assert!(!saved.contains("loom.struct.fade"), "{saved}");
     assert!(
-        !saved.contains("kind: \"loom.filter.svf"),
+        !saved.contains("kind: \"loom.filter.multimode"),
         "the leaving part is not in the file, only held: {saved}"
     );
 
@@ -384,7 +388,7 @@ fn role_values_carry_through_an_empty_slot_and_a_reload() {
     let (mut controller, mut hierarchy) = load(&Patch::from_ron(&text).unwrap());
     let filter = hierarchy.id_at(&ModulePath::root(), 9).unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &layout, filter, "loom.filter.svf@1")
+        .swap_to_module(&mut controller, &layout, filter, "loom.filter.multimode@1")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(
@@ -426,7 +430,7 @@ pub(super) const NESTED_STACKS: &str = r#"Patch(
             copies: 2,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.svf@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -478,7 +482,7 @@ fn a_swap_inside_nested_stacks_fades_every_copy() {
             .filter(|(_, n)| n.descriptor.id == id)
             .count()
     };
-    assert_eq!(count(&controller, "loom.filter.svf"), 4);
+    assert_eq!(count(&controller, "loom.filter.multimode"), 4);
     hierarchy
         .swap_to_module(&mut controller, &layout, slot, "loom.filter.ladder@1")
         .unwrap();
@@ -486,7 +490,11 @@ fn a_swap_inside_nested_stacks_fades_every_copy() {
     let fading = hierarchy.slot(slot).unwrap().fading.clone().unwrap();
     assert_eq!(fading.copies.len(), 3);
     assert_eq!(count(&controller, "loom.filter.ladder"), 4);
-    assert_eq!(count(&controller, "loom.filter.svf"), 4, "every leaving copy runs");
+    assert_eq!(
+        count(&controller, "loom.filter.multimode"),
+        4,
+        "every leaving copy runs"
+    );
     assert_eq!(count(&controller, "loom.struct.fade"), 4);
     // Every fade is fed on both sides.
     for (_, fade) in fading
@@ -511,7 +519,7 @@ fn a_swap_inside_nested_stacks_fades_every_copy() {
     }
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();
-    assert_eq!(count(&controller, "loom.filter.svf"), 0);
+    assert_eq!(count(&controller, "loom.filter.multimode"), 0);
     assert_eq!(count(&controller, "loom.struct.fade"), 0);
 }
 

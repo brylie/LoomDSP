@@ -214,7 +214,7 @@ fn a_feedback_loop_carries_every_voice() {
     let c = &mut parts.controller;
     let source = c.add_module("test.voices").unwrap();
     let add = c.add_module("loom.math.add").unwrap();
-    let delay = c.add_module("loom.time.delay1").unwrap();
+    let delay = c.add_module("loom.route.delay1").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(source, "voices", 4.0).unwrap();
     c.connect_named(source, "out", add, "a").unwrap();
@@ -352,7 +352,7 @@ fn play_filtered_voice(voice: usize, block: usize, first_pitch: Option<f32>) -> 
         c.connect_named(right, "out", join, "right").unwrap();
         join
     };
-    let filter = c.add_module("loom.filter.svf").unwrap();
+    let filter = c.add_module("loom.filter.multimode").unwrap();
     let amplifier = c.add_module("loom.level.amp").unwrap();
     c.set_param_named(amplifier, "gain", 0.25).unwrap();
     c.connect_named(source, "out", filter, "in").unwrap();
@@ -426,7 +426,7 @@ fn eight_seeded_voices_differ_and_repeat() {
         );
         let c = &mut parts.controller;
         let source = c.add_module("test.voices").unwrap();
-        let random = c.add_module("loom.rand.random").unwrap();
+        let random = c.add_module("loom.mod.random").unwrap();
         let split = c.add_module("loom.voice.split").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.set_param_named(source, "voices", 8.0).unwrap();
@@ -985,7 +985,7 @@ fn queued_voice_copies_start_with_the_latest_ordinary_value() {
     });
     let c = &mut parts.controller;
     let source = c.add_module("test.voices").unwrap();
-    let scale = c.add_module("loom.level.scale").unwrap();
+    let scale = c.add_module("loom.level.factor-offset").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(source, "value", 0.0).unwrap();
     c.connect_named(source, "out", scale, "in").unwrap();
@@ -1214,7 +1214,7 @@ fn padded_dynamics_sidechains_use_the_voices_own_signal() {
     let c = &mut parts.controller;
     let audio = c.add_module("test.voices").unwrap();
     let side = c.add_module("test.voices").unwrap();
-    let dynamics = c.add_module("loom.dyn.dynamics").unwrap();
+    let dynamics = c.add_module("loom.fx.dynamics").unwrap();
     let split = c.add_module("loom.voice.split").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(audio, "voices", 8.0).unwrap();
@@ -1254,7 +1254,7 @@ fn padded_chance_lanes_follow_the_lane_above() {
     let c = &mut parts.controller;
     let eight = c.add_module("test.voices").unwrap();
     let four = c.add_module("test.voices").unwrap();
-    let chance = c.add_module("loom.rand.chance").unwrap();
+    let chance = c.add_module("loom.gate.chance").unwrap();
     let split = c.add_module("loom.voice.split").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(eight, "voices", 8.0).unwrap();
@@ -1355,7 +1355,7 @@ fn merge_reselects_only_when_a_width_edit_removes_its_choice() {
     for mode in [3.0, 4.0] {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let source = c.add_module("loom.midi.note").unwrap();
+        let source = c.add_module("loom.io.midi-note").unwrap();
         let merge = c.add_module("loom.voice.merge").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.set_param_named(source, "voices", 3.0).unwrap();
@@ -1641,12 +1641,12 @@ fn voice_level_feedback_delay_follows_the_declared_id_tie_break() {
             let c = &mut parts.controller;
             let (note, envelope) = if note_first {
                 (
-                    c.add_module("loom.midi.note").unwrap(),
-                    c.add_module("loom.env.envelope").unwrap(),
+                    c.add_module("loom.io.midi-note").unwrap(),
+                    c.add_module("loom.mod.envelope").unwrap(),
                 )
             } else {
-                let env = c.add_module("loom.env.envelope").unwrap();
-                (c.add_module("loom.midi.note").unwrap(), env)
+                let env = c.add_module("loom.mod.envelope").unwrap();
+                (c.add_module("loom.io.midi-note").unwrap(), env)
             };
             c.set_param_named(note, "voices", 8.0).unwrap();
             c.set_param_named(note, "mode", 1.0).unwrap();

@@ -6,7 +6,7 @@ Patch(
     metadata: Metadata(name: "Gallery panel"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 5000.0}, position: Some((240.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 5000.0}, position: Some((240.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((540.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((540.0, 240.0))),
     ],

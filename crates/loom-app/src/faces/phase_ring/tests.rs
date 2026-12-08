@@ -68,7 +68,7 @@ fn each_phase_ring_says_its_line() {
     );
     let phase = add(&mut c, "loom.phase.generator", &[]);
     assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");
-    let scale = add(&mut c, "loom.phase.scale", &[("multiply", 3.0), ("divide", 2.0)]);
+    let scale = add(&mut c, "loom.phase.ratio", &[("multiply", 3.0), ("divide", 2.0)]);
     assert_eq!(
         line(&c, scale, &both(0.37, true, 0.56)),
         "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
@@ -154,7 +154,7 @@ fn each_phase_ring_says_its_line() {
 #[test]
 fn an_unpatched_phase_input_shows_the_bar_phase() {
     let mut c = controller();
-    let scale = add(&mut c, "loom.phase.scale", &[]);
+    let scale = add(&mut c, "loom.phase.ratio", &[]);
     let readings = crate::faces::FaceReadings {
         bar: Some(0.37),
         ..Default::default()
@@ -244,7 +244,7 @@ fn which_rings_the_transport_drives() {
     let clock = add(&mut c, "loom.clock.clock", &[]);
     let phase = add(&mut c, "loom.phase.generator", &[]);
     let shift = add(&mut c, "loom.phase.shift", &[]);
-    let scale = add(&mut c, "loom.phase.scale", &[]);
+    let scale = add(&mut c, "loom.phase.ratio", &[]);
     let reverse = add(&mut c, "loom.phase.reverse", &[]);
     let lfo = add(&mut c, "loom.mod.lfo", &[]);
     let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
@@ -533,7 +533,7 @@ fn a_polyphonic_ring_says_voice_1() {
         words(&ui)
     );
     let app = ui.app_mut();
-    let note = app.session.controller.add_module("loom.midi.note").unwrap();
+    let note = app.session.controller.add_module("loom.io.midi-note").unwrap();
     app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
     app.session
         .controller
@@ -558,7 +558,7 @@ fn phase_scale_says_where_its_rings_meet() {
         let now = inputs_now(c, id, 0, &form, &readings);
         live_words(&form, c.graph().node(id).unwrap(), &now).join(" ")
     };
-    let scale = add(&mut c, "loom.phase.scale", &[("multiply", 3.0), ("divide", 2.0)]);
+    let scale = add(&mut c, "loom.phase.ratio", &[("multiply", 3.0), ("divide", 2.0)]);
     assert_eq!(says(&c, scale), "Both meet at 0 every 2 bars.", "with no reading yet");
     c.set_param_named(scale, "divide", 4.0).unwrap();
     c.set_param_named(scale, "multiply", 6.0).unwrap();

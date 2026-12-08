@@ -29,7 +29,7 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     id: "loom.route.selector",
     version: 1,
     name: "Selector",
-    category: "Routing",
+    category: "Route",
     family: loom_core::Family::LevelAndRouting,
     description: "Picks one of up to eight inputs: the next on a trigger, the one a value points at, or one at random.",
     inputs: &[

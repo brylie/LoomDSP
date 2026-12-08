@@ -54,7 +54,7 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}),
+                PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
                 PatchModule(id: 6, kind: "loom.level.amp@1"),
             ],
             cables: [
@@ -71,7 +71,7 @@ const VOICE: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.midi.note@1"),
+        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 5000.0, "gain": 1.5}),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 10, kind: "loom.clock.transport@1"),
@@ -143,7 +143,7 @@ fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
     let patch = VOICE
         .replace(
             r#"PatchModule(id: 6, kind: "loom.level.amp@1"),"#,
-            r#"PatchModule(id: 6, kind: "loom.level.amp@1"), PatchModule(id: 8, kind: "loom.level.scale@1", ranges: {"factor": (0.0, 1.0)}),"#,
+            r#"PatchModule(id: 6, kind: "loom.level.amp@1"), PatchModule(id: 8, kind: "loom.level.factor-offset@1", ranges: {"factor": (0.0, 1.0)}),"#,
         )
         .replace(
             r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
@@ -184,8 +184,8 @@ fn a_port_fans_out() {
                 metadata: Metadata(name: "Two"),
                 modules: [
                     PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("gate")),
-                    PatchModule(id: 2, kind: "loom.env.envelope@1"),
-                    PatchModule(id: 3, kind: "loom.env.envelope@1"),
+                    PatchModule(id: 2, kind: "loom.mod.envelope@1"),
+                    PatchModule(id: 3, kind: "loom.mod.envelope@1"),
                     PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("a")),
                 ],
                 cables: [
@@ -196,7 +196,7 @@ fn a_port_fans_out() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "loom.midi.note@1"),
+            PatchModule(id: 1, kind: "loom.io.midi-note@1"),
             PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("two")),
             PatchModule(id: 3, kind: "loom.math.mul@1"),
             PatchModule(id: 4, kind: "loom.math.mul@1"),
@@ -323,7 +323,7 @@ fn three_levels_nest_and_clamp_outer_first() {
         subpatches: {
             "filter": SubPatch(
                 metadata: Metadata(name: "Filter"),
-                modules: [PatchModule(id: 3, kind: "loom.filter.svf@1")],
+                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@1")],
                 exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((200.0, 2000.0)))],
             ),
             "voice": SubPatch(
@@ -634,11 +634,11 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": exposed item `x`: module 2 has no parameter `cutoff`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.scale@1")], exposed: [Exposed(name: "x", module: 2, param: "factor"), Exposed(name: "x", module: 2, param: "factor")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor"), Exposed(name: "x", module: 2, param: "factor")]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: it is exposed twice"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.scale@1")], exposed: [Exposed(name: "x", module: 2, param: "factor", range: Some((1.0, 0.0)))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor", range: Some((1.0, 0.0)))]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: its range (1, 0) is not a finite span"#,
         ),
         (
@@ -660,7 +660,7 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module 2 is the Scale and Tuning module, and a sub-patch cannot hold one"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.level.scale@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "factor"), depth: 0.5)]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.struct.input@1"), PatchModule(id: 3, kind: "loom.level.factor-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "factor"), depth: 0.5)]"#, ""),
             r#"in sub-patch "Def": module 2 is a Patch input, and an assignment cannot start at a port"#,
         ),
         (
@@ -694,7 +694,7 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module #3 has no input port `inn`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.scale@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "loom.level.scale@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)"#),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "loom.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "loom.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)"#),
             "two MIDI mappings use controller 1 on channel 0",
         ),
     ];
@@ -742,7 +742,7 @@ fn mappings_that_collide_after_flattening_are_refused_by_path() {
         subpatches: {
             "v": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 3, kind: "loom.filter.svf@1")],
+                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@1")],
                 midi: [PatchMidiMapping(target: (3, "cutoff"), channel: 0, controller: 1)],
                 exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],
             ),

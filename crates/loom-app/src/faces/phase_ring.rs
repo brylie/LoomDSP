@@ -332,7 +332,7 @@ fn input_is_driven(controller: &Controller, id: ModuleId, name: &str, depth: usi
     const CHAIN: [&str; 4] = [
         "loom.phase.reset",
         "loom.phase.reverse",
-        "loom.phase.scale",
+        "loom.phase.ratio",
         "loom.phase.shift",
     ];
     let graph = controller.graph();

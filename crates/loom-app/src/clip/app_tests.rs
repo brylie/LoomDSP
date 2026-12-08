@@ -243,7 +243,7 @@ fn a_meter_on_a_display_value_has_neither() {
         .app_mut()
         .session
         .controller
-        .add_module("loom.dyn.dynamics")
+        .add_module("loom.fx.dynamics")
         .unwrap()
         .0;
     ui.app_mut().commit();

@@ -18,9 +18,9 @@ fn patch(cutoff: f32, exposed: &str) -> String {
     metadata: Metadata(name: "Front"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {{"cutoff": {cutoff:?}}}, position: Some((300.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {{"cutoff": {cutoff:?}}}, position: Some((300.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.level.scale@1", params: {{"factor": 0.0003}}, position: Some((0.0, 400.0))),
+        PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {{"factor": 0.0003}}, position: Some((0.0, 400.0))),
         PatchModule(id: 5, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
     ],
     cables: [
@@ -217,13 +217,13 @@ fn set_value_on_a_narrowed_control_is_exact_and_stays_in_range() {
     subpatches: {
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1", params: {"cutoff": 500.0})],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {"cutoff": 500.0})],
             exposed: [Exposed(name: "Bright", module: 1, param: "cutoff", range: Some((100.0, 5000.0)))],
         ),
     },
     modules: [
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 500.0}, position: Some((300.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 500.0}, position: Some((300.0, 0.0))),
     ],
     exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff", range: Some((100.0, 5000.0)))],
 )"#;
@@ -434,7 +434,7 @@ fn undo_brings_a_member_control_back() {
     let mut app = app_of(
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {
             "one": SubPatch(metadata: Metadata(name: "One"),
-                modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")]),
+                modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")]),
             "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1],
                 modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))]),
         },
@@ -457,7 +457,7 @@ fn undo_of_a_collapse_keeps_an_unknown_modules_item() {
     let mut app = app_of(
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
             PatchModule(id: 3, kind: "future.shimmer@1", position: Some((0.0, 0.0))),
-            PatchModule(id: 4, kind: "loom.filter.svf@1", position: Some((300.0, 0.0))),
+            PatchModule(id: 4, kind: "loom.filter.multimode@1", position: Some((300.0, 0.0))),
         ], exposed: [Exposed(name: "Drive", module: 3, param: "drive")])"#,
     );
     let behind = |app: &App| {

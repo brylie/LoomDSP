@@ -34,7 +34,7 @@ fn the_bar_follows_the_app() {
         patch(&app),
         format!("{}, 0 cables", super::counted(before, "module", "modules"))
     );
-    let _ = app.session.controller.add_module("loom.filter.svf").unwrap();
+    let _ = app.session.controller.add_module("loom.filter.multimode").unwrap();
     assert_eq!(
         patch(&app),
         format!("{}, 0 cables", super::counted(before + 1, "module", "modules"))

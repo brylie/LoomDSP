@@ -8,7 +8,7 @@ What a voice is, why a polysynth has to steal, why LoomDSP infers a bundle inste
 
 ## A voice is a chain, not a note
 
-A monophonic synth is one chain: oscillator, filter, envelope. Play one key and the chain plays it. Play a second key while the first is held, and the chain has to choose, because it has one pitch input and one gate. That is last-note priority, and it is what `loom.midi.note` does at one voice in Legato mode.
+A monophonic synth is one chain: oscillator, filter, envelope. Play one key and the chain plays it. Play a second key while the first is held, and the chain has to choose, because it has one pitch input and one gate. That is last-note priority, and it is what `loom.io.midi-note` does at one voice in Legato mode.
 
 To play two notes at once you need two chains. A **voice** is one such chain, with its own pitch, its own gate, its own envelope state, and its own filter state. An 8-voice polysynth is eight chains that happen to share one set of knobs.
 

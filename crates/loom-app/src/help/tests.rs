@@ -83,7 +83,7 @@ fn help_from_focused_browser_preserves_search() {
     ui.typewrite("svf");
     ui.tap(Key::F1, Modifiers::NONE);
     let help = ui.app().ui_snapshot().help.expect("help is open");
-    assert_eq!(help.id, "loom.filter.svf");
+    assert_eq!(help.id, "loom.filter.multimode");
     assert!(!help.inputs.is_empty());
     assert!(help.notes.contains("Example patch"));
     let example = crate::overlays::access::help_id().with("body").with("example");
@@ -92,7 +92,7 @@ fn help_from_focused_browser_preserves_search() {
     assert!(ui.app().overlays.help.is_none());
     assert_eq!(
         ui.app().overlays.browser().unwrap().highlighted().unwrap().id,
-        "loom.filter.svf"
+        "loom.filter.multimode"
     );
     ui.typewrite("x");
     assert!(
@@ -341,7 +341,7 @@ fn the_shortcuts_say_that_escape_cancels_a_check() {
 /// spaces, and lower-case signal kinds (#457).
 #[test]
 fn help_details_read_as_words_with_units() {
-    let svf = loom_modules::registry().resolve("loom.filter.svf").unwrap();
+    let svf = loom_modules::registry().resolve("loom.filter.multimode").unwrap();
     let help = Help::new(svf);
     let m = &help.model;
     assert_eq!(m.params[0].details, "20 to 20000 Hz, logarithmic. Default 1000 Hz.");
@@ -736,7 +736,7 @@ fn the_slash_shortcut_opens_help_as_f1_does() {
     press_typing(&mut ui, Key::Character('/'), shifted, "?");
     assert_eq!(
         ui.app().ui_snapshot().help.map(|help| help.id),
-        Some("loom.filter.svf"),
+        Some("loom.filter.multimode"),
         "the highlighted row's help"
     );
     ui.tap(Key::Escape, Modifiers::NONE);
