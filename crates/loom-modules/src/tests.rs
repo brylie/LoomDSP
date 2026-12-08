@@ -171,6 +171,13 @@ fn panels_follow_the_spec() {
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
+                ("loom.mod.envelope-follower", "detect"),
+                ("loom.mod.envelope-follower", "filter"),
+                ("loom.mod.function-generator", "time_mode"),
+                ("loom.mod.function-generator", "rise_note"),
+                ("loom.mod.function-generator", "fall_note"),
+                ("loom.mod.function-generator", "after"),
+                ("loom.mod.function-generator", "loop"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -241,7 +248,7 @@ fn panels_follow_the_spec() {
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
             "loom.clock.counter" => &["wrapped"],
-            "loom.gate.shaper" => &["gate"],
+            "loom.gate.shaper" | "loom.mod.envelope-follower" => &["gate"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);
@@ -254,6 +261,7 @@ fn panels_follow_the_spec() {
         let expected: &[&str] = match descriptor.id {
             "loom.display.meter" => &["out"],
             "loom.fx.dynamics" => &["reduction"],
+            "loom.mod.envelope-follower" => &["out"],
             _ => &[],
         };
         assert_eq!(meters, expected, "{}", descriptor.id);
@@ -340,10 +348,15 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // The two Mixers' levels, Amplifier gain, and Audio In gain read in
-            // decibels (modulation.md, Parameter mapping).
-            let trim =
-                [("loom.level.amplifier", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
+            // The two Mixers' levels, Amplifier gain, Audio In gain, and the
+            // Envelope follower's gain read in decibels (modulation.md,
+            // Parameter mapping).
+            let trim = [
+                ("loom.level.amplifier", "gain"),
+                ("loom.io.audio-in", "gain"),
+                ("loom.mod.envelope-follower", "gain"),
+            ]
+            .contains(&(descriptor.id, param.name));
             let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
             if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });

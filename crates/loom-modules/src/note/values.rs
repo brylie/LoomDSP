@@ -30,7 +30,7 @@ const fn name_gate(name: &'static str, label: &'static str, description: &'stati
 pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
     id: "loom.mod.note-values",
     version: 1,
-    name: "Note values",
+    name: "Note Values",
     category: "Modulation source",
     family: loom_core::Family::Modulation,
     description: "Reads every voice of a chord: how many keys are held, and a gate for each note name they are on.",

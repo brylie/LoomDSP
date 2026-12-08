@@ -36,7 +36,7 @@ const DAMPING: f32 = std::f32::consts::SQRT_2;
 pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
     id: "loom.mod.envelope-follower",
     version: 1,
-    name: "Envelope follower",
+    name: "Envelope Follower",
     category: "Modulation source",
     family: loom_core::Family::Modulation,
     description: "Follows how loud a sound is and gives the level out as a control signal, with a gate while it is above a threshold.",

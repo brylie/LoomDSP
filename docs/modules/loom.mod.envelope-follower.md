@@ -1,4 +1,4 @@
-# Envelope follower
+# Envelope Follower
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 

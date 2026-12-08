@@ -58,7 +58,7 @@ const fn stage_note(name: &'static str, label: &'static str, description: &'stat
 pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
     id: "loom.mod.function-generator",
     version: 1,
-    name: "Function generator",
+    name: "Function Generator",
     category: "Modulation source",
     family: loom_core::Family::Modulation,
     description: "A rise to 1 and a fall back to its input, started by a trigger or looped, that slews its input while nothing runs.",
