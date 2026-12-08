@@ -5,7 +5,7 @@
 //!
 //! The detected value is smoothed with two shares: the attack's while the
 //! detected value is above the output, the release's while it is below. The
-//! shares are [`pole`](super::pole), so a time means what it means on
+//! shares are [`pole`], so a time means what it means on
 //! [`Dynamics`](super::Dynamics): a step covers 63% of its height in one time
 //! constant. Built from first principles; Giannoulis, Massberg, and Reiss
 //! (JAES 60(6), 2012) discuss the same branching smoother as background.
