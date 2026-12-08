@@ -124,3 +124,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0072](0072-math-modules-are-single-purpose.md) | Math modules are single-purpose | Accepted |
 | [0073](0073-a-ui-kind-lives-in-one-module.md) | A UI kind lives in one module, and the order between kinds lives in one table | Accepted |
 | [0074](0074-quality-standard-is-todays-sound.md) | Quality has two levels, Standard is today's sound, and no level adds latency | Accepted |
+| [0075](0075-one-set-of-rules-for-module-ids-names-and-units.md) | One set of rules for module IDs, names, and units | Accepted |
