@@ -1330,6 +1330,9 @@ fn default_signal(default: PortDefault, transport: &[TransportSpan], frames: usi
         PortDefault::Playing => (0..frames)
             .map(|frame| if at(frame).playing() { 1.0 } else { 0.0 })
             .collect(),
+        PortDefault::TransportReset => (0..frames)
+            .map(|frame| if at(frame).was_reset() { 1.0 } else { 0.0 })
+            .collect(),
     }
 }
 

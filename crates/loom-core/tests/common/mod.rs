@@ -34,6 +34,7 @@ pub mod out {
     pub const JUMPED: usize = 5;
     pub const CTX_BAR: usize = 6;
     pub const FEEDBACK: usize = 7;
+    pub const RESET: usize = 8;
 }
 
 /// `test.follower`: copies inputs that follow the transport to its outputs,
@@ -51,6 +52,7 @@ pub static FOLLOWER: ModuleDescriptor = ModuleDescriptor {
         port("play", SignalType::Gate).with_default(PortDefault::Playing),
         port("value", SignalType::Modulation).with_default(PortDefault::Value(0.25)),
         port("feedback", SignalType::Modulation),
+        port("reset", SignalType::Gate).with_default(PortDefault::TransportReset),
     ],
     outputs: &[
         port("bar", SignalType::Phase),
@@ -61,6 +63,7 @@ pub static FOLLOWER: ModuleDescriptor = ModuleDescriptor {
         port("jumped", SignalType::Gate),
         port("ctx_bar", SignalType::Phase),
         port("feedback", SignalType::Modulation),
+        port("reset", SignalType::Gate),
     ],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Follower)),
@@ -76,7 +79,7 @@ impl Module for Follower {
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let connected = io.is_connected(0);
         let transport = *ctx.transport();
-        let ([bar, beat, play, value, feedback], outputs) = io.split::<5, 8>();
+        let ([bar, beat, play, value, feedback, reset], outputs) = io.split::<6, 9>();
         let [
             o_bar,
             o_beat,
@@ -86,12 +89,14 @@ impl Module for Follower {
             o_jumped,
             o_ctx_bar,
             o_feedback,
+            o_reset,
         ] = outputs;
         o_bar.copy_from_slice(bar);
         o_beat.copy_from_slice(beat);
         o_play.copy_from_slice(play);
         o_value.copy_from_slice(value);
         o_feedback.copy_from_slice(feedback);
+        o_reset.copy_from_slice(reset);
         o_connected.fill(if connected { 1.0 } else { 0.0 });
         o_jumped.fill(0.0);
         if transport.jumped() {

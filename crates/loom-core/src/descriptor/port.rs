@@ -170,6 +170,9 @@ pub enum PortDefault {
     BeatPhase,
     /// The transport's play gate: 1.0 while playing, 0.0 while stopped.
     Playing,
+    /// The transport's reset: 1.0 on the first frame after the transport
+    /// returns to bar 1 (a reset or a MIDI Start), 0.0 on every other frame.
+    TransportReset,
     /// The module's own phase. The input reads 0, and the module runs its
     /// own phase in place of it while no cable is connected, as an
     /// oscillator does from its pitch (`docs/design/oscillators.md`).
@@ -184,6 +187,7 @@ impl PortDefault {
             Self::BarPhase => "bar phase".to_string(),
             Self::BeatPhase => "beat phase".to_string(),
             Self::Playing => "play gate".to_string(),
+            Self::TransportReset => "transport reset".to_string(),
             Self::OwnPhase => "own phase".to_string(),
         }
     }

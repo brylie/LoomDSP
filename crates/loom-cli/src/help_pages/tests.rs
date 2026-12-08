@@ -137,6 +137,7 @@ fn values_read_as_words() {
     assert_eq!(PortDefault::BarPhase.text(), "bar phase");
     assert_eq!(PortDefault::BeatPhase.text(), "beat phase");
     assert_eq!(PortDefault::Playing.text(), "play gate");
+    assert_eq!(PortDefault::TransportReset.text(), "transport reset");
     assert_eq!(PortDefault::Value(1.0).text(), "1");
     assert_eq!(name("", "x"), "`x`");
     assert_eq!(notes_of("no marker"), None);

@@ -199,6 +199,14 @@ impl TransportInfo {
         self
     }
 
+    /// Marks the first frame of this call as a return to bar 1 by a reset,
+    /// which is a jump too, for testing modules.
+    pub fn with_reset(mut self, reset: bool) -> Self {
+        self.reset = reset;
+        self.jumped |= reset;
+        self
+    }
+
     /// True while the transport runs.
     pub fn playing(&self) -> bool {
         self.playing

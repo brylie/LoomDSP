@@ -1655,3 +1655,65 @@ fn a_voice_count_of_zero_fails() {
 fn a_channel_past_the_right_fails() {
     let _ = Harness::new(&VOICE_REPORT).channel(2);
 }
+
+/// One input that follows the transport's reset, copied to one output.
+static RESET_COPY: ModuleDescriptor = ModuleDescriptor {
+    id: "test.reset_copy",
+    version: 1,
+    name: "Reset copy",
+    category: "Test",
+    family: loom_core::Family::Interface,
+    description: "Copies the transport reset.",
+    inputs: &[port("reset", SignalType::Gate).with_default(PortDefault::TransportReset)],
+    outputs: &[port("reset", SignalType::Gate)],
+    params: &[],
+    role: ModuleRole::Dsp(|_| Box::new(ResetCopy)),
+    panel: loom_core::Panel::EMPTY,
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// Copies its one input to its one output.
+struct ResetCopy;
+
+impl Module for ResetCopy {
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let ([input], [output]) = io.split::<1, 1>();
+        output.copy_from_slice(input);
+    }
+}
+
+/// The transport reset default is one trigger on the first frame of a span
+/// that starts with a reset, and 0 on every other frame. A render with no
+/// reset reads 0 throughout, at block sizes 1 and 512.
+#[test]
+fn the_transport_reset_default_fires_once_on_a_reset() {
+    let settings = TransportSettings {
+        running: true,
+        ..TransportSettings::default()
+    };
+    let info = TransportInfo::new(DEFAULT_SAMPLE_RATE, settings, 0.0);
+    let spans = [
+        TransportSpan {
+            start: 0,
+            settings,
+            info,
+        },
+        TransportSpan {
+            start: 700,
+            settings,
+            info: info.with_reset(true),
+        },
+    ];
+    let signal = default_signal(PortDefault::TransportReset, &spans, 1_500);
+    let fired: Vec<usize> = (0..signal.len()).filter(|&i| signal[i] != 0.0).collect();
+    assert_eq!(fired, [700]);
+    assert_eq!(signal[700], 1.0);
+
+    let harness = Harness::new(&RESET_COPY).transport(settings).frames(1_500);
+    for block in [1, 512] {
+        let render = harness.render_with_block(block);
+        assert!(render.outputs()[0].iter().all(|&v| v == 0.0), "block size {block}");
+    }
+}

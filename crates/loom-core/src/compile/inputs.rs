@@ -63,6 +63,7 @@ pub(super) enum DefaultKey {
     BarPhase,
     BeatPhase,
     Playing,
+    TransportReset,
 }
 
 impl DefaultKey {
@@ -76,6 +77,7 @@ impl DefaultKey {
             PortDefault::BarPhase => Some(Self::BarPhase),
             PortDefault::BeatPhase => Some(Self::BeatPhase),
             PortDefault::Playing => Some(Self::Playing),
+            PortDefault::TransportReset => Some(Self::TransportReset),
         }
     }
 }
