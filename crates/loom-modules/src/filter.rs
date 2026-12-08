@@ -22,6 +22,19 @@ pub mod slope;
 #[cfg(test)]
 pub(crate) mod test_support;
 
+/// The most a long-ringing filter takes in: +60 dB, far above any real signal.
+/// The Hilbert Pair's lowest poles and the Filter Bank's resonant bands ring for
+/// seconds, so a peak held only at `loom_dsp::MOST_INPUT` (300 dB) would still
+/// be huge long after the input returns to normal. Below this the filters are
+/// exactly linear.
+const RINGING_INPUT_LIMIT: f32 = 1_000.0;
+
+/// [`loom_dsp::guard`], then held at [`RINGING_INPUT_LIMIT`].
+#[inline]
+fn guard_ringing(x: f32) -> f32 {
+    loom_dsp::guard(x).clamp(-RINGING_INPUT_LIMIT, RINGING_INPUT_LIMIT)
+}
+
 /// A tuned frequency in Hz for a pitch, clamped to 5 Hz and to 0.45 of the
 /// sample rate; a NaN pitch reads 1 kHz for that frame, so it never reaches
 /// a filter's state (filters.md, rule 2).

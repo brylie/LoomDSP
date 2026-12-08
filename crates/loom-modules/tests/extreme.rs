@@ -78,7 +78,6 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ),
     ("loom.filter.comb", "in", COMB_RINGS),
     ("loom.filter.hilbert", "in", HILBERT_RINGS),
-    ("loom.filter.bank", "in", BANK_RINGS),
     (
         "loom.filter.all-pass",
         "in",
@@ -92,11 +91,7 @@ const COMB_RINGS: &str = "A 300 dB peak recirculates in the comb's loop. The loo
 
 /// Why the Hilbert Pair keeps a huge peak: its lowest all-pass poles lie near
 /// 1, so its band reaches down to `1.04e-4 f_s` (filters.md, rule 42).
-const HILBERT_RINGS: &str = "A 300 dB peak rings down through the all-pass chains. Their lowest poles, at about 0.9997 so that the 90 degrees reach 5 Hz at 48 kHz, lose about 0.0023 dB a sample, so the peak needs about 2.7 s to fall away, past the settling time. The chains are linear, and the tail falls at that rate to exact zeros.";
-
-/// Why the Filter Bank keeps a huge peak: each band rings for about
-/// `Q / (π f)` seconds a neper (filters.md, rule 38).
-const BANK_RINGS: &str = "A 300 dB peak rings down through the bands. At the default 110 Hz and Resonance 30%, a Q of about 6.4, the lowest band loses one neper in about 19 ms, so the 35 nepers of the peak take about 0.65 s, past the settling time. On busy inputs the frequency rises and the bands ring down in time.";
+const HILBERT_RINGS: &str = "A huge peak, held at +60 dB as it enters, rings down through the all-pass chains. Their lowest poles, at about 0.9997 so that the 90 degrees reach 5 Hz at 48 kHz, lose about 0.0023 dB a sample, so the peak needs about 1.1 s to fall away, past the settling time. The chains are linear, and the tail falls at that rate to exact zeros.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
@@ -303,12 +298,6 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Any,
         setting: None,
         reason: HILBERT_RINGS,
-    },
-    AllInputException {
-        module: "loom.filter.bank",
-        inputs: Inputs::Default,
-        setting: None,
-        reason: BANK_RINGS,
     },
     AllInputException {
         module: "loom.filter.low-pass-gate",

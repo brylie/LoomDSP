@@ -95,7 +95,7 @@ impl Module for Hilbert {
         // `envelope`.
         let ([input], [real, imaginary, envelope]) = io.split::<1, 3>();
         for i in 0..input.len() {
-            let outputs = self.pair.tick(loom_dsp::guard(input[i]));
+            let outputs = self.pair.tick(super::guard_ringing(input[i]));
             real[i] = outputs.real;
             imaginary[i] = outputs.imaginary;
             envelope[i] = outputs.envelope();

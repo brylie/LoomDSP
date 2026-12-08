@@ -431,7 +431,7 @@ impl Module for Bank {
         let ([input, frequency_in], [out]) = io.split::<2, 1>();
         let rate = self.sample_rate;
         for i in 0..input.len() {
-            let x = loom_dsp::guard(input[i]);
+            let x = super::guard_ringing(input[i]);
             let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
             let base = pitch::from_hz(tuned_hz(frequency + frequency_in[i], rate));
             let spacing = spacing_p.at_or(i, self.spacing.tick());
