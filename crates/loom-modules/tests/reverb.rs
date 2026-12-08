@@ -613,3 +613,93 @@ fn shimmer_at_zero_sounds_as_hall() {
         }
     }
 }
+
+/// The largest second difference of `signal` from frame `from` to `to`: how
+/// sharply the waveform bends, which a jump of the read point shows as a
+/// click.
+fn largest_bend(signal: &[f32], from: usize, to: usize) -> f32 {
+    signal[from..to]
+        .windows(3)
+        .map(|w| (w[2] - 2.0 * w[1] + w[0]).abs())
+        .fold(0.0, f32::max)
+}
+
+/// A 220 Hz tone at 0.5.
+fn tone() -> Signal {
+    Signal::from_fn(|frame| 0.5 * (std::f32::consts::TAU * 220.0 * frame as f32 / RATE).sin())
+}
+
+/// The pre-delay goes from 20 ms to 0 and back without a click. The time
+/// mapping goes from 0 straight to 1 ms, so the read point would jump 48
+/// samples in one; it moves at 1 ms per ms instead (reverb.md, Parameters).
+/// In Room, Mix 1, on a 220 Hz tone, the largest second difference after
+/// each change stays under 0.03, at block sizes 1, 77, and 512.
+#[test]
+fn the_predelay_reaches_0_without_a_click() {
+    let harness = Harness::new(&REVERB)
+        .sample_rate(RATE)
+        .seconds(3.0)
+        .input("in", tone())
+        .param("mode", 0.0)
+        .param("modulation", 0.0)
+        .param("mix", 1.0)
+        .param("predelay", 0.02)
+        .param_at(1.0, "predelay", 0.0)
+        .param_at(2.0, "predelay", 0.02);
+    let render = harness.check_block_sizes();
+    let left = side(&render, 0);
+    let second = RATE as usize;
+    for (change, at) in [("to 0", second), ("back to 20 ms", 2 * second)] {
+        let bend = largest_bend(left, at - 1, at + second / 2);
+        assert!(bend < 0.03, "{change}: a second difference of {bend}");
+    }
+}
+
+/// An assignment that sweeps the pre-delay across its bottom does not
+/// click: the engine maps it through the time mapping, so it crosses the
+/// step from 1 ms to 0 twice a cycle, and the read point moves at 1 ms per
+/// ms there too. A middle C at 0.02 into Room, at block sizes 1, 77, and
+/// 512.
+#[test]
+fn an_assignment_across_the_bottom_of_the_predelay_does_not_click() {
+    use loom_core::{EngineConfig, OutputSafety, create_engine};
+    for block in [1, 77, 512] {
+        let config = EngineConfig {
+            output_safety: OutputSafety::Off,
+            ..EngineConfig::with_sample_rate(RATE)
+        };
+        let mut parts = create_engine(loom_modules::registry(), config);
+        let c = &mut parts.controller;
+        let phase = c.add_module("loom.phase.generator").unwrap();
+        let sine = c.add_module("loom.osc.sine").unwrap();
+        c.connect_named(phase, "phase", sine, "phase").unwrap();
+        // Quiet, so the wet tone stays far below the engine's final clip,
+        // whose corners would bend too.
+        let level = c.add_module("loom.level.amp").unwrap();
+        c.set_param_named(level, "gain", 0.02).unwrap();
+        c.connect_named(sine, "out", level, "in").unwrap();
+        let reverb = c.add_module("loom.fx.reverb").unwrap();
+        for (name, value) in [("mode", 0.0), ("modulation", 0.0), ("mix", 1.0), ("predelay", 0.005)] {
+            c.set_param_named(reverb, name, value).unwrap();
+        }
+        c.connect_named(level, "out", reverb, "in").unwrap();
+        let lfo = c.add_module("loom.mod.lfo").unwrap();
+        c.set_param_named(lfo, "rate", 0.5).unwrap();
+        // 5 ms sits at about 0.29 of the travel, so a depth of 0.4 reaches
+        // below the bottom on each cycle, and up to about 45 ms.
+        c.add_assignment_named(lfo, "out", reverb, "predelay", 0.4).unwrap();
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(reverb, "out", out, "in").unwrap();
+        c.commit().unwrap();
+        let frames = 5 * RATE as usize;
+        let mut left = vec![0.0; frames];
+        let mut right = vec![0.0; frames];
+        for (l, r) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+            parts.engine.process(l, r);
+        }
+        let bend = largest_bend(&left, RATE as usize / 2, frames);
+        // The knob test's 0.03 for a tone at 0.5, scaled to this one at 0.02.
+        // Without the slew this reaches about 0.019.
+        assert!(bend < 0.03 * 0.02 / 0.5, "block {block}: a second difference of {bend}");
+    }
+}

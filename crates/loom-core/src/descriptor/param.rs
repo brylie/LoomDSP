@@ -410,7 +410,7 @@ impl ParamSpec {
         let unit = self.unit.to_lowercase();
         // "ms" ends in "s", so it is looked for first.
         let (number, unit_scale) = match text.strip_suffix("ms") {
-            Some(rest) if unit == "s" => (rest.trim_end(), 0.001),
+            Some(rest) if unit == "s" => (rest.trim_end(), 0.001_f64),
             _ => match text.strip_suffix(unit.as_str()) {
                 Some(rest) if !unit.is_empty() => (rest.trim_end(), 1.0),
                 _ => (text.as_str(), 1.0),
@@ -421,10 +421,12 @@ impl ParamSpec {
             _ => number,
         };
         let (digits, scale) = match number.strip_suffix('k') {
-            Some(rest) => (rest.trim_end(), 1000.0),
+            Some(rest) => (rest.trim_end(), 1000.0_f64),
             None => (number, 1.0),
         };
-        let value = digits.parse::<f32>().map_err(|_| bad)? * scale * unit_scale;
+        // In double precision, rounded once, so "375.1 ms" is the nearest
+        // value to 0.3751 s.
+        let value = (digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale) as f32;
         let value = if self.options.percent {
             self.min + value / 100.0 * (self.max - self.min)
         } else {
@@ -533,11 +535,15 @@ impl ParamSpec {
             if self.options.mapping == ParamMapping::Logarithmic {
                 text.push_str(", logarithmic");
             }
+            // A time that reaches 0 says both parts of its travel: "0, or
+            // 1 ms to 1 s, logarithmic".
             if let ParamMapping::Time { floor } = self.options.mapping {
-                text.push_str(&format!(
-                    ", logarithmic from {}",
-                    crate::seconds_text(f64::from(floor), None)
-                ));
+                let floor = if floor < 1.0 {
+                    format!("{} ms", number_text(floor * 1000.0))
+                } else {
+                    format!("{} s", number_text(floor))
+                };
+                text = format!("0, or {floor} to {}, logarithmic", self.value_text(self.max));
             }
             text
         } else {
@@ -951,11 +957,29 @@ impl ParamSpec {
             value.round().clamp(self.min, self.max)
         } else if let ParamMapping::Time { floor } = self.options.mapping
             && value < floor
+            && self.max > floor
         {
             self.min
         } else {
             value.clamp(self.min, self.max)
         }
+    }
+
+    /// Where a decibel mapping's straight line in dB starts, in dB: its
+    /// floor, or the minimum's level when a narrowed range starts above the
+    /// floor, so the whole travel moves the value. `None` when the maximum
+    /// is at or below the floor: the range is then mapped linearly.
+    fn decibel_low(&self, floor: f32) -> Option<f32> {
+        let top = gain_to_db(self.max);
+        (top > floor).then(|| gain_to_db(self.min).max(floor))
+    }
+
+    /// Where a time mapping's logarithmic part starts, in seconds: its
+    /// floor, or the minimum when a narrowed range starts above the floor,
+    /// so the whole travel moves the value. `None` when the maximum is at or
+    /// below the floor: the range is then mapped linearly.
+    fn time_low(&self, floor: f32) -> Option<f32> {
+        (self.max > floor).then(|| self.min.max(floor))
     }
 
     /// Maps a value to its control's position, from 0 to 1. The value is
@@ -969,11 +993,17 @@ impl ParamSpec {
             ParamMapping::Linear => (value - self.min) / (self.max - self.min),
             ParamMapping::Logarithmic => (value / self.min).ln() / (self.max / self.min).ln(),
             // A gain of 0 reads as negative infinity, so it clamps to 0 below.
-            ParamMapping::Decibels { floor } => (gain_to_db(value) - floor) / (gain_to_db(self.max) - floor),
-            // The clamp above made any value below the floor 0, and 0 is
-            // the bottom; the floor itself is the bottom's next stop.
-            ParamMapping::Time { .. } if value == 0.0 => 0.0,
-            ParamMapping::Time { floor } => (value / floor).ln() / (self.max / floor).ln(),
+            ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
+                Some(low) => (gain_to_db(value) - low) / (gain_to_db(self.max) - low),
+                None => (value - self.min) / (self.max - self.min),
+            },
+            ParamMapping::Time { floor } => match self.time_low(floor) {
+                // The clamp above made any value below the floor the
+                // minimum, which is the bottom.
+                Some(low) if value < low => 0.0,
+                Some(low) => (value / low).ln() / (self.max / low).ln(),
+                None => (value - self.min) / (self.max - self.min),
+            },
         };
         position.clamp(0.0, 1.0)
     }
@@ -994,11 +1024,22 @@ impl ParamSpec {
     pub fn mapper(&self) -> ParamMapper {
         ParamMapper {
             spec: *self,
+            low: match self.options.mapping {
+                ParamMapping::Decibels { floor } => self.decibel_low(floor),
+                ParamMapping::Time { floor } => self.time_low(floor),
+                _ => None,
+            },
             span: match self.options.mapping {
                 ParamMapping::Linear => f64::from(self.max - self.min),
                 ParamMapping::Logarithmic => (f64::from(self.max) / f64::from(self.min)).log2(),
-                ParamMapping::Decibels { floor } => f64::from(gain_to_db(self.max) - floor),
-                ParamMapping::Time { floor } => (f64::from(self.max) / f64::from(floor)).log2(),
+                ParamMapping::Decibels { floor } => match self.decibel_low(floor) {
+                    Some(low) => f64::from(gain_to_db(self.max) - low),
+                    None => f64::from(self.max - self.min),
+                },
+                ParamMapping::Time { floor } => match self.time_low(floor) {
+                    Some(low) => (f64::from(self.max) / f64::from(low)).log2(),
+                    None => f64::from(self.max - self.min),
+                },
             },
         }
     }
@@ -1011,12 +1052,17 @@ impl ParamSpec {
 pub struct ParamMapper {
     /// The parameter, with the bounds of its selected range.
     spec: ParamSpec,
-    /// The whole travel: in the parameter's units for a linear mapping, in octaves
-    /// for a logarithmic one and a time one (from its floor), and in dB for a
-    /// decibel one. Octaves need the
-    /// double precision: a rounding step there is multiplied by the value, so a
-    /// wide range in single precision is off by more than a millionth. The other
-    /// two hold an `f32` exactly.
+    /// Where a decibel or time mapping's curve starts: in dB for a decibel
+    /// one, in seconds for a time one. `None` for the other mappings, and
+    /// for a narrowed range mapped linearly (`ParamSpec::decibel_low`,
+    /// `ParamSpec::time_low`).
+    low: Option<f32>,
+    /// The whole travel: in the parameter's units for a linear mapping or a
+    /// narrowed range mapped linearly, in octaves for a logarithmic one and a
+    /// time one (from where its curve starts), and in dB for a decibel one.
+    /// Octaves need the double precision: a rounding step there is multiplied
+    /// by the value, so a wide range in single precision is off by more than a
+    /// millionth. The others hold an `f32` exactly.
     span: f64,
 }
 
@@ -1042,12 +1088,16 @@ impl ParamMapper {
             ParamMapping::Logarithmic if t == 0.0 => spec.min,
             ParamMapping::Logarithmic if t == 1.0 => spec.max,
             ParamMapping::Logarithmic => spec.min * ((f64::from(t) * self.span) as f32).exp2(),
-            ParamMapping::Decibels { .. } if t == 0.0 => 0.0,
-            ParamMapping::Decibels { .. } if t == 1.0 => spec.max,
-            ParamMapping::Decibels { floor } => db_to_gain(floor + t * self.span as f32),
-            ParamMapping::Time { .. } if t == 0.0 => 0.0,
-            ParamMapping::Time { .. } if t == 1.0 => spec.max,
-            ParamMapping::Time { floor } => floor * ((f64::from(t) * self.span) as f32).exp2(),
+            ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 0.0 => spec.min,
+            ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 1.0 => spec.max,
+            ParamMapping::Decibels { .. } => match self.low {
+                Some(low) => db_to_gain(low + t * self.span as f32),
+                None => spec.min + t * self.span as f32,
+            },
+            ParamMapping::Time { .. } => match self.low {
+                Some(low) => low * ((f64::from(t) * self.span) as f32).exp2(),
+                None => spec.min + t * self.span as f32,
+            },
         };
         spec.clamp(value)
     }

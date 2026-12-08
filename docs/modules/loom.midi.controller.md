@@ -28,7 +28,7 @@ None.
 | **Source** (`source`) | Controller, Pitch bend, or Aftertouch | Controller | What to follow: a controller number, the pitch bend wheel, or channel aftertouch. |
 | **Controller** (`controller`) | 0 to 127, whole numbers | 1 | The controller number to follow, from 0 to 127, when the source is Controller. |
 | **Channel** (`channel`) | 0 to 16, whole numbers | 0 | The MIDI channel to listen to, from 1 to 16. 0 listens to all. |
-| **Smoothing** (`smoothing`) | 0 to 0.5 s, logarithmic from 1.0 ms | 0.005 s | About how long the output takes to reach a new value. 0 jumps at once. |
+| **Smoothing** (`smoothing`) | 0, or 1 ms to 0.5 s, logarithmic | 0.005 s | About how long the output takes to reach a new value. 0 jumps at once. |
 
 ## Panel
 

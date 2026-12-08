@@ -49,7 +49,7 @@ One reverb module (`MT-FX-01`) with six characters: a room, a hall, a plate, a c
 | `mode` | Mode | the six modes above | Hall | Choice | All |
 | `size` | Size | 0 to 100% | 70% | Linear. Not smoothed as a value, as the Delay's Time is not: the lengths it sets glide ([rule 13](#changes-while-it-plays)) | All |
 | `decay` | Decay | 0.1 to 60 s | 2.8 s | Logarithmic, smoothed 50 ms on its 0 to 1 position, the curve the engine glides on ([modulation, rule 9](modulation.md#rules)). The time for the tail to fall 60 dB at low frequencies | All |
-| `predelay` | Pre-delay | 0 to 250 ms | 20 ms | On the [time mapping](modulation.md#parameter-mapping), so 0 is on the knob, smoothed 50 ms, read between samples | All |
+| `predelay` | Pre-delay | 0 to 250 ms | 20 ms | On the [time mapping](modulation.md#parameter-mapping), so 0 is on the knob, smoothed 50 ms on its position. The read point then moves at most 1 ms per ms, so the jump between 0 and 1 ms at the bottom of the travel, by hand or by an assignment, never clicks; it is read between samples | All |
 | `diffusion` | Diffusion | 0 to 100% | 70% | Linear, smoothed 10 ms | All but Spring |
 | `damping` | Damping | 0 to 100% | 40% | Linear, smoothed 10 ms. How much faster high sounds fade | All |
 | `modulation` | Modulation | 0 to 100% | 25% | Linear, smoothed 10 ms | All |
@@ -268,6 +268,7 @@ For each side:
 ## Acceptance criteria
 
 - [x] Registers as `loom.fx.reverb` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic` (with `predelay` on the time mapping), and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
+- [x] Pre-delay at the bottom of its travel: in Room at Mix 100% with a 220 Hz tone at 0.5, a pre-delay of 20 ms, then 0 at 1 s, then 20 ms at 2 s, bends the output by less than 0.03 (largest second difference) at block sizes 1, 77, and 512; an LFO assignment that crosses the bottom from a base of 5 ms stays under the same bound, scaled to its level (`the_predelay_reaches_0_without_a_click`, `an_assignment_across_the_bottom_of_the_predelay_does_not_click`).
 - [x] The matrix is orthogonal: `QᵀQ = I` within 1e-6. The two output rows are orthogonal. (unit test)
 - [x] Decay: for Room, Hall, Plate, and Cloud at decays of 0.5, 2.8, and 20 s, with modulation 0, and Cloud also at diffusion 100% and size 70%, whose in-line all-passes lengthen each pass, the impulse response's energy decay, measured in the octave band at 250 Hz, falls 60 dB in the decay time within 10%. Hall at 2.8 s with modulation 25% does too, so the moving lengths do not change the decay. Cloud from 1 s up is pinned at 1 s, size 100%, and 44.1 kHz, at diffusion 70% and 100%, within 5%. (unit test)
 - [x] Cloud's short decays: at 0.5 s, diffusion 100%, and size 100%, at 44.1 and 48 kHz, the decay measured as above is at most 20% longer than set and at most 10% shorter, on both sides. At 0.3 s and diffusion 100%, at 44.1 and 48 kHz, it is at most 1.8 times the decay (rule 10). (unit test)

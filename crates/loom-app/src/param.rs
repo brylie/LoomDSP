@@ -187,10 +187,11 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     if spec.options.percent || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
         return spec.value_text(value);
     }
-    // A time keeps every digit it has, in seconds, so the field holds the
-    // value and not the rounding of a band ("0.3751 s").
+    // A time keeps every digit it has, so the field holds the value and not
+    // the rounding of a band, in the unit the knob shows: "375.1 ms", "5 ms",
+    // "1.5 s" (module-faces.md, rule 8).
     if is_seconds(spec) {
-        return format!("{} s", decimal(value + 0.0));
+        return seconds_exact(value);
     }
     // A value that reads in dB is typed in dB: the knob's text, to a tenth
     // of a dB, "+9 dB" or "+10.8 dB", which `parse_value_text` reads back.
@@ -216,6 +217,25 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     } else {
         format!("{value:.digits$} {}", spec.unit)
     }
+}
+
+/// A time with every digit it has: in milliseconds below 1 s, as the one
+/// format for seconds writes it, with the fewest decimals that type back to
+/// the very value, and in seconds from 1 s. Zero is "0 ms".
+fn seconds_exact(value: f32) -> String {
+    let value = value + 0.0;
+    if value.abs() < 1.0 {
+        let ms = f64::from(value) * 1000.0;
+        for decimals in 0..=9 {
+            let text = format!("{ms:.decimals$}");
+            // As `ParamSpec::read_value_text` reads "ms": in double
+            // precision, rounded once.
+            if text.parse::<f64>().is_ok_and(|typed| (typed * 0.001) as f32 == value) {
+                return format!("{text} ms");
+            }
+        }
+    }
+    format!("{} s", decimal(value))
 }
 
 /// The number a screen reader reports in parameter units. Use the same

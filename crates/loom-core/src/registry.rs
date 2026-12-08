@@ -163,6 +163,11 @@ impl Registry {
                 if !(floor.is_finite() && floor > 0.0 && param.max.is_finite() && floor < param.max) {
                     return Err(invalid("a time mapping needs a floor above 0 and below its maximum"));
                 }
+                // `clamp` turns NaN into the default, so the default must be
+                // a value the snap keeps.
+                if param.default != 0.0 && param.default < floor {
+                    return Err(invalid("a time mapping needs a default of 0 or at least its floor"));
+                }
             }
             if !param.min.is_finite() || !param.max.is_finite() || param.min > param.max {
                 return Err(invalid(&format!(

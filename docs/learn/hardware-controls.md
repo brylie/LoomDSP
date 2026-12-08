@@ -54,6 +54,10 @@ The time mapping solves it as the decibel mapping does. The bottom of the travel
 
 A time between 0 and 1 ms has no place on such a knob, so it becomes 0, where a gain below the decibel floor keeps its value. A knob at 0 that read "0.5 ms", or played it, would say one thing and do another. Below 1 ms a fade or a glide is a click anyway.
 
+One arrow key step up from 0 gives about 1.1 ms. With Shift the steps are 10 times finer, so the first few above 0 all read "1.0 ms": they are 1.006, 1.013, and so on, and the text shows one decimal. That is expected.
+
+Modulation works in position, so a modulated time sweeps evenly in ratio, not in seconds. Type 5 ms, not 5: a plain number is in seconds. The Envelope's Delay and Hold keep a range switch instead ([envelope](../design/envelope.md)).
+
 ## Where this lives
 
 - Specification: [MIDI learn: Mapping modes](../design/midi-learn.md#mapping-modes-fr-midi-09), [Modulation: Parameter mapping](../design/modulation.md#parameter-mapping).

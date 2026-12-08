@@ -159,7 +159,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "glide",
             label: "Glide",
-            description: "The time each output takes to reach a new value, in a straight line. At 0 it steps.",
+            description: "The time each output takes to reach a new value, as a linear ramp. At 0 it steps.",
             min: 0.0,
             max: 5.0,
             default: 0.0,

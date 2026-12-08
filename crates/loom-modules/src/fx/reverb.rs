@@ -38,6 +38,7 @@ use loom_dsp::reverb::{
     Absorber, BUTTERWORTH, Diffuser, EarlyReflections, Fdn, INPUT_GAIN, LINES, PrimeTable, STAGES, Settings, Taps,
     geometric,
 };
+use loom_dsp::slew::Slew;
 use loom_rt::Smoothed;
 use text::{spoken_line, tail_preview};
 
@@ -160,6 +161,11 @@ const RIGHT_SEED: u32 = 0x9E37_79B9;
 const RIGHT_LONGER: f64 = 1.07;
 /// The longest pre-delay, in seconds.
 const MOST_PREDELAY: f32 = 0.25;
+/// How fast the pre-delay's read point may move, in seconds of delay per
+/// second: 1 ms per ms. The time mapping goes from 0 straight to 1 ms, and an
+/// assignment can cross that step, so the read point moves at this rate
+/// instead of jumping, and a change never clicks (reverb.md, Parameters).
+const PREDELAY_RATE: f32 = 1.0;
 /// The time constant of each of the two one-poles in series that glide the
 /// lengths on a size or mode change, in seconds (rules 13 and 14). Two in
 /// series start from rest, so the pitch never steps, and settle to within 1%
@@ -451,6 +457,9 @@ struct State {
     /// Glides in the knob's position, as the engine does, because the time
     /// mapping is logarithmic above 1 ms (modulation.md, rule 9).
     predelay: TimeKnob,
+    /// The pre-delay the line reads at: the knob's or the fill's, moved at
+    /// [`PREDELAY_RATE`] at most, so a step never jumps the read point.
+    predelay_read: Slew,
     diffusion: Smoothed,
     damping: Smoothed,
     modulation: Smoothed,
@@ -602,6 +611,7 @@ impl Reverb {
                 size_value: params[Self::SIZE].default,
                 decay: TimeKnob::new(&params[Self::DECAY], sample_rate),
                 predelay: TimeKnob::new(&params[Self::PREDELAY], sample_rate),
+                predelay_read: Slew::new(sample_rate),
                 diffusion: smoothed(Self::DIFFUSION),
                 damping: smoothed(Self::DAMPING),
                 modulation: smoothed(Self::MODULATION),
@@ -970,6 +980,9 @@ impl Module for Reverb {
             let size = size_p.at_or(i, state.size_value);
             let decay = decay_p.at_or(i, state.decay.tick()).clamp(0.1, 60.0);
             let predelay = predelay_p.at_or(i, state.predelay.tick()).clamp(0.0, MOST_PREDELAY);
+            let predelay = state
+                .predelay_read
+                .tick(predelay, 1.0 / PREDELAY_RATE, 1.0 / PREDELAY_RATE);
             let diffusion = (diffusion_p.at_or(i, state.diffusion.tick()) / 100.0).clamp(0.0, 1.0);
             let damping = (damping_p.at_or(i, state.damping.tick()) / 100.0).clamp(0.0, 1.0);
             let modulation = (modulation_p.at_or(i, state.modulation.tick()) / 100.0).clamp(0.0, 1.0);
@@ -1227,6 +1240,7 @@ impl Module for Reverb {
         state.settle = true;
         state.decay.settle();
         state.predelay.settle();
+        state.predelay_read.reset();
         for smoothed in [
             &mut state.diffusion,
             &mut state.damping,

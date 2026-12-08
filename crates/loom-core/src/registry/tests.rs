@@ -1854,6 +1854,10 @@ fn refuses_impossible_time_parameters() {
             .time()
     );
     refused(Registry::new().register(ranged).map(drop), "control ranges");
+    let short_default = with_params!(param("time", 0.0, 2.0, 0.0005, "s").time());
+    refused(Registry::new().register(short_default).map(drop), "default");
     let fine = with_params!(param("time", 0.0, 2.0, 0.0, "s").time());
     assert!(Registry::new().register(fine).is_ok());
+    let at_floor = with_params!(param("time", 0.0, 2.0, 0.001, "s").time());
+    assert!(Registry::new().register(at_floor).is_ok());
 }

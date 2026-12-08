@@ -330,7 +330,7 @@ fn a_centred_knob_shows_its_words() {
 }
 
 /// A time reads in the one format for seconds on a knob, keeps every digit
-/// in the value field, and is told to a screen reader in seconds
+/// in the value field in the same unit, and is told to a screen reader in seconds
 /// (module-faces.md, rule 8 and The taps face).
 #[test]
 fn a_time_reads_in_the_one_format_for_seconds() {
@@ -340,7 +340,10 @@ fn a_time_reads_in_the_one_format_for_seconds() {
     assert_eq!(format(&time, 0.0124), "12.4 ms");
     assert_eq!(format(&time, 1.5), "1.5 s");
     assert_eq!(format(&time, 0.9996), "1.0 s");
-    assert_eq!(format_exact(&time, 0.3751), "0.3751 s");
+    assert_eq!(format_exact(&time, 0.3751), "375.1 ms");
+    assert_eq!(format_exact(&time, 0.005), "5 ms", "the tile's unit, as \"5.0 ms\"");
+    assert_eq!(format_exact(&time, 0.0), "0 ms");
+    assert_eq!(format_exact(&time, 1.5), "1.5 s");
     assert_eq!(spoken_value(&time, 0.3751), 0.3751);
     let delay = param("delay", 0.0, 2.0, 0.0, "s");
     assert_eq!(format(&delay, 1.5), "1.50 s", "a linear span takes its decimals");

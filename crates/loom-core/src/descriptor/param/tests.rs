@@ -747,13 +747,19 @@ fn a_time_mapping_rises_strictly() {
     }
 }
 
-/// A time maps to its position and back, from just above the floor to the
-/// maximum, within a millionth.
+/// A time maps to its position and back within 2e-6, relative, from just
+/// above the floor to the maximum, on each built-in time's maximum: 0.25,
+/// 0.5, 1, 2, and 5 s. Glide's 5 s comes nearest, at about 1.4e-6.
 #[test]
 fn a_time_mapping_round_trips_above_its_floor() {
-    for value in [TIME_FLOOR * 1.0001, 0.002, 0.005, 0.01, 0.1, 0.3, 0.5] {
-        let back = SMOOTHING.denormalize(SMOOTHING.normalize(value));
-        assert!((back - value).abs() <= value * 1e-6, "{value} -> {back}");
+    for max in [0.25, 0.5, 1.0, 2.0, 5.0] {
+        let spec = param("time", 0.0, max, 0.0, "s").time();
+        for step in 0..=10_000 {
+            let value = TIME_FLOOR * 1.0001 * (max / (TIME_FLOOR * 1.0001)).powf(step as f32 / 10_000.0);
+            let value = value.min(max);
+            let back = spec.denormalize(spec.normalize(value));
+            assert!((back - value).abs() <= value * 2e-6, "{max}: {value} -> {back}");
+        }
     }
 }
 
@@ -776,5 +782,54 @@ fn a_time_below_its_floor_is_0() {
 /// The range names the mapping, as "logarithmic" is named.
 #[test]
 fn a_time_mappings_range_names_it() {
-    assert_eq!(SMOOTHING.range_text(), "0 to 0.5 s, logarithmic from 1.0 ms");
+    assert_eq!(SMOOTHING.range_text(), "0, or 1 ms to 0.5 s, logarithmic");
+}
+
+/// A narrowed time range, as a surface's Low and High give, moves the value
+/// over the whole travel: logarithmic from its Low when that is above the
+/// floor, so the bottom of the travel is never dead (sub-patches.md,
+/// Exposing; modulation.md, Parameter mapping).
+#[test]
+fn a_narrowed_time_range_uses_the_whole_travel() {
+    let narrow = SMOOTHING.in_range(ParamRange::new(0.01, 0.1));
+    assert_eq!(narrow.normalize(0.01), 0.0);
+    assert_eq!(narrow.normalize(0.1), 1.0);
+    assert_eq!(narrow.denormalize(0.0), 0.01);
+    assert_eq!(narrow.denormalize(1.0), 0.1);
+    let middle = narrow.denormalize(0.5);
+    assert!((middle - 0.001_f32.sqrt()).abs() < 1e-6, "{middle}");
+    // A Low between 0 and the floor is the bottom, and the floor the next
+    // stop; a value between them snaps to the Low.
+    let low = SMOOTHING.in_range(ParamRange::new(0.0005, 0.1));
+    assert_eq!(low.denormalize(0.0), 0.0005);
+    assert_eq!(low.clamp(0.0007), 0.0005);
+    assert!((low.denormalize(1e-6) - TIME_FLOOR).abs() < 1e-6);
+    // A High at or below the floor maps linearly, with no snap.
+    let short = SMOOTHING.in_range(ParamRange::new(0.0, 0.0008));
+    assert_eq!(short.clamp(0.0004), 0.0004);
+    assert_eq!(short.normalize(0.0004), 0.5);
+    assert_eq!(short.denormalize(0.5), 0.0004);
+}
+
+/// A narrowed decibel range does the same: a straight line in dB from its
+/// Low when that is above the floor, and linear when its High is at or
+/// below the floor.
+#[test]
+fn a_narrowed_decibel_range_uses_the_whole_travel() {
+    let mut level = param("level", 0.0, 2.0, 1.0, "");
+    level.options.mapping = ParamMapping::Decibels { floor: -60.0 };
+    let narrow = level.in_range(ParamRange::new(0.1, 1.0));
+    assert_eq!(narrow.normalize(0.1), 0.0);
+    assert_eq!(narrow.normalize(1.0), 1.0);
+    assert_eq!(narrow.denormalize(0.0), 0.1);
+    assert_eq!(narrow.denormalize(1.0), 1.0);
+    // Halfway between -20 dB and 0 dB is -10 dB.
+    let middle = narrow.denormalize(0.5);
+    assert!((middle - 0.1_f32.sqrt()).abs() < 1e-5, "{middle}");
+    let quiet = level.in_range(ParamRange::new(0.0, 0.0005));
+    assert_eq!(quiet.normalize(0.00025), 0.5);
+    assert_eq!(quiet.denormalize(0.5), 0.00025);
+    // The full range is as before: 0 at the bottom, the floor next.
+    assert_eq!(level.denormalize(0.0), 0.0);
+    assert_eq!(level.normalize(0.0), 0.0);
 }

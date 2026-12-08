@@ -109,7 +109,7 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "fade",
             label: "Fade",
-            description: "The time a switch takes, in a straight line. At 0 it is instant, which clicks on audio.",
+            description: "The time a switch takes, as a linear ramp. At 0 it is instant, which clicks on audio.",
             min: 0.0,
             max: 1.0,
             default: 0.005,
