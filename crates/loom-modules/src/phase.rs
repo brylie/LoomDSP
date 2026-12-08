@@ -38,9 +38,13 @@ use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
 
 mod from_clock;
+mod span;
+mod split;
 mod warp;
 
 pub use from_clock::FROM_CLOCK;
+pub use span::SPAN;
+pub use split::SPLIT;
 pub use warp::{MIRROR, WARP};
 
 /// `loom.phase.generator`: a ramp from 0 to 1 at the frequency set by pitch.

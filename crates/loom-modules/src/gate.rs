@@ -34,11 +34,13 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
+mod quantise;
 mod shaper;
 mod step_follower;
 
 use step_follower::{StepFollower, StepFrame, StepSource};
 
+pub use quantise::QUANTISE;
 pub use shaper::SHAPER;
 
 /// `loom.gate.euclidean` (MT-GATE-02): spreads a number of hits as evenly as

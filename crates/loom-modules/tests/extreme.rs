@@ -76,12 +76,19 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "trigger",
         "A huge trigger is a real rising edge, so it takes a value at another moment.",
     ),
+    ("loom.clock.quantise", "trigger", QUANTISE_ORDER),
+    ("loom.clock.quantise", "reset", QUANTISE_ORDER),
     (
         "loom.filter.all-pass",
         "in",
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
     ),
 ];
+
+/// Why Quantise to Clock cannot match a clean render on its event and reset
+/// inputs: the busy signal rises on both at once, and a huge value moves one
+/// rise before the other.
+const QUANTISE_ORDER: &str = "A huge value is a real rising edge. It moves the event before or after the reset, so the reset rightly drops a held event, or lets one through, until the next grid point.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).

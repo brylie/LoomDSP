@@ -111,6 +111,7 @@ fn panels_follow_the_spec() {
                 ("loom.io.audio-in", "pair"),
                 ("loom.io.audio-in", "mute"),
                 ("loom.gate.euclidean", "source"),
+                ("loom.clock.quantise", "source"),
                 ("loom.route.selector", "mode"),
                 ("loom.phase.wrap", "mode"),
                 ("loom.phase.warp", "shape"),
@@ -202,6 +203,9 @@ fn panels_follow_the_spec() {
                 | ("loom.clock.counter", "steps")
                 | ("loom.gate.step-select", "steps")
                 | ("loom.phase.ratio", "multiply" | "divide")
+                | ("loom.phase.split", "parts")
+                | ("loom.clock.quantise", "steps")
+                | ("loom.phase.span", "bars")
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
@@ -236,7 +240,9 @@ fn panels_follow_the_spec() {
             // Trigger lights (panels.md, Lights for one-sample triggers).
             // Phase Trigger's face has the lamp instead (module-faces.md,
             // Which phase ring is which; #947 plan, question 12).
-            "loom.clock.divide" => &["fired"],
+            "loom.clock.divide" | "loom.phase.span" => &["fired"],
+            "loom.clock.quantise" => &["waiting", "fired"],
+            "loom.clock.start-reset" => &["started", "stopped", "reset"],
             "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
@@ -287,12 +293,13 @@ fn level_trims_read_in_decibels() {
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 5] = [
+const TIMES_FROM_0: [(&str, &str); 6] = [
     ("loom.route.selector", "fade"),
     ("loom.io.midi-controller", "smoothing"),
     ("loom.mod.random", "glide"),
     ("loom.gate.shaper", "delay"),
     ("loom.fx.reverb", "predelay"),
+    ("loom.clock.start-reset", "delay"),
 ];
 
 /// Every time that reaches 0 is on the time mapping, and the short times a

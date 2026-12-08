@@ -929,6 +929,141 @@ fn euclid_phase() {
         .check(reference!("euclid_phase"));
 }
 
+/// Reference render for `loom.phase.split`: a 20 Hz phase in 5 parts. Each
+/// part's phase lands on the same samples at every block size.
+#[test]
+fn phase_split() {
+    let harness = Harness::new(&phase::SPLIT)
+        .seconds(0.1)
+        .param("parts", 5.0)
+        .input("phase", Signal::phase(20.0));
+    harness.check_reset();
+    assert!(harness.check_copy_state(1_000));
+    harness.check(reference!("phase_split"));
+}
+
+/// Reference render for `loom.phase.span`: spans of 1 bar at 300 BPM, a
+/// tempo change to 240, a stop and a start, and a change to 3/4, which is a
+/// jump. At 16 kHz, so the file stays small.
+#[test]
+fn span_phase() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let steady = Harness::new(&phase::SPAN)
+        .sample_rate(16_000.0)
+        .seconds(3.0)
+        .transport(running)
+        .param("bars", 1.0);
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on the steady transport.
+    steady.check_reset();
+    assert!(steady.check_copy_state(5_000));
+    steady
+        .transport_at(
+            0.9,
+            TransportSettings {
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            1.6,
+            TransportSettings {
+                running: false,
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            1.8,
+            TransportSettings {
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            2.3,
+            TransportSettings {
+                tempo: 240.0,
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..running
+            },
+        )
+        .check(reference!("span_phase"));
+}
+
+/// Reference render for `loom.clock.quantise`: triggers at odd times held
+/// to the beat of the bar phase (4 steps), across a tempo change from 300 to
+/// 200 BPM. At 16 kHz, so the file stays small.
+#[test]
+fn quantise() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let steady = Harness::new(&gate::QUANTISE)
+        .sample_rate(16_000.0)
+        .seconds(2.0)
+        .transport(running)
+        .param("steps", 4.0)
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| if frame % 2_777 < 400 { 1.0 } else { 0.0 }),
+        );
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on the steady tempo.
+    steady.check_reset();
+    assert!(steady.check_copy_state(5_000));
+    steady
+        .transport_at(
+            0.9,
+            TransportSettings {
+                tempo: 200.0,
+                ..running
+            },
+        )
+        .check(reference!("quantise"));
+}
+
+/// Reference render for `loom.clock.start-reset`: a wait of 0.1 s, then a
+/// run gate that stops and starts again, and a reset, across a tempo change.
+/// At 16 kHz, so the file stays small.
+#[test]
+fn start_reset() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let steady = Harness::new(&clock::START_RESET)
+        .sample_rate(16_000.0)
+        .seconds(1.0)
+        .transport(running)
+        .param("delay", 0.1)
+        .input(
+            "run",
+            Signal::from_fn(|frame| if (4_000..6_000).contains(&frame) { 0.0 } else { 1.0 }),
+        )
+        .input(
+            "reset",
+            Signal::from_fn(|frame| if (9_000..9_100).contains(&frame) { 1.0 } else { 0.0 }),
+        );
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on the steady tempo.
+    steady.check_reset();
+    assert!(steady.check_copy_state(5_000));
+    steady
+        .transport_at(
+            0.5,
+            TransportSettings {
+                tempo: 200.0,
+                ..running
+            },
+        )
+        .check(reference!("start_reset"));
+}
+
 /// A harness for `loom.route.selector`: eight tones, one per input, and a step
 /// every 100 frames.
 fn selector_harness() -> Harness {
@@ -1161,6 +1296,10 @@ fn every_dsp_module_has_a_reference_test() {
         &ui::MACRO,
         &gate::EUCLID,
         &gate::SHAPER,
+        &gate::QUANTISE,
+        &clock::START_RESET,
+        &phase::SPLIT,
+        &phase::SPAN,
         &route::SELECTOR,
         &phase::SHIFT,
         &phase::REVERSE,
