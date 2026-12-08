@@ -50,7 +50,7 @@ Put it after a note source to send some notes one way and the rest another: low 
 
 - **A note is tested when its gate rises,** on its pitch and its velocity, and keeps its output until the gate falls. A note that glides out of the range while it sounds stays where it went.
 - **Gate** is high for a note inside both ranges, and **Rest** for a note outside either. The pitch and velocity cables go to both sounds unchanged; only the gates differ.
-- **Notes** is the pitch range, in semitones from middle C, and **Velocity** the velocity range. Their defaults pass every note. A turned range reaches the next note.
+- **Notes** is the pitch range, in semitones from middle C, and **Velocity** the velocity range. Their defaults pass every note. A turned range reaches the next note. The arrow keys move a range end by about 1.27 semitones, so for an exact note type a whole number in the inspector.
 - Note input gives one bundle per MIDI channel, so to split by channel use one Note input for each.
 
 ## Example patch

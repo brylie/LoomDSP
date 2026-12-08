@@ -24,9 +24,10 @@ pub const CENTS_PER_PITCH: f64 = 12_000.0;
 
 /// How far above a pitch a scale note may be and still be its anchor in
 /// [`steps_from`], in cents. A note's pitch is an `f32` from
-/// [`Tuning::pitch_of`], so its cents can land about 1e-5 cents under the
-/// note itself; 0.01 cents is far above that rounding and far below any
-/// interval a tuning has.
+/// [`Tuning::pitch_of`], so its cents can land a little under the note
+/// itself: up to about 4e-4 cent within five octaves of middle C. 0.01 cent
+/// is far above that rounding and far below any musical interval. (A tuning
+/// read from a Scala file can still hold two classes closer than this.)
 pub const ANCHOR_TOLERANCE: f64 = 0.01;
 
 /// A pitch in LoomDSP's units as cents from pitch 0.0, exactly.

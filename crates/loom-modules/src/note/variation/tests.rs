@@ -14,11 +14,15 @@ const ALL_PLAY: [f32; 4] = [1.0, 0.25, 0.0, 0.0];
 /// and every rise still draws its four numbers.
 #[test]
 fn a_full_queue_drops_the_rise_and_its_fall() {
+    assert_eq!(WAITING, 32, "note-effects.md, Note variation: at most 32 wait");
     let mut variation = Variation::new(48_000.0);
     let mut twin = variation.clone();
     let ctx = ProcessContext::new(48_000.0, 1, &[]);
     for rise in 1..=40 {
         variation.rise(&ctx, None, 0, 0.0, ALL_PLAY);
+        // A fall at a new time would set a new end, so a fall that wrongly
+        // ends the last queued note changes the queue.
+        variation.now = rise as u64 * 10;
         if rise <= WAITING {
             assert!(variation.input_plays, "rise {rise}");
             variation.fall();

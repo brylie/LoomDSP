@@ -154,8 +154,9 @@ pub static FILTER: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// How far outside a note end, in semitones, a pitch still counts as on
-/// it: far above an `f32` pitch's rounding, far below a tuning's smallest
-/// interval.
+/// it. An `f32` pitch rounds by up to about 4e-4 cent within five octaves
+/// of middle C; 1e-4 semitone (0.01 cent) is far above that and far below
+/// any musical interval.
 const SEMITONE_SLACK: f32 = 1e-4;
 
 /// Where the note that sounds was sent.
