@@ -789,42 +789,47 @@ fn the_caption_of_a_box_stands_over_it() {
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
 /// and row.
-const ROWS_OFF_CENTRE: [(&str, u8); 10] = [
-    // Bands, a Number one row below the knobs beside it, so its box stands
-    // level with their dials: the two grid rows read as one row, and are
-    // centred together (panels.md, principle 7).
-    ("loom.filter.bank", 2),
-    ("loom.filter.bank", 3),
-    // Taps, a Number one row below the knobs beside it, so its box stands
-    // level with their dials: the two grid rows read as one row (module
-    // audit, A-30; navigator, 2026-12-06).
-    ("loom.fx.delay", 11),
-    ("loom.fx.delay", 12),
-    // Division, as Bands: a Number beside the Mix knob, one row lower.
-    ("loom.fx.subharmonic", 0),
-    ("loom.fx.subharmonic", 1),
+const ROWS_OFF_CENTRE: [(&str, u8); 4] = [
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.io.midi-note", 2), // Voices under Mode, beside the light.
     ("loom.voice.assign", 2), // Voices under Mode, beside the light.
     ("loom.voice.assign", 4), // Unison under Voices.
 ];
 
+/// The row a widget belongs to: its own grid row, except that a number one
+/// grid row below a row of knobs joins that row. It stands lower so its
+/// caption is level with their dials and its box with their captions, and
+/// the two grid rows read as one (panels.md, Panel layout, principle 7). A
+/// number there cannot sit under a knob, which is 3 rows high, so it is
+/// beside them.
+fn row_of(panel: &loom_core::Panel, widget: &loom_core::Widget) -> u8 {
+    let beside_knobs = widget.kind == WidgetKind::Number
+        && panel
+            .widgets
+            .iter()
+            .any(|w| w.kind == WidgetKind::Knob && w.y + 1 == widget.y);
+    if beside_knobs { widget.y - 1 } else { widget.y }
+}
+
 /// Every row of controls is centred in its panel, as near as the grid
-/// allows: the room at its two ends differs by one unit at most. [`ROWS_OFF_CENTRE`]
-/// names the others (panels.md, Panel layout, principle 7). It reads the
-/// panel as declared, with every control shown: a row with a hidden control
-/// is centred again as the tile is laid out, which principle 5's tests check.
+/// allows: the room at its two ends differs by one unit at most. A number
+/// one grid row below knobs is part of their row ([`row_of`]).
+/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). It reads
+/// the panel as declared, with every control shown: a row with a hidden
+/// control is centred again as the tile is laid out, which principle 5's
+/// tests check.
 #[test]
 fn every_row_is_centred() {
     let mut off = Vec::new();
     for d in loom_modules::ALL {
         for widget in d.panel.widgets {
-            let row: Vec<_> = d.panel.widgets.iter().filter(|w| w.y == widget.y).collect();
+            let y = row_of(&d.panel, widget);
+            let row: Vec<_> = d.panel.widgets.iter().filter(|w| row_of(&d.panel, w) == y).collect();
             let left = row.iter().map(|w| w.x).min().unwrap();
             let right = row.iter().map(|w| w.x + d.widget_size(w).0).max().unwrap();
             let room = d.panel.width - right;
             if left.abs_diff(room) > 1 {
-                off.push((d.id, widget.y));
+                off.push((d.id, y));
             }
         }
     }
