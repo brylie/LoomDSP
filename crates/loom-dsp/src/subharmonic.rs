@@ -14,6 +14,7 @@
 //! assert_eq!(sub.tick(0.5, 2), 0.0);
 //! ```
 
+use crate::blend;
 use crate::filter::one_pole::{self, OnePole};
 use crate::filter::svf::{self, Svf};
 use crate::filter::{FLUSH, flushed};
@@ -34,8 +35,16 @@ const RISE_SECONDS: f32 = 0.005;
 /// The frequencies a period may have, in Hz (rule 1).
 const LOWEST_HZ: f64 = 20.0;
 const HIGHEST_HZ: f64 = 2_000.0;
-/// How long without a crossing before the period is forgotten (rule 5).
+/// How long without a crossing before the next crossing starts a new
+/// measurement (rule 5).
 const FORGET_SECONDS: f64 = 0.1;
+/// The crossfade from the old division's sub tone to the new one's, in
+/// seconds (rule 7).
+const FADE_SECONDS: f32 = 0.01;
+/// How far a new period may lie from the last, as a share of it, and be
+/// taken at once. A larger jump waits for the next crossing to confirm it
+/// (rule 1).
+const JUMP: f64 = 0.125;
 /// The crossing count wraps at a multiple of every division from 2 to 8,
 /// so `count mod division` never jumps.
 const COUNT_WRAP: u32 = 840;
@@ -66,16 +75,27 @@ pub struct Subharmonic {
     armed: bool,
     /// Frames from the last crossing to this frame.
     age: f64,
+    /// Frames since the level's window began: the last crossing, or one
+    /// period after the window before it when no crossing came (rule 4).
+    window: f64,
     /// True once one crossing has been seen since the period was forgotten.
     seen: bool,
     /// The period in frames, once two crossings have found one.
     period: Option<f64>,
+    /// A period far from the last, waiting for the next crossing to confirm
+    /// it (rule 1).
+    candidate: Option<f64>,
     /// Crossings since the first, wrapped at [`COUNT_WRAP`].
     count: u32,
     division: u32,
-    /// A division waiting for the crossing that ends the old division's
-    /// cycle (rule 7).
+    /// A division waiting for the next crossing (rule 7).
     pending: Option<u32>,
+    /// The old division and its phase, while the sub tone fades from it to
+    /// the new one (rule 7).
+    old: Option<(u32, f64)>,
+    /// How far the fade has gone, 0 to 1.
+    fade: f32,
+    fade_step: f32,
     /// The sub tone's phase, 0 to 1.
     phase: f64,
     /// The input's largest magnitude since the last crossing.
@@ -103,11 +123,16 @@ impl Subharmonic {
             detect_fall: follower_step(FALL_SECONDS, sample_rate),
             armed: false,
             age: 0.0,
+            window: 0.0,
             seen: false,
             period: None,
+            candidate: None,
             count: 0,
             division: *DIVISIONS.start(),
             pending: None,
+            old: None,
+            fade: 0.0,
+            fade_step: 1.0 / (FADE_SECONDS * sample_rate),
             phase: 0.0,
             cycle_peak: 0.0,
             held_peak: 0.0,
@@ -130,8 +155,8 @@ impl Subharmonic {
             .map(|period| (f64::from(self.sample_rate) / (period * f64::from(self.division))) as f32)
     }
 
-    /// The division the sub tone plays now, which a new one replaces at a
-    /// crossing (rule 7).
+    /// The division the sub tone plays now, which a new one replaces at the
+    /// next crossing, fading from the old over 10 ms (rule 7).
     #[inline]
     pub fn division(&self) -> u32 {
         self.division
@@ -155,23 +180,63 @@ impl Subharmonic {
         }
         let copy = self.detect(x);
         self.age += 1.0;
+        self.window += 1.0;
         self.cycle_peak = self.cycle_peak.max(x.abs());
         if let Some(past) = self.crossing(copy) {
             self.on_crossing(past);
-        } else if self.age > FORGET_SECONDS * f64::from(self.sample_rate) {
-            // Rule 5: no crossing for 100 ms forgets the period.
-            self.seen = false;
-            self.period = None;
-            self.held_peak = self.cycle_peak;
-            self.cycle_peak = 0.0;
-            self.age = 0.0;
-        } else if let Some(period) = self.period {
-            self.phase = (self.phase + 1.0 / (f64::from(self.division) * period)).fract();
+        } else {
+            if self.age > FORGET_SECONDS * f64::from(self.sample_rate) {
+                // Rule 5: after 100 ms with no crossing, the next one starts
+                // a new measurement rather than a period from the last.
+                self.seen = false;
+            }
+            if let Some(period) = self.period {
+                self.phase = (self.phase + 1.0 / (f64::from(self.division) * period)).fract();
+                if self.window > period {
+                    // Rule 4: a period with no crossing still ends the
+                    // level's window, so a stopped input's level falls.
+                    self.held_peak = self.cycle_peak;
+                    self.cycle_peak = 0.0;
+                    self.window -= period;
+                }
+            }
         }
+        self.follow_fade();
         self.follow_level();
-        match self.period {
-            Some(_) => (f64::from(self.level) * (TAU * self.phase).sin()) as f32,
-            None => 0.0,
+        let Some(_) = self.period else {
+            return 0.0;
+        };
+        if self.level == 0.0 && !self.seen {
+            // Rule 5: the period goes once the level has fallen to exact 0.
+            self.period = None;
+            self.old = None;
+            return 0.0;
+        }
+        let new = (TAU * self.phase).sin();
+        let tone = match self.old {
+            Some((_, phase)) => {
+                let (old_gain, new_gain) = blend::equal_power(self.fade);
+                f64::from(old_gain) * (TAU * phase).sin() + f64::from(new_gain) * new
+            }
+            None => new,
+        };
+        (f64::from(self.level) * tone) as f32
+    }
+
+    /// Moves the old division's phase on and the fade toward the new
+    /// division, and ends the fade at 1 (rule 7).
+    #[inline]
+    fn follow_fade(&mut self) {
+        let Some((division, phase)) = self.old.as_mut() else {
+            return;
+        };
+        if let Some(period) = self.period {
+            *phase = (*phase + 1.0 / (f64::from(*division) * period)).fract();
+        }
+        self.fade += self.fade_step;
+        if self.fade >= 1.0 {
+            self.old = None;
+            self.fade = 0.0;
         }
     }
 
@@ -220,6 +285,7 @@ impl Subharmonic {
     fn on_crossing(&mut self, past: f64) {
         let interval = self.age - past;
         self.age = past;
+        self.window = past;
         self.held_peak = self.cycle_peak;
         self.cycle_peak = 0.0;
         if !self.seen {
@@ -228,15 +294,37 @@ impl Subharmonic {
             return;
         }
         let rate = f64::from(self.sample_rate);
-        if interval >= rate / HIGHEST_HZ && interval <= rate / LOWEST_HZ {
-            self.period = Some(interval);
+        let in_range = interval >= rate / HIGHEST_HZ && interval <= rate / LOWEST_HZ;
+        let near = |period: f64| (interval / period - 1.0).abs() <= JUMP;
+        match self.period {
+            Some(period) if !near(period) => {
+                // A jump, or a stray crossing such as the detection copy's
+                // ring after an abrupt stop: taken only when the next
+                // crossing confirms it. Until then the crossing is not
+                // counted, and the phase runs on.
+                if in_range && self.candidate.is_some_and(near) {
+                    self.period = Some(interval);
+                    self.candidate = None;
+                } else {
+                    self.candidate = in_range.then_some(interval);
+                    return;
+                }
+            }
+            _ => {
+                if in_range {
+                    self.period = Some(interval);
+                }
+                self.candidate = None;
+            }
         }
         self.count = (self.count + 1) % COUNT_WRAP;
         if let Some(division) = self.pending
-            && self.count.is_multiple_of(self.division)
+            && self.old.is_none()
         {
-            // The old division's cycle ends here, at phase 0: the new one
-            // starts its count from this crossing, also at phase 0.
+            // The old tone fades out from where it is, and the new one
+            // starts its count from this crossing, at phase 0.
+            self.old = Some((self.division, self.phase));
+            self.fade = 0.0;
             self.division = division;
             self.count = 0;
             self.pending = None;

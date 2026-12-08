@@ -30,7 +30,7 @@ Follows the pitch of a single-note input and adds a sine at a half, a third, or 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Division** (`division`) | 2 to 8, whole numbers | 2 | The sub tone is the input's frequency divided by this: 2 is an octave down, 3 an octave and a fifth. |
-| **Mix** (`mix`) | 0 to 100% | 50% | 0 is the input alone, and 1 the sub tone alone. |
+| **Mix** (`mix`) | 0 to 100% | 50% | 0% is the input alone, and 100% the sub tone alone. |
 
 ## Panel
 
@@ -49,11 +49,11 @@ The sub tone follows the input in three ways:
 
 - **Pitch.** Each new note is found within two of its cycles.
 - **Phase.** Every Division cycles of the input, the sine starts its cycle with the input's, so the two stay locked together instead of drifting.
-- **Level.** The sine is as loud as the input's peak over its last cycle, so a dying note's sub dies with it, and silence gives silence.
+- **Level.** The sine is as loud as the input's peak over its last cycle, so a dying note's sub dies with it. When the input stops, the sine fades out over about 50 ms, with no click.
 
-Mix sets the blend at Out: 0 is the input alone, 1 the sub tone alone. Sub always has the sub tone alone, to process or mix on its own. A new Division waits for the end of the old one's cycle, so it never jumps.
+Mix sets the blend at Out: 0% is the input alone, and 100% the sub tone alone. Sub always has the sub tone alone, to process or mix on its own. A new Division starts at the input's next cycle, and the old sub tone fades into the new one over 10 ms, so it never clicks.
 
-The tracker reads the input through a fixed band from 20 Hz to 2 kHz, so it works best on bass, voices, and leads. **Play one note at a time:** a chord crosses zero at no steady period, and the sub tone wanders. Before a pitch is found, and after 100 ms with no crossing, the sub tone is silent.
+The tracker reads the input through a fixed band from 20 Hz to 2 kHz, so it works best on bass, voices, and leads. **Play one note at a time:** a chord crosses zero at no steady period, and the sub tone wanders. Before a pitch is found, the sub tone is silent.
 
 ## Example patch
 

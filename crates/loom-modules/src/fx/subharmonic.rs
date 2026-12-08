@@ -67,7 +67,7 @@ pub static SUBHARMONIC: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mix",
             label: "Mix",
-            description: "0 is the input alone, and 1 the sub tone alone.",
+            description: "0% is the input alone, and 100% the sub tone alone.",
             min: 0.0,
             max: 1.0,
             default: 0.5,

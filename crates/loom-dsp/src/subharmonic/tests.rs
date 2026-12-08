@@ -140,8 +140,10 @@ fn silence_gives_exact_zeros() {
         sub.tick(x, 2);
     }
     assert!(sub.frequency().is_some());
+    // The level falls with a 50 ms time constant from 0.5 to the flush at
+    // 1e-20, about 45 time constants: 2.3 s.
     let mut last = 1.0;
-    for _ in 0..48_000 {
+    for _ in 0..3 * 48_000 {
         last = sub.tick(0.0, 2);
     }
     assert_eq!(last, 0.0);
@@ -166,31 +168,59 @@ fn the_level_follows_the_input() {
     }
 }
 
-/// Rule 7: a new division waits for the crossing that ends the old
-/// division's cycle, where both phases are 0, so the sub tone never jumps.
+/// The largest step between two frames of `out` from frame `from` on.
+fn largest_step(out: &[f32], from: usize) -> f32 {
+    out[from..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
+}
+
+/// Rule 7: a division change fades from the old sub tone to the new over
+/// 10 ms, so no step is larger than the old tone's own slope plus the
+/// fade's. At 440 Hz the new tone's lock lands a lag after the crossing, so
+/// a switch without the fade jumped by up to 43% of the level.
 #[test]
-fn a_division_change_waits_for_its_crossing() {
-    let input = sine(110.0, 0.5, 1.0);
-    let mut sub = Subharmonic::new(RATE);
-    let mut out = Vec::new();
-    for (n, &x) in input.iter().enumerate() {
-        out.push(sub.tick(x, if n < 24_000 { 2 } else { 3 }));
+fn a_division_change_crossfades() {
+    for hz in [110.0, 440.0] {
+        for new in [3, 8] {
+            let input = sine(hz, 0.5, 1.0);
+            let mut sub = Subharmonic::new(RATE);
+            let mut out = Vec::new();
+            for (n, &x) in input.iter().enumerate() {
+                out.push(sub.tick(x, if n < 24_000 { 2 } else { new }));
+            }
+            assert_eq!(sub.division(), new);
+            let before = largest_step(&out[12_000..24_000], 0);
+            let after = largest_step(&out, 24_000);
+            // The fade's gains move at most `π/2` over 10 ms, at a level
+            // of 0.5, on each of two tones.
+            let fade = 2.0 * 0.5 * std::f32::consts::FRAC_PI_2 / (0.01 * RATE);
+            assert!(
+                after < before + fade,
+                "{hz} Hz, 2 to {new}: {after} against {before} + {fade}"
+            );
+        }
     }
-    assert_eq!(sub.division(), 3);
-    let largest = out[12_000..]
-        .windows(2)
-        .map(|w| (w[1] - w[0]).abs())
-        .fold(0.0, f32::max);
-    // A 55 Hz sine of 0.5 moves at most 0.0036 a frame. At the change
-    // both phases start from the input's crossing, but the new one has
-    // moved a third less in the frames since, a step of under 2% of the
-    // level.
-    let at = out[12_000..]
-        .windows(2)
-        .position(|w| (w[1] - w[0]).abs() == largest)
-        .unwrap()
-        + 12_000;
-    assert!(largest < 0.01, "{largest} at {at}: {:?}", &out[at - 3..at + 4]);
+}
+
+/// Rule 4: after an abrupt stop the sub tone falls with the level's 50 ms
+/// fall, with no step: a period with no crossing ends the level's window.
+#[test]
+fn an_abrupt_stop_fades_out() {
+    for hz in [55.0, 110.0, 440.0] {
+        let mut input = sine(hz, 0.5, 0.5);
+        // Stop at a peak, the worst case for a step.
+        let stop = (0.25 * RATE as f64 + 0.25 * RATE as f64 / hz) as usize;
+        input[stop..].fill(0.0);
+        input.extend(std::iter::repeat_n(0.0, 24_000));
+        let out = render(&input, 2);
+        let before = largest_step(&out[stop - 12_000..stop], 0);
+        let after = largest_step(&out, stop);
+        assert!(after <= 1.05 * before, "{hz} Hz: {after} against {before}");
+        // Two periods to close the windows, then 50 ms: the level is at
+        // most `e^-1` of 0.5.
+        let late = stop + (2.0 * RATE as f64 / hz) as usize + 2_400;
+        let peak = out[late..].iter().fold(0.0_f32, |m, y| m.max(y.abs()));
+        assert!(peak < 0.5 * (-1.0_f32).exp() * 1.05, "{hz} Hz: {peak}");
+    }
 }
 
 /// Rule 1: a period outside 20 Hz to 2 kHz is ignored.
