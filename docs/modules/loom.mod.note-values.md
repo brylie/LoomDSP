@@ -49,6 +49,10 @@ None.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
+## When to use it
+
+Use Note values to let the chord you hold switch things. Count says how many keys are down, so a second key can open a filter or bring in a layer. Each note name has its own gate, high while any held key is on that name in any octave, so holding a C anywhere can start a drone. It reads every voice of a polyphonic cable at once, and gives one value for the whole chord.
+
 ## Keytracking
 
 Note values reads the whole chord at once, so it has no output per voice. For keytracking, patch the pitch through Factor and Offset (`loom.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C.
@@ -58,3 +62,45 @@ MIDI Note pitch ──▶ Factor and Offset (factor 0.5, offset 0) ──▶ Fil
 ```
 
 At factor 0.5 the cutoff moves half an octave for each octave played. Each voice gets its own copy, so every note of a chord tracks its own pitch.
+
+## Example patch
+
+A four-voice sine synth, and a noise layer that plays while any C is held.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Note values"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", params: {"voices": 4.0}),
+        PatchModule(id: 2, kind: "loom.osc.sine@1"),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}),
+        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.25}),
+        PatchModule(id: 5, kind: "loom.mod.note-values@1"),
+        PatchModule(id: 6, kind: "loom.osc.noise@1"),
+        PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"mode": 2.0, "attack": 0.5, "release": 1.0}),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.1}),
+        PatchModule(id: 9, kind: "loom.mix.mixer@1"),
+        PatchModule(id: 10, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (1, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "out"), to: (4, "in")),
+        PatchCable(from: (3, "out"), to: (4, "level")),
+        PatchCable(from: (1, "pitch"), to: (5, "pitch")),
+        PatchCable(from: (1, "gate"), to: (5, "gate")),
+        PatchCable(from: (5, "c"), to: (7, "gate")),
+        PatchCable(from: (6, "out"), to: (8, "in")),
+        PatchCable(from: (7, "out"), to: (8, "level")),
+        PatchCable(from: (4, "out"), to: (9, "in1")),
+        PatchCable(from: (8, "out"), to: (9, "in2")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Polyphony](../design/polyphony.md)
+- [Modulation sources specification](../design/modulation-sources.md#note-values-mt-mod-03)

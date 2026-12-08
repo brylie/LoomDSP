@@ -51,3 +51,42 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 - Light: **Gate** (`gate`): Lit while the level is above the threshold.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use the Envelope follower to let one sound move another. Cable a drum loop in and its level opens a filter on a pad, so the pad breathes with the drums. The level comes out from 0 to 1, and the gate goes high while the level is over the threshold, so a loud passage can switch something on.
+
+Peak follows each sample, so it catches a sharp hit. RMS follows the power, which is closer to how loud a sound seems. A short attack and release follow every hit; a long release gives a slow swell that follows a phrase. Turn the filter on to listen to only part of the sound: Low-pass follows a bass line, High-pass follows the cymbals. See [Following a level](../learn/dynamics-detection.md#following-a-level).
+
+## Example patch
+
+The level of the audio input opens a filter on a saw played from MIDI. Factor and Offset scales the level to three octaves of cutoff.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Envelope follower"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.audio-in@1"),
+        PatchModule(id: 2, kind: "loom.mod.envelope-follower@1", params: {"attack": 0.005, "release": 0.2}),
+        PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
+        PatchModule(id: 4, kind: "loom.io.midi-note@1"),
+        PatchModule(id: 5, kind: "loom.osc.saw@1"),
+        PatchModule(id: 6, kind: "loom.filter.multimode@1", params: {"cutoff": 200.0, "resonance": 0.4}),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "in")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (3, "out"), to: (6, "cutoff")),
+        PatchCable(from: (4, "pitch"), to: (5, "pitch")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (6, "lowpass"), to: (7, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Dynamics detection](../learn/dynamics-detection.md)
+- [Modulation sources specification](../design/modulation-sources.md#envelope-follower-mt-env-04)

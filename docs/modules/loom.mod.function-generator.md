@@ -54,3 +54,39 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 - Knob: **Curve** (`curve`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use the Function generator for a rise and a fall you start with a trigger, such as a pluck on a filter or a swell on a volume. It rises to 1, then falls back to whatever its input sits at, so a fall can end on a level that another module sets. A held trigger holds the top; Hold keeps the top until the next trigger.
+
+Turn Loop on and it starts a new rise each time a fall ends: an LFO whose rise and fall you set apart, such as a slow rise and a fast fall. In Notes the two times follow the tempo. While nothing runs, the output slides toward its input at one unit per rise or fall time, so it also smooths a jumpy control. A trigger during a fall starts the rise from where the level is, so it never jumps. See [Envelopes](../learn/envelopes.md) for the curve.
+
+## Example patch
+
+A clock plays a short pluck on a saw: each trigger rises in 5 ms and falls in 300 ms.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Function generator"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1"),
+        PatchModule(id: 2, kind: "loom.clock.clock@1"),
+        PatchModule(id: 3, kind: "loom.mod.function-generator@1", params: {"rise": 0.005, "fall": 0.3, "curve": 0.5}),
+        PatchModule(id: 4, kind: "loom.osc.saw@1"),
+        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "trigger")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (3, "out"), to: (5, "level")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Envelope](loom.mod.envelope.md)
+- [Modulation sources specification](../design/modulation-sources.md#function-generator-mt-env-03)
