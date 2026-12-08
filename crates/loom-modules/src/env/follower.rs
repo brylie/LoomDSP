@@ -145,17 +145,19 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(EnvelopeFollower::new(config))),
     panel: Panel::new(
-        15,
-        10,
+        18,
+        6,
         &[
             Widget::select(0, 0, "detect"),
             Widget::select(6, 0, "filter"),
-            Widget::meter(12, 0, "level"),
-            Widget::knob(0, 4, "attack"),
-            Widget::knob(3, 4, "release"),
-            Widget::knob(6, 4, "gain"),
-            Widget::knob(9, 4, "threshold").captioned("Thresh"),
-            Widget::knob(12, 4, "cutoff"),
+            // The meter at the end, beside the controls that set what it
+            // shows (panels.md, Panel layout, rule 4).
+            Widget::meter(15, 0, "level"),
+            Widget::knob(0, 2, "attack"),
+            Widget::knob(3, 2, "release"),
+            Widget::knob(6, 2, "gain"),
+            Widget::knob(9, 2, "threshold").captioned("Thresh"),
+            Widget::knob(12, 2, "cutoff"),
         ],
     ),
     displays: &[DisplaySpec {

@@ -1,15 +1,15 @@
 # Modulation Sources Specification
 
-How the Envelope follower, the Function generator, and Note values turn a sound, a trigger, or the notes being played into control signals.
+How the Envelope follower, the Function generator, and Note values turn a sound, a trigger, or the notes being played into control signals, and how the built-in Vibrato puts an LFO, an envelope, and a depth together.
 
 - **Kind:** living specification.
 - **Status:** Agreed, M3 (navigator, plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08).
 - **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes as per-voice signals), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory in `loom-theory`), and [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds).
-- **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-03, MT-ENV-04, and MT-MOD-03](../product/module-catalogue.md).
+- **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-03, MT-ENV-04, MT-MOD-03, and MT-MOD-04](../product/module-catalogue.md).
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md), section [Following a level](../learn/dynamics-detection.md#following-a-level), for the follower. [Envelopes](../learn/envelopes.md) for the stages and the curve. [Triggers and gates](../learn/triggers-and-gates.md). [Pitch](../learn/pitch.md) for pitch units.
 - **Prior art:** envelope followers, slope or function generators, and key tracking are common in hardware and software synthesizers. We use the ideas and our own names, not any product's design.
 - **Issues:** [#994](https://github.com/brylie/LoomDSP/issues/994).
-- **Code:** `crates/loom-dsp/src/dynamics/follower.rs`; the modules in `crates/loom-modules/src/env/follower.rs`, `crates/loom-modules/src/env/function.rs`, and `crates/loom-modules/src/note/values.rs`; the pitch class in `crates/loom-theory/src/pitch.rs`.
+- **Code:** `crates/loom-dsp/src/dynamics/follower.rs`; the modules in `crates/loom-modules/src/env/follower.rs`, `crates/loom-modules/src/env/function.rs`, and `crates/loom-modules/src/note/values.rs`; the pitch class in `crates/loom-theory/src/pitch.rs`; the Vibrato in `crates/loom-app/library/Vibrato.ron` and its twin `examples/patches/vibrato.ron`.
 
 ## Goal
 
@@ -117,6 +117,28 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 A row of 12 lamps for the note names, a readout of `count`, and knobs for Centre and Track. Face: none yet; it takes the step grid's keys layout, read-only ([panel widgets](panel-widgets.md#step-grid)). Spoken line: "Note values. 3 notes: C, E, G." Reduced motion: a lamp holds 250 ms after it goes dark, with no fade, as event lamps do.
 
+## Vibrato (MT-MOD-04)
+
+A built-in abstraction: a sub-patch shipped with the app, listed first in the module browser and inserted as a copy, like the Synth voice ([built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)). It is a patch of existing modules, not a module, so a player can open it and learn how it is made.
+
+- **Ports:** inputs `gate` and `depth`; output `out`, a pitch offset to add to a note's pitch.
+- **Inside:**
+
+| Module | Kind | Values | Wiring |
+|---|---|---|---|
+| Delay and fade | `loom.mod.envelope` | mode AR, delay 0.3 s, attack 0.5 s, release 0.05 s | Patch input `gate` into `gate`; out to Fade `level` |
+| LFO | `loom.mod.lfo` | rate 5.5 Hz, sine | out to Fade `in` |
+| Fade | `loom.level.amplifier` | gain 1 | out to Depth `in` |
+| Depth | `loom.level.amplifier` | gain 1 | Patch input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
+| Span | `loom.pitch.constant` | 1 semitone (1/120 in pitch units) | out to Amount `in` |
+| Amount | `loom.level.factor-offset` | factor 0.25 | out to Width `b` |
+| Width | `loom.math.multiply` | | out to Patch output `out` |
+
+- **Surface, in order:** `rate` (range 2 to 10 Hz), `amount` (range 0 to 1, a share of one semitone each way), `delay` (0 to 2 s), `fade in` (0.001 to 3 s).
+- **Defaults and why:** a sung or bowed vibrato moves at about 5 to 7 cycles a second, so the rate is 5.5 Hz, and its width ranges from about a tenth of a semitone on a string instrument to about a semitone in opera singing, so the default swings a quarter of a semitone each way (J. Sundberg, *The Science of the Singing Voice*, 1987, ch. 8; E. Prame, "Measurements of the vibrato rate of ten singers", JASA 96(4), 1994). A player adds vibrato to a note that is already sounding, so it waits 0.3 s and fades in over 0.5 s. A short release lets the wobble stop with the note.
+- **Depth:** a mod wheel or pressure into `depth` scales the width from 0 to the full Amount. The example patch cables the mod wheel (MIDI Controller, CC 1), so the vibrato is silent until the wheel moves.
+- **Use:** add `out` to the note's pitch with an Add before the oscillator, as in `examples/patches/vibrato.ron`. For a chord, feed it the polyphonic gate, and each voice gets its own delay and fade ([polyphony](polyphony.md)).
+
 ## Acceptance criteria
 
 - [ ] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`loom-dsp` test).
@@ -134,6 +156,9 @@ A row of 12 lamps for the note names, a readout of `count`, and knobs for Centre
 - [ ] Note values: `key` is `(pitch − centre) × track` per voice (test).
 - [ ] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (test).
 - [ ] Note values: a note in 19-note equal temperament lights the nearest name (test).
+- [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
+- [x] Vibrato: Amount sets the width, and a depth input of 0 stops it (`amount_and_depth_set_the_width`).
+- [x] Vibrato: the built-in file and the example's sub-patch are the same (`loom-app` built-in tests).
 - [ ] Each module: a reference render, a help page, a module sheet looked at before review, and its catalogue status (checks).
 
 ## Out of scope
