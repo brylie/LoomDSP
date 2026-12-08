@@ -283,7 +283,7 @@ pub fn page(d: &ModuleDescriptor) -> String {
                 out,
                 "| {} | {} | {} | {} |",
                 name(p.label, p.name),
-                cell(&range_at_defaults(d, index)),
+                cell(&d.range_text_at_defaults(index).unwrap_or_default()),
                 cell(&p.default_text()),
                 cell(p.description)
             );
@@ -543,23 +543,6 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
 /// Text made safe for a Markdown table cell.
 fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace('\n', " ")
-}
-
-/// The range of parameter `index` at the module's defaults. A value that
-/// reads in dB by a choice reads in the default choice's span and names it:
-/// "0 dB to +30 dB in Overdrive" (shapers.md, rule 41).
-fn range_at_defaults(d: &ModuleDescriptor, index: usize) -> String {
-    let Some(spec) = d.spec_at(index, &[]) else {
-        return String::new();
-    };
-    let range = spec.range_text();
-    let Some(loom_core::DbSpan::PerChoice { param, .. }) = d.params[index].options.db_span else {
-        return range;
-    };
-    match d.param_index(param).map(|choice| &d.params[choice]) {
-        Some(choice) => format!("{range} in {}", choice.default_text()),
-        None => range,
-    }
 }
 
 #[cfg(test)]

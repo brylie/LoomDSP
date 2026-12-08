@@ -275,3 +275,20 @@ fn a_span_by_choice_is_checked() {
     assert!(check(drive("mode", &[12.0, f32::NAN, 48.0])).contains("finite and above 0"));
     assert!(check(drive("mode", &[])).contains("finite and above 0"));
 }
+
+/// A value that reads in dB by a choice names the default choice beside
+/// its range at the defaults, as the help pages show it; another value
+/// reads its range alone.
+#[test]
+fn a_span_by_choice_names_its_choice() {
+    assert_eq!(
+        BY_MODE.range_text_at_defaults(BY_MODE_DRIVE).as_deref(),
+        Some("0 dB to +30 dB in Middle")
+    );
+    let mode = BY_MODE.param_index("mode").unwrap();
+    assert_eq!(
+        BY_MODE.range_text_at_defaults(mode),
+        Some(BY_MODE.params[mode].range_text())
+    );
+    assert_eq!(BY_MODE.range_text_at_defaults(BY_MODE.params.len()), None);
+}

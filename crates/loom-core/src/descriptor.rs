@@ -312,6 +312,21 @@ impl ModuleDescriptor {
         Some(spec.with_db_span(span))
     }
 
+    /// The range of parameter `index` at the module's defaults, as a help
+    /// page shows it. A value that reads in dB by a choice reads in the
+    /// default choice's span and names it: "0 dB to +30 dB in Overdrive"
+    /// (shapers.md, rule 41).
+    pub fn range_text_at_defaults(&self, index: usize) -> Option<String> {
+        let range = self.spec_at(index, &[])?.range_text();
+        let Some(DbSpan::PerChoice { param, .. }) = self.params[index].options.db_span else {
+            return Some(range);
+        };
+        Some(match self.param_index(param).map(|choice| &self.params[choice]) {
+            Some(choice) => format!("{range} in {}", choice.default_text()),
+            None => range,
+        })
+    }
+
     /// Choice controls filtered by a one-versus-many integer parameter, from
     /// [`ModuleDescriptor::spec_at`]. Stored values and the processing
     /// parameter range stay unchanged. A count missing from `values` counts
