@@ -58,7 +58,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 | Outputs | `pitch`, `low`, `high` (pitch). |
 | Parameters | `scale_steps`: whole −24 to 24, default 0. `octave`: whole −4 to 4, unit `oct`, default 0. `semitones`: whole −12 to 12, unit `st`, default 0. `ratio_top` and `ratio_bottom`: whole 1 to 16, default 1. `spread`: 0 to 1,200 cents, default 0, 5 ms glide. `scale`: 0 Patch (default), 1 Own (rule 5). |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
-| Panel | Numbers for `scale_steps`, `octave`, and `semitones` in a row; numbers for `ratio_top` and `ratio_bottom` below them, with a knob for `spread` centred in the third column. 15 × 5, since a number is 5 units wide. `scale` in the inspector, as on Chord. |
+| Panel | Numbers for `scale_steps`, `octave`, and `semitones` in a row; numbers for `ratio_top` and `ratio_bottom` below them, with a knob for `spread` after them, the row centred. The numbers are 6 units wide, as on Chord, so a modulation dot clears their captions. 18 × 5. `scale` in the inspector, as on Chord. |
 
 - **The order:** `pitch = steps(input, scale_steps) + octave × 0.1 + semitones × 0.1 / 12 + log2(top / bottom) / 10 + add`. `low` is `pitch − spread / 24,000` and `high` is `pitch + spread / 24,000`, so the two are `spread` cents apart, centred on `pitch`. *Why scale steps first:* a scale step is counted on the input's own note. After a move by semitones the note would sit between scale notes and count from another anchor.
 - **Scale steps** follow rule 5, read on every frame, so a scale switch moves the output on its sample.
@@ -99,7 +99,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 | Outputs | `pitch`, `gate`, `velocity`. |
 | Parameters | `chance`: 0 to 1, shown as a percent, default 1. `delay`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0. `velocity`: 0 to 1, shown as a percent, default 0. `scale_steps`: whole 0 to 7, default 0. `seed` ([rule 7](#rules)). `scale`: 0 Patch (default), 1 Own (rule 5). |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
-| Panel | Knobs for `chance`, `delay`, and `velocity` in a row; `scale_steps` and `seed` as numbers below, a row apart so their captions do not run into the knobs'. 10 × 6, since two numbers are 10 units wide. `scale` in the inspector, as on Chord. |
+| Panel | Knobs for `chance`, `delay`, and `velocity` in a row; `scale_steps` and `seed` as numbers 6 units wide below, a row apart so their captions do not run into the knobs'. 12 × 6. `scale` in the inspector, as on Chord. |
 
 - **Each rise draws four numbers,** one from each of four streams, in the order chance, delay, velocity, pitch, on every rise, whether the note plays or not. *Why every draw every time:* the sequence stays in step with the notes, so lowering `chance` does not reshuffle the pitches and delays of the notes that still play.
 - **`chance`:** the note plays when its draw is below `chance`. At 1 every note plays; at 0 none does. A note that does not play changes no output: its gate stays low and its fall does nothing.
