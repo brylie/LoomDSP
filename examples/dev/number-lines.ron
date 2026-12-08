@@ -9,7 +9,7 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", label: Some("Slow"), params: {"rate": 0.2}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.mod.lfo@1", label: Some("Slower"), params: {"rate": 0.13, "shape": 1.0}, position: Some((0.0, 300.0))),
+        PatchModule(id: 2, kind: "loom.mod.lfo@1", label: Some("Slower"), params: {"rate": 0.13, "shape": 1.0}, position: Some((0.0, 360.0))),
         PatchModule(id: 3, kind: "loom.math.add@1", position: Some((300.0, 0.0))),
         PatchModule(id: 4, kind: "loom.math.sub@1", position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "loom.math.div@1", position: Some((900.0, 0.0))),
@@ -22,7 +22,7 @@ Patch(
         PatchModule(id: 12, kind: "loom.level.constant@1", params: {"level": -6.0}, position: Some((300.0, 600.0))),
         PatchModule(id: 13, kind: "loom.pitch.constant@1", params: {"semitones": 7.0}, position: Some((600.0, 600.0))),
         PatchModule(id: 14, kind: "loom.control.macro@1", params: {"value": 0.3}, position: Some((1200.0, 600.0))),
-        PatchModule(id: 15, kind: "loom.clock.transport@1", position: Some((0.0, 600.0))),
+        PatchModule(id: 15, kind: "loom.clock.transport@1", position: Some((0.0, 720.0))),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (3, "a")),

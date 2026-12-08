@@ -150,6 +150,19 @@ Swing is about pairs, so it needs a rule for where a pair starts. Count from eac
 
 A swung phase is still a phase: within a pair, it only rises, and each step still runs from 0 to 1. A Phase Trigger after it fires on each swung step, and an envelope on its gate plays late in the same way.
 
+## Restarting and spreading a cycle
+
+Two things players often want from an LFO are about where its cycle starts, not about its shape.
+
+**Restarting.** A free LFO runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to 0 on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. The LFO restarts only while it makes its own phase (Free, with no phase cable). A phase that comes from outside belongs to someone else, so a restart there would make the LFO disagree with the phase it reads. To restart a phase from outside, put Phase Reset in its path. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
+
+**Spreading.** Several copies of one wave, each a fixed part of a cycle ahead of the one before, give a chorus of LFOs: four voices that swell one after another, or a stereo field that turns. A phase makes this a sum. Take one phase, add an offset in cycles, and wrap: the copy reads the same wave, that much ahead. Phase Shift does the adding.
+
+- **A few fixed offsets.** The LFO has outputs a quarter, a half, and three quarters of a cycle ahead of `out`. Two of them, `out` and `out90`, are the sine and cosine that a quadrature pan or a circle on an XY scope needs.
+- **One offset per voice.** Run one LFO free and take its `phase` output. Give each voice its own offset with Voice Spread in Series mode, add it with Phase Shift, and feed the result to a second LFO's `phase` input. For N voices 1/N of a cycle apart, set Voice Spread's amount to (N - 1)/N: Series steps from 0 up to the amount, so the last voice sits one step short of a full cycle, which would be the first voice again. Give Voice Spread the voice gate from MIDI Note. The [LFO Phase Spread](../../examples/patches/lfo-phase-spread.ron) example patch is built this way, with 8 voices an eighth of a cycle apart. Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one. It adds its offset to what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which Phase Shift wraps away. So pressing or releasing a key never moves a voice's wave.
+
+*Why the LFO has no spread knob:* the offset is an ordinary signal on a cable. It can come from Voice Spread, a knob, a random value per note, or another LFO, and every one of them works the same way, through Phase Shift.
+
 ## A count read back from a phase
 
 A phase can also carry a whole number. The Counter counts triggers and gives *count ÷ steps*. After 7 triggers of 10, that is 0.7. A reader with 10 steps multiplies by 10 and drops the fraction, to get 7 back.

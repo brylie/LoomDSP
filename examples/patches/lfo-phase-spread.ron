@@ -1,0 +1,67 @@
+// Eight voices with one tremolo LFO, each voice an eighth of a cycle apart.
+// Hold a chord and the notes swell one after another, round and round.
+//
+// How each voice gets its own phase:
+// - LFO A runs free at 0.5 Hz. Its phase output is one phase, the same for
+//   every voice.
+// - Voice Spread, in Series mode, gives voice k of 8 the offset
+//   0.875 x (k - 1) / 7, which is (k - 1) / 8: 0, 0.125, and on to 0.875.
+//   For N voices, set its amount to (N - 1) / N, so the voices sit 1/N of
+//   a cycle apart. An amount of 1 would put the last voice a whole cycle
+//   on, on top of the first.
+// - Phase Shift adds that offset to LFO A's phase, and LFO B reads the
+//   result on its phase input. So voice k plays the wave (k - 1)/8 of a
+//   cycle ahead of voice 1.
+//
+// Why the gate goes into Voice Spread: Voice Spread needs a cable of 8
+// voices to know there are 8, and the gate is one. It adds its offset to
+// what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which
+// Phase Shift wraps away. So pressing or releasing a key never moves a
+// voice's wave.
+//
+// Scale turns LFO B's -1 to 1 into a level from 0.2 to 1, so a voice dips
+// but never goes silent. Amplifier Gain 0.1 leaves room for eight voices:
+// 8 x 0.1 = 0.8 at most.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "LFO Phase Spread",
+        description: "Eight voices share one tremolo, each an eighth of a cycle apart, through Voice Spread and Phase Shift.",
+        tags: ["polyphony", "midi", "lfo", "phase"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((-600.0, 360.0))),
+        PatchModule(id: 2, kind: "loom.io.midi-note@1", params: {"mode": 0.0, "voices": 8.0}, position: Some((-600.0, -300.0))),
+        // Series: voice k of 8 gets 0.875 x (k - 1) / 7, which is (k - 1) / 8.
+        PatchModule(id: 3, kind: "loom.voice.spread@1", params: {"amount": 0.875, "mode": 1.0}, ranges: {"amount": (-1.0, 1.0)}, position: Some((-300.0, 0.0))),
+        // LFO A: the shared phase, free at 0.5 Hz.
+        PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 0.5}, position: Some((-300.0, 240.0))),
+        PatchModule(id: 5, kind: "loom.phase.shift@1", position: Some((0.0, 120.0))),
+        // LFO B: the tremolo, at each voice's own phase.
+        PatchModule(id: 6, kind: "loom.mod.lfo@1", position: Some((270.0, 120.0))),
+        // -1 to 1 becomes 0.2 to 1.
+        PatchModule(id: 7, kind: "loom.level.factor-offset@1", params: {"factor": 0.4, "offset": 0.6}, position: Some((540.0, 120.0))),
+        PatchModule(id: 8, kind: "loom.osc.sine@1", position: Some((-300.0, -360.0))),
+        PatchModule(id: 9, kind: "loom.mod.envelope@1", params: {"attack": 0.02, "decay": 0.2, "sustain": 0.8, "release": 0.5}, position: Some((0.0, -180.0))),
+        PatchModule(id: 10, kind: "loom.level.amp@1", params: {"gain": 0.1}, position: Some((270.0, -360.0))),
+        PatchModule(id: 11, kind: "loom.level.amp@1", position: Some((540.0, -360.0))),
+        PatchModule(id: 12, kind: "loom.voice.merge@1", position: Some((780.0, -120.0))),
+        PatchModule(id: 13, kind: "loom.io.audio-out@1", position: Some((780.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "pitch"), to: (8, "pitch")),
+        PatchCable(from: (2, "gate"), to: (9, "gate")),
+        PatchCable(from: (2, "gate"), to: (3, "in")),
+        PatchCable(from: (3, "out"), to: (5, "offset")),
+        PatchCable(from: (4, "phase"), to: (5, "phase")),
+        PatchCable(from: (5, "phase"), to: (6, "phase")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+        PatchCable(from: (8, "out"), to: (10, "in")),
+        PatchCable(from: (9, "out"), to: (10, "level")),
+        PatchCable(from: (10, "out"), to: (11, "in")),
+        PatchCable(from: (7, "out"), to: (11, "level")),
+        PatchCable(from: (11, "out"), to: (12, "in")),
+        PatchCable(from: (12, "out"), to: (13, "in")),
+    ],
+)

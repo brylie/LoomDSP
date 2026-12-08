@@ -56,6 +56,11 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A huge input is a real gate, and the module's job is to remember it.",
     ),
     (
+        "loom.mod.lfo",
+        "reset",
+        "A huge gate is a real rising edge, so the free wave really restarts from phase 0.",
+    ),
+    (
         "loom.mod.random",
         "trigger",
         "A huge trigger is a real rising edge, so it takes a value from the stream early.",
