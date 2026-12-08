@@ -125,6 +125,25 @@ fn switching_detect_keeps_the_level() {
     assert!(step < 1e-3, "largest step {step}");
 }
 
+/// A filter turned on again after it was off starts at rest: low-pass on a
+/// loud sound, then Off with silence, then low-pass on with silence reads
+/// exactly 0, with nothing left from before (rule 8).
+#[test]
+fn the_filter_starts_at_rest_when_it_turns_on() {
+    let mut follower = make(&[("release", 0.001), ("filter", 1.0)]);
+    let tenth = (0.1 * RATE) as usize;
+    play(&mut follower, &vec![0.8; tenth], &vec![0.8; tenth]);
+    follower.set_param(EnvelopeFollower::FILTER, 0.0);
+    play(&mut follower, &vec![0.0; tenth], &vec![0.0; tenth]);
+    follower.set_param(EnvelopeFollower::FILTER, 1.0);
+    let [level, _] = play(&mut follower, &vec![0.0; tenth], &vec![0.0; tenth]);
+    assert!(
+        level.iter().all(|&x| x == 0.0),
+        "{:?}",
+        level.iter().find(|&&x| x != 0.0)
+    );
+}
+
 /// The gate opens above the threshold and closes only 6 dB below it
 /// (rule 7).
 #[test]

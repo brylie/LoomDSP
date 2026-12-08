@@ -9,7 +9,7 @@ pub const SEMITONES_PER_UNIT: f32 = 120.0;
 /// The 12-note class nearest `pitch`, from 0 (C) to 11 (B):
 /// `floor(pitch × 120 + 0.5) mod 12`. A pitch in another tuning gets the
 /// name nearest it, as chord names do. A pitch half way between two names
-/// takes the upper one in every octave, as the note names on a knob do. A
+/// takes the upper one, as the note names on a knob do from C-1 up. A
 /// non-finite pitch is class 0.
 #[inline]
 #[must_use]

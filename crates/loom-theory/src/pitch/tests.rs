@@ -32,6 +32,8 @@ fn a_quarter_tone_takes_the_upper_name_in_every_octave() {
     let quarter = 0.5 / 120.0;
     assert_eq!(class_12(quarter), 1, "C4 + 50 cents");
     assert_eq!(class_12(-0.1 + quarter), 1, "C3 + 50 cents");
+    // An exact half in f32: -7.5 semitones, between E3 and F3.
+    assert_eq!(class_12(-0.0625), 5, "half way from E3 to F3");
     // Every quarter tone from C-1 to C9 names what a note name on a knob
     // says: the nearest MIDI note, `round(60 + pitch × 120)`, whose number
     // is never below 0 there, so a half rounds up.

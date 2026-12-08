@@ -106,7 +106,7 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). A voice past a narrower cable reads its port's normal (ADR-0043), so its gate is low. Every output is one value for the whole chord.
 2. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
-3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `floor(pitch × 120 + 0.5) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). A pitch half way between two names takes the upper one in every octave, as a note name on a knob does. In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
+3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `floor(pitch × 120 + 0.5) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). A pitch half way between two names takes the upper one, as a note name on a knob does from C-1 up. In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
 4. **A non-finite pitch** reads as 0, so it lights C.
 5. **Keytracking is not this module's job.** Keytracking runs once per voice, and this module reads all voices at once. For keytracking, patch the pitch through Factor and Offset (`loom.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C. The help page says so. *Why no `key` output:* a per-voice output needs a structural voice count ([polyphony](polyphony.md#rules)), and Factor and Offset already does the job in each voice.
 
@@ -143,6 +143,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - [x] Follower: the gate rises above the threshold, stays high 5.5 dB below it, and falls 6.5 dB below it (`the_gate_closes_six_db_below_the_threshold`).
 - [x] Follower: an out-of-phase stereo pair reads as loud as one side (`an_out_of_phase_pair_reads_as_loud_as_one_side`).
 - [x] Follower: in RMS, a sine on the left and a cosine on the right read 1/√2, and a sound on the right alone reads as on the left alone (`rms_follows_each_side_on_its_own`, `the_right_side_reads_as_the_left`).
+- [x] Follower: a filter turned on after it was off starts at rest, so silence reads exactly 0 (`the_filter_starts_at_rest_when_it_turns_on`).
 - [x] Follower: switching Detect at a steady level moves `out` by less than 0.001 (`switching_detect_keeps_the_level`, `switching_the_detection_keeps_the_level` in `loom-dsp`).
 - [x] Follower: the filter at High-pass 1 kHz lowers a 100 Hz tone's level by at least 30 dB at steady state (`the_high_pass_filter_hides_a_low_tone`).
 - [x] Function generator: a rise from 0 reaches 1 on frame `round(rise × rate)` after the trigger, within one frame (`a_trigger_rises_then_falls_to_the_input`).
@@ -152,7 +153,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 - [x] Function generator: with Loop on and `in` at 0, the period is rise plus fall, within two frames (`loop_cycles_with_a_period_of_rise_plus_fall`).
 - [x] Function generator: with nothing running, `out` follows a step on `in`, rising by 1 per rise time and falling by 1 per fall time (`the_input_is_slewed_while_nothing_runs`).
 - [x] Function generator: in Notes, the time follows the tempo, and a tempo change part way through a rise changes the rest of it (`notes_follow_the_tempo`, `a_tempo_change_mid_rise_changes_the_rest`).
-- [x] Function generator: a rise from an input of 2 moves no more than 1 per rise frame (`a_rise_from_above_one_does_not_jump`).
+- [x] Function generator: a rise from an input of 2 takes no step larger than 1 / rise frames (0.1 for a 10-frame rise) (`a_rise_from_above_one_does_not_jump`).
 - [x] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (`a_c_major_triad_counts_three_and_lights_c_e_g`).
 - [x] Note values: the readout and the spoken line name no notes, one note, and all 12 with sharps (`the_words_name_the_notes`).
 - [x] Note values: a note in 19-note equal temperament lights the nearest name (`a_note_in_another_tuning_lights_the_nearest_name`).

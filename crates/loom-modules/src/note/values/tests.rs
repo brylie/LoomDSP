@@ -108,14 +108,16 @@ fn the_words_name_the_notes() {
         "C C# D D# E F F# G G# A A# B",
         "all 12, spelled with sharps as the app's note readouts are"
     );
-    let read = |displays: &[f32]| {
-        spoken_line(&PanelRead {
+    let panel = |displays: &[f32], text: fn(&PanelRead<'_>) -> String| {
+        text(&PanelRead {
             displays,
             params: &[],
             tempo: 120.0,
             quarters_per_bar: 4.0,
         })
     };
+    let read = |displays: &[f32]| panel(displays, spoken_line);
+    assert_eq!(panel(&[4095.0, 12.0], count_text), "12", "the count readout");
     assert_eq!(read(&[0.0, 0.0]), "Note values. No notes.");
     assert_eq!(read(&[1.0, 1.0]), "Note values. 1 note: C.");
     assert_eq!(
