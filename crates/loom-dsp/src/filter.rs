@@ -82,5 +82,16 @@ pub fn butterworth_dampings<const S: usize>() -> [f32; S] {
     })
 }
 
+/// A filter state smaller than this is set to 0 by the sections' `flush`, so
+/// a filter reaches exact silence and never runs on subnormal numbers
+/// (filters.md, rule 6).
+pub const FLUSH: f32 = 1e-20;
+
+/// `x`, or 0 when it is smaller than [`FLUSH`].
+#[inline]
+pub fn flushed(x: f32) -> f32 {
+    if x.abs() < FLUSH { 0.0 } else { x }
+}
+
 #[cfg(test)]
 mod tests;

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Passes every frequency at the same level and shifts their phase around a frequency set by pitch. Chain several and mix with the dry signal for a phaser.
+Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser.
 
 | | |
 |---|---|
@@ -44,7 +44,7 @@ Passes every frequency at the same level and shifts their phase around a frequen
 
 ## When to use it
 
-The All-Pass Stage passes every frequency at the same level and shifts their timing: low frequencies pass first, high ones later, with the change centred on Frequency. On its own you hear little. Its use is in combination.
+The All-Pass Stage passes every frequency at the same level and shifts their timing: low frequencies pass first, high ones later, with the change centred on a frequency you choose, which pitch can move. On its own you hear little. Its use is in combination.
 
 Mix a chain of stages with the dry signal and the shifted copy cancels the dry one where the two are opposite in phase: a phaser's notches. Each first-order stage adds 90 degrees at Frequency; each second-order stage adds 180, and Resonance makes that turn sharper, so its notch is narrower. Several stages in series disperse a click into a chirp.
 

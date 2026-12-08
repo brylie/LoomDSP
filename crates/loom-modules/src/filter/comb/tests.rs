@@ -53,6 +53,18 @@ fn the_frequency_input_adds_an_octave_per_tenth() {
     assert!(db < -60.0, "{db}");
 }
 
+/// The frequency stops at a third of the sample rate: a jack that asks for
+/// far more tunes Notches to 16 kHz at 48 kHz, so 8 kHz, the lowest notch,
+/// is silenced (rule 17).
+#[test]
+fn the_frequency_stops_at_a_third_of_the_sample_rate() {
+    let mut module = comb(&[(Comb::FORM, 1.0), (Comb::FREQUENCY, 5_000.0)]);
+    let input = sine(8_000.0, 0.25, 0.5);
+    let out = process(&mut module, &[&input, &vec![0.5; input.len()]], 1, 512);
+    let db = 20.0 * (amplitude_at(&out[0], 8_000.0) / 0.25).log10();
+    assert!(db < -60.0, "{db}");
+}
+
 /// The same output at block sizes 1, 77, and 512, with a form change and a
 /// moving frequency jack.
 #[test]

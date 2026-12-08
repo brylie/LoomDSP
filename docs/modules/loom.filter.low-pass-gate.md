@@ -17,7 +17,7 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The audio to pass through the gate. |
 | **Open** (`open`) | modulation | 0 | Adds to Open, as a share: +1 opens the gate fully. An envelope goes here. |
-| **Trigger** (`trigger`) | gate | 0 | A rising edge strikes the gate: it opens fully, then closes over Decay. |
+| **Trigger** (`trigger`) | gate | 0 | A rising edge strikes the gate: it opens at once, then closes over Decay. A short Decay opens it only part way, and darker. |
 
 ## Outputs
 
@@ -31,7 +31,7 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 |---|---|---|---|
 | **Mode** (`mode`) | Both, Filter only, or Amplifier only | Both | Both closes the filter and the amplifier together. Filter only keeps the level; Amplifier only keeps the brightness. |
 | **Open** (`open`) | 0 to 100% | 0% | How far the gate is open. At 0% it is closed and silent in Both. |
-| **Decay** (`decay`) | 0.01 to 5 s, logarithmic | 0.4 s | How long a strike takes to close the gate, to -60 dB. |
+| **Decay** (`decay`) | 0.01 to 5 s, logarithmic | 0.4 s | How long a strike takes to fade out almost completely. |
 | **Resonance** (`resonance`) | 0 to 1 | 0 | Boosts the frequencies near the filter's cutoff. High values ring. |
 
 ## Panel
@@ -47,9 +47,11 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 
 ## When to use it
 
+With nothing patched to Trigger or Open the gate is closed, so you hear nothing: strike it with a trigger, patch an envelope into Open, or turn Open up.
+
 Use the Low-Pass Gate to close a sound the way a struck object fades: darker as it gets quieter. One control, Open, moves a low-pass filter and an amplifier together. At half open the sound is 12 dB down and much duller.
 
-Strike it with a trigger for a pluck: the gate opens at once, then closes over Decay. The close always has a soft, slow tail, so even a short Decay sounds natural rather than clipped. An envelope in the open input does the same with any shape you like.
+Strike it with a trigger for a pluck: the gate opens at once, then fades out almost completely over Decay. The close always has a soft, slow tail, so even a short Decay sounds natural rather than clipped. Below a Decay of about 0.1 s that 30 ms tail sets the length, and a strike that short opens the gate only part way, so it also sounds darker. An envelope in the open input does the same with any shape you like.
 
 Filter only keeps the level and moves only the brightness. Amplifier only keeps the brightness and moves only the level. Resonance gives the filter a ring as it closes.
 

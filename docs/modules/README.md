@@ -19,7 +19,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [All-Pass](loom.filter.all-pass.md) | `loom.filter.all-pass` | A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers. |
-| [All-Pass Stage](loom.filter.all-pass-stage.md) | `loom.filter.all-pass-stage` | Passes every frequency at the same level and shifts their phase around a frequency set by pitch. Chain several and mix with the dry signal for a phaser. |
+| [All-Pass Stage](loom.filter.all-pass-stage.md) | `loom.filter.all-pass-stage` | Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser. |
 | [Bit Reducer](loom.distort.reducer.md) | `loom.distort.reducer` | Lowers the bit depth and the sample rate for digital grit, like a bit crusher. |
 | [Comb Filter](loom.filter.comb.md) | `loom.filter.comb` | A short tuned delay that boosts or cuts a series of harmonics; with feedback near 100% it rings like a string. The frequency input adds pitch: each +0.1 raises it one octave. |
 | [Crossover](loom.filter.crossover.md) | `loom.filter.crossover` | Splits a signal into two or three frequency bands that sum to a flat level. |

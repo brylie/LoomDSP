@@ -5,15 +5,20 @@ use crate::testing::{RATE, tone_response};
 fn measure(form: Form, f: f32, amount: f32, damping: f32, hz: f64) -> f64 {
     let settings = Settings::new(form, f, amount, damping, RATE);
     let mut comb = Comb::new(20.0, RATE);
-    tone_response(hz, |x| comb.tick(x, settings)).0
+    tone_response(hz, crate::testing::RATE, |x| comb.tick(x, settings)).0
 }
 
 /// The frequency near `guess` where the measured gain is highest, or lowest
 /// when `lowest`, by a golden-section search over ±3%.
-fn extreme(guess: f64, lowest: bool, mut gain: impl FnMut(f64) -> f64) -> f64 {
+fn extreme(guess: f64, lowest: bool, gain: impl FnMut(f64) -> f64) -> f64 {
+    extreme_within(guess, guess * 0.03, lowest, gain)
+}
+
+/// As [`extreme`], over `guess ± span` hertz.
+fn extreme_within(guess: f64, span: f64, lowest: bool, mut gain: impl FnMut(f64) -> f64) -> f64 {
     let ratio = (5.0_f64.sqrt() - 1.0) / 2.0;
     let sign = if lowest { -1.0 } else { 1.0 };
-    let (mut a, mut b) = (guess * 0.97, guess * 1.03);
+    let (mut a, mut b) = (guess - span, guess + span);
     let mut c = b - ratio * (b - a);
     let mut d = a + ratio * (b - a);
     let (mut gc, mut gd) = (sign * gain(c), sign * gain(d));
@@ -40,7 +45,7 @@ fn cents(got: f64, wanted: f64) -> f64 {
     1200.0 * (got / wanted).log2()
 }
 
-/// In Peaks with positive Feedback, the first peak is at `f` within 1 cent,
+/// In Peaks with positive Feedback, the lowest peak is at `f` within 1 cent,
 /// with Damping 0 and 0.5, from 55 Hz to 2 kHz, because the damping
 /// filter's phase delay is taken off the line (rule 18).
 #[test]
@@ -53,6 +58,28 @@ fn peaks_are_in_tune_with_and_without_damping() {
                 off.abs() < 1.0,
                 "{f} Hz, damping {damping}: peak at {peak}, {off} cents"
             );
+        }
+    }
+}
+
+/// With Damping 0 the harmonics are in tune too: in Peaks with positive
+/// Feedback, harmonics up to a quarter of the sample rate peak within 1 cent
+/// of `h f`, from 55 Hz to 2 kHz. With damping they drift a little sharp, as
+/// rule 18 says, so only the lowest peak is held to 1 cent there.
+#[test]
+fn harmonics_are_in_tune_without_damping() {
+    for f in [55.0_f32, 220.0, 2_000.0] {
+        let top = (0.25 * RATE / f).floor() as u32;
+        let mut harmonics = vec![2, 3, 5, 8, top];
+        harmonics.retain(|&h| h <= top);
+        harmonics.dedup();
+        for h in harmonics {
+            let wanted = f64::from(f) * f64::from(h);
+            let peak = extreme_within(wanted, 0.3 * f64::from(f), false, |hz| {
+                measure(Form::Peaks, f, 0.95, 0.0, hz)
+            });
+            let off = cents(peak, wanted);
+            assert!(off.abs() < 1.0, "{f} Hz, harmonic {h}: peak at {peak}, {off} cents");
         }
     }
 }
@@ -142,17 +169,35 @@ fn silence_reset_and_copy() {
     assert_eq!(comb, Comb::new(20.0, RATE));
 }
 
-/// A huge input is held by the Peaks loop's soft limit: the output never
-/// passes the ceiling, and normal levels pass the limit untouched.
+/// A huge input is held by the Peaks loop's soft limit: what circulates
+/// never passes the ceiling, so a period after the input stops the output is
+/// at most the ceiling times the feedback.
 #[test]
 fn the_peaks_loop_holds_a_huge_input() {
     let mut comb = Comb::new(20.0, RATE);
     let settings = Settings::new(Form::Peaks, 220.0, 0.99, 0.0, RATE);
-    let mut peak = 0.0f32;
+    let mut later = 0.0f32;
     for n in 0..48_000 {
         let x = if n < 100 { 1e15 } else { 0.0 };
-        peak = peak.max(comb.tick(x, settings).abs());
+        let y = comb.tick(x, settings);
+        if n >= 1_000 {
+            later = later.max(y.abs());
+        }
     }
-    assert!(peak <= LOOP_CEILING, "{peak}");
+    assert!(later <= LOOP_CEILING, "{later}");
     assert_eq!(bend(LOOP_KNEE, LOOP_KNEE, LOOP_CEILING), LOOP_KNEE);
+}
+
+/// Below the knee the comb is linear: at Feedback 0.99, twice the input
+/// gives exactly twice the output, bit for bit, over 10,000 frames.
+#[test]
+fn peaks_are_linear_below_the_knee() {
+    let settings = Settings::new(Form::Peaks, 220.0, 0.99, 0.5, RATE);
+    let (mut a, mut b) = (Comb::new(20.0, RATE), Comb::new(20.0, RATE));
+    let mut seed = 1u32;
+    for _ in 0..10_000 {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let x = (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5;
+        assert_eq!(b.tick(2.0 * x, settings), 2.0 * a.tick(x, settings));
+    }
 }

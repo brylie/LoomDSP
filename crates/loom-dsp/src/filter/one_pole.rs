@@ -78,6 +78,15 @@ impl OnePole {
         *self = Self::default();
     }
 
+    /// Sets the state to 0 when it is below [`super::FLUSH`], so a filter
+    /// that is ringing down reaches exact zeros. A module calls it once per
+    /// sample after [`OnePole::tick`]; one that does not keeps its exact
+    /// output bits.
+    #[inline]
+    pub fn flush(&mut self) {
+        self.state = super::flushed(self.state);
+    }
+
     /// Processes one sample. `input` must be finite: NaN or infinity would
     /// stay in the state until [`OnePole::reset`].
     #[inline]

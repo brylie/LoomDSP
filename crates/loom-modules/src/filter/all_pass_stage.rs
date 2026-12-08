@@ -30,7 +30,7 @@ pub static ALL_PASS_STAGE: ModuleDescriptor = ModuleDescriptor {
     name: "All-Pass Stage",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "Passes every frequency at the same level and shifts their phase around a frequency set by pitch. Chain several and mix with the dry signal for a phaser.",
+    description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -151,16 +151,23 @@ impl Side {
         }
     }
 
-    /// One sample at `hz` with `damping` for Second.
+    /// One sample at `hz` with `damping` for Second. A state below
+    /// `filter::FLUSH` is set to 0, so the stage rings down to exact zeros
+    /// (rule 6).
     #[inline]
     fn tick(&mut self, x: f32, hz: f32, damping: f32, sample_rate: f32) -> f32 {
         if self.second {
             let c = svf::Coefficients::new(hz, damping, sample_rate);
-            self.second_order.tick(x, c).all_pass(c)
+            let y = self.second_order.tick(x, c).all_pass(c);
+            self.second_order.flush();
+            y
         } else {
-            self.first_order
+            let y = self
+                .first_order
                 .tick(x, one_pole::Coefficients::new(hz, sample_rate))
-                .all_pass()
+                .all_pass();
+            self.first_order.flush();
+            y
         }
     }
 }

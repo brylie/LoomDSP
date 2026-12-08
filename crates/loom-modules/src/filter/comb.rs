@@ -92,7 +92,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "feedback",
             label: "Feedback",
-            description: "How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down.",
+            description: "Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down.",
             min: -1.0,
             max: 1.0,
             default: 0.9,
@@ -105,7 +105,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "depth",
             label: "Depth",
-            description: "How deep the notches are. At 100% they reach silence.",
+            description: "Notches only. How deep the notches are. At 100% they reach silence.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
@@ -256,7 +256,9 @@ impl Module for Comb {
         for i in 0..input.len() {
             let x = loom_dsp::guard(input[i]);
             let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
-            let hz = tuned_hz(frequency + frequency_in[i], self.sample_rate).max(LOWEST_HZ);
+            // The line's shortest delay is three samples, so the comb tunes
+            // no higher than a third of the sample rate (rule 17).
+            let hz = tuned_hz(frequency + frequency_in[i], self.sample_rate).clamp(LOWEST_HZ, self.sample_rate / 3.0);
             let feedback = share(feedback_p.at_or(i, self.feedback.tick()), -1.0, 1.0, 0.0);
             let depth = share(depth_p.at_or(i, self.depth.tick()), 0.0, 1.0, 0.0);
             let damping = share(damping_p.at_or(i, self.damping.tick()), 0.0, 1.0, 0.0);

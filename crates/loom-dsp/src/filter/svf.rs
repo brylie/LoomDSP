@@ -111,6 +111,19 @@ impl Svf {
         *self = Self::default();
     }
 
+    /// Clears the state once both of its values are below
+    /// [`super::FLUSH`], so a filter that is ringing down reaches exact
+    /// zeros. Both at once: the two decay together, and clearing one alone
+    /// would leave the other to fall far more slowly. A module calls it once
+    /// per sample after [`Svf::tick`]; one that does not keeps its exact
+    /// output bits.
+    #[inline]
+    pub fn flush(&mut self) {
+        if self.ic1.abs() < super::FLUSH && self.ic2.abs() < super::FLUSH {
+            *self = Self::default();
+        }
+    }
+
     /// Processes one sample. `input` must be finite: NaN or infinity would
     /// stay in the state until [`Svf::reset`].
     #[inline]

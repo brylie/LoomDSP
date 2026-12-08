@@ -18,37 +18,100 @@ fn every_order_is_three_db_down_at_the_cutoff() {
     }
 }
 
+/// The rates the measured tests run at (filters.md criterion).
+const RATES: [f32; 2] = [44_100.0, 48_000.0];
+
 /// What a sine measures through the chain matches [`magnitude_db`] within
 /// 0.05 dB, from 20 Hz to 0.45 of the sample rate, for every order and the
-/// low-pass and high-pass, at cutoffs from 100 Hz to 5 kHz (filters.md
-/// criterion). The measured -3 dB at the cutoff and the slope beyond it are
-/// the analogue Butterworth's.
+/// low-pass and high-pass, at cutoffs from 100 Hz to 5 kHz, at 44.1 and
+/// 48 kHz (filters.md criterion).
 #[test]
 fn the_chain_measures_as_the_butterworth_formula() {
-    for order in 1..=MAX_ORDER {
-        for response in [Response::Low, Response::High] {
-            for cutoff in [100.0, 1_000.0, 5_000.0] {
-                let coefficients = Coefficients::new(response, order, cutoff, RATE);
-                for hz in [20.0, 50.0, cutoff / 2.0, cutoff, cutoff * 2.0, cutoff * 4.0, 21_600.0] {
-                    if hz > 21_600.0 {
-                        continue;
+    for rate in RATES {
+        for order in 1..=MAX_ORDER {
+            for response in [Response::Low, Response::High] {
+                for cutoff in [100.0, 1_000.0, 5_000.0] {
+                    let coefficients = Coefficients::new(response, order, cutoff, rate);
+                    for hz in [20.0, 50.0, cutoff / 2.0, cutoff * 2.0, cutoff * 4.0, 0.45 * rate] {
+                        if hz > 0.45 * rate {
+                            continue;
+                        }
+                        let computed = f64::from(magnitude_db(response, order, cutoff, hz, rate));
+                        // Below -100 dB the measure is rounding noise.
+                        if computed < -100.0 {
+                            continue;
+                        }
+                        let mut filter = Butterworth::new();
+                        let (gain, _) = tone_response(f64::from(hz), rate, |x| filter.tick(x, coefficients));
+                        let measured = 20.0 * gain.max(1e-12).log10();
+                        assert!(
+                            (measured - computed).abs() < 0.05,
+                            "{rate} Hz rate, {response:?} order {order}, cutoff {cutoff}, at {hz} Hz: {measured} against {computed}"
+                        );
                     }
-                    let computed = f64::from(magnitude_db(response, order, cutoff, hz, RATE));
-                    // Below -100 dB the measure is rounding noise.
-                    if computed < -100.0 {
-                        continue;
-                    }
+                }
+            }
+        }
+    }
+}
+
+/// The chain itself, measured with a sine at the cutoff, is 3.01 dB down
+/// within 0.01 dB for every order, both responses, cutoffs from 100 Hz to
+/// 5 kHz, at 44.1 and 48 kHz (filters.md criterion).
+#[test]
+fn the_chain_measures_three_db_down_at_the_cutoff() {
+    for rate in RATES {
+        for order in 1..=MAX_ORDER {
+            for response in [Response::Low, Response::High] {
+                for cutoff in [100.0, 1_000.0, 5_000.0] {
+                    let coefficients = Coefficients::new(response, order, cutoff, rate);
                     let mut filter = Butterworth::new();
-                    let (gain, _) = tone_response(f64::from(hz), |x| filter.tick(x, coefficients));
-                    let measured = 20.0 * gain.max(1e-12).log10();
+                    let (gain, _) = tone_response(f64::from(cutoff), rate, |x| filter.tick(x, coefficients));
+                    let db = 20.0 * gain.log10();
                     assert!(
-                        (measured - computed).abs() < 0.05,
-                        "{response:?} order {order}, cutoff {cutoff}, at {hz} Hz: {measured} against {computed}"
+                        (db + 3.0103).abs() < 0.01,
+                        "{rate} Hz rate, {response:?} order {order} at {cutoff}: {db}"
                     );
                 }
             }
         }
     }
+}
+
+/// An impulse rings down to exact zeros: after 1 s of silence the last
+/// 1000 outputs are 0 and the state is a new chain's, for every order and
+/// response (rule 6). Without the flush, f32 state can hang in subnormal
+/// numbers for hundreds of thousands of frames.
+#[test]
+fn an_impulse_rings_down_to_exact_zeros() {
+    for order in 1..=MAX_ORDER {
+        for response in [Response::Low, Response::High, Response::All] {
+            for cutoff in [100.0, 1_000.0] {
+                let coefficients = Coefficients::new(response, order, cutoff, RATE);
+                let mut filter = Butterworth::new();
+                let out: Vec<f32> = (0..48_000)
+                    .map(|n| filter.tick(if n == 0 { 1.0 } else { 0.0 }, coefficients))
+                    .collect();
+                assert!(
+                    out[out.len() - 1_000..].iter().all(|&y| y == 0.0),
+                    "{response:?} order {order} at {cutoff}"
+                );
+                assert_eq!(filter, Butterworth::new(), "{response:?} order {order} at {cutoff}");
+            }
+        }
+    }
+}
+
+/// [`section_dampings`] for an even order is [`super::super::butterworth_dampings`]
+/// reversed: the same poles, run lowest Q first.
+#[test]
+fn even_dampings_match_the_shared_table() {
+    let mut four = crate::filter::butterworth_dampings::<4>();
+    four.reverse();
+    assert_eq!(section_dampings(8), four);
+    let mut two = crate::filter::butterworth_dampings::<2>();
+    two.reverse();
+    assert_eq!(section_dampings(4)[..2], two);
 }
 
 /// Well below half the sample rate, an octave past the cutoff the low-pass
@@ -82,7 +145,7 @@ fn the_all_pass_is_flat_with_n_quarter_turns_at_the_cutoff() {
         let coefficients = Coefficients::new(Response::All, order, 1_000.0, RATE);
         for hz in [60.0, 700.0, 1_000.0, 2_500.0, 9_000.0] {
             let mut filter = Butterworth::new();
-            let (gain, phase) = tone_response(f64::from(hz), |x| filter.tick(x, coefficients));
+            let (gain, phase) = tone_response(f64::from(hz), crate::testing::RATE, |x| filter.tick(x, coefficients));
             assert!((20.0 * gain.log10()).abs() < 0.01, "order {order} at {hz}: {gain}");
             let theory = f64::from(all_pass_phase(order, 1_000.0, hz, RATE));
             let difference = (phase - theory + PI).rem_euclid(TAU) - PI;

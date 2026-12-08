@@ -12,8 +12,9 @@
 //! peak (or notch) is taken off the line's delay, so the loop's whole delay
 //! there is exactly `f_s / f`, and the comb stays in tune as it darkens. The
 //! line reads between samples with [`Interpolation::Lagrange6`]. In Peaks,
-//! what goes into the loop passes a soft limit that is exact up to
-//! [`LOOP_KNEE`] and never passes [`LOOP_CEILING`].
+//! what is written to the line passes a soft limit that is exact up to
+//! [`LOOP_KNEE`] and never passes [`LOOP_CEILING`]; the output is not
+//! limited.
 //!
 //! Sources: J. O. Smith III, *Physical Audio Signal Processing*, 2010,
 //! "Feedforward Comb Filters" and "Feedback Comb Filters". The tuning of the
@@ -45,10 +46,6 @@ pub const LOOP_KNEE: f32 = 4.0;
 /// The size the Peaks loop never passes, so a huge input rings down from a
 /// normal level instead of from the guard's limit.
 pub const LOOP_CEILING: f32 = 8.0;
-
-/// A state smaller than this is set to 0, so the comb reaches exact silence
-/// and never runs on subnormal numbers (rule 6).
-const FLUSH: f32 = 1e-20;
 
 /// Which comb.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,12 +174,13 @@ impl Comb {
         } = settings;
         let read = self.line.read_with(line_samples, Interpolation::Lagrange6);
         let damped = (1.0 - pole) * read + pole * self.damper;
-        self.damper = if damped.abs() < FLUSH { 0.0 } else { damped };
+        self.damper = super::flushed(damped);
         match form {
             Form::Peaks => {
-                let y = bend(scale * input + gain * self.damper, LOOP_KNEE, LOOP_CEILING);
-                let y = if y.abs() < FLUSH { 0.0 } else { y };
-                self.line.write(y);
+                // Only the loop is limited (rule 19): the line gets the bent
+                // value, and the output is the sum as it is.
+                let y = super::flushed(scale * input + gain * self.damper);
+                self.line.write(bend(y, LOOP_KNEE, LOOP_CEILING));
                 y
             }
             Form::Notches => {

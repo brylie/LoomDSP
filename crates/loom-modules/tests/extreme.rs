@@ -85,7 +85,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
 ];
 
 /// Why the Comb Filter keeps a huge peak: in Peaks its loop rings a guarded
-/// peak down at the default 90% feedback (filters.md, rule 15).
+/// peak down at the default 90% feedback (filters.md, rule 19).
 const COMB_RINGS: &str = "A 300 dB peak recirculates in the comb's loop. The loop's soft limit writes it below 8, and at the default 90% feedback and 220 Hz it falls about 0.9 dB per period, so it still rings when the settling time ends. In Notches the line has no feedback, and the run recovers.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
@@ -292,7 +292,7 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         module: "loom.filter.low-pass-gate",
         inputs: Inputs::Any,
         setting: Some(("mode", 1.0)),
-        reason: "In Filter only the level stays at 1. A huge Open closes the filter to 20 Hz, where a 300 dB peak rings down as about e^(-126 t), too slow for the settling time. In Both and Amplifier only the closed amplifier silences that tail.",
+        reason: "In Filter only the level stays at 1. A huge positive Open opens the filter; when every input flips to a huge negative value, and then back to the default Open 0, the filter closes to 20 Hz, where the 300 dB peak in its state rings down as about e^(-126 t), too slow for the settling time. In Both and Amplifier only the closed amplifier silences that tail.",
     },
     AllInputException {
         module: "loom.filter.eq",

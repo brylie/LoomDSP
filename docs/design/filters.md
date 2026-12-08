@@ -19,8 +19,8 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 3. **A frequency's jack adds pitch, 0.1 per octave**, so `f = knob × 2^(10 × jack)`, as the SVF's `cutoff` input does.
 4. **Mono code, stereo by copies.** Audio inputs are `Channels::PerChannel`, and every other input is `Channels::Downmix`. Each copy has its own state.
 5. **Non-finite input is replaced by 0 for that frame,** and a non-finite value that reaches a filter's state clears that state, as `tests/non_finite.rs` asks.
-6. **Silence in, silence out:** zeros in give exact zeros out from `new` and from `reset`, for every module. After the input stops, a filter's ring decays, and a state below 1e-20 is set to 0, so it reaches exact zeros and never runs on subnormal numbers.
-7. **A change of a choice parameter** (a response, a slope, a tuning, a form, an order) crossfades over 10 ms between the old and the new filter, with both running, through the shared `fade.rs`, as the Shaper and Drive do. The incoming filter starts from rest. *Why:* a cascade's sections and its state change shape, so a jump would click.
+6. **Silence in, silence out:** zeros in give exact zeros out from `new` and from `reset`, for every module. After the input stops, a filter's ring decays, and a state below 1e-20 is set to 0, so it reaches exact zeros and never runs on subnormal numbers. The SVF and one-pole sections do this with their `flush` method, called once per sample after `tick`; an SVF's two values are cleared together, once both are below 1e-20, because clearing one alone leaves the other to fall far more slowly.
+7. **A change of a choice parameter** (a response, a slope, a tuning, a form, an order) crossfades over 10 ms between the old and the new filter, with both running, through the shared `fade.rs`, as the Shaper and Drive do. The incoming filter starts from rest, except in the Low-Pass Gate, whose one filter runs in every mode (rule 21). The Comb Filter and the Low-Pass Gate use `loom_dsp::blend::MemberFade` directly, because a comb's line is not `Copy` and the gate fades between outputs, not between filters. *Why:* a cascade's sections and its state change shape, so a jump would click.
 8. **Continuous parameters are smoothed** with `loom_rt::Smoothed` over 10 ms and report their glide in `Module::param_glide`. Frequencies are smoothed in octaves, so a sweep sounds even.
 9. **State is handed over on a swap** with `Module::copy_state_from` (ADR-0022), and block size never changes the output.
 10. **Help text, value text, and the panel** follow [port and parameter text](port-and-parameter-text.md). The parameter names, saved units, and jack rules follow the naming decision of the module audit (PR B).
@@ -35,7 +35,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `cutoff` (input) | Cutoff | pitch | 0 | Adds pitch to the cutoff, 0.1 per octave. |
 | `out` (output) | Out | audio | | The filtered audio. |
 | `response` | Response | Low-pass, High-pass, All-pass | Low-pass | Choice. |
-| `slope` | Slope | 6, 12, 18, 24, 36, 48 dB/oct | 24 dB/oct | Choice. The all-pass's phase turns by 90 degrees per 6 dB. |
+| `slope` | Slope | 6, 12, 18, 24, 36, 48 dB/oct | 24 dB/oct | Choice. How steeply the level falls past the cutoff. The all-pass's phase turns by 90 degrees per 6 dB (help notes). |
 | `cutoff` | Cutoff | 20 Hz to 20 kHz | 1 kHz | Logarithmic. |
 
 ### Slope Filter rules
@@ -69,9 +69,9 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
     - In Peaks, a positive `g` puts the peaks at every harmonic of `f`, and a negative `g` puts them at the odd harmonics of `f / 2`: a hollow tone an octave below.
     - In Notches, the notches are at the odd harmonics of `f / 2`, between the harmonics of `f`, which pass.
 16. **The level is normalised so a peak is at 0 dB:** `c = 1 - |g|` in Peaks and `c = 1 / (1 + |g|)` in Notches. *Why:* the feedback comb's peaks reach `1 / (1 - |g|)`, which is +40 dB at 0.99. Without it, turning Feedback up would mostly make the module louder.
-17. **The delay reads between samples** with `DelayLine` and `Interpolation::Lagrange6`, so a fractional `M` tunes the comb exactly. The line holds `f_s / 20 Hz` samples plus the reader's margin, allocated in `new`.
+17. **The delay reads between samples** with `DelayLine` and `Interpolation::Lagrange6`, so a fractional `M` tunes the comb exactly. The line holds `f_s / 20 Hz` samples plus the reader's margin, allocated in `new`. The reader needs at least three samples of delay, so the tuned frequency, after the jack, is held to at most `f_s / 3` (16 kHz at 48 kHz). The knob stops at 5 kHz, where a comb's first few harmonics still sound as a pitch.
 18. **Damping is a one-pole low-pass** on the delayed path, `D(z) = (1 - p) / (1 - p z⁻¹)` with the pole `p = 0.9 × damping`. At 0 it is exactly the identity, so the comb is undamped; at 1 the top octaves fade within a few periods. Its gain at DC is 1. Its phase delay at the comb's lowest peak or notch (`f`, or `f / 2` where the series sits on the odd harmonics of `f / 2`) is subtracted from the line's delay, so the loop's whole delay there is exactly `f_s / f` and the comb stays in tune as it darkens. The higher harmonics drift a little sharp, as a real string's do with damping. From first principles. With Damping and Feedback near 1, it is the plucked-string model's loop.
-19. **Bound:** in Peaks the magnitude never passes 1 at any frequency, so the output is never louder than the input's peak level by more than the transient of a change. Feedback is saved -1 to 1, a share with a sign (naming rule 1), and held to ±0.99 inside the loop, so the loop always decays. Between 0.99 and 1 the knob changes nothing. What goes into the Peaks loop passes the Delay's soft limit (`echo::bend`), exact up to 4 (+12 dBFS) and never past 8, so a huge input rings down from a normal level instead of holding the guard's limit (rule 5). A normal input never reaches the knee.
+19. **Bound:** in Peaks the magnitude never passes 1 at any frequency, so the output is never louder than the input's peak level by more than the transient of a change. Feedback is saved -1 to 1, a share with a sign (naming rule 1), and held to ±0.99 inside the loop, so the loop always decays. Between 0.99 and 1 the knob changes nothing. What Peaks writes to its line passes the Delay's soft limit (`echo::bend`), exact up to 4 (+12 dBFS) and never past 8, so a huge input rings down from a normal level instead of holding the guard's limit (rule 5). The output itself is not limited, and a normal input never reaches the knee, so below it the comb is exactly linear.
 20. **Face:** none yet; it takes the Response curve, from `comb::magnitude_db`. **Spoken line:** "Comb Filter, peaks at 220 Hz. Feedback 90%."
 
 ## Low-Pass Gate (MT-FILTER-06)
@@ -82,11 +82,11 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 |---|---|---|---|---|
 | `in` (input) | In | audio | 0 | |
 | `open` (input) | Open | modulation | 0 | Adds to Open, in shares of 0 to 1. An envelope goes here. |
-| `trigger` (input) | Trigger | trigger | 0 | Strikes the gate: opens it fully, then lets it close over Decay. |
+| `trigger` (input) | Trigger | trigger | 0 | Strikes the gate: it opens at once, then closes over Decay. A short Decay opens it only part way, and darker. |
 | `out` (output) | Out | audio | | |
 | `mode` | Mode | Both, Filter only, Amplifier only | Both | Choice. |
 | `open` | Open | 0 to 1 | 0 | Shown as a percent. 0 is closed and silent in Both. |
-| `decay` | Decay | 10 ms to 5 s | 400 ms | Logarithmic. How long a strike takes to close, to -60 dB. |
+| `decay` | Decay | 10 ms to 5 s | 400 ms | Logarithmic. How long a strike takes to fade out almost completely: the output falls to -60 dB. |
 | `resonance` | Resonance | 0 to 1 | 0 | As the SVF's. Shown in Both and Filter only. |
 
 ### Low-Pass Gate rules
@@ -97,13 +97,14 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
     - Both uses both; Filter only keeps the amplifier at 1; Amplifier only keeps the filter open (bypassed, not at 20 kHz).
     - The filter runs in every mode, so a change of mode crossfades (rule 7) between outputs of one running filter, and none starts from rest.
 22. **The response** is a one-pole follower with a rise time constant of 1 ms and a fall time constant of 30 ms. *Why:* the slow fall is the soft, natural close of an optically coupled gate (a lamp and a light-dependent resistor), and the fast rise keeps a strike's attack. It is also what keeps a stepped control from clicking. The rise and fall are fixed, and Decay sets the strike's own fall.
-23. **A strike** is a rising edge on `trigger`, found by `loom_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -60 dB (0.001) over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
+23. **A strike** is a rising edge on `trigger`, found by `loom_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -30 dB (`10^-1.5`) over Decay. The amplifier squares the control, so the output falls to -60 dB over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
+    - The follower's fixed rise and fall act on the strike too. Below a Decay of about 0.1 s the 30 ms close sets the length, not Decay, and the 1 ms rise cannot catch a strike that falls so fast, so a short strike opens the gate only part way, and darker.
 24. **Silence and closing:** in Both and Amplifier only, `c` of 0 settled gives exact zeros. A closed gate passes nothing.
 25. **Face:** none yet; it takes the Time trace, with the control under the audio. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
 
 ## All-Pass Stage (MT-FILTER-12)
 
-`loom.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a frequency set by pitch. Chain several and mix with the dry signal for a phaser." It is not the All-Pass (`loom.filter.all-pass`), which is a delay with feedback for reverbs; the help pages of both link each other.
+`loom.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser." It is not the All-Pass (`loom.filter.all-pass`), which is a delay with feedback for reverbs; the help pages of both link each other.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -259,8 +260,8 @@ The navigator's rulings on the review questions, 2026-12-08.
 ## Acceptance criteria
 
 - [x] Slope Filter: each slope is 3.01 dB down at the cutoff within 0.01 dB, and matches `butterworth::magnitude_db` (the analogue Butterworth `1 / sqrt(1 + w^(2N))` at the warped frequency `w`) within 0.05 dB from 20 Hz to `0.45 f_s`, at 44.1 and 48 kHz and cutoffs from 100 Hz to 5 kHz. The all-pass is flat within 0.01 dB, and its phase at the cutoff is `-N × 90°` within 0.5 degree. (unit test, loom-dsp)
-- [x] Comb Filter: in Peaks with positive Feedback, the peaks are at the harmonics of `f` within 1 cent with Damping 0 and 0.5, from 55 Hz to 2 kHz, and the largest peak is 0 dB within 0.1 dB; in Notches at Depth 1, the notches are at the odd harmonics of `f / 2` and reach -60 dB or less. (unit test)
-- [x] Low-Pass Gate: Open 0 settles to exact zeros in Both and Amplifier only; a strike rises within 5 ms and falls to -60 dB at Decay within 10%; at Open 0.5 settled, the level is -12 dB within 0.1 dB in Amplifier only. (unit test)
+- [x] Comb Filter: in Peaks with positive Feedback, from 55 Hz to 2 kHz, the lowest peak is at `f` within 1 cent with Damping 0 and 0.5, and the harmonics below `0.25 f_s` are within 1 cent of `h f` with Damping 0, and the largest peak is 0 dB within 0.1 dB; in Notches at Depth 1, the notches are at the odd harmonics of `f / 2` and reach -60 dB or less. (unit test)
+- [x] Low-Pass Gate: Open 0 settles to exact zeros in Both and Amplifier only; a strike rises within 5 ms; in Amplifier only with a DC input of 1, a strike's output falls to -60 dB at Decay within 10% for Decay of 0.4 s and more; an impulse in Filter only at Open 0 rings down to exact zeros; at Open 0.5 settled, the level is -12 dB within 0.1 dB in Amplifier only. (unit test)
 - [x] All-Pass Stage: flat within 0.01 dB; phase at Frequency is -90 and -180 degrees within 0.5 degree. (unit test)
 - [ ] Formant Filter: at each whole vowel and voice, the three peaks are within 3% of the table's frequencies. (unit test)
 - [ ] Filter Bank: in each tuning the bands peak where rule 35 says within 1%; in Scale they follow a change of scale. (unit test)

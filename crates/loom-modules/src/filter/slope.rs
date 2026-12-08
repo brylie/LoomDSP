@@ -9,7 +9,7 @@ use loom_core::{
     Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
     PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, roles,
 };
-use loom_dsp::filter::butterworth::{Butterworth, Coefficients, Response};
+use loom_dsp::filter::butterworth::{Butterworth, Coefficients, Dampings, Response, section_dampings};
 use loom_rt::Smoothed;
 
 /// The responses, in choice order.
@@ -85,7 +85,7 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "slope",
             label: "Slope",
-            description: "How steeply the filter cuts past the cutoff. The all-pass turns the phase 90 degrees at the cutoff for each 6 dB.",
+            description: "How steeply the filter cuts past the cutoff. At 6 dB per octave the level halves for each octave beyond it; at 24 dB it falls to a sixteenth.",
             min: 0.0,
             max: 5.0,
             default: 3.0,
@@ -157,6 +157,9 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
 struct Side {
     response: Response,
     order: u8,
+    /// The sections' dampings for `order`, worked out once here, not every
+    /// sample.
+    dampings: Dampings,
     chain: Butterworth,
 }
 
@@ -166,6 +169,7 @@ impl Side {
         Self {
             response,
             order,
+            dampings: section_dampings(order),
             chain: Butterworth::new(),
         }
     }
@@ -173,7 +177,8 @@ impl Side {
     /// One sample through this side's chain at the integrator's cutoff.
     #[inline]
     fn tick(&mut self, x: f32, cutoff_hz: f32, sample_rate: f32) -> f32 {
-        let coefficients = Coefficients::new(self.response, self.order, cutoff_hz, sample_rate);
+        let coefficients =
+            Coefficients::with_dampings(self.response, self.order, self.dampings, cutoff_hz, sample_rate);
         self.chain.tick(x, coefficients)
     }
 }

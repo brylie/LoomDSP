@@ -37,14 +37,15 @@ const FALL_SECONDS: f32 = 0.030;
 /// The cutoff at `r` of 0; it is 1000 times this at `r` of 1 (rule 21).
 const CLOSED_HZ: f32 = 20.0;
 
-/// A strike falls to this over Decay: -60 dB (rule 23).
-const STRIKE_END: f32 = 0.001;
+/// A strike falls to this over Decay: -30 dB, `10^-1.5`. The amplifier
+/// squares the control, so the output falls to -60 dB over Decay (rule 23).
+const STRIKE_END: f32 = 0.031_622_775;
 
 /// The follower is set to 0 below this, so `r²` stays above the subnormal
 /// range and a closed gate reaches exact zeros (rules 6 and 24).
 const FLUSH_R: f32 = 1e-10;
 
-/// A strike or filter state below this is set to 0 (rule 6).
+/// A strike or an output below this is set to 0 (rule 6).
 const FLUSH: f32 = 1e-20;
 
 /// How long a change of mode fades, and how long the knobs glide.
@@ -81,7 +82,7 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
             name: "trigger",
             label: "Trigger",
             signal: SignalType::Gate,
-            description: "A rising edge strikes the gate: it opens fully, then closes over Decay.",
+            description: "A rising edge strikes the gate: it opens at once, then closes over Decay. A short Decay opens it only part way, and darker.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -124,7 +125,7 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "decay",
             label: "Decay",
-            description: "How long a strike takes to close the gate, to -60 dB.",
+            description: "How long a strike takes to fade out almost completely.",
             min: 0.01,
             max: 5.0,
             default: 0.4,
@@ -205,7 +206,7 @@ struct LowPassGate {
     response: f32,
     rise: f32,
     fall: f32,
-    /// The strike, 1 at a rising edge, falling to 0.001 over Decay.
+    /// The strike, 1 at a rising edge, falling to `STRIKE_END` over Decay.
     strike: f32,
     edges: EdgeDetector,
     fade: MemberFade,
@@ -243,8 +244,8 @@ impl LowPassGate {
         }
     }
 
-    /// The strike's fall per frame for `decay` seconds: it reaches 0.001 at
-    /// the end of Decay.
+    /// The strike's fall per frame for `decay` seconds: it reaches
+    /// `STRIKE_END` at the end of Decay.
     #[inline]
     fn strike_step(&self, decay: f32) -> f32 {
         (STRIKE_END.ln() / (decay * self.sample_rate)).exp()
@@ -312,10 +313,14 @@ impl Module for LowPassGate {
             let cutoff = (CLOSED_HZ * 1000f32.powf(r)).clamp(5.0, 0.45 * self.sample_rate);
             let coefficients = Coefficients::new(cutoff, svf_damping(resonance), self.sample_rate);
             let mut low = self.filter.tick(x, coefficients).low;
-            if !low.is_finite() || low.abs() < FLUSH {
-                if !low.is_finite() {
-                    self.filter.reset();
+            if low.is_finite() {
+                // A ringing filter reaches exact zeros (rule 6).
+                self.filter.flush();
+                if low.abs() < FLUSH {
+                    low = 0.0;
                 }
+            } else {
+                self.filter.reset();
                 low = 0.0;
             }
             let amp = r * r;

@@ -82,21 +82,36 @@ fn a_strike_rises_within_five_ms() {
     }
 }
 
-/// The strike falls to -60 dB at Decay within 10%, for short and long
-/// decays (rule 23). It is measured on the strike itself, before the
-/// follower, which adds its own 30 ms fall.
+/// A strike's output falls to -60 dB at Decay within 10%, for Decay 0.4 s
+/// and 2 s: in Amplifier only with a DC input of 1, from the rising edge to
+/// the last frame above 0.001 (rule 23). Below about 0.1 s the gate's fixed
+/// 30 ms close sets the length instead.
 #[test]
-fn a_strike_falls_to_minus_sixty_db_at_decay() {
-    for decay in [0.05_f32, 0.4, 2.0] {
-        let mut module = gate(&[(LowPassGate::DECAY, decay)]);
-        let mut strike = Vec::new();
-        for n in 0..frames(f64::from(decay) * 1.5) {
-            module.control(0.0, 0.0, if n == 0 { 1.0 } else { 0.0 }, decay);
-            strike.push(module.strike);
-        }
-        let reached = strike.iter().position(|&s| s <= STRIKE_END).expect("the strike falls") as f32 / RATE;
-        assert!((reached / decay - 1.0).abs() < 0.1, "decay {decay}: {reached} s");
+fn a_strike_fades_to_minus_sixty_db_at_decay() {
+    for decay in [0.4_f32, 2.0] {
+        let r = strike_response(decay, f64::from(decay) * 2.0);
+        let start = frames(0.01);
+        let last_loud = r[start..]
+            .iter()
+            .rposition(|&v| v * v > 0.001)
+            .expect("the strike sounds");
+        let seconds = (last_loud + 1) as f32 / RATE;
+        assert!((seconds / decay - 1.0).abs() < 0.1, "decay {decay}: {seconds} s");
     }
+}
+
+/// An impulse in Filter only at Open 0 rings down to exact zeros: after 1 s
+/// of silence the last 1000 outputs are 0 and the filter's state is a new
+/// one's (rule 6).
+#[test]
+fn filter_only_rings_down_to_exact_zeros() {
+    let mut module = gate(&[(LowPassGate::MODE, 1.0)]);
+    let n = frames(1.0);
+    let input: Vec<f32> = (0..n).map(|i| if i == 0 { 1.0 } else { 0.0 }).collect();
+    let zeros = vec![0.0; n];
+    let out = run_gate(&mut module, &input, &zeros, &zeros);
+    assert!(out[n - 1_000..].iter().all(|&y| y == 0.0));
+    assert_eq!(module.filter, Svf::new());
 }
 
 /// The follower closes more slowly than it opens, so a pluck's tail still
@@ -169,8 +184,9 @@ fn block_size_does_not_change_the_output() {
     assert_eq!(render(77), reference);
 }
 
-/// A change of mode crossfades: from Amplifier only to Filter only at Open
-/// 100%, no step between frames is larger than the input's own.
+/// A change of mode crossfades: from Amplifier only, held open by a jack
+/// at 1, to Both as the jack drops to 0, no step between frames is larger
+/// than the input's own.
 #[test]
 fn a_mode_change_crossfades() {
     let input = sine(200.0, 0.5, 0.2);

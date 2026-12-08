@@ -30,8 +30,8 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 |---|---|---|---|
 | **Form** (`form`) | Peaks or Notches | Peaks | Peaks boosts the harmonics of the frequency. Notches cuts between them. |
 | **Frequency** (`frequency`) | 20 to 5000 Hz, logarithmic | 220 Hz | The fundamental of the harmonic series. |
-| **Feedback** (`feedback`) | -1 to 100% | 95% | How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down. |
-| **Depth** (`depth`) | 0 to 100% | 100% | How deep the notches are. At 100% they reach silence. |
+| **Feedback** (`feedback`) | -1 to 100% | 95% | Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down. |
+| **Depth** (`depth`) | 0 to 100% | 100% | Notches only. How deep the notches are. At 100% they reach silence. |
 | **Damping** (`damping`) | 0 to 100% | 0% | Darkens the echo, so the high harmonics fade first, as on a plucked string. |
 
 ## Panel
@@ -50,7 +50,9 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 
 Use the Comb Filter to give a sound a pitch. In Peaks it boosts the frequency and all its harmonics; with Feedback near 100% a short burst of noise rings on as a plucked string, and Damping makes the high harmonics fade first, as they do on a real string. Below 0 the peaks move to the odd harmonics an octave down, for a hollow, clarinet-like ring.
 
-In Notches it cuts the frequencies between the harmonics instead. Sweep the frequency slowly for a flanger-like sound.
+In Notches it cuts the frequencies between the harmonics instead. Sweep the frequency slowly for a flanger-like sound. Feedback works only in Peaks, and Depth only in Notches; the panel shows the one the form uses.
+
+The Frequency knob stops at 5 kHz: higher, only a few harmonics are left below the top of hearing, and the comb sounds more like a tone control than a pitch. The frequency input can take it further, up to a third of the sample rate.
 
 The highest peak is always at the input's level, so turning Feedback up makes the ring longer, not louder. The frequency input adds pitch at 0.1 per octave: with the knob at 261.6 Hz (middle C), a note's pitch tunes the comb to the note.
 

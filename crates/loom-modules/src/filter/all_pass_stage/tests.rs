@@ -82,6 +82,27 @@ fn silence_gives_exact_zeros() {
     }
 }
 
+/// An impulse rings down to exact zeros in both orders, at a low and a
+/// middle frequency: after 1 s of silence the last 1000 outputs are 0 and the
+/// stage's state is a new one's (rule 6).
+#[test]
+fn an_impulse_rings_down_to_exact_zeros() {
+    for order in [0.0, 1.0] {
+        for frequency in [100.0, 1_000.0] {
+            let mut module = stage(&[(AllPassStage::ORDER, order), (AllPassStage::FREQUENCY, frequency)]);
+            let n = RATE as usize;
+            let input: Vec<f32> = (0..n).map(|i| if i == 0 { 1.0 } else { 0.0 }).collect();
+            let out = process(&mut module, &[&input, &vec![0.0; n]], 1, 512);
+            assert!(
+                out[0][n - 1_000..].iter().all(|&y| y == 0.0),
+                "order {order}, {frequency} Hz"
+            );
+            let side = *module.fade.side(module.fade.member());
+            assert_eq!(side, Side::new(order >= 0.5), "order {order}, {frequency} Hz");
+        }
+    }
+}
+
 /// The spoken lines (rule 28).
 #[test]
 fn the_spoken_line_matches_the_spec() {

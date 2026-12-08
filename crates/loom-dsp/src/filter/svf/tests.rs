@@ -164,8 +164,9 @@ fn all_pass_is_flat_with_the_theory_phase() {
         let coefficients = Coefficients::new(1_000.0, damping, SAMPLE_RATE);
         for hz in [50.0, 300.0, 900.0, 1_100.0, 3_000.0, 12_000.0] {
             let mut filter = Svf::new();
-            let (gain, phase) =
-                crate::testing::tone_response(f64::from(hz), |x| filter.tick(x, coefficients).all_pass(coefficients));
+            let (gain, phase) = crate::testing::tone_response(f64::from(hz), crate::testing::RATE, |x| {
+                filter.tick(x, coefficients).all_pass(coefficients)
+            });
             // The measured phase is wrapped to -π to π.
             let wanted = f64::from(all_pass_phase(1_000.0, damping, hz, SAMPLE_RATE));
             let wrapped = (wanted + core::f64::consts::PI).rem_euclid(core::f64::consts::TAU) - core::f64::consts::PI;

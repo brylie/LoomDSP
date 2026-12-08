@@ -24,6 +24,9 @@
 
 use super::{one_pole, prewarp, svf, to_db, warped};
 
+/// The dampings of a chain's second-order sections, in the order they run.
+pub type Dampings = [f32; 4];
+
 /// The highest order: four second-order sections.
 pub const MAX_ORDER: u8 = 8;
 
@@ -39,7 +42,10 @@ pub enum Response {
     All,
 }
 
-/// The chain's settings for one sample. Computing them costs one tangent.
+/// The chain's settings for one sample. [`Coefficients::with_dampings`]
+/// costs one tangent; [`Coefficients::new`] also works out the dampings,
+/// four sines, so a module keeps [`section_dampings`] and calls
+/// `with_dampings` each sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Coefficients {
     response: Response,
@@ -56,21 +62,39 @@ fn damping(order: u8, k: u8) -> f32 {
     (2.0 * theta.sin()) as f32
 }
 
+/// The dampings of an order-`order` chain's sections, in the order they
+/// run: the highest damping first, so the section with a peak comes last
+/// (rule 11). The slots past `order / 2` are unused. For an even order these
+/// are [`super::butterworth_dampings`] reversed; this also covers odd
+/// orders, whose pole angles differ. They depend only on the order, so a
+/// module works them out when the order changes, not every sample.
+#[inline]
+pub fn section_dampings(order: u8) -> Dampings {
+    debug_assert!((1..=MAX_ORDER).contains(&order), "order {order}");
+    let pairs = order / 2;
+    core::array::from_fn(|i| {
+        let i = i as u8;
+        // `k` counts down from the pole nearest the real axis.
+        let k = if i < pairs { pairs - 1 - i } else { 0 };
+        damping(order, k)
+    })
+}
+
 impl Coefficients {
     /// The settings for `response` at `order`, 1 to [`MAX_ORDER`], and
     /// `cutoff_hz`, which must be above 0 and below half of `sample_rate`.
     #[inline]
     pub fn new(response: Response, order: u8, cutoff_hz: f32, sample_rate: f32) -> Self {
+        Self::with_dampings(response, order, section_dampings(order), cutoff_hz, sample_rate)
+    }
+
+    /// As [`Coefficients::new`], with the dampings from
+    /// [`section_dampings`] for the same `order`.
+    #[inline]
+    pub fn with_dampings(response: Response, order: u8, dampings: Dampings, cutoff_hz: f32, sample_rate: f32) -> Self {
         debug_assert!((1..=MAX_ORDER).contains(&order), "order {order}");
         let g = prewarp(cutoff_hz, sample_rate);
-        // Highest damping first, so the section with a peak comes last
-        // (rule 11). `k` counts down from the pole nearest the real axis.
-        let pairs = order / 2;
-        let sections = core::array::from_fn(|i| {
-            let i = i as u8;
-            let k = if i < pairs { pairs - 1 - i } else { 0 };
-            svf::Coefficients::from_gain(g, damping(order, k))
-        });
+        let sections = dampings.map(|damping| svf::Coefficients::from_gain(g, damping));
         Self {
             response,
             order,
@@ -113,7 +137,9 @@ impl Butterworth {
     }
 
     /// Processes one sample. `input` must be finite: NaN or infinity would
-    /// stay in the state until [`Butterworth::reset`].
+    /// stay in the state until [`Butterworth::reset`]. Each section's state
+    /// below [`super::FLUSH`] is set to 0, so the chain rings down to exact
+    /// zeros (rule 6).
     #[inline]
     pub fn tick(&mut self, input: f32, coefficients: Coefficients) -> f32 {
         debug_assert!(input.is_finite(), "input {input}");
@@ -126,6 +152,7 @@ impl Butterworth {
         let mut x = input;
         if order % 2 == 1 {
             let o = self.first.tick(x, first);
+            self.first.flush();
             x = match response {
                 Response::Low => o.low,
                 Response::High => o.high,
@@ -134,6 +161,7 @@ impl Butterworth {
         }
         for (section, c) in self.sections.iter_mut().zip(sections).take(usize::from(order / 2)) {
             let o = section.tick(x, c);
+            section.flush();
             x = match response {
                 Response::Low => o.low,
                 Response::High => o.high,
