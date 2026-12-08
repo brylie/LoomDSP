@@ -39,3 +39,42 @@ Smooth random curves in layers, each twice as fast and half as tall as the last.
 - Number: **Layers** (`layers`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+A smooth random curve with detail at many speeds, like the outline of a mountain range. **Rate** sets the speed of the slowest layer. Each extra layer, up to **Layers**, adds a wiggle twice as fast and half as tall, so one layer drifts and eight make a rough ridge.
+
+Use it where an LFO sounds too regular and Random too jumpy: a filter that breathes, a pitch that wavers, a pan that wanders. A reset plays the same curve again from the start, and the seed picks which curve.
+
+## Example patch
+
+Noise through a filter whose cutoff wanders.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Wandering Filter"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1"),
+        PatchModule(id: 2, kind: "loom.mod.fractal-noise@1", params: {"rate": 0.5, "layers": 5}),
+        PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
+        PatchModule(id: 4, kind: "loom.osc.noise@1"),
+        PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.6}),
+        PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (3, "out"), to: (5, "cutoff")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "lowpass"), to: (6, "in")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Living systems](../design/living-systems.md#fractal-noise-mt-mod-10)
+- [Repeatable randomness](../learn/repeatable-randomness.md)
+- [LFO](loom.mod.lfo.md)

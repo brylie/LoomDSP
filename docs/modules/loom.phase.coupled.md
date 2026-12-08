@@ -52,3 +52,49 @@ Four phases at their own rates that pull one another forward each time one wraps
 - Light: **Fired 4** (`fired4`): Flashes each time this phase fires.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Four phases that each run at their own rate and nudge the others forward each time one wraps. **Rate** is their middle rate, **Spread** how far apart the four rates are, and **Pull** how hard each wrap nudges the rest. With no pull they drift past one another; with enough pull they fall into step and fire together.
+
+Patch the **Fire** outputs to four sounds to hear a rhythm that tightens and loosens on its own, or use the **Phase** outputs to drive oscillators and other phase modules. The most interesting place is near the edge, where they almost lock. A reset puts every phase back at its start, and the seed picks the starts and the rates.
+
+## Example patch
+
+Two notes that start apart and fall into step.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Falling Into Step"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.transport@1"),
+        PatchModule(id: 2, kind: "loom.phase.coupled@1", params: {"rate": 3.0, "spread": 0.1, "pull": 0.15}),
+        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),
+        PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),
+        PatchModule(id: 5, kind: "loom.osc.sine@1"),
+        PatchModule(id: 6, kind: "loom.osc.sine@1", params: {"tune": 7.0}),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1"),
+        PatchModule(id: 8, kind: "loom.level.amplifier@1"),
+        PatchModule(id: 9, kind: "loom.mix.mixer@1", params: {"level1": 0.3, "level2": 0.3}),
+        PatchModule(id: 10, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (2, "fire1"), to: (3, "gate")),
+        PatchCable(from: (2, "fire2"), to: (4, "gate")),
+        PatchCable(from: (5, "out"), to: (7, "in")),
+        PatchCable(from: (6, "out"), to: (8, "in")),
+        PatchCable(from: (3, "out"), to: (7, "level")),
+        PatchCable(from: (4, "out"), to: (8, "level")),
+        PatchCable(from: (7, "out"), to: (9, "in1")),
+        PatchCable(from: (8, "out"), to: (9, "in2")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Coupled oscillators](../learn/coupled-oscillators.md)
+- [Phase and cycles](../learn/phase-and-cycles.md)
+- [Living systems](../design/living-systems.md#coupled-phases-mt-phase-10)
