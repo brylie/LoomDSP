@@ -8,6 +8,7 @@
 //! input layer to the Overlays. The capture uses the custom element's test
 //! app (`custom/pointer/tests.rs`), whose `Overlay` message opens one.
 
+use super::Hold;
 use crate::DragPhase::{self, Move, Start};
 use crate::SlidePhase::End;
 use crate::custom::pointer::tests as pad;
@@ -163,8 +164,7 @@ fn slide_then(between: impl FnOnce(&mut Harness<Shown>)) -> Vec<(UiId, f32, crat
     harness.app().slid.clone()
 }
 
-/// The position of the last report before the one at x 150, and the
-/// number of Ends.
+/// The number of Ends among `reports`.
 fn ends(reports: &[(UiId, f32, crate::SlidePhase)]) -> usize {
     reports.iter().filter(|(_, _, phase)| *phase == End).count()
 }
@@ -347,4 +347,21 @@ fn capture_goes_on_through_escape() {
         heard,
         [pad::Message::Began, pad::Message::Dragged(60.0), pad::Message::Done]
     );
+}
+
+/// `Hold::ALL` lists every hold, once: a hold the match answers but the
+/// list leaves out would never end. The match below has no wildcard, so a
+/// new hold does not build until it has a place here.
+#[test]
+fn all_lists_every_hold() {
+    let place = |hold: Hold| match hold {
+        Hold::Press => 0,
+        Hold::Thumb => 1,
+        Hold::Slide => 2,
+        Hold::DragSource => 3,
+        Hold::Capture => 4,
+    };
+    let mut places: Vec<usize> = Hold::ALL.into_iter().map(place).collect();
+    places.sort_unstable();
+    assert_eq!(places, (0..Hold::ALL.len()).collect::<Vec<_>>());
 }

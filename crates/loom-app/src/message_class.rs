@@ -2,11 +2,11 @@
 //! whether it can change the patch, whether a player asked for it, and what
 //! the frame meter counts it as (#1097).
 //!
-//! The answers used to live in separate lists, each with a wildcard, so a new
-//! message compiled with no answer and the lists drifted apart: a device
-//! poll kept autosave awake four times a second while audio was lost. Now
-//! one `match` with no wildcard gives all three, so a new variant does not
-//! build until someone classifies it. Whether a message runs while a
+//! One `match` with no wildcard gives all three, so a new variant does not
+//! build until someone classifies it, and the three answers cannot drift
+//! apart. *Why:* a list with a wildcard lets a new message through with no
+//! answer, as when a device poll kept autosave awake four times a second
+//! while audio was lost. Whether a message runs while a
 //! question is open is [`Message::allowed_during_question`], which has no
 //! wildcard either.
 
@@ -139,8 +139,7 @@ impl Message {
 
             // Focus leaving a field commits its draft (a value, the MIDI
             // range, a tag, the authors), so a focus move may change the
-            // patch (#900). It used to be listed as keeping it, with a
-            // hand call in its handler to make autosave look again.
+            // patch (#900), and autosave looks again by this class alone.
             Self::FocusMoved(_) => EDIT,
 
             // Everything else may change the patch.

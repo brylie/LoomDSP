@@ -28,7 +28,8 @@ pub(crate) enum Hold {
 
 impl Hold {
     /// Every hold, in the order they end. The capture goes last: ending it
-    /// settles the hover, which may end the others again, harmlessly.
+    /// settles the hover, which may end the others again, harmlessly. A
+    /// test checks it lists every hold (`all_lists_every_hold`).
     pub(crate) const ALL: [Self; 5] = [Self::Press, Self::Thumb, Self::Slide, Self::DragSource, Self::Capture];
 }
 
@@ -48,10 +49,13 @@ pub(crate) enum EndHolds {
 
 impl<A: App> Panels<'_, A> {
     /// Ends what the pointer holds for `why`, by the table of section 5,
-    /// rule 21, and clears the hover where the rule says. Every site that
-    /// ends a hold calls this. Returns true when what is drawn may have
-    /// changed, or, for [`EndHolds::Escape`], when Escape cancelled a drag,
-    /// so the key is taken.
+    /// rule 21, and clears the hover where the rule says. Every end of a
+    /// hold for one of the four reasons calls this. Returns true when what
+    /// is drawn may have changed, or, for [`EndHolds::Escape`], when Escape
+    /// cancelled a drag, so the key is taken. The two meanings agree today:
+    /// under Escape only (DragSource, Escape) changes anything, and no
+    /// pressed look moves, so a redraw is due exactly when the key is
+    /// taken.
     pub(crate) fn end_holds(&mut self, why: EndHolds) -> bool {
         let pressed = self.shown_pressed();
         let mut changed = false;
