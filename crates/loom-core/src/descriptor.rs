@@ -425,9 +425,18 @@ impl ModuleDescriptor {
         }
     }
 
-    /// Index of a display value by name.
-    pub fn display_index(&self, name: &str) -> Option<usize> {
-        self.displays.iter().position(|d| d.name == name)
+    /// Index of a display value by name. A `const fn`, like
+    /// [`input_index`](Self::input_index), so a module's display can be
+    /// named by a constant looked up from its descriptor.
+    pub const fn display_index(&self, name: &str) -> Option<usize> {
+        let mut i = 0;
+        while i < self.displays.len() {
+            if same_name(self.displays[i].name, name) {
+                return Some(i);
+            }
+            i += 1;
+        }
+        None
     }
 
     /// Parameter values as the patch keeps them: each transient parameter
