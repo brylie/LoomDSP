@@ -24,20 +24,20 @@ A module declares data slots in its descriptor, next to its parameters, as `Data
 |---|---|
 | `name` | Stable ID within the module, like a parameter name. |
 | `label`, `description` | Text, as for ports and parameters (ADR-0016). |
-| `kind` | Curve, pattern, buffer, notes, or tuning, with the options of [Panel widgets: data kinds](panel-widgets.md#data-kinds): wrap, symmetry, and marker names for a curve; for a pattern, what each lane holds (gates, values, both, or chords), the number of steps, and whether steps have attributes; channels, maximum length in seconds, frame length, the `wavetable` option, whether the slot widens its module ([ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md)), and whether it has a Keep with patch switch, for a buffer. The last two are not built yet ([#836](https://github.com/brylie/LoomDSP/issues/836)). In a [wavetable](wavetables.md#data-and-types) slot, the frame length is the default for a new file. |
+| `kind` | Curve, pattern, buffer, notes, tuning, or [lanes](#lanes), with the options of [Panel widgets: data kinds](panel-widgets.md#data-kinds): wrap, symmetry, and marker names for a curve; for a pattern, what each lane holds (gates, values, both, or chords), the number of steps, and whether steps have attributes; channels, maximum length in seconds, frame length, the `wavetable` option, whether the slot widens its module ([ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md)), and whether it has a Keep with patch switch, for a buffer. The last two are not built yet ([#836](https://github.com/brylie/LoomDSP/issues/836)). In a [wavetable](wavetables.md#data-and-types) slot, the frame length is the default for a new file. |
 | `saved` | Whether the slot is written with the patch. **Settled:** each slot decides. A loaded or drawn slot is normally saved; a scratch buffer can be declared never saved. This is fixed for the slot; Keep with patch is the player's choice for one place ([in the patch file](#in-the-patch-file), not built yet). |
 | `default` | What the slot holds in a new module: the kind's own empty value, a curve, for a pattern the steps that are on in each lane, or, for a wavetable slot, a built-in table ([wavetables](wavetables.md#the-table)). The registry refuses a built-in table on any other slot. *Why:* a scale starts with every pitch class in ([#309](https://github.com/brylie/LoomDSP/issues/309)). |
 
 - A module declares at most 8 slots.
 - The registry refuses two slots with one name, a name that is not a plain ID (lowercase ASCII letters, digits, and `_`), and limits that make no sense: a buffer with no length or more than 2 channels, a pattern with more than 8 lanes or 64 steps, a curve with more than 8 markers or two of one name, or a default that does not fit the slot. A curve slot that wraps needs a default that ends where it starts, so it cannot take the straight curve. Port and parameter names are not checked by this rule.
 - A widget bound to a slot of another kind is refused too (ADR-0024). Each widget brings that check: the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)), the step grid ([#287](https://github.com/brylie/LoomDSP/issues/287)), and the waveform ([#288](https://github.com/brylie/LoomDSP/issues/288)).
-- Unless the module declares another default, a new slot holds a straight curve from (0, 0) to (1, 1), an empty pattern, a silent buffer, or no notes.
+- Unless the module declares another default, a new slot holds a straight curve from (0, 0) to (1, 1), an empty pattern, a silent buffer, no notes, or no lanes.
 - A buffer slot can have a **Keep with patch** switch, on for a new module. The Buffer Reader's audio slot is the first ([Buffer Reader](buffer-reader.md), rule 17). What it writes is in [in the patch file](#in-the-patch-file). Not built yet ([#836](https://github.com/brylie/LoomDSP/issues/836)).
-- The module gets its own data from the engine with `PortIo::buffer`, `PortIo::curve`, `PortIo::pattern`, and `PortIo::notes`, beside its ports. A slot at its default reads as that default. It is lent for one call, and never changes during it. Nothing in the descriptor names another module, so storage belongs to one module. *Why:* sharing between modules needs rules for who owns and who writes. A reader owns its audio; a Buffer module that readers name comes with recording ([ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md)).
+- The module gets its own data from the engine with `PortIo::buffer`, `PortIo::curve`, `PortIo::pattern`, `PortIo::notes`, and `PortIo::lanes` (not built yet: M3.5), beside its ports. A slot at its default reads as that default. It is lent for one call, and never changes during it. Nothing in the descriptor names another module, so storage belongs to one module. *Why:* sharing between modules needs rules for who owns and who writes. A reader owns its audio; a Buffer module that readers name comes with recording ([ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md)).
 
 ## In the patch file
 
-Curves, patterns, notes, and imported tunings are written inline, under the module. The module IDs below are examples:
+Curves, patterns, notes, lanes, and imported tunings are written inline, under the module. The module IDs below are examples:
 
 ```ron
 PatchModule(id: 4, kind: "loom.seq.lanes@1", data: {
@@ -63,6 +63,12 @@ PatchModule(id: 8, kind: "loom.seq.note-cycle@1", data: {
         Note(pitch: 0.04, start: 0.5, length: 2.0, velocity: 0.6, chance: 0.5),
     ]),
 }),
+PatchModule(id: 9, kind: "loom.mod.automation@1", data: {
+    "lanes": Lanes(lanes: {
+        0: Lane(label: "Filter sweep", points: [(0.0, 0.2, 0.0), (256.0, 0.9, 0.4), (512.0, 0.2, 0.0)]),
+        2: Lane(points: [(128.0, 0.0, 0.0), (192.0, 0.6, 0.0)]),
+    }),
+}),
 ```
 
 - Step attributes are written only where they differ from their defaults (chance 1, repeat 1, no accent). Lists that are empty, and lanes and values past the last one that is not at its default, are left out.
@@ -77,7 +83,7 @@ PatchModule(id: 8, kind: "loom.seq.note-cycle@1", data: {
 - **A wavetable slot can hold a built-in table** by its name, with no file: `"table": Buffer(builtin: "harmonics")` ([wavetables](wavetables.md#in-the-patch-file)). Such an entry holds its name alone: one that also has `frame_length`, `slices`, or a `scale` is malformed, as these belong to a file.
 - A part that a slot holds and does not play has the same `data` map ([sub-patches](sub-patches.md#slots)).
 - **Data this build does not know** (a later kind, an unknown slot, or an unknown module) is kept as the patch's own text and written back exactly as it was, comments too, up to 256 KB per slot. All such data in one patch file has room for 4 MB of text. The shortest entries go first. What is past that is dropped, and a message says that saving the patch loses it. The patch still opens. *Why:* opening a patch in an older build and saving it must not lose work. *Why a limit:* every save and every autosave writes all of it.
-- **Data that this build knows has no such limit:** curves, patterns, notes, and audio names are never dropped because there are too many. This holds in an unknown module and an unknown slot too: it does not count towards the 4 MB. *Why:* the app must not save what it drops at the next open. The limit of 64 MB for a whole patch file is the only one, and a save that would pass it is [refused](files.md#when-something-fails).
+- **Data that this build knows has no such limit:** curves, patterns, notes, lanes, and audio names are never dropped because there are too many. This holds in an unknown module and an unknown slot too: it does not count towards the 4 MB. *Why:* the app must not save what it drops at the next open. The limit of 64 MB for a whole patch file is the only one, and a save that would pass it is [refused](files.md#when-something-fails).
 - **Adding past 4 MB is refused.** A paste, a duplicate, a library item, a library part in a slot, or a new member that would take the patch past it changes nothing, and the status bar says why: `Cannot paste: the patch would hold more than 4 MB of data that this version does not know`. A save and an autosave never refuse for this limit. *Why:* the app must not save what it drops at the next open.
   - **Two exceptions** can pass it: unlinking a tile that other tiles share, and a library item that grew. The next open then drops the longest entries, which are data from a newer version, with the message above.
   - A patch within a few hundred bytes of 4 MB can be saved slightly past it: a longer name of an audio file in text this build does not know, on Save As, adds bytes.
@@ -90,7 +96,7 @@ PatchModule(id: 8, kind: "loom.seq.note-cycle@1", data: {
 - **Data that the slot cannot show** is kept as text, and one message says so when the patch opens, or when a paste, a library item, or a library part brings it in: `Drums "Pattern": this version cannot show it, and drawing here replaces it`. For a slot that holds audio it says `this version cannot read it, and loading audio here replaces it`. The text stays until the player draws there or loads audio. *Why:* otherwise the slot looks empty, and the first stroke would lose the data without a word.
 - A module this build does not have keeps the text of its data as it is, uncut. So does a slot that has no place for its data. **One exception:** in such a module or slot, a curve, a pattern, or notes whose text is longer than 256 KB are cut to the limits of their kind, with the message.
 - **Memory:** a patch keeps data as its text until a slot holds it. It holds the values of patterns up to 64 MB, and past that the text of each, which is read again when a module takes it. The player notices no difference. Past the 64 MB, stack copies each hold a value of their own, read from that text. A patch with more modules than the engine holds is refused before any of them is built, with the message `too many modules`. Stereo copies and the parts of slots are counted later, when they are added. *Why:* a pattern can take 40 times the memory of its text, and a patch can come from anyone.
-- Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`, `Notes`, `Tuning`), and each pattern lane is one variant of another (`Steps`, `Chords`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change.
+- Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`, `Notes`, `Tuning`, `Lanes`), and each pattern lane is one variant of another (`Steps`, `Chords`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change.
 
 ### Curves
 
@@ -118,11 +124,12 @@ A Lanes slot holds up to 8 lanes of values over song position. It is a kind of i
 
 - **A beat is a quarter note,** as in [notes](#notes), in every time signature. A time signature change moves the bar lines, not the points.
 - **Each segment follows the curve's segment rule** (`Curve::value_at`, [panel widgets](panel-widgets.md#curve)). Two points at one beat are a jump.
-- **Up to 4,096 points in a lane.** In memory a point is 16 bytes, so a full slot is 512 KB. Written in full it is at most about 1.5 MB of patch text ([automation lanes](automation-lanes.md#limits-and-sizes)).
-- **A slot that holds no lane is not written,** as a slot at its default.
+- **Up to 4,096 points in a lane.** In memory a point is 16 bytes, so a full slot is 512 KB. Written in full, at up to about 50 bytes a point, it is at most about 1.6 MB of patch text ([automation lanes](automation-lanes.md#limits-and-sizes)).
+- **A slot that holds no lane is not written,** as a slot at its default. The form in the file is in [In the patch file](#in-the-patch-file).
 - **Lane heights are not data.** They are saved with the patch's view ([automation lanes](automation-lanes.md#in-the-patch-file)).
 - **Cut to fit:** places past 7 are left out. Of more than 4,096 points, the first 4,095 and the last are kept. A point left of the one before it is moved to the same beat. A negative or non-finite beat becomes 0; values and bends are limited to their range. A label is cleaned and cut to 64 characters.
-- **Reaching the audio thread, undo, and copies** are as for curves ([rule 1](#reaching-the-audio-thread)): built on the control thread, swapped at a buffer boundary, one undo step per gesture. Each lane is stored on its own, so a step and a swap copy only the lane that changed, at most 64 KB.
+- **Reaching the audio thread, undo, and copies** are as for curves ([rule 1](#reaching-the-audio-thread)): built on the control thread, swapped at a buffer boundary, one undo step per gesture. Each lane is stored on its own, so a step and a swap copy only the lane that changed, at most 64 KB ([Undo](#undo), [Copies](#copies)).
+- **The patch file's 64 MB is the only limit** on how many lanes and Automation modules a patch holds.
 
 ### Patterns
 
@@ -572,12 +579,12 @@ Rules for implementers, from ADR-0001 and ADR-0032. The graph holds a `SlotData`
 - Drawing on a curve, editing steps or notes, loading a file, and clearing a buffer are undo steps. One gesture is one step ([undo](undo.md)), named after the module and the slot's label: **change Envelope Shape**.
 - Audio a module records live is not an undo step. *Why:* recording is a performance action, like playing a note, and keeping every take would grow memory without limit. A module that wants overdub undo offers it as its own control.
 - An editor of drawn data (a curve, notes) makes its edit through `App::set_module_data`. The step grid sends its pattern with `App::send_grid` instead, inside the step that is open, so a press is not settled first.
-- Curve, pattern, and notes steps keep the slot before and after.
+- Curve, pattern, and notes steps keep the slot before and after. A lanes step keeps only the lane it changed, before and after, because each lane is stored on its own ([lanes](#lanes)).
 - Buffer steps keep their audio in memory, shared with the patch. The history may hold up to **256 MB** of audio that neither the patch nor the last copy holds. A step never holds a wavetable's levels: an undo builds them again ([wavetables](wavetables.md#data-and-types)). [Undo: Memory](undo.md#memory) says what is dropped past that, and what the player reads.
 
 ## Copies
 
-- **Copy and paste** of a module copies its data. Curves, patterns, and notes are in the clipboard text. Buffer audio is not: pasting in the same app copies the audio from memory, and pasting into another app gives a silent buffer with a status message ([clipboard](clipboard.md#audio)). *Why:* the clipboard is text ([clipboard](clipboard.md)), and megabytes of audio do not belong there.
+- **Copy and paste** of a module copies its data. Curves, patterns, notes, and lanes are in the clipboard text. A full Automation module is about 1.6 MB of text. Buffer audio is not: pasting in the same app copies the audio from memory, and pasting into another app gives a silent buffer with a status message ([clipboard](clipboard.md#audio)). *Why:* the clipboard is text ([clipboard](clipboard.md)), and megabytes of audio do not belong there.
 - **Stereo copies** of a module share its data (ADR-0020). A stereo buffer is one buffer with two channels.
 - **Stack copies and select members** in a sub-patch share the data of their one definition ([sub-patches](sub-patches.md#modes)).
 - **Slot swaps** (OQ-21): each part's data stays in the patch, keyed by the part, and comes back when the player swaps back. Data is never converted between parts ([sub-patches](sub-patches.md#slots)).

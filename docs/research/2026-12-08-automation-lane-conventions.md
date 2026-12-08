@@ -5,7 +5,9 @@
 - **Related decisions:** [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) (lanes over song time in a bottom dock), ADR-0011 (everything is a module), ADR-0018 (clean room).
 - **Related:** [Automation lanes specification](../design/automation-lanes.md), [Automation over song time](../learn/automation-over-song-time.md).
 
-This page is evidence, not a decision. It records, in our own words, what players of DAWs expect from automation lanes, so the specification can keep a convention on purpose or leave it with a reason. It is written from general knowledge of how these programs behave, as their users meet them. No manual text, screenshot, or source code was copied.
+**How strong this evidence is:** written on 2026-12-08 from general knowledge of these programs, with no sources read. Check each convention against the product's own documentation before relying on it.
+
+This page is evidence, not a decision. It records, in our own words, what players of DAWs expect from automation lanes, so the specification can keep a convention on purpose or leave it with a reason. No manual text, screenshot, or source code was read or copied.
 
 ## Where the convention comes from
 

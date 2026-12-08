@@ -37,7 +37,7 @@ A lane is a curve over song position. It is drawn in the dock, and it reaches th
 - **Outputs:** `lane1` to `lane8`, labelled "Lane 1" to "Lane 8". Each gives its lane's value, from 0 to 1. An output whose lane is not in use gives 0. The module runs once: its outputs carry one voice.
 - **Parameters:** none.
 - **Data:** one slot, `lanes`, of the [Lanes kind](module-data.md#lanes), saved with the patch.
-- **Face:** the [transfer curve](module-faces.md) archetype, as the Curve module's is, with song position as its input. It draws the lanes in use, stacked, each a thin line from the first point of any lane in the group to the last, with the playhead in white. It redraws on change, and the playhead while playing. Under reduced motion the playhead moves once a beat. An **Edit** button on the face opens the dock and moves focus to the group's first lane. The header stays the module's select-and-move handle.
+- **Face:** the [transfer curve](module-faces.md#the-archetypes) archetype, as the Curve module's is ([module faces](module-faces.md), the archetype table: Curve's face is "the value over the whole phase span ... with a white playhead"), with song position as its input. It draws the lanes in use, stacked, each a thin line from the first point of any lane in the group to the last, with the playhead in white. It redraws on change, and the playhead while playing. Under reduced motion the playhead moves once a beat. An **Edit** button on the face opens the dock and moves focus to the group's first lane. The header stays the module's select-and-move handle.
 - **Screen reader, on the tile:** "Automation, 3 lanes: Filter sweep, Delay mix, Drum thin. Bar 17." The values are read while the face has focus, at most every 250 ms (ADR-0053).
 
 ### Reading a lane
@@ -68,7 +68,7 @@ A lane is a curve over song position. It is drawn in the dock, and it reaches th
 
 **Status:** Agreed. Not built.
 
-The dock is the bottom placement of the editor host. The host's contract is the section "The editor host" of [panel widgets](panel-widgets.md), written by the Data and editors work (ADR-0079, not on main yet): the `Editor` trait, the bottom slot and its separator, its place in the region cycle ([ui-layer.md](ui-layer.md), section 6, rule 7), focus and Escape (Escape in the dock moves focus to the canvas and leaves the dock open), axes per editor, and the dock's height and open state as patch view state. This spec does not restate it; it links that section by name until it is on main. The dock placement itself is built with the Automation module, in M3.5. What lanes add:
+The dock is the bottom placement of the editor host ([panel widgets](panel-widgets.md), section "The editor host"; ADR-0079, not on main yet). The dock placement itself is built with the Automation module. What lanes add:
 
 ### Opening, and the title bar
 
@@ -99,7 +99,7 @@ The dock is the bottom placement of the editor host. The host's contract is the 
 ### The playhead and Follow
 
 - **The playhead** is a white line at the song position across every lane ("now", ADR-0052), with a dot where it meets each lane in view.
-- **Follow** is on in a new patch. While on, the view pages to the playhead when it leaves the view: the playhead goes to the left quarter. A scroll or a zoom by the player turns Follow off. The **Follow** toggle in the title bar turns it back on.
+- **Follow** is on whenever a patch opens. While on, the view pages to the playhead when it leaves the view: the playhead goes to the left quarter. A scroll or a zoom by the player turns Follow off. The **Follow** toggle in the title bar turns it back on. Follow is a live view mode: it is not saved, and turning it on or off does not mark the patch unsaved. *Why:* where the player is looking now is not part of the piece.
 - **Reduced motion:** the playhead moves once a beat, and the view pages with no animation ([reduced motion](../learn/reduced-motion.md)).
 
 ### Locate
@@ -118,6 +118,7 @@ The dock is the bottom placement of the editor host. The host's contract is the 
 - **Stack copies** share one definition's data ([module data](module-data.md#copies)), so they show as one group.
 - **A group shows only its lanes in use.** A lane is in use when the data holds it ([Lanes](module-data.md#lanes)).
 - **Lane numbers run across groups:** with two full groups, the second group's lanes are 9 to 16. The number is the lane's place in the dock's list, drawn at the left of its header and read as its position ("9 of 16"). It is not the lane's name. Deleting a group or a lane renumbers the lanes after it.
+- **Renaming:** double-click a lane's or a group's label in its header, or press Enter on it in the lane list. Either opens the same text field in the header. Enter keeps the text; Escape keeps the old name. A new lane's field opens empty (below).
 - **A lane's name** is its output's shown label, from the one function of [A port label from module data](#a-port-label-from-module-data): the player's label, else the descriptor's ("Lane 1"), with its group's name beside it. The tile, the dock, the matrix, undo, and the screen reader all name it so. *Why one name:* the number moves when lanes are added or deleted; the name does not.
 - **Identity:** a group's UI ID is `dock/automation/` and the module's flat ID; a lane's adds `lane/` and its place, 0 to 7; a point adds `point/` and its index ([UI layer](ui-layer.md), section 4). Never the dock number, so focus and the accessibility tree keep a lane when the numbers change.
 - **Each lane header** shows its number, its label, its height button, and its **targets**: what its output drives, "→ SVF Cutoff, Delay Mix", from the same data as the inspector's list of what an output drives ([modulation](modulation.md)). Hovering the header shows those links on the canvas, as hovering a source badge does. A group inside a sub-patch drives only what is inside it (ADR-0014), and its targets show that.
@@ -133,11 +134,14 @@ The dock is the bottom placement of the editor host. The host's contract is the 
 
 ### Lane heights
 
-- **Three heights:** **Large**, **Small**, and **Collapsed** (the header only). Starting sizes: 160, 48, and 24 px, as style tokens (ADR-0054). A new lane is Small.
-- **The height button** on a lane header steps through Large, Small, Collapsed. **Shift+Up** and **Shift+Down** on a focused lane make it taller or shorter by one step.
-- **Focus lane** makes one lane Large and every other lane in the dock that is Large become Small. Collapsed lanes stay collapsed. It is in the lane's menu, and **Space** on a focused lane does it.
-- **A group collapses** to its header with its disclosure mark, or Left on the group in the lane list (Tree View, below).
-- **Heights are view state:** saved with the patch's view, as a module's position is, never in the data slot, and never undo steps. A height change marks the patch unsaved, because a save would change the file ([files](files.md#what-counts-as-an-unsaved-change)). *Why no undo step:* heights do not change the sound, and stepping through them while working must not fill the undo history.
+A lane's height is flexible, with steps for quick changes (Brylie: "flexible height and some stepped collapsing where one can be big and the others smaller").
+
+- **Drag a lane's bottom edge** to any height from 24 px (collapsed, the header only) to 480 px, or the dock's height if that is less. The pointer shows the row-resize shape over the edge.
+- **Three steps:** **Large** (160 px), **Small** (48 px), and **Collapsed** (24 px), as style tokens (ADR-0054). A new lane is Small.
+- **The height button** on a lane header, and **Shift+Up** and **Shift+Down** on a focused lane, step to the next step above or below the lane's height, from any dragged height. **The keyboard route for the edge is the step keys.** *Why not the separator pattern:* a focusable edge on every lane would add one more stop to each of up to 64 lanes, which a keyboard or screen reader user must pass, and the three steps cover what a player needs from keys.
+- **Focus lane** makes one lane Large and every other lane in the dock taller than Small become Small. Collapsed lanes stay collapsed. It is in the lane's menu, and **Space** on a focused lane does it.
+- **A group collapses** to its header with its disclosure mark, or Left on the group in the lane list (Tree View, below). Right opens it again.
+- **Heights and group collapse are view state:** saved with the patch's view, as a module's position is, never in the data slot, and never undo steps. A height is saved in pixels at 100% UI scale. A change marks the patch unsaved, because a save would change the file ([files](files.md#what-counts-as-an-unsaved-change)). *Why no undo step:* heights do not change the sound, and stepping through them while working must not fill the undo history.
 
 ### Editing points
 
@@ -148,7 +152,7 @@ The dock uses the Curve's gestures ([panel widgets, Curve](panel-widgets.md#curv
 | Drag | Moves the point in time and value. It cannot pass its neighbours. | Up and down change the bend. | Scrolls (see the time axis) |
 | Shift-drag | 10 times finer | 10 times finer | |
 | Click | Selects the point | Selects the segment | Adds a point at the pointer |
-| Double-click | Removes the point | Resets the bend to straight | Adds one point, as a click does |
+| Double-click | Removes the point | Resets the bend to straight | Adds one point: the first click adds it, and the second click adds nothing |
 
 - **No end points are fixed:** any point can move in time, including the first and the last. *Why:* a lane has no 0 to 1 axis; it starts and ends where the player draws.
 - **Snap:** the title bar's **Snap** select list holds Off, Bar, Beat, and the note lengths 1/2 to 1/16 of the shared note-length list. In a new patch it is Beat. Ctrl (Cmd on macOS) held during a drag or a click turns snapping the other way: on when Snap is Off, off when it is on. With Snap Off this is the Curve's own rule. While snapping applies, values snap to sixteenths too, as the curve's grid does. The grid is drawn faintly while snapping applies.
@@ -169,7 +173,7 @@ The dock uses the Curve's gestures ([panel widgets, Curve](panel-widgets.md#curv
   | Ctrl+Enter (Cmd+Enter on macOS) | Goes inside the lane's curve |
   | Enter | On a lane or a group, opens its label field to rename it ([ui-layer.md](ui-layer.md), section 6, rule 13: Enter edits a cell) |
   | Space | Focus lane |
-  | Shift+Up, Shift+Down | The lane's height, one step |
+  | Shift+Up, Shift+Down | The lane's height, to the next step above or below |
   | Alt+Enter (Option+Return on a Mac), Shift+F10, the menu key | The lane's or the group's menu: Rename, Focus lane, Height, Add point at playhead, Delete lane; on a group, Add lane and Show module |
   | Escape | Moves focus to the canvas |
 
@@ -195,33 +199,28 @@ The dock uses the Curve's gestures ([panel widgets, Curve](panel-widgets.md#curv
 2. **The value belongs to the place.** A lane's value is a function of the song position and its data only. *Why:* the same bar sounds the same after a jump, a stop, or a reload (AGENTS.md rule 3).
 3. **Lane `n` always drives output `lane{n}`.** Adding or deleting a lane never moves another one. *Why:* a cable or an assignment never silently changes what it reads.
 4. **The player thinks in lanes.** Everything a piece of 64 lanes needs is done in the dock, without a step on the canvas. *Why:* Brylie's request; modules are how lanes are stored, not how they are found.
-5. **Heights and the dock's layout are view state.** *Why:* they do not change the sound.
+5. **Heights, group collapse, Snap, and the dock's height and open state are saved view state; Follow is a live mode and is not saved.** *Why:* none of them change the sound, and the first four describe how the player set up the piece's workspace.
 6. **The dock arranges nothing.** It holds no sections, clips, or tracks. *Why:* ADR-0011: what plays when is patched.
 
 ## In the patch file
 
-The lanes are module data ([module data](module-data.md#lanes)). The dock's view is saved beside the module positions. Its `open` and `height` are the editor host's view state; lanes add `follow`, `snap`, and each module's `lane_heights`. The field names are a sketch for the build, to match the host's:
+The lanes are module data, written as [module data](module-data.md#in-the-patch-file) says. The dock's view is saved beside the module positions. Its `open` and `height` are the editor host's view state; lanes add `snap`, and for each Automation module `lane_heights` and `lanes_collapsed`. This is a sketch: the editor host's field names decide, and the build matches them.
 
 ```ron
 Patch(
     version: 1,
-    dock: Some(Dock(open: true, height: 240.0, follow: false, snap: Bar)),
+    dock: Some(Dock(open: true, height: 240.0, snap: Bar)),
     modules: [
         PatchModule(id: 9, kind: "loom.mod.automation@1", position: Some((0.0, 600.0)),
-            lane_heights: [Large, Small, Collapsed],
-            data: {
-                "lanes": Lanes(lanes: {
-                    0: Lane(label: "Filter sweep", points: [(0.0, 0.2, 0.0), (256.0, 0.9, 0.4), (512.0, 0.2, 0.0)]),
-                    1: Lane(label: "Delay mix", points: [(128.0, 0.0, 0.0), (192.0, 0.6, 0.0)]),
-                    2: Lane(points: []),
-                }),
-            }),
+            lane_heights: {0: 160.0, 2: 24.0}, lanes_collapsed: true,
+            data: { /* the Lanes value, as module data says */ }),
     ],
 )
 ```
 
-- `follow` and `snap` are left out at their defaults (on, and Beat).
-- `lane_heights` lists the lanes in use in order, and is left out when every lane is Small.
+- `snap` is left out at its default, Beat. Follow is not saved.
+- `lane_heights` is keyed by the lane's place in its module, 0 to 7, as the UI IDs are, never by its place in the dock's list. *Why:* deleting a lane changes the list, not the places. A lane that is not listed is Small. The map is left out when every lane is Small.
+- `lanes_collapsed` is left out when the group is open.
 - Older patches without these fields open with the dock closed and every lane Small.
 
 ## Acceptance criteria
@@ -237,7 +236,8 @@ The automated ones are tests; the others are manual checks listed in the pull re
 - [ ] With a host source, Locate changes nothing and the status line says why (test).
 - [ ] The shown label of a lane's output is the player's label on the tile, in the inspector, in the matrix, in hover text, and in the accessibility tree, all from one function, and the descriptor's label when the label is empty (headless `Ui` tests).
 - [ ] **64 lanes from the dock alone:** from an empty patch, Add lane pressed 64 times gives 8 Automation modules with 8 lanes each, numbered 1 to 64, each press one undo step, with no canvas pan or zoom and no step on the canvas (headless `Ui` test).
-- [ ] Deleting a lane removes its cables and assignments in one undo step; undo brings back all of them (test).
+- [ ] Deleting a lane removes its points, label, cables, and assignments in one undo step, and the status line says how many links went (test).
+- [ ] Undoing a Delete lane brings back the lane, its label and points, and every cable and assignment of its output, at the same depths; redo removes them again (test).
 - [ ] A Lanes value past its limits is cut to fit as [module data](module-data.md#lanes) says, with a message; a 4,097th point is refused with the status line above (tests).
 - [ ] Renaming a lane keeps its cables and assignments and changes its name on the tile, in the dock, and in the matrix (headless `Ui` test).
 - [ ] A lane header lists its targets; dragging from it onto a control makes the same assignment as a drag from the port, and onto a control at another level makes none (headless `Ui` tests).
@@ -250,8 +250,15 @@ The automated ones are tests; the others are manual checks listed in the pull re
 - [ ] Escape steps out of a grab, a label being typed, and a lane's inside in turn, back to the lane list (headless `Ui` test).
 - [ ] The lane list's keys of the table above, including the no-fn routes for Home and End (headless `Ui` test).
 - [ ] Each lane and point has the name and value text above in the accessibility tree; collapsed lanes stay in it (headless `Ui` test).
-- [ ] Lane heights, the dock's height, open state, Follow, and Snap survive a save and reopen; changing them makes no undo step and marks the patch unsaved (test with a temporary file).
+- [ ] Lane heights in pixels, group collapse, Snap, and the dock's height and open state survive a save and reopen; changing them makes no undo step and marks the patch unsaved. Follow is on after every open, and turning it off marks nothing unsaved (test with a temporary file).
+- [ ] Dragging a lane's bottom edge sets any height from 24 px to the maximum; the height button and Shift+Up and Shift+Down step to the next step above or below from a dragged height (headless `Ui` test).
+- [ ] Focus lane, by Space and by the menu, makes the lane Large and every lane taller than Small become Small, and leaves collapsed lanes collapsed (headless `Ui` test).
+- [ ] A group collapses and opens by its mark and by Left and Right; its lanes stay in the accessibility tree with the group's `aria-expanded` false (headless `Ui` test).
+- [ ] A collapsed lane shows only its header and still takes focus and the lane list's keys (headless `Ui` test).
+- [ ] Double-clicking a label and pressing Enter on a lane open the same field; typing and Enter rename in one undo step; Escape keeps the old name (headless `Ui` test).
+- [ ] After Add lane, the new lane has focus and its label field is open and empty; Escape leaves the label empty and the lane named "Lane n" (headless `Ui` test).
 - [ ] A lane's GPU data is not rebuilt while only the playhead moves (canvas test).
+- [ ] With 64 full lanes (8 modules of 8 lanes of 4,096 points) and the dock open while playing, `loom-app --measure --bench-seconds 10` reports a frame rate within 10% of the same patch with the dock closed ([commands](../dev/commands.md)) (manual check, numbers in the pull request).
 - [ ] Under reduced motion the playhead moves once a beat (test).
 - [ ] With VoiceOver and with NVDA, the dock is announced as the Automation region, and a lane, a point, and the ruler read as above (manual check).
 - [ ] The Automation module's sheet is drawn and looked at ([module view](../dev/module-view.md)) (manual check).
@@ -261,12 +268,13 @@ The automated ones are tests; the others are manual checks listed in the pull re
 - **A Lanes slot** holds 8 lanes of up to 4,096 points ([module data](module-data.md#lanes)).
 - **Each lane is stored on its own,** so a gesture's undo step and its swap copy only the lane it changed: at most 64 KB. The 200 steps of the history ([undo](undo.md#memory)) then hold at most about 26 MB of lanes, each step's before and after counted.
 - **In memory,** a point is 16 bytes (an `f64` position, an `f32` value, an `f32` bend). A full module is 8 × 4,096 × 16 = 524,288 bytes, 512 KB, plus its labels. 64 full lanes are 4 MB.
-- **In the patch file,** a point written in full precision takes at most about 46 bytes, and a snapped point such as `(256.0, 0.9, 0.4), ` about 20. A full module is at most about 1.5 MB of text, and about 650 KB when snapped. The 64 MB patch limit ([files](files.md#when-something-fails)) holds about 40 full modules in the worst case.
+- **In the patch file,** a point takes up to about 50 bytes written in full precision, and a snapped point such as `(256.0, 0.9, 0.4), ` about 20. A full module is at most about 1.6 MB of text, and about 650 KB when snapped. The 64 MB patch limit ([files](files.md#when-something-fails)) holds about 40 full modules in the worst case.
+- **The 64 MB patch limit is the only limit** on how many lanes and Automation modules a patch holds.
 - *Why 4,096:* at 120 BPM it is about seven points a beat over five minutes, or one a beat over 34 minutes.
 
 ## Out of scope
 
-Named so they are not built by accident. None has an issue yet; the M3.5 build issue lists them as later work.
+Named so they are not built by accident.
 
 - A range or a unit per lane; lanes are 0 to 1, and an assignment's depth scales them.
 - Selecting a stretch of time, and copying, pasting, moving, or stretching points across it.
@@ -289,8 +297,9 @@ Named so they are not built by accident. None has an issue yet; the M3.5 build i
 | A port's label from data | A rule of its own, one function for every view | [A port label from module data](#a-port-label-from-module-data) |
 | Escape in the dock | Steps out; the dock is non-modal and does not close on Escape | [Opening](#opening-and-the-title-bar) |
 | Locate in the first version | Yes, as a transport jump on the anchor | [Locate](#locate) |
-| Lane heights | View state, saved with the patch's view, no undo step; a change marks the patch unsaved, as a move does | [Lane heights](#lane-heights) |
-| The Curve module and the dock (Brylie, 2026-12-08) | The Curve module edits in the larger view; the bottom dock is Automation's | ADR-0077 |
+| Lane heights (navigator, 2026-12-08) | Flexible: drag to any height, or step through Large, Small, Collapsed; saved in pixels with the patch's view, with group collapse; no undo step; a change marks the patch unsaved, as a move does | [Lane heights](#lane-heights) |
+| Follow (navigator, 2026-12-08) | A live view mode: on at every open, not saved, no unsaved mark | [The playhead and Follow](#the-playhead-and-follow) |
+| The Curve module and the dock (Brylie, 2026-12-08) | The Curve module edits in the larger view; the bottom dock is Automation's | ADR-0079 (the editor host) |
 
 ## Open points
 

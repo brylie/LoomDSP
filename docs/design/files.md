@@ -47,7 +47,7 @@ A draft being typed in a field also counts, though it is not in the history ([Te
 
 A patch whose panel was put right when it opened also counts ([saved format](panels.md#saved-format)). *Why:* saving it would change the file.
 
-A change to the Automation dock's Follow, Snap, or lane heights also counts, though it is not in the history ([automation lanes](automation-lanes.md#lane-heights); not built yet, M3.5). *Why:* they are saved in the patch, as positions are. The dock's own height and open state follow the editor host ([panel widgets](panel-widgets.md)).
+A change to the Automation dock's Snap, a lane's height, or a group's collapse also counts, though it is not in the history. Follow does not: it is not saved ([automation lanes](automation-lanes.md#lane-heights); not built yet, M3.5). *Why:* they are saved in the patch, as positions are. The dock's own height and open state follow the editor host ([panel widgets](panel-widgets.md)).
 
 Not counted: selection, pan, zoom, transport start or stop, playing notes, and Hold note. They are not in the patch file. Audio that loads after a patch was opened is not counted either: the patch is the one on disk.
 
