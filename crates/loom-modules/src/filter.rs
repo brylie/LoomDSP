@@ -12,6 +12,7 @@ use loom_core::{FillsRole, roles};
 use loom_dsp::filter::{crossover, ladder, one_pole, svf};
 use loom_rt::Smoothed;
 
+pub mod all_pass_stage;
 pub mod slope;
 #[cfg(test)]
 mod test_support;
@@ -199,7 +200,7 @@ static SVF_FACE: FaceSpec = FaceSpec {
 
 /// SVF's damping for a resonance: 0 to 1 maps to `k` = 2 to 0.02, a Q from
 /// 0.5 to 50.
-fn svf_damping(resonance: f32) -> f32 {
+pub(crate) fn svf_damping(resonance: f32) -> f32 {
     2.0 - 1.98 * resonance
 }
 
