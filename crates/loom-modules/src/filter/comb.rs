@@ -134,7 +134,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
         13,
         5,
         &[
-            Widget::select(0, 0, "form"),
+            Widget::select(3, 0, "form"),
             Widget::knob(1, 2, "frequency"),
             Widget::knob(5, 2, "feedback"),
             Widget::knob(5, 2, "depth"),

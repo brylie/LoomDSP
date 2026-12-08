@@ -153,7 +153,7 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
         13,
         5,
         &[
-            Widget::select(0, 0, "mode").wide(8),
+            Widget::select(2, 0, "mode").wide(8),
             Widget::knob(1, 2, "open"),
             Widget::knob(5, 2, "decay"),
             Widget::knob(9, 2, "resonance"),
