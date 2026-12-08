@@ -445,6 +445,9 @@ impl crate::App {
         // its range from the parameter the control moves.
         let views = view.map(|view| view.panel.widgets.as_slice());
         for (index, view) in views.unwrap_or_default().iter().enumerate() {
+            // A control with no caption, such as the Mixer's mutes, has only
+            // its parameter's ID here, which is no name to say.
+            let mut uncaptioned = false;
             let name = if let Some(name) = self.session.chord_lists.name(tile.id, index) {
                 // A chord list names the step it edits (p2-modules.md, The
                 // chord picker).
@@ -456,6 +459,7 @@ impl crate::App {
                 // as its hover text's title does, never the slot's ID.
                 view.hover.title.clone()
             } else {
+                uncaptioned = true;
                 crate::surface::widget_name(graph, hierarchy, tile.id, index).unwrap_or_default()
             };
             let of = |part| {
@@ -480,8 +484,10 @@ impl crate::App {
             .filter(|_| matches!(view.kind, loom_canvas::WidgetViewKind::Select { .. }))
             .and_then(|target| self.imported_words(target.module, target.index));
             let second = of(loom_canvas::ControlPart::Second);
-            // A surface's control keeps the name its user gave it.
+            // A surface's control keeps the name its user gave it. A module's
+            // control with no caption is named by its parameter's label.
             let name = match main {
+                Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
                 _ => name,
             };

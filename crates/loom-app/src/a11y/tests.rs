@@ -858,7 +858,8 @@ fn gate_shapers_hidden_times_are_not_reached() {
 
 /// A control with a short caption is named by its whole label when that has the
 /// caption in it, and by the caption when it does not (ui-layer.md, section 7,
-/// rule 18; WCAG 2.2, 2.5.3 Label in Name).
+/// rule 18; WCAG 2.2, 2.5.3 Label in Name). A control with no caption is named
+/// by its label.
 #[test]
 fn a_short_caption_is_not_a_controls_whole_name() {
     assert_eq!(whole_name("Thresh".into(), "Threshold"), "Threshold");
@@ -873,6 +874,10 @@ fn a_short_caption_is_not_a_controls_whole_name() {
     let names = ui.a11y_tree().names();
     let faders: Vec<_> = names.iter().filter(|name| name.starts_with("Level ")).collect();
     assert_eq!(faders, ["Level 1", "Level 2", "Level 3", "Level 4"]);
+    // A mute has no caption, so its parameter's label names it, not its ID.
+    let mutes: Vec<_> = names.iter().filter(|name| name.starts_with("Mute ")).collect();
+    assert_eq!(mutes, ["Mute 1", "Mute 2", "Mute 3", "Mute 4"]);
+    assert!(!names.iter().any(|name| name.starts_with("mute")), "{names:?}");
 }
 
 /// A widget with no name has no UI ID, so it gets no node, and the other
