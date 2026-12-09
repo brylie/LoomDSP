@@ -406,8 +406,13 @@ impl CanvasModel<'_> {
                 let style = plain(label_px, 1.2);
                 let figures = TextStyle { tabular: true, ..style };
                 let space = painter.measure(" ", style, None).width / zoom;
+                // The row each line starts on: a line too wide for its row
+                // takes the next as well, while the layout has one to spare
+                // (module-faces.md, The taps face, Readouts).
+                let mut at = 0_usize;
                 for (n, axes) in lines.iter().enumerate() {
-                    let y = row.y + (n as f32 + 0.5) * height;
+                    let y = row.y + (at as f32 + 0.5) * height;
+                    at += 1;
                     // Each readout is its label, then its number in tabular
                     // figures, right-aligned in a box as wide as its widest
                     // value, so a number that changes keeps its place
@@ -454,6 +459,32 @@ impl CanvasModel<'_> {
                     let mut pieces = pieces_of(false);
                     if total_of(&pieces) > row.width {
                         pieces = pieces_of(true);
+                    }
+                    let spare = usize::from(layout.readout_rows).saturating_sub(at) > lines.len() - n - 1;
+                    if total_of(&pieces) > row.width && pieces.len() == 1 && spare {
+                        // Wraps between its label and its value: the label
+                        // on this row, the value on the next, each in full.
+                        let piece = &pieces[0];
+                        painter.text(&one_line(
+                            piece.label,
+                            label_px,
+                            row.width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(row.x, y)),
+                            colour,
+                            clip,
+                        ));
+                        painter.text(&tabular(one_line(
+                            piece.number,
+                            label_px,
+                            row.width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(row.x, y + height)),
+                            colour,
+                            clip,
+                        )));
+                        at += 1;
+                        continue;
                     }
                     if total_of(&pieces) > row.width {
                         // "…" only as a last resort: a built-in face has

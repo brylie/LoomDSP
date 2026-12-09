@@ -57,7 +57,7 @@ Hysteresis adds a small dead band, so a noisy signal near the threshold does not
 
 Triggers an envelope whenever an LFO rises above a fixed threshold.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "LFO Comparator"),

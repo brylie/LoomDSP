@@ -117,7 +117,7 @@ fn an_xy_module_off_the_output_still_sends_pairs() {
     c.set_param(b, value, -0.5).unwrap();
     c.connect_named(a, "out", xy, "x").unwrap();
     c.connect_named(b, "out", xy, "y").unwrap();
-    let (x, y) = (c.output_ref(xy, "x_out").unwrap(), c.output_ref(xy, "y_out").unwrap());
+    let (x, y) = (c.output_ref(xy, "x").unwrap(), c.output_ref(xy, "y").unwrap());
     let input = c.input_ref(xy, "y").unwrap();
     c.add_probe_pair(x, y, Some(input)).unwrap();
     c.commit().unwrap();
@@ -155,7 +155,7 @@ fn stereo_x(with_y: bool) -> [f32; 2] {
     if with_y {
         c.connect_named(d, "out", xy, "y").unwrap();
     }
-    let (x, y) = (c.output_ref(xy, "x_out").unwrap(), c.output_ref(xy, "y_out").unwrap());
+    let (x, y) = (c.output_ref(xy, "x").unwrap(), c.output_ref(xy, "y").unwrap());
     let input = c.input_ref(xy, "y").unwrap();
     c.add_probe_pair(x, y, Some(input)).unwrap();
     c.commit().unwrap();

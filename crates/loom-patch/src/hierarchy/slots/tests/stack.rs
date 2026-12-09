@@ -62,7 +62,7 @@ fn remove_part_fades_a_thru_slot_and_lets_any_other_go_at_once() {
     let filter = hierarchy.id_at(&ModulePath::root(), 9).unwrap();
     let envelope = hierarchy.id_at(&ModulePath::root(), 10).unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &layout, filter, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, filter, "loom.filter.multimode@2")
         .expect("into an empty Filter slot");
     let fading = hierarchy
         .slot(filter)
@@ -91,7 +91,7 @@ fn remove_part_fades_a_thru_slot_and_lets_any_other_go_at_once() {
     assert!(
         state
             .held
-            .contains_key(&PartKey::Module("loom.filter.multimode@1".into()))
+            .contains_key(&PartKey::Module("loom.filter.multimode@2".into()))
     );
     assert!(hierarchy.is_hidden(svf), "the leaving part is not a tile");
     hierarchy.sync(&mut controller).expect("syncs while fading");
@@ -200,7 +200,7 @@ pub(super) fn stacked_slot(copies: u32) -> String {
             spread: {{"cutoff": 0.2}},
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {{"cutoff": 800.0}}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {{"cutoff": 800.0}}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -388,7 +388,7 @@ fn role_values_carry_through_an_empty_slot_and_a_reload() {
     let (mut controller, mut hierarchy) = load(&Patch::from_ron(&text).unwrap());
     let filter = hierarchy.id_at(&ModulePath::root(), 9).unwrap();
     hierarchy
-        .swap_to_module(&mut controller, &layout, filter, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, filter, "loom.filter.multimode@2")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(
@@ -430,7 +430,7 @@ pub(super) const NESTED_STACKS: &str = r#"Patch(
             copies: 2,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],

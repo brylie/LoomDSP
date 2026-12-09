@@ -50,7 +50,7 @@ const ARP_FILE: &str = r#"Patch(
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "pitch")),
-        PatchCable(from: (5, "beat-phase"), to: (3, "phase")),
+        PatchCable(from: (5, "beat_phase"), to: (3, "phase")),
         PatchCable(from: (6, "pitch"), to: (2, "reset")),
         PatchCable(from: (3, "out"), to: (4, "in")),
     ],
@@ -1216,7 +1216,7 @@ const COMB_FILE: &str = r#"Patch(
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
-        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+        PatchCable(from: (2, "low_pass"), to: (3, "in")),
     ],
     exposed: [Exposed(name: "cutoff", module: 2, param: "cutoff")],
     roles: ["loom.role.filter@1"],
@@ -1228,7 +1228,7 @@ const SLOT_HOST: &str = r#"Patch(
     metadata: Metadata(name: "Host"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}, position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((200.0, 0.0))),
         PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2))), position: Some((200.0, 0.0))),
@@ -1639,7 +1639,10 @@ fn a_library_part_past_the_data_limit_is_refused() {
     let data = crate::tests::unknown_data();
     let comb = COMB_FILE.replace("@1\", params: {\"cutoff\": 500.0}", &format!("@1\", {data}"));
     write(&dir.0, "Filters/Comb.ron", &comb);
-    let host = SLOT_HOST.replace("@1\", params: {\"cutoff\": 300.0}", &format!("@1\", {data}"));
+    let host = SLOT_HOST.replace(
+        "@2\", params: {\"resonance\": 0.0479128, \"cutoff\": 300.0}",
+        &format!("@2\", {data}"),
+    );
     let mut app = app_with(&host, &dir.0);
     let before = app.current_patch();
     let _ = app.send(Message::SwapSlot {
@@ -1863,4 +1866,24 @@ fn an_expose_drag_from_under_the_hint_says_both() {
     assert!(status.contains(&format!("{label} is exposed on Voice")), "{status}");
     assert!(status.contains(&copy), "{status}");
     assert_eq!(listener.hears(&mut ui), [status]);
+}
+
+/// An edit inside a linked instance that a message which keeps the patch
+/// finishes, such as an audio reconnect's `finish_edits`, still tells
+/// autosave: the unlink it makes changes the patch (#1097).
+#[test]
+fn an_unlink_at_the_end_of_an_edit_wakes_autosave() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let first = insert(&mut ui, "Voice", true);
+    let app = ui.app_mut();
+    let inside = app.session.hierarchy.path_of(ModuleId(first));
+    let generator = app.session.hierarchy.id_at(&inside, 2).unwrap();
+    app.show_level(&inside);
+    app.start_slider_edit();
+    app.set_param(generator.0, 0, 0.1);
+    app.session.document.settle();
+    app.finish_edits();
+    assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None, "unlinked");
+    assert!(!app.session.document.is_settled(), "autosave looks again");
 }

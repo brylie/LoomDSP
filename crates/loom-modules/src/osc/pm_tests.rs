@@ -1,4 +1,4 @@
-//! The oscillators' `pm` input (`docs/design/oscillators.md`, rules 10 to
+//! The oscillators' `phase_mod` input (`docs/design/oscillators.md`, rules 10 to
 //! 17): phase modulation in cycles, added after the own phase or a phase
 //! cable is chosen.
 
@@ -10,7 +10,7 @@ use loom_dsp::oscillator as shape;
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 4_800;
 
-/// The four oscillators, which all take `pm`.
+/// The four oscillators, which all take `phase_mod`.
 const OSCILLATORS: [&ModuleDescriptor; 4] = [&SINE, &SAW, &PULSE, &TRIANGLE];
 
 /// A new instance of `descriptor` at `RATE`, reset as the controller does.
@@ -29,7 +29,7 @@ fn create(descriptor: &ModuleDescriptor, params: &[(&str, f32)], max_block: usiz
     module
 }
 
-/// Renders an oscillator in one call. `phase` and `pm` are on cables when
+/// Renders an oscillator in one call. `phase` and `phase_mod` are on cables when
 /// given; otherwise they read their defaults: the own phase and 0.
 fn render(descriptor: &ModuleDescriptor, pitch: &[f32], phase: Option<&[f32]>, pm: Option<&[f32]>) -> Vec<f32> {
     let frames = pitch.len();
@@ -65,7 +65,7 @@ fn phase_of(pitch: &[f32]) -> Vec<f32> {
 }
 
 /// The raw `loom_dsp` shape of `descriptor` read at `phases`, as the
-/// module reads it with nothing added: no `shift`, no `pm`.
+/// module reads it with nothing added: no `shift`, no `phase_mod`.
 fn raw_shape(descriptor: &ModuleDescriptor, phases: &[f32]) -> Vec<f32> {
     match descriptor.id {
         "loom.osc.sine" => phases.iter().map(|&p| shape::sine(p)).collect(),
@@ -101,7 +101,7 @@ fn assert_bits(name: &str, got: &[f32], want: &[f32]) {
     }
 }
 
-/// Rule 16: with `pm` unplugged, each oscillator plays the raw shape at the
+/// Rule 16: with `phase_mod` unplugged, each oscillator plays the raw shape at the
 /// phase it would read without the input, bit for bit, on its own phase
 /// and on a phase cable. A cable outside 0 to 1, and one that runs
 /// backward, are read the same way too.
@@ -185,21 +185,21 @@ fn level_scaled(signal: &[f32], factor: f32) -> Vec<f32> {
     )
 }
 
-/// The sign of `pm`, with fixed numbers: on its own phase a Sine reads
-/// phase 0 at frame 0, so `pm` 0.25 reads the top of the wave and -0.25
+/// The sign of `phase_mod`, with fixed numbers: on its own phase a Sine reads
+/// phase 0 at frame 0, so `phase_mod` 0.25 reads the top of the wave and -0.25
 /// the bottom (rule 11).
 #[test]
 fn a_quarter_cycle_of_pm_reads_the_top_and_the_bottom() {
     let pitch = vec![0.0; 8];
     let up = render(&SINE, &pitch, None, Some(&[0.25; 8]));
     let down = render(&SINE, &pitch, None, Some(&[-0.25; 8]));
-    assert!(up[0] > 0.9999, "pm 0.25 at frame 0: {}", up[0]);
-    assert!(down[0] < -0.9999, "pm -0.25 at frame 0: {}", down[0]);
+    assert!(up[0] > 0.9999, "phase_mod 0.25 at frame 0: {}", up[0]);
+    assert!(down[0] < -0.9999, "phase_mod -0.25 at frame 0: {}", down[0]);
 }
 
-/// Each oscillator on its own phase with a moving `pm` equals Phase, then
-/// Phase Shift with `pm` at its `offset` input, then the same shape on a
-/// cable, bit for bit: `pm` is Phase Shift's sum, and the edges are
+/// Each oscillator on its own phase with a moving `phase_mod` equals Phase, then
+/// Phase Shift with `phase_mod` at its `offset` input, then the same shape on a
+/// cable, bit for bit: `phase_mod` is Phase Shift's sum, and the edges are
 /// smoothed from the same step (rules 12 and 14).
 #[test]
 fn pm_is_a_phase_shift_in_front_bit_for_bit() {
@@ -227,8 +227,8 @@ fn pm_is_a_phase_shift_in_front_bit_for_bit() {
 
 /// The band limit follows the speed the wave is really read at, forward
 /// and backward. At 220 Hz, Saw, Pulse, and Triangle on their own phase
-/// with `pm` from Phase Scale ×2 read at three times the pitch, and match
-/// the shape on Phase Scale ×3. With `pm` from Phase Scale ×4 reversed
+/// with `phase_mod` from Phase Scale ×2 read at three times the pitch, and match
+/// the shape on Phase Scale ×3. With `phase_mod` from Phase Scale ×4 reversed
 /// they read at minus three times, and match the shape on Phase Scale ×3
 /// reversed (rule 14).
 #[test]
@@ -285,7 +285,7 @@ fn line(signal: &[f32], bin: usize) -> f64 {
 /// A Sine keeps its pitch under phase modulation: its lines sit at the
 /// carrier plus and minus whole multiples of the modulator, at the Bessel
 /// levels of the index. The carrier (1,200 Hz) and the modulator (300 Hz)
-/// run on exact phase cables computed from integers, with a `pm` peak of
+/// run on exact phase cables computed from integers, with a `phase_mod` peak of
 /// 0.1, an index of 0.2π (rule 13).
 #[test]
 fn a_sine_under_pm_has_bessel_sidebands() {
@@ -313,7 +313,7 @@ fn a_sine_under_pm_has_bessel_sidebands() {
     assert!((bessel_j(2, index) - 0.048).abs() < 1e-3);
 }
 
-/// The modulator of the periodicity test: a `pm` peak of 0.3 at four times
+/// The modulator of the periodicity test: a `phase_mod` peak of 0.3 at four times
 /// the carrier, from the carrier's Phase through Phase Scale ×4, a Sine,
 /// and Scale.
 fn modulator_at_four_times(pitch: &[f32]) -> Vec<f32> {
@@ -321,7 +321,7 @@ fn modulator_at_four_times(pitch: &[f32]) -> Vec<f32> {
     level_scaled(&render(&SINE, pitch, Some(&four), None), 0.3)
 }
 
-/// The pitch holds under deep PM: at 48 kHz, a Sine at 300 Hz with a `pm`
+/// The pitch holds under deep PM: at 48 kHz, a Sine at 300 Hz with a `phase_mod`
 /// peak of 0.3 at 1,200 Hz repeats every 160 samples. The same modulator
 /// into `pitch` does not (rule 13).
 #[test]
@@ -347,9 +347,9 @@ fn upward_crossings(signal: &[f32], from: usize, to: usize) -> usize {
     (from..to).filter(|&n| signal[n - 1] < 0.0 && signal[n] >= 0.0).count()
 }
 
-/// A DC `pm` turns the wave and leaves its pitch: a Sine at 300 Hz with
-/// `pm` 0.3 crosses zero upward as often, over whole cycles counted from
-/// off frame 0, as with no `pm` (rule 11).
+/// A DC `phase_mod` turns the wave and leaves its pitch: a Sine at 300 Hz with
+/// `phase_mod` 0.3 crosses zero upward as often, over whole cycles counted from
+/// off frame 0, as with no `phase_mod` (rule 11).
 #[test]
 fn a_dc_pm_keeps_the_count_of_cycles() {
     const PERIOD: usize = 160;
@@ -362,7 +362,7 @@ fn a_dc_pm_keeps_the_count_of_cycles() {
 }
 
 /// A Sine on a phase cable that is not finite reads phase 0, whatever its
-/// `pm`, so it plays 0. A `pm` of NaN, then infinity, then 1e30 adds
+/// `phase_mod`, so it plays 0. A `phase_mod` of NaN, then infinity, then 1e30 adds
 /// nothing the wave cannot hold: the output stays finite, and the wave
 /// plays on afterwards as if nothing came (rule 15).
 #[test]
@@ -393,10 +393,10 @@ fn values_that_are_not_finite() {
     }
 }
 
-/// A call whose `pm` is 0 everywhere skips the sum, and plays the same, bit
+/// A call whose `phase_mod` is 0 everywhere skips the sum, and plays the same, bit
 /// for bit, as the sum would. A call of zeros and -0.0 is compared with one
-/// whose single nonzero `pm` at the end makes it take the sum: every frame
-/// before that one matches. A second call has its nonzero `pm` at frame 0
+/// whose single nonzero `phase_mod` at the end makes it take the sum: every frame
+/// before that one matches. A second call has its nonzero `phase_mod` at frame 0
 /// instead, and every frame from 2 on matches it, the last included (frame
 /// 1 reads its edge step from frame 0's moved phase). This holds on the
 /// own phase and on a cable that holds values outside the cycle, -0.0,
@@ -441,7 +441,7 @@ fn skipping_a_zero_pm_changes_no_bit() {
     }
 }
 
-/// The skip at every block size: `pm` moves for the first 300 frames, then
+/// The skip at every block size: `phase_mod` moves for the first 300 frames, then
 /// alternates 0 and -0.0. At block size 1 every later frame skips the sum;
 /// at 512 the first block takes it. The renders at 1, 77, and 512 must be
 /// the same, bit for bit, on the own phase and on a phase cable that runs
@@ -460,12 +460,12 @@ fn the_skip_is_the_same_at_every_block_size() {
         Harness::new(descriptor)
             .frames(2_000)
             .input("pitch", Signal::constant(0.05))
-            .input("pm", pm())
+            .input("phase_mod", pm())
             .check_block_sizes();
         Harness::new(descriptor)
             .frames(2_000)
             .input("phase", Signal::from_fn(|frame| 2.5 - frame as f32 * 0.0137))
-            .input("pm", pm())
+            .input("phase_mod", pm())
             .check_block_sizes();
     }
 }

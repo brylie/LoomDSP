@@ -53,7 +53,7 @@ If both inputs rise at once in Set/Reset or Toggle mode, reset wins. In Data mod
 
 Toggles an audio gate on and off with each press of a button.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Toggle Memory"),

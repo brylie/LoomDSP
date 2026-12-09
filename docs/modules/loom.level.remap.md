@@ -58,7 +58,7 @@ Clamp sets its two limits with one range control, but Remap has four ends, becau
 
 An LFO swings the level of a saw between 0.3 and 1, a slow tremolo that never goes silent.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Tremolo Range"),

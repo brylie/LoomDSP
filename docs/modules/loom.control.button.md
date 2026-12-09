@@ -47,7 +47,7 @@ In Toggle mode each click turns the gate on or off. In Momentary mode the gate i
 
 Controls an audio mute or envelope gate with a toggle button.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Manual Gate Button"),

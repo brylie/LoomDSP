@@ -125,8 +125,13 @@ fn arrows_move_the_highlight_and_stop_at_the_ends() {
     assert_eq!(browser.highlight(), last);
     let _ = browser.update(Message::Key(Nav::Down));
     assert_eq!(browser.highlight(), last);
+    // A page is the list's height; with no heading in it, that is the
+    // nearest whole number of rows and the spacing under them.
     let _ = browser.update(Message::Key(Nav::PageUp));
-    assert_eq!(browser.highlight(), last.saturating_sub(ROWS));
+    let rows = (LIST_HEIGHT / (ROW_HEIGHT + crate::style::SPACE_SMALL)).round() as usize;
+    let headings = browser.model().headings.iter().filter(|h| h.row > last - rows).count();
+    assert_eq!(headings, 0, "the last page holds no heading, so it counts rows only");
+    assert_eq!(browser.highlight(), last - rows);
     // A new query highlights the first result again.
     let _ = browser.update(Message::Query("a".into()));
     assert_eq!(browser.highlight(), 0);
@@ -200,7 +205,9 @@ fn slot_rows_list_the_roles_a_part_fills_after_the_modules() {
     assert_eq!(browser.library_rows()[0].0, modules + 6);
     let filter = &browser.model().rows[modules + 2];
     assert_eq!(filter.name, "Filter slot");
-    assert_eq!(filter.mark, SLOT_MARK);
+    // Under its heading, the slot row leaves out the mark it says.
+    assert_eq!(filter.mark, "");
+    assert_eq!(filter.group, Some(SLOTS_HEADING));
     assert!(!filter.library, "a slot row has no menu");
     assert_eq!(filter.id, list_id().with("role").with("loom.role.filter"));
 }
@@ -454,4 +461,98 @@ fn typing_in_the_search_changes_only_the_browser() {
         .clone();
     assert_ne!(now, shown, "the browser shows the new query");
     assert_eq!(after - before, 1, "only the browser was built again");
+}
+
+/// The browser with built-ins, slot rows, and one library item, on an
+/// empty search.
+fn every_group() -> Browser {
+    with_roles(vec![item_with_roles("Pad", &[])]).with_builtins(&crate::builtin::ALL)
+}
+
+/// An empty search shows a heading over each group, in order: `Built in`,
+/// the families in their order, `Slots`, `Your library`. Each heading
+/// stands over the first row of its group, and a module row under its
+/// family's heading shows no family word (module-browser.md, Headings).
+#[test]
+fn an_empty_search_heads_each_group_in_order() {
+    let browser = every_group();
+    let model = browser.model();
+    let texts: Vec<&str> = model.headings.iter().map(|heading| heading.text).collect();
+    let families: Vec<&str> = loom_core::Family::ALL
+        .into_iter()
+        .filter(|family| browser.results().iter().any(|d| d.family == *family))
+        .map(|family| family.label())
+        .collect();
+    let mut expected = vec![BUILTIN_MARK];
+    expected.extend(families);
+    expected.extend([SLOTS_HEADING, LIBRARY_HEADING]);
+    assert_eq!(texts, expected);
+    for heading in &model.headings {
+        assert_eq!(model.rows[heading.row].group, Some(heading.text));
+        if let Some(above) = heading.row.checked_sub(1) {
+            assert_ne!(model.rows[above].group, Some(heading.text), "{}", heading.text);
+        }
+    }
+    for (row, entry) in model.rows.iter().zip(&browser.results) {
+        match entry {
+            Entry::Module(d) => {
+                assert_eq!(row.mark, "", "{}", row.name);
+                assert_eq!(row.group, Some(d.family.label()), "{}", row.name);
+            }
+            Entry::Library(_) => assert_eq!(row.mark, LIBRARY_MARK),
+            Entry::Builtin(_) | Entry::Role(_) => assert_eq!(row.mark, ""),
+        }
+    }
+}
+
+/// A typed query shows no headings, and every row shows its mark again
+/// (module-browser.md, Headings).
+#[test]
+fn a_query_shows_no_headings_and_rows_show_their_marks() {
+    let mut browser = every_group();
+    let _ = browser.update(Message::Query("a".into()));
+    let model = browser.model();
+    assert!(model.headings.is_empty());
+    assert!(model.rows.iter().all(|row| row.group.is_none() && !row.mark.is_empty()));
+    for (row, entry) in model.rows.iter().zip(&browser.results) {
+        if let Entry::Module(d) = entry {
+            assert_eq!(row.mark, d.family.label(), "{}", row.name);
+        }
+    }
+}
+
+/// Page Down and Page Up move a page of the list's height, counting the
+/// headings in it, and land on the row nearest that far; the arrows move
+/// one row, across a heading too. The highlight is always a row
+/// (module-browser.md, Headings).
+#[test]
+fn page_keys_count_the_headings_and_land_on_a_row() {
+    let mut browser = every_group();
+    assert_eq!(browser.highlight(), 0, "the first row, not a heading");
+    let headings = browser.model().headings.clone();
+    let at = browser.highlight();
+    let _ = browser.update(Message::Key(Nav::PageDown));
+    let landed = browser.highlight();
+    let goal = top_of(&headings, at) + LIST_HEIGHT;
+    let far = (top_of(&headings, landed) - goal).abs();
+    for row in at + 1..browser.results.len() {
+        assert!(
+            far <= (top_of(&headings, row) - goal).abs(),
+            "row {landed} is no nearer than row {row}"
+        );
+    }
+    let passed = headings
+        .iter()
+        .filter(|heading| (1..=landed).contains(&heading.row))
+        .count();
+    assert!(passed > 0, "the first page passes a heading");
+    assert!(landed < ROWS, "a heading takes room, so fewer rows than a page");
+    let _ = browser.update(Message::Key(Nav::PageUp));
+    assert_eq!(browser.highlight(), 0);
+    // Down from the last row of a group lands on the next group's first.
+    let second = headings[1].row;
+    for _ in 0..second {
+        let _ = browser.update(Message::Key(Nav::Down));
+    }
+    assert_eq!(browser.highlight(), second);
 }

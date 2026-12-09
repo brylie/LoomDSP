@@ -667,7 +667,7 @@ fn major_then_minor(parts: &mut EngineParts, multiply: f32) {
     c.set_param_named(times, "multiply", multiply).unwrap();
     let trigger = c.add_module("loom.phase.trigger").unwrap();
     c.connect_named(times, "phase", trigger, "phase").unwrap();
-    c.connect_named(trigger, "trigger", scale, "next").unwrap();
+    c.connect_named(trigger, "trigger", scale, "clock").unwrap();
 }
 
 /// The sum of these pitches, as close as a sum in another order.

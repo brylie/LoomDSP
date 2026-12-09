@@ -18,6 +18,15 @@ pub enum Polarity {
 }
 
 impl Polarity {
+    /// The polarity in words, as help and the modulation chooser write it:
+    /// `unipolar` or `bipolar`.
+    pub const fn text(self) -> &'static str {
+        match self {
+            Self::Unipolar => "unipolar",
+            Self::Bipolar => "bipolar",
+        }
+    }
+
     /// Remaps `sample` from the polarity the output declares to this one.
     ///
     /// The same polarity returns `sample` unchanged. A bipolar source forced

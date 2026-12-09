@@ -14,7 +14,7 @@ const TWO_SCALES: &str = r#"Patch(
         PatchModule(id: 4, kind: "loom.pitch.scale@1"),
     ],
     cables: [
-        PatchCable(from: (2, "root"), to: (1, "next")),
+        PatchCable(from: (2, "root"), to: (1, "clock")),
         PatchCable(from: (2, "root"), to: (3, "in")),
     ],
 )"#;

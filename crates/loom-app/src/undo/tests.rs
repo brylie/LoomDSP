@@ -829,7 +829,7 @@ fn an_undo_that_empties_a_slot_leaves_room_for_the_rest_of_its_step() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@2".into()),
     );
     let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![5])));
     one_step_since(&mut app, &before);
@@ -855,7 +855,7 @@ fn a_step_whose_slot_is_gone_is_refused() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@2".into()),
     );
     let step = app.session.edits.history.undo_step().cloned().expect("the swap's step");
     app.dissolve_slot(9);
@@ -881,7 +881,7 @@ fn a_swapped_part_is_counted_once() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@2".into()),
     );
     swap(&mut app, 9, crate::slots::SwapTarget::Empty);
     // Room for the part and its fade, and no more.
@@ -905,7 +905,7 @@ fn one_slot_and_stereo() -> String {
             r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),"#,
             r#"PatchModule(id: 6, kind: "loom.level.amplifier@1"),
         PatchModule(id: 7, kind: "loom.mix.join@1"),
-        PatchModule(id: 8, kind: "loom.filter.multimode@1"),"#,
+        PatchModule(id: 8, kind: "loom.filter.multimode@2"),"#,
         )
         .replace(
             r#"PatchCable(from: (6, "out"), to: (3, "in")),"#,
@@ -927,7 +927,7 @@ fn an_undo_that_restores_a_stereo_module_counts_its_copies() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@2".into()),
     );
     let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![8])));
     one_step_since(&mut app, &before);
@@ -951,7 +951,7 @@ const STEREO_STACK: &str = r#"Patch(
             copies: 4,
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
                 PatchModule(id: 10, kind: "loom.struct.slot@1", label: Some("Tone"), slot: Some(Slot(role: "loom.role.filter@1"))),
@@ -1035,7 +1035,7 @@ fn a_refused_fill_leaves_the_slot_a_step_empties_untouched() {
     swap(
         &mut app,
         first,
-        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@2".into()),
     );
     swap(&mut app, tone, crate::slots::SwapTarget::Empty);
     one_step_since(&mut app, &before);
@@ -1062,13 +1062,13 @@ const STEREO_INTO_SVF: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
         PatchModule(id: 2, kind: "loom.mix.join@1"),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "left")),
         PatchCable(from: (2, "out"), to: (3, "in")),
-        PatchCable(from: (3, "lowpass"), to: (4, "in")),
+        PatchCable(from: (3, "low_pass"), to: (4, "in")),
     ],
 )"#;
 
@@ -1109,14 +1109,14 @@ fn an_undo_that_widens_a_kept_module_at_the_limit() {
 fn a_removal_yields_its_fade_when_a_width_was_stale() {
     let text = one_slot_and_stereo()
         .replace(
-            r#"PatchModule(id: 8, kind: "loom.filter.multimode@1"),"#,
-            r#"PatchModule(id: 8, kind: "loom.filter.multimode@1"),
+            r#"PatchModule(id: 8, kind: "loom.filter.multimode@2"),"#,
+            r#"PatchModule(id: 8, kind: "loom.filter.multimode@2"),
         PatchModule(id: 10, kind: "loom.level.amplifier@1"),"#,
         )
         .replace(
             r#"PatchCable(from: (7, "out"), to: (8, "in")),"#,
             r#"PatchCable(from: (7, "out"), to: (8, "in")),
-        PatchCable(from: (8, "lowpass"), to: (10, "in")),"#,
+        PatchCable(from: (8, "low_pass"), to: (10, "in")),"#,
         );
     let mut app = app_with_room(&text, 8);
     assert_eq!(
@@ -1128,7 +1128,7 @@ fn a_removal_yields_its_fade_when_a_width_was_stale() {
     swap(
         &mut app,
         9,
-        crate::slots::SwapTarget::Module("loom.filter.multimode@1".into()),
+        crate::slots::SwapTarget::Module("loom.filter.multimode@2".into()),
     );
     let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Delete(vec![8])));
     one_step_since(&mut app, &before);

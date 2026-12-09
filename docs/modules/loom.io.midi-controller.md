@@ -51,7 +51,7 @@ Most controllers send 128 steps, so a slow move can sound stepped. Smoothing gli
 
 The modulation wheel opens a filter on a saw.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Mod Wheel Filter"),

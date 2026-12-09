@@ -512,17 +512,17 @@ fn envelope_returns_to_base_sustain() {
 #[test]
 fn divide_returns_to_base_n_and_offset() {
     fn run(how: Option<Removal>) -> (Vec<f32>, Vec<f32>) {
-        let mut rig = Rig::new("loom.clock.divide", &[("n", 2.0), ("offset", 0.0)]);
+        let mut rig = Rig::new("loom.clock.divide", &[("division", 2.0), ("offset", 0.0)]);
         let controller = &mut rig.parts.controller;
         let phase = controller.add_module("loom.phase.generator").unwrap();
         let triggers = controller.add_module("loom.phase.trigger").unwrap();
         controller.connect_named(phase, "phase", triggers, "phase").unwrap();
         controller
-            .connect_named(triggers, "trigger", rig.sink, "trigger")
+            .connect_named(triggers, "trigger", rig.sink, "clock")
             .unwrap();
         if how.is_some() {
-            // n goes to 4 and offset to 1.
-            rig.assign("n", 2.0 / 63.0);
+            // Division goes to 4 and offset to 1.
+            rig.assign("division", 2.0 / 63.0);
             rig.assign("offset", 1.0 / 63.0);
         }
         rig.listen("trigger", "trigger");
@@ -545,12 +545,12 @@ fn divide_returns_to_base_n_and_offset() {
 #[test]
 fn note_in_returns_to_base_channel_and_bend_range() {
     fn run(how: Option<Removal>) -> (Vec<f32>, Vec<f32>) {
-        let mut rig = Rig::new("loom.io.midi-note", &[("channel", 0.0), ("bend-range", 2.0)]);
+        let mut rig = Rig::new("loom.io.midi-note", &[("channel", 0.0), ("bend_range", 2.0)]);
         if how.is_some() {
             // The channel goes to 2, which ignores channel 1 below, and the
             // bend range goes to 12 semitones.
             rig.assign("channel", 2.0 / 16.0);
-            rig.assign("bend-range", 10.0 / 48.0);
+            rig.assign("bend_range", 10.0 / 48.0);
         }
         rig.listen("pitch", "gate");
         rig.render(256);
@@ -696,7 +696,7 @@ fn depth_zero_added_during_a_glide_continues_the_glide() {
     assert_close(&with, &without, 1e-5);
 
     let turn = Turn::new("cutoff", 200.0, 8_000.0);
-    let run = |assign| glide_with_depth_zero("loom.filter.multimode", &turn, "lowpass", noise_in, assign);
+    let run = |assign| glide_with_depth_zero("loom.filter.multimode", &turn, "low_pass", noise_in, assign);
     assert_close(&run(true), &run(false), 1e-4);
 
     let phase = |rig: &mut Rig| {
@@ -724,7 +724,7 @@ fn depth_zero_continues_the_glide_in_eq_crossover_and_dynamics() {
     let run = |assign| glide_with_depth_zero("loom.filter.crossover", &turn, "low", noise_in, assign);
     assert_close(&run(true), &run(false), 1e-4);
 
-    let turn = Turn::new("output", 0.0, -12.0);
+    let turn = Turn::new("output", 1.0, 0.251189);
     let run = |assign| glide_with_depth_zero("loom.fx.dynamics", &turn, "out", noise_in, assign);
     assert_close(&run(true), &run(false), 1e-4);
 

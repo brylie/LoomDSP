@@ -29,8 +29,8 @@ Shows its input over time. Passes the input through unchanged.
 |---|---|---|---|
 | **Window** (`window`) | 0.001 to 1 s, logarithmic | 0.02 s | The time shown across the display. |
 | **Auto** (`auto`) | Off or On | On | Triggers halfway between the signal's lowest and highest values. |
-| **Level** (`level`) | -10 to 10. Control ranges -1 to 1, -10 to 10 (default -1 to 1) | 0 | The trigger level while Auto is Off. |
-| **Slope** (`slope`) | Rising or Falling | Rising | Which edge starts the trace. |
+| **Threshold** (`threshold`) | -10 to 10. Control ranges -1 to 1, -10 to 10 (default -1 to 1) | 0 | The level that starts the trace while Auto is Off. |
+| **Edge** (`edge`) | Rising or Falling | Rising | Which edge starts the trace. |
 
 ## Panel
 
@@ -39,7 +39,7 @@ Shows its input over time. Passes the input through unchanged.
 - Scope: **Out** (`out`)
 - Knob: **Window** (`window`)
 - Toggle: **Auto** (`auto`)
-- Knob: **Level** (`level`)
+- Knob: **Threshold** (`threshold`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -53,7 +53,7 @@ Window sets how much time the display shows. With Auto On, the trace starts wher
 
 Displays an LFO triangle wave before it modulates a filter cutoff.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Scope Waveform"),
@@ -61,14 +61,14 @@ Patch(
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"shape": 1}),
         PatchModule(id: 2, kind: "loom.display.scope@1"),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
         PatchCable(from: (2, "out"), to: (4, "cutoff")),
         PatchCable(from: (3, "out"), to: (4, "in")),
-        PatchCable(from: (4, "lowpass"), to: (5, "in")),
+        PatchCable(from: (4, "low_pass"), to: (5, "in")),
     ],
 )
 ```

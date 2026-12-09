@@ -1853,7 +1853,7 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 x: OutputRef { module, port: x_port },
                 y: OutputRef { module, port: y_port },
                 y_input: (y_port < d.inputs.len()).then_some(loom_core::InputRef { module, port: y_port }),
-                time: param("time", 0.02),
+                time: param("window", 0.02),
                 range: XY_RANGES[choice.min(XY_RANGES.len() - 1)],
                 rotate: param("rotate", 0.0) >= 0.5,
             });

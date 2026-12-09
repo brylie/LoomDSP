@@ -15,9 +15,9 @@ use loom_core::{
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
 };
 
-/// The rate names, in order from 0. Each length comes straight, dotted, and
+/// The note lengths, in order from 0, shared by every module that offers one (ADR-0075). Each length comes straight, dotted, and
 /// triplet, from 4 bars down to 1/32.
-pub(crate) const RATE_NAMES: &[&str] = &[
+pub(crate) const NOTE_LENGTHS: &[&str] = &[
     "4 bars",
     "4 bars dotted",
     "4 bars triplet",
@@ -44,11 +44,11 @@ pub(crate) const RATE_NAMES: &[&str] = &[
     "1/32 triplet",
 ];
 
-/// Index of the default rate, 1/4.
+/// Index of the default note length, 1/4.
 const QUARTER: usize = 12;
 
 /// The ratio names, in order from 0: slowest first, as the rates run, so a
-/// Ratio knob turned to the right makes its gate faster, as Rate does.
+/// Ratio knob turned to the right makes its gate faster, as Note length does.
 pub(crate) const RATIO_NAMES: &[&str] = &[
     "1/16", "1/15", "1/14", "1/13", "1/12", "1/11", "1/10", "1/9", "1/8", "1/7", "1/6", "1/5", "1/4", "1/3", "1/2",
     "Same", "2 times", "3 times", "4 times", "5 times", "6 times", "7 times", "8 times", "9 times", "10 times",
@@ -58,10 +58,10 @@ pub(crate) const RATIO_NAMES: &[&str] = &[
 /// Index of the ratio "Same", the default.
 const SAME: usize = 15;
 
-/// Lowest swing, in percent: even.
-const SWING_MIN: f32 = 50.0;
-/// Highest swing, in percent: 4:1.
-const SWING_MAX: f32 = 80.0;
+/// Lowest swing, as a share: even.
+const SWING_MIN: f32 = 0.5;
+/// Highest swing, as a share: 4:1.
+const SWING_MAX: f32 = 0.8;
 
 /// A swing parameter: the share of each pair of cycles that the first one
 /// takes, in percent, not smoothed (clock.md, Swing).
@@ -73,9 +73,10 @@ const fn swing_param(name: &'static str, label: &'static str, description: &'sta
         min: SWING_MIN,
         max: SWING_MAX,
         default: SWING_MIN,
-        unit: "%",
+        unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .percent()
 }
 
 /// A ratio parameter: a choice of [`RATIO_NAMES`], default "Same".
@@ -141,7 +142,7 @@ pub use start_reset::START_RESET;
 /// swing, and three more gates at their own ratio and swing.
 pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
     id: "loom.clock.clock",
-    version: 1,
+    version: 2,
     name: "Clock",
     category: "Clock",
     family: loom_core::Family::TimeAndRhythm,
@@ -152,7 +153,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "Rises from 0 to 1 once per cycle of the rate, counted from bar 1.",
+            description: "Rises from 0 to 1 once per note length, counted from bar 1.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::PerChannel,
@@ -193,8 +194,8 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[
         ParamSpec {
-            name: "rate",
-            label: "Rate",
+            name: "note",
+            label: "Note length",
             description: "The length of one cycle: 4 bars to 1/32, straight, dotted, or triplet.",
             min: 0.0,
             max: 23.0,
@@ -203,17 +204,18 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(RATE_NAMES),
+        .choices(NOTE_LENGTHS),
         ParamSpec {
             name: "width",
             label: "Width",
             description: "How much of each cycle every gate is high.",
-            min: 1.0,
-            max: 99.0,
-            default: 50.0,
-            unit: "%",
+            min: 0.01,
+            max: 0.99,
+            default: 0.5,
+            unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .percent(),
         swing_param(
             "swing",
             "Swing",
@@ -222,7 +224,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         ratio_param(
             "ratio2",
             "Ratio 2",
-            "How fast Gate 2 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
+            "How fast Gate 2 runs compared with Note length. From 1/16 (slower) to 16 times (faster). Same follows Note length.",
         ),
         swing_param(
             "swing2",
@@ -232,7 +234,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         ratio_param(
             "ratio3",
             "Ratio 3",
-            "How fast Gate 3 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
+            "How fast Gate 3 runs compared with Note length. From 1/16 (slower) to 16 times (faster). Same follows Note length.",
         ),
         swing_param(
             "swing3",
@@ -242,7 +244,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         ratio_param(
             "ratio4",
             "Ratio 4",
-            "How fast Gate 4 runs compared with Rate. From 1/16 (slower) to 16 times (faster). Same follows Rate.",
+            "How fast Gate 4 runs compared with Note length. From 1/16 (slower) to 16 times (faster). Same follows Note length.",
         ),
         swing_param(
             "swing4",
@@ -251,7 +253,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Clock::new())),
-    // Each column holds one kind of control: Rate and the ratios, Width,
+    // Each column holds one kind of control: Note length and the ratios, Width,
     // the swings, and the lights. The space under Width says the gates share
     // it (clock.md, Clock details, Panel).
     panel: Panel::new(
@@ -259,7 +261,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         gate_row(4) + KNOB_ROWS,
         &[
             Widget::face(0, 0, COLUMNS, crate::phase::RING_ONE_ROWS, &CLOCK_FACE),
-            Widget::knob(0, MAIN_ROW, "rate"),
+            Widget::knob(0, MAIN_ROW, "note").captioned("Note"),
             Widget::knob(3, MAIN_ROW, "width"),
             Widget::knob(6, MAIN_ROW, "swing"),
             Widget::light(9, MAIN_ROW, "fired").beside_knobs(),
@@ -295,7 +297,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
 /// transport; its rate is its mode (module-faces.md, Which phase ring is
 /// which).
 static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
-    mode: Some("rate"),
+    mode: Some("note"),
     ..crate::phase::ring_face(
         &[],
         loom_core::RingForm::One {
@@ -307,8 +309,8 @@ static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
     )
 };
 
-/// Index of `rate`.
-const RATE: usize = CLOCK.param_index("rate").unwrap();
+/// Index of `note`.
+const RATE: usize = CLOCK.param_index("note").unwrap();
 /// Index of `width`.
 const WIDTH: usize = CLOCK.param_index("width").unwrap();
 /// Index of each output's swing: the main output's, then gates 2 to 4.
@@ -356,9 +358,9 @@ pub(crate) fn rate_seconds(index: usize, tempo: f64, quarters_per_bar: f64) -> f
     rate_beats(index, quarters_per_bar) * 60.0 / tempo
 }
 
-/// A rate parameter value as an index into [`RATE_NAMES`]. NaN gives 0.
+/// A rate parameter value as an index into [`NOTE_LENGTHS`]. NaN gives 0.
 pub(crate) fn rate_index(value: f32) -> usize {
-    (value.round().max(0.0) as usize).min(RATE_NAMES.len() - 1)
+    (value.round().max(0.0) as usize).min(NOTE_LENGTHS.len() - 1)
 }
 
 /// A ratio parameter value as an index into [`RATIO_NAMES`]. NaN gives 0.
@@ -377,7 +379,7 @@ pub(crate) fn ratio_beats(index: usize, beats: f64) -> f64 {
     }
 }
 
-/// A swing parameter value inside its range, in percent. NaN gives even.
+/// A swing parameter value inside its range, as a share. NaN gives even.
 fn held_swing(value: f32) -> f32 {
     if value.is_nan() {
         SWING_MIN
@@ -394,7 +396,7 @@ struct Output {
     active: (usize, usize),
     /// The pair the held swing belongs to; `None` reads it again.
     pair: Option<i64>,
-    /// The swing held for this pair, in percent.
+    /// The swing held for this pair, as a share.
     swing: f32,
     wrap: WrapDetector,
     /// The gate's level on the last frame.
@@ -433,7 +435,7 @@ impl Output {
 struct Clock {
     rate: usize,
     width: f32,
-    /// Each output's swing parameter, in percent.
+    /// Each output's swing parameter, as a share.
     swings: [f32; GATES],
     /// Each output's ratio; the main output's is always "Same".
     ratios: [usize; GATES],
@@ -444,7 +446,7 @@ impl Clock {
     fn new() -> Self {
         Self {
             rate: QUARTER,
-            width: 50.0,
+            width: 0.5,
             swings: [SWING_MIN; GATES],
             ratios: [SAME; GATES],
             outputs: [Output::new(), Output::new(), Output::new(), Output::new()],
@@ -480,7 +482,7 @@ impl Module for Clock {
         for i in 0..phase_out.len() {
             // A modulated value counts for this frame only.
             let rate = rate_mod.map_or(i, self.rate, rate_index);
-            let width = width_mod.at_or(i, self.width).clamp(1.0, 99.0) * 0.01;
+            let width = width_mod.at_or(i, self.width).clamp(0.01, 0.99);
             let rate_beats = rate_beats(rate, quarters_per_bar);
             for (n, output) in self.outputs.iter_mut().enumerate() {
                 let ratio = match n {
@@ -505,7 +507,7 @@ impl Module for Clock {
                     // Even: the rate phase itself, bit for bit.
                     transport.phase_at(i, beats)
                 } else {
-                    place.phase(f64::from(output.swing) / 100.0)
+                    place.phase(f64::from(output.swing))
                 };
                 let fired = playing && output.wrap.wrapped(phase);
                 // Rises only on a wrap; falls once the phase reaches the

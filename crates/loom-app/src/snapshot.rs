@@ -498,7 +498,8 @@ pub struct Widget {
     /// A meter's peak hold readout. Empty for other widgets.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub hold: String,
-    /// The value as text, for controls.
+    /// The value as text, for controls, a face's words, or a step grid's
+    /// lanes, each with its name and summary.
     pub text: String,
     /// "above the range" or "below the range", while the value is past an
     /// end of the control's travel. Left out otherwise.
@@ -680,6 +681,18 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
 }
 
 impl App {
+    /// The step grid `index` on tile `tile` as text: each lane's name and
+    /// summary, out of the cells the canvas draws.
+    fn grid_text(&self, tile: u32, index: usize, view: &loom_canvas::GridView) -> String {
+        let widgets = &self.session.data_widgets;
+        let cells = crate::a11y::tree::GridCells {
+            data: widgets.views().grid(tile, index).cloned().unwrap_or_default(),
+            spoken: widgets.spoken(tile, index).to_vec(),
+            first: widgets.views().first(tile, index),
+        };
+        crate::canvas::access::grid_text(view, &cells)
+    }
+
     /// True when the output feeding this input carries a signal: an input
     /// shows its source's activity.
     fn input_carrying(&self, module: u32, index: usize) -> bool {
@@ -930,10 +943,12 @@ impl App {
                         right: value.right,
                         clip: value.clip,
                         hold: value.hold,
-                        // A face's words are a live value of their own.
-                        text: match self.session.values.face_text(m.id, index) {
-                            Some(text) => text.to_string(),
-                            None => value.text,
+                        // A face's words are a live value of their own, and a
+                        // step grid's are its lanes' summaries.
+                        text: match (self.session.values.face_text(m.id, index), &w.kind) {
+                            (Some(text), _) => text.to_string(),
+                            (None, WidgetViewKind::Grid(view)) => self.grid_text(m.id, index, view),
+                            (None, _) => value.text,
                         },
                         beyond: value.beyond.map(loom_canvas::Beyond::words),
                         modulation: value.modulation.into(),

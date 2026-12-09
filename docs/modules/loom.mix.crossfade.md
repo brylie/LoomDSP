@@ -50,7 +50,7 @@ The equal power law keeps audio at the same loudness through the middle of the b
 
 Fades smoothly between a saw oscillator and a pulse oscillator.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Oscillator Crossfade"),

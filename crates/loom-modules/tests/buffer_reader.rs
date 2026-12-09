@@ -238,7 +238,7 @@ fn a_bar_phase_plays_one_loop_per_bar() {
     let (mut parts, reader) = engine();
     let c = &mut parts.controller;
     let transport = c.transport_module().unwrap();
-    c.connect_named(transport, "bar-phase", reader, "phase").unwrap();
+    c.connect_named(transport, "bar_phase", reader, "phase").unwrap();
     c.set_tempo(120.0).unwrap();
     c.commit().unwrap();
     let x = samples(SAMPLE_RATE);

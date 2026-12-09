@@ -16,7 +16,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.filter.eq@1", params: {"high_gain": -3.0}, position: Some((225.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.fx.dynamics@1", params: {"threshold": -12.0, "ratio": 2.0, "output": 3.0}, position: Some((975.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.fx.dynamics@2", params: {"threshold": -12.0, "ratio": 2.0, "output": 1.41254}, position: Some((975.0, 0.0))),
         PatchModule(id: 4, kind: "loom.fx.delay-line@1", params: {"time": 0.3}, position: Some((1725.0, 0.0))),
         PatchModule(id: 5, kind: "loom.mix.crossfade@1", label: Some("Effect 1 mix"), params: {"mix": 1.0, "law": 1.0}, position: Some((630.0, 0.0))),
         PatchModule(id: 6, kind: "loom.mix.crossfade@1", label: Some("Effect 2 mix"), params: {"mix": 1.0, "law": 1.0}, position: Some((1380.0, 0.0))),
