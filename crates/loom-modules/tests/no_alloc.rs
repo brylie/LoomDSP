@@ -1695,8 +1695,9 @@ fn chord_changes_never_allocate() {
 
 /// The four note sources with many keys and full lists never allocate on the
 /// audio thread: a 16-voice Note input holds up to 16 keys at once and moves
-/// through 48 pitches, so the Arpeggiator sorts a full set over four octaves,
-/// Strum spreads 16-note chords, Note repeat fills its list with Echo copies,
+/// through 48 pitches, with a burst of 16 keys on one frame every 50 calls,
+/// so the Arpeggiator sorts a full set over four octaves, Strum spreads
+/// 16-note chords, Note repeat fills its list with Echo copies,
 /// and Note hold fills its 32-note list with ten-second notes.
 #[test]
 fn note_sources_never_allocate_with_full_lists() {
@@ -1734,10 +1735,23 @@ fn note_sources_never_allocate_with_full_lists() {
     let mut right = vec![0.0; 512];
     for i in 0..400usize {
         // Control thread: allocation allowed here.
-        let key = 36 + (i % 48) as u8;
-        parts.midi.send(MidiEvent::note_on(0, 0, key, 40 + (i % 80) as u8));
-        if i >= 16 {
-            parts.midi.send(MidiEvent::note_off(0, 0, 36 + ((i - 16) % 48) as u8));
+        if i % 50 == 24 {
+            // Every key up, so the burst on the next call starts from none.
+            for key in 36..84u8 {
+                parts.midi.send(MidiEvent::note_off(0, 0, key));
+            }
+        } else if i % 50 == 25 {
+            // A burst: 16 keys down on one frame, so Strum spreads a 16-note
+            // chord.
+            for key in 0..16u8 {
+                parts.midi.send(MidiEvent::note_on(0, 0, 40 + 2 * key, 100));
+            }
+        } else {
+            let key = 36 + (i % 48) as u8;
+            parts.midi.send(MidiEvent::note_on(0, 0, key, 40 + (i % 80) as u8));
+            if i >= 16 {
+                parts.midi.send(MidiEvent::note_off(0, 0, 36 + ((i - 16) % 48) as u8));
+            }
         }
         parts.telemetry.meters().for_each(drop);
         parts.telemetry.scope().for_each(drop);

@@ -288,3 +288,23 @@ fn equal_pitches_keep_voice_order_both_ways() {
         assert_eq!(velocities, vec![0.3, 0.6], "direction {direction}");
     }
 }
+
+/// `time` goes through the parameter's own clamp: NaN reads as its default
+/// of 0.03 s, and +inf as its top of 0.25 s.
+#[test]
+fn time_reads_nan_as_the_default_and_infinity_as_the_top() {
+    for (time, seconds) in [(f32::NAN, 0.03), (f32::INFINITY, 0.25)] {
+        // The keys stay down past the last start.
+        let render = chord(0.0, 0.0)
+            .frames(30_000)
+            .bundle_input("gate", (0..3).map(|_| gate(100, 29_000)).collect())
+            .param_at(0.0, "time", time)
+            .check_block_sizes();
+        let starts: Vec<usize> = starts(&render).into_iter().map(|(start, _)| start).collect();
+        assert_eq!(
+            starts,
+            vec![at(0, seconds), at(1, seconds), at(2, seconds)],
+            "time {time}"
+        );
+    }
+}
