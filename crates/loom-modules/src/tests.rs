@@ -173,6 +173,11 @@ fn panels_follow_the_spec() {
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
+                ("loom.filter.slope", "response"),
+                ("loom.filter.slope", "slope"),
+                ("loom.filter.comb", "form"),
+                ("loom.filter.low-pass-gate", "mode"),
+                ("loom.filter.all-pass-stage", "order"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -992,10 +997,10 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// `x`, and `y` are the names of an input pair or an axis.
 const WHOLE_SHORT_WORDS: &[&str] = &[
     "a", "add", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end", "fade",
-    "fall", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left", "loop", "low",
-    "mid", "mix", "mode", "mute", "note", "now", "off", "on", "out", "pair", "pan", "pass", "peak", "pre", "rate",
-    "read", "rest", "rise", "root", "run", "seed", "show", "size", "step", "sync", "taps", "tilt", "time", "tone",
-    "top", "tune", "unit", "view", "walk", "wrap", "x", "y",
+    "fall", "form", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left",
+    "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off", "on", "open", "out", "pair", "pan", "pass",
+    "peak", "pre", "rate", "read", "rest", "rise", "root", "run", "seed", "show", "size", "step", "sync", "taps",
+    "tilt", "time", "tone", "top", "tune", "unit", "view", "walk", "wrap", "x", "y",
 ];
 
 /// Every key is lower-case words joined by underscores, a number right

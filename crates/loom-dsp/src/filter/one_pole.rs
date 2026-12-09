@@ -30,6 +30,13 @@ impl Coefficients {
             g: prewarp(cutoff_hz, sample_rate),
         }
     }
+
+    /// The setting from an integrator gain, as [`prewarp`] gives, so a chain
+    /// of sections at one cutoff pays for one tangent.
+    #[inline]
+    pub fn from_gain(g: f32) -> Self {
+        Self { g }
+    }
 }
 
 /// Both responses for one sample.
@@ -39,6 +46,17 @@ pub struct Outputs {
     pub low: f32,
     /// High-pass: the input minus the low-pass.
     pub high: f32,
+}
+
+impl Outputs {
+    /// The first-order all-pass: the low-pass minus the high-pass. Its
+    /// magnitude is 1 at every frequency, and its phase is `-2 atan(w)` of
+    /// the warped frequency `w`, so -90 degrees at the cutoff: the bilinear
+    /// transform of `(1 - s) / (1 + s)`.
+    #[inline]
+    pub fn all_pass(self) -> f32 {
+        self.low - self.high
+    }
 }
 
 /// The running state of one filter.
@@ -60,6 +78,15 @@ impl OnePole {
         *self = Self::default();
     }
 
+    /// Sets the state to 0 when it is below [`super::FLUSH`], so a filter
+    /// that is ringing down reaches exact zeros. A module calls it once per
+    /// sample after [`OnePole::tick`]; one that does not keeps its exact
+    /// output bits.
+    #[inline]
+    pub fn flush(&mut self) {
+        self.state = super::flushed(self.state);
+    }
+
     /// Processes one sample. `input` must be finite: NaN or infinity would
     /// stay in the state until [`OnePole::reset`].
     #[inline]
@@ -73,6 +100,13 @@ impl OnePole {
         self.state = low + v;
         Outputs { low, high: input - low }
     }
+}
+
+/// The phase of [`Outputs::all_pass`] at `at_hz`, in radians: `-2 atan(w)`
+/// of the warped frequency, from 0 at DC to -π at half the sample rate.
+#[inline]
+pub fn all_pass_phase(cutoff_hz: f32, at_hz: f32, sample_rate: f32) -> f32 {
+    -2.0 * warped(at_hz, prewarp(cutoff_hz, sample_rate), sample_rate).atan()
 }
 
 /// One of the filter's two responses, for [`magnitude_db`].
