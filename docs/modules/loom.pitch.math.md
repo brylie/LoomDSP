@@ -66,12 +66,12 @@ Put a pitch through it to move it in ways a player means: a third up in key, an 
 
 A random melody snapped to C major, played on a saw, with Pitch Math adding a third above, as a detuned pair, over the root.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Thirds in key"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1"),
+        PatchModule(id: 1, kind: "loom.clock.clock@2"),
         PatchModule(id: 2, kind: "loom.pitch.scale@1", data: {
             "scales": Pattern(lanes: [
                 Steps(on: [0, 2, 4, 5, 7, 9, 11]),
