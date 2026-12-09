@@ -4,8 +4,8 @@
 //! the build here.
 
 use crate::{
-    blend, delay, dynamics, echo, envelope, euclid, fft, filter, limiter, loudness, noise, oscillator, phase,
-    pitch_shift, random, resample, reverb, sample_read, shaper, slew, voice, wavetable,
+    blend, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, limiter, loudness, noise, oscillator,
+    phase, pitch_shift, random, resample, reverb, sample_read, shaper, slew, systems, voice, wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -53,6 +53,9 @@ const _: () = {
     is_send::<sample_read::SampleRead>();
     is_send::<shaper::Waveshaper>();
     is_send::<slew::Slew>();
+    is_send::<systems::bounce::Bounce>();
+    is_send::<systems::brownian::Brownian>();
+    is_send::<systems::pulse_coupled::PulseCoupled<4>>();
     is_send::<voice::Allocator>();
     is_send::<wavetable::builtin::BuiltinBuilder>();
     is_send::<wavetable::levels::LevelBuilder>();
@@ -65,6 +68,7 @@ const _: () = {
     is_copy::<fft::Complex>();
     is_copy::<filter::butterworth::Coefficients>();
     is_copy::<filter::comb::Settings>();
+    is_copy::<gradient_noise::Fbm>();
     is_copy::<filter::crossover::Coefficients>();
     is_copy::<filter::eq::Coefficients>();
     is_copy::<filter::eq::CutCoefficients>();
@@ -80,6 +84,10 @@ const _: () = {
     is_copy::<reverb::Taps>();
     is_copy::<random::Rng>();
     is_copy::<shaper::Curve>();
+    is_copy::<systems::bounce::Bounce>();
+    is_copy::<systems::brownian::Brownian>();
+    is_copy::<systems::brownian::Settings>();
+    is_copy::<systems::pulse_coupled::PulseCoupled<4>>();
     is_copy::<shaper::Waveshaper>();
     is_copy::<voice::Note>();
     is_copy::<voice::Voice>();

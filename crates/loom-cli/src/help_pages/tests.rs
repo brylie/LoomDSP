@@ -137,6 +137,7 @@ fn values_read_as_words() {
     assert_eq!(PortDefault::BarPhase.text(), "bar phase");
     assert_eq!(PortDefault::BeatPhase.text(), "beat phase");
     assert_eq!(PortDefault::Playing.text(), "play gate");
+    assert_eq!(PortDefault::TransportReset.text(), "transport reset");
     assert_eq!(PortDefault::Value(1.0).text(), "1");
     assert_eq!(name("", "x"), "`x`");
     assert_eq!(notes_of("no marker"), None);
@@ -300,5 +301,25 @@ fn a_step_grid_names_its_slot_and_lanes() {
     assert_eq!(
         widget(d, &d.panel.widgets[0]),
         "Attribute picker: what the step grid on **Steps** (`pattern`) shows (Value, Chance, Repeat, Accent)"
+    );
+}
+
+/// A curve reads as its slot, by its label and its name, and its two axis
+/// words.
+#[test]
+fn a_curve_names_its_slot_and_axis_words() {
+    let d = &loom_modules::test_modules::SEQUENCE;
+    let on = |slot| {
+        (d.panel.widgets.iter())
+            .find(|w| matches!(w.kind, WidgetKind::Curve { .. }) && w.bind() == slot)
+            .unwrap()
+    };
+    assert_eq!(
+        widget(d, on("curve")),
+        "Curve: the points of **Curve** (`curve`), read as time and level"
+    );
+    assert_eq!(
+        widget(d, on("shape")),
+        "Curve: the points of **Shape** (`shape`), read as phase and level"
     );
 }

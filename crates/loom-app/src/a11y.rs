@@ -416,6 +416,7 @@ impl crate::App {
             let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
             let face = described.is_some_and(|w| w.face_spec().is_some());
             let grid = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Grid { .. }));
+            let curve = described.is_some_and(|w| matches!(w.kind, loom_core::WidgetKind::Curve { .. }));
             let show = described.is_some_and(|w| w.shows_grid().is_some());
             let chord = described.and_then(|w| w.picks_chord());
             let kind = if let Some((_, field)) = chord {
@@ -424,6 +425,8 @@ impl crate::App {
                 tree::WidgetKey::Face
             } else if grid {
                 tree::WidgetKey::Grid
+            } else if curve {
+                tree::WidgetKey::Curve
             } else if show {
                 tree::WidgetKey::Show
             } else if !control {

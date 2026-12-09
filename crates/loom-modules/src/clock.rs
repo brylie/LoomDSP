@@ -131,6 +131,12 @@ const fn gate_row(n: u8) -> u8 {
     MAIN_ROW + (n - 1) * KNOB_ROWS
 }
 
+mod quantise;
+mod start_reset;
+
+pub use quantise::QUANTISE;
+pub use start_reset::START_RESET;
+
 /// `loom.clock.clock`: a phase at a musical rate, read from the transport,
 /// with a trigger on each wrap, a gate for the first part of each cycle,
 /// swing, and three more gates at their own ratio and swing.

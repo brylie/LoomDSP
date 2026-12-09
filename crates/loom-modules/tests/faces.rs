@@ -147,7 +147,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// number line on Add, Subtract, Divide, Scale, Clamp, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
-/// Clock to Phase, Transport, and Euclidean Rhythm; and the taps face on the
+/// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
 /// Delay Line, the All-Pass, and the Delay (The taps face). Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
@@ -181,6 +181,8 @@ fn the_built_faces_match_their_archetype() {
         ("loom.phase.shift", PhaseRing),
         ("loom.phase.trigger", PhaseRing),
         ("loom.phase.from-clock", PhaseRing),
+        ("loom.phase.split", PhaseRing),
+        ("loom.phase.span", PhaseRing),
         ("loom.clock.clock", PhaseRing),
         ("loom.clock.transport", PhaseRing),
         ("loom.gate.euclidean", PhaseRing),

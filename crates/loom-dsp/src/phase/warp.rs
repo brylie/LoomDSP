@@ -49,7 +49,31 @@ const SKEW_RANGE: f64 = 7.0 / 16.0;
 /// The amount with the opposite sign undoes it.
 #[inline]
 pub fn bend(phase: f32, amount: f32) -> f32 {
-    out(bias(place(phase), steepness(amount)))
+    out(bend_within(place(phase), amount))
+}
+
+/// [`bend`] over a place `t` from 0 to 1 with both ends included, in `f64` and
+/// not wrapped: 0 gives 0 and 1 gives 1 exactly, at every amount. A drawn
+/// curve's segments use it, so a segment and a phase bend alike
+/// (panel-widgets.md, Curve). Amount 0 gives `t`, bit for bit. A `t` outside
+/// 0 to 1 is held at the end, and NaN counts as 0.
+///
+/// ```
+/// use loom_dsp::phase::warp::bend_within;
+///
+/// assert_eq!(bend_within(1.0, 0.7), 1.0);
+/// assert_eq!(bend_within(0.3, 0.0), 0.3);
+/// assert!(bend_within(0.5, 1.0) < 0.5);
+/// ```
+#[inline]
+#[must_use]
+pub fn bend_within(t: f64, amount: f32) -> f64 {
+    let t = if t.is_nan() { 0.0 } else { t.clamp(0.0, 1.0) };
+    if held(amount) == 0.0 {
+        t
+    } else {
+        bias(t, steepness(amount))
+    }
 }
 
 /// Slow at both ends and fast in the middle with a positive amount, and the

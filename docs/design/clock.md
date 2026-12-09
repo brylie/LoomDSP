@@ -79,6 +79,7 @@ A module can declare a **default** for any input. The default is used while noth
 | Value | A fixed number. Most inputs use 0. |
 | Bar phase, beat phase | The transport's phase. |
 | Playing | The transport's play gate. |
+| Transport reset | A trigger on the first frame after the transport returns to bar 1 by a reset or a MIDI Start, on the same frames as the Transport's `reset` output ([Transport details](#transport-details)). The Start and Reset Hub's `reset` input reads it. *Why:* a transport reset is a reading of the transport, like the other transport defaults, so an unpatched input follows it with no hidden cable (ADR-0043). |
 | Own phase | The module runs its own phase. An oscillator does this from its pitch ([oscillators](oscillators.md), rule 8). |
 
 - Connecting a cable replaces the default for that module. Removing the cable brings it back.
@@ -91,7 +92,7 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 
 ## Modules
 
-**Status:** Clock ([#74](https://github.com/brylie/LoomDSP/issues/74)), Clock Divide ([#48](https://github.com/brylie/LoomDSP/issues/48)), Phase Trigger, Button ([#75](https://github.com/brylie/LoomDSP/issues/75)), Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)), and Transport ([#73](https://github.com/brylie/LoomDSP/issues/73)) are Implemented; see their details below the table.
+**Status:** Clock ([#74](https://github.com/brylie/LoomDSP/issues/74)), Clock Divide ([#48](https://github.com/brylie/LoomDSP/issues/48)), Phase Trigger, Button ([#75](https://github.com/brylie/LoomDSP/issues/75)), Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)), Transport ([#73](https://github.com/brylie/LoomDSP/issues/73)), Phase Split, Span Phase, Quantise to Clock, and Start and Reset Hub ([#989](https://github.com/brylie/LoomDSP/issues/989)) are Implemented. See their details below the table.
 
 | Module | Inputs | Outputs | Parameters | Behaviour |
 |---|---|---|---|---|
@@ -101,6 +102,10 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 | **Clock Divide** `loom.clock.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N minus 1) | Counts rising edges. With Offset 0 it fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. Offset N minus 1 fires on the Nth trigger, once per whole group. |
 | **Phase Scale** `loom.phase.ratio` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
 | **Phase Trigger** `loom.phase.trigger` | phase | trigger | bar phase | Fires a trigger each time the input phase wraps: forward from near 1 to near 0, or backward from near 0 to near 1. With no cable, fires on the transport's bar starts while it runs. |
+| **Quantise to Clock** `loom.clock.quantise` | trigger, phase (bar phase), clock, reset | trigger, gate | source (Phase, Clock), steps (1 to 64) | Holds an event until the next grid point: the bar line, a part of the bar, or a clock. See Quantise to Clock details. |
+| **Phase Split** `loom.phase.split` | phase | part phase, part, phase 1 to 8 | parts (2 to 8) | Divides each cycle into equal parts, with a phase for each part that runs 0 to 1 across it and reads 0 outside it. See Phase Split details. |
+| **Span Phase** `loom.phase.span` | none | phase, trigger, bar | bars (1 to 64) | A phase over a number of bars, counted from bar 1, with a trigger at each start and the bar inside the span. See Span Phase details. |
+| **Start and Reset Hub** `loom.clock.start-reset` | run (play gate), reset (transport reset) | run, start, stop, reset | delay (0 to 10 s) | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after it starts. See Start and Reset Hub details. |
 
 *Phase Scale and Phase Trigger default to the bar phase, like the LFO in sync mode.* Why: a constant 0 never wraps. The bar phase gives Phase Scale a running cycle and gives an unpatched Phase Trigger the transport's bar triggers. Connect Phase Scale to Phase Trigger to multiply the bar into triggers.
 
@@ -196,6 +201,101 @@ These details were settled while building the module.
 
 - **Default input.** The `phase` input defaults to bar phase. With nothing connected, Phase Scale follows the transport. Connect its output to Phase Trigger to multiply the bar clock. *Why:* a constant phase never wraps, so a value default would make an unpatched Phase Scale output a flat 0 at every ratio.
 - **With no cable, Divide counts bars from bar 1.** While `phase` reads its default, on the module's first frame, on a jump (frame 0 of a call that jumped: a transport reset or a time signature change), and on the frame a cable is pulled, the count of wraps takes the transport's bar number, from 0 for bar 1 (`TransportInfo::bar_at`), and the next frame is compared with this one's phase only. The bar number and the bar phase come from one `f64` quotient, so they agree at a bar line. The `reset` input still starts the count at 0. *Why:* the output then lines up with the song position: 0 right after a transport reset, and the same as a Clock of `divide` bars when the module is added mid-song or the time signature changes. Counting from the module's first frame would put a module added in bar 7 half a cycle away from one that was there from bar 1.
+
+### Quantise to Clock details
+
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-CLOCK-04). Code: `loom.clock.quantise` in `loom-modules/src/clock/quantise.rs`; its grid is Euclidean Rhythm's step rule, shared in `gate/step_follower.rs`.
+
+Holds an event until the next grid point, so a launch lands on the beat or the bar.
+
+| | |
+|---|---|
+| Inputs | `trigger` (gate, default 0): the event to hold. `phase` (phase, default **bar phase**): the grid in Phase mode. `clock` (gate, default 0): the grid in Clock mode. `reset` (gate, default 0). |
+| Outputs | `trigger`, `gate` |
+| Parameters | `source` ("Source"): 0 Phase (default), 1 Clock. `steps` ("Steps"): grid points per cycle of the phase, whole number 1 to 64, default 1. |
+| Panel | A select list for `source`, a number for `steps`, a `waiting` light, and a trigger light `fired`. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+
+- **A grid point.** In Phase mode, a grid point is a frame that enters one of the phase's `steps` steps, `floor(phase × steps)`, by Euclidean Rhythm's rule ([Euclidean rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02)). So with no cable and `steps` 1 the grid is the bar line, and `steps` 4 in 4/4 is each beat. With no cable, there is no grid point while the transport is stopped, and after a stop or a jump the first playing frame is a grid point only at bar phase exactly 0. In Clock mode, each rising edge on `clock` is a grid point.
+- **A cable in `phase` wins over Source.** It sets the grid in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)), as on Euclidean Rhythm. Source then still shows its choice, and the inspector, the hover, and the screen reader say "Not used while a phase cable is connected" for Source and Clock, as for every switched input. Source picks the grid only while `phase` has no cable.
+- **The output gate is the input sampled at grid points.** At each grid point, `gate` becomes high if the input is high now or rose since the last grid point, and low otherwise. Between grid points it holds. *Why:* one rule covers a short trigger, which is never lost and gives one grid step of gate, and a held launch button, whose end lands on the grid too.
+- **`trigger`** fires at a grid point when the input rose since the last one, or when `gate` rises. So two launches in two grid steps give two triggers, while `gate` stays high across both.
+- **An event on a grid frame passes at once**, with no wait. Several rises before one grid point give one trigger.
+- **On one frame:** `reset`, then the input's edge, then the grid point. So a reset and a new trigger on one frame still hold the new trigger.
+- **`reset`** drops a held event and sets `gate` low, with no trigger.
+- **While stopped,** a held event stays held, since the bar phase does not move, and passes on the first grid point after the start. So a launch pressed while stopped plays on bar 1 after a reset. `gate` holds while stopped.
+- **Timing** comes from the phase, and with no cable from the transport's position through `position_at` (rule 5), so the frames are the same at every block size, across a tempo change too.
+- **Lights.** `waiting` is lit while an event waits. `fired` flashes with `trigger`.
+
+### Phase Split details
+
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-PHASE-06). Code: `loom.phase.split` in `loom-modules/src/phase/split.rs`.
+
+Divides each cycle of a phase into equal parts, and gives each part a phase of its own.
+
+| | |
+|---|---|
+| Inputs | `phase` (phase, default **bar phase**) |
+| Outputs | `part_phase` ("Part phase"), `part_number` ("Part number"), `phase1` to `phase8` ("Phase 1" to "Phase 8"), all phases |
+| Parameters | `parts` ("Parts"): whole number 2 to 8, default 4 |
+| Panel | The phase ring, and a number for `parts`. |
+
+- **The part.** With `p` the input wrapped to 0 to 1 and `N` the parts, the part is `k = floor(p × N)`, at most N − 1. A phase that is not finite reads as 0.
+- **The part's phase** is `p × N − k`, worked out in `f64` and rounded to `f32` last. A value that rounds to 1 becomes 0. It goes to `part_phase` always, and to output `phase{k + 1}`.
+- **Every other output reads 0**, and so do the outputs above `parts`. *Why 0:* a Phase Trigger on `phase{k}` then fires once per cycle, on the frame the next part starts, which is the end of part `k`. It never fires at the part's start, because the output goes from 0 to a small value there. The one exception is a fresh Phase Trigger's first frame: it reads a first 0 as a wrap, as it does on any phase that starts at 0, so a trigger on an output that reads 0 there fires once. A phase has no 1 to rest at.
+- **`part_number`** is `k / N`, rounded up (`loom_dsp::phase::fraction`), so a reader with N steps, such as Step Select, reads the right part ([a count read back from a phase](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
+- **No state.** A jump in the input moves every output with it, and there is no latency.
+- **Face.** The phase ring with two rings: the input outside, `part_phase` inside. Spoken: "Phase Split. Input: bar phase 0.37, output 0.48." It has no handle; `parts` is its number. With reduced motion the hands step every 250 ms, as on every phase ring.
+- *Why at most 8 parts:* eight outputs fit the tile. For more, Phase Scale multiplies the phase and Step Select gives a gate per step.
+
+### Span Phase details
+
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-PHASE-07). Code: `loom.phase.span` in `loom-modules/src/phase/span.rs`.
+
+A phase that runs once across a number of bars, counted from bar 1.
+
+| | |
+|---|---|
+| Inputs | none |
+| Outputs | `phase` (phase), `trigger` (trigger), `bar_number` ("Bar number", phase) |
+| Parameters | `bars` ("Bars"): whole number 1 to 64, default 4 |
+| Panel | The phase ring (one ring), a number for `bars`, and a trigger light `fired`. |
+
+- **The phase** is `TransportInfo::phase_at(i, bars × quarters_per_bar)`: a function of the position alone, counted from position 0, as the Clock's phase is. So it has the same value at the same position after any stop, jump, or reset, and a Span Phase of 1 bar gives the bar phase bit for bit.
+- **`bar_number`** is the bar inside the span, `floor(phase × bars)`, as a count rounded up (`fraction`), so Step Select with `bars` steps reads it. The phase and the bar come from one quotient (`TransportInfo::span_at`), so the bar reads 0 on the frame the span starts. *Why:* two quotients, one for the span and one for the bar, can round apart at a span start, and the bar would read the last bar for one frame while the trigger fires. Inside a span the bar follows the span's phase, so where two quotients round apart it can change one frame before a bar clock's bar line.
+- **`trigger`** follows the Clock's trigger rules: it fires only while playing, and a stop, a jump, or a change of `bars` starts the wrap rule afresh, so the next playing frame fires only at exactly 0. A module added in the middle of a span does not fire.
+- **A time signature change** is a jump (rule 10): spans are counted again from position 0 in the new bars, as the Clock's are.
+- **Face.** One ring, from the transport. Spoken: "Span Phase. Span phase 0.31, from the transport."
+- *Why a module of its own:* Phase Scale with no cable and a divide of N counts bars from bar 1 too, but it counts wraps of whatever is patched into it. Span Phase has no input and no count to disagree, reaches 64 bars, and gives the bar inside the span.
+
+### Start and Reset Hub details
+
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-CLOCK-05). Code: `loom.clock.start-reset` in `loom-modules/src/clock/start_reset.rs`.
+
+One run gate and one reset, turned into start, stop, and reset triggers for many modules, with one reset for all a set time after the module starts.
+
+| | |
+|---|---|
+| Inputs | `run` (gate, normal: the play gate), `reset` (gate, normal: the transport reset) |
+| Outputs | `run` (gate), `start` (trigger), `stop` (trigger), `reset` (trigger) |
+| Parameters | `delay` ("Delay"): 0 to 10 s, default 0, on the time mapping |
+| Panel | A knob for `delay`, and trigger lights `started`, `stopped`, and `reset`. No face. |
+
+- **The wait.** From the module's first frame until `delay` has passed, rounded once to whole frames on the first frame, the outputs stay low and nothing fires. On the first frame after the wait, `reset` fires once; then, if `run` is high, the `run` output rises and `start` fires on the same frame. With a delay of 0 that is the first frame. *Why:* everything a hub feeds starts from its first step, together, once the patch has settled.
+- **What starts the wait:** a new module instance (a loaded patch, a module added from the browser, an engine rebuilt for another device) and `Module::reset`. A live edit keeps the running instance and its state (ADR-0022), so it neither waits nor fires again. A module cannot tell a load from a device rebuild, so both wait. Panic resets every module (`Module::reset`), so after a panic the hub holds `run` low for `delay` again, then fires `reset` and, if `run` is high, `start`.
+- **After the wait**, the `run` output follows the `run` input. `start` fires on its rise and `stop` on its fall. `reset` fires on each rising edge of the `reset` input.
+- **On one frame**, `reset` comes before `start`, so a module that a reset sends to its first step starts there.
+- **Unpatched**, `run` reads the play gate and `reset` the transport reset ([Default inputs](#default-inputs)), so with no cables the hub fires `start` and `stop` as the transport starts and stops, and `reset` on each return to bar 1. A cable in either input replaces that normal (ADR-0043).
+- It never changes the transport (ADR-0015): it only reads it, through its normals.
+- Reads are per frame from the inputs, so its triggers land on the same frames at every block size.
+
+#### Acceptance criteria: clock and phase tools ([#989](https://github.com/brylie/LoomDSP/issues/989))
+
+- [x] Quantise to Clock holds a trigger to the next grid point, moves both edges of a gate to grid points, drops a waiting event on reset, steps on the clock in Clock mode, and plays a launch made while stopped on bar 1 (`a_trigger_waits_for_the_next_grid_point`, `a_held_gate_starts_and_ends_on_the_grid`, `a_reset_drops_what_waits`, `clock_mode_uses_the_clock`, `a_launch_while_stopped_plays_on_bar_one`). Its reference `quantise` runs across a tempo change, a stop and a start, and a change to 3/4, at block sizes 1, 77, and 512.
+- [x] Quantise to Clock's `phase` is a switched input: a cable there sets the grid in either mode (`every_mode_source_input_is_switched`).
+- [x] Phase Split's part outputs each run 0 to 1 across their own part and read 0 outside it, a Phase Trigger on a part fires at its end, `part_number` reads back as its part, and a bad or large phase stays in range (`each_output_runs_across_its_own_part_only`, `a_phase_trigger_on_a_part_fires_at_its_end`, `the_part_reads_back_as_its_number`, `a_bad_or_large_phase_is_held_in_range`; reference `phase_split`).
+- [x] Span Phase of 1 bar is the bar phase bit for bit, its value depends on the position alone, its trigger fires only at span starts and never while stopped, and `bar_number` agrees with its phase on every frame, 0 at each start (`one_bar_is_the_bar_phase`, `the_value_depends_only_on_the_position`, `the_trigger_fires_only_at_span_starts`, `a_stopped_transport_holds_and_does_not_fire`, `the_bar_agrees_with_the_phase_at_every_span_start`; reference `span_phase` across a tempo change, a stop and a start, and 3/4).
+- [x] The Start and Reset Hub resets and starts at once with no delay, waits `delay` and then resets and starts, passes Run and Reset on with start and stop triggers, and does not wait again after a live edit (`no_delay_resets_and_starts_at_once`, `a_delay_waits_then_resets_and_starts`, `run_and_reset_pass_through`, `a_copy_does_not_wait_again`). Its reference `start_reset` has no cables, so it plays through both normals: a stop, a start, a transport reset, and a tempo change, at block sizes 1, 77, and 512.
+- [x] The transport reset default reads 1 on the first frame after a return to bar 1 and 0 otherwise, never on a time signature change, at every block size and in a feedback loop (`transport_signals_do_not_depend_on_block_size` in loom-core; `the_transport_reset_default_fires_once_on_a_reset` in loom-test).
 
 ### Button details
 
@@ -383,7 +483,7 @@ Every call to `Module::process` gets the transport:
 
 ### `PortSpec` default
 
-- A `PortSpec` gains a default: a value (`f32`), bar phase, beat phase, or playing.
+- A `PortSpec` gains a default: a value (`f32`), bar phase, beat phase, playing, or transport reset.
 - The default default is the value 0. *Why:* every existing module keeps its behaviour.
 
 ### Schedule

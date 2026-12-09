@@ -232,6 +232,7 @@ fn transport_default(spec: &PortSpec) -> Option<TransportSignal> {
         PortDefault::BarPhase => Some(TransportSignal::BarPhase),
         PortDefault::BeatPhase => Some(TransportSignal::BeatPhase),
         PortDefault::Playing => Some(TransportSignal::Playing),
+        PortDefault::TransportReset => Some(TransportSignal::Reset),
         PortDefault::Value(_) | PortDefault::OwnPhase => None,
     }
 }
@@ -289,6 +290,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         .map(|port| signal_role(port.signal)),
                 },
                 WidgetKind::Grid { spec } => WidgetViewKind::Grid(Box::new(crate::data_widgets::grid_view(d, w, spec))),
+                WidgetKind::Curve { spec } => WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec))),
                 WidgetKind::GridShow => crate::data_widgets::picker_view(),
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 kind if w.is_control() => {
@@ -315,12 +317,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else if let Some(slot) = w.data_slot() {
                 // A step grid of one lane has its lane's name as its
                 // caption; one of more lanes names them in a column and has
-                // none. Its hover text is its slot's.
+                // none. A curve's caption is its slot's label. Its hover
+                // text is its slot's.
+                let slot = d.data.iter().find(|s| s.name == slot);
                 let caption = match w.kind {
                     WidgetKind::Grid { spec } if spec.lanes.len() == 1 => spec.lanes[0].label,
+                    WidgetKind::Curve { .. } => slot.map_or("", |s| s.label),
                     _ => "",
                 };
-                let slot = d.data.iter().find(|s| s.name == slot);
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
