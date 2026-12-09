@@ -469,6 +469,18 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             let lanes: Vec<&str> = spec.lanes.iter().map(|lane| lane.label).collect();
             format!("Step grid: {slot}, lanes {}", cell(&lanes.join(", ")))
         }
+        // A curve: its slot, and what its axes mean.
+        WidgetKind::Curve { spec } => {
+            let slot = d
+                .data
+                .iter()
+                .find(|s| s.name == w.bind())
+                .map_or_else(|| format!("`{}`", w.bind()), |s| name(s.label, s.name));
+            format!(
+                "Curve: the points of {slot}, read as {} and {}",
+                spec.x_word, spec.y_word
+            )
+        }
         // An attribute picker: the grid it serves, by its slot.
         WidgetKind::GridShow => {
             let slot = d

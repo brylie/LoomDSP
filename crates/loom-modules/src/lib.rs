@@ -34,6 +34,7 @@ pub mod note;
 pub mod osc;
 mod own_phase;
 pub mod phase;
+pub mod phys;
 pub mod pitch;
 pub mod rand;
 pub mod route;
@@ -62,6 +63,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &phase::FROM_CLOCK,
     &phase::SPLIT,
     &phase::SPAN,
+    &phase::COUPLED,
     &lfo::LFO,
     &osc::SINE,
     &osc::SAW,
@@ -134,6 +136,9 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &rand::SAMPLE_HOLD,
     &rand::CHANCE,
     &rand::RANDOM,
+    &rand::FRACTAL_NOISE,
+    &phys::BOUNCE,
+    &phys::BROWNIAN,
     &level::SLEW,
     &ui::BUTTON,
     &ui::MACRO,

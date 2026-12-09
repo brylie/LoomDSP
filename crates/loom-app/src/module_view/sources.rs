@@ -136,8 +136,9 @@ pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
     }
 }
 
-/// The values a driven module gets because it has no input to drive, or
-/// because what it holds as it comes never changes.
+/// The values a driven module gets because it has no input to drive,
+/// because what it holds as it comes never changes, or, for Bounce, because
+/// its default fall is too long for End to fire within the run.
 fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     if descriptor.id == ui::BUTTON.id {
         &[("on", 1.0)]
@@ -146,6 +147,10 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
     } else if descriptor.id == SCALE.id {
         // Four scales on different roots, so each step moves every output.
         &[("scales", 4.0), ("root2", 7.0), ("root3", 5.0), ("root4", 2.0)]
+    } else if descriptor.id == loom_modules::phys::BOUNCE.id {
+        // A short fall, so the ball rests (about 0.39 s) and End fires
+        // within the run.
+        &[("fall", 0.05)]
     } else {
         &[]
     }
@@ -158,9 +163,13 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// velocity only when a note starts, where a sine source can be below 0 each
 /// time, so it keeps its default of 1. The Buffer Reader ignores its trigger
 /// while its phase has a cable, so a trigger cable would show an input at
-/// work that does nothing (buffer-reader.md, Words).
+/// work that does nothing (buffer-reader.md, Words). Bounce's drop restarts
+/// the fall as a reset does, and a clock on it would drop the ball again
+/// before it lands, so it keeps its normal: the Transport starting drops it once.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
-    if descriptor.id == TRANSPORT.id {
+    if descriptor.id == loom_modules::phys::BOUNCE.id {
+        input.name != "drop"
+    } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
     } else if descriptor.id == loom_modules::sample::READER.id {
         input.name != "trigger"

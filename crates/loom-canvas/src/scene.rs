@@ -279,6 +279,10 @@ pub enum WidgetViewKind {
     /// control. Its cells are drawn from [`crate::DataViews`], in a buffer
     /// of their own.
     Grid(Box<crate::GridView>),
+    /// A curve on a curve slot (panel-widgets.md, Curve): not a control,
+    /// but a focus stop. Its picture is drawn from [`crate::DataViews`], in
+    /// the step grids' buffer.
+    Curve(Box<crate::CurveView>),
     /// A line of text with no control under it, as an empty slot's note:
     /// its label is the text. Not a control, never focused or hit
     /// (sub-patches.md, Empty slots).
@@ -432,6 +436,7 @@ impl WidgetView {
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),
+            WidgetViewKind::Curve(curve) => curve.size,
         }
     }
 
@@ -484,6 +489,7 @@ impl WidgetView {
                     | WidgetViewKind::Note { .. }
                     | WidgetViewKind::Face(_)
                     | WidgetViewKind::Grid(_)
+                    | WidgetViewKind::Curve(_)
             )
     }
 
@@ -511,8 +517,8 @@ impl WidgetView {
 
     /// True for a widget the keyboard can land on: a control, or a face or
     /// a step grid, which are focus stops though they are no controls
-    /// (module-faces.md, A face as a focus stop; panel-widgets.md, Step
-    /// grid, Keyboard).
+    /// (module-faces.md, A face as a focus stop; panel-widgets.md, rule 4).
+    /// A curve is no stop: it has nothing to do with the keys yet.
     pub fn is_focus_stop(&self) -> bool {
         !self.hidden && (self.is_control() || self.face().is_some() || matches!(self.kind, WidgetViewKind::Grid(_)))
     }

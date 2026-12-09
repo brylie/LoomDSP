@@ -204,6 +204,7 @@ impl CanvasModel<'_> {
             .and_then(|m| m.panel.widgets.get(widget))
             .is_some_and(|w| {
                 w.is_control()
+                    || matches!(w.kind, WidgetViewKind::Curve(_))
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
                     || state.is_simplified(module, widget)
@@ -375,6 +376,13 @@ impl CanvasModel<'_> {
                         Some(why.into()),
                         module.widget_bounds(widget)?,
                     ));
+                }
+                // A curve says what its node says: its summary, then its
+                // points when there are few (panel-widgets.md, Curve).
+                if matches!(view.kind, WidgetViewKind::Curve(_)) {
+                    let words = self.data.and_then(|data| data.curve(id, widget));
+                    let words = words.map(|data| Cow::from(data.words.as_str()));
+                    return Some((view.hover_title(), &view.hover, words, module.widget_bounds(widget)?));
                 }
                 let shown = self.values.and_then(|values| values.get(id, widget));
                 let value = shown.filter(|shown| !shown.text.is_empty()).and_then(|shown| {

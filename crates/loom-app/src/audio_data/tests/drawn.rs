@@ -72,7 +72,7 @@ pub(super) fn value(app: &App, module: ModuleId, name: &str) -> SlotData {
 fn a_change_is_one_step() {
     let (mut app, module) = app_with_sequence();
     app.set_module_data(module, slot("curve"), level(0.5)).unwrap();
-    assert_eq!(undo_name(&app).unwrap(), "change Test Sequence curve");
+    assert_eq!(undo_name(&app).unwrap(), "change Test Sequence Curve");
     assert!(app.unsaved());
     app.session.edits.start_gesture();
     for step in 0..10 {
