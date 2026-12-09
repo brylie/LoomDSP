@@ -554,7 +554,7 @@ fn with_front_panel(path: &Path, exposed: &str, panel: &str) {
     let mut patch = loom_patch::Patch::from_ron(&text).unwrap();
     patch
         .modules
-        .push(loom_patch::PatchModule::new(2, "loom.filter.multimode@1"));
+        .push(loom_patch::PatchModule::new(2, "loom.filter.multimode@2"));
     patch.exposed = ron::from_str(exposed).unwrap();
     patch.panel = Some(ron::from_str(panel).unwrap());
     std::fs::write(path, patch.to_ron().unwrap()).unwrap();

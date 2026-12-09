@@ -30,7 +30,7 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Both, Filter only, or Amplifier only | Both | Both closes the filter and the amplifier together. Filter only keeps the level; Amplifier only keeps the brightness. |
-| **Open** (`open`) | 0 to 100% | 0% | How far the gate is open. At 0% it is closed and silent in Both. |
+| **Open** (`open`) | 0 to 1 (shown as 0% to 100%) | 0% | How far the gate is open. At 0% it is closed and silent in Both. |
 | **Decay** (`decay`) | 0.01 to 5 s, logarithmic | 0.4 s | How long a strike takes to fade out almost completely. |
 | **Resonance** (`resonance`) | 0 to 1 | 0 | Boosts the frequencies near the filter's cutoff. High values ring. |
 
@@ -59,7 +59,7 @@ Filter only keeps the level and moves only the brightness. Amplifier only keeps 
 
 A struck pluck: a saw, played by notes, through a gate that each note strikes.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Struck Pluck"),

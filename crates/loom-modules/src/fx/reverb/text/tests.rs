@@ -33,7 +33,7 @@ fn the_spoken_line_names_the_mode_and_the_times() {
             (Reverb::MODE, 0.0),
             (Reverb::DECAY, 0.5),
             (Reverb::PREDELAY, 0.0),
-            (Reverb::SIZE, 35.4)
+            (Reverb::SIZE, 0.354)
         ])),
         "Reverb, Room. Decay 500 ms, pre-delay 0 ms, size 35%."
     );
@@ -60,7 +60,7 @@ fn shimmer_says_its_interval_and_amount() {
         line(&params(&[
             (Reverb::MODE, 5.0),
             (Reverb::INTERVAL, 2.0),
-            (Reverb::SHIMMER, 99.6)
+            (Reverb::SHIMMER, 0.996)
         ])),
         "Reverb, Shimmer, octave down. Shimmer 100%. Decay 2.8 s, pre-delay 20.0 ms, size 70%."
     );

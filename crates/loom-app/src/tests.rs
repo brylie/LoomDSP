@@ -2173,10 +2173,10 @@ fn a_one_sample_trigger_lights_the_divide_light() {
     let gate = app.session.controller.add_module("loom.math.constant").unwrap();
     app.session.controller.set_param_named(gate, "value", 1.0).unwrap();
     let divide = app.session.controller.add_module("loom.clock.divide").unwrap();
-    app.session.controller.set_param_named(divide, "n", 1.0).unwrap();
+    app.session.controller.set_param_named(divide, "division", 1.0).unwrap();
     app.session
         .controller
-        .connect_named(gate, "out", divide, "trigger")
+        .connect_named(gate, "out", divide, "clock")
         .unwrap();
     app.commit();
     let d = app.session.controller.graph().node(divide).unwrap().descriptor;

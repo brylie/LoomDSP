@@ -28,7 +28,7 @@ Shows the frequency content of its input. Passes the input through unchanged.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Tilt** (`tilt`) | Flat or +4.5 dB per octave | Flat | Lifts the high frequencies on the display, so a full mix reads closer to level. |
-| **Hold** (`hold`) | Off or On | Off | Keeps a line at each recent peak for two seconds. |
+| **Peak hold** (`peak_hold`) | Off or On | Off | Keeps a line at each recent peak for two seconds. |
 
 ## Panel
 
@@ -50,19 +50,19 @@ On a stereo cable it shows the mean of the two sides. A full-scale sine on one s
 
 Shows a saw wave's harmonics, with the filter cutting the highest ones.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Spectrum of a Saw"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.saw@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1"),
-        PatchModule(id: 3, kind: "loom.display.spectrum@1", params: {"hold": 1}),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 3, kind: "loom.display.spectrum@1", params: {"peak_hold": 1}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
-        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+        PatchCable(from: (2, "low_pass"), to: (3, "in")),
         PatchCable(from: (3, "out"), to: (4, "in")),
     ],
 )

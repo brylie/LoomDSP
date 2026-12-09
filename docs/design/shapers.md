@@ -78,7 +78,9 @@ A curve's **corners** are where `f` has a kink: ±1 for Hard clip, Harmonic, and
 | `tone` | Tone | -1 to 1 | 0 | Linear. The shared Tone ([rule 6](#rules-for-all-four)), with its value text | All |
 | `match` | Match | 0 Off, 1 On | On | Toggle. Level match ([rule 12](#shaper-rules)). Description: "Turns the result to the loudness of the input, so you compare the sound and not the level. Keeps a -6 dB sine at the same level. A quiet signal can still get louder. A full-scale signal comes out quieter." | All |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend ([rule 13](#shaper-rules)). No unit, as the Shaper and Effect roles' `mix` | All |
-| `output` | Output | -24 to 24 dB | 0 dB | | All |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | | All |
+
+Output is saved as a gain and shown in decibels, as on the Bit Reducer and the Drive ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). The Shaper, the Bit Reducer, and the Drive are at version 2.
 
 `harmonic` is hidden in every curve but Harmonic, and the inspector still lists it with its reason ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)).
 
@@ -180,11 +182,11 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 |---|---|---|---|---|
 | `bits` | Bits | 1 to 24 | 8 | Linear, not whole: the step is `q = 2^(1 - bits)`, so a turn of the knob moves smoothly. Value text in whole bits: "8 bits", and "1 bit" at 1. The value field holds tenths, "7.6 bits", and a typed number is in bits, with or without the word. Description: "How many bits each sample keeps. At 1 bit with Dither off, a sample quieter than half scale rounds to 0." |
 | `rate` | Rate | 20 Hz to 96 kHz | 8 kHz | Logarithmic. At or above the sample rate, every sample is taken. It glides in pitch, as a filter's cutoff does, and once it settles it is its value in Hz exactly. With Jitter off and a rate below the sample rate, every hold then has the same length when the sample rate is a whole multiple of the rate, and otherwise the holds differ by a frame, as 8 kHz at 44.1 kHz gives holds of 5 and 6 frames. Jitter moves each hold further ([rule 20](#bit-reducer-rules)). An assigned value is used in Hz as it is. The spoken line says it in kHz with at most one decimal from 1 kHz, "8.5 kHz", and in whole Hz below, "500 Hz" |
-| `jitter` | Jitter | 0 to 100% | 0% | Linear |
+| `jitter` | Jitter | 0 to 1, shown as 0 to 100% | 0 | Linear |
 | `dither` | Dither | 0 Off, 1 On | Off | Toggle. Description: "Adds a little noise before rounding. The grit sounds smoother and less buzzy. Silent input then gives hiss." |
 | `smooth` | Smooth | 0 Off, 1 On | Off | Toggle. Description: "Softens the steps of the hold." |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend |
-| `output` | Output | -24 to 24 dB | 0 dB | |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | |
 
 ### Bit Reducer rules
 
@@ -284,17 +286,17 @@ A filter before, a curve, filters after, and level match, set by one Mode list. 
 |---|---|---|---|---|
 | `mode` | Mode | the six modes below | Overdrive | Choice |
 | `drive` | Drive | 0 to 1 | 0.4 | Linear. A gain from 0 dB up to the mode's most, even in dB. Value text in dB, the mode's most times `drive`, rounded to whole dB: "+12 dB" at 0.4 in Overdrive. The text follows the Mode ([rule 41](#drive-rules)) |
-| `lowcut` | Low cut | 20 Hz to 1 kHz | 30 Hz | Logarithmic. A 12 dB/octave high-pass before the curve. It glides in pitch, as the EQ's frequencies do. *Why before:* bass that is cut before the curve does not muddy the harmonics. *Why 30 Hz:* a bass keeps its fundamental, 41 Hz for a low E |
+| `low_cut` | Low cut | 20 Hz to 1 kHz | 30 Hz | Logarithmic. A 12 dB/octave high-pass before the curve. It glides in pitch, as the EQ's frequencies do. *Why before:* bass that is cut before the curve does not muddy the harmonics. *Why 30 Hz:* a bass keeps its fundamental, 41 Hz for a low E |
 | `tone` | Tone | -1 to 1 | 0 | Linear. The shared Tone ([rule 6](#rules-for-all-four)), after the curve, with its value text |
 | `match` | Match | 0 Off, 1 On | On | Toggle. The Shaper's static match ([rule 12](#shaper-rules)), from the mode's own rows ([rule 38](#drive-rules)). The Shaper's description, with Mode for Curve: "Keeps the level steady as you turn Drive or change Mode, so you hear the sound change and not the loudness." |
 | `mix` | Mix | 0 to 1 | 1 | Linear blend |
-| `output` | Output | -24 to 24 dB | 0 dB | |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | |
 
 ### Drive signal path
 
 For each sample:
 
-1. **Low cut:** `filter::eq::Section`, a low cut at `lowcut`, Q 0.707.
+1. **Low cut:** `filter::eq::Section`, a low cut at `low_cut`, Q 0.707.
 2. **Before the curve:** the mode's filter before, if it has one.
 3. **Drive:** `u = g × v + b`, where `v` is the filtered input, `g` the drive gain, and `b` the mode's bias.
 4. **Curve:** `w = A_f(u) - A_f(b)`, as the Shaper's step 2. With the mode's bias still, `A_f(b)` is `f(b)`.

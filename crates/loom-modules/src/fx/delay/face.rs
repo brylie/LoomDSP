@@ -4,7 +4,7 @@
 
 use super::text::spoken_line;
 use super::time::{Settings, taps_time};
-use super::{Delay, MOST_SECONDS, NOTE_NAMES, NOTES_FROM, REVERSE, SHIMMER};
+use super::{Delay, MOST_SECONDS, NOTE_NAMES, REVERSE, SHIMMER};
 use crate::clock::rate_seconds;
 use loom_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo};
 
@@ -40,7 +40,7 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
     let (time, held) = taps_time(params, tempo, rate);
     let settings = Settings::of(params);
     let taps = settings.taps();
-    let feedback = (f64::from(params[Delay::FEEDBACK]) / 100.0).clamp(0.0, 1.0);
+    let feedback = super::feedback_read(params);
     let one_stem = ONE_STEM.contains(&settings.mode);
     let mut stems = Vec::new();
     let mut level = 1.0;
@@ -101,7 +101,7 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
 /// 8 s keep their own places (module-faces.md, The handles).
 pub(super) fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
     let index = index.min(NOTE_NAMES.len() - 1);
-    rate_seconds(NOTES_FROM + index, tempo.bpm, tempo.quarters_per_bar)
+    rate_seconds(index, tempo.bpm, tempo.quarters_per_bar)
 }
 
 /// The face's words: the spoken line, then "Repeats follow the mode." in
@@ -113,7 +113,8 @@ pub(super) fn face_line(read: &PanelRead<'_>) -> String {
     if ONE_STEM.contains(&mode) {
         line.push_str(" Repeats follow the mode.");
     }
-    let spread = read.params[Delay::SPREAD].clamp(0.0, 100.0).round();
+    // The knob's own percent, so the words and the knob agree.
+    let spread = loom_core::percent_points(read.params[Delay::SPREAD].clamp(0.0, 1.0));
     if spread > 0.0 {
         line.push_str(&format!(" Spread {spread}%: {}", spread_words(spread)));
     }
@@ -126,7 +127,7 @@ pub(super) fn face_line(read: &PanelRead<'_>) -> String {
 /// swaps on each repeat, fully at 100%; at 50% it is gone after the first
 /// pass; below 50% the same side stays louder as the repeats move to the
 /// centre.
-fn spread_words(spread: f32) -> &'static str {
+fn spread_words(spread: f64) -> &'static str {
     if spread >= 100.0 {
         "repeats alternate sides."
     } else if spread > 50.0 {
@@ -142,11 +143,7 @@ fn spread_words(spread: f32) -> &'static str {
 /// along x, or Note in Notes mode, and Feedback up and down.
 pub(super) static DELAY_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,
-    handles: &[
-        Handle::along("time"),
-        Handle::along("time_note"),
-        Handle::level("feedback"),
-    ],
+    handles: &[Handle::along("time"), Handle::along("note"), Handle::level("feedback")],
     reads: &["time_now"],
     mode: Some("mode"),
     draws: FaceDraw::Taps {

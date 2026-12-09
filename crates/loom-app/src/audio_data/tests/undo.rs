@@ -311,7 +311,7 @@ fn undo_in_a_stack_needs_room_for_the_copies() {
 fn undo_of_a_value_in_a_stack_needs_room_for_the_copies() {
     let dir = TempDir::new("undo-queue-value");
     let output = "PatchModule(id: 2, kind: \"loom.struct.output@1\"";
-    let filter = format!("PatchModule(id: 3, kind: \"loom.filter.multimode@1\", position: Some((0.0, 9.0))), {output}");
+    let filter = format!("PatchModule(id: 3, kind: \"loom.filter.multimode@2\", position: Some((0.0, 9.0))), {output}");
     let host = sampler_host(false, 4).replacen(output, &filter, 1);
     let mut app = app_with_library(&host, &dir.0);
     let inside = app.session.hierarchy.path_of(ModuleId(2));

@@ -83,7 +83,7 @@ fn bad_slot_files_are_refused_naming_the_slot() {
     assert!(error.contains("slot 9") && error.contains("newer"), "{error}");
 }
 
-/// A patch with an SVF whose lowpass and highpass are both cabled, inside a
+/// A patch with an SVF whose `low_pass` and `high_pass` are both cabled, inside a
 /// Voice sub-patch, with an assignment on its resonance and one on its
 /// cutoff from an LFO at the same level.
 const SVF_VOICE: &str = r#"Patch(
@@ -94,15 +94,15 @@ const SVF_VOICE: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.4}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.109482}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("high")),
                 PatchModule(id: 6, kind: "loom.mod.lfo@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
-                PatchCable(from: (3, "highpass"), to: (5, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
+                PatchCable(from: (3, "high_pass"), to: (5, "in")),
             ],
             modulation: [
                 PatchModulation(source: (6, "out"), target: (3, "cutoff"), depth: 0.2),
@@ -127,8 +127,8 @@ const SVF_VOICE: &str = r#"Patch(
 )
 "#;
 
-/// Make slot from an SVF in place: the cables on `in` and `lowpass` move to
-/// the slot's `in` and `out`, the highpass cable is removed and named, the
+/// Make slot from an SVF in place: the cables on `in` and `low_pass` move to
+/// the slot's `in` and `out`, the `high_pass` cable is removed and named, the
 /// exposure of cutoff follows onto the slot, and the file holds the slot
 /// (sub-patches.md, Slots: Make slot).
 #[test]
@@ -138,21 +138,21 @@ fn make_slot_moves_role_cables_and_drops_the_rest() {
     let made = hierarchy
         .make_slot(controller.graph(), svf, &roles::FILTER)
         .expect("the SVF fills Filter");
-    assert_eq!(made.removed, ["Highpass"]);
+    assert_eq!(made.removed, ["High-pass"]);
     assert_eq!(
         made_slot_text(&roles::FILTER, &made),
-        "Filter slot made. The cable from Highpass was removed: a slot has only the Filter role's ports."
+        "Filter slot made. The cable from High-pass was removed: a slot has only the Filter role's ports."
     );
     hierarchy.sync(&mut controller).expect("syncs");
     controller.commit().unwrap();
     let slot = made.slot;
     assert_eq!(hierarchy.part_of_slot(slot), Some(svf));
     assert!(hierarchy.is_hidden(svf));
-    // The engine still has in → svf.in and svf.lowpass → out, and no highpass cable.
+    // The engine still has in → svf.in and svf.low_pass → out, and no high_pass cable.
     let flat = cables(&controller);
     assert!(flat.contains(&((1, "out".into()), (svf.0, "in".into()))));
-    assert!(flat.contains(&((svf.0, "lowpass".into()), (3, "in".into()))));
-    assert!(!flat.iter().any(|(from, _)| from == &(svf.0, "highpass".into())));
+    assert!(flat.contains(&((svf.0, "low_pass".into()), (3, "in".into()))));
+    assert!(!flat.iter().any(|(from, _)| from == &(svf.0, "high_pass".into())));
     // The exposure names the slot and the role parameter.
     let saved = written(&hierarchy, &controller);
     let voice = &saved.subpatches["voice"];
@@ -219,12 +219,12 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     // Cutoff came across (900 from the instance), resonance too; drive is the default.
     let node = controller.graph().node(ladder).unwrap();
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 900.0);
-    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.4);
+    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.109482);
     // Both parts are fed, and the fade sits between them and the output.
     let flat = cables(&controller);
     assert!(flat.contains(&((1, "out".into()), (svf.0, "in".into()))));
     assert!(flat.contains(&((1, "out".into()), (ladder.0, "in".into()))));
-    assert!(flat.contains(&((svf.0, "lowpass".into()), (fade.0, "a".into()))));
+    assert!(flat.contains(&((svf.0, "low_pass".into()), (fade.0, "a".into()))));
     assert!(flat.contains(&((ladder.0, "out".into()), (fade.0, "b".into()))));
     assert!(flat.contains(&((fade.0, "out".into()), (3, "in".into()))));
     assert!(!flat.contains(&((ladder.0, "out".into()), (3, "in".into()))));
@@ -248,7 +248,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
         voice
             .modules
             .iter()
-            .all(|m| m.kind != "loom.struct.fade@1" && m.kind != "loom.filter.multimode@1")
+            .all(|m| m.kind != "loom.struct.fade@1" && m.kind != "loom.filter.multimode@2")
     );
     let slot_module = voice
         .modules
@@ -259,8 +259,8 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
         .as_ref()
         .unwrap();
     assert_eq!(
-        slot_module.held[&PartKey::Module("loom.filter.multimode@1".into())].params["resonance"],
-        0.4
+        slot_module.held[&PartKey::Module("loom.filter.multimode@2".into())].params["resonance"],
+        0.109482
     );
     assert!(
         hierarchy
@@ -289,14 +289,14 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     controller.set_param(ladder, drive, 0.7).unwrap();
     controller.set_param(ladder, cutoff, 400.0).unwrap();
     let back = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@2")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
     let svf2 = back.part;
     let node = controller.graph().node(svf2).unwrap();
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 400.0);
-    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.4);
+    assert_eq!(node.params[node.parameter_index("resonance").unwrap()], 0.109482);
     let state = hierarchy.slot(slot).unwrap();
     assert_eq!(
         state.held[&PartKey::Module("loom.filter.ladder@1".into())].params["drive"],
@@ -305,12 +305,12 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     assert!(
         !state
             .held
-            .contains_key(&PartKey::Module("loom.filter.multimode@1".into()))
+            .contains_key(&PartKey::Module("loom.filter.multimode@2".into()))
     );
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
-    assert!(cables(&controller).contains(&((svf2.0, "lowpass".into()), (3, "in".into()))));
+    assert!(cables(&controller).contains(&((svf2.0, "low_pass".into()), (3, "in".into()))));
 }
 
 /// A swap to a part that does not declare the role is refused, and a
@@ -399,7 +399,7 @@ fn expose_on_a_part_goes_through_the_slot_or_is_refused() {
     let slot = inside(&hierarchy, 9);
     let layout = |_: u32| Layout::default();
     let swapped = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@2")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -456,7 +456,7 @@ fn swapping_to_a_held_sub_patch_restores_its_definition() {
     assert_eq!(saved.subpatches.len(), 2, "voice and the live comb");
     // Away again: the comb is held whole.
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@2")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -627,7 +627,7 @@ fn removing_a_sub_patch_that_holds_a_slot_takes_the_slot_with_it() {
     let slot = inside(&hierarchy, 9);
     let layout = |_: u32| Layout::default();
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@2")
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -715,7 +715,7 @@ fn dissolve_drops_an_exposure_the_part_cannot_carry() {
     assert_eq!(hierarchy.definition_at(&level).unwrap().exposed.len(), 2);
     let layout = |_: u32| Layout::default();
     let svf = hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@2")
         .unwrap()
         .part;
     hierarchy.sync(&mut controller).unwrap();

@@ -40,7 +40,7 @@ Multiply has no knob. To scale a signal by a fixed amount, use Scale, or set the
 
 Ring-modulates two oscillators together for bell-like metallic timbres, then an Amplifier sets the level.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Ring Modulation"),

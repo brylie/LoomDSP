@@ -71,8 +71,8 @@ While the script holds a slot, it sets `LOOM_TEST_SLOT_HELD=1` for its children.
 ### Which tasks queue
 
 - `mise run check`: its test step, as above.
-- `mise run test`: its nextest run, through `python scripts/test_run.py --all` (`python`, because CI runs this task on Windows, where mise's Python may have no `python3` command). It builds first and selects nothing, so it runs every test, with every core while it holds the slot. Its doc tests (`mise run doctest`) run after it, outside the queue, because they are few and light.
-- `mise run coverage`: the `cargo llvm-cov nextest` line of its first half, `mise run coverage-tests`, through `python scripts/test_run.py queue -- COMMAND`. The instrumented build cannot be split from the run there, so this one waits before it builds. Agents do not run coverage locally (CI is the coverage gate), so this costs little. The second half, `mise run coverage-report`, only reads what the tests left, so it does not queue.
+- `mise run test`: its nextest run, through `python scripts/test_run.py --all` (`python`, because on Windows mise's Python may have no `python3` command). It builds first and selects nothing, so it runs every test, with every core while it holds the slot. Its doc tests (`mise run doctest`) run after it, outside the queue, because they are few and light.
+- `mise run coverage`: the `cargo llvm-cov nextest` line of its first half, `mise run coverage-tests`, through `python scripts/test_run.py queue -- COMMAND`. The instrumented build cannot be split from the run there, so this one waits before it builds. Agents do not run coverage locally (CI is the coverage gate), so this costs little. The second half, `mise run coverage-report`, only reads what the tests left, so it does not queue. `LOOM_COVERAGE_PARTITION` runs one part of the tests, as CI's Coverage shards do.
 - `mise run check-full` runs `coverage`, so it queues through it.
 
 `queue -- COMMAND` is the general form: it takes a slot, runs the command with the slot held, and frees it. Every task line stays a plain command, so it runs in cmd on Windows too, where the queue turns itself off.

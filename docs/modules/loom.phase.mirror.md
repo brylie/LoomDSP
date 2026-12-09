@@ -47,7 +47,7 @@ The output comes as close to 1 as a number can and never reaches it, because 1 i
 
 A pattern of five hits in eight steps, forward and then backward in each bar.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "There And Back"),

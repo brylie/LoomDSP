@@ -91,8 +91,8 @@ impl Module for Meter {
 }
 
 /// `loom.display.xy`: one signal against another (MT-VIEW-01, XY mode). Passes
-/// each input through, so the app reads both from one paired probe on `x_out`
-/// and `y_out`. The parameters only tell the app how to draw. Spec:
+/// each input through, so the app reads both from one paired probe on `x`
+/// and `y`. The parameters only tell the app how to draw. Spec:
 /// `docs/design/panel-widgets.md`, XY scope.
 pub static XY: ModuleDescriptor = ModuleDescriptor {
     id: "loom.display.xy",
@@ -123,7 +123,7 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         PortSpec {
-            name: "x_out",
+            name: "x",
             label: "X",
             signal: SignalType::Audio,
             description: "The X input, unchanged.",
@@ -132,7 +132,7 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "y_out",
+            name: "y",
             label: "Y",
             signal: SignalType::Audio,
             description: "The Y input, unchanged.",
@@ -155,8 +155,8 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["±0.1", "±1", "±10"]),
         ParamSpec {
-            name: "time",
-            label: "Time",
+            name: "window",
+            label: "Window",
             description: "How much history the trace shows.",
             min: 0.001,
             max: 0.1,
@@ -183,9 +183,9 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
         6,
         11,
         &[
-            Widget::xy_scope(0, 0, "x_out", "y_out").captioned(""),
+            Widget::xy_scope(0, 0, "x", "y").captioned(""),
             Widget::select(0, 6, "range"),
-            Widget::knob(0, 8, "time"),
+            Widget::knob(0, 8, "window"),
             Widget::toggle(3, 8, "rotate").beside_knobs(),
         ],
     ),
@@ -261,8 +261,8 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Flat", "+4.5 dB per octave"]),
         ParamSpec {
-            name: "hold",
-            label: "Hold",
+            name: "peak_hold",
+            label: "Peak hold",
             description: "Keeps a line at each recent peak for two seconds.",
             min: 0.0,
             max: 1.0,
@@ -335,9 +335,9 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Off", "On"]),
         ParamSpec {
-            name: "level",
-            label: "Level",
-            description: "The trigger level while Auto is Off.",
+            name: "threshold",
+            label: "Threshold",
+            description: "The level that starts the trace while Auto is Off.",
             min: -10.0,
             max: 10.0,
             default: 0.0,
@@ -350,8 +350,8 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
         )
         .shown_when("auto", &[0]),
         ParamSpec {
-            name: "slope",
-            label: "Slope",
+            name: "edge",
+            label: "Edge",
             description: "Which edge starts the trace.",
             min: 0.0,
             max: 1.0,
@@ -370,7 +370,7 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
             Widget::scope(0, 0, "out"),
             Widget::knob(0, 5, "window"),
             Widget::toggle(3, 5, "auto").beside_knobs(),
-            Widget::knob(6, 5, "level"),
+            Widget::knob(6, 5, "threshold"),
         ],
     ),
     displays: &[],

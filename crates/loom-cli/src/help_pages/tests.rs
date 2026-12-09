@@ -141,32 +141,31 @@ fn values_read_as_words() {
     assert_eq!(name("", "x"), "`x`");
     assert_eq!(notes_of("no marker"), None);
     assert_eq!(notes_of(&format!("a\n{MARKER}\nb\n")).as_deref(), Some("b\n"));
-    assert_eq!(
-        extract_ron_snippet("```ron\nPatch()\n```\n").as_deref(),
-        Some("Patch()\n")
-    );
-    assert_eq!(
-        extract_ron_snippet("```ron\nPatch()\n// ```not a close\n```\n").as_deref(),
-        Some("Patch()\n// ```not a close\n")
-    );
-    assert_eq!(extract_ron_snippet("no fence"), None);
 }
 
-/// Extracts a RON snippet enclosed in ```ron ... ``` from markdown notes.
-fn extract_ron_snippet(notes: &str) -> Option<String> {
-    let normalized = notes.replace("\r\n", "\n");
-    let start_tag = "```ron\n";
-    let start = normalized.find(start_tag)?;
-    let rest = &normalized[start + start_tag.len()..];
-    let mut len = 0;
-    for line in rest.split_inclusive('\n') {
-        let trimmed = line.trim_end_matches('\n').trim_end();
-        if trimmed.len() >= 3 && trimmed.chars().all(|c| c == '`') {
-            return Some(rest[..len].to_string());
-        }
-        len += line.len();
+/// A page's example: the body of its one block marked `ron example`
+/// (help-pages.md, rule 8), or why there is none to check.
+fn page_example(notes: &str) -> Result<&str, String> {
+    match loom_core::example_in(notes) {
+        Ok(Some(example)) => Ok(example),
+        Ok(None) => Err("has no ```ron example block in its notes".to_string()),
+        Err(e) => Err(e.to_string()),
     }
-    None
+}
+
+/// An example without its marker fails the page checks, rather than
+/// passing as a page with no example (help-pages.md, rule 8, #451).
+#[test]
+fn an_unmarked_example_fails_the_page_checks() {
+    assert_eq!(page_example("```ron example\nPatch()\n```\n"), Ok("Patch()\n"));
+    assert!(
+        page_example("```ron\nPatch()\n```\n")
+            .unwrap_err()
+            .contains("mark the example")
+    );
+    assert!(page_example("no example").is_err());
+    let unmarked = "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron\nPatch()\n```\n";
+    assert!(stale_copy(unmarked, "Patch()\n").is_some());
 }
 
 /// Every built-in module has an example patch in its help page (FR-LIB-11).
@@ -181,9 +180,8 @@ fn example_patches_in_pages_are_valid() {
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
             .unwrap_or_else(|| panic!("{} is missing", path.display()));
         let notes = notes_of(&text).unwrap_or_else(|| panic!("{} has no marker line", path.display()));
-        let ron_snippet = extract_ron_snippet(&notes)
-            .unwrap_or_else(|| panic!("{} has no ```ron example patch in its notes", path.display()));
-        let patch = loom_patch::Patch::from_ron(&ron_snippet)
+        let ron_snippet = page_example(&notes).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
+        let patch = loom_patch::Patch::from_ron(ron_snippet)
             .unwrap_or_else(|e| panic!("{} example patch failed to parse: {e}", path.display()));
         let expected_prefix = format!("{}@", d.id);
         let has_module = patch
@@ -219,8 +217,12 @@ fn copied_patch(notes: &str) -> Option<&str> {
 
 /// The first line where a page's example differs from the shipped patch
 /// it copies, given that patch's text, or None when it is an exact copy.
+/// An example without its marker is never a copy.
 fn stale_copy(notes: &str, shipped: &str) -> Option<String> {
-    let snippet = extract_ron_snippet(notes)?;
+    let snippet = match page_example(notes) {
+        Ok(snippet) => snippet,
+        Err(why) => return Some(why),
+    };
     let shipped = shipped.replace("\r\n", "\n");
     (snippet != shipped).then(|| {
         let line = snippet
@@ -251,7 +253,7 @@ fn an_example_that_copies_a_shipped_patch_matches_it() {
             .unwrap_or_else(|e| panic!("{} links {patch}, which cannot be read: {e}", path.display()));
         if let Some(why) = stale_copy(&notes, &shipped) {
             panic!(
-                "{}: the example differs from {patch} at {why}. Copy the file into the page again.",
+                "{}: the example differs from {patch}: {why}. Copy the file into the page again, in a ```ron example block.",
                 path.display()
             );
         }
@@ -266,8 +268,7 @@ fn an_example_that_copies_a_shipped_patch_matches_it() {
 /// A copy that differs from its patch by one line is stale, and says where.
 #[test]
 fn a_stale_copy_of_a_shipped_patch_is_found() {
-    let notes =
-        "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron\nPatch(\n  a: 1,\n)\n```\n";
+    let notes = "This is the example patch [Drums](../../examples/patches/drums.ron).\n\n```ron example\nPatch(\n  a: 1,\n)\n```\n";
     assert_eq!(copied_patch(notes), Some("examples/patches/drums.ron"));
     assert_eq!(stale_copy(notes, "Patch(\n  a: 1,\n)\n"), None);
     assert_eq!(stale_copy(notes, "Patch(\n  a: 2,\n)\n").as_deref(), Some("line 2"));
@@ -284,7 +285,7 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     assert!(role_page.contains("| Optional |"));
     assert!(role_page.contains("| Required |"));
     assert!(role_page.contains("[SVF](loom.filter.multimode.md)"));
-    let filter = registry.resolve("loom.filter.multimode@1").unwrap();
+    let filter = registry.resolve("loom.filter.multimode@2").unwrap();
     assert!(page(filter).contains("[Filter](loom.role.filter.md)"));
 }
 

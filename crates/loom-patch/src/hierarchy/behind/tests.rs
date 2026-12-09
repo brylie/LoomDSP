@@ -199,7 +199,7 @@ const TWO_EXITS: &str = r#"Patch(version: 1, modules: [
     PatchModule(id: 11, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
     PatchModule(id: 12, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.effect@1"))),
     PatchModule(id: 20, kind: "loom.io.audio-out@1"),
-    PatchModule(id: 30, kind: "loom.filter.multimode@1"),
+    PatchModule(id: 30, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
 ], cables: [
     PatchCable(from: (10, "out"), to: (11, "in")),
     PatchCable(from: (10, "out"), to: (30, "in")),

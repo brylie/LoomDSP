@@ -44,8 +44,8 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         // These three downmix, so both sides of a stereo signal make the same
         // picks (ADR-0036).
         PortSpec {
-            name: "step",
-            label: "Step",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
             description: "A rising edge moves to the next input, in Step mode, or picks one, in Random mode.",
             default: PortDefault::Value(0.0),

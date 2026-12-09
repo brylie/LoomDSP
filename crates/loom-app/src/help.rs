@@ -87,31 +87,24 @@ impl Help {
                 .collect();
             notes = format!("Fills roles: {}.\n\n{notes}", roles.join(", "));
         }
-        let example = notes
-            .split_once("```ron\n")
-            .and_then(|(_, rest)| rest.split_once("```"))
-            .map(|(example, _)| example.trim().to_string());
-        let port = |p: &loom_core::PortSpec, input: bool| {
-            let stereo = if p.channels == loom_core::Channels::Stereo {
-                ", stereo"
+        // The one block marked `ron example` (help-pages.md, rule 8). A
+        // bundled page with an unmarked or doubled example fails the
+        // `loom-cli` page tests, so here it just has no example.
+        let example = loom_core::example_in(&notes)
+            .ok()
+            .flatten()
+            .map(|example| example.trim().to_string());
+        // The same reference the generated pages show (#451).
+        let reference = d.reference();
+        let port = |p: &loom_core::PortRef, input: bool| Entry {
+            name: p.name,
+            label: p.label,
+            description: p.description,
+            details: if input {
+                format!("{}; reads {} with no cable", p.signal_text(), p.unconnected)
             } else {
-                ""
-            };
-            let details = if input {
-                format!("{}{stereo}; reads {} with no cable", p.signal.name(), p.default.text())
-            } else {
-                format!(
-                    "{}{stereo}, {}",
-                    p.signal.name(),
-                    format!("{:?}", p.polarity()).to_lowercase()
-                )
-            };
-            Entry {
-                name: p.name,
-                label: p.label,
-                description: p.description,
-                details,
-            }
+                format!("{}, {}", p.signal_text(), p.polarity_text())
+            },
         };
         let model = Model {
             id: d.id,
@@ -120,17 +113,16 @@ impl Help {
             family: d.family.label(),
             icon: d.family.icon(),
             description: d.description,
-            inputs: d.inputs.iter().map(|p| port(p, true)).collect(),
-            outputs: d.outputs.iter().map(|p| port(p, false)).collect(),
-            // At the defaults, so a value that reads in dB by a choice
-            // reads with the default choice's span, as the help page does.
-            params: (0..d.params.len())
-                .filter_map(|index| Some((d.range_text_at_defaults(index)?, d.spec_at(index, &[])?)))
-                .map(|(range, p)| Entry {
+            inputs: reference.inputs.iter().map(|p| port(p, true)).collect(),
+            outputs: reference.outputs.iter().map(|p| port(p, false)).collect(),
+            params: reference
+                .params
+                .into_iter()
+                .map(|p| Entry {
                     name: p.name,
                     label: p.label,
                     description: p.description,
-                    details: format!("{range}. Default {}.", p.default_text()),
+                    details: format!("{}. Default {}.", p.range, p.default),
                 })
                 .collect(),
             notes: notes.clone(),

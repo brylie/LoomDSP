@@ -49,7 +49,7 @@ It also makes a signal safe: a NaN becomes 0 before the limits apply. If Low is 
 
 Restricts an LFO swing between 0 and 0.8, then a Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to about 2.4 octaves (0.1 per octave).
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Clamped LFO"),
@@ -57,7 +57,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 2}),
         PatchModule(id: 2, kind: "loom.level.clamp@1", params: {"low": 0, "high": 0.8}),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
         PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
     ],
@@ -66,7 +66,7 @@ Patch(
         PatchCable(from: (2, "out"), to: (6, "in")),
         PatchCable(from: (6, "out"), to: (4, "cutoff")),
         PatchCable(from: (3, "out"), to: (4, "in")),
-        PatchCable(from: (4, "lowpass"), to: (5, "in")),
+        PatchCable(from: (4, "low_pass"), to: (5, "in")),
     ],
 )
 ```

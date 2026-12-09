@@ -30,14 +30,14 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Operation** (`op`) | And, Or, or Xor | And | And: all connected inputs are high. Or: any is high. Xor: an odd number are high. |
+| **Mode** (`mode`) | And, Or, or Xor | And | And: all connected inputs are high. Or: any is high. Xor: an odd number are high. |
 | **Invert** (`invert`) | Off or On | Off | Flips the result. |
 
 ## Panel
 
 9 by 2 grid units.
 
-- Select: **Operation** (`op`)
+- Select: **Mode** (`mode`)
 - Toggle: **Invert** (`invert`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -52,14 +52,14 @@ An input with no cable is left out, not counted as low, so you can use as many i
 
 Combines two gate signals with an And operation to trigger an envelope only when both gates are active.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Coincidence Gate"),
     modules: [
         PatchModule(id: 1, kind: "loom.control.button@1", params: {"mode": 0, "on": 1}),
         PatchModule(id: 2, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 3, kind: "loom.logic.logic@1", params: {"op": 0, "invert": 0}),
+        PatchModule(id: 3, kind: "loom.logic.logic@1", params: {"mode": 0, "invert": 0}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1"),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1"),

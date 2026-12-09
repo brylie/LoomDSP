@@ -85,8 +85,8 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         }
         .integer(),
         ParamSpec {
-            name: "bend-range",
-            label: "Bend Range",
+            name: "bend_range",
+            label: "Bend range",
             description: "How far a full pitch bend moves the pitch.",
             min: 0.0,
             max: 48.0,
@@ -177,7 +177,7 @@ impl NoteIn {
     }
 
     const CHANNEL: usize = NOTE_IN.param_index("channel").unwrap();
-    const BEND_RANGE: usize = NOTE_IN.param_index("bend-range").unwrap();
+    const BEND_RANGE: usize = NOTE_IN.param_index("bend_range").unwrap();
     const MODE: usize = NOTE_IN.param_index("mode").unwrap();
     const LEVEL: usize = NOTE_IN.input_index("level").unwrap();
     const PITCH: usize = NOTE_IN.output_index("pitch").unwrap();

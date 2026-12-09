@@ -18,7 +18,7 @@ subpatches: {
         metadata: Metadata(name: "Filter"),
         modules: [
             PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-            PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
+            PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
             PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out")),
             // ...
         ],

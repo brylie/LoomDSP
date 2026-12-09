@@ -46,7 +46,7 @@ Use Level Constant when a patch needs a fixed gain, set in decibels: a steady le
 
 Attenuates an oscillator signal by 6 dB before sending it to audio out.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Fixed Level Attenuation"),

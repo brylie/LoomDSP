@@ -52,7 +52,7 @@ fn wet(mode: f32, seconds: f64) -> Harness {
         .sample_rate(RATE)
         .seconds(seconds)
         .param("mode", mode)
-        .param("predelay", 0.0)
+        .param("pre_delay", 0.0)
         .param("modulation", 0.0)
         .param("mix", 1.0)
 }
@@ -139,21 +139,19 @@ fn deepest(decay: f32) -> f64 {
     (-60.0 * seconds / f64::from(decay) / 2.0).max(-35.0)
 }
 
-/// For each mode at decays of 0.5, 2.8, and 20 s, with modulation 0, the
+/// In `mode`, at decays of 0.5, 2.8, and 20 s, with modulation 0, the
 /// impulse response's energy in the octave at 250 Hz falls 60 dB in the
 /// decay within 10% (rule 11).
 fn tail_at_250_hz_falls_in_the_decay((mode, name): (f32, &str)) {
-    {
-        for decay in [0.5, 2.8, 20.0] {
-            let render = impulse_response(mode, decay, &[]);
-            for side_index in 0..2 {
-                let low = band(side(&render, side_index), 250.0, 1.0);
-                let measured = decay_time(&low, deepest(decay));
-                assert!(
-                    (measured / f64::from(decay) - 1.0).abs() < 0.1,
-                    "{name}, {decay} s, side {side_index}: {measured} s at 250 Hz"
-                );
-            }
+    for decay in [0.5, 2.8, 20.0] {
+        let render = impulse_response(mode, decay, &[]);
+        for side_index in 0..2 {
+            let low = band(side(&render, side_index), 250.0, 1.0);
+            let measured = decay_time(&low, deepest(decay));
+            assert!(
+                (measured / f64::from(decay) - 1.0).abs() < 0.1,
+                "{name}, {decay} s, side {side_index}: {measured} s at 250 Hz"
+            );
         }
     }
 }
@@ -161,6 +159,8 @@ fn tail_at_250_hz_falls_in_the_decay((mode, name): (f32, &str)) {
 /// The 250 Hz tail in each mode, one test each, so they run in parallel.
 mod the_tail_at_250_hz_falls_in_the_decay {
     use super::*;
+
+    const _: () = assert!(MODES.len() == 4, "one test per case");
 
     /// Room.
     #[test]
@@ -194,10 +194,9 @@ mod the_tail_at_250_hz_falls_in_the_decay {
 /// diffusion 70% and 100% (rules 10 and 11).
 #[test]
 fn cloud_at_full_diffusion_falls_in_the_decay() {
-    let mut cases: Vec<(f32, f32, f32, f32, f64)> =
-        [0.5, 2.8, 20.0].map(|decay| (decay, 100.0, 70.0, RATE, 0.1)).to_vec();
-    cases.push((1.0, 70.0, 100.0, 44_100.0, 0.05));
-    cases.push((1.0, 100.0, 100.0, 44_100.0, 0.05));
+    let mut cases: Vec<(f32, f32, f32, f32, f64)> = [0.5, 2.8, 20.0].map(|decay| (decay, 1.0, 0.7, RATE, 0.1)).to_vec();
+    cases.push((1.0, 0.7, 1.0, 44_100.0, 0.05));
+    cases.push((1.0, 1.0, 1.0, 44_100.0, 0.05));
     for (decay, diffusion, size, rate, within) in cases {
         for (side_index, measured) in cloud_decay(decay, diffusion, size, rate).into_iter().enumerate() {
             assert!(
@@ -216,14 +215,14 @@ fn cloud_at_full_diffusion_falls_in_the_decay() {
 #[test]
 fn cloud_short_decays_ring_at_most_a_fifth_longer() {
     for rate in [44_100.0, 48_000.0] {
-        for (side_index, measured) in cloud_decay(0.5, 100.0, 100.0, rate).into_iter().enumerate() {
+        for (side_index, measured) in cloud_decay(0.5, 1.0, 1.0, rate).into_iter().enumerate() {
             let longer = measured / 0.5 - 1.0;
             assert!(
                 (-0.1..0.2).contains(&longer),
                 "0.5 s, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
             );
         }
-        for (side_index, measured) in cloud_decay(0.3, 100.0, 100.0, rate).into_iter().enumerate() {
+        for (side_index, measured) in cloud_decay(0.3, 1.0, 1.0, rate).into_iter().enumerate() {
             assert!(
                 measured <= 1.8 * 0.3,
                 "0.3 s, {rate} Hz, side {side_index}: {measured} s at 250 Hz"
@@ -254,7 +253,7 @@ fn cloud_decay(decay: f32, diffusion: f32, size: f32, rate: f32) -> [f64; 2] {
 /// alone (rule 12).
 #[test]
 fn modulation_leaves_the_decay_alone() {
-    let render = impulse_response(1.0, 2.8, &[("modulation", 25.0)]);
+    let render = impulse_response(1.0, 2.8, &[("modulation", 0.25)]);
     for side_index in 0..2 {
         let low = band(side(&render, side_index), 250.0, 1.0);
         let measured = decay_time(&low, deepest(2.8));
@@ -304,7 +303,7 @@ fn burst_decay(mode: f32, hz: f32, changes: &[(&str, f32)]) -> f64 {
 /// within 15%, and the decay at 250 Hz is within 10% of 2.8 s (rule 11).
 #[test]
 fn full_damping_makes_highs_fade_ten_times_faster() {
-    let changes = [("damping", 100.0), ("size", 70.0)];
+    let changes = [("damping", 1.0), ("size", 0.7)];
     for (mode, name) in MODES {
         let low = burst_decay(mode, 250.0, &changes);
         let high = burst_decay(mode, 5_000.0, &changes);
@@ -316,16 +315,19 @@ fn full_damping_makes_highs_fade_ten_times_faster() {
     }
 }
 
-/// How long [`bounded_and_falling`] plays noise. At a 60 s decay a network
-/// holds 99% of the energy of its steady level after 20 s
-/// (1 - 10^(-6 × 20 / 60)), and every mode's level settles within 0.5 dB in
-/// 15 s, so a longer input stores no more and tests nothing new.
+/// How long [`bounded_and_falling`] plays noise. The test checks that the
+/// level has settled by then: the RMS of the 4 s before the stop is within
+/// 0.5 dB of the RMS of the 4 s before those, so a longer input stores no
+/// more. Each window holds two whole cycles of the swept size. Spring is
+/// allowed 1 dB: its few strong modes move its level by up to 0.7 dB from
+/// one 4 s window to the next, and by as much over a 60 s input, long after
+/// it has stopped rising.
 const PLAYING: f64 = 20.0;
 
-/// How long [`bounded_and_falling`] renders after the input stops: the
-/// second the soft limit takes to let go of the lines, then the 10 s whose
-/// level gives the slope.
-const FALLING: f64 = 11.0;
+/// How long [`bounded_and_falling`] renders after the input stops: long
+/// enough for the tail to fall well over 32 dB, so a tail that falls at
+/// first and then stalls fails.
+const FALLING: f64 = 66.0;
 
 /// The time a tail falls 60 dB, from the slope of a straight line fitted to
 /// its level in dB, one second at a time, over the whole of `signal`. A tail
@@ -354,12 +356,12 @@ fn fall_time(signal: &[f32]) -> f64 {
 /// mix 1, in `mode`, Shimmer at Shimmer 100%, the worst case for its loop,
 /// with Size held or, if `swept`, swept by a 0.5 Hz sine from 0 to 100%
 /// through the input and the tail: every output sample is finite and within
-/// rule 16's bound for its mode. After the input stops, the tail falls 60 dB
-/// within the decay plus 10%, and Shimmer's within twice the decay (rule
-/// 18), by the slope of its level over the 10 s from 1 s after the stop,
-/// once the soft limit has let go of the lines. The level is also checked
-/// directly: the RMS of the last second is at least 5 dB below the RMS of
-/// the second after the stop, the fall twice the decay gives in 10 s.
+/// rule 16's bound for its mode, and the level has settled before the input
+/// stops. After the input stops, the tail falls 60 dB within the decay plus
+/// 10%, and Shimmer's within twice the decay (rule 18), by the slope of its
+/// level over the 65 s from 1 s after the stop, once the soft limit has let
+/// go of the lines. In every mode the RMS of the last second is at least
+/// 32 dB below the RMS of the second after the stop.
 fn bounded_and_falling(mode: f32, swept: bool) {
     let (_, name) = EVERY_MODE[mode as usize];
     let stop = (PLAYING * f64::from(RATE)) as usize;
@@ -370,23 +372,31 @@ fn bounded_and_falling(mode: f32, swept: bool) {
         .seconds(PLAYING + FALLING)
         .param("mode", mode)
         .param("decay", 60.0)
-        .param("output", 24.0)
+        .param("output", 3.981072)
         .param("mix", 1.0)
-        .param("shimmer", 100.0)
+        .param("shimmer", 1.0)
         .stereo_input("in", [stopping(1), stopping(2)]);
     if swept {
         for step in 0..((PLAYING + FALLING) * 100.0) as usize {
             let seconds = step as f64 / 100.0;
-            let size = 50.0 - 50.0 * (core::f64::consts::TAU * 0.5 * seconds).cos();
+            let size = 0.5 - 0.5 * (core::f64::consts::TAU * 0.5 * seconds).cos();
             harness = harness.param_at(seconds, "size", size as f32);
         }
     }
     let render = harness.render();
     // At mix 1 the dry part is gone: cos(π/2) is 0 in f32 to 4e-8.
-    let bound = 10f32.powf(24.0 / 20.0) * (4e-8 + LARGEST_WET[mode as usize]);
+    let bound = 10f32.powf(12.0 / 20.0) * (4e-8 + LARGEST_WET[mode as usize]);
     let second = RATE as usize;
     for side_index in 0..2 {
         let signal = side(&render, side_index);
+        let settling = rms(&signal[stop - 8 * second..stop - 4 * second]);
+        let settled = rms(&signal[stop - 4 * second..stop]);
+        let change = 20.0 * (settled / settling).log10();
+        let within = if name == "Spring" { 1.0 } else { 0.5 };
+        assert!(
+            change.abs() < within,
+            "{name}, swept {swept}, side {side_index}: the level moves {change} dB in the last 8 s of the input"
+        );
         for (frame, &x) in signal.iter().enumerate() {
             assert!(
                 x.is_finite() && x.abs() <= bound,
@@ -403,7 +413,7 @@ fn bounded_and_falling(mode: f32, swept: bool) {
         let last = rms(&signal[signal.len() - second..]);
         let fall = 20.0 * (after_stop / last.max(1e-30)).log10();
         assert!(
-            fall >= 5.0,
+            fall >= 32.0,
             "{name}, swept {swept}, side {side_index}: the last second is only {fall} dB below the first after the stop"
         );
     }
@@ -413,6 +423,8 @@ fn bounded_and_falling(mode: f32, swept: bool) {
 /// each, so the test runner spreads the twelve renders over its cores.
 mod the_output_is_bounded_and_the_tail_falls_at_the_longest_decay {
     use super::bounded_and_falling;
+
+    const _: () = assert!(super::EVERY_MODE.len() == 6, "one test per case");
 
     /// Room, Size held.
     #[test]
@@ -512,26 +524,26 @@ fn a_mono_input_spreads_across_both_sides() {
 /// dry and the wet, within 0.2 dB, because the reverb is uncorrelated with
 /// the sound now (rule 2).
 fn mix_is_equal_power((mode, name): (f32, &str)) {
-    {
-        let power = |mix: f32| {
-            let render = Harness::new(&REVERB)
-                .sample_rate(RATE)
-                .seconds(4.0)
-                .param("mode", mode)
-                .param("mix", mix)
-                .stereo_input("in", [noise(4, 0.3), noise(5, 0.3)])
-                .render();
-            rms(&side(&render, 0)[RATE as usize * 2..]).powi(2)
-        };
-        let (dry, half, wet) = (power(0.0), power(0.5), power(1.0));
-        let db = 10.0 * (half / ((dry + wet) / 2.0)).log10();
-        assert!(db.abs() < 0.2, "{name}: {db} dB from the mean of dry and wet");
-    }
+    let power = |mix: f32| {
+        let render = Harness::new(&REVERB)
+            .sample_rate(RATE)
+            .seconds(4.0)
+            .param("mode", mode)
+            .param("mix", mix)
+            .stereo_input("in", [noise(4, 0.3), noise(5, 0.3)])
+            .render();
+        rms(&side(&render, 0)[RATE as usize * 2..]).powi(2)
+    };
+    let (dry, half, wet) = (power(0.0), power(0.5), power(1.0));
+    let db = 10.0 * (half / ((dry + wet) / 2.0)).log10();
+    assert!(db.abs() < 0.2, "{name}: {db} dB from the mean of dry and wet");
 }
 
 /// The equal-power mix in each mode, one test each, so they run in parallel.
 mod the_mix_is_equal_power {
     use super::*;
+
+    const _: () = assert!(EVERY_MODE.len() == 6, "one test per case");
 
     /// Room.
     #[test]
@@ -578,7 +590,7 @@ mod the_mix_is_equal_power {
 /// low loop fall within the measurement, which then reads about 11% long.
 fn spring_falls_in_the_decay_at_250_hz(size: f32) {
     let mut decays = vec![1.0, 2.8, 20.0];
-    if size < 100.0 {
+    if size < 1.0 {
         decays.push(0.5);
     }
     for decay in decays {
@@ -607,13 +619,13 @@ mod spring_falls_in_the_decay_at_250_hz {
     /// Size 70%, with 0.5 s.
     #[test]
     fn size_70() {
-        spring_falls_in_the_decay_at_250_hz(70.0);
+        spring_falls_in_the_decay_at_250_hz(0.7);
     }
 
     /// Size 100%, without 0.5 s.
     #[test]
     fn size_100() {
-        spring_falls_in_the_decay_at_250_hz(100.0);
+        spring_falls_in_the_decay_at_250_hz(1.0);
     }
 }
 
@@ -624,7 +636,7 @@ mod spring_falls_in_the_decay_at_250_hz {
 #[test]
 fn spring_falls_in_the_decay_at_other_rates() {
     for rate in [44_100.0, 96_000.0] {
-        for size in [0.0, 100.0] {
+        for size in [0.0, 1.0] {
             for decay in [1.0f32, 2.8] {
                 let render = wet(4.0, 1.5 * f64::from(decay))
                     .sample_rate(rate)
@@ -673,33 +685,31 @@ fn energy_left_db(signal: &[f32]) -> Vec<f64> {
 /// Without the path's 150 Hz high-pass, octave up at 3 s never falls 60 dB,
 /// so this test also holds the high-pass.
 fn shimmer_falls_60_db((interval, name): (f32, &str), cases: &[(f32, f32)]) {
-    {
-        for &(decay, size) in cases {
-            let limit = if decay < 1.0 {
-                (2.5 * f64::from(decay)).max(0.6)
-            } else {
-                2.0 * f64::from(decay)
-            };
-            let render = wet(5.0, 1.5 * limit)
-                .param("decay", decay)
-                .param("size", size)
-                .param("damping", 0.0)
-                .param("shimmer", 100.0)
-                .param("interval", interval)
-                .stereo_input("in", [impulse(1.0), impulse(1.0)])
-                .render();
-            for side_index in 0..2 {
-                let left = energy_left_db(side(&render, side_index));
-                let fall = left
-                    .iter()
-                    .position(|&db| db <= -60.0)
-                    .map(|n| n as f64 / f64::from(RATE));
-                let at_end = left[(1.4 * limit * f64::from(RATE)) as usize];
-                assert!(
-                    fall.is_some_and(|fall| fall <= limit) && at_end <= -70.0,
-                    "{name}, {decay} s, size {size}, side {side_index}: falls 60 dB at {fall:?} s against {limit} s, {at_end} dB left at 1.4 times that"
-                );
-            }
+    for &(decay, size) in cases {
+        let limit = if decay < 1.0 {
+            (2.5 * f64::from(decay)).max(0.6)
+        } else {
+            2.0 * f64::from(decay)
+        };
+        let render = wet(5.0, 1.5 * limit)
+            .param("decay", decay)
+            .param("size", size)
+            .param("damping", 0.0)
+            .param("shimmer", 1.0)
+            .param("interval", interval)
+            .stereo_input("in", [impulse(1.0), impulse(1.0)])
+            .render();
+        for side_index in 0..2 {
+            let left = energy_left_db(side(&render, side_index));
+            let fall = left
+                .iter()
+                .position(|&db| db <= -60.0)
+                .map(|n| n as f64 / f64::from(RATE));
+            let at_end = left[(1.4 * limit * f64::from(RATE)) as usize];
+            assert!(
+                fall.is_some_and(|fall| fall <= limit) && at_end <= -70.0,
+                "{name}, {decay} s, size {size}, side {side_index}: falls 60 dB at {fall:?} s against {limit} s, {at_end} dB left at 1.4 times that"
+            );
         }
     }
 }
@@ -708,18 +718,13 @@ fn shimmer_falls_60_db((interval, name): (f32, &str), cases: &[(f32, f32)]) {
 const SHIMMER_INTERVALS: [(f32, &str); 3] = [(0.0, "octave up"), (1.0, "fifth up"), (2.0, "octave down")];
 
 /// The decays and sizes of [`shimmer_falls_60_db`] below 10 s.
-const SHORT_SHIMMER_DECAYS: [(f32, f32); 6] = [
-    (0.1, 0.0),
-    (0.1, 70.0),
-    (0.1, 100.0),
-    (0.3, 70.0),
-    (1.0, 70.0),
-    (3.0, 70.0),
-];
+const SHORT_SHIMMER_DECAYS: [(f32, f32); 6] = [(0.1, 0.0), (0.1, 0.7), (0.1, 1.0), (0.3, 0.7), (1.0, 0.7), (3.0, 0.7)];
 
 /// [`shimmer_falls_60_db`] at each interval, the 10 s decay apart, one test each, so they run in parallel.
 mod shimmer_falls_60_db_within_twice_the_decay_or_0_6_s {
     use super::*;
+
+    const _: () = assert!(SHIMMER_INTERVALS.len() == 3, "one test per case");
 
     /// Octave up, decays up to 3 s.
     #[test]
@@ -730,7 +735,7 @@ mod shimmer_falls_60_db_within_twice_the_decay_or_0_6_s {
     /// Octave up, decay 10 s, the longest render.
     #[test]
     fn octave_up_at_10_s() {
-        shimmer_falls_60_db(SHIMMER_INTERVALS[0], &[(10.0, 70.0)]);
+        shimmer_falls_60_db(SHIMMER_INTERVALS[0], &[(10.0, 0.7)]);
     }
 
     /// Fifth up, decays up to 3 s.
@@ -742,7 +747,7 @@ mod shimmer_falls_60_db_within_twice_the_decay_or_0_6_s {
     /// Fifth up, decay 10 s, the longest render.
     #[test]
     fn fifth_up_at_10_s() {
-        shimmer_falls_60_db(SHIMMER_INTERVALS[1], &[(10.0, 70.0)]);
+        shimmer_falls_60_db(SHIMMER_INTERVALS[1], &[(10.0, 0.7)]);
     }
 
     /// Octave down, decays up to 3 s.
@@ -754,7 +759,7 @@ mod shimmer_falls_60_db_within_twice_the_decay_or_0_6_s {
     /// Octave down, decay 10 s, the longest render.
     #[test]
     fn octave_down_at_10_s() {
-        shimmer_falls_60_db(SHIMMER_INTERVALS[2], &[(10.0, 70.0)]);
+        shimmer_falls_60_db(SHIMMER_INTERVALS[2], &[(10.0, 0.7)]);
     }
 }
 
@@ -801,7 +806,7 @@ fn shimmer_moves_the_tail_by_its_interval() {
     };
     let tail = |interval: f32| {
         wet(5.0, 1.5)
-            .param("shimmer", 100.0)
+            .param("shimmer", 1.0)
             .param("interval", interval)
             .stereo_input("in", [burst(), burst()])
             .render()
@@ -831,7 +836,7 @@ fn shimmer_moves_the_tail_by_its_interval() {
 fn shimmer_at_zero_sounds_as_hall() {
     let play = |mode: f32, interval: f32| {
         wet(mode, 1.0)
-            .param("modulation", 25.0)
+            .param("modulation", 0.25)
             .param("mix", 0.4)
             .param("shimmer", 0.0)
             .param("interval", interval)
@@ -879,9 +884,9 @@ fn the_predelay_reaches_0_without_a_click() {
         .param("mode", 0.0)
         .param("modulation", 0.0)
         .param("mix", 1.0)
-        .param("predelay", 0.02)
-        .param_at(1.0, "predelay", 0.0)
-        .param_at(2.0, "predelay", 0.02);
+        .param("pre_delay", 0.02)
+        .param_at(1.0, "pre_delay", 0.0)
+        .param_at(2.0, "pre_delay", 0.02);
     let render = harness.check_block_sizes();
     let left = side(&render, 0);
     let second = RATE as usize;
@@ -915,7 +920,7 @@ fn an_assignment_across_the_bottom_of_the_predelay_does_not_click() {
         c.set_param_named(level, "gain", 0.02).unwrap();
         c.connect_named(sine, "out", level, "in").unwrap();
         let reverb = c.add_module("loom.fx.reverb").unwrap();
-        for (name, value) in [("mode", 0.0), ("modulation", 0.0), ("mix", 1.0), ("predelay", 0.005)] {
+        for (name, value) in [("mode", 0.0), ("modulation", 0.0), ("mix", 1.0), ("pre_delay", 0.005)] {
             c.set_param_named(reverb, name, value).unwrap();
         }
         c.connect_named(level, "out", reverb, "in").unwrap();
@@ -923,7 +928,7 @@ fn an_assignment_across_the_bottom_of_the_predelay_does_not_click() {
         c.set_param_named(lfo, "rate", 0.5).unwrap();
         // 5 ms sits at about 0.29 of the travel, so a depth of 0.4 reaches
         // below the bottom on each cycle, and up to about 45 ms.
-        c.add_assignment_named(lfo, "out", reverb, "predelay", 0.4).unwrap();
+        c.add_assignment_named(lfo, "out", reverb, "pre_delay", 0.4).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(reverb, "out", out, "in").unwrap();
         c.commit().unwrap();

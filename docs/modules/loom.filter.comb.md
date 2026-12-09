@@ -30,9 +30,9 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 |---|---|---|---|
 | **Form** (`form`) | Peaks or Notches | Peaks | Peaks boosts the harmonics of the frequency. Notches cuts between them. |
 | **Frequency** (`frequency`) | 20 to 5000 Hz, logarithmic | 220 Hz | The fundamental of the harmonic series. |
-| **Feedback** (`feedback`) | -1 to 100% | 95% | Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down. |
-| **Depth** (`depth`) | 0 to 100% | 100% | Notches only. How deep the notches are. At 100% they reach silence. |
-| **Damping** (`damping`) | 0 to 100% | 0% | Darkens the echo, so the high harmonics fade first, as on a plucked string. |
+| **Feedback** (`feedback`) | -1 to 1 (shown as -100% to 100%) | 90% | Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down. |
+| **Depth** (`depth`) | 0 to 1 (shown as 0% to 100%) | 100% | Notches only. How deep the notches are. At 100% they reach silence. |
+| **Damping** (`damping`) | 0 to 1 (shown as 0% to 100%) | 0% | Darkens the echo, so the high harmonics fade first, as on a plucked string. |
 
 ## Panel
 
@@ -60,7 +60,7 @@ The highest peak is always at the input's level, so turning Feedback up makes th
 
 A plucked string from noise: each note opens a short burst of noise through an Amplifier, and the comb, tuned to the note, rings it out.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Noise String"),

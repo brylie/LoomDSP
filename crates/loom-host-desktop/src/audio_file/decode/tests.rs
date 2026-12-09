@@ -174,6 +174,21 @@ fn a_damaged_flac_is_refused_at_its_end() {
     assert!(all(&longer).is_err());
 }
 
+/// A FLAC file that states one frame fewer than it holds is refused as damaged
+/// when the block that passes its count is read, so no more frames than it
+/// states are ever kept (module-data.md, Sizes and opening).
+#[test]
+fn a_count_one_too_low_is_refused() {
+    let mut file = flac(48_000, 16, &[&[7; 4_096]]);
+    let stated = 4_095_u64.to_be_bytes();
+    file[21] = (file[21] & 0xf0) | (stated[3] & 0x0f);
+    file[22..26].copy_from_slice(&stated[4..]);
+    let mut reader = open(&file).unwrap();
+    assert_eq!(reader.facts().frames, Some(4_095));
+    let read = decode(&mut reader, 4_095, 1, None, &|| false).map(|(audio, _)| audio.frames());
+    assert_eq!(read, Err(LoadError::Damaged));
+}
+
 /// Reading stops where the caller says, and gives up when asked, also before
 /// the audio starts.
 #[test]

@@ -506,7 +506,7 @@ fn commands_change_the_app_as_the_ui_would() {
     let seen = app.session.controller.last_control_change().unwrap();
     assert_eq!((seen.control.controller, seen.value), (3, 99));
 
-    let added = run(&mut app, r#"{"cmd": "add", "kind": "loom.filter.multimode@1"}"#).unwrap();
+    let added = run(&mut app, r#"{"cmd": "add", "kind": "loom.filter.multimode@2"}"#).unwrap();
     let module = added["module"].as_u64().unwrap();
     let from = run(
         &mut app,

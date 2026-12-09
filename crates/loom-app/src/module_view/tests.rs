@@ -63,7 +63,7 @@ fn every_module_opens_as_number_one() {
 #[test]
 fn an_id_works_with_its_version() {
     assert_eq!(
-        find("loom.filter.multimode@1", false).unwrap().id,
+        find("loom.filter.multimode@2", false).unwrap().id,
         "loom.filter.multimode"
     );
     assert!(find("loom.filter.multimode@900", false).unwrap_err().contains("900"));

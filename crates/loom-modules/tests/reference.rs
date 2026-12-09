@@ -84,7 +84,7 @@ fn oscillators_at_pitch() {
 }
 
 /// Reference renders for the four oscillators with phase modulation: an
-/// octave below middle C on the own phase, with `pm` a sine of 0.5 cycle
+/// octave below middle C on the own phase, with `phase_mod` a sine of 0.5 cycle
 /// at the same pitch. Its peak speed is more than the pitch, so the read
 /// runs backward for part of each cycle (`docs/design/oscillators.md`,
 /// Phase modulation).
@@ -101,7 +101,7 @@ fn oscillators_with_pm() {
             .seconds(0.05)
             .input("pitch", Signal::constant(-0.1))
             .input(
-                "pm",
+                "phase_mod",
                 Signal::from_fn(move |frame| 0.5 * (std::f32::consts::TAU * hz * frame as f32 / 48_000.0).sin()),
             )
             .check(name);
@@ -489,7 +489,7 @@ fn voice_merge() {
         .check(reference!("voice_merge"));
 }
 
-/// Voice merge with Gate hand-off set to Retrigger, on the same voices and
+/// Voice merge with Hand-off set to Retrigger, on the same voices and
 /// mode steps as `voice_merge`: each hand-off between held voices drops
 /// `gate` for one sample (#804).
 #[test]
@@ -497,7 +497,7 @@ fn voice_merge_retrigger() {
     Harness::new(&loom_modules::voice::MERGE)
         .reference_outputs(&["out", "gate"])
         .seconds(0.1)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .bundle_input(
             "in",
             (0..8)
@@ -687,9 +687,9 @@ fn xy() {
         .input("y", Signal::from_fn(y))
         .check(reference!("xy"));
     let expected: Vec<f32> = (0..render.frames()).map(x).collect();
-    assert_eq!(render.output("x_out"), expected.as_slice());
+    assert_eq!(render.output("x"), expected.as_slice());
     let expected: Vec<f32> = (0..render.frames()).map(y).collect();
-    assert_eq!(render.output("y_out"), expected.as_slice());
+    assert_eq!(render.output("y"), expected.as_slice());
 }
 
 #[test]
@@ -700,7 +700,7 @@ fn spectrum() {
     let render = Harness::new(&display::SPECTRUM)
         .seconds(0.02)
         .param("tilt", 1.0)
-        .param("hold", 1.0)
+        .param("peak_hold", 1.0)
         .input("in", Signal::from_fn(sine))
         .check(reference!("spectrum"));
     let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
@@ -716,7 +716,7 @@ fn scope() {
         .seconds(0.02)
         .param("window", 0.5)
         .param("auto", 0.0)
-        .param("level", 0.3)
+        .param("threshold", 0.3)
         .input("in", Signal::from_fn(sine))
         .check(reference!("scope"));
     let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
@@ -729,11 +729,11 @@ fn divide() {
     let render = Harness::new(&logic::DIVIDE)
         .seconds(0.1)
         .input(
-            "trigger",
+            "clock",
             Signal::from_fn(|frame| if frame % 480 == 0 { 1.0 } else { 0.0 }),
         )
         .input("reset", Signal::gate(0.055, 0.056))
-        .param("n", 3.0)
+        .param("division", 3.0)
         .param("offset", 0.0)
         .check(reference!("divide"));
     let fired: Vec<usize> = render
@@ -839,7 +839,7 @@ fn allpass() {
             Signal::from_fn(|frame| 0.001 * (frame as f32 * 7.0 / 48_000.0 * std::f32::consts::TAU).sin()),
         )
         .param("time", 0.007)
-        .param("gain", 0.6)
+        .param("feedback", 0.6)
         .check(reference!("allpass"));
 }
 
@@ -949,7 +949,7 @@ fn counter() {
         .frames(2_400)
         .param("steps", 3.0)
         .input(
-            "trigger",
+            "clock",
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 100 < 10)),
         )
         .input(
@@ -1014,7 +1014,7 @@ fn euclid_phase() {
 /// every 100 frames.
 fn selector_harness() -> Harness {
     let harness = Harness::new(&route::SELECTOR).seconds(0.1).param("count", 8.0).input(
-        "step",
+        "clock",
         Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
     );
     (1..=8).fold(harness, |harness, n| {
@@ -1084,8 +1084,8 @@ fn random_walk() {
         )
         .input("reset", Signal::from_fn(|frame| if frame == 2400 { 1.0 } else { 0.0 }))
         .param("mode", 1.0)
-        .param("shape", 1.0)
-        .param("step", 0.3)
+        .param("distribution", 1.0)
+        .param("walk_size", 0.3)
         .param("glide", 0.001)
         .check(reference!("random_walk"));
 }
@@ -1120,8 +1120,8 @@ fn struct_sum() {
         .input("in1", Signal::phase(100.0))
         .input("in2", Signal::constant(0.5))
         .input("in3", Signal::phase(130.0))
-        .param("gain", 0.5)
-        .param_at(0.01, "gain", 0.25)
+        .param("factor", 0.5)
+        .param_at(0.01, "factor", 0.25)
         .check(reference!("struct_sum"));
 }
 
@@ -1311,7 +1311,7 @@ fn pitch_scale() {
         .param("root3", 5.0)
         .param("root4", 2.0)
         .input(
-            "next",
+            "clock",
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 200 < 10)),
         )
         .input(
@@ -1490,7 +1490,7 @@ fn logic_gates() {
         .seconds(0.02)
         .input("in1", Signal::gate(0.0, 0.01))
         .input("in2", Signal::gate(0.005, 0.015))
-        .param("op", 2.0)
+        .param("mode", 2.0)
         .param("invert", 1.0)
         .check(reference!("logic"));
 }
@@ -1620,8 +1620,8 @@ fn clock() {
             tempo: 300.0,
             ..TransportSettings::default()
         })
-        .param("rate", 19.0)
-        .param("width", 25.0)
+        .param("note", 19.0)
+        .param("width", 0.25)
         // The render was made before gates 2 to 4 existed, and swing 50
         // leaves these three as they were, bit for bit.
         .reference_outputs(&["phase", "trigger", "gate"])
@@ -1640,14 +1640,14 @@ fn clock_swing() {
             tempo: 300.0,
             ..TransportSettings::default()
         })
-        .param("rate", 15.0)
-        .param("swing", 66.7)
+        .param("note", 15.0)
+        .param("swing", 0.667)
         .param("ratio2", 16.0)
-        .param("swing2", 75.0)
+        .param("swing2", 0.75)
         .param("ratio3", 15.0)
-        .param("swing3", 80.0)
-        .param_at(0.25, "swing", 55.0)
-        .param_at(0.25, "swing2", 50.0)
+        .param("swing3", 0.8)
+        .param_at(0.25, "swing", 0.55)
+        .param_at(0.25, "swing2", 0.5)
         .check(reference!("clock_swing"));
 }
 
@@ -1766,7 +1766,7 @@ fn drive() {
             .seconds(0.1)
             .input("in", Signal::from_fn(falling_tone))
             .param("mode", mode)
-            .param("lowcut", 120.0)
+            .param("low_cut", 120.0)
             .check(path);
     }
 }
@@ -1781,7 +1781,7 @@ fn bit_reducer() {
         .input("in", Signal::from_fn(falling_tone))
         .param("bits", 6.0)
         .param("rate", 6_000.0)
-        .param("jitter", 50.0)
+        .param("jitter", 0.5)
         .param("dither", 1.0)
         .param("smooth", 1.0)
         .check(reference!("bit_reducer"));
@@ -1834,9 +1834,9 @@ fn delay_effect() {
             .stereo_input("in", [burst(0.05), burst(0.07)])
             .param("mode", mode)
             .param("time", 0.05)
-            .param("feedback", 60.0)
+            .param("feedback", 0.6)
             .param("tone", -0.3)
-            .param("spread", 40.0)
+            .param("spread", 0.4)
             .param("mix", 0.5)
             .check(path);
     }
@@ -1859,9 +1859,9 @@ fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
         .stereo_input("in", [burst(0.05), burst(0.07)])
         .param("mode", mode)
         .param("decay", 0.6)
-        .param("predelay", 0.01)
-        .param("damping", 50.0)
-        .param("modulation", 50.0)
+        .param("pre_delay", 0.01)
+        .param("damping", 0.5)
+        .param("modulation", 0.5)
         .param("mix", 0.5);
     for &(seconds, name, value) in changes {
         harness = harness.param_at(seconds, name, value);
@@ -1889,7 +1889,7 @@ fn reverb() {
 /// and the early taps crossfade, at every block size alike.
 #[test]
 fn reverb_changes() {
-    reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
+    reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 0.3), (0.2, "mode", 0.0)])
         .check(reference!("reverb_changes"));
 }
 
@@ -1926,7 +1926,7 @@ fn dynamics_sidechain_and_match() {
         .param("detect", 1.0)
         .param("match", 1.0)
         .param("mix", 0.75)
-        .param("output", 3.0)
+        .param("output", 1.412538)
         .check(reference!("dynamics_sidechain"));
 }
 
