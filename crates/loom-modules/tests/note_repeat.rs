@@ -164,3 +164,22 @@ fn a_copy_keeps_the_pressure_and_timbre_of_the_rise() {
 fn module_reset_returns_to_the_start() {
     one_key(0.0, 300).check_reset();
 }
+
+/// A copy steals a voice by the polyphony rules: on one voice in Retrigger
+/// the first copy takes the input note's voice while its key is still down. The low
+/// sample is on the copy's start frame, and it rises on the next (polyphony,
+/// rule 21). When the copy ends, the voice goes back to the held input note
+/// with no new rise, as one voice does on a release.
+#[test]
+fn a_copy_steals_with_a_one_sample_low() {
+    let render = one_key(0.0, 2_000)
+        .param("voices", 1.0)
+        .param("mode", 3.0)
+        .param("repeats", 1.0)
+        .check_block_sizes();
+    let played = played(&render, 1);
+    let spans: Vec<(usize, usize)> = played.iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(spans, vec![(100, 580), (581, 2_000)], "{played:?}");
+    let velocity = render.voice_output("velocity", 0, 0);
+    assert_eq!((velocity[600], velocity[900]), (0.56, 0.8));
+}

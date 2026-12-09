@@ -367,9 +367,11 @@ impl Module for Hold {
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
                 .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
-            // Every key that was down before this frame's edges.
-            let any_down_before = (0..MAX_VOICES).any(|v| self.reader.is_high(v));
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
+            // Whether a key on the cable was down before this frame's edges.
+            // It is read after `read`, so a voice past a narrowed cable, which
+            // `read` lets go of, does not count.
+            let any_down_before = (0..inputs).any(|v| self.reader.is_high(v) && !edges.rises[v] || edges.falls[v]);
             let was_held = self.hold.is_high();
             let hold = self.hold.read(io.input(Self::HOLD_IN)[frame]);
             let latch_on = latch.map_or(frame, self.latch, |value| value >= 0.5);
