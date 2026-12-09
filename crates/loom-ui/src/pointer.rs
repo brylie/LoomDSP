@@ -93,28 +93,6 @@ impl Pointer {
         self.hover_moves += 1;
         true
     }
-
-    /// Forgets the hover and the press: the pointer left the window. A
-    /// held Space stays, since it is the
-    /// keyboard's and no focus moved. Returns true when the hover changed.
-    pub(crate) fn clear(&mut self) -> bool {
-        self.pressed = None;
-        self.thumb = None;
-        self.at = None;
-        self.set_hover(None)
-    }
-
-    /// Forgets the hover and the press in layers below `input`, which take
-    /// no input now. Returns true when the hover changed.
-    pub(crate) fn below(&mut self, input: Layer) -> bool {
-        if self.pressed.as_ref().is_some_and(|(layer, _)| *layer < input) {
-            self.pressed = None;
-        }
-        if self.hovered.as_ref().is_some_and(|(layer, _)| *layer < input) {
-            return self.set_hover(None);
-        }
-        false
-    }
 }
 
 /// What one of the runtime's layers did with a pointer event.
@@ -854,6 +832,10 @@ pub(crate) fn drags_from<A: App>(window: &Window, customs: &Customs<A>, id: &UiI
         && !customs.is_custom(id)
         && !window.widget_of(id).is_some_and(|(widget, _)| widget.grabs())
 }
+
+mod holds;
+
+pub(crate) use holds::EndHolds;
 
 #[cfg(test)]
 mod tests;

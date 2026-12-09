@@ -170,7 +170,7 @@ impl<A: App> Panels<'_, A> {
     /// Returns true when the hover changed.
     fn settle_hover(&mut self) -> bool {
         let changed = match self.pointer.at {
-            None => self.pointer.clear(),
+            None => self.end_holds(crate::pointer::EndHolds::LeftWindow),
             Some(point) => {
                 let input = self.app.input().layer;
                 let at = self
@@ -218,4 +218,4 @@ impl<A: App> Panels<'_, A> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

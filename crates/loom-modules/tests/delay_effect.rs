@@ -178,38 +178,36 @@ fn bounded_at_full_feedback(mode: f32, interval: f32) {
     };
     let gain = 10f32.powf(24.0 / 20.0);
     let theta = 0.3 * core::f32::consts::FRAC_PI_2;
-    {
-        // Every buffer sample is at most 2, and 4 taps' levels sum to 2.5.
-        // Clean and Diffuse settle on whole samples; Tape and Analog read
-        // between them as they wobble, up to 1.25 times. Reverse's two heads
-        // sum to 1 on whole samples, one tap. Shimmer's main head reads whole
-        // samples, its low-pass raises a peak by at most its L1 norm, 2.00
-        // before Octave up and 2.16 before Fifth up, and its shifter's 4-point
-        // reads by at most 1.25 (rule 17).
-        let wet = match (mode as u32, interval as u32) {
-            (1 | 3, _) => 6.25,
-            (4, _) | (5, 2) => 2.5,
-            (5, 0) => 5.0,
-            (5, _) => 5.4,
-            _ => 5.0,
-        };
-        let render = both(plain(60.0), noise(1), noise(2))
-            .param("mode", mode)
-            .param("interval", interval)
-            .param("taps", 4.0)
-            .param("feedback", 100.0)
-            .param("mix", 0.3)
-            .param("output", 24.0)
-            .param("spread", 50.0)
-            .render();
-        for s in 0..2 {
-            for &y in side(&render, s) {
-                assert!(y.is_finite());
-                assert!(
-                    y.abs() <= gain * (theta.cos() + wet * theta.sin()) * 1.0001,
-                    "mode {mode}, interval {interval}: {y}"
-                );
-            }
+    // Every buffer sample is at most 2, and 4 taps' levels sum to 2.5.
+    // Clean and Diffuse settle on whole samples; Tape and Analog read
+    // between them as they wobble, up to 1.25 times. Reverse's two heads
+    // sum to 1 on whole samples, one tap. Shimmer's main head reads whole
+    // samples, its low-pass raises a peak by at most its L1 norm, 2.00
+    // before Octave up and 2.16 before Fifth up, and its shifter's 4-point
+    // reads by at most 1.25 (rule 17).
+    let wet = match (mode as u32, interval as u32) {
+        (1 | 3, _) => 6.25,
+        (4, _) | (5, 2) => 2.5,
+        (5, 0) => 5.0,
+        (5, _) => 5.4,
+        _ => 5.0,
+    };
+    let render = both(plain(60.0), noise(1), noise(2))
+        .param("mode", mode)
+        .param("interval", interval)
+        .param("taps", 4.0)
+        .param("feedback", 100.0)
+        .param("mix", 0.3)
+        .param("output", 24.0)
+        .param("spread", 50.0)
+        .render();
+    for s in 0..2 {
+        for &y in side(&render, s) {
+            assert!(y.is_finite());
+            assert!(
+                y.abs() <= gain * (theta.cos() + wet * theta.sin()) * 1.0001,
+                "mode {mode}, interval {interval}: {y}"
+            );
         }
     }
 }
@@ -218,6 +216,8 @@ fn bounded_at_full_feedback(mode: f32, interval: f32) {
 /// each, so the test runner spreads the minute-long renders over its cores.
 mod the_output_is_bounded_at_full_feedback {
     use super::*;
+
+    const _: () = assert!(MODES.len() == 6 && INTERVALS.len() == 3, "one test per case");
 
     /// Clean.
     #[test]

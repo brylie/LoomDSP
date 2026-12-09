@@ -180,9 +180,9 @@ fn the_lines_keep_their_headroom_at_the_defaults() {
 
 /// Full-scale stereo noise for 20 s at decay 60 s in `mode`, with Size
 /// swept from 0 to 100% and back by a 0.5 Hz sine: no line or spring loop
-/// holds more than 2 (rules 15 and 17). After 20 s a network at a 60 s decay
-/// holds 99% of the energy of its steady level (1 - 10^(-6 × 20 / 60)), so
-/// a longer input stores no more.
+/// holds more than 2 (rules 15 and 17). Every mode's level has settled by
+/// 20 s, as the integration test `the_output_is_bounded_and_the_tail_falls_at_the_longest_decay`
+/// checks, so a longer input stores no more.
 fn no_line_passes_the_ceiling(mode: f32) {
     let frames = (20.0 * RATE) as usize;
     let (left, right) = (noise(3, frames), noise(4, frames));

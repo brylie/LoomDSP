@@ -16,13 +16,13 @@ $ARGUMENTS
 - **A crate:** its tests over the budget.
 - **Nothing:** every test over the budget in the latest green CI run on `main`.
 
-**The budget:** about 5 to 10 s in CI's Coverage job, which runs 3 to 10 times slower than a local run (Reverb renders about 10 times, UI tests about 2.5 times). So a heavy DSP test should take about 1 s locally, and a UI test about 3 s.
+**The budget:** about 5 to 10 s in CI's Coverage tests shards, which run 3 to 10 times slower than a local run (Reverb renders about 10 times, UI tests about 2.5 times). So a heavy DSP test should take about 1 s locally, and a UI test about 3 s.
 
 ## Ground rules
 
 - **Keep every claim.** If a test checks N cases, the new tests check the same N, or a set that theory shows is equivalent, and you say why in the PR.
 - **Spec first.** If a spec's acceptance criterion names the test or its numbers (durations, counts), rewrite the criterion in the same PR to match the new test exactly.
-- **Never run coverage locally** (AGENTS.md). CI's Coverage job is the measure of record.
+- **Never run coverage locally** (AGENTS.md). CI's Coverage tests shards are the measure of record.
 - **Measure alone, with the load.** Run each test alone with its own binary, and write the load next to every time. Do not compare times taken at very different loads. Do not rebuild while a timing run is going.
 - **Never kill by pattern** on this shared machine. Stop only your own processes, by ID.
 - AGENTS.md's hard rules hold: real-time safety, determinism (seeded random), clean room, tests in their own files with `///` docs.
@@ -31,7 +31,7 @@ $ARGUMENTS
 
 ### 1. Find the slow tests
 
-- CI: read the nextest lines of the Coverage job (`gh run view RUN --log` once the run is done, or the API's job log while it runs), and list every test over the budget. `mise run test-health` gives the per-OS times.
+- CI: read the nextest lines of the Coverage tests shards (`gh run view RUN --log` once the run is done, or the API's job log while it runs), and list every test over the budget. `mise run test-health` gives the per-OS times.
 - Locally: write the candidates to a file, one `BINARY-ID TEST-NAME` per line (`cargo nextest list --workspace`), build the tests, and take the baseline:
 
 ```sh

@@ -345,3 +345,23 @@ fn a_swap_fade_ticks_while_audio_plays() {
     assert!(app.session.hierarchy.is_fading());
     assert!(app.timers.due(Timer::Tick).is_some(), "the fade wants the tick");
 }
+
+/// `Timer::ALL` lists every timer, once: a timer left out would never be
+/// kept. The match below has no wildcard, so a new timer does not build
+/// until it has a place here.
+#[test]
+fn all_lists_every_timer() {
+    let place = |timer: Timer| match timer {
+        Timer::Frame => 0,
+        Timer::LiveFrame => 1,
+        Timer::Tick => 2,
+        Timer::Autosave => 3,
+        Timer::MidiPoll => 4,
+        Timer::AudioPoll => 5,
+        Timer::MidiGhosts => 6,
+        Timer::DropsDone => 7,
+    };
+    let mut places: Vec<usize> = Timer::ALL.into_iter().map(place).collect();
+    places.sort_unstable();
+    assert_eq!(places, (0..Timer::ALL.len()).collect::<Vec<_>>());
+}
