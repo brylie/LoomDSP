@@ -587,3 +587,32 @@ fn a_second_run_replaces_the_first_runs_pictures() {
     assert_ne!(quiet, loud, "the first run's picture is gone");
     assert_eq!(quiet.high, quiet.low, "a silent input shows a flat spectrum: {quiet:?}");
 }
+
+/// A step grid reports its value as text: each lane's name and summary, as a screen
+/// reader's description gives them (panel-widgets.md, Acceptance criteria).
+#[test]
+fn a_step_grid_reports_its_lanes_as_text() {
+    let mut ui = crate::ui_test::Ui::with_app(App::new(Args {
+        test_modules: true,
+        ..crate::tests::app_args()
+    }));
+    let registry = ui.app().session.controller.registry().clone();
+    let sequence = registry.resolve("test.sequence").unwrap();
+    ui.app_mut()
+        .add_module(sequence, loom_ui_core::Point::new(200.0, 200.0));
+    ui.send(crate::Message::Tick);
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.title.contains("Sequence")).unwrap();
+    let grids: Vec<&str> = (tile.widgets.iter())
+        .filter(|w| w.kind == "step_grid")
+        .map(|w| w.text.as_str())
+        .collect();
+    assert_eq!(grids.len(), 3);
+    assert_eq!(
+        grids[0],
+        "Gate and value: Values set on 0 of 16 steps. Gate: 0 of 16 steps on. \
+         Value: Values set on 0 of 16 steps. Chord: Chords set on 0, rests on 0 of 16 steps."
+    );
+    assert_eq!(grids[1], "Scale: Steps on: 1, 2, 3 of 12.");
+    assert!(grids[2].starts_with("Row 1: 0 of 64 steps on. Row 2:"), "{}", grids[2]);
+}

@@ -315,7 +315,7 @@ pub(crate) fn id(key: &str) -> UiId {
 }
 
 /// The list container's UI ID.
-fn list() -> UiId {
+pub(crate) fn list() -> UiId {
     id("rows")
 }
 
@@ -353,7 +353,7 @@ fn ten_stops(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
 
 /// Ten rows of text with no stop, in a container 100 px tall; version 1
 /// changes a row's words, and version 2 has no container.
-fn ten_rows(version: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+pub(crate) fn ten_rows(version: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     let rows = (0..10)
         .map(|n| Element::text(format!("row {n} v{}", version.min(1)), STYLE))
         .collect();
@@ -379,7 +379,7 @@ fn nested(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
 }
 
 /// A slider and nine text rows in a container.
-fn with_slider(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+pub(crate) fn with_slider(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     let slider = Element::slider(crate::Slider::new(
         0.5,
         crate::SliderLook {
@@ -407,7 +407,7 @@ fn with_slider(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
 }
 
 /// How far the container with UI ID `id` is scrolled.
-fn offset(harness: &Harness<Shown>, id: &UiId) -> f32 {
+pub(crate) fn offset(harness: &Harness<Shown>, id: &UiId) -> f32 {
     harness.runtime().scroll_offset(id).expect("a scroll container").0
 }
 

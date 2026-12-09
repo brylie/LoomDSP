@@ -51,7 +51,7 @@ Offset makes each firing later by that many triggers. With Offset N minus 1 it f
 
 Divides a fast clock to trigger an envelope every 4th pulse.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Clock Divider"),

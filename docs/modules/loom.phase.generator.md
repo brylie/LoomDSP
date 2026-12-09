@@ -59,7 +59,7 @@ Patch Phase into the phase input of several oscillators and they stay exactly in
 
 Drives both a sine oscillator and a saw oscillator from a single phase source.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Dual Oscillator Phase"),

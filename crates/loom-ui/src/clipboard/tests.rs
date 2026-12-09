@@ -41,6 +41,12 @@ impl Backend for Fake {
 /// How long a test waits for the thread before it fails.
 const WAIT: Duration = Duration::from_secs(5);
 
+/// The limit on one read in the tests that hold a read: each held read
+/// waits it out, so it is a quarter of [`BACKEND_READ_LIMIT`]. It is still
+/// long enough for a read that answers at once to answer on a loaded
+/// machine.
+const READ_LIMIT: Duration = Duration::from_millis(250);
+
 /// A read, answered on the clipboard's thread.
 fn read(clipboard: &Clipboard) -> ClipboardText {
     let (sender, answer) = mpsc::channel();
@@ -214,14 +220,17 @@ fn hold_next(shared: &Shared) -> mpsc::Sender<()> {
 }
 
 /// A clipboard over `shared`, whose first read is held until the returned
-/// sender sends or goes.
+/// sender sends or goes, and whose reads wait at most [`READ_LIMIT`].
 fn held(shared: &Arc<Shared>) -> (Clipboard, mpsc::Sender<()>) {
     let release = hold_next(shared);
     let opener = Arc::clone(shared);
-    let clipboard = Clipboard::new(move || Handle {
-        id: opener.opened.fetch_add(1, Ordering::SeqCst),
-        shared: Arc::clone(&opener),
-    });
+    let clipboard = Clipboard::with_read_limit(
+        move || Handle {
+            id: opener.opened.fetch_add(1, Ordering::SeqCst),
+            shared: Arc::clone(&opener),
+        },
+        READ_LIMIT,
+    );
     (clipboard, release)
 }
 
@@ -251,7 +260,7 @@ fn a_stuck_read_keeps_the_handle_that_wrote() {
     assert_eq!(
         read(&clipboard),
         ClipboardText::Refused,
-        "within the limit, {BACKEND_READ_LIMIT:?}"
+        "within the limit, {READ_LIMIT:?}"
     );
     assert_eq!(
         shared.log(),
@@ -310,7 +319,7 @@ fn reads_against_a_stuck_clipboard_hold_one_helper() {
     assert_eq!(read(&clipboard), ClipboardText::Refused);
     assert_eq!(read(&clipboard), ClipboardText::Refused);
     let waited = started.elapsed();
-    assert!(waited < BACKEND_READ_LIMIT, "at once, with no wait: {waited:?}");
+    assert!(waited < READ_LIMIT, "at once, with no wait: {waited:?}");
     clipboard.write("later".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Refused, "still held");
     assert_eq!(shared.log(), ["read 0", "write 1"], "one read reached a backend");
@@ -362,7 +371,7 @@ fn no_more_than_the_limit_of_reads_are_stuck_at_once() {
         assert_eq!(read(&clipboard), ClipboardText::Refused);
     }
     let waited = started.elapsed();
-    assert!(waited < BACKEND_READ_LIMIT, "at once, with no new helper: {waited:?}");
+    assert!(waited < READ_LIMIT, "at once, with no new helper: {waited:?}");
     assert_eq!(reads(&shared), MAX_STUCK_READS, "one helper each, no more");
 }
 

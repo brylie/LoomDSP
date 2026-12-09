@@ -46,7 +46,7 @@ Add has no knob. To add a fixed amount, use Scale's offset, or a Constant into B
 
 Adds an LFO vibrato to a keyboard pitch before the oscillator.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Pitch Vibrato"),

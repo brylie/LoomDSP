@@ -47,7 +47,7 @@ With nothing on **Phase**, it follows the bar, and it holds when the transport s
 
 A saw read backward, so its ramp falls instead of rising.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Backward Saw"),

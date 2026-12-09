@@ -172,6 +172,18 @@ impl Controller {
         true
     }
 
+    /// Why this patch would refuse a module of `descriptor`, whatever its
+    /// ID: today only a second Transport, since a patch has exactly one
+    /// (clock.md). Adding asks this, and so does the module browser, which
+    /// leaves out what it refuses, so the list and adding never disagree
+    /// (module-browser.md, Rows that cannot be added).
+    pub fn refuses(&self, descriptor: &ModuleDescriptor) -> Option<LoomError> {
+        if descriptor.role.is_transport() {
+            return self.transport_module().map(LoomError::SecondTransport);
+        }
+        None
+    }
+
     fn add_descriptor(&mut self, id: ModuleId, descriptor: &'static ModuleDescriptor) -> Result<(), LoomError> {
         if self.graph.nodes.contains_key(&id) {
             return Err(LoomError::DuplicateModuleId(id));
@@ -179,11 +191,8 @@ impl Controller {
         if id > ModuleId::MAX {
             return Err(LoomError::ModuleIdOutOfRange(id));
         }
-        // A patch has exactly one Transport (clock.md).
-        if descriptor.role.is_transport()
-            && let Some(existing) = self.transport_module()
-        {
-            return Err(LoomError::SecondTransport(existing));
+        if let Some(why) = self.refuses(descriptor) {
+            return Err(why);
         }
         self.collect_garbage();
         let slot = match descriptor.role.factory() {

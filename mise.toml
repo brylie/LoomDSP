@@ -69,17 +69,18 @@ description = "Run every test (debug build, so the no-allocation test is active)
 # Nextest gives each test a process of its own. Cargo runs the doc tests.
 # The nextest run waits in the machine-wide test queue (docs/dev/test-runs.md);
 # the queue is off in CI. It builds first, then runs every test. `python`,
-# not `python3`: CI runs this task on Windows, where mise's Python may have no
-# python3 command.
+# not `python3`: on Windows, mise's Python may have no python3 command.
 run = ["python scripts/test_run.py --all", "mise run doctest"]
 
 [tasks.coverage]
 description = "Run every test with line coverage, and fail under LOOM_COVERAGE_MIN"
 # Two steps, so CI can still write the report when a test fails (the Coverage
-# job in ci.yml): Codecov waits for it (`after_n_builds` in codecov.yml), and
+# jobs in ci.yml): Codecov waits for it (`after_n_builds` in codecov.yml), and
 # without it posts no status. Here a failed test stops the task, as any failed
 # command does. An ordered `run`, not `depends`, because the report reads what
-# the tests left.
+# the tests left. CI runs the same tasks in shards: each shard runs
+# coverage-tests with LOOM_COVERAGE_PARTITION and coverage-lcov, and one job
+# merges their reports with coverage-merge.
 run = ["mise run coverage-tests", "mise run coverage-report"]
 
 [tasks.coverage-tests]
@@ -98,26 +99,41 @@ description = "Run every test with line coverage, and write no report (coverage-
 # old test binaries, and a full clean would only throw away the dependency
 # builds it just restored (about 2 minutes to build again). Doc tests are not
 # measured; the `doctest` task runs them.
+# LOOM_COVERAGE_PARTITION runs one part of the tests, as nextest's
+# `--partition` takes it (`slice:2/4` is the second of four parts). CI sets it
+# for each coverage shard. Unset, every test runs.
 run = [
   # A mise template, not a shell `if`, so the line runs in any shell,
   # including cmd on Windows.
   '''cargo llvm-cov clean{% if get_env(name="LOOM_COVERAGE_CLEAN", default="all") == "workspace" %} --workspace{% endif %}''',
   # The test run waits in the machine-wide test queue (docs/dev/test-runs.md),
   # build included, since llvm-cov builds and runs in one command. Off in CI.
-  "python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --no-report",
+  """python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}""",
 ]
 
 [tasks.coverage-report]
 description = "Report the line coverage of the last coverage-tests run, and fail under LOOM_COVERAGE_MIN"
-# The lcov file for Codecov, then the Cobertura file for GitHub, then the same
-# data per file with the minimum. Tests that need hardware live in
-# `device_tests.rs` files and are ignored, so their code is left out of the
-# measurement.
-run = [
-  '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --lcov --output-path target/lcov.info''',
-  '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --cobertura --output-path target/cobertura.xml''',
-  '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --fail-under-lines {{env.LOOM_COVERAGE_MIN}}''',
-]
+# The lcov report of the run, then the merged reports from it, as CI's merge
+# job writes them from its shards.
+run = ["mise run coverage-lcov", "mise run coverage-merge target/lcov.info"]
+
+[tasks.coverage-lcov]
+description = "Write the lcov report of the last coverage-tests run to target/lcov.info"
+# Tests that need hardware live in `device_tests.rs` files and are ignored,
+# so their code is left out of the measurement.
+run = '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --lcov --output-path target/lcov.info'''
+
+[tasks.coverage-merge]
+description = "Merge lcov reports into target/coverage (lcov, Cobertura, a per-file table), and fail under LOOM_COVERAGE_MIN"
+# scripts/coverage_merge.py says how it merges and counts. It fails if the
+# reports list different files or lines, so a partial shard cannot lower
+# the total quietly. LOOM_COVERAGE_SHARDS, when set, is the number of
+# reports it must get. The lcov file goes to Codecov, the Cobertura file to
+# GitHub's code coverage.
+# The lcov files are the task's arguments (`mise run coverage-merge A B`):
+# mise appends them to the command itself, so the line works in any shell,
+# cmd on Windows included.
+run = """python scripts/coverage_merge.py --min {{env.LOOM_COVERAGE_MIN}} --out target/coverage{% if get_env(name="LOOM_COVERAGE_SHARDS", default="") != "" %} --shards {{ get_env(name="LOOM_COVERAGE_SHARDS") }}{% endif %}"""
 
 [tasks.doctest]
 description = "Run the examples in the API docs (coverage does not run them)"
@@ -188,10 +204,10 @@ run = [
 ]
 
 [tasks.gallery-pictures]
-description = "Draw each gallery view with the real fonts as PNG files in four colour visions, in target/gallery (needs a GPU adapter; CI uses lavapipe)"
+description = "Draw each gallery view with the real fonts as PNG files in four colour visions, in target/gallery (needs a GPU adapter; on Linux, lavapipe)"
 # For people, never compared: the gate is the gallery's own tests
-# (docs/design/visual-system.md, Token export and gallery). CI's Gallery
-# pictures job runs this and attaches the folder as the gallery artifact.
+# (docs/design/visual-system.md, Token export and gallery). CI does not
+# run it.
 env = { LOOM_GALLERY_CAPTURE = "1" }
 run = "cargo test -p loom-app --lib gallery_tests::capture"
 
@@ -285,7 +301,7 @@ description = "Forget every check pass recorded in this clone, so the hooks run 
 run = "python3 scripts/devtel/devtel.py reuse-clear"
 
 [tasks.check-full]
-description = "Run everything CI runs (all but msrv and the macOS and Windows test jobs), coverage included"
+description = "Run everything CI runs (all but msrv), coverage included"
 # coverage runs every test except doc tests, so `test` is not listed again;
 # `doctest` covers the rest.
 depends = ["fmt", "clippy", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
@@ -310,7 +326,7 @@ description = "List the reference renders that are not bit-identical to this mac
 run = "python scripts/reference_report.py"
 
 [tasks.test-run-test]
-description = "Test the test queue, test selection, and reference report scripts (docs/dev/test-runs.md)"
+description = "Test the test queue, test selection, reference report, and coverage merge scripts (docs/dev/test-runs.md)"
 run = "python3 -m unittest discover -s scripts/tests -v"
 
 [tasks.devtel-test]

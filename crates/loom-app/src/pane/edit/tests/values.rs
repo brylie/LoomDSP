@@ -32,10 +32,24 @@ fn values(ui: &Ui) -> Vec<(u32, Vec<f32>)> {
     graph.nodes().map(|(id, node)| (id.0, node.params.to_vec())).collect()
 }
 
-/// No pointer input on a control changes its value, for every kind: a click,
-/// a double-click, a drag, a held press, the wheel, and a right-click.
-#[test]
-fn the_pointer_changes_no_value() {
+/// The test parts the checks of every item are spread over, so the test
+/// runner runs them on several cores.
+const PARTS: usize = 6;
+
+/// The test parts the key checks are spread over: each item takes nine
+/// keys, each with a frame, so they need more parts than the pointer.
+const KEY_PARTS: usize = 12;
+
+/// True for the item at `index` in part `part` of `parts`: its index
+/// leaves `part` over when divided by `parts`.
+fn in_part(index: usize, part: usize, parts: usize) -> bool {
+    index % parts == part
+}
+
+/// No pointer input on a control of part `part` of [`PARTS`] ([`in_part`]) changes its
+/// value, for every kind: a click, a double-click, a drag, a held press, the
+/// wheel, and a right-click.
+fn pointer_changes_no_value(part: usize) {
     let mut ui = every_kind();
     let before = values(&ui);
     let names = said(&ui);
@@ -45,7 +59,11 @@ fn the_pointer_changes_no_value() {
     for kind in ["knob", "fader", "toggle", "button", "select list", "segmented control"] {
         assert!(kinds.contains(kind), "{kind}: {kinds:?}");
     }
-    for name in names {
+    for (_, name) in names
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| in_part(*index, part, PARTS))
+    {
         let at = place(&mut ui, &name).center();
         if !ui.pane().expect("the pane").bounds.contains(at) {
             pick_scrolled(&mut ui, &name);
@@ -76,9 +94,59 @@ fn the_pointer_changes_no_value() {
         let _ = ui.redraw();
         assert_eq!(values(&ui), before, "{name}");
     }
-    let name = said(&ui)[0].clone();
-    drag(&mut ui, &name, (3.0, 2.0));
-    assert_eq!(values(&ui), before, "a drag moves the item");
+}
+
+/// [`pointer_changes_no_value`] in parts, and a drag.
+mod the_pointer_changes_no_value {
+    use super::*;
+
+    const _: () = assert!(PARTS == 6, "one test per part");
+
+    /// The first part of the items.
+    #[test]
+    fn part_1() {
+        pointer_changes_no_value(0);
+    }
+
+    /// The second part of the items.
+    #[test]
+    fn part_2() {
+        pointer_changes_no_value(1);
+    }
+
+    /// The third part of the items.
+    #[test]
+    fn part_3() {
+        pointer_changes_no_value(2);
+    }
+
+    /// The fourth part of the items.
+    #[test]
+    fn part_4() {
+        pointer_changes_no_value(3);
+    }
+
+    /// The fifth part of the items.
+    #[test]
+    fn part_5() {
+        pointer_changes_no_value(4);
+    }
+
+    /// The sixth part of the items.
+    #[test]
+    fn part_6() {
+        pointer_changes_no_value(5);
+    }
+
+    /// A drag moves the item and changes no value.
+    #[test]
+    fn a_drag() {
+        let mut ui = every_kind();
+        let before = values(&ui);
+        let name = said(&ui)[0].clone();
+        drag(&mut ui, &name, (3.0, 2.0));
+        assert_eq!(values(&ui), before, "a drag moves the item");
+    }
 }
 
 /// Focuses an item that does not show, so that the panel scrolls to it, and
@@ -95,14 +163,17 @@ fn pick_scrolled(ui: &mut Ui, name: &str) {
     assert_eq!(values(ui), before, "{name}");
 }
 
-/// No key on an item changes a value, and a screen reader is offered no
-/// action that would.
-#[test]
-fn keys_and_a_screen_reader_change_no_value() {
+/// No key on an item of part `part` of [`KEY_PARTS`] ([`in_part`]) changes a value, and a
+/// screen reader is offered no action that would.
+fn keys_change_no_value(part: usize) {
     let mut ui = every_kind();
     let before = values(&ui);
     let ids: Vec<(String, UiId)> = items(&ui).into_iter().map(|item| (item.said, item.id)).collect();
-    for (name, id) in ids {
+    for (_, (name, id)) in ids
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| in_part(*index, part, KEY_PARTS))
+    {
         ui.a11y_action(&id, Action::Focus);
         assert_eq!(focused(&mut ui), name);
         for key in [
@@ -131,6 +202,85 @@ fn keys_and_a_screen_reader_change_no_value() {
         ] {
             assert!(!node.offers(action), "{name} {action:?}");
         }
+    }
+}
+
+/// [`keys_change_no_value`] in parts.
+mod keys_and_a_screen_reader_change_no_value {
+    use super::*;
+
+    const _: () = assert!(KEY_PARTS == 12, "one test per part");
+
+    /// The first part of the items.
+    #[test]
+    fn part_1() {
+        keys_change_no_value(0);
+    }
+
+    /// The second part of the items.
+    #[test]
+    fn part_2() {
+        keys_change_no_value(1);
+    }
+
+    /// The third part of the items.
+    #[test]
+    fn part_3() {
+        keys_change_no_value(2);
+    }
+
+    /// The fourth part of the items.
+    #[test]
+    fn part_4() {
+        keys_change_no_value(3);
+    }
+
+    /// The fifth part of the items.
+    #[test]
+    fn part_5() {
+        keys_change_no_value(4);
+    }
+
+    /// The sixth part of the items.
+    #[test]
+    fn part_6() {
+        keys_change_no_value(5);
+    }
+
+    /// The seventh part of the items.
+    #[test]
+    fn part_7() {
+        keys_change_no_value(6);
+    }
+
+    /// The eighth part of the items.
+    #[test]
+    fn part_8() {
+        keys_change_no_value(7);
+    }
+
+    /// The ninth part of the items.
+    #[test]
+    fn part_9() {
+        keys_change_no_value(8);
+    }
+
+    /// The tenth part of the items.
+    #[test]
+    fn part_10() {
+        keys_change_no_value(9);
+    }
+
+    /// The eleventh part of the items.
+    #[test]
+    fn part_11() {
+        keys_change_no_value(10);
+    }
+
+    /// The twelfth part of the items.
+    #[test]
+    fn part_12() {
+        keys_change_no_value(11);
     }
 }
 

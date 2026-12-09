@@ -6,7 +6,7 @@ use crate::opening::ReadFile;
 use crate::whole_audio::Request;
 use crate::{App, Message, browser};
 use loom_canvas::{BrowserPlacement, GRID, PortRef, TILE_WIDTH};
-use loom_core::{ModuleId, OutputRef};
+use loom_core::{ModuleDescriptor, ModuleId, OutputRef};
 use loom_host_desktop::opening::Added;
 use loom_patch::data::name;
 use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, LoadWarning, ModulePath, OUTPUT_KIND, Tile};
@@ -471,6 +471,17 @@ impl App {
             self.session.cameras.remove(&path);
             self.session.cameras.insert(path.replace_prefix(old, new), camera);
         }
+    }
+
+    /// Why the app refuses a module of `descriptor` at the shown level, or
+    /// `None` when it can be added: the app's own refusals
+    /// ([`App::refuses_kind`]), then the patch's (`Controller::refuses`).
+    /// Adding asks this, and so does the module browser, which leaves out
+    /// what it refuses, so the two never disagree (module-browser.md, Rows
+    /// that cannot be added).
+    pub(crate) fn refuses(&self, descriptor: &ModuleDescriptor) -> Option<String> {
+        self.refuses_kind(descriptor.id)
+            .or_else(|| self.session.controller.refuses(descriptor).map(|why| why.to_string()))
     }
 
     /// True when a module of `kind` cannot be added at the shown level, with

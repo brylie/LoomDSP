@@ -50,7 +50,7 @@ On a stereo cable it shows the mean of the two sides. A full-scale sine on one s
 
 Shows a saw wave's harmonics, with the filter cutting the highest ones.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Spectrum of a Saw"),

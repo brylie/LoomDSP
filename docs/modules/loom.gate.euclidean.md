@@ -60,7 +60,7 @@ In **Phase** mode the pattern follows a phase, so with no cable it fills one bar
 
 A short noise hit on 3 of 8 steps in each bar.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Three in Eight"),

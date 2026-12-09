@@ -71,6 +71,83 @@ pub fn busy(hz: f32) -> Signal {
     Signal::from_fn(move |frame| 0.75 * (frame as f32 * TAU * hz / SAMPLE_RATE).sin())
 }
 
+/// How many tests a check over every module is split into. *Why:* one
+/// test that loops over every module runs on one core and grows with the
+/// catalogue; in parts, the test runner spreads it over cores
+/// (docs/research/2026-11-test-health-review.md, finding 4).
+pub const PARTS: usize = 6;
+
+/// Part `part` (0 to [`PARTS`] - 1) of `modules`: every [`PARTS`]-th one,
+/// from the `part`-th. Every module is in exactly one part, so the parts
+/// together check every module, and the slow ones spread over the parts.
+pub fn in_part<T>(modules: impl Iterator<Item = T>, part: usize) -> impl Iterator<Item = T> {
+    assert!(part < PARTS, "part {part} of {PARTS}");
+    modules
+        .enumerate()
+        .filter(move |(index, _)| index % PARTS == part)
+        .map(|(_, module)| module)
+}
+
+/// A check over every module as [`PARTS`] tests, `part_1` to `part_6`, in a
+/// module of the given name: `in_parts!(name, |part| check(part))` with
+/// the doc comment first. Each test runs the check on its [`in_part`].
+#[allow(unused_macros)]
+macro_rules! in_parts {
+    ($(#[$doc:meta])* $name:ident, $check:expr) => {
+        $(#[$doc])*
+        mod $name {
+            #[allow(unused_imports)]
+            use super::*;
+
+            const _: () = assert!(crate::common::PARTS == 6, "in_parts! makes six tests");
+
+            /// Runs the check on part `part` of the modules.
+            fn run_part(part: usize) {
+                let run: fn(usize) = $check;
+                run(part);
+            }
+
+            /// The first part of the modules.
+            #[test]
+            fn part_1() {
+                run_part(0);
+            }
+
+            /// The second part of the modules.
+            #[test]
+            fn part_2() {
+                run_part(1);
+            }
+
+            /// The third part of the modules.
+            #[test]
+            fn part_3() {
+                run_part(2);
+            }
+
+            /// The fourth part of the modules.
+            #[test]
+            fn part_4() {
+                run_part(3);
+            }
+
+            /// The fifth part of the modules.
+            #[test]
+            fn part_5() {
+                run_part(4);
+            }
+
+            /// The sixth part of the modules.
+            #[test]
+            fn part_6() {
+                run_part(5);
+            }
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use in_parts;
+
 /// The DSP modules in [`ALL`]. Unit delays and audio outputs are run by the
 /// engine, not by `process`.
 pub fn dsp_modules() -> impl Iterator<Item = &'static ModuleDescriptor> {
@@ -173,15 +250,17 @@ pub fn busy_each(harness: Harness, descriptor: &ModuleDescriptor) -> Harness {
 }
 
 /// The frame where the bar wraps on [`playing_short_bar`].
-pub const WRAP_FRAME: usize = 22_154;
+pub const WRAP_FRAME: usize = 11_077;
 
-/// A playing transport for the shared checks: 130 BPM in 1/4, so the bar is one
-/// beat, and it wraps within a short render. A beat is 22153.8 frames, so the
+/// A playing transport for the shared checks: 260 BPM in 1/4, so the bar is one
+/// beat, and it wraps within a short render. A beat is 11076.9 frames, so the
 /// frame after a wrap has a phase above 0, and only a wrap detector that
-/// remembers the frame before fires there.
+/// remembers the frame before fires there. *Why so fast:* every check over
+/// all modules on a playing transport renders past the wrap, frame by frame
+/// in one of its runs, so a shorter bar halves their cost.
 pub fn playing_short_bar() -> TransportSettings {
     TransportSettings {
-        tempo: 130.0,
+        tempo: 260.0,
         time_signature: TimeSignature::new(1, 4),
         running: true,
     }

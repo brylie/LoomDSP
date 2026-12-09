@@ -520,10 +520,10 @@ pub(super) fn dice(seed: &mut u64, most: i64) -> i64 {
 
 /// Whatever a player does, no two widgets overlap, nothing is off the panel,
 /// no two frames that were apart meet, and only a resize gives a frame a
-/// widget that was outside and did not move.
-#[test]
-fn no_change_breaks_the_rules_of_a_panel() {
-    let mut seed = 7;
+/// widget that was outside and did not move. Plays `count` random changes
+/// from `seed` on a fresh panel, and returns how many were made and how many
+/// refused.
+fn random_changes(mut seed: u64, count: usize) -> (usize, usize) {
     let items = [
         ("a", What::Knob),
         ("b", What::Knob),
@@ -537,9 +537,10 @@ fn no_change_breaks_the_rules_of_a_panel() {
     let mut panel = DesignedPanel::default();
     panel.settle(&facts);
     let (mut made, mut refused) = (0, 0);
-    for _ in 0..4_000 {
+    for _ in 0..count {
         let arranging = Arranging::new(Some(&panel), facts.clone());
         let parts = arranging.panel().parts(&facts);
+        let one = parts[dice(&mut seed, parts.len() as i64) as usize].clone();
         let selection: Vec<PanelPart> = parts.into_iter().filter(|_| dice(&mut seed, 3) == 0).collect();
         let by = (dice(&mut seed, 41) - 20, dice(&mut seed, 41) - 20);
         let way = [Way::Left, Way::Right, Way::Up, Way::Down][dice(&mut seed, 4) as usize];
@@ -555,6 +556,9 @@ fn no_change_breaks_the_rules_of_a_panel() {
             0 | 1 => Change::Drag(by),
             2 => Change::Step(way, 1),
             3 => Change::Step(way, 10),
+            // Resize and grow take one part, or they are refused before they
+            // run. Three in four get one part; the rest keep the random
+            // selection, so their refusals are checked too.
             4 => Change::Resize(by),
             5 => Change::Grow(way),
             6 => Change::Align(edges[dice(&mut seed, 6) as usize]),
@@ -576,6 +580,11 @@ fn no_change_breaks_the_rules_of_a_panel() {
             }
             _ if by.1 > 0 => Change::AddFrame,
             _ => Change::AddLabel,
+        };
+        let selection = if matches!(change, Change::Resize(_) | Change::Grow(_)) && dice(&mut seed, 4) != 0 {
+            vec![one]
+        } else {
+            selection
         };
         let before = Places::of(arranging.panel(), &facts);
         let why_not = arranging.why_not(&selection, &change);
@@ -632,7 +641,70 @@ fn no_change_breaks_the_rules_of_a_panel() {
             panel.frames.truncate(2);
         }
     }
-    assert!(made > 1_000 && refused > 300, "{made} changes and {refused} refusals");
+    (made, refused)
+}
+
+/// [`random_changes`] in eight chains of 500 changes, one test each, so the
+/// test runner spreads them over its cores. A chain reaches every kind of
+/// panel the rules care about well within 500 changes: frames are cut back
+/// to two once there are more than eight.
+mod no_change_breaks_the_rules_of_a_panel {
+    use super::random_changes;
+
+    /// Runs the chain from `seed`, and checks that it made and refused
+    /// enough changes to test both.
+    fn chain(seed: u64) {
+        let (made, refused) = random_changes(seed, 500);
+        assert!(made > 125 && refused > 40, "{made} changes and {refused} refusals");
+    }
+
+    /// The first chain.
+    #[test]
+    fn chain_1() {
+        chain(7);
+    }
+
+    /// The second chain.
+    #[test]
+    fn chain_2() {
+        chain(8);
+    }
+
+    /// The third chain.
+    #[test]
+    fn chain_3() {
+        chain(9);
+    }
+
+    /// The fourth chain.
+    #[test]
+    fn chain_4() {
+        chain(10);
+    }
+
+    /// The fifth chain.
+    #[test]
+    fn chain_5() {
+        chain(11);
+    }
+
+    /// The sixth chain.
+    #[test]
+    fn chain_6() {
+        chain(12);
+    }
+
+    /// The seventh chain.
+    #[test]
+    fn chain_7() {
+        chain(13);
+    }
+
+    /// The eighth chain.
+    #[test]
+    fn chain_8() {
+        chain(14);
+    }
 }
 
 /// The list of every item with its place agrees with what each item is asked

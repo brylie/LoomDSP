@@ -50,7 +50,7 @@ Level reads 1 with no cable, so the signal passes at full level until you connec
 
 Modulates oscillator amplitude with an LFO.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Tremolo"),

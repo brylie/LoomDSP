@@ -178,25 +178,66 @@ fn the_lines_keep_their_headroom_at_the_defaults() {
     }
 }
 
-/// Full-scale stereo noise for 60 s at decay 60 s, with Size swept from 0 to
-/// 100% and back by a 0.5 Hz sine: no line or spring loop holds more than 2
-/// (rules 15 and 17).
-#[test]
-fn no_line_passes_the_ceiling_at_the_longest_decay() {
-    let frames = (60.0 * RATE) as usize;
+/// Full-scale stereo noise for 20 s at decay 60 s in `mode`, with Size
+/// swept from 0 to 100% and back by a 0.5 Hz sine: no line or spring loop
+/// holds more than 2 (rules 15 and 17). Every mode's level has settled by
+/// 20 s, as the integration test `the_output_is_bounded_and_the_tail_falls_at_the_longest_decay`
+/// checks, so a longer input stores no more.
+fn no_line_passes_the_ceiling(mode: f32) {
+    let frames = (20.0 * RATE) as usize;
     let (left, right) = (noise(3, frames), noise(4, frames));
-    for mode in EVERY_MODE {
-        let mut reverb = reverb_at(RATE, &[(Reverb::MODE, mode), (Reverb::DECAY, 60.0)]);
-        let mut peak = 0.0f32;
-        let mut frame = 0;
-        play_with(&mut reverb, &left, &right, 8, |reverb| {
-            peak = peak.max(line_peak(reverb));
-            frame += 8;
-            let phase = frame as f32 / RATE * 0.5 * core::f32::consts::TAU;
-            // The next block plays at the swept size.
-            reverb.set_param(Reverb::SIZE, 50.0 - 50.0 * phase.cos());
-        });
-        assert!(peak <= 2.0, "mode {mode}: a line held {peak}");
+    let mut reverb = reverb_at(RATE, &[(Reverb::MODE, mode), (Reverb::DECAY, 60.0)]);
+    let mut peak = 0.0f32;
+    let mut frame = 0;
+    play_with(&mut reverb, &left, &right, 8, |reverb| {
+        peak = peak.max(line_peak(reverb));
+        frame += 8;
+        let phase = frame as f32 / RATE * 0.5 * core::f32::consts::TAU;
+        // The next block plays at the swept size.
+        reverb.set_param(Reverb::SIZE, 50.0 - 50.0 * phase.cos());
+    });
+    assert!(peak <= 2.0, "mode {mode}: a line held {peak}");
+}
+
+/// [`no_line_passes_the_ceiling`] in each mode, one test each, so the test
+/// runner spreads the six renders over its cores.
+mod no_line_passes_the_ceiling_at_the_longest_decay {
+    use super::{EVERY_MODE, no_line_passes_the_ceiling};
+
+    /// Room.
+    #[test]
+    fn room() {
+        no_line_passes_the_ceiling(EVERY_MODE[0]);
+    }
+
+    /// Hall.
+    #[test]
+    fn hall() {
+        no_line_passes_the_ceiling(EVERY_MODE[1]);
+    }
+
+    /// Plate.
+    #[test]
+    fn plate() {
+        no_line_passes_the_ceiling(EVERY_MODE[2]);
+    }
+
+    /// Cloud.
+    #[test]
+    fn cloud() {
+        no_line_passes_the_ceiling(EVERY_MODE[3]);
+    }
+
+    /// Spring.
+    #[test]
+    fn spring() {
+        no_line_passes_the_ceiling(EVERY_MODE[4]);
+    }
+
+    /// Shimmer.
+    #[test]
+    fn shimmer() {
+        no_line_passes_the_ceiling(EVERY_MODE[5]);
     }
 }
 

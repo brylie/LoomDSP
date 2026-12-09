@@ -52,7 +52,7 @@ Patch a pitch into it and it plays, at middle C with nothing connected. Tune and
 
 Plays a raw sawtooth wave an octave below middle C, with no cables in.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Saw Voice"),

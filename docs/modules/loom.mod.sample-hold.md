@@ -48,7 +48,7 @@ In Sample mode it takes a value on each rising edge. In Track mode it follows th
 
 Samples noise on every clock pulse to generate stepped random pitches.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Random Arpeggiator"),

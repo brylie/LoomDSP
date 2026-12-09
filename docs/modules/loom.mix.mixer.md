@@ -64,7 +64,7 @@ Each side of a stereo cable is mixed on its own. For more than four inputs, feed
 
 Mixes three oscillator waveforms into a composite voice.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Four Channel Mix"),
