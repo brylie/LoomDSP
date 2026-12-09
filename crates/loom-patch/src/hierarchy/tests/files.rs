@@ -533,7 +533,7 @@ fn inserting_a_file_with_a_transport_leaves_it_out() {
         data: Default::default(),
     });
     file.cables.push(PatchCable {
-        from: (9, "beat".to_string()),
+        from: (9, "on_beat".to_string()),
         to: (2, "reset".to_string()),
     });
     let inserted = hierarchy

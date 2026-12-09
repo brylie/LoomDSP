@@ -319,7 +319,7 @@ fn decibel_text_reads_as_the_spec_shows() {
     assert_eq!(LEVEL.value_text(0.5), "−6.0 dB");
     assert_eq!(LEVEL.value_text(1e-4), "−80.0 dB");
     assert_eq!(LEVEL.value_text(0.999_999), "0.0 dB");
-    assert_eq!(LEVEL.range_text(), "−∞ to +6.0 dB");
+    assert_eq!(LEVEL.range_text(), "0 to 2 (shown as −∞ to +6.0 dB)");
     assert_eq!(LEVEL.default_text(), "0.0 dB");
 }
 
@@ -403,13 +403,13 @@ fn a_share_reads_and_parses_as_a_percent() {
         share(param("time", 0.001, 10.0, 1.0, "").logarithmic(), 0.01, 1.0),
         share(param("level", 0.0, 1.0, 1.0, "").decibels(), 0.0, 0.5),
     ] {
-        assert!(!plain.options.percent, "{}", plain.name);
+        assert!(!plain.reads_as_percent(), "{}", plain.name);
     }
     // A span that is none, which only an edited file can ask for, is no
     // share of anything.
     for (min, max) in [(5.0, 1.0), (2.0, 2.0), (f32::NAN, 1.0), (0.0, f32::INFINITY)] {
         let spec = ParamSpec { min, max, ..gain };
-        assert!(!spec.as_share(&gain).options.percent, "{min} to {max}");
+        assert!(!spec.as_share(&gain).reads_as_percent(), "{min} to {max}");
     }
 }
 
@@ -483,7 +483,7 @@ fn centred_words_follow_the_value() {
     assert_eq!(spec.value_text(0.004), "Thin 1%");
     assert_eq!(spec.value_text(-0.0), "Flat");
     assert_eq!(spec.default_text(), "Flat");
-    assert_eq!(spec.range_text(), "Dark 100% to Thin 100%");
+    assert_eq!(spec.range_text(), "-1 to 1 (shown as Dark 100% to Thin 100%)");
 }
 
 /// The words of a pan, short on the panel, with a longer word to type.
@@ -630,7 +630,7 @@ fn a_drive_reads_in_whole_db() {
     // writes every cut.
     assert_eq!(spec.value_text(-1.0 / 6.0), "−6 dB");
     assert_eq!(spec.default_text(), "+9 dB");
-    assert_eq!(spec.range_text(), "0 dB to +36 dB");
+    assert_eq!(spec.range_text(), "0 to 1 (shown as 0 dB to +36 dB)");
 }
 
 /// Typed text reads back what it writes, and a plain number is in dB too.
@@ -739,9 +739,10 @@ fn a_whole_value_is_checked() {
     }
 }
 
-/// A descriptor's own `percent()` reads and types a value as a percent of
-/// the parameter's full range, as the Buffer Reader's `start` and `end` do:
-/// 0.25 shows "25%", and "25" or "25%" types 0.25.
+/// A descriptor's own `percent()` reads and types a share as the value
+/// times 100, as the Buffer Reader's `start` and `end` do: 0.25 shows "25%",
+/// and "25" or "25%" types 0.25 (port-and-parameter-text.md, Levels and
+/// saved values, rule 1).
 #[test]
 fn a_descriptor_can_ask_for_a_percent() {
     let start = param("start", 0.0, 1.0, 0.0, "").percent();
@@ -753,10 +754,26 @@ fn a_descriptor_can_ask_for_a_percent() {
     }
 }
 
-/// A percent descriptor exposed on a panel stays a percent, at its full
-/// range and on a narrower one, so the control shows what typing reads: at
-/// its full range it shows "25%", and typing "25" there gives 0.25, never
-/// 0.0025.
+/// A percent is the value times 100, not the place in the range, so a
+/// share whose range does not start at 0 reads its own value: a swing of
+/// 0.55 of 0.5 to 0.8 reads "55%", a feedback of -0.95 reads "-95%", and
+/// typing "55%" sets 0.55.
+#[test]
+fn a_percent_reads_the_value_times_100() {
+    let swing = param("swing", 0.5, 0.8, 0.5, "").percent();
+    assert_eq!(swing.value_text(0.55), "55%");
+    assert_eq!(swing.parse_value_text("55%").unwrap(), 0.55);
+    let feedback = param("feedback", -0.95, 0.95, 0.5, "").percent();
+    assert_eq!(feedback.value_text(-0.95), "-95%");
+    assert_eq!(feedback.value_text(0.0), "0%");
+    assert_eq!(feedback.parse_value_text("-95").unwrap(), -0.95);
+    assert_eq!(feedback.range_text(), "-0.95 to 0.95 (shown as -95% to 95%)");
+}
+
+/// A percent descriptor exposed on a panel stays a percent of its value,
+/// at its full range and on a narrower one, so the control shows what
+/// typing reads: "25" typed gives 0.25, never 0.0025, and a narrower range
+/// does not change what a value reads.
 #[test]
 fn a_percent_descriptor_stays_a_percent_on_a_panel() {
     let start = param("start", 0.0, 1.0, 0.0, "").percent();
@@ -765,8 +782,8 @@ fn a_percent_descriptor_stays_a_percent_on_a_panel() {
     assert_eq!(full.value_text(0.25), "25%");
     assert_eq!(full.parse_value_text("25").unwrap(), 0.25);
     let narrow = start.in_range(ParamRange::new(0.0, 0.5)).as_share(&start);
-    assert!(narrow.options.percent);
-    assert_eq!(narrow.value_text(0.25), "50%", "a share of its own range");
+    assert!(narrow.options.percent && !narrow.options.share_of_range);
+    assert_eq!(narrow.value_text(0.25), "25%", "the value, not a share of the range");
 }
 
 /// A smoothing time that reaches 0, as the Controller's: 0 to 0.5 s.

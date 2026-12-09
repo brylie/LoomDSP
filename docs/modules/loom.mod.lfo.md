@@ -71,14 +71,14 @@ Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one.
 
 Applies slow sine modulation to filter cutoff. A Scale sets the depth first: the cutoff input adds pitch, 0.1 per octave, so a factor of 0.05 sweeps half an octave each way.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Filter LFO"),
     modules: [
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"sync": 0, "rate": 0.5, "shape": 0}),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 1200, "resonance": 0.3}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 1200, "resonance": 0.0765223}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
         PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.05}),
     ],
@@ -86,7 +86,7 @@ Patch(
         PatchCable(from: (1, "out"), to: (5, "in")),
         PatchCable(from: (5, "out"), to: (3, "cutoff")),
         PatchCable(from: (2, "out"), to: (3, "in")),
-        PatchCable(from: (3, "lowpass"), to: (4, "in")),
+        PatchCable(from: (3, "low_pass"), to: (4, "in")),
     ],
 )
 ```

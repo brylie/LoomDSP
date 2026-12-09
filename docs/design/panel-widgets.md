@@ -373,15 +373,15 @@ One signal against another: the first moves the trace left and right, the second
 | | |
 |---|---|
 | Inputs | `x`, `y` (default 0). Each runs per channel |
-| Outputs | `x_out`, `y_out`, each passing its input through bit for bit |
+| Outputs | `x`, `y`, each passing its input through bit for bit |
 | Parameters | `range`: a choice, 0 to 2 for ±0.1, ±1, ±10 (default 1). `time`: 0.001 to 0.1 s, logarithmic, default 0.02. `rotate`: toggle, default 0 |
 | Panel | 6 × 11: the XY scope widget on top, then a select list for `range`, then a knob for `time` and a toggle for `rotate` |
 
-- The app probes the pair `(x_out, y_out)` with a [paired probe](telemetry.md#paired-probes). An unconnected input reads 0 and draws a dot or a line along an axis.
+- The app probes the pair `(x, y)` with a [paired probe](telemetry.md#paired-probes). An unconnected input reads 0 and draws a dot or a line along an axis.
 - **`time`** is how much history the trace shows. The trace draws at most 2048 points. When `time` holds more frames than that, the app keeps every Nth pair, with `N` the frame count divided by 2048, rounded up (at 48 kHz, 0.1 s is 4800 frames, so `N` is 3). *Why:* the knob then changes the length of the trace over its whole range, and the point count never exceeds 2048. Older points fade, so the newest part is brightest.
 - **`rotate`** (mid and side view) turns the trace by 45 degrees, with `(y − x) / √2` across and `(x + y) / √2` up. A mono signal (`x` equal to `y`) is then a vertical line, and a signal only on `x` leans up and to the left. Rotation happens before clamping, so a full-scale mono sine reaches 1.41 and clamps at the top and bottom edges in this view. The audio is untouched.
 - **Stereo cables.** With cables in both `x` and `y`, each port reads the mean of its sides, as a scope does ([stereo](stereo.md), rule 22). A stereo cable in `x` with no cable in `y` draws its left side across and its right side up. *Why:* otherwise that case is a flat line, and a stereo signal should show how wide it is with one cable.
-- **Binds to:** two outputs of its module, `x_out` and `y_out`. The module is the Probe (MT-VIEW-01) in XY mode: two inputs, each passed through to an output, as the level meter does.
+- **Binds to:** two outputs of its module, `x` and `y`. The module is the Probe (MT-VIEW-01) in XY mode: two inputs, each passed through to an output, as the level meter does.
 - **Data: a paired probe.** One telemetry probe carries both outputs' samples from the same block, interleaved, in one chunk. *Why not two scope probes:* each queue drops chunks on its own when full, so two probes can pair a sample of `x` with a sample of `y` from another block. The trace would then show shapes that are not in the signal.
 - **Drawing:** a line through the last points, as many as fill the module's time window. Older points fade, so the newest part of the trace is brightest. A faint cross marks 0 on both axes.
 - **Range:** from -1 to 1 on both axes by default. The module offers other ranges, as the [control ranges](control-ranges.md) do for parameters, for example -0.1 to 0.1 for small control signals and -10 to 10 for large ones. Points outside the range are clamped to the edge, never wrapped.

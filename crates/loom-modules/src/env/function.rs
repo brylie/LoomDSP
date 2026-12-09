@@ -2,7 +2,7 @@
 //! input, once from a trigger or looped, and a slew of the input between
 //! them. Spec: `docs/design/modulation-sources.md`, Function generator.
 
-use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::GateReader;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
@@ -15,7 +15,7 @@ use loom_dsp::slew::Slew;
 const SECONDS: u32 = 0;
 const NOTES: u32 = 1;
 
-/// The index of 1/16 and 1/4 in [`RATE_NAMES`], the defaults of the note
+/// The index of 1/16 and 1/4 in [`NOTE_LENGTHS`], the defaults of the note
 /// lengths.
 const SIXTEENTH: f32 = 18.0;
 const QUARTER: f32 = 12.0;
@@ -43,13 +43,13 @@ const fn stage_note(name: &'static str, label: &'static str, description: &'stat
         label,
         description,
         min: 0.0,
-        max: (RATE_NAMES.len() - 1) as f32,
+        max: (NOTE_LENGTHS.len() - 1) as f32,
         default,
         unit: "",
         options: ParamOptions::DEFAULT,
     }
     .integer()
-    .choices(RATE_NAMES)
+    .choices(NOTE_LENGTHS)
     .shown_when("time_mode", &[NOTES])
 }
 

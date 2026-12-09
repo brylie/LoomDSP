@@ -37,7 +37,7 @@ At the top level of a patch, such as a library file opened on its own, it is an 
 
 A sine into a Patch Output at the top level: nothing is heard, as a library file sounds when opened on its own.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Patch Output"),

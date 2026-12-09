@@ -68,14 +68,14 @@ fn svf_draws_its_patched_responses_and_says_them() {
     let face = face_of(node);
     let none = value(d, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(none.curves.len(), 1);
-    assert_eq!(none.curves[0].name, "Lowpass");
+    assert_eq!(none.curves[0].name, "Low-pass");
     let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
-        matches!(output, "lowpass" | "bandpass")
+        matches!(output, "low_pass" | "band_pass")
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
-    assert_eq!(names, ["Lowpass", "Bandpass"]);
+    assert_eq!(names, ["Low-pass", "Band-pass"]);
     assert_eq!(two.parts[0], "SVF response curve.");
-    assert_eq!(two.parts[1], "Lowpass and bandpass.");
+    assert_eq!(two.parts[1], "Low-pass and band-pass.");
     assert!(two.parts[2].starts_with("Cutoff "), "{:?}", two.parts);
     assert!(two.parts[2].contains(", resonance "), "{:?}", two.parts);
     assert!(!two.line.contains(" Q "), "no Q: the knob's words (G8)");
@@ -740,38 +740,52 @@ fn a_taps_face_has_a_row_for_each_readout_that_does_not_share_one() {
     let delay = &loom_modules::fx::delay::DELAY;
     let face = delay.face().expect("the Delay's face").1;
     let lines = widest_readouts(delay, face);
-    assert_eq!(lines.len(), 2, "Note or Time, and Feedback: {lines:?}");
+    assert_eq!(lines.len(), 2, "Note length or Time, and Feedback: {lines:?}");
     assert!(
-        lines[0].starts_with("Note ") && lines[0].ends_with(", held"),
+        lines[0].starts_with("Note length ") && lines[0].ends_with(", held"),
         "{lines:?}"
     );
     assert!(lines[1].starts_with("Feedback "), "{lines:?}");
-    assert_eq!(readout_rows(delay, face, 8), 2);
-    // Each line fits a row of its own at 120 px, so two rows cut nothing.
-    // The estimate is a little wider than the font: "Note 1 bar dotted,
-    // held" is 108.02 px by it and about 106.3 px as painted, in a row of
-    // 108 px. So the estimate may pass the row by half a pixel, and no
-    // more: one more letter, or 1 px more padding on each side, fails.
+    // The worst case, "Note length 2 bars dotted, held", is wider than a
+    // row at 120 px, so it wraps between its label and its value: two rows
+    // for it and one for Feedback (module-faces.md, The taps face,
+    // Readouts). Its label and its value each fit a row, so nothing is cut.
+    assert_eq!(lines[0], "Note length 2 bars dotted, held");
+    assert_eq!(readout_rows(delay, face, 8), 3);
     let narrow = 8.0 * loom_canvas::GRID - 2.0 * padding;
-    for line in &lines {
-        let wide = loom_canvas::text_width(line, LABEL_SIZE);
-        assert!(wide <= narrow + 0.5, "{line:?} is {wide} wide in {narrow}");
+    let (label, value) = lines[0].split_at("Note length".len());
+    for part in [label, value.trim_start(), lines[1].as_str()] {
+        let wide = loom_canvas::text_width(part, LABEL_SIZE);
+        assert!(wide <= narrow, "{part:?} is {wide} wide in {narrow}");
     }
     // The view at the panel's own size, drawn at 120 px wide, as a
-    // designed panel gives it: the rows follow the drawn width.
+    // designed panel gives it: the rows follow the drawn width, and the
+    // readouts show only where the picture keeps at least its own minimum
+    // height over them.
     let (index, _) = delay.face().expect("the Delay's face");
     let (width, height) = delay.widget_size(&delay.panel.widgets[index]);
     let view = view(delay, face, width, height, &delay.default_params());
     let grid = loom_canvas::GRID;
-    for (rows, shown) in [(5.0, 0), (6.0, 2)] {
+    let row = loom_style::DARK.faces.readout_row;
+    let [_, picture] = loom_style::DARK.faces.min.taps;
+    let mut seen = false;
+    for rows in 4..=12 {
         let rect = loom_ui_core::Rect::new(
             loom_ui_core::Point::ORIGIN,
-            loom_ui_core::Size::new(8.0 * grid, rows * grid),
+            loom_ui_core::Size::new(8.0 * grid, rows as f32 * grid),
         );
         let layout = loom_canvas::FaceLayout::new(rect, &view);
         let height = layout.readouts.map_or(0.0, |r| r.height);
-        assert_eq!(height, shown as f32 * loom_style::DARK.faces.readout_row, "{rows} rows");
+        assert!(height == 0.0 || height == 3.0 * row, "{rows} rows: {height}");
+        if height > 0.0 {
+            seen = true;
+            assert!(
+                rect.height - height >= picture,
+                "{rows} rows: the picture keeps {picture} px"
+            );
+        }
     }
+    assert!(seen, "some height shows all three rows");
 }
 
 /// A handle axis's slider node lies at its handle: its bounds are the
@@ -826,7 +840,7 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     assert_eq!(value_key(d, node, 48_000.0, &none), key, "nothing changed");
     assert_ne!(value_key(d, node, 44_100.0, &none), key, "the rate");
     assert_ne!(
-        value_key(d, node, 48_000.0, &|o: &str| o == "bandpass"),
+        value_key(d, node, 48_000.0, &|o: &str| o == "band_pass"),
         key,
         "a patched output"
     );
@@ -927,7 +941,7 @@ fn a_reading_goes_at_the_next_message_and_only_a_face_reads() {
     ui.step(&[s()]);
     assert_eq!(ui.app().alerts.severity(), crate::alerts::Severity::Normal, "a tile");
     ui.a11y_action(
-        &tile_id(SVF_TILE).with("output").with("lowpass"),
+        &tile_id(SVF_TILE).with("output").with("low_pass"),
         accesskit::Action::Focus,
     );
     let _ = ui.redraw();
@@ -953,9 +967,9 @@ fn each_face_says_its_line() {
     let line = |id: ModuleId| app.face_line(id.0, 0).expect("a face");
     assert_eq!(
         line(svf),
-        "SVF response curve. Lowpass. Cutoff 1.0 kHz, resonance 0.20."
+        "SVF response curve. Low-pass. Cutoff 1.0 kHz, resonance 0.20."
     );
-    assert_eq!(line(one_pole), "One-Pole response curve. Lowpass. Cutoff 1.0 kHz.");
+    assert_eq!(line(one_pole), "One-Pole response curve. Low-pass. Cutoff 1.0 kHz.");
     assert_eq!(
         line(ladder),
         "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20."
@@ -1652,4 +1666,23 @@ fn a_shared_unit_is_said_once() {
     assert_eq!(span_words("800 Hz", "1.2 kHz"), "800 Hz to 1.2 kHz");
     assert_eq!(span_words("375 ms", "1.5 s"), "375 ms to 1.5 s");
     assert_eq!(span_words("0.25", "0.50"), "0.25 to 0.50");
+}
+
+/// A face's readout says a percent as the knob does, at every value of
+/// every built-in percent parameter: 0.055 is "5%" on both, and a small
+/// negative value is "0%", never "-0%" (module-faces.md, rule 8).
+#[test]
+fn a_percent_readout_reads_as_its_knob() {
+    for d in loom_modules::registry().iter() {
+        for spec in d.params.iter().filter(|spec| spec.options.percent) {
+            for value in [0.055_f32, 0.125, 0.335, -0.001, spec.min, spec.max, spec.default] {
+                let knob = crate::param::format(spec, value);
+                assert_eq!(value_words(spec, value), knob, "{}.{} at {value}", d.id, spec.name);
+            }
+        }
+    }
+    let delay = &loom_modules::fx::delay::DELAY;
+    let feedback = &delay.params[delay.param_index("feedback").expect("the Delay's feedback")];
+    assert_eq!(value_words(feedback, 0.055), "5%");
+    assert_eq!(value_words(feedback, -0.001), "0%");
 }

@@ -2687,7 +2687,7 @@ impl App {
     ) {
         let placement = placement.into();
         self.close_slider_gesture();
-        if let Some(why) = self.refuses_kind(descriptor.id) {
+        if let Some(why) = self.refuses(descriptor) {
             self.alerts.warn(why.to_string());
             return;
         }

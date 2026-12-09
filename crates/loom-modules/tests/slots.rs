@@ -21,7 +21,7 @@ const NOISE_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "Noise slot"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.6}),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.195737}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -307,7 +307,7 @@ const MODULATED_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "Modulated slot"),
     modules: [
         PatchModule(id: 1, kind: "loom.osc.noise@1"),
-        PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.6}),
+        PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.195737}),
         PatchModule(id: 3, kind: "loom.io.audio-out@1"),
         PatchModule(id: 4, kind: "loom.clock.transport@1"),
         PatchModule(id: 5, kind: "loom.mod.lfo@1", params: {"rate": 3.0}),
@@ -777,7 +777,7 @@ fn render_thru(block: usize, remove_at: Option<usize>) -> Vec<f32> {
         |parts| {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
-                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.multimode@1")
+                .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.filter.multimode@2")
                 .expect("the SVF fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
@@ -849,7 +849,7 @@ const STACKED_SLOT: &str = r#"Patch(
             spread: {"cutoff": 0.2},
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 2000.0}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 2000.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -951,7 +951,7 @@ fn quiet_stacked_slot(empty: bool) -> String {
         );
     if empty {
         text.replace(
-            "                PatchModule(id: 3, kind: \"loom.filter.multimode@1\", params: {\"cutoff\": 300.0}),\n",
+            "                PatchModule(id: 3, kind: \"loom.filter.multimode@2\", params: {\"cutoff\": 300.0}),\n",
             "",
         )
         .replace(", part: Some(3)", "")
@@ -1078,7 +1078,7 @@ fn a_swap_into_an_empty_slot_inside_a_stack_crossfades_every_copy() {
     let swap_in: SlotEdit = |hierarchy, controller, slot| {
         let layout = |_: u32| Layout::default();
         hierarchy
-            .swap_to_module(controller, &layout, slot, "loom.filter.multimode@1")
+            .swap_to_module(controller, &layout, slot, "loom.filter.multimode@2")
             .expect("the SVF fills Filter");
     };
     let renders: Vec<Vec<f32>> = [1, 77, 512]
@@ -1210,7 +1210,7 @@ const THRU_INTO_STACK: &str = r#"Patch(
     },
     modules: [
         PatchModule(id: 1, kind: "loom.osc.sine@1"),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 20.0}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 20.0}),
         PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
         PatchModule(id: 7, kind: "loom.clock.transport@1"),
@@ -1365,7 +1365,7 @@ fn remove_part_from_a_chain_slot_at_mix_0_changes_no_sample() {
 }
 
 /// A Saw in a Sound source slot, with a Constant of 0.25 into the slot's
-/// `pm`, at the top level.
+/// `phase_mod`, at the top level.
 const PM_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Phase mod slot"),
@@ -1377,15 +1377,15 @@ const PM_SLOT: &str = r#"Patch(
         PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(2)))),
     ],
     cables: [
-        PatchCable(from: (1, "out"), to: (9, "pm")),
+        PatchCable(from: (1, "out"), to: (9, "phase_mod")),
         PatchCable(from: (9, "out"), to: (3, "in")),
     ],
 )
 "#;
 
-/// Swapping a Sound source slot from a Saw to a Sine keeps its `pm` cable:
-/// once the fade is done, the Constant feeds the Sine's `pm`, because
-/// `pm` is part of the role (oscillators.md, Phase modulation).
+/// Swapping a Sound source slot from a Saw to a Sine keeps its `phase_mod` cable:
+/// once the fade is done, the Constant feeds the Sine's `phase_mod`, because
+/// `phase_mod` is part of the role (oscillators.md, Phase modulation).
 #[test]
 fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
     let (mut parts, mut hierarchy) = load(PM_SLOT);
@@ -1395,12 +1395,15 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
         let graph = parts.controller.graph();
         graph.cables().any(|(from, to)| {
             from.module == constant
-                && graph
-                    .node(to.module)
-                    .is_some_and(|node| node.descriptor.id == kind && node.descriptor.inputs[to.port].name == "pm")
+                && graph.node(to.module).is_some_and(|node| {
+                    node.descriptor.id == kind && node.descriptor.inputs[to.port].name == "phase_mod"
+                })
         })
     };
-    assert!(feeds_pm(&parts, "loom.osc.saw"), "the Saw's pm is fed before the swap");
+    assert!(
+        feeds_pm(&parts, "loom.osc.saw"),
+        "the Saw's phase_mod is fed before the swap"
+    );
     hierarchy
         .swap_to_module(&mut parts.controller, &layout, ModuleId(9), "loom.osc.sine@1")
         .expect("the Sine fills Sound source");
@@ -1412,6 +1415,9 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
     hierarchy.finish_all_fades(&mut parts.controller);
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
-    assert!(feeds_pm(&parts, "loom.osc.sine"), "the Sine's pm is fed after the swap");
+    assert!(
+        feeds_pm(&parts, "loom.osc.sine"),
+        "the Sine's phase_mod is fed after the swap"
+    );
     assert!(!feeds_pm(&parts, "loom.osc.saw"), "the Saw is gone");
 }

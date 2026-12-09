@@ -16,18 +16,18 @@ The trouble is state that is *not* in a module slot. There are two kinds: the on
 
 ## The signal: what "cold" sounds like
 
-A filter's state is a few numbers: its integrators, here called `ic1` and `ic2`. They hold what the filter "remembers" about recent input. Feed a running lowpass a 110 Hz tone and its output is a smooth sine. Start a second, fresh lowpass at the same moment, on the same tone, and its integrators are 0. Its output starts at 0 and climbs towards the first filter's output, overshooting if the resonance is high.
+A filter's state is a few numbers: its integrators, here called `ic1` and `ic2`. They hold what the filter "remembers" about recent input. Feed a running low-pass a 110 Hz tone and its output is a smooth sine. Start a second, fresh low-pass at the same moment, on the same tone, and its integrators are 0. Its output starts at 0 and climbs towards the first filter's output, overshooting if the resonance is high.
 
 Measured with the same signal on both sides, so the right side should equal the left exactly:
 
 | Filter | How far the cold copy is off | How long until it agrees |
 |---|---|---|
-| Lowpass, 1000 Hz | -12 dB | 1 ms |
-| Lowpass, 200 Hz | -6 dB | 13 ms |
-| Lowpass, 500 Hz, resonance 0.9 | -3 dB | 20 ms |
-| Highpass, 200 Hz | -12 dB, as a one-sample step | 14 ms |
+| Low-pass, 1000 Hz | -12 dB | 1 ms |
+| Low-pass, 200 Hz | -6 dB | 13 ms |
+| Low-pass, 500 Hz, resonance 0.9 | -3 dB | 20 ms |
+| High-pass, 200 Hz | -12 dB, as a one-sample step | 14 ms |
 
-A highpass is the harshest case. A fresh highpass passes its input straight through at first, so its output steps by the size of the input in one sample: a click.
+A high-pass is the harshest case. A fresh high-pass passes its input straight through at first, so its output steps by the size of the input in one sample: a click.
 
 The 1000 Hz row is short for a second reason. A new SVF is built with its cutoff at 1000 Hz, and `set_param` glides from there to the knob's value over 10 ms. So in the other rows the cold copy is also sweeping its cutoff for 10 ms. A fresh instance is not only empty, it is also mid-glide.
 

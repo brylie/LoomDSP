@@ -33,7 +33,7 @@ fn note(name: &str) -> f32 {
 /// last above -60 dB (module-faces.md, The taps face, by module).
 #[test]
 fn the_delays_stems_are_its_repeats_and_taps() {
-    let four = params(&[(Delay::MODE, CLEAN as f32), (Delay::TAPS, 4.0), (Delay::FEEDBACK, 50.0)]);
+    let four = params(&[(Delay::MODE, CLEAN as f32), (Delay::TAPS, 4.0), (Delay::FEEDBACK, 0.5)]);
     let picture = delay_stems(&four, TEMPO, RATE);
     let (time, held) = taps_time(&four, TEMPO, RATE);
     assert_eq!((picture.time, picture.held), (time, held));
@@ -78,7 +78,7 @@ fn a_repeat_under_the_floor_does_not_end_the_next_one() {
         (Delay::MODE, CLEAN as f32),
         (Delay::TIME, 0.01),
         (Delay::TAPS, 4.0),
-        (Delay::FEEDBACK, 50.0),
+        (Delay::FEEDBACK, 0.5),
     ]);
     let picture = delay_stems(&short, TEMPO, RATE);
     let at = |seconds: f32| picture.stems.iter().any(|stem| (stem.time - seconds).abs() < 1e-6);
@@ -92,7 +92,7 @@ fn a_repeat_under_the_floor_does_not_end_the_next_one() {
 /// 8 s; at 0% there is the first repeat alone.
 #[test]
 fn the_stems_stop_at_the_axis_end_and_at_minus_60_db() {
-    let held = params(&[(Delay::FEEDBACK, 100.0), (Delay::TIME, 1.0)]);
+    let held = params(&[(Delay::FEEDBACK, 1.0), (Delay::TIME, 1.0)]);
     let picture = delay_stems(&held, TEMPO, RATE);
     assert_eq!(picture.stems.len(), 8);
     assert!(picture.stems.iter().all(|stem| f64::from(stem.time) <= MOST_SECONDS));
@@ -106,7 +106,7 @@ fn the_stems_stop_at_the_axis_end_and_at_minus_60_db() {
 #[test]
 fn reverse_and_shimmer_draw_one_stem_and_the_hollow_mark() {
     for mode in [REVERSE, SHIMMER] {
-        let values = params(&[(Delay::MODE, mode as f32), (Delay::FEEDBACK, 50.0)]);
+        let values = params(&[(Delay::MODE, mode as f32), (Delay::FEEDBACK, 0.5)]);
         let picture = delay_stems(&values, TEMPO, RATE);
         assert_eq!(picture.stems.len(), 1, "mode {mode}");
         assert_eq!(picture.hollow, Some(FEEDBACK_HANDLE));
@@ -148,14 +148,14 @@ fn the_note_handle_sits_at_the_notes_own_length() {
 /// The taps face, Close stems merge).
 #[test]
 fn the_stems_and_the_words_count_the_same_echoes() {
-    for (feedback, echoes) in [(0.0, 1), (0.05, 1), (0.4, 2), (10.0, 3), (10.1, 4)] {
+    for (feedback, echoes) in [(0.0, 1), (0.0005, 1), (0.004, 2), (0.1, 3), (0.101, 4)] {
         let one = params(&[
             (Delay::MODE, CLEAN as f32),
             (Delay::TAPS, 1.0),
             (Delay::FEEDBACK, feedback),
         ]);
         let picture = delay_stems(&one, TEMPO, RATE);
-        assert_eq!(picture.stems.len(), echoes, "{feedback}%: {:?}", picture.stems);
+        assert_eq!(picture.stems.len(), echoes, "feedback {feedback}: {:?}", picture.stems);
         let line = face_line(&PanelRead {
             displays: &[0.375, 0.0],
             params: &one,
@@ -167,7 +167,7 @@ fn the_stems_and_the_words_count_the_same_echoes() {
         } else {
             format!(", {echoes} echoes above")
         };
-        assert!(line.contains(&words), "{feedback}%: {line}");
+        assert!(line.contains(&words), "feedback {feedback}: {line}");
     }
 }
 
@@ -177,7 +177,7 @@ fn the_stems_and_the_words_count_the_same_echoes() {
 /// pass (module-faces.md, Stereo; delay-effect.md, rule 27).
 #[test]
 fn the_line_says_the_spread() {
-    let tape = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, 40.0)]);
+    let tape = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, 0.4)]);
     let line = face_line(&PanelRead {
         displays: &[0.375, 0.0],
         params: &tape,
@@ -189,9 +189,9 @@ fn the_line_says_the_spread() {
         "Delay, Tape. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB. Spread 40%: repeats move to the centre."
     );
     for (spread, words) in [
-        (50.0, "Spread 50%: repeats after the first are centred."),
-        (75.0, "Spread 75%: repeats alternate sides and move to the centre."),
-        (100.0, "Spread 100%: repeats alternate sides."),
+        (0.5, "Spread 50%: repeats after the first are centred."),
+        (0.75, "Spread 75%: repeats alternate sides and move to the centre."),
+        (1.0, "Spread 100%: repeats alternate sides."),
     ] {
         let set = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, spread)]);
         let line = face_line(&PanelRead {
@@ -221,7 +221,7 @@ fn the_line_says_the_spread() {
 fn each_handle_names_the_stem_it_sits_on() {
     let odd = params(&[(Delay::MODE, CLEAN as f32), (Delay::TAPS, 4.0), (Delay::TIME, 0.0103)]);
     assert_eq!(delay_stems(&odd, TEMPO, RATE).handle_stems, [Some(3), None, Some(4)]);
-    let notes = params(&[(Delay::TIME_MODE, 1.0), (Delay::FEEDBACK, 50.0)]);
+    let notes = params(&[(Delay::TIME_MODE, 1.0), (Delay::FEEDBACK, 0.5)]);
     assert_eq!(delay_stems(&notes, TEMPO, RATE).handle_stems, [None, Some(0), Some(1)]);
     let held = params(&[(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1 bar"))]);
     let slow = Tempo { bpm: 20.0, ..TEMPO };

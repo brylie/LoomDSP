@@ -10,7 +10,7 @@ fn file(extra: &str) -> Patch {
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {{
             "one": SubPatch(
                 metadata: Metadata(name: "One"),
-                modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")],
+                modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2")],
             ),
             "pick": SubPatch(
                 metadata: Metadata(name: "Pick"),
@@ -19,7 +19,7 @@ fn file(extra: &str) -> Patch {
                 modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))],
             ),
         }}, modules: [
-            PatchModule(id: 1, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 1, kind: "loom.filter.multimode@2"),
             PatchModule(id: 2, kind: "future.shimmer@1"),
             PatchModule(id: 3, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter"))),
             PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("pick")),
@@ -53,7 +53,7 @@ fn what_stands_for_something_stays() {
     let mut patch = file(
         r#"exposed: [
             Exposed(name: "Cutoff", module: 1, param: "cutoff"),
-            Exposed(name: "Out", module: 1, output: "lowpass"),
+            Exposed(name: "Out", module: 1, output: "low_pass"),
             Exposed(name: "Drive", module: 2, param: "drive"),
             Exposed(name: "Glow", module: 2, display: "glow"),
             Exposed(name: "Slot", module: 3, param: "cutoff"),
@@ -71,10 +71,11 @@ fn what_stands_for_something_stays() {
 /// loader says: its items stay, with no repair, and are saved.
 #[test]
 fn the_items_of_an_older_module_stay() {
+    // rename-keys: old on purpose. Version 1 of the Multimode is the older one.
     let mut patch = file(r#"exposed: [Exposed(name: "Drive", module: 5, param: "drive")]"#);
     let mut older = patch.modules[0].clone();
     older.id = 5;
-    older.kind = "loom.filter.multimode@0".into();
+    older.kind = "loom.filter.multimode@1".into();
     patch.modules.push(older);
     assert_eq!(settle(&mut patch), []);
     assert_eq!(names(&patch), ["Drive"]);
@@ -212,7 +213,7 @@ fn a_range_that_is_none_is_cleared() {
 fn many_items_with_one_name_are_each_named_once() {
     let mut patch = file("");
     patch.modules = (0..20_000)
-        .map(|id| PatchModule::new(id, "loom.filter.multimode@1"))
+        .map(|id| PatchModule::new(id, "loom.filter.multimode@2"))
         .collect();
     patch.exposed = (0..20_000)
         .map(|id| Exposed {

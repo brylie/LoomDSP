@@ -81,3 +81,20 @@ pub(super) fn note_text(pitch: f32) -> String {
         format!("{name}{octave} {cents:+}¢")
     }
 }
+
+/// A share as a whole percent, the value times 100: 0.55 reads "55%". The
+/// one rounding for a percent: the knob, a face's readout, and a spoken
+/// line all call it, so a value never reads one way on the knob and
+/// another in words. It works in double precision, and -0.001 reads "0%",
+/// never "-0%".
+pub fn percent_text(value: f32) -> String {
+    format!("{}%", percent_points(value))
+}
+
+/// A share in whole percentage points, as [`percent_text`] reads it: 0.55
+/// gives 55. For words that use the number, as "Spread 70%: repeats
+/// alternate sides", so the number and the text never disagree.
+pub fn percent_points(value: f32) -> f64 {
+    // Adding zero turns -0.0 into 0.0, so it never reads "-0%".
+    (f64::from(value) * 100.0).round() + 0.0
+}

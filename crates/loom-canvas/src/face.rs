@@ -311,8 +311,10 @@ impl FaceView {
 
 /// How many rows readout lines `widths` px wide take in a row `room` px
 /// wide: one where they fit side by side with a gap of three spaces, and
-/// else one each; none for no line. The one rule for a taps face's rows,
-/// which the app also sizes a face's own view by.
+/// else one each, and two for a line wider than the row, which wraps
+/// between its label and its value; none for no line. The one rule for a
+/// taps face's rows, which the app also sizes a face's own view by
+/// (module-faces.md, The taps face, Readouts).
 pub fn rows_for(widths: &[f32], room: f32) -> u8 {
     if widths.is_empty() {
         return 0;
@@ -322,7 +324,8 @@ pub fn rows_for(widths: &[f32], room: f32) -> u8 {
     if widths.iter().sum::<f32>() + gaps <= room {
         1
     } else {
-        u8::try_from(widths.len()).unwrap_or(u8::MAX)
+        let rows: usize = widths.iter().map(|&w| if w > room { 2 } else { 1 }).sum();
+        u8::try_from(rows).unwrap_or(u8::MAX)
     }
 }
 

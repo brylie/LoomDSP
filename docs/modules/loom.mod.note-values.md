@@ -44,7 +44,7 @@ None.
 
 12 by 4 grid units.
 
-- Readout: **Notes** (`names`): The note names held now.
+- Readout: **Notes** (`notes`): The note names held now.
 - Readout: **Count** (`count`): How many voices are held.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -67,7 +67,7 @@ At factor 0.5 the cutoff moves half an octave for each octave played. Each voice
 
 A four-voice sine synth, and a noise layer that plays while any C is held.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Note values"),

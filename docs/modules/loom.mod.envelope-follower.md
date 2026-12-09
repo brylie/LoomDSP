@@ -31,7 +31,7 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 | **Detect** (`detect`) | Peak or RMS | Peak | Peak follows each sample's size; RMS follows the power, closer to how loud it sounds. |
 | **Attack** (`attack`) | 0.0001 to 1 s, logarithmic | 0.01 s | How fast the level rises: the time to cover 63% of a step up. In RMS the times apply to the power. |
 | **Release** (`release`) | 0.001 to 5 s, logarithmic | 0.15 s | How fast the level falls: the time to cover 63% of a step down. In RMS the times apply to the power. |
-| **Gain** (`gain`) | −∞ to +24.0 dB | 0.0 dB | Turns the sound up or down before it is followed. |
+| **Gain** (`gain`) | 0 to 15.848932 (shown as −∞ to +24.0 dB) | 0.0 dB | Turns the sound up or down before it is followed. |
 | **Filter** (`filter`) | Off, Low-pass, Band-pass, or High-pass | Off | Chooses what part of the sound is followed: cut the highs to follow a bass, the lows to follow cymbals. |
 | **Cutoff** (`cutoff`) | 20 to 20000 Hz, logarithmic | 1000 Hz | The filter's frequency. |
 | **Threshold** (`threshold`) | -60 to 0 dB | -30 dB | The level above which the gate is high. |
@@ -62,7 +62,7 @@ Peak follows each sample, so it catches a sharp hit. RMS follows the power, whic
 
 The level of the audio input opens a filter on a saw played from MIDI. Factor and Offset scales the level, so a loud input opens the filter about three octaves.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Envelope follower"),
@@ -72,7 +72,7 @@ Patch(
         PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.6}),
         PatchModule(id: 4, kind: "loom.io.midi-note@1"),
         PatchModule(id: 5, kind: "loom.osc.saw@1"),
-        PatchModule(id: 6, kind: "loom.filter.multimode@1", params: {"cutoff": 200.0, "resonance": 0.4}),
+        PatchModule(id: 6, kind: "loom.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.109482}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
     cables: [
@@ -81,7 +81,7 @@ Patch(
         PatchCable(from: (3, "out"), to: (6, "cutoff")),
         PatchCable(from: (4, "pitch"), to: (5, "pitch")),
         PatchCable(from: (5, "out"), to: (6, "in")),
-        PatchCable(from: (6, "lowpass"), to: (7, "in")),
+        PatchCable(from: (6, "low_pass"), to: (7, "in")),
     ],
 )
 ```

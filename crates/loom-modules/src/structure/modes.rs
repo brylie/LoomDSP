@@ -110,8 +110,8 @@ pub static SUM: ModuleDescriptor = ModuleDescriptor {
         channels: Channels::PerChannel,
     }],
     params: &[ParamSpec {
-        name: "gain",
-        label: "Gain",
+        name: "factor",
+        label: "Factor",
         description: "1 for a layer, 1/√N for a stack of N copies.",
         min: 0.0,
         max: 1.0,
@@ -138,7 +138,7 @@ struct Sum {
 }
 
 impl Sum {
-    const GAIN: usize = SUM.param_index("gain").unwrap();
+    const GAIN: usize = SUM.param_index("factor").unwrap();
 }
 
 impl Module for Sum {

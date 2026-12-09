@@ -73,7 +73,7 @@ The other way to build feedback FM is to add the output to the **phase**, not th
 
 Phase feedback still gets brighter as depth rises, and at high depth it also turns rough. But its growth is linear, so a knob works over its whole range. Tomisawa's feedback FM patent (Yamaha, 1981) describes this method, and it is why a feedback knob on a classic FM synth is useful across its whole range.
 
-To build phase feedback in LoomDSP, patch the sine's output through Scale into its own `pm` input. The compiler puts the one-sample delay in the loop, as it does here. [Phase modulation and FM](phase-modulation.md) explains the `pm` input.
+To build phase feedback in LoomDSP, patch the sine's output through Scale into its own `phase_mod` input. The compiler puts the one-sample delay in the loop, as it does here. [Phase modulation and FM](phase-modulation.md) explains the `phase_mod` input.
 
 ## What to do about it
 

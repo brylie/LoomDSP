@@ -65,13 +65,13 @@ Turn Loop on and it starts a new rise each time a fall ends: an LFO whose rise a
 
 A clock plays a short pluck on a saw: each trigger rises in 5 ms and falls in 300 ms.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Function generator"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.clock.clock@1"),
+        PatchModule(id: 2, kind: "loom.clock.clock@2"),
         PatchModule(id: 3, kind: "loom.mod.function-generator@1", params: {"rise": 0.005, "fall": 0.3, "curve": 0.5}),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),

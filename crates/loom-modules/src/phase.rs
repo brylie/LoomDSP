@@ -783,7 +783,7 @@ impl Module for PhaseShift {
             // Tick even when modulated, so removing the assignment continues
             // the glide from here.
             let offset = offset_param.at_or(i, self.offset.tick());
-            // The same sum as an oscillator's `pm` input.
+            // The same sum as an oscillator's `phase_mod` input.
             *out = shift(phase[i], offset, offset_in[i]);
         }
     }

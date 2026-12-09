@@ -106,7 +106,7 @@ fn largest_step(signal: &[f32]) -> f32 {
 /// Rule 9's first criterion: a running sine into a filter, its cable
 /// pulled, and the filter's input ramps from the last value to 0 over
 /// 5 ms, the same at every block size. A window on the same cable shows
-/// the input exactly, sample by sample. The filter's highpass shows that
+/// the input exactly, sample by sample. The filter's high-pass shows that
 /// the step a pull would make is gone.
 #[test]
 fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
@@ -138,7 +138,7 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
     }
     assert!(renders.windows(2).all(|w| w[0] == w[1]), "the same at every block size");
 
-    // The filter, on its highpass: with no fade, a pull makes the highpass
+    // The filter, on its high-pass: with no fade, a pull makes the high-pass
     // step by about the held input, because it passes a step whole. With
     // the fade it passes only the corner where the sine's slope meets the
     // ramp's, a small fraction of that. The render is the same at every
@@ -152,7 +152,7 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
         let svf = c.add_module("loom.filter.multimode").unwrap();
         let audio = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(source, "out", svf, "in").unwrap();
-        c.connect_named(svf, "highpass", audio, "in").unwrap();
+        c.connect_named(svf, "high_pass", audio, "in").unwrap();
         c.commit().unwrap();
         let input = c.input_ref(svf, "in").unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
@@ -217,7 +217,7 @@ fn gate_and_trigger_inputs_switch_on_the_swap_frame() {
         let logic = c.add_module("loom.logic.logic").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(logic, "out", out, "in").unwrap();
-        c.set_param_named(logic, "op", 1.0).unwrap();
+        c.set_param_named(logic, "mode", 1.0).unwrap();
         let low = constant(&mut parts, 0.0);
         let high = constant(&mut parts, 1.0);
         parts.controller.connect_named(low, "out", logic, "in1").unwrap();
@@ -366,7 +366,7 @@ fn an_assignment_onto_a_choice_switches() {
     render(&mut parts, 64, 64, &[]);
     parts
         .controller
-        .add_assignment_named(source, "out", logic, "op", 1.0)
+        .add_assignment_named(source, "out", logic, "mode", 1.0)
         .unwrap();
     assert_eq!(parts.controller.commit().unwrap().cable_fades, 0);
 }
@@ -745,7 +745,7 @@ fn a_stereo_source_into_a_running_mono_filter_fades_both_sides() {
         c.connect_named(source, "out", join, "left").unwrap();
         c.connect_named(saw, "out", join, "right").unwrap();
         c.connect_named(source, "out", svf, "in").unwrap();
-        c.connect_named(svf, "lowpass", out, "in").unwrap();
+        c.connect_named(svf, "low_pass", out, "in").unwrap();
         let probe = c.output_ref(join, "out").unwrap();
         c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
         c.commit().unwrap();
@@ -812,7 +812,7 @@ fn a_gate_into_a_modulation_input_fades() {
         let high = constant(&mut parts, 1.0);
         let c = &mut parts.controller;
         let gate = c.add_module("loom.logic.logic").unwrap();
-        c.set_param_named(gate, "op", 1.0).unwrap();
+        c.set_param_named(gate, "mode", 1.0).unwrap();
         c.connect_named(high, "out", gate, "in1").unwrap();
         let probe = c.output_ref(gate, "out").unwrap();
         c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
@@ -1129,7 +1129,8 @@ mod mixers {
             let second = constant(&mut parts, 0.5);
             let c = &mut parts.controller;
             let sum = c.add_module("loom.struct.sum").unwrap();
-            c.set_param_named(sum, "gain", std::f32::consts::FRAC_1_SQRT_2).unwrap();
+            c.set_param_named(sum, "factor", std::f32::consts::FRAC_1_SQRT_2)
+                .unwrap();
             c.connect_named(first, "out", sum, "in1").unwrap();
             c.connect_named(second, "out", sum, "in2").unwrap();
             c.connect(c.output_ref(sum, "out").unwrap(), input).unwrap();
@@ -1336,7 +1337,7 @@ fn an_assignment_from_a_gate_ramps() {
     let high = constant(&mut parts, 1.0);
     let c = &mut parts.controller;
     let gate = c.add_module("loom.logic.logic").unwrap();
-    c.set_param_named(gate, "op", 1.0).unwrap();
+    c.set_param_named(gate, "mode", 1.0).unwrap();
     c.connect_named(high, "out", gate, "in1").unwrap();
     let probe = c.output_ref(gate, "out").unwrap();
     c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
@@ -1844,7 +1845,7 @@ fn a_target_that_turns_stereo_during_a_blend_blends_both_sides() {
         c.connect_named(source, "out", svf, "in").unwrap();
         c.connect_named(source, "out", join, "left").unwrap();
         c.connect_named(source, "out", join, "right").unwrap();
-        c.connect_named(svf, "lowpass", out, "in").unwrap();
+        c.connect_named(svf, "low_pass", out, "in").unwrap();
         let id = c.add_assignment_named(lfo, "out", svf, "cutoff", 0.3).unwrap();
         c.commit().unwrap();
         let (left, right) = render_with_changes(
@@ -2093,7 +2094,7 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
             let sine = c.add_module("loom.osc.sine").unwrap();
             let logic = c.add_module("loom.logic.logic").unwrap();
             let out = c.add_module("loom.io.audio-out").unwrap();
-            c.set_param_named(logic, "op", 1.0).unwrap();
+            c.set_param_named(logic, "mode", 1.0).unwrap();
             c.connect_named(phase, "phase", shifter, "phase").unwrap();
             c.connect_named(shifter, "phase", sine, "phase").unwrap();
             c.connect_named(sine, "out", logic, "in1").unwrap();
@@ -2225,7 +2226,7 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
     }
 }
 
-/// Oscillators, rule 16: pulling a `pm` cable that carries 0.25 from a Sine
+/// Oscillators, rule 16: pulling a `phase_mod` cable that carries 0.25 from a Sine
 /// at middle C ramps the read position back over 5 ms, so the wave does
 /// not jump. The pull lands on frame 39,424, a whole number of buffers at
 /// every block size, where a skipped ramp would jump by about 1.4. From the
@@ -2252,9 +2253,9 @@ fn pulling_a_pm_cable_ramps_the_read_back() {
         let sine = c.add_module("loom.osc.sine").unwrap();
         let audio = c.add_module("loom.io.audio-out").unwrap();
         c.connect_named(sine, "out", audio, "in").unwrap();
-        c.connect_named(quarter, "out", sine, "pm").unwrap();
+        c.connect_named(quarter, "out", sine, "phase_mod").unwrap();
         c.commit().unwrap();
-        let input = c.input_ref(sine, "pm").unwrap();
+        let input = c.input_ref(sine, "phase_mod").unwrap();
         let out = render_changing(&mut parts, frames, AT, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });

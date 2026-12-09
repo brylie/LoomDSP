@@ -9,6 +9,7 @@ mod lint;
 mod panel;
 mod param;
 mod port;
+mod reference;
 mod seconds;
 
 pub use category::{CATEGORIES, Category, category_by_slug};
@@ -22,7 +23,7 @@ pub use face::{
     ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
     Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
-pub use format::{decibel_text, number_text};
+pub use format::{decibel_text, number_text, percent_points, percent_text};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_SELECT_VALUES,
@@ -33,6 +34,7 @@ pub use param::{
     ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
+pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
 pub use seconds::seconds_text;
 
 use crate::module::Module;
@@ -316,15 +318,20 @@ impl ModuleDescriptor {
 
     /// The range of parameter `index` at the module's defaults, as a help
     /// page shows it. A value that reads in dB by a choice reads in the
-    /// default choice's span and names it: "0 dB to +30 dB in Overdrive"
-    /// (shapers.md, rule 41).
+    /// default choice's span and names it: "0 to 1 (shown as 0 dB to +30 dB in
+    /// Overdrive)" (shapers.md, rule 41).
     pub fn range_text_at_defaults(&self, index: usize) -> Option<String> {
         let range = self.spec_at(index, &[])?.range_text();
         let Some(DbSpan::PerChoice { param, .. }) = self.params[index].options.db_span else {
             return Some(range);
         };
         Some(match self.param_index(param).map(|choice| &self.params[choice]) {
-            Some(choice) => format!("{range} in {}", choice.default_text()),
+            // "0 to 1 (shown as 0 dB to +30 dB in Overdrive)": the choice
+            // names the reading, not the saved range.
+            Some(choice) => match range.strip_suffix(')') {
+                Some(open) => format!("{open} in {})", choice.default_text()),
+                None => format!("{range} in {}", choice.default_text()),
+            },
             None => range,
         })
     }

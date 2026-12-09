@@ -6,8 +6,8 @@ use super::*;
 fn flat(params: &str, extra: &str) -> Patch {
     Patch::from_ron(&format!(
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
-            PatchModule(id: 1, kind: "loom.filter.multimode@1", params: {{{params}}}),
-            PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {{{params}}}),
+            PatchModule(id: 2, kind: "loom.filter.multimode@2"),
         ], {extra})"#
     ))
     .unwrap()
@@ -213,7 +213,7 @@ fn a_front_panel_entry_for_nothing_is_left_out() {
 #[test]
 fn many_values_that_moved_are_counted() {
     let modules: String = (1..=5)
-        .map(|id| format!(r#"PatchModule(id: {id}, kind: "loom.filter.multimode@1", params: {{"cutoff": 90000.0}}),"#))
+        .map(|id| format!(r#"PatchModule(id: {id}, kind: "loom.filter.multimode@2", params: {{"cutoff": 90000.0}}),"#))
         .collect();
     let exposed: String = (1..=5)
         .map(|id| format!(r#"Exposed(name: "C{id}", module: {id}, param: "cutoff"),"#))
@@ -240,14 +240,14 @@ fn many_values_that_moved_are_counted() {
 #[test]
 fn a_file_cannot_use_the_front_panels_id() {
     let id = FRONT_PANEL.0;
-    let part = r#"PatchModule(id: 1, kind: "loom.filter.multimode@1"),"#;
+    let part = r#"PatchModule(id: 1, kind: "loom.filter.multimode@2"),"#;
     let slot = format!(
         r#"{part} PatchModule(id: {id}, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter", part: Some(1)))),"#
     );
     let itself = format!(r#"exposed: [Exposed(name: "cutoff", module: {id}, param: "cutoff")],"#);
     let files = [
         (
-            format!(r#"PatchModule(id: {id}, kind: "loom.filter.multimode@1"),"#),
+            format!(r#"PatchModule(id: {id}, kind: "loom.filter.multimode@2"),"#),
             "",
         ),
         (slot.clone(), ""),
@@ -287,7 +287,7 @@ fn a_file_cannot_use_the_front_panels_id() {
 fn an_unknown_modules_items_are_kept() {
     let text = r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
             PatchModule(id: 3, kind: "future.shimmer@1"),
-            PatchModule(id: 4, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         ],
         exposed: [
             Exposed(name: "Drive", module: 3, param: "drive"),
@@ -422,7 +422,7 @@ fn a_member_control_goes_with_its_select() {
         let text = format!(
             r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {{
                 "one": SubPatch(metadata: Metadata(name: "One"),
-                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1")]),
+                    modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2")]),
                 "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1],
                     modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))]),
                 "box": SubPatch(metadata: Metadata(name: "Box"),

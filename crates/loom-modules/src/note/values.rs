@@ -86,14 +86,14 @@ pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
         12,
         4,
         &[
-            Widget::readout_text(0, 0, 12, "names", names_text),
+            Widget::readout_text(0, 0, 12, "notes", names_text),
             Widget::readout_text(0, 2, 12, "count", count_text),
         ],
     )
     .spoken(spoken_line),
     displays: &[
         DisplaySpec {
-            name: "names",
+            name: "notes",
             label: "Notes",
             description: "The note names held now.",
             kind: DisplayKind::Level,
@@ -145,7 +145,7 @@ pub(crate) fn names_of(mask: f32, separator: &str) -> String {
     }
 }
 
-/// The `names` readout's words, "C E G": spaces, so all 12 fit one line.
+/// The `notes` readout's words, "C E G": spaces, so all 12 fit one line.
 fn names_text(read: &PanelRead<'_>) -> String {
     names_of(read.displays[NoteValues::NAMES_DISPLAY], " ")
 }
