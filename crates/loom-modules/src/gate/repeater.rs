@@ -124,7 +124,7 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "width",
             label: "Width",
-            description: "How much of each spacing the gate output is high. It is always high for at least one frame and low for at least one before the next repeat.",
+            description: "How much of each spacing the gate output is high. It is always high for at least one frame and low for at least one before the next repeat, except that a new rising edge while it is high keeps it high.",
             min: 0.0,
             max: 1.0,
             default: 0.5,
