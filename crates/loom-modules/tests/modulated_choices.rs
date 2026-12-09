@@ -252,7 +252,7 @@ fn logic_follows_a_modulated_op() {
     parts.controller.connect_named(two, "out", logic, "in2").unwrap();
     parts
         .controller
-        .add_assignment_named(amount, "out", logic, "op", 1.0)
+        .add_assignment_named(amount, "out", logic, "mode", 1.0)
         .unwrap();
     listen(&mut parts.controller, logic, "out");
     parts.controller.commit().unwrap();
@@ -321,7 +321,7 @@ fn a_random_walk_stays_in_a_modulated_range() {
         .unwrap();
     let param = |name: &str| loom_modules::rand::RANDOM.param_index(name).unwrap();
     parts.controller.set_param(random, param("mode"), 1.0).unwrap();
-    parts.controller.set_param(random, param("step"), 0.5).unwrap();
+    parts.controller.set_param(random, param("walk_size"), 0.5).unwrap();
     parts
         .controller
         .add_assignment_named(amount, "out", random, "low", 0.25)

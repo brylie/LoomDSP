@@ -37,7 +37,7 @@ At the top level of a patch, such as a library file opened on its own, it is an 
 
 A Patch Input at the top level feeding the output: silence, as a library file sounds when opened on its own.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Patch Input"),

@@ -204,7 +204,7 @@ fn a_level_meter_on_the_filter_output_shows_the_drone() {
     // This is correct, and it is why issue #92's check moved after the VCA.
     for block in BLOCKS {
         let mut parts = load("subtractive.ron");
-        let probe = add_level_meter(&mut parts, FILTER, "lowpass");
+        let probe = add_level_meter(&mut parts, FILTER, "low_pass");
         let readings = meter_readings(&mut parts, FRAMES, block, &note());
         let level = |from, to| level_between(&readings, probe, from, to);
         // About -5 dB RMS before, during, and after the note.
@@ -227,8 +227,8 @@ fn trigger_lights() -> (EngineParts, ModuleId, ModuleId) {
     let note = c.add_module("loom.io.midi-note").unwrap();
     let divide = c.add_module("loom.clock.divide").unwrap();
     let phase = c.add_module("loom.phase.trigger").unwrap();
-    c.set_param_named(divide, "n", 1.0).unwrap();
-    c.connect_named(note, "gate", divide, "trigger").unwrap();
+    c.set_param_named(divide, "division", 1.0).unwrap();
+    c.connect_named(note, "gate", divide, "clock").unwrap();
     c.connect_named(note, "gate", phase, "phase").unwrap();
     c.commit().unwrap();
     (parts, divide, phase)

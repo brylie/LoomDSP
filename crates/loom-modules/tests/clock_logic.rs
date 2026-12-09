@@ -143,11 +143,11 @@ fn steps_follow_each_other_in_a_loop() {
         let out = play(block, &vec![0.0; FRAMES], |c, _| {
             let counter = add(c, "loom.clock.counter", &[("steps", 3.0)]);
             let select = add(c, "loom.gate.step-select", &[("steps", 3.0)]);
-            let any = add(c, "loom.logic.logic", &[("op", 1.0)]);
+            let any = add(c, "loom.logic.logic", &[("mode", 1.0)]);
             let delay = add(c, "loom.route.one-sample-delay", &[]);
             c.connect_named(counter, "phase", select, "phase").unwrap();
             c.connect_named(any, "out", delay, "in").unwrap();
-            c.connect_named(delay, "out", counter, "trigger").unwrap();
+            c.connect_named(delay, "out", counter, "clock").unwrap();
             // The first clock is the start, so step 1 plays first, and its
             // end moves to step 2 (after a reset, the first clock plays the
             // first step).
@@ -187,7 +187,7 @@ fn steps_follow_each_other_in_a_loop() {
 /// reset's frame.
 fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
     let select = add(c, "loom.gate.step-select", &[("steps", 2.0)]);
-    let ends = add(c, "loom.logic.logic", &[("op", 1.0)]);
+    let ends = add(c, "loom.logic.logic", &[("mode", 1.0)]);
     for (gate, input) in [("gate1", "in1"), ("gate2", "in2")] {
         let end = add(c, "loom.logic.logic", &[]);
         c.connect_named(bar, "out", end, "in1").unwrap();
@@ -195,17 +195,17 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
         c.connect_named(end, "out", ends, input).unwrap();
     }
     let delay = add(c, "loom.route.one-sample-delay", &[]);
-    // N 2 and Offset 1: each Divide fires after two triggers, on the second.
-    let each = add(c, "loom.clock.divide", &[("n", 2.0), ("offset", 1.0)]);
+    // Division 2 and Offset 1: each Divide fires after two triggers, on the second.
+    let each = add(c, "loom.clock.divide", &[("division", 2.0), ("offset", 1.0)]);
     let counter = add(c, "loom.clock.counter", &[("steps", 2.0)]);
-    let rounds = add(c, "loom.clock.divide", &[("n", 2.0), ("offset", 1.0)]);
-    let step = add(c, "loom.logic.logic", &[("op", 1.0)]);
+    let rounds = add(c, "loom.clock.divide", &[("division", 2.0), ("offset", 1.0)]);
+    let step = add(c, "loom.logic.logic", &[("mode", 1.0)]);
     c.connect_named(ends, "out", delay, "in").unwrap();
-    c.connect_named(delay, "out", each, "trigger").unwrap();
+    c.connect_named(delay, "out", each, "clock").unwrap();
     c.connect_named(each, "trigger", step, "in1").unwrap();
-    c.connect_named(step, "out", counter, "trigger").unwrap();
+    c.connect_named(step, "out", counter, "clock").unwrap();
     c.connect_named(counter, "phase", select, "phase").unwrap();
-    c.connect_named(counter, "wrap", rounds, "trigger").unwrap();
+    c.connect_named(counter, "wrap", rounds, "clock").unwrap();
     // The part starts from its first loop each time (arrangement.md, rule 6).
     // The restart is also the Counter's first clock: the reset comes first on
     // that frame, so the clock plays loop 1. The restart is a gate, so a Gate
@@ -217,7 +217,7 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
     c.connect_named(start, "start", step, "in2").unwrap();
     // The Transport's Reset also resets the part, on its own frame, so the
     // part's select never shows its old loop while the restart is on its way.
-    let resets = add(c, "loom.logic.logic", &[("op", 1.0)]);
+    let resets = add(c, "loom.logic.logic", &[("mode", 1.0)]);
     c.connect_named(start, "start", resets, "in1").unwrap();
     c.connect_named(transport, "reset", resets, "in2").unwrap();
     for module in [each, counter, rounds] {
@@ -243,8 +243,8 @@ struct Part {
 fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, &'static str)> {
     let song = add(c, "loom.clock.counter", &[("steps", 2.0)]);
     let parts = add(c, "loom.gate.step-select", &[("steps", 2.0)]);
-    let done = add(c, "loom.logic.logic", &[("op", 1.0)]);
-    c.connect_named(done, "out", song, "trigger").unwrap();
+    let done = add(c, "loom.logic.logic", &[("mode", 1.0)]);
+    c.connect_named(done, "out", song, "clock").unwrap();
     // The song's first clock is its start: the Transport's Playing,
     // made a trigger by a Gate Shaper's Start, plays part A.
     let transport = add(c, "loom.clock.transport", &[]);
@@ -261,7 +261,7 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, &'static str)> {
     c.connect_named(transport, "reset", running_reset, "in1").unwrap();
     c.connect_named(transport, "playing", running_reset, "in2").unwrap();
     c.connect_named(running_reset, "out", done, "in4").unwrap();
-    let dip = add(c, "loom.logic.logic", &[("op", 1.0), ("invert", 1.0)]);
+    let dip = add(c, "loom.logic.logic", &[("mode", 1.0), ("invert", 1.0)]);
     c.connect_named(transport, "reset", dip, "in1").unwrap();
     c.connect_named(dip, "out", parts, "enable").unwrap();
     c.connect_named(song, "phase", parts, "phase").unwrap();

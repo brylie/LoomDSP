@@ -58,7 +58,7 @@ A stereo voice gets the same offset on both sides. For a wider sound, with the s
 
 Four voices from MIDI Note, each detuned by its own random amount of up to 6 cents. Play a chord to hear the voices drift apart.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Detuned chord"),

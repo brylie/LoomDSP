@@ -282,13 +282,13 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     name: "Clock Divide",
     category: "Clock",
     family: Family::TimeAndRhythm,
-    description: "Fires on the first trigger after a reset, then every N, so a fast clock makes slower rhythms. Offset makes the first fire later.",
+    description: "Fires on the first clock after a reset, then once every Division clocks, so a fast clock makes slower rhythms. Offset makes each firing later.",
     inputs: &[
         PortSpec {
-            name: "trigger",
-            label: "Trigger",
+            name: "clock",
+            label: "Clock",
             signal: SignalType::Gate,
-            description: "The triggers to count.",
+            description: "The clock to count.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -298,9 +298,9 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     outputs: &[/* ... */],
     params: &[
         ParamSpec {
-            name: "n",
+            name: "division",
             label: "Division",
-            description: "Fires on every Nth trigger.",
+            description: "How many clocks make one firing.",
             min: 1.0,
             max: 64.0,
             default: 2.0,
@@ -356,4 +356,4 @@ An unconnected input reads its `default`: a fixed value, a transport signal such
 | Audio file formats: the standard's examples, other programs' files, every rule, changed files, and memory | `crates/loom-codecs/tests` ([spec](../design/audio-codecs.md)). |
 | Engine speed, and the speed of the codecs | `cargo bench -p loom-modules`, `cargo bench -p loom-codecs`. |
 
-CI runs all of them on Linux, macOS, and Windows. The full list of CI jobs is in CONTRIBUTING.md.
+CI runs all of them on Linux. macOS and Windows are not tested in CI during the early alpha; their jobs come back before the first release build ([What CI checks](../../CONTRIBUTING.md#what-ci-checks)). The full list of CI jobs is in CONTRIBUTING.md.

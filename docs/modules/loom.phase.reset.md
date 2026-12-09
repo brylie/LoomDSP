@@ -46,7 +46,7 @@ With nothing on **Phase**, it follows the bar, and it holds when the transport s
 
 A wave that starts again from zero on every beat, whatever the running phase was doing.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Restarted Wave"),

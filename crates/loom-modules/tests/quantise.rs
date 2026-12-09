@@ -73,7 +73,7 @@ fn major_and_minor(parts: &mut EngineParts) -> (ModuleId, ModuleId) {
     c.set_param_named(scale, "scales", 2.0).unwrap();
     c.set_data(scale, SCALE.data_index("scales").unwrap(), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_named(bar, "trigger", scale, "clock").unwrap();
     (scale, bar)
 }
 

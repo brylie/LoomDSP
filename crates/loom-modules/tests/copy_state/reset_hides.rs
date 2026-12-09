@@ -36,7 +36,7 @@ struct DroppedCount {
 
 impl DroppedCount {
     /// The clock input, found by name even if Selector's ports move.
-    const STEP_IN: usize = DROPPED_COUNT.input_index("step").unwrap();
+    const STEP_IN: usize = DROPPED_COUNT.input_index("clock").unwrap();
     /// The reset input, which the reset-inactive busy scenario leaves off.
     const RESET_IN: usize = DROPPED_COUNT.input_index("reset").unwrap();
     /// The count pulse output.

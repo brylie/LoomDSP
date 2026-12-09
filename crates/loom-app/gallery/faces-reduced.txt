@@ -101,18 +101,18 @@ Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7
 Canvas.text text "SVF" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "Lowpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Bandpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
-Canvas.text text "Highpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Band-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "High-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Notch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Lowpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "800 Hz" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
-Canvas.text text "0.60" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "0.20" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Add" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "A" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "B" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -274,7 +274,7 @@ canvas.scene.bars 16 24
 canvas.controls.arcs 52.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 52.5 308.78 11 2.1 -2.3561945 2.51651 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 112.5 308.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
-canvas.controls.arcs 112.5 308.78 11 2.1 -2.3561945 2.8274336 0 0 #f5a623ff 0 0 0 0
+canvas.controls.arcs 112.5 308.78 11 2.1 -2.3561945 0.9223889 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1102.5 293.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 1102.5 293.78 11 2.1 -2.3561945 2.1644425 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 112.5 1838.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
@@ -294,7 +294,7 @@ canvas.controls.shapes 139.64188 168.5 1 53 #2e333bff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 44.56 300.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
 canvas.controls.shapes 52.381107 300.89874 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0.16031551 0 0 0 0
 canvas.controls.shapes 104.56 300.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
-canvas.controls.shapes 113.72928 301.3392 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0.4712391 0 0 0 0
+canvas.controls.shapes 107.11291 304.79456 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 -1.4338056 0 0 0 0
 canvas.controls.shapes 332.25 97.5 160.5 45 #22252bff #00000000 6 0 1 0 0 0 0 0
 canvas.controls.shapes 341 116.7 143 2 #3a4048ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 340.25 117.7 1.5 4 #9aa0adff #00000000 0 0 1 0 0 0 0 0
@@ -824,7 +824,7 @@ canvas.controls.over 86.61486 199.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 86.61486 205.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 86.61486 211.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 86.61486 217.5 1.5 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 82.36486 184.7 10 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
+canvas.controls.over 82.36486 206.12595 10 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 810 113.7 8 8 #22252bff #b4c0ffff 4 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 407.3 452.3 10.400001 10.400001 #777d88ff #00000000 5.2000003 0 1 0 0 0 0 0
 canvas.grid #262b32ff 30 0.9 8 0

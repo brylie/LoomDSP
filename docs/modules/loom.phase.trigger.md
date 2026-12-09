@@ -45,7 +45,7 @@ It fires when the phase wraps forward (from near 1 to near 0) or backward.
 
 Fires sample-and-hold random values once per cycle of an LFO phase.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Phase Clock"),

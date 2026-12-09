@@ -841,6 +841,16 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
     }
 }
 
+/// A step grid's value as text, for the UI snapshot: each lane's name and
+/// summary, as its node's description starts ("Gate: Steps on: 1, 5 of
+/// 16. Pitch: Values set on 7 of 16 steps.").
+pub(crate) fn grid_text(view: &GridView, cells: &GridCells) -> String {
+    let lanes: Vec<String> = (view.lanes.iter().enumerate())
+        .map(|(lane, lane_view)| format!("{}: {}", lane_view.label, lane_summary(lane_view.form, cells, lane)))
+        .collect();
+    sentences(&lanes)
+}
+
 /// Which of lane `lane`'s steps are in view, when not all are: "Showing
 /// steps 17 to 32 of 64", or "No steps in view" for a lane shorter than
 /// where the grid is scrolled to. Its cells' names and its set size count

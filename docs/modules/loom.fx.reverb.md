@@ -7,7 +7,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 | | |
 |---|---|
 | ID | `loom.fx.reverb` |
-| Version | 1 |
+| Version | 2 |
 | Family | Filters and effects |
 | Category | Effect |
 | Fills roles | [Effect](loom.role.effect.md) |
@@ -29,16 +29,16 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Room, Hall, Plate, Cloud, Spring, or Shimmer | Hall | The character of the reverb. |
-| **Size** (`size`) | 0 to 100 % | 70 % | How large the space is; while you move it, the tail bends a little in pitch. |
+| **Size** (`size`) | 0 to 1 (shown as 0% to 100%) | 70% | How large the space is; while you move it, the tail bends a little in pitch. |
 | **Decay** (`decay`) | 0.1 to 60 s, logarithmic | 2.8 s | How long the tail lasts: the time for low sounds to fall by 60 dB. |
-| **Pre-delay** (`predelay`) | 0, or 1 ms to 0.25 s, logarithmic | 0.02 s | The gap between the sound and the start of its reverb. |
-| **Diffusion** (`diffusion`) | 0 to 100 % | 70 % | How much sharp attacks are smeared into a smooth, dense wash. |
-| **Damping** (`damping`) | 0 to 100 % | 40 % | How much faster high sounds fade than low ones. |
-| **Modulation** (`modulation`) | 0 to 100 % | 25 % | How much the space slowly moves, which breaks up ringing tones. |
+| **Pre-delay** (`pre_delay`) | 0, or 1 ms to 0.25 s, logarithmic | 0.02 s | The gap between the sound and the start of its reverb. |
+| **Diffusion** (`diffusion`) | 0 to 1 (shown as 0% to 100%) | 70% | How much sharp attacks are smeared into a smooth, dense wash. |
+| **Damping** (`damping`) | 0 to 1 (shown as 0% to 100%) | 40% | How much faster high sounds fade than low ones. |
+| **Modulation** (`modulation`) | 0 to 1 (shown as 0% to 100%) | 25% | How much the space slowly moves, which breaks up ringing tones. |
 | **Interval** (`interval`) | Octave up, Fifth up, or Octave down | Octave up | How far the tail moves in pitch on each pass: an octave up, a fifth up, or an octave down. |
-| **Shimmer** (`shimmer`) | 0 to 100 % | 30 % | How much of the tail is moved in pitch and fed back. |
+| **Shimmer** (`shimmer`) | 0 to 1 (shown as 0% to 100%) | 30% | How much of the tail is moved in pitch and fed back. |
 | **Mix** (`mix`) | 0 to 1 | 0.25 | 0 is the sound alone, and 1 is the reverb alone, at equal power. |
-| **Output** (`output`) | -24 to 24 dB | 0 dB | The level after the mix. |
+| **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after the mix. |
 
 ## Panel
 
@@ -49,7 +49,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 - Select: **Interval** (`interval`)
 - Knob: **Size** (`size`)
 - Knob: **Decay** (`decay`)
-- Knob: **Pre-delay** (`predelay`)
+- Knob: **Pre-delay** (`pre_delay`)
 - Knob: **Diffusion** (`diffusion`)
 - Knob: **Damping** (`damping`)
 - Knob: **Modulation** (`modulation`)
@@ -82,7 +82,7 @@ The Reverb places a sound in a space. Its first reflections tell the ear how lar
 
 A plucked saw in a large hall. Play a few notes and listen to each one ring on under the next. The example patch [Hall Pluck](../../examples/patches/hall-pluck.ron) plays a longer version on its own.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Plucked Hall"),
@@ -91,7 +91,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.2}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.4}),
-        PatchModule(id: 5, kind: "loom.fx.reverb@1", params: {"mode": 1, "decay": 3.5, "predelay": 0.03, "mix": 0.35}),
+        PatchModule(id: 5, kind: "loom.fx.reverb@2", params: {"mode": 1, "decay": 3.5, "pre_delay": 0.03, "mix": 0.35}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

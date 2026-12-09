@@ -6,7 +6,8 @@
 //! `docs/learn/distortion-and-aliasing.md`.
 
 use super::fade::Fading;
-use crate::fx::TONE_WORDS;
+use crate::fx::{OUTPUT_TOP, TONE_WORDS, output_level};
+use crate::time::MappedKnob;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::signal::pitch;
 use loom_core::{
@@ -65,7 +66,7 @@ const _: () = {
 /// `loom.distort.drive`: a filter, a curve, and filters, set by one Mode.
 pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.distort.drive",
-    version: 1,
+    version: 2,
     name: "Drive",
     category: "Distortion",
     family: loom_core::Family::FiltersAndEffects,
@@ -114,7 +115,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
         .reads_in_db_per("mode", &MOST_DB)
         .smooth(GLIDE_SECONDS),
         ParamSpec {
-            name: "lowcut",
+            name: "low_cut",
             label: "Low cut",
             description: "Removes bass before the curve, so it does not muddy the harmonics.",
             min: 20.0,
@@ -160,17 +161,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(GLIDE_SECONDS),
-        ParamSpec {
-            name: "output",
-            label: "Output",
-            description: "The level after everything else.",
-            min: -24.0,
-            max: 24.0,
-            default: 0.0,
-            unit: "dB",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(GLIDE_SECONDS),
+        output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Drive::new(config))),
     // The Shaper's grid, so the two read as one family: Low cut takes
@@ -183,7 +174,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
             Widget::select(1, 6, "mode").wide(8),
             Widget::toggle(9, 6, "match"),
             Widget::knob(1, 8, "drive"),
-            Widget::knob(5, 8, "lowcut"),
+            Widget::knob(5, 8, "low_cut"),
             Widget::knob(9, 8, "tone"),
             Widget::knob(3, 11, "mix"),
             Widget::knob(7, 11, "output"),
@@ -245,7 +236,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
             .unwrap_or_default()
     };
     let (drive, lowcut) = (text(Drive::DRIVE), text(Drive::LOWCUT));
-    let mix = (params[Drive::MIX] * 100.0).round() + 0.0;
+    let mix = loom_core::percent_points(params[Drive::MIX]);
     let matched = if params[Drive::MATCH] >= 0.5 { "" } else { ", match off" };
     format!("Drive, {mode}. Drive {drive}, low cut {lowcut}, mix {mix}%{matched}.")
 }
@@ -352,7 +343,7 @@ struct Drive {
     lowcut: Smoothed,
     tone: Smoothed,
     mix: Smoothed,
-    output: Smoothed,
+    output: MappedKnob,
     /// Match's weight `s`, from 0 off to 1 on.
     match_weight: Smoothed,
     mode: f32,
@@ -366,7 +357,7 @@ struct Drive {
 impl Drive {
     const MODE: usize = DRIVE.param_index("mode").unwrap();
     const DRIVE: usize = DRIVE.param_index("drive").unwrap();
-    const LOWCUT: usize = DRIVE.param_index("lowcut").unwrap();
+    const LOWCUT: usize = DRIVE.param_index("low_cut").unwrap();
     const TONE: usize = DRIVE.param_index("tone").unwrap();
     const MATCH: usize = DRIVE.param_index("match").unwrap();
     const MIX: usize = DRIVE.param_index("mix").unwrap();
@@ -392,7 +383,7 @@ impl Drive {
             ),
             tone: smoothed(Self::TONE),
             mix: smoothed(Self::MIX),
-            output: smoothed(Self::OUTPUT),
+            output: MappedKnob::new(&params[Self::OUTPUT], rate),
             match_weight: Smoothed::new(f32::from(u8::from(match_on)), rate, GLIDE_SECONDS),
             mode,
             match_on,
@@ -464,7 +455,7 @@ impl Module for Drive {
             let wet = self.tone_filter.tick(wet, self.tone_coefficients);
 
             let mix = mix_p.at_or(i, self.mix.tick()).clamp(0.0, 1.0);
-            let gain = db_to_gain(output_p.at_or(i, self.output.tick()));
+            let gain = output_p.at_or(i, self.output.tick());
             out[i] = gain * ((1.0 - mix) * dry + mix * wet);
         }
     }
@@ -499,15 +490,10 @@ impl Module for Drive {
         self.low_cut.reset();
         self.last_low_cut = f32::NAN;
         self.fade.reset(Chain::new(mode_of(self.mode), self.sample_rate));
-        for smoothed in [
-            &mut self.drive,
-            &mut self.lowcut,
-            &mut self.tone,
-            &mut self.mix,
-            &mut self.output,
-        ] {
+        for smoothed in [&mut self.drive, &mut self.lowcut, &mut self.tone, &mut self.mix] {
             smoothed.reset(smoothed.target());
         }
+        self.output.settle();
         self.match_weight.reset(f32::from(u8::from(self.match_on)));
         self.tone_filter.reset();
         self.last_tone = f32::NAN;

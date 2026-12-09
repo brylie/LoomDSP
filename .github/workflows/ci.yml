@@ -33,76 +33,138 @@ env:
   RUSTDOCFLAGS: -D warnings
 
 jobs:
-  fmt:
-    name: Format
+  # The checks that need no Rust build, in one job so they pay for the
+  # checkout and mise once. Each step runs after a failed one too, so one
+  # push shows every failure.
+  lint:
+    name: Lint and policy
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # The merge commit and its first parent, the base branch, for the
+          # advisories step.
+          fetch-depth: 2
       - uses: jdx/mise-action@v5
-      - run: mise run fmt
+      - name: Format
+        run: mise run fmt
+      - name: Spelling
+        if: ${{ !cancelled() }}
+        run: mise run typos
+      - name: ADR status
+        if: ${{ !cancelled() }}
+        run: mise run adr-status
+      - name: Test placement
+        if: ${{ !cancelled() }}
+        run: mise run test-placement
+      # Hard rule 6: the portable crates use no files, processes, threads,
+      # or clocks.
+      - name: Portable crates
+        if: ${{ !cancelled() }}
+        run: mise run portable
+      # The scripts that prune and sweep worktree targets delete build
+      # output, so their tests run here too, on Linux, with stand-ins for
+      # macOS tools.
+      - name: Worktree target scripts
+        if: ${{ !cancelled() }}
+        run: mise run worktree-targets
+      # Licences, banned crates, and sources (ADR-0006). They change only
+      # when our files change, so they block every pull request.
+      - name: Licences (ADR-0006)
+        if: ${{ !cancelled() }}
+        run: mise run deny-policy
+      # Security advisories change when the RustSec database changes, not
+      # when our files do. A new one would fail every open pull request, even
+      # a docs-only one (#143). So on a pull request the check runs only when
+      # it changes Cargo.toml, Cargo.lock, or deny.toml; a pull request
+      # cannot add a crate without changing Cargo.lock. Pushes to main, the
+      # weekly run, and a manual run always check, so a new advisory still
+      # turns main red. CONTRIBUTING.md says what to do when it fails.
+      - name: Dependencies changed
+        id: changed
+        if: ${{ !cancelled() }}
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "check=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD^1 HEAD | grep -qE '(^|/)(Cargo\.toml|Cargo\.lock|deny\.toml)$'; then
+            echo "check=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No dependency file changed, so advisories are checked on main and weekly, not here."
+            echo "check=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Security advisories (ADR-0006)
+        if: ${{ !cancelled() && steps.changed.outputs.check == 'true' }}
+        run: mise run deny-advisories
 
-  clippy:
-    name: Clippy
+  # The checks that build the workspace without running its tests, in one
+  # job with one cache. Each step runs after a failed one too.
+  build:
+    name: Build checks
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev
+      - run: sh scripts/ci-apt-install.sh libasound2-dev
       - uses: Swatinem/rust-cache@v2
       # Lint groups are configured in the workspace Cargo.toml.
-      - run: mise run clippy
+      - name: Clippy
+        run: mise run clippy
+      - name: Docs (NFR-OSS-03)
+        if: ${{ !cancelled() }}
+        run: mise run docs
+      # Hard rule 6: the engine crates build for WebAssembly.
+      - name: WebAssembly build (NFR-PORT-01)
+        if: ${{ !cancelled() }}
+        run: mise run wasm
+      - name: UI runtime without a toolkit
+        if: ${{ !cancelled() }}
+        run: mise run ui-no-toolkit
+      # Warnings are allowed here: a lint added in a newer compiler should
+      # not fail the check of an older one.
+      - name: Minimum Rust version (1.100)
+        if: ${{ !cancelled() }}
+        run: mise run msrv
+        env:
+          RUSTFLAGS: ""
 
-  test:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+  # Line coverage, in shards. Each shard runs one part of the tests with
+  # coverage (nextest's `--partition`) and writes its lcov report; the
+  # Coverage job merges them. Every shard builds every test binary, about 2
+  # minutes, so more shards save less each. The shards are CI's only test
+  # run, on Linux, at the pull request's head commit (not the merge commit).
+  # macOS and Windows are not tested in CI during the early alpha: their
+  # test jobs come back before the first release build (release.yml builds
+  # for both). Until then the macOS-only paths (Metal drawing, reduced
+  # motion through objc2-app-kit, CoreMIDI and CoreAudio) are tested only by
+  # `mise run check` on a Mac, and the Windows-only paths not at all.
+  coverage-shard:
+    name: Coverage tests (${{ matrix.shard }}/4)
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is Apple Silicon, so this also covers aarch64.
-        # Linux is tested by the Coverage job, which runs every test there
-        # (and the doc tests and the benchmark build), so a third run of the
-        # same tests on Linux would add a runner and catch nothing new.
-        os: [macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - uses: Swatinem/rust-cache@v2
-      # Debug build on purpose: the no-allocation test (NFR-RT-06) is only
-      # active with debug assertions.
-      - run: mise run test
-        env:
-          # Every runner has a GPU adapter: Metal on macOS and DX12 on
-          # Windows (and Mesa's software Vulkan on the Coverage job). So the
-          # drawing tests (crates/loom-app/tests/screenshot.rs, the
-          # harness's captures, and the layout comparison) must draw and
-          # compile canvas.wgsl for that backend, and fail, naming the
-          # cause, if no adapter is found. Event tests need no GPU at all
-          # (plan for leaving Iced, step 2.3).
-          LOOM_REQUIRE_GPU: "1"
-
-  # Line coverage. The job fails under LOOM_COVERAGE_MIN percent (mise.toml),
-  # the same minimum as the "Restrict code coverage" rule of the main branch
-  # ruleset, and is part of "CI success", which the ruleset requires. Reports
-  # go to Codecov (coverage and test results) and to GitHub Code Quality.
-  # Docs: https://docs.github.com/en/code-security/how-tos/maintain-quality-code/set-up-code-coverage
-  # It is also the Linux test job: the Test matrix runs only macOS and
-  # Windows. Linux is tested at the pull request's head commit here, not
-  # at the merge commit; the other two runners test the merge commit.
-  coverage:
-    name: Coverage
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      # Upload the report to GitHub's code coverage API.
-      code-quality: write
-      # Find the pull request of a pushed commit.
-      pull-requests: read
+        # The one place that sets the number of shards. Each shard writes
+        # the count (strategy.job-total) beside its report, and the Coverage
+        # job checks that it got that many reports.
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -116,71 +178,138 @@ jobs:
       # and GPU buffers. It is the only Vulkan device here, so wgpu picks it
       # with no setting; if a runner ever has a second,
       # WGPU_ADAPTER_NAME=llvmpipe picks this one.
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev mesa-vulkan-drivers
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev-mesa-vulkan-drivers
+      - run: sh scripts/ci-apt-install.sh libasound2-dev mesa-vulkan-drivers
+      # One cache for every shard: they build the same thing.
       - uses: Swatinem/rust-cache@v2
-      # Runs the tests once with nextest (its `ci` profile writes a JUnit
-      # report for Codecov). Doc tests are not measured; a later step runs
-      # them.
+        with:
+          shared-key: coverage
+          save-if: ${{ matrix.shard == 1 }}
+      # Runs this shard's tests with nextest (its `ci` profile writes a JUnit
+      # report for Codecov). Doc tests are not measured; the Doc tests job
+      # runs them.
       - name: Tests with line coverage
-        id: tests
         run: mise run coverage-tests
         env:
-          # The drawing tests must find the adapter, as in the Test job.
+          LOOM_COVERAGE_PARTITION: slice:${{ matrix.shard }}/${{ strategy.job-total }}
+          # The drawing tests (crates/loom-app/tests/screenshot.rs, the
+          # harness's captures, and the layout comparison) must draw and
+          # compile canvas.wgsl, and fail, naming the cause, if no adapter is
+          # found.
           LOOM_REQUIRE_GPU: "1"
           # Keep the dependency builds rust-cache restored; clean only the
           # workspace's own (the coverage-tests task in mise.toml says why).
           LOOM_COVERAGE_CLEAN: workspace
-      # A separate step, so the report is written even when a test failed.
-      # Writes target/lcov.info and target/cobertura.xml, and fails under
-      # LOOM_COVERAGE_MIN. Codecov waits for this report and the loopback
-      # job's (`after_n_builds` in codecov.yml); without it, no status is
-      # posted. The step above still fails the job.
+      # A separate step, so the report is written even when a test failed:
+      # Codecov waits for the merged report (`after_n_builds` in
+      # codecov.yml), and without it posts no status. The step above still
+      # fails the job.
       - name: Coverage report
         if: ${{ !cancelled() }}
-        run: mise run coverage-report
-      # The rest of what `mise run test` runs on the other two systems.
-      # These run after a coverage failure too, so one push shows every
-      # failure.
-      - name: Doc tests
+        run: mise run coverage-lcov
+      # Always written, so the artifact's root is always target/ and the
+      # Coverage job finds each file at the same path.
+      - name: Shard count
         if: ${{ !cancelled() }}
-        run: mise run doctest
-      # On one system only: the benchmarks have no platform code, so a
-      # build break shows here. On Windows this step took over a minute of
-      # the slowest job.
-      - name: Benchmarks compile
+        run: echo "${{ strategy.job-total }}" > target/coverage-shards
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        run: cargo bench -p loom-modules -p loom-codecs --no-run
-      - name: Coverage summary
-        if: ${{ !cancelled() && hashFiles('target/lcov.info') != '' }}
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: |
+            target/coverage-shards
+            target/lcov.info
+            target/nextest/ci/junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # Merges the shards' reports and fails under LOOM_COVERAGE_MIN percent
+  # (mise.toml), the same minimum as the "Restrict code coverage" rule of the
+  # main branch ruleset, and is part of "CI success", which the ruleset
+  # requires. Reports go to Codecov (coverage and test results) and to GitHub
+  # Code Quality.
+  # Docs: https://docs.github.com/en/code-security/how-tos/maintain-quality-code/set-up-code-coverage
+  coverage:
+    name: Coverage
+    needs: coverage-shard
+    if: ${{ !cancelled() }}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Upload the report to GitHub's code coverage API.
+      code-quality: write
+      # Find the pull request of a pushed commit.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The same commit as the shards, so the reports' paths and lines
+          # are the checkout's.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: jdx/mise-action@v5
+      # The merge script's own tests, so a broken merge cannot pass the gate.
+      - name: Test the merge script
+        run: python -m unittest discover -s scripts/tests -p test_coverage_merge.py
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: coverage-shard-*
+          path: shards
+      # Writes target/coverage/lcov.info, cobertura.xml, and coverage.txt,
+      # and fails under LOOM_COVERAGE_MIN, or if a shard's report is missing
+      # or lists other files or lines.
+      - name: Merge the shards
+        id: merge
         run: |
-          cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' > coverage.txt
+          # Every shard wrote the same count; a missing shard leaves fewer
+          # reports than that, and the merge fails.
+          total="$(cat shards/*/coverage-shards 2>/dev/null | sort -u)"
+          if [ -z "$total" ] || [ "$(printf '%s\n' "$total" | wc -l)" -ne 1 ]; then
+            echo "The shards' counts are missing or differ: '$total'" >&2
+            exit 1
+          fi
+          LOOM_COVERAGE_SHARDS="$total" mise run coverage-merge shards/*/lcov.info
+      - name: Coverage summary
+        if: ${{ !cancelled() && hashFiles('target/coverage/coverage.txt') != '' }}
+        run: |
           {
             echo '## Test coverage'
             echo
             echo "Minimum line coverage: ${LOOM_COVERAGE_MIN}%"
             echo
             echo '```'
-            head -n 3 coverage.txt
-            tail -n 1 coverage.txt
+            # A backtick in a file name would end the code block early.
+            tail -n 1 target/coverage/coverage.txt | tr '`' "'"
             echo '```'
             echo
             echo '<details><summary>Every file</summary>'
             echo
             echo '```'
-            cat coverage.txt
+            tr '`' "'" < target/coverage/coverage.txt
             echo '```'
             echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && hashFiles('target/lcov.info') != '' }}
+        if: ${{ !cancelled() && hashFiles('target/coverage/lcov.info') != '' }}
         with:
           name: coverage
           path: |
-            target/lcov.info
-            target/cobertura.xml
-      # Only this step and the uploads see the Codecov token. The steps
-      # above build and run code from the pull request, so the token is not
-      # in the job's env. This step only says whether the secret is set.
+            target/coverage/lcov.info
+            target/coverage/cobertura.xml
+            target/coverage/coverage.txt
+      # Only this step and the uploads see the Codecov token. This job runs
+      # no code from the pull request but the merge script, and the token is
+      # not in the job's env. This step only says whether the secret is set.
       - name: Codecov token
         id: codecov
         if: ${{ !cancelled() }}
@@ -188,55 +317,94 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         run: echo "set=$([ -n "$CODECOV_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       # Optional: set the CODECOV_TOKEN repository secret to publish reports
-      # and PR comments on codecov.io. Without it, this step is skipped.
+      # and PR comments on codecov.io. Without it, this step is skipped. One
+      # upload, the merged report, so `after_n_builds` in codecov.yml still
+      # counts this job and the loopback job.
       - name: Upload to Codecov
-        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && hashFiles('target/lcov.info') != '' }}
+        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && hashFiles('target/coverage/lcov.info') != '' }}
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: brylie/LoomDSP
-          files: target/lcov.info
+          files: target/coverage/lcov.info
           disable_search: true
           fail_ci_if_error: false
-      # Also after a test failure, so Codecov shows which tests failed.
+      # Every shard's JUnit report, also after a test failure, so Codecov
+      # shows which tests failed.
+      - name: Test result files
+        id: junit
+        if: ${{ !cancelled() }}
+        run: echo "files=$(find shards -name junit.xml | sort | paste -sd, -)" >> "$GITHUB_OUTPUT"
       - name: Upload test results to Codecov
-        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' }}
+        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && steps.junit.outputs.files != '' }}
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: brylie/LoomDSP
           report_type: test_results
-          files: target/nextest/ci/junit.xml
+          files: ${{ steps.junit.outputs.files }}
           disable_search: true
           fail_ci_if_error: false
       # GitHub's own coverage, for the "Restrict code coverage" ruleset rule.
       # Uploads on pushes to main (the baseline) and on pull requests. A pull
       # request from a fork gets a read-only token and cannot upload; see
-      # CONTRIBUTING.md, "Coverage gate". Only when every measured test
-      # passed (doc tests are not measured): a failed test leaves the rest of
-      # its code unrun, and on main that lower total would become the baseline
-      # for pull requests.
+      # CONTRIBUTING.md, "Coverage gate". Only when every shard passed (doc
+      # tests are not measured): a failed test leaves the rest of its code
+      # unrun, and on main that lower total would become the baseline for
+      # pull requests.
       - name: Upload coverage to GitHub
         if: >-
-          ${{ !cancelled() && steps.tests.outcome == 'success' && hashFiles('target/cobertura.xml') != '' && (
+          ${{ !cancelled() && needs.coverage-shard.result == 'success' && steps.merge.outcome == 'success' && (
             github.event_name == 'push' ||
             (github.event_name == 'pull_request' &&
              github.event.pull_request.head.repo.full_name == github.repository)
           ) }}
         uses: actions/upload-code-coverage@v1
         with:
-          file: target/cobertura.xml
+          file: target/coverage/cobertura.xml
           language: Rust
           label: code-coverage/llvm-cov
           # Best effort. GitHub Code Quality, and so the coverage API, is
           # only on GitHub Team and Enterprise Cloud plans; elsewhere the
-          # upload returns 404. The minimum is enforced by `mise run
-          # coverage-report` above either way, so a failed upload is a
-          # warning, not a failed check.
+          # upload returns 404. The minimum is enforced by the merge step
+          # above either way, so a failed upload is a warning, not a failed
+          # check.
           fail-on-error: false
+
+  # The rest of what `mise run test` runs, beside the Coverage shards
+  # instead of after them. The benchmarks have no platform code, so one
+  # system shows a build break.
+  doctest:
+    name: Doc tests and benchmarks
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev
+      - run: sh scripts/ci-apt-install.sh libasound2-dev
+      - uses: Swatinem/rust-cache@v2
+      - name: Doc tests
+        run: mise run doctest
+      # Runs after a doc test failure too, so one push shows every failure.
+      - name: Benchmarks compile
+        if: ${{ !cancelled() }}
+        run: cargo bench -p loom-modules -p loom-codecs --no-run
 
   loopback:
     name: Loopback capture (audio QA, device capture)
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -252,7 +420,17 @@ jobs:
       # PipeWire with its ALSA plugin, which is how cpal reaches it. A null
       # sink is the loopback: the tests play into it and capture its
       # monitor (docs/design/audio-qa.md, Device capture).
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
+      # The package files are cached, and each apt attempt has a time limit
+      # with one retry (scripts/ci-apt-install.sh says why).
+      # The runner image's version is in the key, so each new image warms
+      # its own cache: a hit never saves, and a stale cache would stay.
+      - id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.apt-archives
+          key: apt-${{ runner.os }}-${{ steps.image.outputs.version }}-libasound2-dev-pipewire-pipewire-alsa-pipewire-pulse-wireplumber-pulseaudio-utils
+      - run: sh scripts/ci-apt-install.sh libasound2-dev pipewire pipewire-alsa pipewire-pulse wireplumber pulseaudio-utils
       - name: Null sink
         run: |
           systemctl --user start pipewire pipewire-pulse wireplumber
@@ -307,202 +485,18 @@ jobs:
           flags: loopback
           fail_ci_if_error: false
 
-  docs:
-    name: Docs (NFR-OSS-03)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
-      - uses: Swatinem/rust-cache@v2
-      - run: mise run docs
-
-  msrv:
-    name: Minimum Rust version (1.100)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
-      - uses: Swatinem/rust-cache@v2
-      # Warnings are allowed here: a lint added in a newer compiler should
-      # not fail the check of an older one.
-      - run: mise run msrv
-        env:
-          RUSTFLAGS: ""
-
-  wasm:
-    name: WebAssembly build (NFR-PORT-01)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - uses: Swatinem/rust-cache@v2
-      - run: mise run wasm
-
-  # Licences, banned crates, and sources. They change only when our files
-  # change, so they block every pull request.
-  deny:
-    name: Licences (ADR-0006)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: mise run deny-policy
-
-  # Security advisories change when the RustSec database changes, not when
-  # our files do. A new one would fail every open pull request, even a
-  # docs-only one (#143). So on a pull request the check runs only when it
-  # changes Cargo.toml, Cargo.lock, or deny.toml; a pull request cannot add
-  # a crate without changing Cargo.lock. Pushes to main, the weekly run,
-  # and a manual run always check, so a new advisory still turns main red.
-  # The job always runs, and a skipped check counts as a pass for "CI
-  # success". CONTRIBUTING.md says what to do when it fails.
-  advisories:
-    name: Security advisories (ADR-0006)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          # The merge commit and its first parent, the base branch.
-          fetch-depth: 2
-      - name: Dependencies changed
-        id: changed
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" != pull_request ]; then
-            echo "check=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only HEAD^1 HEAD | grep -qE '(^|/)(Cargo\.toml|Cargo\.lock|deny\.toml)$'; then
-            echo "check=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No dependency file changed, so advisories are checked on main and weekly, not here."
-            echo "check=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.changed.outputs.check == 'true'
-        uses: jdx/mise-action@v5
-      - if: steps.changed.outputs.check == 'true'
-        run: mise run deny-advisories
-
-  typos:
-    name: Spelling
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: mise run typos
-
-  adr-status:
-    name: ADR status
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: mise run adr-status
-
-  test-placement:
-    name: Test placement
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: mise run test-placement
-
-  # The gallery's pictures, for people (docs/design/visual-system.md, Token
-  # export and gallery): each view drawn with the real fonts on Mesa's
-  # software Vulkan (lavapipe), saved as PNG files in the normal vision and
-  # the three colour-vision simulations, and attached to the run as the
-  # "gallery" artifact for 7 days. They are never compared: the gate is the
-  # gallery's own test, in the Test and Coverage jobs. CI success needs this
-  # job, so a capture that fails fails CI. The job reads only
-  # (contents: read), and no step sees a secret, so a pull request from a
-  # fork uploads pictures and nothing else.
-  gallery:
-    name: Gallery pictures
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev mesa-vulkan-drivers
-      - uses: Swatinem/rust-cache@v2
-      - name: Draw the gallery
-        run: mise run gallery-pictures
-      - name: Say where the pictures are
-        run: |
-          {
-            echo '### Gallery pictures'
-            echo
-            echo "$(ls target/gallery | wc -l) PNG files: each view in the normal vision and three colour-vision simulations."
-            echo 'Download the `gallery` artifact from this run, kept for 7 days. They are for people and never compared;'
-            echo 'the gate is `cargo test -p loom-app gallery_tests` in the test jobs.'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: gallery
-          path: target/gallery/
-          retention-days: 7
-          if-no-files-found: error
-
-  portable:
-    name: Portable crates
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: mise run portable
-
-  # The scripts that prune and sweep worktree targets delete build output,
-  # so their tests run here too, on Linux, with stand-ins for macOS tools.
-  worktree-targets:
-    name: Worktree target scripts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - run: mise run worktree-targets
-
-  ui-no-toolkit:
-    name: UI runtime without a toolkit
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@v5
-      - uses: Swatinem/rust-cache@v2
-      - run: mise run ui-no-toolkit
-
   # Code metrics for the architecture review skill: sizes, cognitive
   # complexity per function (rust-code-analysis), churn, and the rule checks.
   # Informational: the report goes to the job summary and an artifact, and
-  # ci-success does not depend on it, so a metric never blocks a merge. The
-  # metrics task installs rust-code-analysis-cli itself (mise.toml scopes it
-  # to that task), so no other job compiles it.
+  # ci-success does not depend on it, so a metric never blocks a merge. It
+  # runs in the weekly run and on a manual run only: the review skill runs
+  # the same script itself (`mise run metrics`), so a report on every push
+  # had no reader. The metrics task installs rust-code-analysis-cli itself
+  # (mise.toml scopes it to that task), so no other job compiles it.
   metrics:
     name: Code metrics (architecture review)
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -521,12 +515,13 @@ jobs:
 
   # One check to mark as "required" in the main branch ruleset, instead of
   # listing every job. Fails if any job it needs (every job above except the
-  # informational metrics job) failed or was cancelled.
+  # informational metrics job) failed, was cancelled, or was skipped.
   ci-success:
     name: CI success
     if: always()
-    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, gallery, portable, worktree-targets, ui-no-toolkit]
+    needs: [lint, build, coverage-shard, coverage, doctest, loopback]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check all jobs passed
         run: |

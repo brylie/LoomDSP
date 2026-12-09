@@ -14,11 +14,11 @@ A modulated parameter gets a per-sample buffer (#133). For each sample of a modu
 
 Two groups in `crates/loom-modules/benches/engine.rs`:
 
-- **`modulation/svf_cutoff`:** noise into an SVF lowpass, with a sine LFO at about 2 Hz. The LFO runs in every case and is sent to the right output, so only the cutoff path changes.
+- **`modulation/svf_cutoff`:** noise into an SVF low-pass, with a sine LFO at about 2 Hz. The LFO runs in every case and is sent to the right output, so only the cutoff path changes.
   - **still:** the cutoff knob is not moved.
   - **cable:** the LFO is cabled to the SVF's cutoff input (pitch units).
   - **assigned:** the LFO is assigned to the cutoff parameter, depth 0.1.
-- **`modulation/assignments`:** noise into an SVF lowpass, with 16 constants. The first N constants are assigned to the cutoff (N = 0, 1, 4, 16). All 16 run in every case, so only the fill changes.
+- **`modulation/assignments`:** noise into an SVF low-pass, with 16 constants. The first N constants are assigned to the cutoff (N = 0, 1, 4, 16). All 16 run in every case, so only the fill changes.
 
 The `patch` group also gained `modulation.ron`, the example patch from [#150](https://github.com/brylie/LoomDSP/issues/150).
 

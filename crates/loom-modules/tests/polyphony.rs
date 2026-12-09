@@ -356,7 +356,7 @@ fn play_filtered_voice(voice: usize, block: usize, first_pitch: Option<f32>) -> 
     let amplifier = c.add_module("loom.level.amplifier").unwrap();
     c.set_param_named(amplifier, "gain", 0.25).unwrap();
     c.connect_named(source, "out", filter, "in").unwrap();
-    c.connect_named(filter, "lowpass", amplifier, "in").unwrap();
+    c.connect_named(filter, "low_pass", amplifier, "in").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     if first_pitch.is_none() {
         let split = c.add_module("loom.voice.split").unwrap();
@@ -369,7 +369,7 @@ fn play_filtered_voice(voice: usize, block: usize, first_pitch: Option<f32>) -> 
     c.commit().unwrap();
     if first_pitch.is_none() {
         let report = c.last_report();
-        for (module, port) in [(filter, "lowpass"), (amplifier, "out")] {
+        for (module, port) in [(filter, "low_pass"), (amplifier, "out")] {
             assert!(
                 report.runs_per_channel(module),
                 "{module:?} runs separately on each side"
@@ -1223,7 +1223,7 @@ fn padded_dynamics_sidechains_use_the_voices_own_signal() {
     c.set_param_named(side, "value", 0.0).unwrap();
     c.connect_named(audio, "out", dynamics, "in").unwrap();
     c.connect_named(side, "out", dynamics, "sidechain").unwrap();
-    c.connect_named(dynamics, "gain", split, "in").unwrap();
+    c.connect_named(dynamics, "factor", split, "in").unwrap();
     c.connect_named(split, "out1", out, "in").unwrap();
     c.commit().unwrap();
     assert_eq!(
@@ -1359,7 +1359,7 @@ fn merge_reselects_only_when_a_width_edit_removes_its_choice() {
         let merge = c.add_module("loom.voice.merge").unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.set_param_named(source, "voices", 3.0).unwrap();
-        c.set_param_named(source, "bend-range", 24.0).unwrap();
+        c.set_param_named(source, "bend_range", 24.0).unwrap();
         c.set_param_named(merge, "mode", mode).unwrap();
         c.connect_named(source, "pitch", merge, "in").unwrap();
         c.connect_named(source, "gate", merge, "gate").unwrap();
@@ -1399,7 +1399,7 @@ fn removing_the_chosen_voice_hands_off_in_retrigger() {
         let out = c.add_module("loom.io.audio-out").unwrap();
         c.set_param_named(source, "voices", 3.0).unwrap();
         c.set_param_named(merge, "mode", 4.0).unwrap();
-        c.set_param_named(merge, "handoff", handoff).unwrap();
+        c.set_param_named(merge, "hand_off", handoff).unwrap();
         c.connect_named(source, "out", merge, "in").unwrap();
         c.connect_named(merge, "gate", out, "in").unwrap();
         c.commit().unwrap();

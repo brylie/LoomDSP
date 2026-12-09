@@ -1470,7 +1470,7 @@ fn mix_members(
             .collect();
         let step = path.added(i as u32);
         let mix = match member_id {
-            None => added_module(ctx, &step, SUM_KIND, &[("gain", 1.0)])?,
+            None => added_module(ctx, &step, SUM_KIND, &[(loom_core::cable_fade::SUM_FACTOR_PARAM, 1.0)])?,
             Some(_) => {
                 let signals: Vec<Option<SignalType>> = sources.iter().map(|s| signal_of(&inner, *s)).collect();
                 let fade = select_fade(&signals);
@@ -1585,7 +1585,12 @@ fn flatten_stack(
             let mix = if definition.stereo_spread && audio {
                 added_module(ctx, &step, SPREAD_SUM_KIND, &[("copies", n as f32)])?
             } else {
-                added_module(ctx, &step, SUM_KIND, &[("gain", stack_gain(signal, n))])?
+                added_module(
+                    ctx,
+                    &step,
+                    SUM_KIND,
+                    &[(loom_core::cable_fade::SUM_FACTOR_PARAM, stack_gain(signal, n))],
+                )?
             };
             let id = mix.id;
             inner.modules.push(mix);

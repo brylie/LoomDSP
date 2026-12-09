@@ -142,7 +142,7 @@ fn svf_chain(n: usize, feedback: bool) -> EngineParts {
         let module = c.add_module("loom.filter.multimode").unwrap();
         c.connect_named(previous, last_port, module, "in").unwrap();
         previous = module;
-        last_port = "lowpass";
+        last_port = "low_pass";
     }
     if feedback {
         c.connect_named(previous, last_port, mix, "b").unwrap();
@@ -237,7 +237,7 @@ enum Cutoff {
     Assigned,
 }
 
-/// Noise into an SVF lowpass, with a sine LFO at about 2 Hz. The LFO runs
+/// Noise into an SVF low-pass, with a sine LFO at about 2 Hz. The LFO runs
 /// in every case and goes to the right output, so only the cutoff path
 /// differs between cases.
 fn modulated_svf(cutoff: Cutoff) -> EngineParts {
@@ -254,7 +254,7 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
     let out = c.add_module("loom.io.audio-out").unwrap();
     let join = c.add_module("loom.mix.join").unwrap();
     c.connect_named(join, "out", out, "in").unwrap();
-    c.connect_named(svf, "lowpass", join, "left").unwrap();
+    c.connect_named(svf, "low_pass", join, "left").unwrap();
     c.connect_named(lfo, "out", join, "right").unwrap();
     match cutoff {
         Cutoff::Still => {}
@@ -269,7 +269,7 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
     parts
 }
 
-/// Noise into an SVF lowpass, with 16 constants. The first `n` constants
+/// Noise into an SVF low-pass, with 16 constants. The first `n` constants
 /// are assigned to the cutoff, so the fill adds `n` sources per sample.
 /// All 16 run in every case, so the module work stays the same.
 fn assigned_svf(n: usize) -> EngineParts {
@@ -280,7 +280,7 @@ fn assigned_svf(n: usize) -> EngineParts {
     c.set_param_named(svf, "cutoff", 800.0).unwrap();
     c.connect_named(noise, "out", svf, "in").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(svf, "lowpass", out, "in").unwrap();
+    c.connect_named(svf, "low_pass", out, "in").unwrap();
     for i in 0..16 {
         let source = c.add_module("loom.math.constant").unwrap();
         c.set_param_named(source, "value", 0.5).unwrap();
@@ -814,13 +814,13 @@ fn voice(key: &str) -> String {
             modules: [
                 PatchModule(id: 1, kind: "loom.phase.generator@1"),
                 PatchModule(id: 2, kind: "loom.osc.saw@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {{"cutoff": 800.0}}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {{"cutoff": 800.0}}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "phase"), to: (2, "phase")),
                 PatchCable(from: (2, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
             ],
         ),"#
     )

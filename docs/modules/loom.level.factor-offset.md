@@ -52,7 +52,7 @@ A factor of -1 turns a signal upside down. A factor of 0.5 with an offset of 0.5
 
 Turns a bipolar LFO into a unipolar sweep of the filter's cutoff: a factor of 0.15 and an offset of 0.15 map -1 to 1 onto 0 to 0.3, so the cutoff rises up to three octaves (0.1 per octave) and never falls below its knob.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Bipolar to Unipolar"),
@@ -60,14 +60,14 @@ Patch(
         PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 1}),
         PatchModule(id: 2, kind: "loom.level.factor-offset@1", params: {"factor": 0.15, "offset": 0.15}),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1"),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
         PatchCable(from: (2, "out"), to: (4, "cutoff")),
         PatchCable(from: (3, "out"), to: (4, "in")),
-        PatchCable(from: (4, "lowpass"), to: (5, "in")),
+        PatchCable(from: (4, "low_pass"), to: (5, "in")),
     ],
 )
 ```

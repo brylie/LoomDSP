@@ -48,7 +48,7 @@ Wrap goes round the edge, like a clock. Fold turns back at 0 and 1, which on an 
 
 Folds an amplified sine wave to generate wavefolded distortion harmonics.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Wavefolder"),

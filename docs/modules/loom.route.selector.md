@@ -23,7 +23,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 | **In 6** (`in6`) | audio | 0 | A signal to pick. |
 | **In 7** (`in7`) | audio | 0 | A signal to pick. |
 | **In 8** (`in8`) | audio | 0 | A signal to pick. |
-| **Step** (`step`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
+| **Clock** (`clock`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the input. 0 is the first. With N inputs, 1 / N is the second, and so on. |
 | **Reset** (`reset`) | gate | 0 | A rising edge goes to input 1 and restarts the random picks from the seed. |
 
@@ -65,7 +65,7 @@ On a stereo cable, both sides make the same picks, so the signal stays a matched
 
 Three pitches of one oscillator, stepped by the beat. The pitches stay exact, because **Fade** is 0.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Three Note Run"),
@@ -80,7 +80,7 @@ Patch(
         PatchModule(id: 8, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "beat"), to: (5, "step")),
+        PatchCable(from: (1, "on_beat"), to: (5, "clock")),
         PatchCable(from: (2, "out"), to: (5, "in1")),
         PatchCable(from: (3, "out"), to: (5, "in2")),
         PatchCable(from: (4, "out"), to: (5, "in3")),

@@ -101,7 +101,7 @@ fn onepole_recovers_from_nan_on_the_cutoff_cable() {
         &[],
     );
     assert!(lp.iter().chain(&hp).all(|v| v.is_finite()), "{lp:?}");
-    // A constant input of 0.5 settles near 0.5 at the lowpass.
+    // A constant input of 0.5 settles near 0.5 at the low-pass.
     assert!((lp[255] - 0.5).abs() < 0.05, "{}", lp[255]);
 }
 
@@ -333,4 +333,27 @@ fn ladder_slope_change_is_click_free() {
         let peak = out.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         assert!(peak < 1.5, "resonance {resonance}: peak {peak}");
     }
+}
+
+/// The SVF's resonance multiplies the Q by the same amount for each equal
+/// step: `k = 2 · 100^-r`, so 0 is a Q of 0.5, 1 is 50, and 0.5 is 5. At
+/// the default 0.2 the low-pass is 1.98 dB up at the cutoff and 2.73 dB up
+/// at its peak, measured on the filter's own response (ADR-0076, A-19).
+#[test]
+fn svf_resonance_steps_the_q_evenly() {
+    use loom_dsp::filter::svf::{Response, magnitude_db};
+    for (r, q) in [(0.0, 0.5), (0.5, 5.0), (1.0, 50.0)] {
+        let got = 1.0 / svf_damping(r);
+        assert!((got - q).abs() < 1e-3 * q, "r {r}: Q {got}, want {q}");
+    }
+    let resonance = SVF.params[Svf::RESONANCE].default;
+    assert_eq!(resonance, 0.2);
+    let (cutoff, rate) = (1_000.0, 192_000.0);
+    let damping = svf_damping(resonance);
+    let at_cutoff = magnitude_db(Response::Low, cutoff, damping, cutoff, rate);
+    assert!((at_cutoff - 1.98).abs() < 0.01, "at the cutoff: {at_cutoff} dB");
+    let peak = (0..2_000)
+        .map(|i| magnitude_db(Response::Low, cutoff, damping, 300.0 + i as f32, rate))
+        .fold(f32::MIN, f32::max);
+    assert!((peak - 2.73).abs() < 0.01, "at the peak: {peak} dB");
 }

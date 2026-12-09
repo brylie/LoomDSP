@@ -56,7 +56,7 @@ High resonance thins the bass, as on a classic ladder. Turn up Drive to get the 
 
 A saw through the ladder, with an envelope opening the cutoff on every note. A Scale sets the envelope's depth: a factor of 0.3 opens it up to three octaves (0.1 per octave).
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Ladder Sweep"),
