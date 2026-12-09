@@ -50,7 +50,7 @@ Use it where an LFO sounds too regular and Random too jumpy: a filter that breat
 
 Noise through a filter whose cutoff wanders.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Wandering Filter"),
@@ -59,7 +59,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.mod.fractal-noise@1", params: {"rate": 0.5, "layers": 5}),
         PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
-        PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0, "resonance": 0.6}),
+        PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.195737}),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),
     ],
@@ -67,7 +67,7 @@ Patch(
         PatchCable(from: (2, "out"), to: (3, "in")),
         PatchCable(from: (3, "out"), to: (5, "cutoff")),
         PatchCable(from: (4, "out"), to: (5, "in")),
-        PatchCable(from: (5, "lowpass"), to: (6, "in")),
+        PatchCable(from: (5, "low_pass"), to: (6, "in")),
         PatchCable(from: (6, "out"), to: (7, "in")),
     ],
 )

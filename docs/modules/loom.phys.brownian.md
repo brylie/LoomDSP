@@ -51,7 +51,7 @@ A particle that drifts at random, with weight. **Speed** is how far it typically
 
 A pitch that drifts slowly around one note.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Drifting Tone"),

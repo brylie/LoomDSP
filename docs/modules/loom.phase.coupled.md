@@ -35,8 +35,8 @@ Four phases at their own rates that pull one another forward each time one wraps
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Rate** (`rate`) | 0.01 to 20 Hz, logarithmic | 1 Hz | The middle rate of the four phases, in cycles per second. |
-| **Spread** (`spread`) | 0 to 100% | 20% | How far apart the four rates are. At 0% all four run at Rate. At 20% they run from 10% below to 10% above it. The seed picks where each one falls. |
-| **Pull** (`pull`) | 0 to 100% | 20% | How hard each firing pulls the other phases forward. A phase late in its cycle moves most, so enough pull brings them into step. |
+| **Spread** (`spread`) | 0 to 1 (shown as 0% to 100%) | 20% | How far apart the four rates are. At 0% all four run at Rate. At 20% they run from 10% below to 10% above it. The seed picks where each one falls. |
+| **Pull** (`pull`) | 0 to 0.5 (shown as 0% to 50%) | 10% | How hard each firing pulls the other phases forward. A phase late in its cycle moves most, so enough pull brings them into step. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks each phase's rate offset and start. The same seed gives the same pattern. |
 
 ## Panel
@@ -63,7 +63,7 @@ Patch the **Fire** outputs to four sounds to hear a rhythm that tightens and loo
 
 Two notes that start apart and fall into step.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Falling Into Step"),

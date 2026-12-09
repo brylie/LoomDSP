@@ -30,7 +30,7 @@ A ball that keeps a share of its height at each bounce. Its bounces come faster 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Fall** (`fall`) | 0.01 to 10 s, logarithmic | 0.5 s | How long the first fall from the top takes. Each arc after it is shorter. |
-| **Keep** (`keep`) | 0 to 100% | 63% | At 60% each bounce reaches 60% of the last height. Each arc then lasts the square root of that share of the one before, so the bounces come faster. |
+| **Keep** (`keep`) | 0 to 0.95 (shown as 0% to 95%) | 60% | At 60% each bounce reaches 60% of the last height. Each arc then lasts the square root of that share of the one before, so the bounces come faster. |
 
 ## Panel
 
@@ -52,7 +52,7 @@ With **Drop** unpatched, the ball drops when the transport starts. To bounce aga
 
 A tone that falls in pitch and plays a short note at each landing.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Bouncing Tone"),
