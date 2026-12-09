@@ -32,7 +32,7 @@ Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on t
 | **Frequency** (`frequency`) | 20 to 5000 Hz, logarithmic | 110 Hz | The lowest band. |
 | **Spacing** (`spacing`) | 0.05 to 2 oct | 0.5 oct | Spaced only. The distance between neighbouring bands. |
 | **Bands** (`bands`) | 1 to 16, whole numbers | 8 | How many bands. Bands that come or go fade over 10 ms. |
-| **Resonance** (`resonance`) | 0 to 100% | 30% | Narrows every band, from a Q of 1 to 500. High settings ring for seconds after a click. |
+| **Resonance** (`resonance`) | 0 to 1 (shown as 0% to 100%) | 30% | Narrows every band, from a Q of 1 to 500. High settings ring for seconds after a click. |
 
 ## Panel
 

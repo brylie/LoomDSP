@@ -30,7 +30,7 @@ Follows the pitch of a single-note input and adds a sine at a half, a third, or 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Division** (`division`) | 2 to 8, whole numbers | 2 | The sub tone is the input's frequency divided by this: 2 is an octave down, 3 an octave and a fifth. |
-| **Mix** (`mix`) | 0 to 100% | 50% | 0% is the input alone, and 100% the sub tone alone. |
+| **Mix** (`mix`) | 0 to 1 (shown as 0% to 100%) | 50% | 0% is the input alone, and 100% the sub tone alone. |
 
 ## Panel
 

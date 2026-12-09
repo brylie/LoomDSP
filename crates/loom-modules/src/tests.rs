@@ -992,11 +992,11 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// word, such as `res` for resonance, is a visible decision. `a`, `b`,
 /// `x`, and `y` are the names of an input pair or an axis.
 const WHOLE_SHORT_WORDS: &[&str] = &[
-    "a", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end", "fade",
-    "fall", "form", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left",
-    "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off", "on", "open", "out", "pair", "pan", "pass",
-    "peak", "pre", "rate", "read", "rise", "root", "run", "seed", "show", "size", "step", "sync", "taps", "tilt",
-    "time", "tone", "tune", "unit", "view", "walk", "wrap", "x", "y",
+    "a", "as", "auto", "b", "back", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end",
+    "fade", "fall", "form", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law",
+    "left", "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off", "on", "open", "out", "pair", "pan",
+    "pass", "peak", "pre", "rate", "read", "real", "rise", "root", "run", "seed", "show", "size", "step", "sub",
+    "sync", "taps", "tilt", "time", "tone", "tune", "unit", "view", "walk", "wrap", "x", "y",
 ];
 
 /// Every key is lower-case words joined by underscores, a number right
