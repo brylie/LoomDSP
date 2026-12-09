@@ -57,7 +57,7 @@ Drive a different voice, envelope, or shape from each part, or use one part's ph
 
 A noise hit on the third beat of each bar only, from Phase 3.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Third Beat"),

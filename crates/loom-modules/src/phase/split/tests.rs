@@ -97,3 +97,12 @@ fn a_bad_or_large_phase_is_held_in_range() {
     let (_, within) = split(1.0_f32.next_down(), 3);
     assert!(within < 1.0);
 }
+
+/// A parameter index other than `parts` changes nothing.
+#[test]
+fn an_unknown_parameter_changes_nothing() {
+    let phase = ramp(1_200);
+    let mut changed = module(3.0);
+    changed.set_param(SPLIT.params.len(), 8.0);
+    assert_eq!(outputs(changed.as_mut(), &phase), outputs(module(3.0).as_mut(), &phase));
+}

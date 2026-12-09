@@ -56,22 +56,22 @@ On a new patch the Start and Reset lights are lit for a moment: with a Delay of 
 
 A Clock Divide that the hub resets on bar 1 and once, half a second after the patch opens, so its count always starts from the top.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Reset Together"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 7, kind: "loom.clock.start-reset@1", params: {"delay": 0.5}),
-        PatchModule(id: 8, kind: "loom.clock.clock@1"),
-        PatchModule(id: 2, kind: "loom.clock.divide@1", params: {"n": 3}),
+        PatchModule(id: 8, kind: "loom.clock.clock@2"),
+        PatchModule(id: 2, kind: "loom.clock.divide@1", params: {"division": 3}),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "loom.osc.noise@1"),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (8, "trigger"), to: (2, "trigger")),
+        PatchCable(from: (8, "trigger"), to: (2, "clock")),
         PatchCable(from: (7, "reset"), to: (2, "reset")),
         PatchCable(from: (2, "trigger"), to: (3, "gate")),
         PatchCable(from: (4, "out"), to: (5, "in")),

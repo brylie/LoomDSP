@@ -918,9 +918,11 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 
 /// Keys that use other words than their labels, each for a reason
 /// (port-and-parameter-text.md, Keys).
-const KEYS_NOT_FROM_LABELS: [(&str, &str); 7] = [
-    // A light named for its event, captioned with the event's verb.
+const KEYS_NOT_FROM_LABELS: [(&str, &str); 9] = [
+    // Lights named for their event, captioned with the event's verb.
     ("loom.clock.counter", "wrapped"),
+    ("loom.clock.start-reset", "started"),
+    ("loom.clock.start-reset", "stopped"),
     // The echo time now, a display; its label is what a player calls it.
     ("loom.fx.delay", "time_now"),
     // Named for the phase they move; the labels give the number.
@@ -985,11 +987,11 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// word, such as `res` for resonance, is a visible decision. `a`, `b`,
 /// `x`, and `y` are the names of an input pair or an axis.
 const WHOLE_SHORT_WORDS: &[&str] = &[
-    "a", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end", "fade",
-    "fall", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left", "loop", "low",
-    "mid", "mix", "mode", "mute", "note", "now", "off", "on", "out", "pair", "pan", "pass", "peak", "pre", "rate",
-    "read", "rise", "root", "run", "seed", "show", "size", "step", "sync", "taps", "tilt", "time", "tone", "tune",
-    "unit", "view", "walk", "wrap", "x", "y",
+    "a", "as", "auto", "b", "band", "bar", "bars", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end",
+    "fade", "fall", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left",
+    "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off", "on", "out", "pair", "pan", "part", "pass",
+    "peak", "pre", "rate", "read", "rise", "root", "run", "seed", "show", "size", "step", "stop", "sync", "taps",
+    "tilt", "time", "tone", "tune", "unit", "view", "walk", "wrap", "x", "y",
 ];
 
 /// Every key is lower-case words joined by underscores, a number right

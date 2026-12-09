@@ -49,7 +49,7 @@ Trigger fires at the start of each span, and Bar number says which bar of the sp
 
 A noise hit at the start of every four bars.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Every Four Bars"),

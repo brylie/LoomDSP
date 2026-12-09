@@ -93,3 +93,17 @@ fn a_copy_does_not_wait_again() {
     assert!(high(&start).is_empty());
     assert!(high(&reset).is_empty());
 }
+
+/// A parameter index other than `delay` changes nothing: the hub still
+/// starts at once.
+#[test]
+fn an_unknown_parameter_changes_nothing() {
+    let run_in = vec![1.0; 64];
+    let reset = vec![0.0; 64];
+    let mut changed = module(0.0);
+    changed.set_param(START_RESET.params.len(), 1.0);
+    assert_eq!(
+        process(changed.as_mut(), &run_in, &reset),
+        process(module(0.0).as_mut(), &run_in, &reset)
+    );
+}

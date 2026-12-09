@@ -55,7 +55,7 @@ With no cable in Phase the grid is the bar line, split into Steps parts: Steps 4
 
 A slow LFO square, which has no link to the tempo, lands its hits on the beat.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Launch on the Beat"),
