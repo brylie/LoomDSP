@@ -147,9 +147,9 @@ fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
         )
         .replace(
             r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
-            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "depth", module: 8, param: "factor"),"#,
+            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "boost", module: 8, param: "factor"),"#,
         )
-        .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "depth": 4.0}"#);
+        .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "boost": 4.0}"#);
     let (flat, _) = flatten(&patch);
     let scale = module(&flat, &[7, 8]);
     let factor = scale.module.descriptor.param_index("factor").unwrap();
