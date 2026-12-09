@@ -220,9 +220,11 @@ fn a_range_is_typed() {
     let id = field(&ui, Row::Low);
     ui.a11y_set_value(&id, "");
     assert_eq!(status(&ui), "Cutoff: 20 Hz to 4.0 kHz.");
+    assert_eq!(cutoff(&ui), 2_000.0, "a wider range keeps the value");
     let id = field(&ui, Row::High);
     ui.a11y_set_value(&id, " ");
     assert_eq!(status(&ui), "Cutoff: the full range.");
+    assert_eq!(cutoff(&ui), 2_000.0, "the full range keeps it too");
     assert_eq!((range(&ui, "Cutoff"), steps(&ui)), (None, before + 3));
     for _ in 0..3 {
         ui.send(Message::Undo);

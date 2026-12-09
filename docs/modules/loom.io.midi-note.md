@@ -58,7 +58,7 @@ Oldest steals the note that started first. Quietest compares the voices on Level
 
 Plays a monophonic synthesizer voice from incoming MIDI notes.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Monophonic Synth"),

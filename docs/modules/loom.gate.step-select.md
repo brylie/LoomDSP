@@ -71,7 +71,7 @@ A phase that runs backward reaches each step from above. At the exact edge betwe
 
 Four gates take turns on a Counter, one for each eighth note, and two of them play a noise burst.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Taking Turns"),

@@ -325,6 +325,35 @@ fn what_is_newer_takes_its_place() {
     }
 }
 
+/// 100 opens in a row, with unsaved changes, leave one open that waits, one look in
+/// the folder, and work that does not grow with the opens. The last one asked for is
+/// the one asked about, once, and opens (module-data.md, Sizes and opening).
+#[test]
+fn a_hundred_opens_leave_one_that_waits() {
+    let dir = library("whole-hundred");
+    let mut app = empty_app(&dir);
+    edit(&mut app);
+    let held = hold_work();
+    for n in 0..100 {
+        let file = if n % 2 == 0 { "Outer.ron" } else { "Linked.ron" };
+        app.open_path(&dir.join(file));
+        let _ = app.send(AppMessage::Tick);
+        assert_eq!(app.checks.waiting().count(), 1, "open {n}: one waits");
+        assert_eq!(held.len(), 1, "open {n}: one look in the folder, and no more work");
+    }
+    let mut questions = 0;
+    while app.run_held_work(0) {
+        if app.overlays.question.is_some() {
+            questions += 1;
+            answer(&mut app, Answer::DontSave);
+        }
+    }
+    assert_eq!(questions, 1);
+    assert!(is_open(&app, &dir), "the last one asked for opens");
+    assert!(!app.checks.open_waits());
+    drop(held);
+}
+
 /// While a question is open, an open that is ready waits for its answer.
 #[test]
 fn an_open_waits_for_a_question() {

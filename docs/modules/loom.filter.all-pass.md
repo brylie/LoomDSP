@@ -56,7 +56,7 @@ Quality High helps when the time sweeps and the treble matters, as in a phaser-l
 
 Smears the phase of a pulse tone through an all-pass filter.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Allpass Diffuser"),

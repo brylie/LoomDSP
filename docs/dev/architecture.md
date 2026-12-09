@@ -356,4 +356,4 @@ An unconnected input reads its `default`: a fixed value, a transport signal such
 | Audio file formats: the standard's examples, other programs' files, every rule, changed files, and memory | `crates/loom-codecs/tests` ([spec](../design/audio-codecs.md)). |
 | Engine speed, and the speed of the codecs | `cargo bench -p loom-modules`, `cargo bench -p loom-codecs`. |
 
-CI runs all of them on Linux, macOS, and Windows. The full list of CI jobs is in CONTRIBUTING.md.
+CI runs all of them on Linux. macOS and Windows are not tested in CI during the early alpha; their jobs come back before the first release build ([What CI checks](../../CONTRIBUTING.md#what-ci-checks)). The full list of CI jobs is in CONTRIBUTING.md.

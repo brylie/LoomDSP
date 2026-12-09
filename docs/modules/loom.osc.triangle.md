@@ -52,7 +52,7 @@ Patch a pitch into it and it plays, at middle C with nothing connected. Tune and
 
 Plays a mellow triangle tone through audio out.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Triangle Voice"),

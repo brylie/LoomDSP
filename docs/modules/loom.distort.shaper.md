@@ -111,7 +111,7 @@ Figures. Match is a fixed gain for each curve and drive, set so that a sine at -
 
 A saw bass an octave below the keys, warmed by Saturate at drive 0.5 (+18 dB) with a little bias. Play low notes. The example patch [Saturated Bass](../../examples/patches/saturated-bass.ron) is the same voice with a filter.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Warm Bass"),

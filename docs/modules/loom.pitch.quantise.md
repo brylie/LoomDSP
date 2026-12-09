@@ -58,7 +58,7 @@ Put a pitch through it to keep it in key. A slow random walk, an LFO, or a hand 
 
 The Transport's **Playing** gate goes to the Scale module's **Reset**, so bar 1 is always C major. A new Pitch Quantiser follows the patch scale, so it needs no setting.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Wandering in Key"),

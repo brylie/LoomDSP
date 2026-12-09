@@ -88,7 +88,7 @@ Every filter is held at 0.45 of the sample rate or below, so the voicings stay f
 
 A saw lead through Overdrive at +17 dB, with Low cut at 120 Hz. Play notes above middle C, then try Tube or Fuzz. The example patch [Overdriven Lead](../../examples/patches/overdriven-lead.ron) adds an envelope.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Drive Lead"),

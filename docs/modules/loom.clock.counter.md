@@ -65,7 +65,7 @@ A [Phase Trigger](loom.phase.trigger.md) on **Phase** fires on each wrap for thr
 
 A note that jumps every beat: four steps, read by a pitch that follows the phase.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Four Steps"),

@@ -1867,3 +1867,23 @@ fn an_expose_drag_from_under_the_hint_says_both() {
     assert!(status.contains(&copy), "{status}");
     assert_eq!(listener.hears(&mut ui), [status]);
 }
+
+/// An edit inside a linked instance that a message which keeps the patch
+/// finishes, such as an audio reconnect's `finish_edits`, still tells
+/// autosave: the unlink it makes changes the patch (#1097).
+#[test]
+fn an_unlink_at_the_end_of_an_edit_wakes_autosave() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let first = insert(&mut ui, "Voice", true);
+    let app = ui.app_mut();
+    let inside = app.session.hierarchy.path_of(ModuleId(first));
+    let generator = app.session.hierarchy.id_at(&inside, 2).unwrap();
+    app.show_level(&inside);
+    app.start_slider_edit();
+    app.set_param(generator.0, 0, 0.1);
+    app.session.document.settle();
+    app.finish_edits();
+    assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None, "unlinked");
+    assert!(!app.session.document.is_settled(), "autosave looks again");
+}

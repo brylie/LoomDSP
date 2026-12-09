@@ -65,7 +65,7 @@ On a stereo cable, both sides make the same picks, so the signal stays a matched
 
 Three pitches of one oscillator, stepped by the beat. The pitches stay exact, because **Fade** is 0.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Three Note Run"),

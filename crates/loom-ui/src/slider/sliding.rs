@@ -107,6 +107,11 @@ impl Sliding {
         self.dragging.is_some()
     }
 
+    /// The slider whose drag is held, if one is.
+    pub(crate) fn dragged(&self) -> Option<&UiId> {
+        self.dragging.as_ref().map(|drag| &drag.id)
+    }
+
     /// A left press at `point`, at `now`, on the slider `id` with
     /// `slider` in `bounds`, with `shift` held or not. A second press soon
     /// after the first, close to it, resets the slider to its default; any

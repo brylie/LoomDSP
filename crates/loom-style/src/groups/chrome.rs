@@ -148,6 +148,8 @@ crate::group! {
         browser_width: Size,
         /// One row of the module browser's list.
         browser_row: Size,
+        /// A heading line over a group of the module browser's rows.
+        browser_heading: Size,
         /// The module browser's search field.
         browser_input: Size,
         /// The room for the highlighted module's description.

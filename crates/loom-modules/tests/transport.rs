@@ -57,6 +57,29 @@ fn a_patch_has_exactly_one_transport() {
     assert_eq!(c.transport_module(), Some(transport));
 }
 
+/// `Controller::refuses` says what adding refuses: nothing while the
+/// controller has no Transport, and a second Transport once it has one,
+/// with the same error adding gives and the words the player reads
+/// (module-browser.md, Rows that cannot be added).
+#[test]
+fn refuses_says_what_adding_refuses() {
+    let transport = &loom_modules::transport::TRANSPORT;
+    let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    assert!(c.refuses(transport).is_none(), "no Transport yet");
+    let first = c.add_module(transport.id).unwrap();
+    let why = c.refuses(transport).expect("a second is refused");
+    assert!(matches!(why, LoomError::SecondTransport(id) if id == first));
+    assert_eq!(why.to_string(), "This patch already has a Transport.");
+    assert_eq!(
+        c.add_module(transport.id).unwrap_err().to_string(),
+        why.to_string(),
+        "adding refuses with the same error"
+    );
+    let sine = c.registry().resolve("loom.osc.sine@1").unwrap();
+    assert!(c.refuses(sine).is_none(), "other modules are never refused");
+}
+
 /// Run on the panel stops and starts the transport: stopping holds the
 /// phases, running continues from there. Reset returns to bar 1 and fires
 /// the jump trigger once.

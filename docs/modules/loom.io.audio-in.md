@@ -48,7 +48,7 @@ Use Audio In to bring a microphone or instrument into a patch. Pick the pair you
 
 Connects the first input pair to the audio output.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Live input"),

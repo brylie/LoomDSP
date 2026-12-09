@@ -52,7 +52,7 @@ A factor of -1 turns a signal upside down. A factor of 0.5 with an offset of 0.5
 
 Turns a bipolar LFO into a unipolar sweep of the filter's cutoff: a factor of 0.15 and an offset of 0.15 map -1 to 1 onto 0 to 0.3, so the cutoff rises up to three octaves (0.1 per octave) and never falls below its knob.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Bipolar to Unipolar"),

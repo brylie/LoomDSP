@@ -44,7 +44,7 @@ pub(crate) enum Timer {
 
 impl Timer {
     /// Every timer, in the order [`Timers`] keeps them.
-    const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Frame,
         Self::LiveFrame,
         Self::Tick,
@@ -95,7 +95,114 @@ impl Timer {
             Message::AudioPoll => Self::AudioPoll,
             Message::MidiGhosts => Self::MidiGhosts,
             Message::DropsDone => Self::DropsDone,
-            _ => return None,
+            // No wildcard, on purpose: a new message says it has no timer
+            // (#1097).
+            Message::A11y(_)
+            | Message::AddProbe { .. }
+            | Message::Animate(_)
+            | Message::AskRecovery
+            | Message::Audio(_)
+            | Message::AudioCheckLimit(_)
+            | Message::AudioChecked(_)
+            | Message::AudioData(_)
+            | Message::AudioLooked(..)
+            | Message::AudioMade(..)
+            | Message::BenchDone
+            | Message::Browser(_)
+            | Message::CablePort { .. }
+            | Message::Canvas(_)
+            | Message::CanvasKey(_)
+            | Message::Captured { .. }
+            | Message::ClipboardWritten { .. }
+            | Message::CloseHelp
+            | Message::CloseTileMenu
+            | Message::Control(_)
+            | Message::ControlFrame(_)
+            | Message::ControlReply
+            | Message::Dialog(_)
+            | Message::DismissError(_)
+            | Message::DismissJump
+            | Message::DissolveSlot(_)
+            | Message::DissolveSubPatch(_)
+            | Message::EnterFields { .. }
+            | Message::EnterPane { .. }
+            | Message::FieldCopyRefused
+            | Message::FieldPasteRefused
+            | Message::File(_)
+            | Message::FileDropped(_)
+            | Message::FocusCanvasPart(_)
+            | Message::FocusMoved(_)
+            | Message::FocusStep { .. }
+            | Message::Graphics(_)
+            | Message::GridReset { .. }
+            | Message::GridSetValue { .. }
+            | Message::HelpExample
+            | Message::HelpLink(_)
+            | Message::HoldNote
+            | Message::InputAudio(_)
+            | Message::InputKind { .. }
+            | Message::Inspector(_)
+            | Message::JumpChoice(_)
+            | Message::Key(_)
+            | Message::Learn(_)
+            | Message::LeavePane
+            | Message::Licence(_)
+            | Message::Lights(_)
+            | Message::Located { .. }
+            | Message::MakeSlot { .. }
+            | Message::MakeSubPatch(_)
+            | Message::Matrix(_)
+            | Message::Measure(_)
+            | Message::MenuMove { .. }
+            | Message::MenuTab { .. }
+            | Message::Meters(_)
+            | Message::Midi
+            | Message::Mode(_)
+            | Message::Modulation(_)
+            | Message::OpenBrowser
+            | Message::OpenLevel(_)
+            | Message::OpenRecent
+            | Message::OpenTile(_)
+            | Message::OutlineKey { .. }
+            | Message::OutlineRow(_)
+            | Message::Pane(_)
+            | Message::PaneMenu(_)
+            | Message::PanelEdit(_)
+            | Message::Panic
+            | Message::Pasted { .. }
+            | Message::PatchInfo(_)
+            | Message::Patches(_)
+            | Message::Preferences(_)
+            | Message::PressedOutside { .. }
+            | Message::ProbeMenu(_)
+            | Message::Question(_)
+            | Message::QuitLimit
+            | Message::ReadingDone
+            | Message::Recent(_)
+            | Message::Redo
+            | Message::ResetClip(_)
+            | Message::ResetCounts(_)
+            | Message::RetryCommit(_)
+            | Message::RowDrag(..)
+            | Message::SaveSelectionToLibrary(_)
+            | Message::SaveToLibrary(_)
+            | Message::SendGrid
+            | Message::ShowHelp
+            | Message::ShowModuleHelp(_)
+            | Message::ShowShortcuts
+            | Message::SliderReleased
+            | Message::StartWatching
+            | Message::SwapSlot { .. }
+            | Message::SystemMotion
+            | Message::Telemetry(_)
+            | Message::TogglePane
+            | Message::ToolbarFocus(_)
+            | Message::ToolbarMeasured(_)
+            | Message::Tuning(_)
+            | Message::Undo
+            | Message::Unlink(_)
+            | Message::WindowRescaled
+            | Message::WindowUnfocused => return None,
         })
     }
 

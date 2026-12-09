@@ -76,7 +76,7 @@ Bits round to the nearest step and do not clip, so with Dither off silence stays
 
 A noise hat on the offbeat eighths, through the Bit Reducer at 6 bits and 8 kHz. Turn Rate down and listen to the hat ring. The example patch [Crushed Drums](../../examples/patches/crushed-drums.ron) adds a kick and a snare.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Crushed Hat"),

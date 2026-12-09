@@ -217,12 +217,12 @@ These details were settled while building the module.
 
 **Status:** rules 1 to 6, 10, and 11 are Implemented; run state is saved as the Transport's `run` parameter ([#73](https://github.com/brylie/LoomDSP/issues/73)). Rule 8 holds for the jumps M1 has (a reset and a time signature change). Rule 7 is Agreed for MIDI clock ([MIDI clock](#midi-clock), 2026-11-01) and Draft for the plugin host. Rules 8 and 9 are Draft.
 
-1. **One transport, owned by the engine.** Modules read it; only the transport source changes it. *Why:* every synced module must agree on where the bar starts.
+1. **One transport, owned by the engine.** Modules read it; only the transport source changes it, and Locate from the Automation dock's ruler, which asks the source through the `Controller` ([automation lanes](automation-lanes.md#locate); not built yet, M3.5). *Why:* every synced module must agree on where the bar starts.
 2. **Position is double precision.** Phases are converted to `f32` only at the end. *Why:* in `f32`, position loses sample accuracy after a few minutes. An hour-long set must stay in step.
 3. **Tempo changes keep the position.** A new tempo changes the speed from the next block on; phases never jump. *Why:* changing tempo while playing must not glitch loops or sequencers.
 4. **The transport updates at block starts.** Inside a block, position advances by a fixed amount per sample. *Why:* blocks are at most `max_block` frames (2.7 ms at 48 kHz with 128), well under what anyone hears, and modules can compute phases in a tight loop.
 5. **Nothing depends on block size.** The derived signals at a given sample are the same, bit for bit, for any block size. *Why:* block-size invariance (AGENTS.md hard rule 2). To make this hold, position is computed from an anchor, not by adding a step per block (see Engine and API).
-6. **Run state is part of the patch.** A new patch starts running. Stopping holds the position, and synced modules hold their phase. Running again continues from there; Reset returns to bar 1. *Why:* a patch opens the way it was saved. Holding when stopped matches hardware clocks in VCV Rack and Eurorack: no clock, no movement, so stopping really stops the music.
+6. **Run state is part of the patch.** A new patch starts running. Stopping holds the position, and synced modules hold their phase. Running again continues from there; Reset returns to bar 1. A Locate while stopped moves the held position, and running continues from there. *Why:* a patch opens the way it was saved. Holding when stopped matches hardware clocks in VCV Rack and Eurorack: no clock, no movement, so stopping really stops the music.
 7. **A host or MIDI clock source replaces the internal one completely.** Tempo, play state, and position come from it. *Why:* in a DAW, the patch must follow the song.
 8. **Position jumps fire no skipped triggers.** When the position jumps, bar and beat triggers do not fire for the bars that were skipped, and the jump trigger fires once. *Why:* a host looping four bars must not burst out dozens of triggers.
 9. **Sub-patches share the patch transport.** A sub-patch can take a different phase through an input. *Why:* one time base, but time can still be bent by patching.
@@ -345,7 +345,7 @@ These details were settled while building the module.
 
 - The engine owns the transport. It is not part of the schedule, so editing the patch never moves it. *Why:* adding a module while playing must not restart the bar.
 - A new engine starts running, at 120 BPM, in 4/4, at position 0.
-- The control thread changes the transport through the `Controller`: set tempo, set time signature, set running, and reset. Each change goes through the command queue, like a parameter change, and takes effect at the start of the next buffer. *Why:* no locks, and one path for every change. The Transport module ([#73](https://github.com/brylie/LoomDSP/issues/73)) and the app will use the same calls.
+- The control thread changes the transport through the `Controller`: set tempo, set time signature, set running, reset, and `locate` (a position in beats; not built yet, M3.5). Each change goes through the command queue, like a parameter change, and takes effect at the start of the next buffer. *Why:* no locks, and one path for every change. The Transport module ([#73](https://github.com/brylie/LoomDSP/issues/73)) and the app will use the same calls.
 - Tempo is clamped to 20 to 300 BPM, as a parameter is. A time signature out of range is refused with an error, and the transport does not change. *Why:* a clamped tempo is still a sensible tempo. There is no sensible nearest value for 7/3. `TransportInfo::new`, the constructor for testing modules alone, panics on an invalid time signature for the same reason; a NaN bar phase would hide the mistake.
 
 ### Position
@@ -357,8 +357,9 @@ These details were settled while building the module.
 
 ### Jumps
 
-- In M1, the jumps are a reset and a time signature change (rule 10). Starting, stopping, and tempo changes are not jumps.
+- The jumps are a reset, a time signature change (rule 10), and a Locate (below; not built yet, M3.5). Starting, stopping, and tempo changes are not jumps.
 - A reset sets the position to 0. It counts as a jump at the first frame of the next buffer, whether the transport is running or stopped. A stopped transport stays stopped, and starts from bar 1 later.
+- **Locate** sets the position to a chosen beat, from the Automation dock's ruler. Like a reset, it moves the anchor to the first frame of the next buffer and counts as a jump there, running or stopped, so the position after it is computed from the anchor, never summed. `Controller::locate(beats)` asks for it. With a host or MIDI clock source it does nothing. Agreed, not built: M3.5 ([automation lanes](automation-lanes.md#locate), ADR-0077).
 
 ### `ProcessContext`
 

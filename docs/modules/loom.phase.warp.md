@@ -64,7 +64,7 @@ Two of them with opposite amounts undo each other, for Bend and S-curve.
 
 A beat's phase drives two hits, and the skew gives them a swing.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Swung Hits"),

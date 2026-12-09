@@ -41,7 +41,7 @@
 #
 # The Rust checks call the tasks in mise.toml, which CI runs too, so a check
 # that passes here passes the same way in CI. CI also runs the tests on
-# Windows and Linux and checks the minimum Rust version.
+# Linux and checks the minimum Rust version.
 
 # The post-* hooks only record git events for devtel (docs/dev/devtel.md);
 # they never fail. After this list changes, run `prek install` again.

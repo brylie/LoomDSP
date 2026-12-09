@@ -7,7 +7,7 @@ What to look for under each lens, where it has cost this workspace before, and w
 - **Load first.** Every wall-clock time needs the load beside it. The script samples `os.getloadavg()` before each probe and at the start and end. Up to 0.5 per core is quiet. Above 1.0 per core, do not compare wall times with another run. Above 1.5 per core, the script refuses the full local run without `--force`. On the evening of 2026-11-26 this machine ran at 13 to 20 per core, because many agents were building at once. That is normal here, so plan for it.
 - **CPU time holds up better than wall time.** User and kernel seconds for one process change little with load, because they count only the time the process ran. Their ratio is the clue: a test that spends ten times more in the kernel than in user code is walking a folder, opening files, or waiting on a system call, not computing.
 - **CI and local runs have opposite blind spots.** CI runners are quiet and start with an empty temp folder, so their per-test times are comparable from run to run, but they never see a cost that grows with the machine's state. The local probe sees that cost, but its wall times depend on the load. Report both, and treat a large gap between them for the same test as a finding in itself.
-- **Coverage instrumentation slows CPU-bound tests about two times.** The Coverage job's times are not the Linux test times. Use the macOS and Windows jobs for speed, and the Coverage job for "is it also slow on Linux".
+- **Coverage instrumentation slows CPU-bound tests about two times.** The Coverage shards' times are not the Linux test times. Use a local `mise run test` for speed, and the Coverage shards for "is it also slow on Linux".
 - **The devtel archive has no load column.** A week in which test calls got slower may be a week in which more agents ran at once. Say so when you report a trend. The number of calls in the same week is a partial check.
 
 ## 1. Fixed cost per test process
@@ -51,7 +51,7 @@ CI's per-test times are the map. Read the top of each job's list.
 
 ## 6. Coverage
 
-- **Never run coverage locally** (#876). CI's Coverage job uploads `lcov.info` as the `coverage` artifact of every run; the script downloads it with `gh run download`. Artifacts expire, so name the run and the commit. When the commit is not `HEAD`, say that line numbers may have moved.
+- **Never run coverage locally** (#876). CI's Coverage job uploads the merged `lcov.info` as the `coverage` artifact of every run; the script downloads it with `gh run download`. Artifacts expire, so name the run and the commit. When the commit is not `HEAD`, say that line numbers may have moved.
 - **Per crate, per file.** The gate is 80% of lines over the workspace (`LOOM_COVERAGE_MIN`). A crate well under the workspace average, or a file under 50%, is a place to read.
 - **Low files that are deliberate.** The window shell's event loop (`loom-ui/src/shell.rs`), the Iced bridge's window, and device capture run only with a real window or device. Their low coverage is the cost of the headless test design. The finding there is logic that could move out of the shell into a tested part, not the percentage.
 - **Public functions no test runs.** The script lists `pub fn`s none of whose body lines ran, with a count of call sites by crate. Read the count before the list:

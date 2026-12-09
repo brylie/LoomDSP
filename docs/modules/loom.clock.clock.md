@@ -83,7 +83,7 @@ Gates 2 to 4 each run at their own speed and swing. The controls in one row of t
 
 Plays a short noise burst on every eighth note.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Eighth Notes"),

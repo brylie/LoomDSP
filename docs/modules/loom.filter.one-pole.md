@@ -51,7 +51,7 @@ Low-pass and High-pass come from the same cutoff, so together they split a signa
 
 Smooths white noise through a low-pass filter.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Filtered Noise"),

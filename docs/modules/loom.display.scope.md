@@ -53,7 +53,7 @@ Window sets how much time the display shows. With Auto On, the trace starts wher
 
 Displays an LFO triangle wave before it modulates a filter cutoff.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Scope Waveform"),

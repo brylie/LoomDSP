@@ -86,7 +86,7 @@ Limit's ceiling applies before Match, Output, and Mix, so leave Match off when a
 
 A held saw that ducks on each note, with an envelope as the key.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Ducked Saw"),

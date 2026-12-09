@@ -61,7 +61,7 @@ Turn up **Glide** to slide to each new value instead of jumping. Put a bar clock
 
 A pitch that wanders on each beat, from a walk with a short glide.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Wandering Tone"),

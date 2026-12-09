@@ -17,6 +17,16 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use loom_modules::io::AUDIO_IN;
+
+/// Audio In's `mute` parameter, named from its descriptor so a reordered
+/// descriptor cannot make the feedback warning read the wrong value.
+const MUTE: usize = AUDIO_IN.param_index("mute").expect("Audio In has a mute parameter");
+/// Audio In's `active` display value: whether live input reaches the module.
+pub(crate) const ACTIVE: usize = AUDIO_IN
+    .display_index("active")
+    .expect("Audio In has an active display");
+
 /// The shortest time between two attempts to open a device.
 const RETRY_EVERY: Duration = Duration::from_secs(1);
 
@@ -398,12 +408,12 @@ impl InputSession {
             return;
         }
         let live = controller.graph().nodes().any(|(id, node)| {
-            node.descriptor.id == "loom.io.audio-in"
+            node.descriptor.id == AUDIO_IN.id
                 && node
                     .params
-                    .get(2)
-                    .is_some_and(|&mute| controller.modulated(id, 2).unwrap_or(mute) < 0.5)
-                && controller.display(id, 0).is_some_and(|active| active >= 0.5)
+                    .get(MUTE)
+                    .is_some_and(|&mute| controller.modulated(id, MUTE).unwrap_or(mute) < 0.5)
+                && controller.display(id, ACTIVE).is_some_and(|active| active >= 0.5)
         });
         if live {
             alerts.warn("Audio input is live. Use headphones, or keep the gain low, to avoid feedback.");

@@ -82,7 +82,7 @@ The Reverb places a sound in a space. Its first reflections tell the ear how lar
 
 A plucked saw in a large hall. Play a few notes and listen to each one ring on under the next. The example patch [Hall Pluck](../../examples/patches/hall-pluck.ron) plays a longer version on its own.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Plucked Hall"),

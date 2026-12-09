@@ -55,7 +55,7 @@ It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the 
 
 Filters a sawtooth wave with resonance, controlled by a MIDI note.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Resonant Filter"),

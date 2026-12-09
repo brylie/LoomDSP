@@ -56,7 +56,7 @@ Range sets the value at each edge of the frame, and a point beyond it stays at t
 
 Draws a circle from an LFO's two outputs, a quarter cycle apart.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "XY Circle"),

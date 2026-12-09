@@ -37,7 +37,7 @@ Use 1-Sample Delay to choose where a feedback loop is broken. Every loop needs a
 
 Feedback FM oscillator loop broken by a 1-sample delay.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Feedback Loop"),
