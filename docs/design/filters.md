@@ -199,10 +199,10 @@ No parameters.
 | `in` (input) | In | audio | 0 | |
 | `forward0`, `forward1`, `forward2`, `back1`, `back2` (inputs) | Forward 0 ... Back 2 | modulation | 0 | Each adds to its coefficient, in its own unit. |
 | `out` (output) | Out | audio | | |
-| `forward0`, `forward1`, `forward2` | Forward 0, Forward 1, Forward 2 | -4 to 4 | 1, 0, 0 | The books' `b0`, `b1`, `b2`. Plain numbers. |
-| `back1`, `back2` | Back 1, Back 2 | `back1` -2 to 2, `back2` -1 to 1 | 0, 0 | The books' `a1`, `a2`, with the books' sign: they are subtracted (rule 46). |
+| `forward0`, `forward1`, `forward2` | Forward 0, Forward 1, Forward 2 | -4 to 4 | 1, 0, 0 | `b0`, `b1`, `b2` in the formula (rule 46). The hover text reads "b0 in the formula: how much of the input passes now", and so on. Plain numbers. |
+| `back1`, `back2` | Back 1, Back 2 | `back1` -2 to 2, `back2` -1 to 1 | 0, 0 | `a1`, `a2` in the formula, with the books' sign: they are subtracted (rule 46). The hover text reads "a1 in the formula, subtracted: …". |
 
-The defaults pass the input unchanged. The help text names the symbol beside each label, as "Forward 0 (b0)", so a reader can match it to the formula.
+The defaults pass the input unchanged. The hover text names each knob's symbol in the formula, so a reader can match it to a recipe.
 
 ### Biquad rules
 

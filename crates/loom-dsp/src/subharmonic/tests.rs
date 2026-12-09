@@ -173,8 +173,8 @@ fn largest_step(out: &[f32], from: usize) -> f32 {
     out[from..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
 }
 
-/// Rule 7: a division change fades from the old sub tone to the new over
-/// 10 ms, so no step is larger than the old tone's own slope plus the
+/// Rule 7: a division change fades linearly from the old sub tone to the
+/// new over 10 ms, so no step is larger than the old tone's own slope plus the
 /// fade's. At 440 Hz the new tone's lock lands a lag after the crossing, so
 /// a switch without the fade jumped by up to 43% of the level.
 #[test]
@@ -190,9 +190,9 @@ fn a_division_change_crossfades() {
             assert_eq!(sub.division(), new);
             let before = largest_step(&out[12_000..24_000], 0);
             let after = largest_step(&out, 24_000);
-            // The fade's gains move at most `π/2` over 10 ms, at a level
-            // of 0.5, on each of two tones.
-            let fade = 2.0 * 0.5 * std::f32::consts::FRAC_PI_2 / (0.01 * RATE);
+            // The fade's linear gains move by 1 over 10 ms, at a level of
+            // 0.5, on each of two tones.
+            let fade = 2.0 * 0.5 / (0.01 * RATE);
             assert!(
                 after < before + fade,
                 "{hz} Hz, 2 to {new}: {after} against {before} + {fade}"
@@ -201,26 +201,77 @@ fn a_division_change_crossfades() {
     }
 }
 
-/// Rule 4: after an abrupt stop the sub tone falls with the level's 50 ms
-/// fall, with no step: a period with no crossing ends the level's window.
+/// Rules 3 and 4: a stop never steps the sub tone. The stop sweeps 16
+/// phases of the input at 55, 110, and 440 Hz, abrupt and with a 10 ms
+/// linear release. A crossing during the stop, such as the detection
+/// copy's ring, only trims the phase over a cycle, so every step stays
+/// within twice the tone's own largest slope, `level × 2π f / division`
+/// per frame. Two periods and 50 ms after the stop the level is at most
+/// `e^-1` of what it was.
 #[test]
-fn an_abrupt_stop_fades_out() {
+fn a_stop_never_steps() {
     for hz in [55.0, 110.0, 440.0] {
-        let mut input = sine(hz, 0.5, 0.5);
-        // Stop at a peak, the worst case for a step.
-        let stop = (0.25 * RATE as f64 + 0.25 * RATE as f64 / hz) as usize;
-        input[stop..].fill(0.0);
-        input.extend(std::iter::repeat_n(0.0, 24_000));
-        let out = render(&input, 2);
-        let before = largest_step(&out[stop - 12_000..stop], 0);
-        let after = largest_step(&out, stop);
-        assert!(after <= 1.05 * before, "{hz} Hz: {after} against {before}");
-        // Two periods to close the windows, then 50 ms: the level is at
-        // most `e^-1` of 0.5.
-        let late = stop + (2.0 * RATE as f64 / hz) as usize + 2_400;
-        let peak = out[late..].iter().fold(0.0_f32, |m, y| m.max(y.abs()));
-        assert!(peak < 0.5 * (-1.0_f32).exp() * 1.05, "{hz} Hz: {peak}");
+        let slope = 0.5 * std::f32::consts::TAU * hz as f32 / 2.0 / RATE;
+        for release in [0usize, 480] {
+            for k in 0..16 {
+                let period = f64::from(RATE) / hz;
+                let stop = 12_000 + (k as f64 * period / 16.0) as usize;
+                let input: Vec<f32> = sine(hz, 0.5, 0.75)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(n, x)| {
+                        let gain = if n < stop {
+                            1.0
+                        } else if release == 0 {
+                            0.0
+                        } else {
+                            (1.0 - (n - stop) as f32 / release as f32).max(0.0)
+                        };
+                        x * gain
+                    })
+                    .collect();
+                let out = render(&input, 2);
+                let after = largest_step(&out, stop);
+                assert!(
+                    after <= 2.0 * slope,
+                    "{hz} Hz, release {release}, phase {k}/16: {after} against {slope}"
+                );
+                let late = stop + release + (2.0 * period) as usize + 2_400;
+                let peak = out[late..late + 480].iter().fold(0.0_f32, |m, y| m.max(y.abs()));
+                assert!(peak < 0.5 * (-1.0_f32).exp() * 1.05, "{hz} Hz: {peak}");
+            }
+        }
     }
+}
+
+/// Rule 5: a new note after 0.2 s of silence plays nothing of the old
+/// pitch. The forget fades the old tone out and drops its period, so the
+/// sub is silent until the new period is found, and then plays half of it.
+#[test]
+fn a_new_note_after_a_rest_starts_silent() {
+    let mut input = sine(110.0, 0.5, 0.3);
+    input.extend(std::iter::repeat_n(0.0, 9_600));
+    let start = input.len();
+    input.extend(sine(55.0, 0.5, 0.5));
+    let mut sub = Subharmonic::new(RATE);
+    let mut locked = None;
+    for (n, &x) in input.iter().enumerate() {
+        let y = sub.tick(x, 2);
+        if n >= start && locked.is_none() {
+            match sub.frequency() {
+                Some(hz) => locked = Some((n, hz)),
+                None => assert!(y.abs() <= 0.05, "frame {}: {y} before the lock", n - start),
+            }
+        }
+    }
+    let (at, hz) = locked.expect("the new note locks");
+    assert!((hz - 27.5).abs() < 0.3, "{hz} Hz");
+    // Three cycles of the new note: one to start, two to confirm.
+    assert!(
+        at - start <= (3.2 * f64::from(RATE) / 55.0) as usize,
+        "{} frames",
+        at - start
+    );
 }
 
 /// Rule 1: a period outside 20 Hz to 2 kHz is ignored.

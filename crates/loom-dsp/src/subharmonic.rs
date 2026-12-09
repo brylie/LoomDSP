@@ -38,12 +38,12 @@ const HIGHEST_HZ: f64 = 2_000.0;
 /// How long without a crossing before the next crossing starts a new
 /// measurement (rule 5).
 const FORGET_SECONDS: f64 = 0.1;
-/// The crossfade from the old division's sub tone to the new one's, in
-/// seconds (rule 7).
+/// The crossfade from the old division's sub tone to the new one's, and
+/// the fade out once the period is forgotten, in seconds (rules 5 and 7).
 const FADE_SECONDS: f32 = 0.01;
 /// How far a new period may lie from the last, as a share of it, and be
-/// taken at once. A larger jump waits for the next crossing to confirm it
-/// (rule 1).
+/// taken at once. A larger jump, and a first period, wait for the next
+/// crossing to confirm it (rule 1).
 const JUMP: f64 = 0.125;
 /// The crossing count wraps at a multiple of every division from 2 to 8,
 /// so `count mod division` never jumps.
@@ -98,6 +98,13 @@ pub struct Subharmonic {
     fade_step: f32,
     /// The sub tone's phase, 0 to 1.
     phase: f64,
+    /// A phase correction spread over the next input cycle: added to the
+    /// phase each frame, for `trim_left` more frames (rule 3).
+    trim: f64,
+    trim_left: f64,
+    /// The gain of the fade out after the period is forgotten, from 1 to 0
+    /// (rule 5).
+    release: Option<f32>,
     /// The input's largest magnitude since the last crossing.
     cycle_peak: f32,
     /// The input's peak over its last whole cycle.
@@ -134,6 +141,9 @@ impl Subharmonic {
             fade: 0.0,
             fade_step: 1.0 / (FADE_SECONDS * sample_rate),
             phase: 0.0,
+            trim: 0.0,
+            trim_left: 0.0,
+            release: None,
             cycle_peak: 0.0,
             held_peak: 0.0,
             level: 0.0,
@@ -185,13 +195,23 @@ impl Subharmonic {
         if let Some(past) = self.crossing(copy) {
             self.on_crossing(past);
         } else {
-            if self.age > FORGET_SECONDS * f64::from(self.sample_rate) {
+            if self.seen && self.age > FORGET_SECONDS * f64::from(self.sample_rate) {
                 // Rule 5: after 100 ms with no crossing, the next one starts
-                // a new measurement rather than a period from the last.
+                // a new measurement, and the sub tone fades out over 10 ms
+                // before its period is dropped.
                 self.seen = false;
+                if self.period.is_some() && self.release.is_none() {
+                    self.release = Some(1.0);
+                }
             }
             if let Some(period) = self.period {
-                self.phase = (self.phase + 1.0 / (f64::from(self.division) * period)).fract();
+                let mut step = 1.0 / (f64::from(self.division) * period);
+                if self.trim_left > 0.0 {
+                    // Rule 3: the lock's correction, spread over a cycle.
+                    step += self.trim * self.trim_left.min(1.0);
+                    self.trim_left -= 1.0;
+                }
+                self.phase = (self.phase + step).rem_euclid(1.0);
                 if self.window > period {
                     // Rule 4: a period with no crossing still ends the
                     // level's window, so a stopped input's level falls.
@@ -203,24 +223,33 @@ impl Subharmonic {
         }
         self.follow_fade();
         self.follow_level();
-        let Some(_) = self.period else {
-            return 0.0;
-        };
-        if self.level == 0.0 && !self.seen {
-            // Rule 5: the period goes once the level has fallen to exact 0.
-            self.period = None;
-            self.old = None;
+        let mut gain = 1.0;
+        if let Some(release) = self.release.as_mut() {
+            *release -= self.fade_step;
+            if *release <= 0.0 {
+                // Rule 5: faded out, so the period goes with no step.
+                self.release = None;
+                self.period = None;
+                self.candidate = None;
+                self.old = None;
+                self.trim_left = 0.0;
+                return 0.0;
+            }
+            gain = *release;
+        }
+        if self.period.is_none() {
             return 0.0;
         }
         let new = (TAU * self.phase).sin();
         let tone = match self.old {
             Some((_, phase)) => {
-                let (old_gain, new_gain) = blend::equal_power(self.fade);
+                // Rule 7: linear gains, as both tones start together.
+                let (old_gain, new_gain) = blend::linear(self.fade);
                 f64::from(old_gain) * (TAU * phase).sin() + f64::from(new_gain) * new
             }
             None => new,
         };
-        (f64::from(self.level) * tone) as f32
+        (f64::from(gain * self.level) * tone) as f32
     }
 
     /// Moves the old division's phase on and the fade toward the new
@@ -296,12 +325,20 @@ impl Subharmonic {
         let rate = f64::from(self.sample_rate);
         let in_range = interval >= rate / HIGHEST_HZ && interval <= rate / LOWEST_HZ;
         let near = |period: f64| (interval / period - 1.0).abs() <= JUMP;
+        // A first lock sets the phase; any later one trims it (rule 3).
+        let mut fresh = self.period.is_none();
         match self.period {
-            Some(period) if !near(period) => {
-                // A jump, or a stray crossing such as the detection copy's
-                // ring after an abrupt stop: taken only when the next
-                // crossing confirms it. Until then the crossing is not
-                // counted, and the phase runs on.
+            Some(period) if near(period) => {
+                if in_range {
+                    self.period = Some(interval);
+                }
+                self.candidate = None;
+            }
+            _ => {
+                // A first period, a jump, or a stray crossing such as the
+                // detection copy's ring after an abrupt stop: taken only
+                // when the next crossing confirms it. Until then the
+                // crossing is not counted, and the phase runs on.
                 if in_range && self.candidate.is_some_and(near) {
                     self.period = Some(interval);
                     self.candidate = None;
@@ -309,12 +346,6 @@ impl Subharmonic {
                     self.candidate = in_range.then_some(interval);
                     return;
                 }
-            }
-            _ => {
-                if in_range {
-                    self.period = Some(interval);
-                }
-                self.candidate = None;
             }
         }
         self.count = (self.count + 1) % COUNT_WRAP;
@@ -328,6 +359,8 @@ impl Subharmonic {
             self.division = division;
             self.count = 0;
             self.pending = None;
+            // The new tone fades in from 0, so its phase is set.
+            fresh = true;
         }
         if let Some(period) = self.period {
             // The copy crosses later than the input by the detection
@@ -336,7 +369,18 @@ impl Subharmonic {
             let since = past + self.detection_lag(period);
             let division = f64::from(self.division);
             let step = f64::from(self.count % self.division) / division;
-            self.phase = (step + since / (division * period)).rem_euclid(1.0);
+            let target = (step + since / (division * period)).rem_euclid(1.0);
+            if fresh {
+                self.phase = target;
+                self.trim_left = 0.0;
+            } else {
+                // The error, the shorter way round, closes over the next
+                // input cycle as a small change of frequency, so the sub
+                // tone never jumps (rule 3).
+                let error = (target - self.phase + 0.5).rem_euclid(1.0) - 0.5;
+                self.trim = error / period;
+                self.trim_left = period;
+            }
         }
     }
 
