@@ -18,6 +18,9 @@ use loom_core::{
 use loom_dsp::random::Rng;
 use loom_dsp::voice::{MAX_VOICES, NoteId};
 
+#[cfg(test)]
+mod tests;
+
 /// `loom.note.strum` (MT-NOTE-03): spreads the notes of a chord in time.
 pub static STRUM: ModuleDescriptor = ModuleDescriptor {
     id: "loom.note.strum",

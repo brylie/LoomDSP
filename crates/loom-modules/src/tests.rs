@@ -170,6 +170,8 @@ fn panels_follow_the_spec() {
                 ("loom.pitch.quantise", "scale"),
                 ("loom.mod.envelope", "loop"),
                 ("loom.note.chord", "read"),
+                // Chord's step reader, shared, so it keeps Chord's key.
+                ("loom.note.arpeggiator", "read"),
                 ("loom.note.chord", "mode"),
                 ("loom.note.strum", "direction"),
                 ("loom.note.strum", "mode"),
@@ -943,7 +945,7 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 
 /// Keys that use other words than their labels, each for a reason
 /// (port-and-parameter-text.md, Keys).
-const KEYS_NOT_FROM_LABELS: [(&str, &str); 7] = [
+const KEYS_NOT_FROM_LABELS: [(&str, &str); 8] = [
     // A light named for its event, captioned with the event's verb.
     ("loom.clock.counter", "wrapped"),
     // The echo time now, a display; its label is what a player calls it.
@@ -955,6 +957,8 @@ const KEYS_NOT_FROM_LABELS: [(&str, &str); 7] = [
     ("loom.pitch.scale", "active"),
     // Left as they are by the audit's ruling (ADR-0076, Q9).
     ("loom.note.chord", "read"),
+    // Chord's step reader, shared, so it keeps Chord's key.
+    ("loom.note.arpeggiator", "read"),
     ("loom.display.number", "show"),
 ];
 
