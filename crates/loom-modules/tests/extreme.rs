@@ -9,7 +9,7 @@ use crate::common;
 use common::{choice_options, dsp_modules, failure, in_part, in_parts};
 use loom_core::{ModuleDescriptor, TransportSettings};
 use loom_modules::{ALL, level, math, mix};
-use loom_test::{EXTREME_RENDER, Harness, Signal};
+use loom_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
 /// Inputs where a huge value rightly leaves a module different from a clean
 /// render, and why: `(module, input, reason)`. The module must still stay finite
@@ -42,6 +42,12 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "gate",
         "A huge gate is a real rising edge, so a note really plays, and its released voice holds the note's values until its next note (polyphony spec, rule 24).",
     ),
+    ("loom.note.arpeggiator", "gate", NOTE_HOLDS),
+    ("loom.note.arpeggiator", "pitch", NOTE_HOLDS),
+    ("loom.note.arpeggiator", "velocity", NOTE_HOLDS),
+    ("loom.note.hold", "gate", NOTE_HOLDS),
+    ("loom.note.repeat", "gate", NOTE_HOLDS),
+    ("loom.note.strum", "gate", NOTE_HOLDS),
     ("loom.osc.pulse", "pitch", OWN_PHASE_PITCH),
     ("loom.osc.saw", "pitch", OWN_PHASE_PITCH),
     ("loom.osc.sine", "pitch", OWN_PHASE_PITCH),
@@ -83,6 +89,53 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
     ),
 ];
+
+/// Why a note source keeps a huge note: a huge gate is a real rising edge, so
+/// a note really plays, with the values its source read at the rise (note
+/// effects, rules for sources, rule 3), and its voice holds them after it ends
+/// until its next note (polyphony spec, rule 24).
+const NOTE_HOLDS: &str = "A huge gate is a real rising edge, so a note really plays, with the values read at its rise, and its released voice holds them until its next note (polyphony spec, rule 24).";
+
+/// Note sources that only have to stay finite with every input huge at once,
+/// in the runs of the shared check each entry names (`None`: every run;
+/// `Some(busy)`: only runs on busy or on default inputs), and recover in a
+/// longer one ([`every_note_source_recovers_after_clean_notes`]). Each reads a note's values at its rise (note effects, rules
+/// for sources, rule 3), and a released voice holds them until its next note
+/// (polyphony spec, rule 24). With up to 8 voices taken in turn, the voice of
+/// the huge note may not be taken again before the check ends; the
+/// Arpeggiator keeps a key's values while it is down, and the busy gate holds
+/// it past the check on default inputs, whose gate stays high; Note Repeat's
+/// copies of the huge note go on for a second at the defaults. So neither
+/// recovery nor the next edge bounds them.
+const NOTE_SOURCES_HOLD: &[(&str, Option<bool>)] = &[
+    ("loom.note.arpeggiator", Some(false)),
+    ("loom.note.hold", None),
+    ("loom.note.repeat", None),
+    ("loom.note.strum", None),
+];
+
+/// Note sources that only have to stay bounded with every input huge at
+/// once, in the shared check's runs on busy inputs: the busy gate falls, the
+/// last release ends the Arpeggiator's note, and the released voice holds the
+/// huge values (polyphony spec, rule 24) until the next note, after the
+/// check's window. [`every_note_source_recovers_after_clean_notes`] sees them
+/// recover.
+const NOTE_SOURCES_BOUNDED_ON_BUSY: &[&str] = &["loom.note.arpeggiator"];
+
+/// Inputs that only have to stay finite, one at a time, in the shared check's
+/// runs on busy inputs, and recover in a longer one
+/// ([`every_note_source_recovers_after_clean_notes`]), each with its reason:
+/// Note Repeat reads them at a note's rise, and the copies of a note that took
+/// the huge value go on past the next edge (a second at the defaults).
+const FINITE_INPUTS: &[(&str, &str, &str)] = &[
+    ("loom.note.repeat", "pitch", REPEAT_COPIES),
+    ("loom.note.repeat", "pressure", REPEAT_COPIES),
+    ("loom.note.repeat", "timbre", REPEAT_COPIES),
+    ("loom.note.repeat", "velocity", REPEAT_COPIES),
+];
+
+/// Why Note Repeat keeps a huge value read at a rise.
+const REPEAT_COPIES: &str = "Each copy takes the value its note had at its rise, and at the defaults the copies go on for a second, past the next edge.";
 
 /// Why the Comb Filter keeps a huge peak: in Peaks its loop rings a guarded
 /// peak down at the default 90% feedback (filters.md, rule 19).
@@ -160,9 +213,13 @@ impl Run {
         }
     }
 
-    /// True when this run only has to stay finite ([`HOLDS_UNTIL_NEXT_TRIGGER`]).
+    /// True when this run only has to stay finite ([`NOTE_SOURCES_HOLD`],
+    /// [`HOLDS_UNTIL_NEXT_TRIGGER`]).
     fn holds(&self) -> bool {
-        !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
+        NOTE_SOURCES_HOLD
+            .iter()
+            .any(|(id, busy)| *id == self.descriptor.id && busy.is_none_or(|busy| busy == self.busy))
+            || !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
     }
 
     /// True when `entry` of [`HOLDS_UNTIL_NEXT_TRIGGER`] names this run's
@@ -382,13 +439,23 @@ fn turned_up(descriptor: &'static ModuleDescriptor, harness: Harness) -> Harness
 }
 
 /// Every input of every DSP module in part `part` ([`in_part`]), on
-/// `running` and `busy`: one with an exception stays bounded, and any other
-/// recovers. Panics with all that fail, not only the first.
+/// `running` and `busy`: one in [`FINITE_INPUTS`] stays finite, one with an
+/// exception stays bounded, and any other recovers. Panics with all that fail, not only the first.
 fn check_all(part: usize, running: bool, busy: bool) {
     let mut failed = Vec::new();
     for descriptor in in_part(dsp_modules(), part) {
         let harness = harness(descriptor, running, busy);
-        for port in descriptor.inputs {
+        let finite = |name: &str| {
+            busy && FINITE_INPUTS
+                .iter()
+                .any(|(id, input, _)| *id == descriptor.id && *input == name)
+        };
+        if descriptor.inputs.iter().any(|port| finite(port.name)) {
+            // The harness has no finite check for one input, so every input
+            // takes it, which those that recover pass too.
+            failed.extend(failure(descriptor.id, || harness.check_extreme_finite()));
+        }
+        for port in descriptor.inputs.iter().filter(|port| !finite(port.name)) {
             let excused = EXCEPTIONS
                 .iter()
                 .any(|(id, input, _)| *id == descriptor.id && *input == port.name);
@@ -437,7 +504,7 @@ fn check_all_at_once(part: usize, running: bool, busy: bool) {
             let message = failure(descriptor.id, || {
                 if run.holds() {
                     run.harness().check_extreme_finite_all();
-                } else if all_input_excused(&run) {
+                } else if all_input_excused(&run) || run.busy && NOTE_SOURCES_BOUNDED_ON_BUSY.contains(&descriptor.id) {
                     run.harness().check_extreme_stays_bounded_all();
                 } else {
                     run.harness().check_extreme_recovery_all();
@@ -748,6 +815,211 @@ fn drive_recovers_with_low_cut_at_its_top() {
                 .param("mode", mode as f32)
                 .param("low_cut", lowcut)
                 .check_extreme_recovery_all();
+        }
+    }
+}
+
+/// Each note source in [`NOTE_SOURCES_HOLD`] still fails the bounded check
+/// with every input huge in every run its entry excuses, so the list cannot
+/// go stale or excuse more than it needs.
+#[test]
+fn every_note_source_hold_is_needed() {
+    let mut unneeded = Vec::new();
+    for (id, busy) in NOTE_SOURCES_HOLD {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        let runs = RUNS
+            .into_iter()
+            .filter(|(_, run_busy)| busy.is_none_or(|busy| busy == *run_busy))
+            .flat_map(|(running, run_busy)| Run::each(descriptor, running, run_busy));
+        for run in runs {
+            if failure(id, || run.harness().check_extreme_stays_bounded_all()).is_none() {
+                let running = if run.running { "playing" } else { "stopped" };
+                unneeded.push(format!("{id}, {}, {running}", run.what()));
+            }
+        }
+    }
+    assert!(
+        unneeded.is_empty(),
+        "these runs return to a normal size with every input huge, so their entry is too wide:\n{}",
+        unneeded.join("\n")
+    );
+}
+
+/// Each note source in [`NOTE_SOURCES_BOUNDED_ON_BUSY`] still fails the
+/// recovery check with every input huge in every run on busy inputs, and is
+/// in [`NOTE_SOURCES_HOLD`], so a longer check sees it recover.
+#[test]
+fn every_bounded_note_source_is_needed() {
+    let mut unneeded = Vec::new();
+    for id in NOTE_SOURCES_BOUNDED_ON_BUSY {
+        assert!(
+            NOTE_SOURCES_HOLD.iter().any(|(held, _)| held == id),
+            "{id} is not in NOTE_SOURCES_HOLD, so no check sees it recover"
+        );
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        for running in [false, true] {
+            for run in Run::each(descriptor, running, true) {
+                if failure(id, || run.harness().check_extreme_recovery_all()).is_none() {
+                    unneeded.push(format!("{id}, {}, running {running}", run.what()));
+                }
+            }
+        }
+    }
+    assert!(
+        unneeded.is_empty(),
+        "these runs recover with every input huge, so they need no entry:\n{}",
+        unneeded.join("\n")
+    );
+}
+
+/// Each input in [`FINITE_INPUTS`] still fails the bounded check in every
+/// run on busy inputs, the runs it excuses, so the list cannot go stale; and
+/// its module is in [`NOTE_SOURCES_HOLD`], so
+/// [`every_note_source_recovers_after_clean_notes`] checks that it recovers.
+#[test]
+fn every_finite_input_is_needed() {
+    let mut unneeded = Vec::new();
+    for (id, input, _) in FINITE_INPUTS {
+        assert!(
+            NOTE_SOURCES_HOLD.iter().any(|(held, _)| held == id),
+            "{id} is in FINITE_INPUTS but not NOTE_SOURCES_HOLD, so no check sees it recover"
+        );
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        for running in [false, true] {
+            if failure(id, || {
+                harness(descriptor, running, true).check_extreme_stays_bounded_on(input)
+            })
+            .is_none()
+            {
+                unneeded.push(format!("{id} `{input}`, running {running}"));
+            }
+        }
+    }
+    assert!(
+        unneeded.is_empty(),
+        "these inputs return to a normal size on busy inputs, so they need no entry:\n{}",
+        unneeded.join("\n")
+    );
+}
+
+/// How many periods of the busy signal [`note_source_recovers`] renders.
+/// The busy gate rises once a period, so the source plays a clean note in
+/// each after the huge one.
+const NOTE_PERIODS: usize = 6;
+
+/// The busy signal's period: one rise of its gate, in frames.
+const BUSY_PERIOD: usize = EXTREME_RENDER / 2;
+
+/// The busy signal, as `Signal::extreme_busy` makes it, on frame `frame`,
+/// for the inputs that also take a huge value. The others, and every input of
+/// the clean render, take `Signal::extreme_busy` itself, so if this copy
+/// drifted from it, no render would match the clean one.
+fn busy(frame: usize) -> f32 {
+    0.75 * (frame as f64 * std::f64::consts::TAU * 2.0 / 48_000.0).sin() as f32
+}
+
+/// `run` on busy inputs, at one voice, rendered for [`NOTE_PERIODS`] with
+/// `value` then `flipped` on the inputs `huge` over the shared check's window.
+fn note_source_render(run: &Run, huge: &[&'static str], (value, flipped): (f32, f32)) -> loom_test::Render {
+    let huge_window = move |frame: usize| match frame {
+        f if (EXTREME_START..EXTREME_FLIP).contains(&f) => Some(value),
+        f if (EXTREME_FLIP..EXTREME_START + EXTREME_FRAMES).contains(&f) => Some(flipped),
+        _ => None,
+    };
+    let harness = run
+        .descriptor
+        .inputs
+        .iter()
+        .fold(Harness::new(run.descriptor), |h, port| {
+            let signal = if huge.contains(&port.name) {
+                Signal::from_fn(move |f| huge_window(f).unwrap_or(busy(f)))
+            } else {
+                Signal::extreme_busy()
+            };
+            h.input(port.name, signal)
+        })
+        .frames(NOTE_PERIODS * BUSY_PERIOD)
+        .transport(TransportSettings {
+            running: run.running,
+            ..TransportSettings::default()
+        })
+        .param("voices", 1.0);
+    match run.option {
+        // A run of the voice count is the same run at one voice.
+        Some(("voices", _)) | None => harness,
+        Some((name, value)) => harness.param(name, value),
+    }
+    .render()
+}
+
+/// Panics unless `run` of a note source, at one voice with huge values on
+/// the inputs `huge`, plays its last period of busy notes as a clean render
+/// does: the huge note is gone once clean notes have taken its voice.
+fn note_source_recovers(run: &Run, huge: &[&'static str]) {
+    let clean = note_source_render(run, &[], (0.0, 0.0));
+    let from = (NOTE_PERIODS - 1) * BUSY_PERIOD;
+    let mut touched = false;
+    for pair in [(f32::MAX, f32::MAX), (-f32::MAX, -f32::MAX), (f32::MAX, -f32::MAX)] {
+        let render = note_source_render(run, huge, pair);
+        for output in run.descriptor.outputs {
+            let (a, b) = (
+                render.voice_output(output.name, 0, 0),
+                clean.voice_output(output.name, 0, 0),
+            );
+            let peak = b.iter().fold(1.0f32, |peak, v| peak.max(v.abs()));
+            touched |= (0..from).any(|f| (a[f] - b[f]).abs() > peak * 1e-3);
+            if let Some(frame) = (from..a.len()).find(|&f| (a[f] - b[f]).abs() > peak * 1e-3) {
+                panic!(
+                    "{}, {}: after {:e} then {:e} on {huge:?}, output `{}` is {} at frame {frame}, but {} on a clean render",
+                    run.descriptor.id,
+                    run.what(),
+                    pair.0,
+                    pair.1,
+                    output.name,
+                    a[frame],
+                    b[frame]
+                );
+            }
+        }
+    }
+    // The huge values changed the notes, so the match at the end is a recovery.
+    assert!(
+        touched,
+        "{}, {}: huge values on {huge:?} change nothing",
+        run.descriptor.id,
+        run.what()
+    );
+}
+
+/// Each note source the shared check lets off with finite outputs
+/// ([`NOTE_SOURCES_HOLD`], [`FINITE_INPUTS`]) still recovers: at one voice
+/// on busy inputs, once clean notes have followed the huge one, in every run
+/// of its choices, with every input huge at once and with each listed input
+/// alone. So the lists cannot hide a module that sticks.
+#[test]
+fn every_note_source_recovers_after_clean_notes() {
+    for (id, _) in NOTE_SOURCES_HOLD {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == *id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        let every: Vec<&'static str> = descriptor.inputs.iter().map(|port| port.name).collect();
+        for running in [false, true] {
+            for run in Run::each(descriptor, running, true) {
+                note_source_recovers(&run, &every);
+                for (_, input, _) in FINITE_INPUTS.iter().filter(|(module, ..)| module == id) {
+                    note_source_recovers(&run, &[input]);
+                }
+            }
         }
     }
 }

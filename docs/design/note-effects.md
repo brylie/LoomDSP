@@ -3,17 +3,17 @@
 Modules that change notes on their way to a synth, and modules a player plays or reads to check a setup: pitch math, note filters, random variation, and the shared rules they follow.
 
 - **Kind:** living specification.
-- **Status:** Implemented: the shared rules, the shared halves of a note source, Pitch math, Note filter, and Note variation. Agreed with the M3 navigator on 2026-12-08 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
+- **Status:** Implemented: the shared rules, the rules for sources, the shared halves of a note source, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, and Note repeat. Agreed with the M3 navigator on 2026-12-08 ([#997](https://github.com/brylie/LoomDSP/issues/997), [#1003](https://github.com/brylie/LoomDSP/issues/1003)).
 - **Decision behind it:** [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes are per-voice signals), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals).
 - **Use case and requirements:** UC2 (live play), UC10 (sequence chords and note clips). FR-LIB-13, FR-VOICE-02 to FR-VOICE-04.
 - **Background:** [Voices and polyphony](../learn/voices-and-polyphony.md), [Notes and chords](../learn/notes-and-chords.md), [Pitch](../learn/pitch.md), [Repeatable randomness](../learn/repeatable-randomness.md).
 - **Prior art:** none needed. Transposing by scale steps and random humanising are common ideas in music software; the rules and names here are our own.
 - **Issues:** [#997](https://github.com/brylie/LoomDSP/issues/997) (note effects), [#1003](https://github.com/brylie/LoomDSP/issues/1003) (players and monitors).
-- **Code:** `crates/loom-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`), `crates/loom-modules/src/pitch/math.rs`, and `loom_theory::snap::steps_from` (`crates/loom-theory/src/snap.rs`). Tests are in `crates/loom-modules/tests/pitch_math.rs`, `note_filter.rs`, and `note_variation.rs`, with reference renders in `tests/reference.rs`.
+- **Code:** `crates/loom-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`, `hold.rs`, `strum.rs`, `arpeggiator.rs`, `repeat.rs`), `crates/loom-modules/src/pitch/math.rs`, and `loom_theory::snap::steps_from` (`crates/loom-theory/src/snap.rs`). Tests are in `crates/loom-modules/tests/pitch_math.rs`, `note_filter.rs`, `note_variation.rs`, `note_hold.rs`, `strum.rs`, `arpeggiator.rs`, and `note_repeat.rs`, with reference renders in `tests/reference.rs`.
 
 ## Goal
 
-> I play chords on my keyboard into an 8-voice synth. I put Pitch math after Note input and set it to 2 scale steps, so every chord is a third higher and stays in key. I add Note filter to send my low notes to a bass and the rest to a pad. Then Note variation makes the pad a little loose: some notes start a few milliseconds late and some a little softer, and the same patch plays the same way each time it loads.
+> I play chords on my keyboard into an 8-voice synth. I put Pitch math after Note input and set it to 2 scale steps, so every chord is a third higher and stays in key. I add Note filter to send my low notes to a bass and the rest to a pad. Then Note variation makes the pad a little loose: some notes start a few milliseconds late and some a little softer, and the same patch plays the same way each time it loads. For a second part I latch the chord with Note hold, arpeggiate it in time with the bar, strum the pad's chords, and let Note repeat echo the lead in scale steps.
 
 ## Which modules see every voice
 
@@ -24,7 +24,7 @@ A note effect is one of two kinds. The question that sorts them: does it need to
 | **Per voice.** No. | Its note inputs are `Downmix`, so a bundle makes it run once per voice ([polyphony](polyphony.md), rule 4). Each copy changes the note on its own voice. | Nothing new: the engine copies it, and it allocates no voice. |
 | **Source.** Yes. | `Channels::Voices` note inputs, the shared allocator, the five outputs, and `voices`, `mode`, and `level` ([polyphony](polyphony.md), rules 12, 18 to 28). | It runs as one instance and hands its notes to its own voices. |
 
-Pitch math, Note filter, and Note variation are per voice.
+Pitch math, Note filter, and Note variation are per voice. Note hold, Strum, Arpeggiator, and Note repeat are sources ([rules for sources](#rules-for-sources)).
 
 ## Rules
 
@@ -115,6 +115,109 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 *Not a duplicate:* Chance passes triggers, and Random makes values; this changes a note as a note, so its pitch, gate, and velocity stay together.
 
+## Rules for sources
+
+Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to the ones above.
+
+1. **Order in a frame,** unless its section says otherwise (Arpeggiator): `reset` where there is one; the input's note-offs; the notes the module scheduled that fall due on this frame, ends before starts; the input's note-ons; then each held input note's latest values reach the voice that plays it. The outputs are written last. *Why ends first:* an ending note frees its voice for a new one on the same frame, as on Voice assigner.
+2. **A scheduled note is a note-on later,** through the same allocator as every other note, so it steals and takes a one-sample low by the polyphony rules (rules 20 and 21). *Why:* this is the per-voice model of [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) under load (risk R-12). A note effect that delays or adds notes needs no event cable: it keeps a fixed list of future note-ons and note-offs in frames.
+3. **A fixed list.** Each source keeps its future notes in a list of fixed size, stated in its section, ordered by frame and then by the order they were added. Its section says what is dropped when the list is full. Nothing is allocated while the module runs (hard rule 1).
+4. **`Module::reset`** clears the list and the held notes. A transport stop or jump clears neither the list nor the held notes. The Arpeggiator's section says what a stop does to the note it plays.
+5. **The voice count** starts at 8 on Note hold, Strum, and Note repeat, which play several notes at once, and at 1 on Arpeggiator, which plays one at a time ([polyphony](polyphony.md), rule 12). `mode` starts at Oldest with 8 voices and Legato with 1.
+6. **Pressure and timbre** follow the input note while its key is held, as on Voice assigner. A note that outlives its key, or a copy the module makes, keeps the values it had when its key was released or it was made.
+
+## Note hold (MT-NOTE-06)
+
+`loom.note.hold`: sets or scales how long notes last, or keeps them sounding after the keys are released. A source.
+
+| | |
+|---|---|
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
+| Outputs | The five note outputs. |
+| Parameters | `length_mode`: 0 From input (default), 1 Seconds, 2 Notes, 3 Scaled. `length`: 0.001 to 10 s, logarithmic, default 0.25 (Seconds only). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/4 (Notes only). `factor`: 1 to 8, default 2 (Scaled only). `latch`: 0 Off (default), 1 On. `voices` default 8, `mode` default Oldest. |
+| Panel | `length_mode`, `latch`, and `mode` as selects on the top row; `length`, `note` (captioned "Length"), and `factor` as knobs below, of which one shows by the mode, and `voices` as a number 6 units wide. 18 × 6. |
+
+- **A note is keyed by its pitch,** not by its input voice: its `NoteId` is the pitch's bits, as on Chord. *Why:* a held note outlives its key, and the source upstream gives that input voice to the next key. A key pressed again on a pitch that still sounds retriggers its voice (polyphony, rule 22) and does not play it twice. Two keys down on one pitch hand the note to the later key: the note follows that key, and the earlier key's release does nothing.
+- **How long a note lasts,** by `length_mode`, decided on its rise (rule 3):
+  - **From input:** it ends when its key is released.
+  - **Seconds** and **Notes:** it ends `length`, or `note` at the tempo of its rise frame, after its rise, whether the key is still down or not.
+  - **Scaled:** it ends at rise + `factor` × (release − rise), so a factor of 2 doubles each note. *Why at least 1:* a note's length is known only when its key is released, and a factor below 1 would need to end the note before that.
+- **`hold`** is a sustain pedal. A note whose end comes while `hold` is high keeps sounding, and every such note ends on the frame `hold` falls, in the order they were held. A note that has not reached its end goes on as it would.
+- **`latch`:** while On, a note whose end comes keeps sounding. The latched notes end on the frame of the next key press after every key was up, before the new note starts. Turning `latch` Off ends them on that frame, unless `hold` keeps them. *Why:* the usual latch for chords and arpeggios. An Arpeggiator after Note hold with `latch` On keeps playing a chord after the hands leave the keys.
+- **The list** holds up to 32 sounding notes with their ends. When it is full, the note that started first ends to make room. A note that the allocator steals stays in the list until its end, which then changes nothing.
+- **Words:** module "Sets or scales how long notes last, or keeps them sounding after the keys are released." `length_mode` "From input: notes end with their keys. Seconds and Notes: each lasts the set length. Scaled: each lasts Factor times its key's length." `length` "How long each note lasts." `note` "How long each note lasts, as a note length at the tempo when it starts." `factor` "How many times longer than its key each note lasts." `latch` "On: notes keep sounding after their keys are released, until the next key is pressed." `hold` "While high, notes keep sounding after they end, until it falls."
+
+*Not a duplicate:* Gate shaper sets the length of one gate per voice copy. It cannot keep a note after the source upstream reuses its voice, and it has no sustain or latch.
+
+## Strum (MT-NOTE-03)
+
+`loom.note.strum`: spreads the notes of a chord in time, from low to high or high to low. A source.
+
+| | |
+|---|---|
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default 0). |
+| Outputs | The five note outputs. |
+| Parameters | `time`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0.03. `direction`: 0 Up (default), 1 Down, 2 Alternate, 3 Random. `seed` (rule 7, Random only). `voices` default 8, `mode` default Oldest. |
+| Panel | `direction` and `mode` as selects and `time` as a knob on the top row; `voices` and `seed` as numbers 6 units wide below, `seed` shown for Random. 16 × 4. |
+
+- **A chord is the notes whose keys rise on one frame.** *Why one frame:* Chord, a sequencer, and a step source send a chord on one frame, and a chord played by hand is already spread by the hand. Notes that rise on later frames start a chord of their own. A single note is a chord too, so it turns Alternate.
+- **Each note is its input voice's note,** as on Voice assigner ([polyphony](polyphony.md), rule 22): a key pressed again on its voice retriggers that note.
+- **The order** is by pitch, low first for Up and high first for Down, with equal pitches in input voice order. Alternate plays Up, then Down, then Up again, one chord each. Random shuffles the Up order with one draw per note (stream 69 of `crate::rand::stream`).
+- **Note `k` of the order** starts `k × time` after the rise, rounded to whole samples once. The first starts on the rise frame, so a single note is not delayed. A delayed note starts with its key's values on its start frame.
+- **A note ends with its key.** A key released before its note starts never plays.
+- **`reset`** restarts the Random stream from the seed and sets Alternate back to Up, before any rise on the same frame, so a chord struck with a reset plays as the first after it. A change of `seed` does the same.
+- **The list** holds 16 starts, one per input voice, so nothing is dropped.
+- **Words:** module "Spreads the notes of a chord in time, from low to high or high to low." `time` "Time between two notes of a strum." `direction` "Up: from the lowest note. Down: from the highest. Alternate: up, then down. Random: a new order for each chord." `reset` "A rising edge starts the random order again from the seed, and Alternate again from Up."
+
+## Arpeggiator (MT-NOTE-01)
+
+`loom.note.arpeggiator`: plays the held notes one at a time, in a pattern, at a rate. A source.
+
+| | |
+|---|---|
+| Inputs | `pitch`, `gate`, `velocity`, `level` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default 0), all `Downmix`, as Chord's. |
+| Outputs | The five note outputs. `pressure` and `timbre` are always 0, as on Chord. |
+| Parameters | `read`: 0 Phase (default), 1 Clock, as Chord's step reader. `division`: whole 1 to 64, default 16 (Phase). `pattern`: 0 Up (default), 1 Down, 2 Up and down, 3 As played, 4 Random. `octaves`: whole 1 to 4, default 1. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `seed` (rule 7, Random only). `voices` default 1, `mode` default Legato. |
+| Panel | `pattern`, `read`, and `mode` as selects on the top row; `division`, `octaves`, and `voices` as numbers 6 units wide below; `seed` as a number shown for Random, `gate_length` as a knob, and a `gate` light on the last row. 18 × 8. |
+
+- **The held set** is every input voice whose key is down, with its pitch and its velocity at its rise, in the order the keys rose (input voice order on one frame).
+- **The sequence** plays the held set once per octave, `octaves` passes, each pass a period of the tuning higher than the last. Up sorts the held set by pitch, low first, equal pitches in key order, and plays it pass by pass, so held C4 and D5 over two octaves play C4 D5 C5 D6. Down is Up reversed. Up and down plays Up, then Up reversed without its two ends (C E G E, then C again). As played keeps the key order, octave by octave. Random picks any note of the sequence with one draw per step (stream 70).
+- **A step** comes from the step reader, as on Chord. Phase: `division` steps per cycle of the phase, so the default plays sixteenth notes over a 4/4 bar. Clock: one step per rising clock. On each step the next note of the sequence starts, with its velocity, and then the note that plays ends. With no key down, a step starts nothing. With Phase, the first frame and a `reset` enter a step, as on Chord. With Clock, the first clock after the start or a `reset` is the first step, and nothing plays before it.
+- **Each step is a new note** ([polyphony](polyphony.md), rule 22), so a key that plays on several steps plays a note on each.
+- **A key pressed between steps waits for the next step.** *Why:* the notes stay on the grid of the phase or the clock, which is what a synced arpeggio is for.
+- **When no key is down** after the frame's note-offs and note-ons, the note that plays ends on that frame. *Why:* with every key up, a note that waits for its gate length or the next step would drone on while the transport is stopped, or before a second clock.
+- **With nothing on `phase`,** stopping the transport ends the note that plays on the stop frame, and no step plays until the transport runs again, as on Chord: with Phase not the first frame nor a `reset`, and with Clock no clock. A clock while stopped still measures the interval between clocks. So with the transport stopped an outside clock does not drive the Arpeggiator; to play from one, patch a phase made from that clock into `phase`. *Why:* there is no play gate input, and the transport is what says the patch is playing.
+- **The place in the sequence** is a count that moves one on each step that plays, read modulo the sequence's length. *Why a count:* adding or releasing a key moves on from where the pattern is, not from its start.
+- **`gate_length` and `division`** are read on the step and kept for its note (rule 3). With Phase, a note ends when how far the phase is from where the note started, in steps, either way, reaches `gate_length`. A note entered inside a step, on the first frame or after a `reset`, counts the part of the step already passed in the direction the phase moves: its place in the step if the phase runs forward, 1 minus its place if it runs back. One entered past its gate length lasts to the next step. With Clock, a note ends `gate_length` × the frames between the last two clocks after its start; until two clocks have come it lasts the whole step, so under Legato the first note ties into the second. A `reset` forgets the interval, and this happens again. At 1 a note has no end of its own: it lasts until the next step starts, in Phase and in Clock, whatever the clock's interval.
+- **`mode` at one voice:** in Legato a note that lasts to the next step ties into it: the gate stays high and the pitch moves, a slide. In Retrigger the next note rises after the one-sample low of polyphony rule 21. With more voices each step's note takes the voice free the longest ([polyphony](polyphony.md), rule 19), and a note that lasts to the next step ends on the frame the next one starts, so neighbouring notes overlap by nothing and need no low sample.
+- **Order in a frame:** `reset`, the keys' note-offs and note-ons, the end of a note whose gate length has passed (never at a gate length of 1), then the step, so a chord struck on a step's frame plays on that step. *Why keys first:* a player who strikes a chord on the beat means it for that beat. With the step first, the step would find no key down and play nothing, and the chord would wait a whole step, so a chord sent on the beat by a sequencer would always sound one step late.
+- **`reset`** goes back to the first note of the sequence, restarts the Random stream, and resets the step reader, as on Chord.
+- **Latch** is Note hold's job. *Why:* there is one way to latch, before any note effect.
+- **Words:** module "Plays the held notes one at a time, in a pattern, at a rate." `read` "Where the step comes from: the phase, or each clock, with a phase cable overriding both." `division` "Steps per phase cycle." `pattern` "The order the held notes play in." `octaves` "How many octaves the pattern climbs before it turns." `gate_length` "How much of each step a note lasts."
+
+## Note repeat (MT-NOTE-04)
+
+`loom.note.repeat`: repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. A source.
+
+| | |
+|---|---|
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. |
+| Outputs | The five note outputs. |
+| Parameters | `pattern`: 0 Echo (default), 1 Roll, 2 Bounce. `time_mode`: 0 Seconds (default), 1 Notes. `time`: 0.01 to 2 s, logarithmic, default 0.25 (Seconds). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/8 (Notes). `repeats`: whole 1 to 16, default 4 (Echo and Bounce). `velocity`: 0 to 1, shown as a percent, default 0.7. `ratio`: 0.5 to 2, default 0.75 (Bounce). `scale_steps`: whole −7 to 7, default 0. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `scale`: 0 Patch (default), 1 Own (rule 5). `voices` default 8, `mode` default Oldest. |
+| Data | `scale`: as on Pitch math (Own only). |
+| Panel | `pattern`, `time_mode`, and `mode` as selects on the top row; `time` and `note` (captioned "Time", one shown by the mode), `velocity`, `ratio`, and `gate_length` as knobs; `repeats`, `scale_steps`, and `voices` as numbers 6 units wide on the last row. 20 × 8. `scale` in the inspector. |
+
+- **Every setting is read on the input note's rise** (rule 3), so a repeat's times, pitch, and velocity are fixed when its note starts. The gap is `time`, or `note` at the tempo of the rise frame.
+- **Echo:** the input note plays as it is. Then `repeats` copies start at 1, 2, ... gaps after its rise.
+- **Roll:** while the key is down, a copy starts every gap after the rise, and the input note itself lasts only `gate_length` of a gap, or to its key's release if that comes first. Releasing the key ends the roll: no copy starts after it. With `scale_steps`, each copy climbs on from the one before, up to 1,000 steps from the input's pitch either way.
+- **Bounce:** like Echo, but each gap is the last one times `ratio`: below 1 the copies come faster and settle, above 1 they slow down. Copy `k` starts at `gap × (1 + ratio + … + ratio^(k−1))` after the rise. Every copy lasts `gate_length` of the first gap, `time` or `note`. Copies whose starts round onto one frame start there in copy order.
+- **Copy `k`** (from 1) has the input's velocity at its rise times `velocity^k` (Roll: no fade), and its pitch moved `k × scale_steps` steps from the input's pitch at its rise ([moving a pitch by scale steps](#moving-a-pitch-by-scale-steps)). It lasts `gate_length` of a gap, at least one sample. Its pressure and timbre are the input's at its rise. Each time is rounded to whole samples once.
+- **Each copy is a note of its own,** with its own `NoteId`, so copies overlap and steal by `mode`. The input note is a note of its own too, which follows its key ([polyphony](polyphony.md), rule 22).
+- **The list** holds 256 future starts and ends. When it is full, the start due last is dropped, and an end is never dropped while a start is in the list, so a copy that starts also ends. When the list holds only ends and one more comes, the end due last is taken now: that note ends on this frame. *Why 256:* 16 keys with 16 copies each, rare in play.
+- **Words:** module "Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball." `pattern` "Echo: a set number of repeats. Roll: repeats while the key is held. Bounce: each gap is Ratio times the last." `time_mode` "Seconds: Time sets the gap. Notes: Note does, at the tempo." `time` "The gap between repeats." `note` "The gap between repeats, as a note length at the tempo when the key is pressed." `repeats` "How many repeats each note gets." `velocity` "Each repeat's velocity, as a share of the one before." `ratio` "Each gap is this many times the last." `scale_steps` "How many notes of the scale each repeat moves from the one before." `gate_length` "How much of a gap each repeat lasts."
+
+*Not a duplicate:* Bounce (MT-MOD-05) makes triggers and a height from nothing; Repeater (MT-GATE-03) repeats one gate per voice copy. Note repeat repeats the notes it is given, with their pitch and velocity, as new notes.
+
 ## The shared halves of a note source
 
 Every source that reads a note bundle shares two pieces of `crates/loom-modules/src/note/stream.rs` with Voice assigner, so the sources agree on what a note is:
@@ -136,10 +239,30 @@ Voice assigner uses both, and its reference renders are unchanged by the move.
 - [x] Note variation: a late note keeps its length; a new rise while a late note sounds gives a one-sample low first (`a_late_note_keeps_its_length`, `a_note_due_while_a_late_one_sounds_gets_a_low_sample`).
 - [x] Note variation: the same seed gives the same notes at block sizes 1, 77, and 512, and two voices of one bundle vary apart (`two_voices_vary_apart`, and every test at three block sizes).
 - [x] Voice assigner's reference renders are bit-identical after the move to the shared halves (checked at tolerance 0 in the commit that moved them).
-- [x] Each module has a reference render, a help page, a module sheet, and its catalogue status (`reference::note_filter`, `reference::pitch_math`, `reference::note_variation`; `docs/modules/`; the sheets were drawn and looked at for review).
+- [x] Note hold: From input passes notes through; Seconds and Notes set every length; Scaled 2 doubles each note (`from_input_ends_each_note_with_its_key`, `seconds_sets_every_length`, `notes_sets_the_length_at_the_tempo`, `scaled_doubles_each_note`).
+- [x] Note hold: `hold` keeps released notes until it falls; `latch` keeps a chord until the next one, and turning it Off ends them; a held pitch pressed again retriggers its voice (`hold_keeps_notes_until_it_falls`, `latch_keeps_a_chord_until_the_next_one`, `turning_latch_off_ends_the_latched_notes`, `a_held_pitch_pressed_again_retriggers_its_voice`).
+- [x] Strum: C E G on one frame start `time` apart, low first for Up and high first for Down, and each ends with its key; a single note is not delayed; a key released before its start never plays (`up_spreads_the_chord_from_the_lowest_note`, `down_spreads_the_chord_from_the_highest_note`, `each_note_ends_with_its_key`, `a_single_note_starts_on_its_rise`, `a_key_released_before_its_start_never_plays`).
+- [x] Strum: Alternate turns on each chord; Random repeats from the seed and after `reset`; a `reset` on a rise frame acts before the chord (`alternate_turns_on_each_chord`, `random_orders_repeat_from_the_seed_and_after_a_reset`, `a_reset_on_a_rise_frame_acts_before_the_chord`).
+- [x] Arpeggiator: Up, Down, Up and down (C E G E C), As played, and two octaves play the sequences of the spec; Random picks from the set by the seed (one test each in `arpeggiator.rs`).
+- [x] Arpeggiator: Gate length follows the clock and the phase; a chord struck on a step's frame plays on that step; `reset` goes back to the first note (`clock_gate_length_follows_the_clock`, `phase_steps_follow_the_bar`, `a_chord_on_a_step_frame_plays_on_that_step`, `reset_goes_back_to_the_first_note`).
+- [x] Note repeat: Echo velocities fall by `velocity` per copy; Bounce gaps shrink by `ratio`; Roll repeats while the key is down; copies climb by scale steps; a note keeps its settings (one test each in `note_repeat.rs`).
+- [x] Note repeat: a full list drops the start due last and keeps every end; a list full of ends ends the note due last now (`a_full_list_drops_the_start_due_last`, `a_list_full_of_ends_gives_back_the_end_due_last`).
+- [x] Sources, at block sizes 1, 77, and 512 (every harness test in `note_hold.rs`, `strum.rs`, `arpeggiator.rs`, and `note_repeat.rs`): `Module::reset` returns each to its start (rule 4; `module_reset_returns_to_the_start` in each file); a note past its key or a copy keeps the pressure and timbre of its release or its rise (rule 6; `a_note_past_its_key_keeps_its_pressure_and_timbre`, `a_copy_keeps_the_pressure_and_timbre_of_the_rise`); a scheduled note steals with a one-sample low (rule 2; `a_scheduled_note_steals_with_a_one_sample_low`).
+- [x] Note hold: a full list ends the note that started first; two keys on one pitch hand the note to the later key; `hold` keeps latched notes when `latch` turns Off (`a_full_list_ends_the_note_that_started_first`, `a_second_key_on_a_pitch_takes_the_note`, `hold_keeps_latched_notes_when_latch_turns_off`).
+- [x] Strum: a single note turns Alternate; a `seed` change sets Alternate back to Up; a delayed note starts with its key's values on its start frame (`a_single_note_turns_alternate`, `a_seed_change_sets_alternate_back_to_up`, `a_delayed_note_starts_with_its_keys_values_then`).
+- [x] Arpeggiator: the last release ends the note after one clock; a transport stop ends it under the bar phase; Legato at full gate length ties the steps and Retrigger gives a one-sample low; a note entered past its gate length lasts to the next step; a key pressed between steps waits; an added key keeps the place; a Clock-mode `reset` forgets the interval (`the_last_release_ends_the_note_after_one_clock`, `a_transport_stop_ends_the_note_under_the_bar_phase`, `legato_at_full_gate_length_ties_the_steps`, `a_note_entered_past_its_gate_length_lasts_to_the_next_step`, `a_key_pressed_between_steps_waits_for_the_next_step`, `an_added_key_keeps_the_place_in_the_pattern`, `a_clock_reset_forgets_the_interval`).
+- [x] Note repeat: every Bounce copy lasts Gate length of the first gap (`bounce_copies_last_gate_length_of_the_first_gap`).
+- [x] Arpeggiator, at block sizes 1, 77, and 512: a `reset` while a note plays gives the next step a new note that sounds, in Clock and in Phase at gate length 1; under Legato the first Clock note ties into the second, again after a `reset`; with Clock, a transport stop ends the note and holds back the steps until it runs; a note entered on a phase that runs back counts the part passed the way the phase moves (`a_reset_while_a_note_plays_gives_the_next_step_a_new_note`, `a_reset_inside_a_full_length_note_plays_a_new_one`, `the_first_clock_note_ties_under_legato`, `a_transport_stop_holds_back_clock_steps`, `a_backward_entry_counts_the_part_passed_the_way_the_phase_moves`).
+- [x] Arpeggiator: with nothing on `phase` and the transport stopped, Phase mode plays no step, on the first frame or a `reset`; the clocks while stopped still measure the interval; octaves play the held set pass by pass for Up and Down (`a_stopped_transport_holds_back_phase_steps`, `a_transport_stop_holds_back_clock_steps`, `octaves_play_the_held_set_pass_by_pass`).
+- [x] Strum: `time` reads NaN as its default and +inf as its top (`time_reads_nan_as_the_default_and_infinity_as_the_top`). Note hold: a key past a narrowed cable does not keep the latch (`a_key_past_a_narrowed_cable_does_not_keep_the_latch`).
+- [x] Strum: equal pitches keep input voice order under Up and Down (`equal_pitches_keep_voice_order_both_ways`). Note repeat: a copy steals a voice with a one-sample low (rule 2; `a_copy_steals_with_a_one_sample_low`).
+- [x] Sources never allocate with many keys and full lists: a 16-key Arpeggiator over four octaves, 16-note strums, a full Note repeat list, and a full Note hold list (`note_sources_never_allocate_with_full_lists` in `no_alloc.rs`). Each recovers from huge inputs once clean notes follow (`every_note_source_recovers_after_clean_notes` in `extreme.rs`).
+- [x] Each module has a reference render, a help page, a module sheet, and its catalogue status (`reference::note_filter`, `reference::pitch_math`, `reference::note_variation`, `reference::note_hold`, `reference::strum`, `reference::arpeggiator`, `reference::note_repeat`; `docs/modules/`; the sheets were drawn and looked at for review).
 
 ## Out of scope
 
 - **Keeping a pitch inside a register** (Pitch math, proposed in the catalogue).
 - **Dropping a note that repeats one still sounding** (Note filter, proposed in the catalogue).
 - **Routing by MIDI channel** (Note filter, above).
+- **Accents, ratchets, and a step lane on the Arpeggiator.** A sequencer does those.
+- **A gather window on Strum** for chords played by hand: a hand already spreads its notes.

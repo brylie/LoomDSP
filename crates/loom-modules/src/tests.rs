@@ -48,6 +48,7 @@ fn panels_follow_the_spec() {
         ("loom.note.chord", "root"),
         ("loom.pitch.math", "scale"),
         ("loom.note.variation", "scale"),
+        ("loom.note.repeat", "scale"),
     ];
     for descriptor in super::ALL {
         // The modules the editor and the flattener add have no panel: they
@@ -169,7 +170,20 @@ fn panels_follow_the_spec() {
                 ("loom.pitch.quantise", "scale"),
                 ("loom.mod.envelope", "loop"),
                 ("loom.note.chord", "read"),
+                // Chord's step reader, shared, so it keeps Chord's key.
+                ("loom.note.arpeggiator", "read"),
                 ("loom.note.chord", "mode"),
+                ("loom.note.strum", "direction"),
+                ("loom.note.strum", "mode"),
+                ("loom.note.hold", "length_mode"),
+                ("loom.note.hold", "latch"),
+                ("loom.note.hold", "mode"),
+                ("loom.note.arpeggiator", "read"),
+                ("loom.note.arpeggiator", "pattern"),
+                ("loom.note.arpeggiator", "mode"),
+                ("loom.note.repeat", "pattern"),
+                ("loom.note.repeat", "time_mode"),
+                ("loom.note.repeat", "mode"),
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
@@ -212,7 +226,11 @@ fn panels_follow_the_spec() {
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps")
                 | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
-                | ("loom.note.variation", "scale_steps" | "seed") => Some(Number),
+                | ("loom.note.variation", "scale_steps" | "seed")
+                | ("loom.note.strum", "voices" | "seed")
+                | ("loom.note.hold", "voices")
+                | ("loom.note.arpeggiator", "division" | "octaves" | "voices" | "seed")
+                | ("loom.note.repeat", "repeats" | "scale_steps" | "voices") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
@@ -246,7 +264,7 @@ fn panels_follow_the_spec() {
             .map(|w| w.bind())
             .collect();
         let expected: &[&str] = match descriptor.id {
-            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
+            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" | "loom.note.arpeggiator" => &["gate"],
             "loom.io.audio-in" => &["active"],
             "loom.mod.envelope" => &["level"],
             "loom.logic.memory" => &["state"],
@@ -304,8 +322,9 @@ fn level_trims_read_in_decibels() {
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 6] = [
+const TIMES_FROM_0: [(&str, &str); 7] = [
     ("loom.route.selector", "fade"),
+    ("loom.note.strum", "time"),
     ("loom.note.variation", "delay"),
     ("loom.io.midi-controller", "smoothing"),
     ("loom.mod.random", "glide"),
@@ -590,6 +609,8 @@ fn every_named_choice_is_a_list_or_a_toggle() {
             ("loom.clock.transport", "beat_unit"),
             ("loom.gate.shaper", "delay_note"),
             ("loom.gate.shaper", "note"),
+            ("loom.note.hold", "note"),
+            ("loom.note.repeat", "note"),
         ]
     );
     assert!(lists >= 24, "{lists} lists");
@@ -929,7 +950,7 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 
 /// Keys that use other words than their labels, each for a reason
 /// (port-and-parameter-text.md, Keys).
-const KEYS_NOT_FROM_LABELS: [(&str, &str); 7] = [
+const KEYS_NOT_FROM_LABELS: [(&str, &str); 8] = [
     // A light named for its event, captioned with the event's verb.
     ("loom.clock.counter", "wrapped"),
     // The echo time now, a display; its label is what a player calls it.
@@ -941,6 +962,8 @@ const KEYS_NOT_FROM_LABELS: [(&str, &str); 7] = [
     ("loom.pitch.scale", "active"),
     // Left as they are by the audit's ruling (ADR-0076, Q9).
     ("loom.note.chord", "read"),
+    // Chord's step reader, shared, so it keeps Chord's key.
+    ("loom.note.arpeggiator", "read"),
     ("loom.display.number", "show"),
 ];
 

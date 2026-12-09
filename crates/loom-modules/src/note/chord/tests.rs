@@ -17,22 +17,30 @@ fn whole_numbers_are_rounded_into_their_range() {
     assert_eq!(ChordPlayer::whole(octave, f32::INFINITY), 4);
 }
 
-/// Every note source starts at one voice in Legato, except Chord, which
-/// starts at 8 voices in Oldest (polyphony, rule 12).
+/// Every note source starts at one voice in Legato, except Chord and the
+/// note effects that play several notes at once, which start at 8 voices in
+/// Oldest (polyphony, rule 12; note effects, Rules for sources, rule 5).
 #[test]
-fn every_source_but_chord_starts_at_one_voice() {
+fn every_source_starts_at_its_rule_12_voice_count() {
+    const EIGHT: [&str; 4] = [
+        "loom.note.chord",
+        "loom.note.strum",
+        "loom.note.hold",
+        "loom.note.repeat",
+    ];
     for descriptor in crate::ALL {
         let Some(voices) = descriptor.param_index("voices") else {
             continue;
         };
         let mode = descriptor.param_index("mode").map(|m| descriptor.params[m].default);
         let voices = descriptor.params[voices].default;
-        if descriptor.id == CHORD.id {
-            assert_eq!((voices, mode), (8.0, Some(crate::voice::OLDEST)));
+        if EIGHT.contains(&descriptor.id) {
+            assert_eq!((voices, mode), (8.0, Some(crate::voice::OLDEST)), "{}", descriptor.id);
         } else {
             assert_eq!(voices, 1.0, "{}", descriptor.id);
         }
     }
+    assert_eq!(CHORD.id, EIGHT[0]);
 }
 
 /// The descriptor's helpers, run here as well as when the descriptor is

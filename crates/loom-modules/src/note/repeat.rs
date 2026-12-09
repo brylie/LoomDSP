@@ -1,0 +1,523 @@
+//! Note repeat (MT-NOTE-04): repeats notes as fading echoes, at a steady
+//! rate while held, or faster or slower each time like a bouncing ball
+//! (`docs/design/note-effects.md`, Note repeat).
+//!
+//! It is a note source (Rules for sources), built from the shared halves in
+//! `crate::note::stream`. Every copy is a note of its own. The copies of
+//! Echo and Bounce are known at the input note's rise and wait in a fixed
+//! list ([`pending::Pending`]); a Roll makes its next copy as each one
+//! starts. Nothing is allocated while the module runs.
+
+mod pending;
+#[cfg(test)]
+mod tests;
+
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
+use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
+use crate::pitch::{own_scale, own_scale_slot, scale_param, step_pitch};
+use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use loom_core::scale::Scale;
+use loom_core::signal::hold_finite;
+use loom_core::{
+    Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    ProcessContext, Widget,
+};
+use loom_dsp::voice::{MAX_VOICES, Note, NoteId};
+use pending::{Added, Event, Pending};
+
+/// A whole-number parameter of Note repeat.
+const fn whole(
+    name: &'static str,
+    label: &'static str,
+    description: &'static str,
+    min: f32,
+    max: f32,
+    default: f32,
+) -> ParamSpec {
+    ParamSpec {
+        name,
+        label,
+        description,
+        min,
+        max,
+        default,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .integer()
+}
+
+/// `loom.note.repeat` (MT-NOTE-04): repeats notes.
+pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.note.repeat",
+    version: 1,
+    name: "Note Repeat",
+    category: "Note",
+    family: loom_core::Family::NotesAndPitch,
+    description: "Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball.",
+    inputs: &NOTE_INPUTS,
+    outputs: &VOICE_OUTPUTS,
+    params: &[
+        whole(
+            "pattern",
+            "Pattern",
+            "Echo: a set number of repeats. Roll: repeats while the key is held. Bounce: each gap is Ratio times the last.",
+            0.0,
+            2.0,
+            0.0,
+        )
+        .choices(&["Echo", "Roll", "Bounce"]),
+        whole("time_mode", "Time mode", "Seconds: Time sets the gap. Notes: Note does, at the tempo.", 0.0, 1.0, 0.0)
+            .choices(&["Seconds", "Notes"]),
+        ParamSpec {
+            name: "time",
+            label: "Time",
+            description: "The gap between repeats.",
+            min: 0.01,
+            max: 2.0,
+            default: 0.25,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic()
+        .shown_when("time_mode", &[0]),
+        whole(
+            "note",
+            "Note length",
+            "The gap between repeats, as a note length at the tempo when the key is pressed.",
+            0.0,
+            (NOTE_LENGTHS.len() - 1) as f32,
+            15.0,
+        )
+        .choices(NOTE_LENGTHS)
+        .shown_when("time_mode", &[1]),
+        whole("repeats", "Repeats", "How many repeats each note gets.", 1.0, 16.0, 4.0).shown_when("pattern", &[0, 2]),
+        ParamSpec {
+            name: "velocity",
+            label: "Velocity",
+            description: "Each repeat's velocity, as a share of the one before.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.7,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent()
+        .shown_when("pattern", &[0, 2]),
+        ParamSpec {
+            name: "ratio",
+            label: "Ratio",
+            description: "Each gap is this many times the last.",
+            min: 0.5,
+            max: 2.0,
+            default: 0.75,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .shown_when("pattern", &[2]),
+        whole(
+            "scale_steps",
+            "Scale steps",
+            "How many notes of the scale each repeat moves from the one before.",
+            -7.0,
+            7.0,
+            0.0,
+        ),
+        ParamSpec {
+            name: "gate_length",
+            label: "Gate length",
+            description: "How much of a gap each repeat lasts.",
+            min: 0.05,
+            max: 1.0,
+            default: 0.5,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent(),
+        scale_param("Patch: scale steps follow the patch's scale. Own: this module's own scale, over the patch tuning."),
+        voices_param(8.0),
+        mode_param(OLDEST),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Repeat::new(config))),
+    panel: Panel::new(
+        20,
+        8,
+        &[
+            Widget::select(1, 0, "pattern"),
+            Widget::select(7, 0, "time_mode"),
+            Widget::select(13, 0, "mode"),
+            // At most one of the two time knobs shows, by the mode (ADR-0030).
+            Widget::knob(0, 2, "time"),
+            Widget::knob(4, 2, "note").captioned("Time"),
+            Widget::knob(8, 2, "velocity"),
+            Widget::knob(12, 2, "ratio"),
+            Widget::knob(16, 2, "gate_length"),
+            Widget::number(1, 6, "repeats").wide(6),
+            Widget::number(7, 6, "scale_steps").wide(6),
+            Widget::number(13, 6, "voices").wide(6),
+        ],
+    ),
+    displays: &[],
+    data: &[own_scale_slot(
+        "The module's own scale, used when Scale is Own, with one cell per step of the tuning and every note on to start.",
+    )],
+    roles: &[],
+};
+
+/// How many parameters Note repeat has.
+const PARAMS: usize = 12;
+const _: () = assert!(REPEAT.params.len() == PARAMS);
+
+/// The `pattern` choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pattern {
+    Echo,
+    Roll,
+    Bounce,
+}
+
+impl Pattern {
+    /// The pattern a stored value picks. NaN gives Echo.
+    fn from_value(value: f32) -> Self {
+        match value.round() as i32 {
+            1 => Self::Roll,
+            2 => Self::Bounce,
+            _ => Self::Echo,
+        }
+    }
+}
+
+/// The settings of one input note, read on its rise (note effects, rule 3).
+#[derive(Clone, Copy, Debug)]
+struct Settings {
+    /// The gap, in frames before rounding.
+    gap: f64,
+    /// A copy's length in frames, at least 1.
+    length: u64,
+    /// Each copy's velocity as a share of the one before.
+    fade: f32,
+    /// The scale steps per copy, and the scale they count in.
+    steps: i32,
+    scale: Scale,
+}
+
+/// A roll that goes on while its key is down.
+#[derive(Clone, Copy, Debug)]
+struct Roll {
+    /// The input note's serial, for the copies' ids.
+    serial: u64,
+    /// The next copy's number, from 1.
+    copy: u64,
+    /// The frame the input note rose on.
+    rise: u64,
+    /// The input note at its rise.
+    note: Note,
+    settings: Settings,
+}
+
+/// Note repeat's state, all fixed-size (hard rule 1).
+#[derive(Clone)]
+struct Repeat {
+    sample_rate: f32,
+    reader: NoteReader,
+    writer: NoteWriter,
+    pending: Pending,
+    /// Each input voice's note serial while its key is down.
+    serials: [Option<u64>; MAX_VOICES],
+    rolls: [Option<Roll>; MAX_VOICES],
+    /// Counts input notes.
+    serial: u64,
+    /// The stored parameters, by index.
+    params: [f32; PARAMS],
+    /// The module's own scale, rather than the patch's.
+    own: bool,
+    /// The frames since the module started.
+    now: u64,
+}
+
+impl Repeat {
+    const PITCH_IN: usize = REPEAT.input_index("pitch").unwrap();
+    const GATE_IN: usize = REPEAT.input_index("gate").unwrap();
+    const VELOCITY_IN: usize = REPEAT.input_index("velocity").unwrap();
+    const PRESSURE_IN: usize = REPEAT.input_index("pressure").unwrap();
+    const TIMBRE_IN: usize = REPEAT.input_index("timbre").unwrap();
+    const LEVEL_IN: usize = REPEAT.input_index("level").unwrap();
+    const PITCH_OUT: usize = REPEAT.output_index("pitch").unwrap();
+    const GATE_OUT: usize = REPEAT.output_index("gate").unwrap();
+    const VELOCITY_OUT: usize = REPEAT.output_index("velocity").unwrap();
+    const PRESSURE_OUT: usize = REPEAT.output_index("pressure").unwrap();
+    const TIMBRE_OUT: usize = REPEAT.output_index("timbre").unwrap();
+    const PATTERN: usize = REPEAT.param_index("pattern").unwrap();
+    const TIME_MODE: usize = REPEAT.param_index("time_mode").unwrap();
+    const TIME: usize = REPEAT.param_index("time").unwrap();
+    const NOTE: usize = REPEAT.param_index("note").unwrap();
+    const REPEATS: usize = REPEAT.param_index("repeats").unwrap();
+    const VELOCITY: usize = REPEAT.param_index("velocity").unwrap();
+    const RATIO: usize = REPEAT.param_index("ratio").unwrap();
+    const SCALE_STEPS: usize = REPEAT.param_index("scale_steps").unwrap();
+    const GATE_LENGTH: usize = REPEAT.param_index("gate_length").unwrap();
+    const SCALE: usize = REPEAT.param_index("scale").unwrap();
+    const MODE: usize = REPEAT.param_index("mode").unwrap();
+    const SCALE_DATA: usize = REPEAT.data_index("scale").unwrap();
+    /// The note inputs.
+    const NOTE_INPUTS: NotePorts = NotePorts {
+        pitch: Self::PITCH_IN,
+        gate: Self::GATE_IN,
+        velocity: Self::VELOCITY_IN,
+        pressure: Self::PRESSURE_IN,
+        timbre: Self::TIMBRE_IN,
+    };
+    /// The note outputs.
+    const NOTE_OUTPUTS: NotePorts = NotePorts {
+        pitch: Self::PITCH_OUT,
+        gate: Self::GATE_OUT,
+        velocity: Self::VELOCITY_OUT,
+        pressure: Self::PRESSURE_OUT,
+        timbre: Self::TIMBRE_OUT,
+    };
+    /// The note inputs' declared defaults (ADR-0043).
+    const DEFAULTS: NoteValues = NoteValues {
+        pitch: Self::port_default(Self::PITCH_IN),
+        velocity: Self::port_default(Self::VELOCITY_IN),
+        pressure: Self::port_default(Self::PRESSURE_IN),
+        timbre: Self::port_default(Self::TIMBRE_IN),
+    };
+
+    /// An input's fixed-value default.
+    const fn port_default(port: usize) -> f32 {
+        match REPEAT.inputs[port].default {
+            PortDefault::Value(value) => value,
+            _ => panic!("Note repeat's note inputs have fixed-value defaults"),
+        }
+    }
+
+    /// A new Note repeat with every parameter at its default and no note.
+    fn new(config: &ModuleConfig) -> Self {
+        let empty = Note {
+            id: NoteId(0),
+            pitch: 0.0,
+            velocity: 0.0,
+            pressure: 0.0,
+            timbre: 0.0,
+        };
+        Self {
+            sample_rate: config.sample_rate,
+            reader: NoteReader::new(Self::DEFAULTS),
+            writer: NoteWriter::default(),
+            pending: Pending::new(empty),
+            serials: [None; MAX_VOICES],
+            rolls: [None; MAX_VOICES],
+            serial: 0,
+            params: std::array::from_fn(|index| REPEAT.params[index].default),
+            own: REPEAT.params[Self::SCALE].default >= 0.5,
+            now: 0,
+        }
+    }
+
+    /// Parameter `index` on `frame`: its modulated value, or the stored one,
+    /// with a non-finite value read as its default, clamped into its range.
+    fn value(io: &PortIo<'_>, stored: &[f32], index: usize, frame: usize) -> f32 {
+        let spec = &REPEAT.params[index];
+        let value = io.param(index).at_or(frame, stored[index]);
+        if value.is_finite() {
+            spec.clamp(value)
+        } else {
+            spec.default
+        }
+    }
+
+    /// The id of copy `copy` of input note `serial`; copy 0 is the input
+    /// note itself.
+    fn id(serial: u64, copy: u64) -> NoteId {
+        NoteId(serial << 32 | copy.min(u64::from(u32::MAX)))
+    }
+
+    /// Copy `copy` of `note`: moved `copy × steps` scale steps, and its
+    /// velocity times `fade` to the power `copy`.
+    fn copy_of(
+        tuning: &loom_core::scale::Tuning,
+        note: Note,
+        serial: u64,
+        copy: u64,
+        settings: &Settings,
+        fades: bool,
+    ) -> Note {
+        let steps = (copy as i64 * i64::from(settings.steps)).clamp(-1_000, 1_000) as i32;
+        let pitch = hold_finite(step_pitch(tuning, settings.scale, f64::from(note.pitch), steps) as f32);
+        let velocity = if fades {
+            note.velocity * settings.fade.powi(copy.min(64) as i32)
+        } else {
+            note.velocity
+        };
+        Note {
+            id: Self::id(serial, copy),
+            pitch,
+            velocity,
+            ..note
+        }
+    }
+
+    /// Starts `note` now, lasting `length` frames.
+    fn start(&mut self, note: Note, length: u64) {
+        self.writer.allocator().note_on(note);
+        self.end_later(note, self.now + length);
+    }
+
+    /// Ends `note` on frame `due`, or now if the list is full of ends and
+    /// this end, or another due later, has to make room.
+    fn end_later(&mut self, note: Note, due: u64) {
+        let end = Event {
+            due,
+            start: false,
+            note,
+            length: 0,
+        };
+        if let Added::EndNow(event) = self.pending.add(end) {
+            self.writer.allocator().note_off(event.note.id);
+        }
+    }
+}
+
+impl Module for Repeat {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
+        let tuning = *ctx.tuning();
+        let count = tuning.count();
+        let transport = *ctx.transport();
+        let own = self.own.then(|| own_scale(io, Self::SCALE_DATA, count));
+        self.reader.begin(io, Self::NOTE_INPUTS);
+        let inputs = self.reader.inputs();
+        for frame in 0..io.frames() {
+            let now = self.now;
+            let mode = Self::value(io, &self.params, Self::MODE, frame) as usize;
+            self.writer
+                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
+            let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
+            // The keys released: the input note ends, and so does a roll.
+            for voice in (0..MAX_VOICES).filter(|&v| edges.falls[v]) {
+                if let Some(serial) = self.serials[voice].take() {
+                    self.writer.allocator().note_off(Self::id(serial, 0));
+                }
+                self.rolls[voice] = None;
+            }
+            // The events due now: ends first, then starts.
+            while let Some(event) = self.pending.due(now) {
+                if event.start {
+                    self.start(event.note, event.length);
+                } else {
+                    self.writer.allocator().note_off(event.note.id);
+                }
+            }
+            for voice in 0..MAX_VOICES {
+                let Some(mut roll) = self.rolls[voice] else { continue };
+                // Copy k starts k gaps after the rise, rounded once.
+                let next = roll.rise + ((roll.copy as f64 * roll.settings.gap).round() as u64).max(roll.copy);
+                if next > now {
+                    continue;
+                }
+                let note = Self::copy_of(&tuning, roll.note, roll.serial, roll.copy, &roll.settings, false);
+                self.start(note, roll.settings.length);
+                roll.copy += 1;
+                self.rolls[voice] = Some(roll);
+            }
+            // The keys pressed: the input note plays, and its copies are
+            // decided with the settings of this frame.
+            for voice in (0..inputs).filter(|&v| edges.rises[v]) {
+                self.serial += 1;
+                let serial = self.serial;
+                self.serials[voice] = Some(serial);
+                let input = Note {
+                    id: Self::id(serial, 0),
+                    ..self.reader.note(voice)
+                };
+                let value = |index: usize| Self::value(io, &self.params, index, frame);
+                let pattern = Pattern::from_value(value(Self::PATTERN));
+                let seconds = if value(Self::TIME_MODE) >= 0.5 {
+                    rate_seconds(
+                        rate_index(value(Self::NOTE)),
+                        transport.tempo(),
+                        transport.quarters_per_bar(),
+                    )
+                } else {
+                    f64::from(value(Self::TIME))
+                };
+                let gap = seconds * f64::from(self.sample_rate);
+                let settings = Settings {
+                    gap,
+                    length: ((gap * f64::from(value(Self::GATE_LENGTH))).round() as u64).max(1),
+                    fade: value(Self::VELOCITY),
+                    steps: value(Self::SCALE_STEPS) as i32,
+                    scale: own.unwrap_or_else(|| ctx.scale_at(frame).scale.fit(count)),
+                };
+                self.writer.allocator().note_on(input);
+                match pattern {
+                    Pattern::Roll => {
+                        // The input note lasts a copy's length, or to its key's release.
+                        self.end_later(input, now + settings.length);
+                        self.rolls[voice] = Some(Roll {
+                            serial,
+                            copy: 1,
+                            rise: now,
+                            note: input,
+                            settings,
+                        });
+                    }
+                    Pattern::Echo | Pattern::Bounce => {
+                        let ratio = if pattern == Pattern::Bounce {
+                            f64::from(value(Self::RATIO))
+                        } else {
+                            1.0
+                        };
+                        let repeats = value(Self::REPEATS) as u64;
+                        let (mut offset, mut step) = (0.0, gap);
+                        for copy in 1..=repeats {
+                            offset += step;
+                            step *= ratio;
+                            let note = Self::copy_of(&tuning, input, serial, copy, &settings, true);
+                            self.pending.add(Event {
+                                due: now + (offset.round() as u64).max(1),
+                                start: true,
+                                note,
+                                length: settings.length,
+                            });
+                        }
+                    }
+                }
+            }
+            // Held keys' input notes follow their input.
+            for voice in (0..inputs).filter(|&v| self.reader.is_high(v)) {
+                if let Some(serial) = self.serials[voice] {
+                    let note = Note {
+                        id: Self::id(serial, 0),
+                        ..self.reader.note(voice)
+                    };
+                    self.writer.allocator().update_note(note);
+                }
+            }
+            self.writer.write(io, Self::NOTE_OUTPUTS, frame);
+            self.now = self.now.saturating_add(1);
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if index == Self::SCALE {
+            self.own = value >= 0.5;
+        }
+        if let Some(stored) = self.params.get_mut(index) {
+            *stored = value;
+        }
+    }
+
+    fn reset(&mut self) {
+        self.reader.reset();
+        self.writer.reset();
+        self.pending.clear();
+        self.serials = [None; MAX_VOICES];
+        self.rolls = [None; MAX_VOICES];
+        self.now = 0;
+    }
+
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+}
