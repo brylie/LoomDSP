@@ -384,8 +384,9 @@ fn a_transport_stop_holds_back_clock_steps() {
         .check_block_sizes();
     let notes = played(&render, 1);
     assert_eq!((notes[0].start, notes[0].end), (100, 200), "{notes:?}");
-    // The clocks at 300, 500, and 700 play nothing; 900 does.
-    assert_eq!(notes[1].start, 900, "{notes:?}");
+    // The clocks at 300, 500, and 700 play nothing but still measure the
+    // interval, so the note at 900 ends at gate length 0.5 of 200 frames.
+    assert_eq!((notes[1].start, notes[1].end), (900, 1_000), "{notes:?}");
 }
 
 /// A note entered inside a step on a phase that runs back counts the part of
@@ -407,4 +408,47 @@ fn a_backward_entry_counts_the_part_passed_the_way_the_phase_moves() {
         .check_block_sizes();
     let notes: Vec<(usize, usize)> = played(&render, 1).iter().map(|n| (n.start, n.end)).collect();
     assert_eq!(notes, vec![(0, 301), (302, 801)]);
+}
+
+/// With nothing on `phase` and the transport stopped, Phase mode plays no
+/// step: not on the first frame, not on a `reset`. Once it runs, the next
+/// sixteenth (6,000 frames at 120 beats per minute) plays.
+#[test]
+fn a_stopped_transport_holds_back_phase_steps() {
+    let stopped = TransportSettings {
+        running: false,
+        ..TransportSettings::default()
+    };
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(12_000)
+        .transport(stopped)
+        .input("pitch", pitch(0))
+        .input("gate", gate(0, 20_000))
+        .input("reset", gate(1_000, 1_010))
+        .transport_at(4_000.0 / 48_000.0, TransportSettings::default())
+        .check_block_sizes();
+    let notes = played(&render, 1);
+    assert!(!notes.is_empty(), "steps play once the transport runs");
+    assert!(notes.iter().all(|note| note.start >= 4_000), "{notes:?}");
+}
+
+/// Each octave is a pass of the held set a period higher, so keys more than
+/// a period apart play pass by pass: C4 and D5 over two octaves play C4 D5
+/// C5 D6 for Up, and that reversed for Down.
+#[test]
+fn octaves_play_the_held_set_pass_by_pass() {
+    for (pattern, expected) in [(0.0, vec![0, 14, 12, 26]), (1.0, vec![26, 12, 14, 0])] {
+        let render = Harness::new(&ARPEGGIATOR)
+            .frames(900)
+            .param("read", 1.0)
+            .transport(TransportSettings::default())
+            .param("mode", RETRIGGER)
+            .param("pattern", pattern)
+            .param("octaves", 2.0)
+            .bundle_input("pitch", vec![pitch(0), pitch(14)])
+            .bundle_input("gate", (0..2).map(|_| gate(0, 5_000)).collect())
+            .input("clock", clock())
+            .check_block_sizes();
+        assert_eq!(melody(&render), expected, "pattern {pattern}");
+    }
 }

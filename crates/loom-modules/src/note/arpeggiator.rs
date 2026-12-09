@@ -557,14 +557,15 @@ impl Module for Arpeggiator {
                 }
             }
             // The step: the note that plays ends, and the next one starts.
-            // In Clock mode with nothing on `phase`, no step plays while the
-            // transport is stopped.
-            let held_back = !cabled && !transport.playing() && matches!(step_frame.position, Position::Clock(_));
-            if self.lane.frame(&step_frame, 1, division).is_some() && !held_back {
-                if let Position::Clock(_) = step_frame.position {
-                    self.interval = self.last_clock.map(|last| now - last);
-                    self.last_clock = Some(now);
-                }
+            // With nothing on `phase`, no step plays while the transport is
+            // stopped, but every clock still measures the interval.
+            let held_back = !cabled && !transport.playing();
+            let stepped = self.lane.frame(&step_frame, 1, division).is_some();
+            if stepped && let Position::Clock(_) = step_frame.position {
+                self.interval = self.last_clock.map(|last| now - last);
+                self.last_clock = Some(now);
+            }
+            if stepped && !held_back {
                 let entering = std::mem::replace(&mut self.entering, false);
                 // The next note starts before the one that plays ends, so in
                 // Legato on one voice a note that lasts to its step ties.
