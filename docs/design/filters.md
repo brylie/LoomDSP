@@ -6,7 +6,7 @@ Seven filter modules that build on the filters of M1 and M2: the Slope Filter (`
 - **Requirements:** FR-LIB-03 (filters), FR-LIB-15 (comb, all-pass, and resonator filters). The Low-Pass Gate, the Hilbert Pair, and the Biquad are new catalogue entries.
 - **Background:** [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md). [Poles, zeros, and the biquad](../learn/poles-and-zeros.md).
 - **Prior art:** analogue synthesizer filters, the low-pass gates of West Coast synthesis, vocoders' filter banks, and frequency shifters, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
-- **Code:** the algorithms are in `loom_dsp::filter` (`crates/loom-dsp/src/filter/`): `butterworth.rs` (the Slope Filter's sections), `comb.rs`, `hilbert.rs`, and `biquad.rs`. The all-pass outputs are methods on the existing `svf::Outputs` and `one_pole::Outputs`. The modules are in `crates/loom-modules/src/filter/`, one file each. The fade between two settings that several modules share is `crates/loom-modules/src/fade.rs`. Not built yet: the Formant Filter, with `formant.rs`.
+- **Code:** the algorithms are in `loom_dsp::filter` (`crates/loom-dsp/src/filter/`): `butterworth.rs` (the Slope Filter's sections), `comb.rs`, `hilbert.rs`, and `biquad.rs`. The all-pass outputs are methods on the existing `svf::Outputs` and `one_pole::Outputs`. The modules are in `crates/loom-modules/src/filter/`, one file each. The fade between two settings that several modules share is `crates/loom-modules/src/fade.rs`.
 
 ## Goal
 
