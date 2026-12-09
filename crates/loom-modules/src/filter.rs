@@ -12,6 +12,22 @@ use loom_core::{FillsRole, roles};
 use loom_dsp::filter::{crossover, ladder, one_pole, svf};
 use loom_rt::Smoothed;
 
+pub mod all_pass_stage;
+pub mod comb;
+pub mod low_pass_gate;
+pub mod slope;
+#[cfg(test)]
+mod test_support;
+
+/// A tuned frequency in Hz for a pitch, clamped to 5 Hz and to 0.45 of the
+/// sample rate; a NaN pitch reads 1 kHz for that frame, so it never reaches
+/// a filter's state (filters.md, rule 2).
+#[inline]
+pub(crate) fn tuned_hz(pitch_value: f32, sample_rate: f32) -> f32 {
+    let hz = pitch::to_hz(pitch_value);
+    if hz.is_nan() { 1_000.0 } else { hz }.clamp(5.0, sample_rate * 0.45)
+}
+
 /// The cutoff a filter used on its last sample, voice 1, after its cutoff
 /// input and every assignment: what a response curve's band reads
 /// (module-faces.md, The band). It is the same at any block size, because it

@@ -78,6 +78,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ),
     ("loom.clock.quantise", "trigger", QUANTISE_ORDER),
     ("loom.clock.quantise", "reset", QUANTISE_ORDER),
+    ("loom.filter.comb", "in", COMB_RINGS),
     (
         "loom.filter.all-pass",
         "in",
@@ -88,6 +89,9 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
 /// Why Quantise to Clock cannot match a clean render on its event and reset
 /// inputs, on busy inputs and on port defaults alike.
 const QUANTISE_ORDER: &str = "A huge value is a real rising edge, and an event waits for the next grid point, up to a bar, which is longer than the settling time. With busy inputs it also moves the event before or after the reset, so the reset rightly drops a held event, or lets one through.";
+/// Why the Comb Filter keeps a huge peak: in Peaks its loop rings a guarded
+/// peak down at the default 90% feedback (filters.md, rule 19).
+const COMB_RINGS: &str = "A 300 dB peak recirculates in the comb's loop. The loop's soft limit writes it below 8, and at the default 90% feedback and 220 Hz it falls about 0.9 dB per period, so it still rings when the settling time ends. In Notches the line has no feedback, and the run recovers.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
@@ -282,6 +286,18 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Any,
         setting: None,
         reason: DRIVE_LOW_CUT,
+    },
+    AllInputException {
+        module: "loom.filter.comb",
+        inputs: Inputs::Default,
+        setting: Some(("form", 0.0)),
+        reason: COMB_RINGS,
+    },
+    AllInputException {
+        module: "loom.filter.low-pass-gate",
+        inputs: Inputs::Any,
+        setting: Some(("mode", 1.0)),
+        reason: "In Filter only the level stays at 1. A huge positive Open opens the filter; when every input flips to a huge negative value, and then back to the default Open 0, the filter closes to 20 Hz, where the 300 dB peak in its state rings down as about e^(-126 t), too slow for the settling time. In Both and Amplifier only the closed amplifier silences that tail.",
     },
     AllInputException {
         module: "loom.filter.eq",
