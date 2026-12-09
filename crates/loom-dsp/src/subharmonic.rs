@@ -102,9 +102,10 @@ pub struct Subharmonic {
     /// phase each frame, for `trim_left` more frames (rule 3).
     trim: f64,
     trim_left: f64,
-    /// The gain of the fade out after the period is forgotten, from 1 to 0
-    /// (rule 5).
-    release: Option<f32>,
+    /// The sub tone's gate: it opens over 10 ms at a first lock and closes
+    /// over 10 ms once the period is forgotten (rule 5).
+    gate: f32,
+    opening: bool,
     /// The input's largest magnitude since the last crossing.
     cycle_peak: f32,
     /// The input's peak over its last whole cycle.
@@ -143,7 +144,8 @@ impl Subharmonic {
             phase: 0.0,
             trim: 0.0,
             trim_left: 0.0,
-            release: None,
+            gate: 0.0,
+            opening: false,
             cycle_peak: 0.0,
             held_peak: 0.0,
             level: 0.0,
@@ -192,54 +194,57 @@ impl Subharmonic {
         self.age += 1.0;
         self.window += 1.0;
         self.cycle_peak = self.cycle_peak.max(x.abs());
+        if let Some(period) = self.period {
+            // The phase moves on every frame, a crossing's too, so a lock
+            // compares the phase reached on this frame (rule 3).
+            let mut step = 1.0 / (f64::from(self.division) * period);
+            if self.trim_left > 0.0 {
+                // Rule 3: the lock's correction, spread over a cycle.
+                step += self.trim * self.trim_left.min(1.0);
+                self.trim_left -= 1.0;
+            }
+            self.phase = (self.phase + step).rem_euclid(1.0);
+        }
         if let Some(past) = self.crossing(copy) {
             self.on_crossing(past);
         } else {
             if self.seen && self.age > FORGET_SECONDS * f64::from(self.sample_rate) {
                 // Rule 5: after 100 ms with no crossing, the next one starts
-                // a new measurement, and the sub tone fades out over 10 ms
-                // before its period is dropped.
+                // a new measurement, and the gate closes over 10 ms before
+                // the period is dropped.
                 self.seen = false;
-                if self.period.is_some() && self.release.is_none() {
-                    self.release = Some(1.0);
-                }
+                self.opening = false;
             }
-            if let Some(period) = self.period {
-                let mut step = 1.0 / (f64::from(self.division) * period);
-                if self.trim_left > 0.0 {
-                    // Rule 3: the lock's correction, spread over a cycle.
-                    step += self.trim * self.trim_left.min(1.0);
-                    self.trim_left -= 1.0;
-                }
-                self.phase = (self.phase + step).rem_euclid(1.0);
-                if self.window > period {
-                    // Rule 4: a period with no crossing still ends the
-                    // level's window, so a stopped input's level falls.
-                    self.held_peak = self.cycle_peak;
-                    self.cycle_peak = 0.0;
-                    self.window -= period;
-                }
+            if let Some(period) = self.period
+                && self.window > period
+            {
+                // Rule 4: a period with no crossing still ends the level's
+                // window, so a stopped input's level falls.
+                self.held_peak = self.cycle_peak;
+                self.cycle_peak = 0.0;
+                self.window -= period;
             }
         }
         self.follow_fade();
         self.follow_level();
-        let mut gain = 1.0;
-        if let Some(release) = self.release.as_mut() {
-            *release -= self.fade_step;
-            if *release <= 0.0 {
-                // Rule 5: faded out, so the period goes with no step.
-                self.release = None;
+        if self.period.is_none() {
+            return 0.0;
+        }
+        if self.opening {
+            self.gate = (self.gate + self.fade_step).min(1.0);
+        } else {
+            self.gate -= self.fade_step;
+            if self.gate <= 0.0 {
+                // Rule 5: closed, so the period goes with no step.
+                self.gate = 0.0;
                 self.period = None;
                 self.candidate = None;
                 self.old = None;
                 self.trim_left = 0.0;
                 return 0.0;
             }
-            gain = *release;
         }
-        if self.period.is_none() {
-            return 0.0;
-        }
+        let gain = self.gate;
         let new = (TAU * self.phase).sin();
         let tone = match self.old {
             Some((_, phase)) => {
@@ -259,7 +264,11 @@ impl Subharmonic {
         let Some((division, phase)) = self.old.as_mut() else {
             return;
         };
-        if let Some(period) = self.period {
+        // On the fade's first frame the old phase has already moved on with
+        // the frame's own step, before the crossing saved it.
+        if self.fade > 0.0
+            && let Some(period) = self.period
+        {
             *phase = (*phase + 1.0 / (f64::from(*division) * period)).fract();
         }
         self.fade += self.fade_step;
@@ -325,8 +334,10 @@ impl Subharmonic {
         let rate = f64::from(self.sample_rate);
         let in_range = interval >= rate / HIGHEST_HZ && interval <= rate / LOWEST_HZ;
         let near = |period: f64| (interval / period - 1.0).abs() <= JUMP;
-        // A first lock sets the phase; any later one trims it (rule 3).
-        let mut fresh = self.period.is_none();
+        // A first lock sets the phase and opens the gate; any later one
+        // trims the phase (rules 3 and 5).
+        let first = self.period.is_none();
+        let mut fresh = first;
         match self.period {
             Some(period) if near(period) => {
                 if in_range {
@@ -361,6 +372,10 @@ impl Subharmonic {
             self.pending = None;
             // The new tone fades in from 0, so its phase is set.
             fresh = true;
+        }
+        if first && self.period.is_some() {
+            self.gate = 0.0;
+            self.opening = true;
         }
         if let Some(period) = self.period {
             // The copy crosses later than the input by the detection

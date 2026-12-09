@@ -53,7 +53,7 @@ The sub tone follows the input in three ways:
 
 Mix sets the blend at Out: 0% is the input alone, and 100% the sub tone alone. Sub always has the sub tone alone, to process or mix on its own. A new Division starts at the input's next cycle, and the old sub tone fades into the new one over 10 ms, so it never clicks.
 
-The tracker reads the input through a fixed band from 20 Hz to 2 kHz, so it works best on bass, voices, and leads. **Play one note at a time:** a chord crosses zero at no steady period, and the sub tone wanders. After a rest of more than 100 ms the sub tone fades out, and the next note's sub stays silent until its pitch is found. A note that follows sooner keeps the last pitch for about two of its cycles, until its own is confirmed.
+The tracker reads the input through a fixed band from 20 Hz to 2 kHz, so it works best on bass, voices, and leads. **Play one note at a time:** a chord crosses zero at no steady period, and the sub tone wanders. After a rest of more than 100 ms the sub tone fades out, and the next note's sub stays silent until its pitch is found. A note that follows sooner keeps the last pitch for two or three of its cycles, until its own is confirmed.
 
 ## Example patch
 

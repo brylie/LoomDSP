@@ -99,7 +99,7 @@ fn a_saw_gives_the_same_sub_tone() {
 /// the sub tone's phase is within 0.01 of 0.
 #[test]
 fn the_phase_locks_to_the_input() {
-    for (hz, division) in [(110.0, 2), (110.0, 3), (55.0, 4), (440.0, 8)] {
+    for (hz, division) in [(110.0, 2), (110.0, 3), (55.0, 4), (440.0, 8), (1000.0, 2), (1000.0, 8)] {
         let input = sine(hz, 0.5, 1.0);
         let mut sub = Subharmonic::new(RATE);
         let mut phases = Vec::new();
@@ -252,11 +252,13 @@ fn a_new_note_after_a_rest_starts_silent() {
     let mut input = sine(110.0, 0.5, 0.3);
     input.extend(std::iter::repeat_n(0.0, 9_600));
     let start = input.len();
-    input.extend(sine(55.0, 0.5, 0.5));
+    input.extend(sine(55.0, 0.5, 1.6));
     let mut sub = Subharmonic::new(RATE);
     let mut locked = None;
+    let mut out = Vec::with_capacity(input.len());
     for (n, &x) in input.iter().enumerate() {
         let y = sub.tick(x, 2);
+        out.push(y);
         if n >= start && locked.is_none() {
             match sub.frequency() {
                 Some(hz) => locked = Some((n, hz)),
@@ -272,6 +274,30 @@ fn a_new_note_after_a_rest_starts_silent() {
         "{} frames",
         at - start
     );
+    // Then the sub that plays is half the new note.
+    pure_at(&out[start + 9_600..], 27.5);
+}
+
+/// Rules 3 and 5: a note out of silence starts its sub tone with no step,
+/// at every division. The first lock sets the phase, and the gate opens
+/// over 10 ms, so each step stays within twice the tone's own slope plus
+/// the gate's.
+#[test]
+fn a_note_out_of_silence_starts_without_a_step() {
+    for division in [2, 3, 4, 8] {
+        for hz in [110.0, 440.0, 1000.0] {
+            let mut input = vec![0.0; 2_400];
+            input.extend(sine(hz, 0.5, 0.25));
+            let out = render(&input, division);
+            let slope = 0.5 * std::f32::consts::TAU * hz as f32 / division as f32 / RATE;
+            let gate = 0.5 / (0.01 * RATE);
+            let step = largest_step(&out, 2_400);
+            assert!(
+                step <= 2.0 * slope + gate,
+                "{hz} Hz / {division}: {step} against {slope} + {gate}"
+            );
+        }
+    }
 }
 
 /// Rule 1: a period outside 20 Hz to 2 kHz is ignored.
