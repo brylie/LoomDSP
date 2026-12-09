@@ -47,7 +47,7 @@ Use the Subharmonic to add weight under a single-note line. It finds the pitch o
 
 The sub tone follows the input in three ways:
 
-- **Pitch.** Each new note is found within three of its cycles.
+- **Pitch.** Each new note is found within about three of its cycles.
 - **Phase.** Every Division cycles of the input, the sine starts its cycle with the input's, so the two stay locked together instead of drifting. A correction bends the sine into place over one cycle of the input, so it never clicks.
 - **Level.** The sine is as loud as the input's peak over its last cycle, so a dying note's sub dies with it. When the input stops, the sine fades out over about 50 ms, with no click.
 
