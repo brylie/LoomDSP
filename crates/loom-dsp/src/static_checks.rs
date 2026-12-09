@@ -24,6 +24,8 @@ const _: () = {
     is_send::<euclid::Pattern>();
     is_send::<fft::Dft>();
     is_send::<fft::Fft>();
+    is_send::<filter::butterworth::Butterworth>();
+    is_send::<filter::comb::Comb>();
     is_send::<filter::crossover::Crossover>();
     is_send::<filter::dc_blocker::DcBlocker>();
     is_send::<filter::eq::Cut>();
@@ -63,6 +65,8 @@ const _: () = {
     is_copy::<envelope::Settings>();
     is_copy::<euclid::Pattern>();
     is_copy::<fft::Complex>();
+    is_copy::<filter::butterworth::Coefficients>();
+    is_copy::<filter::comb::Settings>();
     is_copy::<filter::crossover::Coefficients>();
     is_copy::<filter::eq::Coefficients>();
     is_copy::<filter::eq::CutCoefficients>();

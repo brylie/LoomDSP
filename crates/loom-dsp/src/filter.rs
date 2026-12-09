@@ -8,6 +8,8 @@
 //! assert!((prewarp(12_000.0, 48_000.0) - 1.0).abs() < 1e-6);
 //! ```
 
+pub mod butterworth;
+pub mod comb;
 pub mod crossover;
 pub mod dc_blocker;
 pub mod eq;
@@ -78,6 +80,17 @@ pub fn butterworth_dampings<const S: usize>() -> [f32; S] {
         let theta = (2 * k + 1) as f64 * core::f64::consts::PI / (2.0 * order);
         (2.0 * theta.sin()) as f32
     })
+}
+
+/// A filter state smaller than this is set to 0 by the sections' `flush`, so
+/// a filter reaches exact silence and never runs on subnormal numbers
+/// (filters.md, rule 6).
+pub const FLUSH: f32 = 1e-20;
+
+/// `x`, or 0 when it is smaller than [`FLUSH`].
+#[inline]
+pub fn flushed(x: f32) -> f32 {
+    if x.abs() < FLUSH { 0.0 } else { x }
 }
 
 #[cfg(test)]

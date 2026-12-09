@@ -178,6 +178,87 @@ fn ladder_18() {
         .check(reference!("ladder_18"));
 }
 
+/// A 120 Hz square wave at 0.5, the filters' shared test input.
+fn square_120(frame: usize) -> f32 {
+    if (frame / 200).is_multiple_of(2) { 0.5 } else { -0.5 }
+}
+
+/// Reference render for `loom.filter.slope`: a square wave through a 24 dB
+/// low-pass whose cutoff sweeps up two octaves.
+#[test]
+fn slope() {
+    Harness::new(&filter::slope::SLOPE)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .input("cutoff", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.2))
+        .param("cutoff", 400.0)
+        .check(reference!("slope"));
+}
+
+/// Reference render for `loom.filter.slope` as a 48 dB high-pass.
+#[test]
+fn slope_high_48() {
+    Harness::new(&filter::slope::SLOPE)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .param("response", 1.0)
+        .param("slope", 5.0)
+        .param("cutoff", 1_000.0)
+        .check(reference!("slope_high_48"));
+}
+
+/// Reference render for `loom.filter.comb` in Peaks: a short click rings
+/// as a plucked string at 220 Hz, darkened by Damping.
+#[test]
+fn comb() {
+    Harness::new(&filter::comb::COMB)
+        .seconds(0.2)
+        .input("in", Signal::from_fn(|frame| if frame < 20 { 0.5 } else { 0.0 }))
+        .param("feedback", 0.98)
+        .param("damping", 0.4)
+        .check(reference!("comb"));
+}
+
+/// Reference render for `loom.filter.comb` in Notches, with its frequency
+/// sweeping up an octave under a square wave.
+#[test]
+fn comb_notches() {
+    Harness::new(&filter::comb::COMB)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .input("frequency", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1))
+        .param("form", 1.0)
+        .param("frequency", 500.0)
+        .check(reference!("comb_notches"));
+}
+
+/// Reference render for `loom.filter.low-pass-gate` in Both: a square wave
+/// struck twice, with a 50 ms Decay and some resonance.
+#[test]
+fn low_pass_gate() {
+    Harness::new(&filter::low_pass_gate::LOW_PASS_GATE)
+        .seconds(0.2)
+        .input("in", Signal::from_fn(square_120))
+        .input("trigger", Signal::from_fn(|frame| trigger(frame % 4_800 < 10)))
+        .param("decay", 0.05)
+        .param("resonance", 0.5)
+        .check(reference!("low_pass_gate"));
+}
+
+/// Reference render for `loom.filter.all-pass-stage` at second order: a
+/// square wave whose edges are smeared, with the frequency sweeping up.
+#[test]
+fn all_pass_stage() {
+    Harness::new(&filter::all_pass_stage::ALL_PASS_STAGE)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .input("frequency", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1))
+        .param("order", 1.0)
+        .param("frequency", 500.0)
+        .param("resonance", 0.6)
+        .check(reference!("all_pass_stage"));
+}
+
 /// Reference render for `loom.mod.envelope` in ADSR mode, with a bent
 /// curve.
 #[test]
@@ -1247,6 +1328,10 @@ fn every_dsp_module_has_a_reference_test() {
         &fx::reverb::REVERB,
         &eq::EQ,
         &filter::CROSSOVER,
+        &filter::slope::SLOPE,
+        &filter::comb::COMB,
+        &filter::low_pass_gate::LOW_PASS_GATE,
+        &filter::all_pass_stage::ALL_PASS_STAGE,
         &io::AUDIO_IN,
         &logic::COMPARE,
         &logic::LOGIC,
