@@ -7,7 +7,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 | | |
 |---|---|
 | ID | `loom.gate.shaper` |
-| Version | 1 |
+| Version | 2 |
 | Family | Time and rhythm |
 | Category | Gate |
 
@@ -31,12 +31,12 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Length mode** (`length_mode`) | Seconds, Notes, or From input | Seconds | Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. |
-| **Delay mode** (`delay_mode`) | Seconds or Notes | Seconds | Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo. |
+| **Delay mode** (`delay_mode`) | Seconds, Notes, or Off | Seconds | Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo. Off: each gate starts at once. |
 | **Retrigger** (`retrigger`) | Restart or Ignore | Restart | Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped. |
 | **Length** (`length`) | 0.001 to 10 s, logarithmic | 0.01 s | How long each gate lasts. |
 | **Delay** (`delay`) | 0, or 1 ms to 2 s, logarithmic | 0 s | How much later each gate starts. |
-| **Note length** (`length_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How long each gate lasts, as a note length at the tempo when the input rises. |
-| **Note delay** (`delay_note`) | None, 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | None | How much later each gate starts, as a note length at the tempo when the input rises. |
+| **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How long each gate lasts, as a note length at the tempo when the input rises. |
+| **Note delay** (`delay_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How much later each gate starts, as a note length at the tempo when the input rises. |
 
 ## Panel
 
@@ -47,7 +47,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 - Select: **Delay mode** (`delay_mode`)
 - Select: **Retrigger** (`retrigger`)
 - Knob: **Length** (`length`)
-- Knob: **Note length** (`length_note`)
+- Knob: **Note length** (`note`)
 - Knob: **Delay** (`delay`)
 - Knob: **Note delay** (`delay_note`)
 
@@ -85,13 +85,13 @@ Up to 512 gates can wait. That is 256 per second for a delay of 2 seconds. With 
 
 A trigger on each quarter note becomes a gate of a sixteenth note, and its end plays a second, quieter sound.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Note And Tail"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 12}),
-        PatchModule(id: 2, kind: "loom.gate.shaper@1", params: {"length_mode": 1, "length_note": 18}),
+        PatchModule(id: 1, kind: "loom.clock.clock@2", params: {"note": 12}),
+        PatchModule(id: 2, kind: "loom.gate.shaper@2", params: {"length_mode": 1, "note": 18}),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "sustain": 1, "release": 0.02}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.triangle@1"),

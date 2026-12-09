@@ -50,7 +50,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Chance](loom.gate.chance.md) | `loom.gate.chance` | Four lanes that pass each trigger or gate to output A with a set chance, and to output B otherwise. |
 | [Clock](loom.clock.clock.md) | `loom.clock.clock` | A phase, trigger, and gates at musical rates, locked to the transport's bar 1. |
-| [Clock Divide](loom.clock.divide.md) | `loom.clock.divide` | With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. |
+| [Clock Divide](loom.clock.divide.md) | `loom.clock.divide` | With Offset 0 it fires on the first clock after the start or a reset, then once every Division clocks. Offset makes each firing later: with Division 4 and Offset 3 it fires on the 4th, 8th, and 12th clock. |
 | [Clock to Phase](loom.phase.from-clock.md) | `loom.phase.from-clock` | Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale and Phase Trigger after it to multiply the clock. |
 | [Counter](loom.clock.counter.md) | `loom.clock.counter` | Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase. |
 | [Coupled Phases](loom.phase.coupled.md) | `loom.phase.coupled` | Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step. |

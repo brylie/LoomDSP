@@ -16,11 +16,11 @@ pub(super) const DESIGNED: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.mod.envelope@1"),
                 PatchModule(id: 2, kind: "loom.display.scope@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("env")),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
-            cables: [PatchCable(from: (2, "out"), to: (5, "in")), PatchCable(from: (3, "lowpass"), to: (2, "in"))],
+            cables: [PatchCable(from: (2, "out"), to: (5, "in")), PatchCable(from: (3, "low_pass"), to: (2, "in"))],
             exposed: [
                 Exposed(name: "Cutoff", module: 3, param: "cutoff"),
                 Exposed(name: "Level", module: 1, display: "level"),
@@ -496,7 +496,7 @@ fn a_swap_inside_moves_no_widget_outside() {
         subpatch: Some("voice".into()),
         ..PatchModule::new(1, SUBPATCH_KIND)
     });
-    outer.modules.push(PatchModule::new(2, "loom.filter.multimode@1"));
+    outer.modules.push(PatchModule::new(2, "loom.filter.multimode@2"));
     for (name, module, param) in [("A", 1, "cutoff"), ("B", 2, "cutoff")] {
         outer.exposed.push(Exposed {
             name: name.into(),
@@ -578,7 +578,7 @@ fn the_front_panel_travels_with_the_file() {
     let file = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.filter.multimode@1"),
+            PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
             PatchModule(id: 2, kind: "loom.mod.envelope@1"),
             PatchModule(id: 3, kind: "loom.clock.transport@1"),
         ],

@@ -23,6 +23,9 @@ const NO_MATCHES: &str = "No modules match. Clear the search to see every module
 pub const WIDTH: f32 = crate::style::PANELS.browser_width;
 /// Height of one result row. Fixed, so the list can scroll to a row.
 const ROW_HEIGHT: f32 = crate::style::PANELS.browser_row;
+/// Height of a heading line over a group of rows (module-browser.md,
+/// Headings).
+const HEADING_HEIGHT: f32 = crate::style::PANELS.browser_heading;
 /// Rows shown before the list scrolls.
 const ROWS: usize = 10;
 /// Height of the area for the highlighted module's description.
@@ -48,6 +51,10 @@ pub(crate) const GROUP_MARK: &str = "Group";
 pub(crate) const BUILTIN_MARK: &str = "Built in";
 /// The mark a slot row shows in place of a module's family.
 pub(crate) const SLOT_MARK: &str = "Slot";
+/// The heading over the slot rows (module-browser.md, Headings).
+pub(crate) const SLOTS_HEADING: &str = "Slots";
+/// The heading over the library's rows.
+pub(crate) const LIBRARY_HEADING: &str = "Your library";
 /// The one item on a library item's menu.
 pub(crate) const INSERT_LINKED: &str = "Insert linked";
 
@@ -175,20 +182,39 @@ pub struct Model {
     pub menu_highlight: Option<usize>,
     /// The line shown in place of the list while no row matches.
     pub empty: Option<&'static str>,
+    /// The headings over the groups of rows, in order, while the search
+    /// is empty; none while a query is typed (module-browser.md,
+    /// Headings). A heading is a label, never a row.
+    pub headings: Vec<Heading>,
+}
+
+/// A heading over a group of rows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Heading {
+    /// Its words: `Built in`, a family's label, `Slots`, or `Your library`.
+    pub text: &'static str,
+    /// The row it stands over, the first of its group.
+    pub row: usize,
 }
 
 /// One row of the list, as it is shown.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BrowserRow {
     /// Its UI ID: `browser/list/module/<type id>`, `browser/list/library/<path>`,
-    /// and so on by kind.
+    /// and so on by kind. While the search is empty, a module's is
+    /// `browser/list/<family icon name>/<type id>`, in its family's group.
     #[serde(serialize_with = "crate::snapshot::display")]
     pub id: UiId,
     /// The module's or the sub-patch's name.
     pub name: String,
     /// The words beside its icon: the family's label, "Sub-patch", "Built
-    /// in", or "Slot".
+    /// in", or "Slot". Empty where the heading over it says the same, so a
+    /// module under its family's heading shows no family word.
     pub mark: &'static str,
+    /// The heading over it, while the search is empty: it names the row's
+    /// group to a screen reader too. None while a query is typed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<&'static str>,
     /// The icon before its name (`icons.<name>`): its family's, or the
     /// sub-patch's for a library item or a built-in sub-patch. None for a
     /// slot, which has no family (visual-system.md, Family icons).
@@ -225,15 +251,24 @@ pub(crate) fn browser_id() -> UiId {
 
 /// The UI ID of a row, inside the list and the group of its kind: a module
 /// by its type ID, a slot by its role's ID, a library item by its path in
-/// the library folder, each one key (ui-layer.md, section 4).
-fn row_id(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryItem]) -> UiId {
+/// the library folder, each one key (ui-layer.md, section 4). While the
+/// list is `grouped` under headings, a module is in its family's group,
+/// which a screen reader finds by the heading's name.
+fn row_id(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryItem], grouped: bool) -> UiId {
     let list = list_id();
     match entry {
         Entry::Builtin(i) => list.with("builtin").with(builtins[i].stem),
+        Entry::Module(d) if grouped => list.with(family_key(d.family)).with(d.id),
         Entry::Module(d) => list.with("module").with(d.id),
         Entry::Role(r) => list.with("role").with(r.id),
         Entry::Library(i) => list.with("library").with(library[i].library.as_str()),
     }
+}
+
+/// The key of a family's group in the list: the family's own name in a
+/// patch's words, the same as its icon's (`sources`).
+fn family_key(family: loom_core::Family) -> &'static str {
+    family.icon()
 }
 
 /// The UI ID of a library row's menu, under its row.
@@ -289,6 +324,7 @@ impl Browser {
                 menu: None,
                 menu_highlight: None,
                 empty: None,
+                headings: Vec::new(),
             },
             placement: match placement.into() {
                 BrowserPlacement::Pointer(point) => BrowserPlacement::Pointer(snap(point)),
@@ -534,7 +570,9 @@ impl Browser {
             &self.library,
             &self.model.query,
         );
-        self.model.rows = rows(&self.results, self.builtins, &self.library);
+        let grouped = grouped(&self.model.query);
+        self.model.rows = rows(&self.results, self.builtins, &self.library, grouped);
+        self.model.headings = headings(&self.model.rows);
         self.model.empty = self.results.is_empty().then_some(NO_MATCHES);
         // The menu belongs to a row that may be gone.
         self.set_menu(None, None);
@@ -554,9 +592,11 @@ impl Browser {
             &self.model.query,
         );
         let highlight = self.model.highlight.filter(|&at| at < results.len());
+        let rows = rows(&results, self.builtins, &self.library, grouped(&self.model.query));
         Model {
             query: self.model.query.clone(),
-            rows: rows(&results, self.builtins, &self.library),
+            headings: headings(&rows),
+            rows,
             highlight,
             about: highlight.map(|at| about(results[at], self.builtins, &self.library)),
             menu: self.model.menu,
@@ -593,7 +633,10 @@ impl Browser {
         }
     }
 
-    /// Moves the highlight. It stops at the ends.
+    /// Moves the highlight. It stops at the ends. It moves between rows
+    /// only, so it never lands on a heading; a page is the list's visible
+    /// height, and lands on the row nearest that far (module-browser.md,
+    /// Headings).
     fn step(&mut self, nav: Nav) {
         let Some(last) = self.results.len().checked_sub(1) else {
             return;
@@ -602,20 +645,78 @@ impl Browser {
         self.set_highlight(match nav {
             Nav::Up => at.saturating_sub(1),
             Nav::Down => (at + 1).min(last),
-            Nav::PageUp => at.saturating_sub(ROWS),
-            Nav::PageDown => (at + ROWS).min(last),
+            Nav::PageUp => page(&self.model.headings, last, at, -LIST_HEIGHT),
+            Nav::PageDown => page(&self.model.headings, last, at, LIST_HEIGHT),
             Nav::Escape | Nav::Menu => at,
         });
     }
 
     /// Scrolls the list just enough to show the highlighted row: the
-    /// runtime's scroll container moves only as far as it must.
+    /// runtime's scroll container moves only as far as it must. On the
+    /// first row of a group under a heading, the heading is shown first
+    /// and then the row, so both show, from above or from below
+    /// (module-browser.md, Headings).
     fn reveal(&self) -> Effects<crate::Message> {
-        match self.model.rows.get(self.highlight()) {
-            Some(row) => Effects::scroll_into_view(row.id.clone()),
-            None => Effects::none(),
+        let at = self.highlight();
+        let Some(row) = self.model.rows.get(at) else {
+            return Effects::none();
+        };
+        let row_shown = Effects::scroll_into_view(row.id.clone());
+        let first = self.model.headings.iter().any(|heading| heading.row == at);
+        match row.id.keys() {
+            [.., group, _] if first => Effects::scroll_into_view(heading_id(group.clone())).and(row_shown),
+            _ => row_shown,
         }
     }
+}
+
+/// Whether the list shows headings: only while the search is empty
+/// (module-browser.md, Headings).
+fn grouped(query: &str) -> bool {
+    query.trim().is_empty()
+}
+
+/// The headings over `rows`: one where a row's group differs from the row
+/// above it's.
+fn headings(rows: &[BrowserRow]) -> Vec<Heading> {
+    let mut headings = Vec::new();
+    let mut above = None;
+    for (row, shown) in rows.iter().enumerate() {
+        if let Some(text) = shown.group
+            && above != Some(text)
+        {
+            headings.push(Heading { text, row });
+        }
+        above = shown.group;
+    }
+    headings
+}
+
+/// How far down the list the top of `row` is, with the headings above it.
+/// Each row and each heading line takes its height and the spacing under
+/// it, as the list lays them out.
+fn top_of(headings: &[Heading], row: usize) -> f32 {
+    let step = crate::style::SPACE_SMALL;
+    let above = headings.iter().filter(|heading| heading.row <= row).count();
+    row as f32 * (ROW_HEIGHT + step) + above as f32 * (HEADING_HEIGHT + step)
+}
+
+/// The row a page `by` (negative for up) from `at` lands on: the row whose
+/// top is nearest that far, at least one row away while there is one.
+fn page(headings: &[Heading], last: usize, at: usize, by: f32) -> usize {
+    let goal = top_of(headings, at) + by;
+    let candidates: Vec<usize> = if by > 0.0 {
+        (at + 1..=last).collect()
+    } else {
+        (0..at).collect()
+    };
+    candidates
+        .into_iter()
+        .min_by(|&a, &b| {
+            let far = |row| (top_of(headings, row) - goal).abs();
+            far(a).total_cmp(&far(b))
+        })
+        .unwrap_or(at)
 }
 
 /// The browser's message for an edit of its search field, which the
@@ -633,6 +734,16 @@ pub(crate) fn field_message(event: &loom_ui::FieldEvent) -> Option<crate::Messag
 pub(crate) fn search_id() -> UiId {
     browser_id().with("search")
 }
+
+/// The UI ID of the heading line over the group keyed `group`. No row
+/// has the key `heading`: rows are keyed by type IDs, role IDs, file
+/// stems, and library paths, which all differ from it.
+pub(crate) fn heading_id(group: loom_ui_core::IdKey) -> UiId {
+    list_id().with(group).with(HEADING_KEY)
+}
+
+/// The key of a heading line inside its group.
+pub(crate) const HEADING_KEY: &str = "heading";
 
 /// The UI ID of the browser's list.
 pub(crate) fn list_id() -> UiId {
@@ -729,66 +840,104 @@ fn search_roles(roles: &[&'static RoleDescriptor], query: &str) -> Vec<&'static 
 }
 
 /// The rows the model shows for `results`, each with its UI ID, made
-/// unique, its text worked out once, and its description.
-fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[LibraryItem]) -> Vec<BrowserRow> {
+/// unique, its text worked out once, and its description. While `grouped`
+/// under headings, each row names its heading, and a row leaves out the
+/// mark its heading says (module-browser.md, Headings).
+fn rows(
+    results: &[Entry],
+    builtins: &[crate::builtin::Builtin],
+    library: &[LibraryItem],
+    grouped: bool,
+) -> Vec<BrowserRow> {
     let mut ids = crate::ui_ids::UniqueIds::default();
     results
         .iter()
         .map(|&entry| {
-            let id = ids.take(row_id(entry, builtins, library));
+            let id = ids.take(row_id(entry, builtins, library, grouped));
             let key = id.to_string();
-            match entry {
-                Entry::Builtin(i) => BrowserRow {
-                    id,
-                    key,
-                    name: builtins[i].name.to_string(),
-                    mark: BUILTIN_MARK,
-                    icon: Some(crate::scene::SUB_PATCH_ICON),
-                    library: false,
-                    description: builtins[i].description().to_string(),
-                },
-                Entry::Module(d) => BrowserRow {
-                    id,
-                    key,
-                    name: d.name.to_string(),
-                    mark: d.family.label(),
-                    icon: Some(d.family.icon()),
-                    library: false,
-                    description: d.description.to_string(),
-                },
-                Entry::Role(r) => BrowserRow {
-                    id,
-                    key,
-                    name: format!("{} slot", r.name),
-                    mark: SLOT_MARK,
-                    icon: None,
-                    library: false,
-                    description: r.description.to_string(),
-                },
-                // A group has no Insert linked, so no menu, and not the
-                // sub-patch's icon, whose word a screen reader reads
-                // (sub-patches.md, Saved groups).
-                Entry::Library(i) if library[i].group => BrowserRow {
-                    id,
-                    key,
-                    name: library[i].name.clone(),
-                    mark: GROUP_MARK,
-                    icon: None,
-                    library: false,
-                    description: format!("Modules to add, from {}", library[i].library),
-                },
-                Entry::Library(i) => BrowserRow {
-                    id,
-                    key,
-                    name: library[i].name.clone(),
-                    mark: LIBRARY_MARK,
-                    icon: Some(crate::scene::SUB_PATCH_ICON),
-                    library: true,
-                    description: library[i].library.clone(),
-                },
+            let mut row = row(entry, id, key, builtins, library);
+            if grouped {
+                let heading = match entry {
+                    Entry::Builtin(_) => BUILTIN_MARK,
+                    Entry::Module(d) => d.family.label(),
+                    Entry::Role(_) => SLOTS_HEADING,
+                    Entry::Library(_) => LIBRARY_HEADING,
+                };
+                row.group = Some(heading);
+                // A library row keeps `Sub-patch` or `Group`, which differ
+                // from row to row; the others' marks are the heading's.
+                if !matches!(entry, Entry::Library(_)) {
+                    row.mark = "";
+                }
             }
+            row
         })
         .collect()
+}
+
+/// One row as a search shows it, with its mark.
+fn row(
+    entry: Entry,
+    id: UiId,
+    key: String,
+    builtins: &[crate::builtin::Builtin],
+    library: &[LibraryItem],
+) -> BrowserRow {
+    match entry {
+        Entry::Builtin(i) => BrowserRow {
+            id,
+            key,
+            name: builtins[i].name.to_string(),
+            mark: BUILTIN_MARK,
+            icon: Some(crate::scene::SUB_PATCH_ICON),
+            library: false,
+            group: None,
+            description: builtins[i].description().to_string(),
+        },
+        Entry::Module(d) => BrowserRow {
+            id,
+            key,
+            name: d.name.to_string(),
+            mark: d.family.label(),
+            icon: Some(d.family.icon()),
+            library: false,
+            group: None,
+            description: d.description.to_string(),
+        },
+        Entry::Role(r) => BrowserRow {
+            id,
+            key,
+            name: format!("{} slot", r.name),
+            mark: SLOT_MARK,
+            icon: None,
+            library: false,
+            group: None,
+            description: r.description.to_string(),
+        },
+        // A group has no Insert linked, so no menu, and not the
+        // sub-patch's icon, whose word a screen reader reads
+        // (sub-patches.md, Saved groups).
+        Entry::Library(i) if library[i].group => BrowserRow {
+            id,
+            key,
+            name: library[i].name.clone(),
+            mark: GROUP_MARK,
+            icon: None,
+            library: false,
+            group: None,
+            description: format!("Modules to add, from {}", library[i].library),
+        },
+        Entry::Library(i) => BrowserRow {
+            id,
+            key,
+            name: library[i].name.clone(),
+            mark: LIBRARY_MARK,
+            icon: Some(crate::scene::SUB_PATCH_ICON),
+            library: true,
+            group: None,
+            description: library[i].library.clone(),
+        },
+    }
 }
 
 /// What the area under the list says about `entry`.

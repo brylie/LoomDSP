@@ -1322,7 +1322,7 @@ fn a_new_patch_ends_the_loss_of_a_system_default() {
 /// the player would swap it on stage.
 const NOISE_SLOT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise slot"), modules: [
     PatchModule(id: 1, kind: "loom.osc.noise@1"),
-    PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.5}),
+    PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
     PatchModule(id: 3, kind: "loom.io.audio-out@1"),
     PatchModule(id: 4, kind: "loom.clock.transport@1"),
     PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -1397,24 +1397,24 @@ const NOISE_SELECT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise 
             metadata: Metadata(name: "Low"),
             modules: [
                 PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 1.0}),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.5}),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.148354}),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
-                PatchCable(from: (2, "lowpass"), to: (3, "in")),
+                PatchCable(from: (2, "low_pass"), to: (3, "in")),
             ],
         ),
         "high": SubPatch(
             metadata: Metadata(name: "High"),
             modules: [
                 PatchModule(id: 1, kind: "loom.osc.noise@1", params: {"seed": 2.0}),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 900.0, "resonance": 0.5}),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"cutoff": 900.0, "resonance": 0.148354}),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
-                PatchCable(from: (2, "lowpass"), to: (3, "in")),
+                PatchCable(from: (2, "low_pass"), to: (3, "in")),
             ],
         ),
     },

@@ -9,6 +9,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | Explainer | Teaches |
 |---|---|
 | [Phase and cycles](phase-and-cycles.md) | What a phase is, how to find the end of a cycle, crossings and turnarounds. |
+| [Automation over song time](automation-over-song-time.md) | Why a curve over a whole piece follows the song's position and not a phase, why a lane holds its value before and after its points, and why each lane is an output. |
 | [Stereo cables](stereo-cables.md) | Why stereo is inferred and not on every cable, why most modules run as copies, and how each signal type is downmixed to mono. |
 | [Output safety](output-safety.md) | Why DC harms speakers, why a hard clip is not enough, what a limiter's lookahead costs, and why audio fades in. |
 | [Hot patching](hot-patching.md) | Why a new cable into a running patch can click, what state must carry over, and why a crossfade does not hide a cold start. |

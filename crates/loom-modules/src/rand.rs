@@ -120,7 +120,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mode",
             label: "Mode",
-            description: "Step: each trigger picks a new value. Walk: each trigger moves a little from the last value.",
+            description: "Jump: each trigger picks a new value. Walk: each trigger moves a little from the last value.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -128,7 +128,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Step", "Walk"]),
+        .choices(&["Jump", "Walk"]),
         ParamSpec {
             name: "low",
             label: "Low",
@@ -154,8 +154,8 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         .smooth(0.005)
         .ranges(WIDE_RANGES, DEFAULT_RANGE),
         ParamSpec {
-            name: "shape",
-            label: "Shape",
+            name: "distribution",
+            label: "Distribution",
             description: "Uniform: every value is equally likely. Centred: values near the middle are more likely.",
             min: 0.0,
             max: 1.0,
@@ -166,15 +166,17 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Uniform", "Centred"]),
         ParamSpec {
-            name: "step",
-            label: "Step",
-            description: "The largest move of a walk, as a fraction of the range.",
+            name: "walk_size",
+            label: "Walk size",
+            description: "The largest move of a walk, as a share of the range.",
             min: 0.0,
             max: 1.0,
             default: 0.1,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .percent()
+        .shown_when("mode", &[1]),
         // 0 means no glide, so the time mapping keeps it on the knob
         // (modulation.md, Parameter mapping).
         ParamSpec {
@@ -196,9 +198,9 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         5,
         &[
             Widget::select(0, 0, "mode"),
-            Widget::select(6, 0, "shape"),
+            Widget::select(6, 0, "distribution"),
             Widget::range(0, 2, "low", "high", "Range"),
-            Widget::knob(6, 2, "step"),
+            Widget::knob(6, 2, "walk_size"),
             Widget::knob(9, 2, "glide"),
         ],
     ),
@@ -296,8 +298,8 @@ impl Random {
     const MODE: usize = RANDOM.param_index("mode").unwrap();
     const LOW: usize = RANDOM.param_index("low").unwrap();
     const HIGH: usize = RANDOM.param_index("high").unwrap();
-    const SHAPE: usize = RANDOM.param_index("shape").unwrap();
-    const STEP: usize = RANDOM.param_index("step").unwrap();
+    const SHAPE: usize = RANDOM.param_index("distribution").unwrap();
+    const STEP: usize = RANDOM.param_index("walk_size").unwrap();
     const GLIDE: usize = RANDOM.param_index("glide").unwrap();
     const SEED: usize = RANDOM.param_index("seed").unwrap();
 

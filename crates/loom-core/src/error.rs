@@ -53,8 +53,11 @@ pub enum LoomError {
     /// A module ID is already used.
     #[error("module id {0} is already in use")]
     DuplicateModuleId(ModuleId),
-    /// A second Transport module. A patch has exactly one (clock.md).
-    #[error("the patch already has a Transport (module {0}), and a patch has only one")]
+    /// A second Transport module. A patch has exactly one (clock.md). The
+    /// ID is the Transport the patch has; the message leaves it out, since
+    /// a player knows the Transport by its tile, not its number
+    /// (module-browser.md, Rows that cannot be added).
+    #[error("This patch already has a Transport.")]
     SecondTransport(ModuleId),
     /// The Transport module cannot be removed: a patch has exactly one.
     #[error("the Transport (module {0}) cannot be removed, because every patch has one")]

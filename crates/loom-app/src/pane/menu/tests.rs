@@ -24,7 +24,7 @@ const PATCH: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.display.meter@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.display.meter@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((400.0, 0.0))),
     ],
     exposed: [
         Exposed(name: "Level", module: 1, output: "out"),
@@ -42,7 +42,7 @@ const LEVELS: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "loom.display.meter@1"),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
             ],
             cables: [],
             exposed: [

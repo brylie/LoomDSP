@@ -107,16 +107,21 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
         .expect("the browser is open")
         .model()
         .clone();
-    let first: Vec<(&str, &str, bool)> = model
+    let first: Vec<(&str, Option<&str>, bool)> = model
         .rows
         .iter()
         .take(2)
-        .map(|r| (r.name.as_str(), r.mark, r.library))
+        .map(|r| (r.name.as_str(), r.group, r.library))
         .collect();
+    // Under the `Built in` heading (module-browser.md, Headings).
     assert_eq!(
         first,
-        [("Synth voice", "Built in", false), ("Effect chain", "Built in", false)]
+        [
+            ("Synth voice", Some("Built in"), false),
+            ("Effect chain", Some("Built in"), false)
+        ]
     );
+    assert_eq!(model.rows[0].mark, "", "the heading says it is built in");
     assert_eq!(model.rows[0].id, browser::list_id().with("builtin").with("synth-voice"));
     assert_eq!(model.rows[0].description, ALL[0].description());
     let about = model.about.expect("the first row is highlighted");

@@ -46,7 +46,7 @@ Use Convert to move between the units LoomDSP signals use and the units people k
 
 Converts a decibel value into linear gain for an amplifier.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "dB to level"),

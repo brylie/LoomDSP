@@ -55,7 +55,7 @@ fn at(patch: &Patch, name: &str) -> (i64, i64) {
 
 /// A filter's cutoff, as an item called `name`.
 fn knob(name: &str) -> (&str, &'static str, ItemRef) {
-    (name, "loom.filter.multimode@1", ItemRef::param("cutoff"))
+    (name, "loom.filter.multimode@2", ItemRef::param("cutoff"))
 }
 
 /// A panel that matches its items is left as it is.
@@ -285,7 +285,7 @@ fn the_note_lists_what_changed() {
 #[test]
 fn the_front_panel_settles_too() {
     let mut patch = Patch::new("P");
-    patch.modules.push(PatchModule::new(1, "loom.filter.multimode@1"));
+    patch.modules.push(PatchModule::new(1, "loom.filter.multimode@2"));
     patch.exposed.push(Exposed {
         name: "Cutoff".into(),
         module: 1,

@@ -19,8 +19,9 @@
 //! feeds it back into that side's network input ([`Intervals`], rule 18).
 
 use crate::fx::blend::Blend;
+use crate::fx::{OUTPUT_TOP, output_level};
 use crate::mix::stereo_port;
-use crate::time::TimeKnob;
+use crate::time::MappedKnob;
 use interval_fade::IntervalFade;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::signal::hold_finite;
@@ -190,7 +191,7 @@ const MOST_DIFFUSER_GAIN: f32 = 0.7;
 /// Room for a line's read past its longest prime target, in samples.
 const LINE_MARGIN: usize = 16;
 
-/// A percent parameter from 0 to 100, smoothed over `smooth` seconds.
+/// A share from 0 to 1, shown as a percent, smoothed over `smooth` seconds.
 const fn percent(
     name: &'static str,
     label: &'static str,
@@ -203,18 +204,19 @@ const fn percent(
         label,
         description,
         min: 0.0,
-        max: 100.0,
+        max: 1.0,
         default,
-        unit: "%",
+        unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .percent()
     .smooth(smooth)
 }
 
 /// `loom.fx.reverb`: the reverb.
 pub static REVERB: ModuleDescriptor = ModuleDescriptor {
     id: "loom.fx.reverb",
-    version: 1,
+    version: 2,
     name: "Reverb",
     category: "Effect",
     family: loom_core::Family::FiltersAndEffects,
@@ -249,11 +251,12 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             label: "Size",
             description: "How large the space is; while you move it, the tail bends a little in pitch.",
             min: 0.0,
-            max: 100.0,
-            default: 70.0,
-            unit: "%",
+            max: 1.0,
+            default: 0.7,
+            unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .percent(),
         ParamSpec {
             name: "decay",
             label: "Decay",
@@ -267,7 +270,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
         .logarithmic()
         .smooth(0.05),
         ParamSpec {
-            name: "predelay",
+            name: "pre_delay",
             label: "Pre-delay",
             description: "The gap between the sound and the start of its reverb.",
             min: 0.0,
@@ -282,7 +285,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             "diffusion",
             "Diffusion",
             "How much sharp attacks are smeared into a smooth, dense wash.",
-            70.0,
+            0.7,
             0.01,
         )
         .shown_when("mode", NETWORK_MODES),
@@ -290,14 +293,14 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             "damping",
             "Damping",
             "How much faster high sounds fade than low ones.",
-            40.0,
+            0.4,
             0.01,
         ),
         percent(
             "modulation",
             "Modulation",
             "How much the space slowly moves, which breaks up ringing tones.",
-            25.0,
+            0.25,
             0.01,
         ),
         ParamSpec {
@@ -317,7 +320,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             "shimmer",
             "Shimmer",
             "How much of the tail is moved in pitch and fed back.",
-            30.0,
+            0.3,
             0.01,
         )
         .shown_when("mode", SHIMMER_MODES),
@@ -332,17 +335,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(0.01),
-        ParamSpec {
-            name: "output",
-            label: "Output",
-            description: "The level after the mix.",
-            min: -24.0,
-            max: 24.0,
-            default: 0.0,
-            unit: "dB",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(0.01),
+        output_level("The level after the mix.", OUTPUT_TOP, 0.01),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Reverb::new(config))),
     // As wide as three knobs, 5 units apart, with a unit's margin each side.
@@ -355,7 +348,7 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             Widget::select(8, 6, "interval").wide(6),
             Widget::knob(1, 8, "size"),
             Widget::knob(6, 8, "decay"),
-            Widget::knob(11, 8, "predelay"),
+            Widget::knob(11, 8, "pre_delay"),
             Widget::knob(1, 11, "diffusion"),
             Widget::knob(6, 11, "damping"),
             Widget::knob(11, 11, "modulation"),
@@ -456,10 +449,10 @@ struct State {
     returned: [f32; 2],
     mode_value: f32,
     size_value: f32,
-    decay: TimeKnob,
+    decay: MappedKnob,
     /// Glides in the knob's position, as the engine does, because the time
     /// mapping is logarithmic above 1 ms (modulation.md, rule 9).
-    predelay: TimeKnob,
+    predelay: MappedKnob,
     /// The pre-delay the line reads at: the knob's or the fill's, moved at
     /// [`PREDELAY_RATE`] at most, so a step never jumps the read point.
     predelay_read: Slew,
@@ -469,7 +462,7 @@ struct State {
     interval_value: f32,
     shimmer: Smoothed,
     mix: Smoothed,
-    output: Smoothed,
+    output: MappedKnob,
 }
 
 /// Runtime state for `loom.fx.reverb`.
@@ -497,7 +490,7 @@ impl Reverb {
     const MODE: usize = REVERB.param_index("mode").unwrap();
     const SIZE: usize = REVERB.param_index("size").unwrap();
     const DECAY: usize = REVERB.param_index("decay").unwrap();
-    const PREDELAY: usize = REVERB.param_index("predelay").unwrap();
+    const PREDELAY: usize = REVERB.param_index("pre_delay").unwrap();
     const DIFFUSION: usize = REVERB.param_index("diffusion").unwrap();
     const DAMPING: usize = REVERB.param_index("damping").unwrap();
     const MODULATION: usize = REVERB.param_index("modulation").unwrap();
@@ -612,8 +605,8 @@ impl Reverb {
                 returned: [0.0; 2],
                 mode_value: params[Self::MODE].default,
                 size_value: params[Self::SIZE].default,
-                decay: TimeKnob::new(&params[Self::DECAY], sample_rate),
-                predelay: TimeKnob::new(&params[Self::PREDELAY], sample_rate),
+                decay: MappedKnob::new(&params[Self::DECAY], sample_rate),
+                predelay: MappedKnob::new(&params[Self::PREDELAY], sample_rate),
                 predelay_read: Slew::new(sample_rate),
                 diffusion: smoothed(Self::DIFFUSION),
                 damping: smoothed(Self::DAMPING),
@@ -621,7 +614,7 @@ impl Reverb {
                 interval_value: params[Self::INTERVAL].default,
                 shimmer: smoothed(Self::SHIMMER),
                 mix: smoothed(Self::MIX),
-                output: smoothed(Self::OUTPUT),
+                output: MappedKnob::new(&params[Self::OUTPUT], sample_rate),
             },
         };
         reverb.set_rates(mode);
@@ -697,7 +690,7 @@ impl Reverb {
     /// the scale moves, which sets the spring's round trips (rule 17); the
     /// network keeps its targets while it fades out.
     fn set_targets(&mut self, mode: u32, size: f32) {
-        let scale = 0.25 + 0.75 * f64::from((size / 100.0).clamp(0.0, 1.0));
+        let scale = 0.25 + 0.75 * f64::from(size.clamp(0.0, 1.0));
         let Some(shape) = Self::shape_of(mode) else {
             self.state.scale_target = scale;
             return;
@@ -986,13 +979,13 @@ impl Module for Reverb {
             let predelay = state
                 .predelay_read
                 .tick(predelay, 1.0 / PREDELAY_RATE, 1.0 / PREDELAY_RATE);
-            let diffusion = (diffusion_p.at_or(i, state.diffusion.tick()) / 100.0).clamp(0.0, 1.0);
-            let damping = (damping_p.at_or(i, state.damping.tick()) / 100.0).clamp(0.0, 1.0);
-            let modulation = (modulation_p.at_or(i, state.modulation.tick()) / 100.0).clamp(0.0, 1.0);
+            let diffusion = diffusion_p.at_or(i, state.diffusion.tick()).clamp(0.0, 1.0);
+            let damping = damping_p.at_or(i, state.damping.tick()).clamp(0.0, 1.0);
+            let modulation = modulation_p.at_or(i, state.modulation.tick()).clamp(0.0, 1.0);
             let interval = Self::interval_of(interval_p.at_or(i, state.interval_value));
-            let shimmer = (shimmer_p.at_or(i, state.shimmer.tick()) / 100.0).clamp(0.0, 1.0);
+            let shimmer = shimmer_p.at_or(i, state.shimmer.tick()).clamp(0.0, 1.0);
             let mix = mix_p.at_or(i, state.mix.tick()).clamp(0.0, 1.0);
-            let gain = loom_dsp::decibels::db_to_gain(output_p.at_or(i, state.output.tick()));
+            let gain = output_p.at_or(i, state.output.tick());
 
             // A new mode: its rates at once, its lengths glide, and its
             // stages crossfade in, a stage that comes in afresh cleared first
@@ -1250,10 +1243,10 @@ impl Module for Reverb {
             &mut state.modulation,
             &mut state.shimmer,
             &mut state.mix,
-            &mut state.output,
         ] {
             smoothed.reset(smoothed.target());
         }
+        state.output.settle();
         let mode = state.mode;
         self.set_rates(mode);
     }

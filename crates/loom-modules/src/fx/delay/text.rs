@@ -2,7 +2,7 @@
 //! aloud, the readout, and the spoken line
 //! (delay-effect.md, Panel and The Taps face).
 
-use super::{CLEAN, DIFFUSE, Delay, INTERVALS, MODES, NOTE_NAMES, NOTES_FROM, REVERSE, SHIMMER, TAPPED};
+use super::{CLEAN, DIFFUSE, Delay, INTERVALS, MODES, NOTE_NAMES, REVERSE, SHIMMER, TAPPED};
 use crate::clock::rate_seconds;
 use crate::fx::time_text::time_text;
 use loom_core::PanelRead;
@@ -65,7 +65,7 @@ pub(super) fn readout_text(read: &PanelRead<'_>) -> String {
 /// The note a time in seconds is within 1% of at the tempo, if any.
 fn matching_note(seconds: f64, tempo: f64, quarters_per_bar: f64) -> Option<&'static str> {
     (0..NOTE_NAMES.len())
-        .map(|i| (i, rate_seconds(NOTES_FROM + i, tempo, quarters_per_bar)))
+        .map(|i| (i, rate_seconds(i, tempo, quarters_per_bar)))
         .find_map(|(i, note)| ((seconds - note).abs() <= 0.01 * note).then_some(NOTE_NAMES[i]))
 }
 
@@ -92,15 +92,16 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
         1 => time,
         count => format!("{time}, {count} taps"),
     };
-    let feedback = params[Delay::FEEDBACK].clamp(0.0, 100.0);
-    let shown = feedback.round();
-    let share = f64::from(feedback) / 100.0;
+    let feedback = params[Delay::FEEDBACK].clamp(0.0, 1.0);
+    // The knob's own percent, so the words and the knob agree.
+    let shown = loom_core::percent_points(feedback);
+    let share = super::feedback_read(params);
     // Reverse's and Shimmer's repeats are not copies at fixed levels, so
     // they say no count. At exactly 100% they say the repeats fade slowly,
     // as the other modes that lose a little on each pass do. Shimmer says
     // its interval after its name: "Shimmer, octave up".
     if UNCOUNTED.contains(&(mode as u32)) {
-        let slowly = if feedback == 100.0 { ", repeats fade slowly" } else { "" };
+        let slowly = if feedback == 1.0 { ", repeats fade slowly" } else { "" };
         let name = if mode as u32 == SHIMMER {
             let interval = Delay::interval_of(params[Delay::INTERVAL]) as usize;
             format!("{}, {}", MODES[mode], INTERVALS[interval].to_lowercase())
@@ -118,7 +119,7 @@ pub(super) fn spoken_line(read: &PanelRead<'_>) -> String {
         // They hold only at exactly 100%, as Tone is "Flat" only at exactly
         // 0: at 99.6% the figure says 100, but the repeats still fade.
         // Only Clean and Diffuse pass every repeat whole (rule 16).
-        let holds = feedback == 100.0 && [CLEAN, DIFFUSE].contains(&(mode as u32)) && params[Delay::TONE] == 0.0;
+        let holds = feedback == 1.0 && [CLEAN, DIFFUSE].contains(&(mode as u32)) && params[Delay::TONE] == 0.0;
         if holds { "repeats hold" } else { "repeats fade slowly" }.to_string()
     } else {
         // Counting the first echo as k = 0, echo k is at share^k, above -60 dB

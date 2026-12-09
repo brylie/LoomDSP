@@ -21,8 +21,8 @@
 //! - **Pictures for people:** with `LOOM_GALLERY_CAPTURE=1`, each view is
 //!   drawn with the real fonts and saved as a PNG in the normal vision and
 //!   the three colour-vision simulations, under the workspace's
-//!   `target/gallery`. The Gallery job in CI attaches them; they are never
-//!   compared.
+//!   `target/gallery` (`mise run gallery-pictures`). They are never compared,
+//!   and CI does not draw them.
 
 use crate::canvas::View as PatchView;
 use crate::preferences::{Preferences, ReducedMotion};
@@ -1692,7 +1692,7 @@ fn no_reference_is_left_over() {
 fn check_failed(failed: &[String]) {
     assert!(
         failed.is_empty(),
-        "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. Pictures for this run: the `gallery` artifact on the CI run's summary page, or `mise run gallery-pictures` locally.",
+        "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. To look at the views, draw them with `mise run gallery-pictures`.",
         failed.join("\n")
     );
 }
@@ -2084,8 +2084,8 @@ fn a_gallery_view_reads_no_machine_settings() {
 }
 
 /// With `LOOM_GALLERY_CAPTURE=1`, saves each view drawn with the real
-/// fonts as a PNG in each vision under `target/gallery`, for people; CI's
-/// Gallery job attaches them. Never compared. Without the variable it does
+/// fonts as a PNG in each vision under `target/gallery`, for people
+/// (`mise run gallery-pictures`). Never compared. Without the variable it does
 /// nothing.
 #[test]
 fn capture() {
@@ -2098,7 +2098,7 @@ fn capture() {
         let mut g = open(view.patch, view.test_modules, view.reduced);
         let _ = (view.build)(&mut g);
         let Some(((width, height), rgba)) = g.ui.capture_window() else {
-            panic!("no GPU adapter: the Gallery job needs lavapipe (mesa-vulkan-drivers)");
+            panic!("no GPU adapter: on Linux, install lavapipe (mesa-vulkan-drivers)");
         };
         for vision in VISIONS {
             let pixels = vision.simulate_rgba(&rgba);

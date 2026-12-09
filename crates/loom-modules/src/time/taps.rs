@@ -10,8 +10,8 @@ use loom_dsp::delay::{Allpass, DelayLine};
 const LINE_TIME: usize = DELAY.param_index("time").unwrap();
 /// The All-Pass's Time parameter.
 const PASS_TIME: usize = ALLPASS.param_index("time").unwrap();
-/// The All-Pass's Gain parameter.
-const PASS_GAIN: usize = ALLPASS.param_index("gain").unwrap();
+/// The All-Pass's Feedback parameter.
+const PASS_FEEDBACK: usize = ALLPASS.param_index("feedback").unwrap();
 /// The smallest echo a face counts: -60 dB of the input (module-faces.md,
 /// Counting echoes).
 const FLOOR: f32 = 0.001;
@@ -98,12 +98,13 @@ pub(super) fn pass_time(params: &[f32], _: Tempo, rate: f64) -> (f64, bool) {
     held_time(params[PASS_TIME], rate, most, Allpass::tick_samples_for)
 }
 
-/// The All-Pass's gain as its `process` uses it, kept inside +-0.95.
+/// The All-Pass's feedback, its gain `g`, as its `process` uses it, kept
+/// inside +-0.95.
 fn pass_gain(params: &[f32]) -> f32 {
     params
-        .get(PASS_GAIN)
+        .get(PASS_FEEDBACK)
         .copied()
-        .unwrap_or(ALLPASS.params[PASS_GAIN].default)
+        .unwrap_or(ALLPASS.params[PASS_FEEDBACK].default)
         .clamp(-0.95, 0.95)
 }
 
@@ -147,27 +148,25 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
     }
 }
 
-/// The All-Pass's words: "All-Pass. 10.0 ms, gain 0.50, 10 echoes above
-/// minus 60 dB."; at a negative gain "gain minus 0.50"; at a gain that
-/// reads 0.00, "a plain delay" (module-faces.md, The taps face, by module).
+/// The All-Pass's words: "All-Pass. 10.0 ms, feedback 50%, 10 echoes
+/// above minus 60 dB."; at a negative feedback "feedback -50%"; at a
+/// feedback that reads 0%, "a plain delay". Feedback reads in its knob's
+/// own text, so the words and the knob agree (module-faces.md, The taps
+/// face, by module).
 pub(super) fn pass_words(read: &PanelRead<'_>) -> String {
     let time = time_words(read, PASS_TIME, ALLPASS.params[PASS_TIME].default);
     let gain = pass_gain(read.params);
-    let hundredths = (gain * 100.0).round();
-    let sign = if hundredths < 0.0 { "minus " } else { "" };
+    let feedback = ALLPASS.params[PASS_FEEDBACK].value_text(gain);
     let echoes = match pass_echoes(gain).count() {
-        _ if hundredths == 0.0 => "a plain delay".to_string(),
+        _ if loom_core::percent_points(gain) == 0.0 => "a plain delay".to_string(),
         1 => "1 echo above minus 60 dB".to_string(),
         count => format!("{count} echoes above minus 60 dB"),
     };
-    format!(
-        "All-Pass. {time}, gain {sign}{:.2}, {echoes}.",
-        hundredths.abs() / 100.0
-    )
+    format!("All-Pass. {time}, feedback {feedback}, {echoes}.")
 }
 
 /// The All-Pass's face: its impulse response on 0.1 ms to 200 ms, signed,
-/// with the Time handle on its first echo. Gain has no handle: no stem's
+/// with the Time handle on its first echo. Feedback has no handle: no stem's
 /// height moves one way with it.
 pub(super) static PASS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,

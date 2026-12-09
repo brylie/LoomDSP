@@ -38,7 +38,7 @@ Use Split to work with the left and right sides of a stereo signal separately.
 
 This patch joins two constants and splits them again.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Stereo channels"),

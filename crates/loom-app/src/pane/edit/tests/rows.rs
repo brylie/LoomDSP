@@ -220,9 +220,11 @@ fn a_range_is_typed() {
     let id = field(&ui, Row::Low);
     ui.a11y_set_value(&id, "");
     assert_eq!(status(&ui), "Cutoff: 20 Hz to 4.0 kHz.");
+    assert_eq!(cutoff(&ui), 2_000.0, "a wider range keeps the value");
     let id = field(&ui, Row::High);
     ui.a11y_set_value(&id, " ");
     assert_eq!(status(&ui), "Cutoff: the full range.");
+    assert_eq!(cutoff(&ui), 2_000.0, "the full range keeps it too");
     assert_eq!((range(&ui, "Cutoff"), steps(&ui)), (None, before + 3));
     for _ in 0..3 {
         ui.send(Message::Undo);
@@ -1166,8 +1168,8 @@ fn the_range_list_offers_what_holds_a_narrower_range() {
 fn a_span_that_follows_the_mode_is_read_in_it() {
     let drive = patch(false)
         .replace(
-            r#"PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0},"#,
-            r#"PatchModule(id: 2, kind: "loom.distort.drive@1", params: {"mode": 5.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0},"#,
+            r#"PatchModule(id: 2, kind: "loom.distort.drive@2", params: {"mode": 5.0},"#,
         )
         .replace(
             r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,

@@ -147,7 +147,7 @@ Exit criteria:
 
 ## M3. Living systems
 
-**Goal:** patches that play, evolve, and arrange themselves. Arrangement happens inside the grid, through loopers, groups, logic, and scenes, not on a timeline (ADR-0011). The module baseline comes first, so people can try LoomDSP and build example patches. The stage work follows.
+**Goal:** patches that play, evolve, and arrange themselves. Arrangement happens inside the grid, through loopers, groups, logic, and scenes, not on an arranger of clips or tracks (ADR-0011). The module baseline comes first, so people can try LoomDSP and build example patches. The stage work follows.
 
 Scope:
 - **Ready for the stage** (moved from M2, 2026-11-27). The stage exit criteria below need it.
@@ -202,6 +202,7 @@ Scope:
   - Convolution, spatialiser, rotary speaker, and amp and cabinet ([#1012](https://github.com/brylie/LoomDSP/issues/1012)).
   - Transient shaper, de-esser, level split, multiband dynamics, and split processors ([#1013](https://github.com/brylie/LoomDSP/issues/1013)).
   - Spectral filter, freeze and blur, split, and vocoder ([#1014](https://github.com/brylie/LoomDSP/issues/1014)).
+- **Automation lanes** (FR-LIB-31, UC12): the Automation module, its Lanes data, the dock along the bottom of the window, and Locate on the transport ([spec](../design/automation-lanes.md), ADR-0077).
 - **Measuring:** matrix model cost during live play ([#436](https://github.com/brylie/LoomDSP/issues/436)), result-shape sampling ([#439](https://github.com/brylie/LoomDSP/issues/439)), Your patches with thousands of files ([#584](https://github.com/brylie/LoomDSP/issues/584)), render-speed regressions caught without timing by hand ([#549](https://github.com/brylie/LoomDSP/issues/549)), and research on running voice copies in lockstep for SIMD (NFR-PERF-03, [#682](https://github.com/brylie/LoomDSP/issues/682)).
 - **Tooling:** how to compare canvas screenshots with stored references ([#213](https://github.com/brylie/LoomDSP/issues/213)), and the AccessKit gaps on macOS reported upstream ([#960](https://github.com/brylie/LoomDSP/issues/960)).
 - **Engine:** a patch-level seed for a new piece each run ([#509](https://github.com/brylie/LoomDSP/issues/509)), latency reporting that keeps parallel paths aligned ([#538](https://github.com/brylie/LoomDSP/issues/538)), how far cables may change a patch's behaviour ([#529](https://github.com/brylie/LoomDSP/issues/529)), no phase replug fade when the phase does not jump ([#786](https://github.com/brylie/LoomDSP/issues/786)), and per-voice display data for faces ([#950](https://github.com/brylie/LoomDSP/issues/950)).
