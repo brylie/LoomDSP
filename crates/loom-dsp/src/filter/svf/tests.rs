@@ -154,3 +154,29 @@ fn magnitude_db_is_what_the_filter_measures() {
         }
     }
 }
+
+/// The all-pass output has a gain of 1 and the phase
+/// `-2 atan2(k w, 1 - w²)`, -180 degrees at the cutoff, for a low and a high
+/// damping.
+#[test]
+fn all_pass_is_flat_with_the_theory_phase() {
+    for damping in [0.3, 1.414] {
+        let coefficients = Coefficients::new(1_000.0, damping, SAMPLE_RATE);
+        for hz in [50.0, 300.0, 900.0, 1_100.0, 3_000.0, 12_000.0] {
+            let mut filter = Svf::new();
+            let (gain, phase) = crate::testing::tone_response(f64::from(hz), crate::testing::RATE, |x| {
+                filter.tick(x, coefficients).all_pass(coefficients)
+            });
+            // The measured phase is wrapped to -π to π.
+            let wanted = f64::from(all_pass_phase(1_000.0, damping, hz, SAMPLE_RATE));
+            let wrapped = (wanted + core::f64::consts::PI).rem_euclid(core::f64::consts::TAU) - core::f64::consts::PI;
+            assert!((gain - 1.0).abs() < 1e-3, "{hz} Hz, damping {damping}: gain {gain}");
+            assert!(
+                (phase - wrapped).abs() < 2e-3,
+                "{hz} Hz, damping {damping}: phase {phase} against {wrapped}"
+            );
+        }
+        let at_cutoff = all_pass_phase(1_000.0, damping, 1_000.0, SAMPLE_RATE);
+        assert!((at_cutoff + core::f32::consts::PI).abs() < 1e-4, "{at_cutoff}");
+    }
+}

@@ -5,7 +5,7 @@
 //! filters are [`loom_dsp::filter::eq`]. Explainer:
 //! `docs/learn/distortion-and-aliasing.md`.
 
-use super::fade::Fading;
+use crate::fade::Fading;
 use crate::fx::{OUTPUT_TOP, TONE_WORDS, output_level};
 use crate::time::MappedKnob;
 use loom_core::safety::DC_CUTOFF_HZ;

@@ -1,6 +1,6 @@
-//! The fade between two settings that a distortion module cannot glide: the
-//! Shaper's curve (rule 11) and Drive's mode (rule 37). Spec:
-//! `docs/design/shapers.md`.
+//! The fade between two settings that a module cannot glide: the Shaper's
+//! curve and Drive's mode (`docs/design/shapers.md`, rules 11 and 37), and a
+//! filter's choice parameters (`docs/design/filters.md`, rule 7).
 //!
 //! Two sides run during a fade, each with its own memories, and a linear
 //! fade moves from one to the other. A change back turns the fade around,

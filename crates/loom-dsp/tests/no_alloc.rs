@@ -17,7 +17,7 @@ use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
-use loom_dsp::filter::{crossover, eq, ladder, one_pole, svf};
+use loom_dsp::filter::{butterworth, comb, crossover, eq, ladder, one_pole, svf};
 use loom_dsp::gradient_noise::Fbm;
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
@@ -122,6 +122,33 @@ fn filters_never_allocate() {
         dc.reset();
         ladder.reset(ladder::Slope::Db18);
         ladder.clear_loop();
+    });
+}
+
+/// The Butterworth chain in every response, and both forms of the comb,
+/// with a reset and a copy.
+#[test]
+fn butterworth_and_comb_never_allocate() {
+    let mut chain = butterworth::Butterworth::new();
+    let mut peaks = comb::Comb::new(20.0, RATE);
+    let mut notches = comb::Comb::new(20.0, RATE);
+    let other = comb::Comb::new(20.0, RATE);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let x = falling_peaks(i) * 0.01;
+            for response in [
+                butterworth::Response::Low,
+                butterworth::Response::High,
+                butterworth::Response::All,
+            ] {
+                chain.tick(x, butterworth::Coefficients::new(response, 7, 1_000.0, RATE));
+            }
+            peaks.tick(x, comb::Settings::new(comb::Form::Peaks, 220.0, 0.9, 0.5, RATE));
+            notches.tick(x, comb::Settings::new(comb::Form::Notches, 220.0, 1.0, 0.0, RATE));
+        }
+        chain.reset();
+        peaks.reset();
+        assert!(notches.copy_from(&other));
     });
 }
 
