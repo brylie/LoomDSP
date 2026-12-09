@@ -155,3 +155,57 @@ fn the_spoken_line_names_the_shape() {
         "Biquad, all-pass shape, poles at radius 0.00."
     );
 }
+
+/// A swap takes the filter's state and the knobs' glides (ADR-0022), and a
+/// module of another kind is refused.
+#[test]
+fn copy_state_takes_the_filter() {
+    let values = low_pass(500.0, 2.0);
+    let input = sine(300.0, 0.5, 0.05);
+    let mut first = biquad(&knobs(values));
+    run(&mut first, &input, &quiet_jacks(input.len()), 64);
+    let mut second = biquad(&[]);
+    assert!(second.copy_state_from(&first));
+    let tail = sine(300.0, 0.5, 0.01);
+    let a = run(&mut first, &tail, &quiet_jacks(tail.len()), 64);
+    let b = run(&mut second, &tail, &quiet_jacks(tail.len()), 64);
+    assert_eq!(a, b);
+    let loom_core::ModuleRole::Dsp(create) = crate::filter::hilbert::HILBERT.role else {
+        unreachable!()
+    };
+    let other = create(&CONFIG);
+    assert!(!second.copy_state_from(other.as_ref()));
+}
+
+/// A knob reports its glide until it lands, and a reset clears the filter
+/// and lands every knob at once.
+#[test]
+fn a_reset_clears_the_filter_and_lands_the_knobs() {
+    let mut module = biquad(&[]);
+    module.set_param(Biquad::BACK1, -1.0);
+    assert!(module.param_glide(Biquad::BACK1).is_some());
+    assert_eq!(module.param_glide(0), None);
+    let input = sine(300.0, 0.5, 0.01);
+    run(&mut module, &input, &quiet_jacks(input.len()), 64);
+    module.reset();
+    assert_eq!(module.param_glide(Biquad::BACK1), None);
+    let mut displays = [1.0];
+    module.displays(&mut displays);
+    assert_eq!(displays, [0.0]);
+    let silence = run(&mut module, &[0.0; 16], &quiet_jacks(16), 16);
+    assert!(silence.iter().all(|&y| y == 0.0), "{silence:?}");
+}
+
+/// A NaN on a jack reads as the knob's default, so the filter stays finite.
+#[test]
+fn a_nan_jack_reads_as_the_default() {
+    assert_eq!(
+        within(Biquad::FORWARD0, f32::NAN),
+        BIQUAD.params[Biquad::FORWARD0].default
+    );
+    let input = vec![1.0; 16];
+    let mut jacks = quiet_jacks(input.len());
+    jacks[3] = vec![f32::NAN; input.len()];
+    let out = run(&mut biquad(&[]), &input, &jacks, 16);
+    assert!(out.iter().all(|y| y.is_finite()), "{out:?}");
+}
