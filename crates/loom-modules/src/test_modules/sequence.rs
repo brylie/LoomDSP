@@ -1,10 +1,10 @@
 //! `test.sequence`: reads curves, patterns, and notes.
 
 use loom_core::{
-    Channels, ChordRoot, CurvePoint, CurveSpec, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind,
-    DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor, ModuleRole,
-    NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, Widget, roles,
+    Channels, ChordRoot, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
+    DisplayKind, DisplayRange, DisplaySpec, FillsRole, GridLane, GridSpec, LaneKind, Module, ModuleDescriptor,
+    ModuleRole, NoteEvent, NotePlayer, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, roles,
 };
 
 /// Steps in each pattern slot of [`SEQUENCE`] but the Rows slot, and the
@@ -26,8 +26,9 @@ const ROWS_STEPS: usize = 64;
 /// | `clip` | notes |
 /// | `length` | "Rows": eight gate lanes of 64 steps, the most a slot holds, for measuring and scrolling; named as the `length` parameter is, so a name is shared |
 ///
-/// `position`, from 0 to 1, picks a point and a step. `out` is the sum of
-/// the two curves' points there, and of the `hold` point. `steps` is the first
+/// `position`, from 0 to 1, is where the curves are read and picks a step.
+/// `out` is the sum of the two curves' values there (`Curve::value_at`), and
+/// of the `hold` point's. `steps` is the first
 /// three lanes' step in `pattern` as one number, and the step in `scale`.
 /// `chord` is the chord there as one number.
 ///
@@ -84,31 +85,39 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Sequence::default())),
-    panel: Panel::new(37, 36, &WIDGETS),
+    panel: Panel::new(37, 46, &WIDGETS),
     displays: &DISPLAYS,
     data: &[
-        slot(
-            "curve",
-            DataKind::Curve(CurveSpec {
-                wrap: false,
-                odd: false,
-                markers: &["hold"],
-            }),
-            DataDefault::Empty,
-        ),
-        slot(
-            "shape",
-            DataKind::Curve(CurveSpec {
-                wrap: true,
-                odd: false,
-                markers: &[],
-            }),
-            DataDefault::Curve(&[
-                CurvePoint::new(0.0, 0.0),
-                CurvePoint::new(0.5, 1.0),
-                CurvePoint::new(1.0, 0.0),
-            ]),
-        ),
+        // The curves' slots have labels apart from their IDs too, so a
+        // test can tell a curve's name came from its label.
+        DataSlotSpec {
+            label: "Curve",
+            ..slot(
+                "curve",
+                DataKind::Curve(CurveSpec {
+                    wrap: false,
+                    odd: false,
+                    markers: &["hold"],
+                }),
+                DataDefault::Empty,
+            )
+        },
+        DataSlotSpec {
+            label: "Shape",
+            ..slot(
+                "shape",
+                DataKind::Curve(CurveSpec {
+                    wrap: true,
+                    odd: false,
+                    markers: &[],
+                }),
+                DataDefault::Curve(&[
+                    CurvePoint::new(0.0, 0.0),
+                    CurvePoint::new(0.5, 1.0),
+                    CurvePoint::new(1.0, 0.0),
+                ]),
+            )
+        },
         // The step grids' slots have labels apart from their IDs, so a
         // test can tell which one a name came from.
         DataSlotSpec {
@@ -161,14 +170,24 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
 /// one lane, as long as `length` says, with its knob, and the Rows slot's
 /// eight lanes under them. A unit of room on each side keeps the cells and
 /// names off the tile's edges, and a unit between a grid and what is above
-/// or below it keeps the grid's focus ring off its neighbours.
-static WIDGETS: [Widget; 5] = [
+/// or below it keeps the grid's focus ring off its neighbours. Under them,
+/// the two curves side by side: `curve` read over time, and `shape`, a
+/// cycle read by phase.
+static WIDGETS: [Widget; 7] = [
     Widget::grid_show(1, 0, "pattern"),
     Widget::grid(1, 3, "pattern", &PATTERN_GRID),
     Widget::grid(1, 12, "scale", &SCALE_GRID),
     Widget::knob(33, 13, "length"),
     Widget::grid(1, 17, "length", &ROWS_GRID),
+    Widget::curve(1, 37, "curve", &TIME_CURVE),
+    Widget::curve(19, 37, "shape", &PHASE_CURVE),
 ];
+
+/// The curve of `curve`, read over time.
+static TIME_CURVE: CurveWidget = CurveWidget::new(17, 8, "time", "level");
+
+/// The curve of `shape`, a cycle read by phase.
+static PHASE_CURVE: CurveWidget = CurveWidget::new(17, 8, "phase", "level");
 
 /// The display values of [`SEQUENCE`]: the step `pattern` plays.
 static DISPLAYS: [DisplaySpec; 1] = [DisplaySpec {
@@ -280,11 +299,7 @@ impl Module for Sequence {
         let mut playing = self.player.with(io.notes(Self::CLIP), LOOP);
         for frame in 0..io.frames() {
             let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
-            let at = |curve: &loom_core::Curve| {
-                let last = curve.points().len() - 1;
-                curve.points()[(position * last as f32).round() as usize].y
-            };
-            io.output(Self::OUT)[frame] = at(curve) + at(shape) + hold;
+            io.output(Self::OUT)[frame] = curve.value_at(position) + shape.value_at(position) + hold;
 
             let step = ((position * STEPS as f32) as usize).min(STEPS - 1);
             let one = |lane| {

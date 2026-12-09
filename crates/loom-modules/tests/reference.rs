@@ -9,7 +9,7 @@ use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
     ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc,
-    phase, pitch, rand, route, structure, time, transport, ui,
+    phase, phys, pitch, rand, route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -1303,6 +1303,10 @@ fn every_dsp_module_has_a_reference_test() {
         &phase::WARP,
         &phase::MIRROR,
         &phase::FROM_CLOCK,
+        &phase::COUPLED,
+        &rand::FRACTAL_NOISE,
+        &phys::BOUNCE,
+        &phys::BROWNIAN,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,
@@ -2082,4 +2086,58 @@ fn pitch_quantise_on_trigger() {
         )
         .input("trigger", Signal::from_fn(|frame| trigger(frame % 300 < 10)))
         .check(reference!("pitch_quantise_on_trigger"));
+}
+
+/// Reference render for `loom.phys.bounce`: one drop, six bounces that come
+/// faster, then rest. Exact arithmetic only, so every platform gives the same
+/// bits (living-systems.md, shared rule 1).
+#[test]
+fn bounce() {
+    Harness::new(&phys::BOUNCE)
+        .seconds(0.12)
+        .input("drop", Signal::from_fn(|frame| trigger(frame == 0)))
+        .param("fall", 0.02)
+        .param("keep", 0.5)
+        .tolerance(0.0)
+        .check(reference!("bounce"));
+}
+
+/// Reference render for `loom.phys.brownian`: a fast particle that meets the
+/// walls, with seed 3.
+#[test]
+fn brownian() {
+    Harness::new(&phys::BROWNIAN)
+        .seconds(0.25)
+        .param("speed", 10.0)
+        .param("glide", 0.05)
+        .param("seed", 3.0)
+        .check(reference!("brownian"));
+}
+
+/// Reference render for `loom.mod.fractal-noise`: five layers at 20 Hz,
+/// reset halfway, so the second half repeats the first. Exact arithmetic
+/// only, so every platform gives the same bits.
+#[test]
+fn fractal_noise() {
+    Harness::new(&rand::FRACTAL_NOISE)
+        .seconds(0.1)
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 2_400)))
+        .param("rate", 20.0)
+        .param("layers", 5.0)
+        .tolerance(0.0)
+        .check(reference!("fractal_noise"));
+}
+
+/// Reference render for `loom.phase.coupled`: four phases near 15 Hz that
+/// pull one another into step. Exact arithmetic only, so every platform
+/// gives the same bits.
+#[test]
+fn coupled_phases() {
+    Harness::new(&phase::COUPLED)
+        .seconds(0.1)
+        .param("rate", 15.0)
+        .param("spread", 0.3)
+        .param("pull", 0.3)
+        .tolerance(0.0)
+        .check(reference!("coupled_phases"));
 }

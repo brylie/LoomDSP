@@ -9,12 +9,22 @@ use loom_core::{
 use loom_dsp::random::Rng;
 use loom_rt::Smoothed;
 
+mod fractal_noise;
+
+pub use fractal_noise::FRACTAL_NOISE;
+
 /// The stream for a seed, canonical voice/side `channel`, and stream number.
 /// Seed uses bits 0 to 15, side 16, stream 17 to 23, and voice 24 to 27.
 /// Voice 1 retains its existing sequences; voices cannot collide with lanes.
 pub(crate) fn stream(seed: u32, channel: usize, number: u32) -> Rng {
+    Rng::new(stream_word(seed, channel, number))
+}
+
+/// The word [`stream`] starts from, for an algorithm that takes a seed word
+/// rather than a stream, such as Fractal Noise's slopes.
+pub(crate) fn stream_word(seed: u32, channel: usize, number: u32) -> u32 {
     debug_assert!(channel < 32 && number < 128);
-    Rng::new(seed | ((channel as u32 & 1) << 16) | number << 17 | (channel as u32 >> 1) << 24)
+    seed | ((channel as u32 & 1) << 16) | number << 17 | (channel as u32 >> 1) << 24
 }
 
 /// The stream number Voice spread draws its Random offsets from
@@ -26,10 +36,21 @@ pub(crate) fn stream(seed: u32, channel: usize, number: u32) -> Rng {
 /// it to this list.
 pub(crate) const VOICE_SPREAD_STREAM: u32 = 64;
 
-/// The first of the four stream numbers Note variation draws from, 65 to
-/// 68: chance, delay, velocity, and pitch (`docs/design/note-effects.md`,
+/// The stream number Brownian draws its pushes from (`phys.rs`), listed
+/// here with the others so no two users share one.
+pub(crate) const BROWNIAN_STREAM: u32 = 65;
+
+/// The stream number Fractal Noise takes its slopes from.
+pub(crate) const FRACTAL_NOISE_STREAM: u32 = 66;
+
+/// The first of the four stream numbers Coupled Phases draws its rate offsets
+/// and starts from: phase `i` uses `COUPLED_STREAM + i`, so 67 to 70.
+pub(crate) const COUPLED_STREAM: u32 = 67;
+
+/// The first of the four stream numbers Note variation draws from, 71 to
+/// 74: chance, delay, velocity, and pitch (`docs/design/note-effects.md`,
 /// Note variation).
-pub(crate) const VARIATION_STREAMS: u32 = 65;
+pub(crate) const VARIATION_STREAMS: u32 = 71;
 
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {

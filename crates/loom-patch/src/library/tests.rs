@@ -1363,7 +1363,7 @@ fn refresh_says_once_that_data_became_the_default() {
         (
             "\"shape\": Curve(points: [(0.0, 1.0, 0.0), (1.0, 1.0, 0.0)])",
             "\"shape\": Curve()",
-            "Test Sequence \"shape\": the curve had fewer than 2 points, so the default is used",
+            "Test Sequence \"Shape\": the curve had fewer than 2 points, so the default is used",
         ),
     ] {
         let library = BTreeMap::from([("Voices/Voice.ron".to_string(), item(after))]);

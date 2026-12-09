@@ -421,4 +421,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "THIN",
         "the least step between two stems a taps face keeps, a share of its axis: rendering",
     ),
+    // #281: a curve's line.
+    behaviour(
+        "crates/loom-app/src/data_widgets/curves.rs",
+        "TOLERANCE",
+        "how far a drawn piece's middle may lie from the curve, a share of the unit square: the data's accuracy",
+    ),
 ];

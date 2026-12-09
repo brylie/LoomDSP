@@ -21,6 +21,9 @@ fn panels_follow_the_spec() {
         ("loom.osc.noise", "seed"),
         ("loom.gate.chance", "seed"),
         ("loom.mod.random", "seed"),
+        ("loom.mod.fractal-noise", "seed"),
+        ("loom.phys.brownian", "seed"),
+        ("loom.phase.coupled", "seed"),
         ("loom.route.selector", "seed"),
         ("loom.route.selector", "repeats"),
         ("loom.voice.spread", "seed"),
@@ -203,6 +206,7 @@ fn panels_follow_the_spec() {
                 | ("loom.gate.euclidean", "steps" | "hits" | "rotation")
                 | ("loom.io.midi-controller", "controller" | "channel")
                 | ("loom.mod.lfo", "cycles")
+                | ("loom.mod.fractal-noise", "layers")
                 | ("loom.route.selector", "count")
                 | ("loom.pitch.scale", "scales")
                 | ("loom.clock.divide", "division" | "offset")
@@ -259,6 +263,8 @@ fn panels_follow_the_spec() {
             "loom.phase.from-clock" => &["running"],
             "loom.clock.counter" => &["wrapped"],
             "loom.gate.shaper" => &["gate"],
+            "loom.phase.coupled" => &["fired1", "fired2", "fired3", "fired4"],
+            "loom.phys.bounce" => &["landed"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);
@@ -369,8 +375,14 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
-            // A ratio and a Q are heard as multiples, as a frequency is.
-            let multiple = [("loom.fx.dynamics", "ratio"), ("loom.filter.eq", "mid_q")];
+            // A ratio and a Q are heard as multiples, as a frequency is, and
+            // so is Brownian's speed: it sets how far the particle moves per
+            // second, a rate over three decades like a frequency.
+            let multiple = [
+                ("loom.fx.dynamics", "ratio"),
+                ("loom.filter.eq", "mid_q"),
+                ("loom.phys.brownian", "speed"),
+            ];
             let expected = if matches!(param.unit, "Hz" | "s") || multiple.contains(&(descriptor.id, param.name)) {
                 ParamMapping::Logarithmic
             } else {
@@ -996,11 +1008,11 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// word, such as `res` for resonance, is a visible decision. `a`, `b`,
 /// `x`, and `y` are the names of an input pair or an axis.
 const WHOLE_SHORT_WORDS: &[&str] = &[
-    "a", "add", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end", "fade",
-    "fall", "form", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left",
-    "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off", "on", "open", "out", "pair", "pan", "pass",
-    "peak", "pre", "rate", "read", "rest", "rise", "root", "run", "seed", "show", "size", "step", "sync", "taps",
-    "tilt", "time", "tone", "top", "tune", "unit", "view", "walk", "wrap", "x", "y",
+    "a", "add", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "drop", "edge", "end",
+    "fade", "fall", "fire", "form", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "keep",
+    "knee", "law", "left", "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off", "on", "open", "out",
+    "pair", "pan", "pass", "peak", "pre", "pull", "rate", "read", "rest", "rise", "root", "run", "seed", "show",
+    "size", "step", "sync", "taps", "tilt", "time", "tone", "top", "tune", "unit", "view", "walk", "wrap", "x", "y",
 ];
 
 /// Every key is lower-case words joined by underscores, a number right

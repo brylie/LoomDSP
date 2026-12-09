@@ -110,7 +110,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 - **Before a note plays,** the `pitch` output already carries the new note's offset from its rise frame, so an envelope that starts late reads the right pitch. After the note ends, the outputs hold (rule 24 of [polyphony](polyphony.md)).
 - **`reset`** restarts the four streams from the seed, before any rise on the same frame (M2 rule 2). It does not end a note.
 - **With every amount at its default,** chance 1 and the rest 0, the outputs are the inputs, sample for sample. *Why say it:* a player can leave the module in a patch and turn it up during a set.
-- **Seeds:** stream numbers 65 to 68 of `crate::rand::stream`, listed with the others there.
+- **Seeds:** stream numbers 71 to 74 of `crate::rand::stream`, listed with the others there.
 - **Words:** module "Small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch." `chance` "How likely each note is to play." `delay` "Each note starts up to this much later." `velocity` "Lowers each note's velocity by up to this share." `scale_steps` "Moves each note by up to this many notes of the scale, up or down."
 
 *Not a duplicate:* Chance passes triggers, and Random makes values; this changes a note as a note, so its pitch, gate, and velocity stay together.
