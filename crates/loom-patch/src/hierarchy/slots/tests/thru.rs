@@ -9,7 +9,7 @@ use super::*;
 /// to be moved onto. With `fed` false, nothing feeds the Voice's input.
 fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
     let svf = if part {
-        r#"PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}),"#
+        r#"PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 800.0}),"#
     } else {
         ""
     };
@@ -164,7 +164,7 @@ fn a_swap_into_an_empty_slot_inside_a_stack_fades_each_copy_in() {
     let sine = (module_of(&controller, "loom.osc.sine").0, "out".to_string());
     let amps = amps(&hierarchy);
     hierarchy
-        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut controller, &layout, slot, "loom.filter.multimode@2")
         .unwrap();
     let fading = hierarchy.slot(slot).unwrap().fading.clone().expect("fading");
     assert_eq!(fading.leaving, None, "from the thru signal");

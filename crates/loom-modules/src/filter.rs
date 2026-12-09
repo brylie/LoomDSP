@@ -57,11 +57,11 @@ const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
 /// tile and has room for its readouts.
 const FACE_COLUMNS: u8 = 11;
 
-/// `loom.filter.multimode`: state variable filter with lowpass, bandpass,
-/// highpass, and notch outputs.
+/// `loom.filter.multimode`: state variable filter with low-pass, band-pass,
+/// high-pass, and notch outputs.
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
     id: "loom.filter.multimode",
-    version: 1,
+    version: 2,
     name: "SVF",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
@@ -88,8 +88,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         PortSpec {
-            name: "lowpass",
-            label: "Lowpass",
+            name: "low_pass",
+            label: "Low-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies below the cutoff.",
             default: PortDefault::Value(0.0),
@@ -97,8 +97,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "bandpass",
-            label: "Bandpass",
+            name: "band_pass",
+            label: "Band-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies near the cutoff.",
             default: PortDefault::Value(0.0),
@@ -106,8 +106,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "highpass",
-            label: "Highpass",
+            name: "high_pass",
+            label: "High-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies above the cutoff.",
             default: PortDefault::Value(0.0),
@@ -151,7 +151,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Svf::new(config))),
     // Eight units wide with the knobs centred: the gutters give the
-    // Resonance caption and the Bandpass and Highpass labels room (#455).
+    // Resonance caption and the Band-pass and High-pass labels room (#455).
     panel: Panel::new(
         FACE_COLUMNS,
         TWO_LEGEND_ROWS + 3,
@@ -164,7 +164,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     displays: &[cutoff_display(24_000.0)],
     data: &[],
     roles: &[FillsRole {
-        outputs: &[("out", "lowpass")],
+        outputs: &[("out", "low_pass")],
         ..FillsRole::of(&roles::FILTER)
     }],
 };
@@ -177,17 +177,20 @@ static SVF_FACE: FaceSpec = FaceSpec {
     reads: &["cutoff"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
-        responses: &["lowpass", "bandpass", "highpass", "notch"],
+        responses: &["low_pass", "band_pass", "high_pass", "notch"],
         magnitude: svf_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,
     },
 };
 
-/// SVF's damping for a resonance: 0 to 1 maps to `k` = 2 to 0.02, a Q from
-/// 0.5 to 50.
-fn svf_damping(resonance: f32) -> f32 {
-    2.0 - 1.98 * resonance
+/// SVF's damping for a resonance: 0 to 1 maps to `k = 2 · 100^-r`, from 2
+/// to 0.02, a Q from 0.5 to 50 (ADR-0076, A-19). Each equal step of the knob
+/// multiplies the Q by the same amount, so the resonance grows evenly to the
+/// ear instead of all at the top. At the default 0.2 the Q is about 1.26: the
+/// low-pass is 1.98 dB up at the cutoff and 2.73 dB up at its peak.
+pub(crate) fn svf_damping(resonance: f32) -> f32 {
+    2.0 * (-resonance * core::f32::consts::LN_10 * 2.0).exp()
 }
 
 /// The magnitude of SVF's response `response`, in output order, for the
@@ -322,7 +325,7 @@ impl Module for Svf {
     }
 }
 
-/// `loom.filter.one-pole`: a first-order filter with lowpass and highpass
+/// `loom.filter.one-pole`: a first-order filter with low-pass and high-pass
 /// outputs, for smoothing and gentle tone control (MT-FILTER-03).
 pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.filter.one-pole",
@@ -353,8 +356,8 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     ],
     outputs: &[
         PortSpec {
-            name: "lowpass",
-            label: "Lowpass",
+            name: "low_pass",
+            label: "Low-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies below the cutoff.",
             default: PortDefault::Value(0.0),
@@ -362,8 +365,8 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "highpass",
-            label: "Highpass",
+            name: "high_pass",
+            label: "High-pass",
             signal: SignalType::Audio,
             description: "Keeps the frequencies above the cutoff.",
             default: PortDefault::Value(0.0),
@@ -395,7 +398,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     displays: &[cutoff_display(24_000.0)],
     data: &[],
     roles: &[FillsRole {
-        outputs: &[("out", "lowpass")],
+        outputs: &[("out", "low_pass")],
         ..FillsRole::of(&roles::FILTER)
     }],
 };
@@ -407,7 +410,7 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
     reads: &["cutoff"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
-        responses: &["lowpass", "highpass"],
+        responses: &["low_pass", "high_pass"],
         magnitude: onepole_magnitude,
         range_db: FILTER_RANGE_DB,
         every_response: false,

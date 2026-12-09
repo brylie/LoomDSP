@@ -309,7 +309,7 @@ fn the_focus_after_a_menu() {
 fn a_screen_readers_focus_on_an_item_closes_the_jump_list() {
     let text = with_panel(&patch(false), PANEL).replacen(
         "    exposed: [\n        Exposed(name: \"Cutoff\"",
-        "    cables: [PatchCable(from: (4, \"bar-phase\"), to: (2, \"cutoff\")), PatchCable(from: (3, \"gate\"), to: (2, \"in\"))],\n    exposed: [\n        Exposed(name: \"Cutoff\"",
+        "    cables: [PatchCable(from: (4, \"bar_phase\"), to: (2, \"cutoff\")), PatchCable(from: (3, \"gate\"), to: (2, \"in\"))],\n    exposed: [\n        Exposed(name: \"Cutoff\"",
         1,
     );
     let mut ui = Ui::with_app(app_of(&text));

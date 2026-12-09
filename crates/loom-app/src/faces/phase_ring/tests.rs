@@ -64,7 +64,7 @@ fn each_phase_ring_says_its_line() {
     let clock = add(&mut c, "loom.clock.clock", &[]);
     assert_eq!(
         line(&c, clock, &out(0.5)),
-        "Clock phase ring, 1/4 rate. Cycle phase 0.50, from the transport."
+        "Clock phase ring, 1/4 note length. Cycle phase 0.50, from the transport."
     );
     let phase = add(&mut c, "loom.phase.generator", &[]);
     assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");
@@ -680,13 +680,13 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
 #[test]
 fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
     let mut ui = reduced_rings(vec![3]);
-    // Set on the Transport's tile, as a player does. The denominator's
+    // Set on the Transport's tile, as a player does. The `beat_unit`'s
     // choices are 1, 2, 4, 8, and 16.
     let c = &mut ui.app_mut().session.controller;
     let transport = c.transport_module().unwrap();
     c.set_param_named(transport, "tempo", 60.0).unwrap();
-    c.set_param_named(transport, "numerator", 6.0).unwrap();
-    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    c.set_param_named(transport, "beats", 6.0).unwrap();
+    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
     assert_steps_apart(&mut ui, 3, 0, 460..=540);
 }
 

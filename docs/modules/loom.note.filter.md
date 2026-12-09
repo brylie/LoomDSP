@@ -32,8 +32,8 @@ Passes notes inside a pitch and velocity range on one gate, and the rest on anot
 |---|---|---|---|
 | **Lowest note** (`lowest_note`) | -60 to 67 st | -60 st | The lowest note that passes, in semitones from middle C. |
 | **Highest note** (`highest_note`) | -60 to 67 st | 67 st | The highest note that passes, in semitones from middle C. |
-| **Lowest velocity** (`lowest_velocity`) | 0 to 100% | 0% | The softest velocity that passes. |
-| **Highest velocity** (`highest_velocity`) | 0 to 100% | 100% | The loudest velocity that passes. |
+| **Lowest velocity** (`lowest_velocity`) | 0 to 1 (shown as 0% to 100%) | 0% | The softest velocity that passes. |
+| **Highest velocity** (`highest_velocity`) | 0 to 1 (shown as 0% to 100%) | 100% | The loudest velocity that passes. |
 
 ## Panel
 
@@ -57,12 +57,12 @@ Put it after a note source to send some notes one way and the rest another: low 
 
 A random melody over two octaves, snapped to the patch scale: notes below middle C play a sine bass, and the rest a saw.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Bass and lead split"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1"),
+        PatchModule(id: 1, kind: "loom.clock.clock@2"),
         PatchModule(id: 2, kind: "loom.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 3, kind: "loom.note.filter@1", params: {"lowest_note": -60, "highest_note": -1}),
         PatchModule(id: 4, kind: "loom.osc.sine@1"),

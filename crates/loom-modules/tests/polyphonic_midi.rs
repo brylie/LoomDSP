@@ -202,7 +202,7 @@ fn synth(voices: usize, channel: u8) -> loom_core::EngineParts {
     for (from, port, to, input) in [
         (note, "pitch", saw, "pitch"),
         (saw, "out", filter, "in"),
-        (filter, "lowpass", amp, "in"),
+        (filter, "low_pass", amp, "in"),
         (note, "gate", envelope, "gate"),
         (envelope, "out", amp, "level"),
         (envelope, "out", note, "level"),
@@ -481,9 +481,9 @@ fn ordinary_bend_range_changes_refresh_held_notes_without_midi_events() {
             MidiEvent::note_off(200, 0, 60),
         ],
     )
-    .param_at(50.0 / 48000.0, "bend-range", 12.0)
-    .param_at(150.0 / 48000.0, "bend-range", 2.0)
-    .param_at(250.0 / 48000.0, "bend-range", 48.0)
+    .param_at(50.0 / 48000.0, "bend_range", 12.0)
+    .param_at(150.0 / 48000.0, "bend_range", 2.0)
+    .param_at(250.0 / 48000.0, "bend_range", 48.0)
     .check_block_sizes();
     let semitone = loom_core::signal::pitch::PER_SEMITONE;
     assert_eq!(render.output("pitch")[49], semitone);

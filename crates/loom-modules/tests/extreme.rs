@@ -713,7 +713,8 @@ fn a_muted_mixer_input_stays_silent_at_a_huge_level() {
     assert_eq!(last(mixer), 0.0);
 }
 
-/// Amplifier holds a huge input at a gain above 1, and its gain of 0 is silence.
+/// Amplifier holds a huge input at its top gain, above 1, and its gain of 0
+/// is silence.
 #[test]
 fn the_amplifier_holds_an_overflow() {
     let amp = |gain: f32| {
@@ -722,7 +723,7 @@ fn the_amplifier_holds_an_overflow() {
             .param("gain", gain)
             .input("in", Signal::constant(f32::MAX))
     };
-    assert_eq!(last(amp(4.0)), f32::MAX);
+    assert_eq!(last(amp(2.0)), f32::MAX);
     assert_eq!(last(amp(0.0)), 0.0);
 }
 
@@ -789,13 +790,13 @@ fn drive_recovers_with_low_cut_at_its_top() {
         .iter()
         .find(|descriptor| descriptor.id == "loom.distort.drive")
         .expect("Drive is registered");
-    let lowcut = drive.params[drive.param_index("lowcut").expect("a low cut")].max;
+    let lowcut = drive.params[drive.param_index("low_cut").expect("a low cut")].max;
     assert_eq!(lowcut, 1_000.0);
     for mode in 0..6 {
         for busy in [false, true] {
             harness(drive, true, busy)
                 .param("mode", mode as f32)
-                .param("lowcut", lowcut)
+                .param("low_cut", lowcut)
                 .check_extreme_recovery_all();
         }
     }

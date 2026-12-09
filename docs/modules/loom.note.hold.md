@@ -72,7 +72,7 @@ Put it between a note source and a synth to change how long notes last. It reads
 
 Notes from a MIDI keyboard with a sustain pedal on controller 64, each held twice as long as its key.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Pedal and long notes"),

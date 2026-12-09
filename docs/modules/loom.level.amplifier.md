@@ -28,7 +28,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Gain** (`gain`) | −∞ to +6.0 dB | 0.0 dB | A fixed amount the output is multiplied by. |
+| **Gain** (`gain`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | A fixed amount the output is multiplied by. |
 | **Response** (`response`) | Linear or Exponential | Linear | How a level from 0 to 1 maps to loudness: linear, or exponential over 60 dB. Above 1 both are linear. |
 
 ## Panel
@@ -50,7 +50,7 @@ Level reads 1 with no cable, so the signal passes at full level until you connec
 
 Modulates oscillator amplitude with an LFO.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Tremolo"),

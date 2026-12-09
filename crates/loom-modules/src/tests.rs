@@ -25,13 +25,13 @@ fn panels_follow_the_spec() {
         ("loom.route.selector", "repeats"),
         ("loom.voice.spread", "seed"),
         ("loom.io.midi-note", "channel"),
-        ("loom.io.midi-note", "bend-range"),
+        ("loom.io.midi-note", "bend_range"),
         ("loom.control.button", "mode"),
-        ("loom.display.scope", "slope"),
+        ("loom.display.scope", "edge"),
         ("loom.display.meter", "view"),
         ("loom.display.meter", "window"),
         ("loom.display.spectrum", "tilt"),
-        ("loom.display.spectrum", "hold"),
+        ("loom.display.spectrum", "peak_hold"),
         // The roots are marked on the keys grid (scale-and-tuning.md), which
         // is not built yet; until then they are set in the inspector.
         ("loom.pitch.scale", "root1"),
@@ -109,7 +109,7 @@ fn panels_follow_the_spec() {
                 ("loom.io.midi-note", "mode"),
                 ("loom.voice.assign", "mode"),
                 ("loom.voice.merge", "mode"),
-                ("loom.voice.merge", "handoff"),
+                ("loom.voice.merge", "hand_off"),
                 ("loom.voice.spread", "mode"),
                 ("loom.io.audio-in", "pair"),
                 ("loom.io.audio-in", "mute"),
@@ -127,12 +127,12 @@ fn panels_follow_the_spec() {
                 ("loom.mix.stereo", "mute3"),
                 ("loom.mix.stereo", "mute4"),
                 ("loom.logic.compare", "mode"),
-                ("loom.logic.logic", "op"),
+                ("loom.logic.logic", "mode"),
                 ("loom.logic.logic", "invert"),
                 ("loom.logic.memory", "mode"),
                 ("loom.mod.sample-hold", "mode"),
                 ("loom.mod.random", "mode"),
-                ("loom.mod.random", "shape"),
+                ("loom.mod.random", "distribution"),
                 ("loom.osc.noise", "colour"),
                 ("loom.mod.lfo", "sync"),
                 ("loom.mod.lfo", "shape"),
@@ -153,7 +153,7 @@ fn panels_follow_the_spec() {
                 ("loom.gate.shaper", "retrigger"),
                 ("loom.fx.delay", "mode"),
                 ("loom.fx.delay", "time_mode"),
-                ("loom.fx.delay", "time_note"),
+                ("loom.fx.delay", "note"),
                 ("loom.fx.delay", "change"),
                 ("loom.fx.delay", "interval"),
                 ("loom.fx.reverb", "mode"),
@@ -212,7 +212,7 @@ fn panels_follow_the_spec() {
                 | ("loom.mod.lfo", "cycles")
                 | ("loom.route.selector", "count")
                 | ("loom.pitch.scale", "scales")
-                | ("loom.clock.divide", "n" | "offset")
+                | ("loom.clock.divide", "division" | "offset")
                 | ("loom.clock.counter", "steps")
                 | ("loom.gate.step-select", "steps")
                 | ("loom.phase.ratio", "multiply" | "divide")
@@ -322,7 +322,7 @@ const TIMES_FROM_0: [(&str, &str); 7] = [
     ("loom.io.midi-controller", "smoothing"),
     ("loom.mod.random", "glide"),
     ("loom.gate.shaper", "delay"),
-    ("loom.fx.reverb", "predelay"),
+    ("loom.fx.reverb", "pre_delay"),
 ];
 
 /// Every time that reaches 0 is on the time mapping, and the short times a
@@ -370,10 +370,12 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // The two Mixers' levels, Amplifier gain, and Audio In gain read in
-            // decibels (modulation.md, Parameter mapping).
-            let trim =
-                [("loom.level.amplifier", "gain"), ("loom.io.audio-in", "gain")].contains(&(descriptor.id, param.name));
+            // The two Mixers' levels, Amplifier gain, Audio In gain, and every
+            // effect's Output read in decibels (modulation.md, Parameter
+            // mapping; ADR-0076, rule 2).
+            let trim = [("loom.level.amplifier", "gain"), ("loom.io.audio-in", "gain")]
+                .contains(&(descriptor.id, param.name))
+                || param.name == "output";
             let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
             if trim || mixer && param.name.starts_with("level") {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
@@ -593,13 +595,13 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     assert_eq!(
         knobs,
         [
-            ("loom.clock.clock", "rate"),
+            ("loom.clock.clock", "note"),
             ("loom.clock.clock", "ratio2"),
             ("loom.clock.clock", "ratio3"),
             ("loom.clock.clock", "ratio4"),
-            ("loom.clock.transport", "denominator"),
+            ("loom.clock.transport", "beat_unit"),
             ("loom.gate.shaper", "delay_note"),
-            ("loom.gate.shaper", "length_note"),
+            ("loom.gate.shaper", "note"),
             ("loom.note.hold", "note"),
             ("loom.note.repeat", "note"),
         ]
@@ -722,7 +724,7 @@ fn on_and_off_parameters_are_named() {
 /// exceptions are the ones panels.md, principle 11, names.
 #[test]
 fn counts_are_numbers_on_the_tile() {
-    let exceptions = [("loom.clock.transport", "numerator"), ("loom.fx.delay", "taps")];
+    let exceptions = [("loom.clock.transport", "beats"), ("loom.fx.delay", "taps")];
     let mut knobs = Vec::new();
     for descriptor in super::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
         for widget in descriptor.panel.widgets {
@@ -798,4 +800,346 @@ fn module_ids_follow_their_category() {
             .all(|w| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()));
         assert!(words_ok, "{}: a module name is lowercase words joined by hyphens", d.id);
     }
+}
+
+/// Every parameter key whose saved value means the same everywhere: a share
+/// (0 to 1, or -1 to 1, shown as a percent) or a level trim (a gain from 0,
+/// read in decibels). A key some module uses another way is left out, so a
+/// match in the sources can only be that kind of value (ADR-0076, rules 1
+/// and 2).
+fn keys_of_one_kind(kind: fn(&loom_core::ParamSpec) -> bool) -> Vec<(&'static str, f32, f32)> {
+    let mut keys: std::collections::BTreeMap<&str, Option<(f32, f32)>> = Default::default();
+    for descriptor in super::ALL {
+        for param in descriptor.params {
+            let entry = keys.entry(param.name).or_insert(Some((param.min, param.max)));
+            *entry = match (*entry, kind(param)) {
+                (Some((min, max)), true) => Some((min.min(param.min), max.max(param.max))),
+                _ => None,
+            };
+        }
+    }
+    keys.into_iter()
+        .filter_map(|(key, range)| range.map(|(min, max)| (key, min, max)))
+        .collect()
+}
+
+/// The number written right after `at` in `line`, if one is. A number
+/// with no point is a place on a panel or a count, not a value, so only one
+/// with a point counts.
+fn number_after(line: &str, at: usize) -> Option<f32> {
+    // A module sheet case writes `Number(50.0)`.
+    let rest = line[at..].strip_prefix("Number(").unwrap_or(&line[at..]);
+    let end = rest
+        .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '_')))
+        .unwrap_or(rest.len());
+    let number = &rest[..end];
+    number
+        .contains('.')
+        .then(|| number.replace('_', "").parse().ok())
+        .flatten()
+}
+
+/// The key before each `", ` or `": ` in `line`, and each upper-case
+/// constant before `, ` after `::`, with the place after the separator.
+/// Gives false finds as well; the caller looks each one up in a list of
+/// keys.
+fn keys_in(line: &str) -> Vec<(String, usize)> {
+    let mut found = Vec::new();
+    for separator in ["\", ", "\": "] {
+        for (at, _) in line.match_indices(separator) {
+            // `param("gain", -10.0, ...)` builds a test's own descriptor,
+            // where the key means something else; `.param(` sets a value.
+            if let Some(open) = line[..at].rfind('"')
+                && !(line[..open].ends_with("param(") && !line[..open].ends_with(".param("))
+            {
+                found.push((line[open + 1..at].to_string(), at + separator.len()));
+            }
+        }
+    }
+    for (at, _) in line.match_indices(", ") {
+        let before = &line[..at];
+        let start = before
+            .trim_end_matches(|c: char| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            .len();
+        if start < at && before[..start].ends_with("::") {
+            found.push((before[start..].to_lowercase(), at + 2));
+        }
+    }
+    found
+}
+
+/// A test that sets a share or a level trim by a number writes it in the
+/// saved unit: a share from 0 to 1, never a percent, and a trim as a gain,
+/// never in dB. The harness and the controller clamp what they are given,
+/// so 55.0 for a share would quietly play as 100%. This reads every Rust
+/// source in the workspace for a key or its index constant followed by a
+/// number, and fails on one out of the key's range (Audit PR B,
+/// condition 2).
+#[test]
+fn literal_shares_and_trims_are_in_their_saved_unit() {
+    let shares = keys_of_one_kind(|p| p.reads_as_percent() && p.min >= -1.0 && p.max <= 1.0);
+    let trims = keys_of_one_kind(|p| matches!(p.options.mapping, loom_core::ParamMapping::Decibels { .. }));
+    let keys: std::collections::HashMap<&str, (f32, f32)> = shares
+        .iter()
+        .chain(&trims)
+        .map(|&(key, min, max)| (key, (min, max)))
+        .collect();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    // loom-core and loom-test build their own descriptors for their tests,
+    // with keys that mean other things there.
+    let mut stack: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|crate_dir| !crate_dir.ends_with("loom-core") && !crate_dir.ends_with("loom-test"))
+        .flat_map(|crate_dir| {
+            [
+                crate_dir.join("src"),
+                crate_dir.join("tests"),
+                crate_dir.join("benches"),
+            ]
+        })
+        .filter(|dir| dir.is_dir())
+        .collect();
+    let mut wrong = Vec::new();
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            for (n, line) in text.lines().enumerate() {
+                for (key, after) in keys_in(line) {
+                    let Some(&(min, max)) = keys.get(key.as_str()) else {
+                        continue;
+                    };
+                    let value = number_after(line, after);
+                    if value.is_some_and(|v| v < min || v > max) {
+                        let place = path.strip_prefix(&root).unwrap_or(&path).display();
+                        wrong.push(format!("{place}:{}: {key} {value:?}", n + 1));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "values outside the saved range:\n{}",
+        wrong.join("\n")
+    );
+}
+
+/// Every key of a module (ports, parameters, displays) with its label.
+fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'static str)> {
+    let mut keys: Vec<_> = d.inputs.iter().chain(d.outputs).map(|p| (p.name, p.label)).collect();
+    keys.extend(d.params.iter().map(|p| (p.name, p.label)));
+    keys.extend(d.displays.iter().map(|p| (p.name, p.label)));
+    keys
+}
+
+/// Keys that use other words than their labels, each for a reason
+/// (port-and-parameter-text.md, Keys).
+const KEYS_NOT_FROM_LABELS: [(&str, &str); 7] = [
+    // A light named for its event, captioned with the event's verb.
+    ("loom.clock.counter", "wrapped"),
+    // The echo time now, a display; its label is what a player calls it.
+    ("loom.fx.delay", "time_now"),
+    // Named for the phase they move; the labels give the number.
+    ("loom.phase.warp", "quarter"),
+    ("loom.phase.warp", "three_quarters"),
+    // The scale in use, captioned "Scale" beside the scale it shows.
+    ("loom.pitch.scale", "active"),
+    // Left as they are by the audit's ruling (ADR-0076, Q9).
+    ("loom.note.chord", "read"),
+    ("loom.display.number", "show"),
+];
+
+/// The parameters labelled Gain or Level that are saved as a number of dB,
+/// because the value is itself a boost or a level of a made signal
+/// (ADR-0076, rule 2).
+const NUMBERS_OF_DB: &[(&str, &str)] = &[
+    ("loom.filter.eq", "low_gain"),
+    ("loom.filter.eq", "mid_gain"),
+    ("loom.filter.eq", "high_gain"),
+    ("loom.level.constant", "level"),
+];
+
+/// Factors whose convention is read in percent past 100, such as a stereo
+/// width shown 0 to 200% (ADR-0076, rule 1). None is built yet: the module
+/// that adds one adds its entry.
+const PERCENT_PAST_ONE: &[(&str, &str)] = &[];
+
+/// Every entry of an allowlist names a module and a key that exist, so a
+/// rename or a removal never leaves a stale entry that excuses nothing, or
+/// excuses the next module that takes the name.
+#[test]
+fn every_allowlist_entry_names_a_real_key() {
+    let registry = crate::registry();
+    let lists: [(&str, &[(&str, &str)]); 3] = [
+        ("KEYS_NOT_FROM_LABELS", &KEYS_NOT_FROM_LABELS),
+        ("NUMBERS_OF_DB", NUMBERS_OF_DB),
+        ("PERCENT_PAST_ONE", PERCENT_PAST_ONE),
+    ];
+    for (list, entries) in lists {
+        for &(id, key) in entries {
+            let d = registry
+                .resolve(id)
+                .unwrap_or_else(|_| panic!("{list}: no module {id}"));
+            assert!(
+                keys_and_labels(d).iter().any(|&(k, _)| k == key),
+                "{list}: {id} has no key `{key}`"
+            );
+        }
+    }
+    for &(id, key) in NUMBERS_OF_DB.iter().chain(PERCENT_PAST_ONE) {
+        let d = registry.resolve(id).expect("checked above");
+        assert!(d.param_index(key).is_some(), "{id}.{key} is not a parameter");
+    }
+}
+
+/// The short words a key may use for a longer one: the acronyms of
+/// ADR-0075, `mod`, `freq`, and the symbol `q` (ADR-0076, Keys).
+const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"];
+
+/// Whole words of four letters or fewer that keys use. A key word that
+/// short is either one of these or on [`SHORT_WORDS`], so a new clipped
+/// word, such as `res` for resonance, is a visible decision. `a`, `b`,
+/// `x`, and `y` are the names of an input pair or an axis.
+const WHOLE_SHORT_WORDS: &[&str] = &[
+    "a", "add", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "cut", "done", "edge", "end", "fade",
+    "fall", "gain", "gate", "hand", "held", "high", "hits", "hold", "in", "jump", "knee", "law", "left", "loop", "low",
+    "mid", "mix", "mode", "mute", "note", "now", "off", "on", "out", "pair", "pan", "pass", "peak", "pre", "rate",
+    "read", "rest", "rise", "root", "run", "seed", "show", "size", "step", "sync", "taps", "tilt", "time", "tone",
+    "top", "tune", "unit", "view", "walk", "wrap", "x", "y",
+];
+
+/// Every key is lower-case words joined by underscores, a number right
+/// after its word, and uses its label's words: so a key spells its words
+/// out, as the label does, and the allowed short words (`lfo`, `svf`,
+/// `midi`, `adsr`, `mod`, `freq`, `q`) appear only where the label writes
+/// them. The ports `in` and `out` are the shared names for a signal's way
+/// in and out, whatever the label (ADR-0075, ADR-0076;
+/// port-and-parameter-text.md, Keys).
+#[test]
+fn keys_follow_the_name_rule() {
+    let mut problems = Vec::new();
+    for d in crate::registry().iter() {
+        let mut keys = keys_and_labels(d);
+        keys.extend(d.data.iter().map(|slot| (slot.name, "")));
+        for (key, label) in keys {
+            let form = key.split('_').all(|word| {
+                let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
+                !letters.is_empty() && letters.bytes().all(|b| b.is_ascii_lowercase())
+            });
+            if !form {
+                problems.push(format!("{}.{key}: not lower-case words joined by underscores", d.id));
+                continue;
+            }
+            for word in key.split('_') {
+                let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
+                if letters.len() <= 4 && !SHORT_WORDS.contains(&letters) && !WHOLE_SHORT_WORDS.contains(&letters) {
+                    problems.push(format!(
+                        "{}.{key}: `{letters}` is a short word on neither list: spell it out, or add it to \
+                         SHORT_WORDS (ADR-0076) or, if it is a whole word, to WHOLE_SHORT_WORDS",
+                        d.id
+                    ));
+                }
+            }
+            if label.is_empty() || matches!(key, "in" | "out") || KEYS_NOT_FROM_LABELS.contains(&(d.id, key)) {
+                continue;
+            }
+            let label_words: Vec<String> = label
+                .split([' ', '-', '+'])
+                .map(|w| w.trim_end_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+                .collect();
+            for word in key.split('_') {
+                let letters = word.trim_end_matches(|c: char| c.is_ascii_digit());
+                if !label_words
+                    .iter()
+                    .any(|w| w.trim_end_matches(|c: char| c.is_ascii_digit()) == letters)
+                {
+                    problems.push(format!(
+                        "{}.{key}: `{letters}` is not a word of the label \"{label}\"",
+                        d.id
+                    ));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// Labels and choice names are in sentence case: the first letter is a
+/// capital, and a later word has a capital only if it is an allowed
+/// acronym, symbol, or unit (ADR-0075; port-and-parameter-text.md, rule 4).
+#[test]
+fn labels_are_in_sentence_case() {
+    const CAPITALS: [&str; 13] = [
+        "MIDI", "LFO", "SVF", "ADSR", "AD", "AR", "RMS", "BPM", "dB", "Hz", "kHz", "Q", "dB/oct",
+    ];
+    let mut problems = Vec::new();
+    for d in crate::registry().iter() {
+        let mut labels: Vec<&str> = keys_and_labels(d).into_iter().map(|(_, label)| label).collect();
+        labels.extend(d.params.iter().flat_map(|p| p.options.choices.iter().copied()));
+        for label in labels {
+            let first = label.chars().next().unwrap_or(' ');
+            let first_word = label.split(' ').next().unwrap_or("");
+            if first.is_lowercase() && !CAPITALS.contains(&first_word) {
+                problems.push(format!("{}: \"{label}\" starts in lower case", d.id));
+            }
+            for word in label.split(' ').skip(1) {
+                if word.chars().any(char::is_uppercase) && !CAPITALS.contains(&word) {
+                    problems.push(format!("{}: \"{label}\" has the capital word `{word}`", d.id));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+/// Whether `label` names a level control: Gain, Level, or Output, alone,
+/// with a number, or at the end of a longer label ("Low gain").
+fn names_a_level(label: &str) -> bool {
+    ["Gain", "Level", "Output"].iter().any(|word| {
+        let lower = word.to_lowercase();
+        label == *word
+            || label
+                .strip_prefix(word)
+                .is_some_and(|rest| rest.trim().parse::<u32>().is_ok())
+            || label.ends_with(&format!(" {lower}"))
+    })
+}
+
+/// Saved values follow their unit (ADR-0076, rules 1 to 3): no parameter
+/// has the unit "%"; a percent parameter is a share within -1 to 1, or a
+/// factor on the short list whose convention reads past 100%; and a
+/// parameter labelled Gain, Level, or Output reads in dB, with the decibel
+/// mapping or as a number of dB. A number of dB is allowed only where the
+/// value is itself a boost or a level of a made signal: an EQ band's gain
+/// and Level Constant's level.
+#[test]
+fn saved_values_follow_their_unit() {
+    let mut problems = Vec::new();
+    for d in crate::registry().iter() {
+        for p in d.params {
+            if p.unit == "%" {
+                problems.push(format!("{}.{}: the unit \"%\"", d.id, p.name));
+            }
+            if p.options.percent && (p.min < -1.0 || p.max > 1.0) && !PERCENT_PAST_ONE.contains(&(d.id, p.name)) {
+                problems.push(format!("{}.{}: a percent from {} to {}", d.id, p.name, p.min, p.max));
+            }
+            if names_a_level(p.label) {
+                let mapped = matches!(p.options.mapping, loom_core::ParamMapping::Decibels { .. });
+                let in_db = p.unit == "dB" && NUMBERS_OF_DB.contains(&(d.id, p.name));
+                if !(mapped || in_db) {
+                    problems.push(format!("{}.{} \"{}\": does not read in dB", d.id, p.name, p.label));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
 }

@@ -236,7 +236,7 @@ fn audio_thread_never_allocates() {
             // Control thread: allocation allowed here.
             if i % 7 == 0 {
                 let id = parts.controller.add_module("loom.filter.multimode").unwrap();
-                let lowpass = parts.controller.output_ref(id, "lowpass").unwrap();
+                let lowpass = parts.controller.output_ref(id, "low_pass").unwrap();
                 parts.controller.add_probe(lowpass, ProbeKind::Scope).unwrap();
                 // A pair comes and goes too, with the queue drained and full.
                 let pair = parts.controller.add_probe_pair(lowpass, lowpass, None).unwrap();
@@ -247,11 +247,11 @@ fn audio_thread_never_allocates() {
             }
             // Close the loop a buffer later, once the filter has run. The
             // inserted delay is new, so the swap starts it from the old
-            // schedule's last lowpass value (live patching spec, rule 5).
+            // schedule's last low-pass value (live patching spec, rule 5).
             if i % 7 == 1
                 && let Some(&id) = extra.last()
             {
-                parts.controller.connect_named(id, "lowpass", id, "in").unwrap();
+                parts.controller.connect_named(id, "low_pass", id, "in").unwrap();
             }
             if i % 11 == 0
                 && let Some(id) = extra.pop()
@@ -266,7 +266,7 @@ fn audio_thread_never_allocates() {
             {
                 parts
                     .controller
-                    .add_assignment_named(id, "lowpass", id, "cutoff", 0.2)
+                    .add_assignment_named(id, "low_pass", id, "cutoff", 0.2)
                     .unwrap();
             }
             // MIDI mappings compile into the schedule too, and control
@@ -351,11 +351,7 @@ fn audio_thread_never_allocates() {
                             .controller
                             .set_param_named(transport, "tempo", 90.0 + i as f32 % 50.0),
                     ),
-                    6 => drop(
-                        parts
-                            .controller
-                            .set_param_named(transport, "numerator", (1 + i % 7) as f32),
-                    ),
+                    6 => drop(parts.controller.set_param_named(transport, "beats", (1 + i % 7) as f32)),
                     9 => drop(parts.controller.set_param_named(transport, "reset", (i % 2) as f32)),
                     12 => {
                         let lfo = parts.controller.add_module("loom.mod.lfo").unwrap();
@@ -468,13 +464,16 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     parts.midi.send(MidiEvent::note_on(0, 0, 60, 100));
     for i in 0..200usize {
         // Control thread: sweep delay time across the full 0.1 ms .. 2.0 s range
-        // and all-pass gain across -0.95 .. 0.95.
+        // and all-pass feedback across -0.95 .. 0.95.
         let delay_time = 0.0001 + (i as f32 / 199.0) * 1.9999;
         let ap_time = 0.0001 + ((199 - i) as f32 / 199.0) * 0.1999;
-        let ap_gain = -0.95 + (i as f32 / 199.0) * 1.9;
+        let ap_feedback = -0.95 + (i as f32 / 199.0) * 1.9;
         parts.controller.set_param_named(delay, "time", delay_time).unwrap();
         parts.controller.set_param_named(allpass, "time", ap_time).unwrap();
-        parts.controller.set_param_named(allpass, "gain", ap_gain).unwrap();
+        parts
+            .controller
+            .set_param_named(allpass, "feedback", ap_feedback)
+            .unwrap();
         parts.controller.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
@@ -507,7 +506,7 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
     let delay = c.add_module("loom.fx.delay").unwrap();
     c.connect_named(voice, "out", delay, "in").unwrap();
     c.connect_named(delay, "out", out, "in").unwrap();
-    c.set_param_named(delay, "feedback", 90.0).unwrap();
+    c.set_param_named(delay, "feedback", 0.9).unwrap();
     c.commit().unwrap();
 
     let mut left = vec![0.0; 1024];
@@ -519,15 +518,15 @@ fn the_delay_never_allocates_while_the_tempo_moves() {
         // Every mode, by its number, so a new mode is cycled too.
         c.set_param_named(delay, "mode", (i / 30) as f32).unwrap();
         c.set_param_named(delay, "time_mode", (i / 30 % 2) as f32).unwrap();
-        c.set_param_named(delay, "time_note", (i % 17) as f32).unwrap();
+        c.set_param_named(delay, "note", (i % 17) as f32).unwrap();
         c.set_param_named(delay, "change", (i / 15 % 2) as f32).unwrap();
         c.set_param_named(delay, "interval", (i / 7 % 3) as f32).unwrap();
         c.set_param_named(delay, "taps", 1.0 + (i % 4) as f32).unwrap();
         c.set_param_named(delay, "time", 0.001 + (i % 9) as f32 * 0.9).unwrap();
         c.set_param_named(delay, "tone", (i % 5) as f32 * 0.5 - 1.0).unwrap();
-        c.set_param_named(delay, "wobble", (i % 3) as f32 * 50.0).unwrap();
-        c.set_param_named(delay, "diffusion", (i % 4) as f32 * 33.0).unwrap();
-        c.set_param_named(delay, "spread", (i % 6) as f32 * 20.0).unwrap();
+        c.set_param_named(delay, "wobble", (i % 3) as f32 * 0.5).unwrap();
+        c.set_param_named(delay, "diffusion", (i % 4) as f32 * 0.33).unwrap();
+        c.set_param_named(delay, "spread", (i % 6) as f32 * 0.2).unwrap();
         c.set_param_named(delay, "mix", (i % 7) as f32 / 6.0).unwrap();
         c.set_tempo(20.0 + (i % 11) as f64 * 25.0).unwrap();
         c.commit().unwrap();
@@ -578,16 +577,17 @@ fn the_reverb_never_allocates_while_its_knobs_move() {
         // Every mode, by its number, changing every few blocks.
         c.set_param_named(reverb, "mode", (i / 5 % 6) as f32).unwrap();
         c.set_param_named(reverb, "interval", (i / 3 % 3) as f32).unwrap();
-        c.set_param_named(reverb, "shimmer", (i % 4) as f32 * 33.0).unwrap();
-        c.set_param_named(reverb, "size", (i % 11) as f32 * 10.0).unwrap();
+        c.set_param_named(reverb, "shimmer", (i % 4) as f32 * 0.33).unwrap();
+        c.set_param_named(reverb, "size", (i % 11) as f32 * 0.1).unwrap();
         c.set_param_named(reverb, "decay", 0.1 + (i % 7) as f32 * 9.0).unwrap();
-        c.set_param_named(reverb, "predelay", (i % 6) as f32 * 0.05).unwrap();
-        c.set_param_named(reverb, "diffusion", (i % 4) as f32 * 33.0).unwrap();
-        c.set_param_named(reverb, "damping", (i % 5) as f32 * 25.0).unwrap();
-        c.set_param_named(reverb, "modulation", (i % 3) as f32 * 50.0).unwrap();
+        c.set_param_named(reverb, "pre_delay", (i % 6) as f32 * 0.05).unwrap();
+        c.set_param_named(reverb, "diffusion", (i % 4) as f32 * 0.33).unwrap();
+        c.set_param_named(reverb, "damping", (i % 5) as f32 * 0.25).unwrap();
+        c.set_param_named(reverb, "modulation", (i % 3) as f32 * 0.5).unwrap();
         c.set_param_named(reverb, "mix", (i % 7) as f32 / 6.0).unwrap();
-        c.set_param_named(reverb, "output", (i % 5) as f32 * 6.0 - 12.0)
-            .unwrap();
+        // Output is a factor: -12 dB to +12 dB in 6 dB steps.
+        let output = 10f32.powf(((i % 5) as f32 * 6.0 - 12.0) / 20.0);
+        c.set_param_named(reverb, "output", output).unwrap();
         c.commit().unwrap();
 
         let frames = [1, 32, 77, 128, 1024][i % 5];
@@ -686,7 +686,7 @@ fn a_slot_swap_never_allocates() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}),
+            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}),
             PatchModule(id: 3, kind: "loom.io.audio-out@1"),
             PatchModule(id: 4, kind: "loom.clock.transport@1"),
             PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -739,7 +739,7 @@ fn remove_part_never_allocates() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "loom.osc.noise@1"),
-            PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}),
+            PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}),
             PatchModule(id: 3, kind: "loom.io.audio-out@1"),
             PatchModule(id: 4, kind: "loom.clock.transport@1"),
             PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
@@ -870,7 +870,7 @@ fn cable_fades_never_allocate() {
     let lfo = c.add_module("loom.mod.lfo").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(phase, "phase", sine, "phase").unwrap();
-    c.connect_named(svf, "lowpass", out, "in").unwrap();
+    c.connect_named(svf, "low_pass", out, "in").unwrap();
     c.commit().unwrap();
     let svf_in = c.input_ref(svf, "in").unwrap();
     let out_in = c.input_ref(out, "in").unwrap();
@@ -909,7 +909,7 @@ fn cable_fades_never_allocate() {
             c.disconnect(out_in).unwrap();
         },
         |c, [_, svf, ..], [_, out_in]| {
-            c.connect(c.output_ref(svf, "lowpass").unwrap(), out_in).unwrap();
+            c.connect(c.output_ref(svf, "low_pass").unwrap(), out_in).unwrap();
         },
     ];
     let modules = [sine, svf, other, lfo, out];
@@ -962,7 +962,7 @@ fn assignment_changes_never_allocate() {
     let other = c.add_module("loom.mod.lfo").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(noise, "out", svf, "in").unwrap();
-    c.connect_named(svf, "lowpass", out, "in").unwrap();
+    c.connect_named(svf, "low_pass", out, "in").unwrap();
     let first = c.add_assignment_named(lfo, "out", svf, "cutoff", 0.5).unwrap();
     let second = c.add_assignment_named(other, "out", svf, "resonance", 0.3).unwrap();
     c.commit().unwrap();
@@ -1034,7 +1034,7 @@ fn phase_cable_changes_never_allocate() {
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(shift, "phase", sine, "phase").unwrap();
     c.connect_named(sine, "out", svf, "in").unwrap();
-    c.connect_named(svf, "lowpass", out, "in").unwrap();
+    c.connect_named(svf, "low_pass", out, "in").unwrap();
     c.add_assignment_named(sine, "out", svf, "cutoff", 0.3).unwrap();
     let probe = c.output_ref(other, "phase").unwrap();
     c.add_probe(probe, loom_core::ProbeKind::Meter).unwrap();
@@ -1092,7 +1092,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
             spread: {"cutoff": 0.2},
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 2000.0}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 2000.0}),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
             ],
@@ -1154,7 +1154,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
     parts.controller.commit().unwrap();
     assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.multimode@1")
+        .swap_to_module(&mut parts.controller, &layout, slot, "loom.filter.multimode@2")
         .unwrap();
     assert_eq!(hierarchy.fading_slots().len(), 1, "every copy fades in");
     hierarchy.sync(&mut parts.controller).unwrap();
@@ -1578,7 +1578,7 @@ fn switching_scales_never_allocates() {
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(scale, "scales", 8.0).unwrap();
     c.set_param_named(scale, "root2", 7.0).unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_named(bar, "trigger", scale, "clock").unwrap();
     // A quantiser following the patch scale, and one on its own scale in On
     // trigger mode, both snapping the follower's root.
     let quantiser = c.add_module("loom.pitch.quantise").unwrap();
@@ -1667,7 +1667,7 @@ fn chord_changes_never_allocate() {
     let scale = c.add_module("loom.pitch.scale").unwrap();
     c.set_param_named(scale, "scales", 3.0).unwrap();
     let bar = c.add_module("loom.phase.trigger").unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_named(bar, "trigger", scale, "clock").unwrap();
     let player = c.add_module("loom.note.chord").unwrap();
     c.set_param_named(player, "division", 64.0).unwrap();
     c.set_param_named(player, "steps", 6.0).unwrap();

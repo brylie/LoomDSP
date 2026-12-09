@@ -106,7 +106,7 @@ static SUM: ModuleDescriptor = module(
     SUM_MODULE,
     &[port("in1", SignalType::Audio), port("in2", SignalType::Audio)],
     &[port("out", SignalType::Audio)],
-    &[param(SUM_GAIN_PARAM, 1.0)],
+    &[param(SUM_FACTOR_PARAM, 1.0)],
 );
 
 /// A cable in a test graph: (module, output) to (module, input).

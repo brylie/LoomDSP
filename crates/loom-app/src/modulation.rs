@@ -361,10 +361,7 @@ impl PolarityChoice {
 
 impl fmt::Display for PolarityChoice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = |p: Polarity| match p {
-            Polarity::Unipolar => "unipolar",
-            Polarity::Bipolar => "bipolar",
-        };
+        let name = Polarity::text;
         match self {
             Self::Follow(own) => write!(f, "Follow source ({})", name(*own)),
             Self::Unipolar => f.write_str("Unipolar"),

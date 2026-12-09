@@ -49,7 +49,7 @@ The [module catalogue](../product/module-catalogue.md) lists every planned modul
 ## Decisions that bind a design
 
 - [ADR-0007](../adr/0007-polymorphic-signal-model.md): five signal types, hints and never locks.
-- [ADR-0011](../adr/0011-everything-is-a-module.md): everything is a module; there is no arranger timeline.
+- [ADR-0011](../adr/0011-everything-is-a-module.md): everything is a module; there is no arranger of clips or tracks. [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md): the Automation module's lanes are edited in a dock along the bottom of the window.
 - [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md): ports and parameters carry their labels, descriptions, and units.
 - [ADR-0018](../adr/0018-clean-room-module-development.md): clean room. Our own names, words, and layouts; never another product's panels or text.
 - [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md): eight module families, the reserved colours, and how we measure colour.

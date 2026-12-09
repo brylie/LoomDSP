@@ -4,7 +4,7 @@
 //! the pitch input and its tune and octave knobs. A cable into its phase
 //! input replaces that phase, so any phase can drive any shape: one Phase
 //! module for several shapes in lock, or a bent phase for a new wave. Its
-//! `pm` input moves where the wave is read, after that choice: phase
+//! `phase_mod` input moves where the wave is read, after that choice: phase
 //! modulation, which keeps the pitch for a smooth modulator such as a sine
 //! (`docs/design/oscillators.md`, explainer
 //! [Phase modulation and FM](../../../docs/learn/phase-modulation.md)).

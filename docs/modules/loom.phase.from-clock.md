@@ -65,7 +65,7 @@ A Phase Trigger on **Phase** fires on each wrap, and the phase wraps from the th
 
 Four hi-hat hits for each trigger of a clock. A slow square wave stands in for the clock.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Four to One"),

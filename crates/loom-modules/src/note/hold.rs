@@ -10,7 +10,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
 use loom_core::signal::GateReader;
@@ -80,13 +80,13 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
             label: "Note length",
             description: "How long each note lasts, as a note length at the tempo when it starts.",
             min: 0.0,
-            max: (RATE_NAMES.len() - 1) as f32,
+            max: (NOTE_LENGTHS.len() - 1) as f32,
             default: 12.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(RATE_NAMES)
+        .choices(NOTE_LENGTHS)
         .shown_when("length_mode", &[2]),
         ParamSpec {
             name: "factor",

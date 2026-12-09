@@ -7,7 +7,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 | | |
 |---|---|
 | ID | `loom.filter.multimode` |
-| Version | 1 |
+| Version | 2 |
 | Family | Filters and effects |
 | Category | Filter |
 | Fills roles | [Filter](loom.role.filter.md) |
@@ -23,9 +23,9 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Lowpass** (`lowpass`) | audio | bipolar | Keeps the frequencies below the cutoff. |
-| **Bandpass** (`bandpass`) | audio | bipolar | Keeps the frequencies near the cutoff. |
-| **Highpass** (`highpass`) | audio | bipolar | Keeps the frequencies above the cutoff. |
+| **Low-pass** (`low_pass`) | audio | bipolar | Keeps the frequencies below the cutoff. |
+| **Band-pass** (`band_pass`) | audio | bipolar | Keeps the frequencies near the cutoff. |
+| **High-pass** (`high_pass`) | audio | bipolar | Keeps the frequencies above the cutoff. |
 | **Notch** (`notch`) | audio | bipolar | Cuts a narrow band around the cutoff and passes the rest. |
 
 ## Parameters
@@ -47,7 +47,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 
 ## When to use it
 
-Use SVF when you want a resonant filter with several outputs. Lowpass, Bandpass, Highpass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
+Use SVF when you want a resonant filter with several outputs. Low-pass, Band-pass, High-pass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
 
 It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the cutoff; high values ring. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it.
 
@@ -55,20 +55,20 @@ It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the 
 
 Filters a sawtooth wave with resonance, controlled by a MIDI note.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Resonant Filter"),
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 600, "resonance": 0.4}),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 600, "resonance": 0.109482}),
         PatchModule(id: 4, kind: "loom.io.audio-out@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
         PatchCable(from: (2, "out"), to: (3, "in")),
-        PatchCable(from: (3, "lowpass"), to: (4, "in")),
+        PatchCable(from: (3, "low_pass"), to: (4, "in")),
     ],
 )
 ```

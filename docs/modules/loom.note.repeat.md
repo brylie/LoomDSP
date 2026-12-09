@@ -41,10 +41,10 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 | **Time** (`time`) | 0.01 to 2 s, logarithmic | 0.25 s | The gap between repeats. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 | The gap between repeats, as a note length at the tempo when the key is pressed. |
 | **Repeats** (`repeats`) | 1 to 16, whole numbers | 4 | How many repeats each note gets. |
-| **Velocity** (`velocity`) | 0 to 100% | 70% | Each repeat's velocity, as a share of the one before. |
+| **Velocity** (`velocity`) | 0 to 1 (shown as 0% to 100%) | 70% | Each repeat's velocity, as a share of the one before. |
 | **Ratio** (`ratio`) | 0.5 to 2 | 0.75 | Each gap is this many times the last. |
 | **Scale steps** (`scale_steps`) | -7 to 7, whole numbers | 0 | How many notes of the scale each repeat moves from the one before. |
-| **Gate length** (`gate_length`) | 0.05 to 100% | 47% | How much of a gap each repeat lasts. |
+| **Gate length** (`gate_length`) | 0.05 to 1 (shown as 5% to 100%) | 50% | How much of a gap each repeat lasts. |
 | **Scale** (`scale`) | Patch or Own | Patch | Patch: scale steps follow the patch's scale. Own: this module's own scale, over the patch tuning. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
 | **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
@@ -81,7 +81,7 @@ Put it between a note source and a synth to repeat each note as new notes: an ec
 
 A bouncing ball: each note from the keyboard comes back eight times, faster each time, and a step higher in the scale.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Bouncing notes"),

@@ -33,6 +33,8 @@ What it does, in order:
      category slug or an allowed prefix.
 6. With --apply, runs `cargo fmt --all`, because a longer ID can push a call
    past the line width.
+7. Runs `scripts/rename_keys.py` (ADR-0076): port and parameter keys, and
+   saved values, from `scripts/rename-keys.json`.
 
 Exit status: 0 when the guards pass, 1 when one fails, 2 when the mapping is wrong.
 """
@@ -323,7 +325,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--apply", action="store_true", help="write the changes (default: dry run)")
     args = parser.parse_args(argv)
-    return run(args.apply, load_mapping())
+    status = run(args.apply, load_mapping())
+    # Then the port and parameter keys and saved values (ADR-0076), so a
+    # branch that merges main reruns one script.
+    import rename_keys
+
+    return max(status, rename_keys.run(apply=args.apply))
 
 
 if __name__ == "__main__":

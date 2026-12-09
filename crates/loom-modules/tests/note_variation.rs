@@ -299,7 +299,7 @@ fn moved_by_key(block: usize, variation_first: bool, from_scale: bool) -> Vec<f3
     c.set_param_named(scale, "scales", 2.0).unwrap();
     c.set_data(scale, SCALE.data_index("scales").unwrap(), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_named(bar, "trigger", scale, "clock").unwrap();
     let variation = early.unwrap_or_else(|| c.add_module("loom.note.variation").unwrap());
     c.set_param_named(variation, "scale_steps", 1.0).unwrap();
     c.connect_named(bar, "trigger", variation, "gate").unwrap();

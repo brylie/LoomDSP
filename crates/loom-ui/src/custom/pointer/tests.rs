@@ -22,7 +22,7 @@ const KNOB: CustomKind = CustomKind::new("knob");
 
 /// What the pad sends, and what the test app hears.
 #[derive(Debug, Clone, PartialEq)]
-enum Message {
+pub(crate) enum Message {
     /// A drag began.
     Began,
     /// The drag moved to this `x`.
@@ -120,7 +120,7 @@ impl Custom<Drags> for PadState {
 
 /// An app with the pad above a label, in one panel, and an overlay over
 /// the pad when it is open.
-struct Drags {
+pub(crate) struct Drags {
     overlay: bool,
     /// Whether the pad shows.
     pad: bool,
@@ -233,7 +233,7 @@ impl App for Drags {
 
 /// A harness with the pad at (0, 0), 200 by 100, and the label under it,
 /// in a 400 by 200 window.
-fn harness() -> Harness<Drags> {
+pub(crate) fn harness() -> Harness<Drags> {
     let app = Drags {
         overlay: false,
         pad: true,
@@ -249,7 +249,7 @@ fn harness() -> Harness<Drags> {
 
 /// A pointer event at `(x, y)`, then a layout, as a driver does before it
 /// draws.
-fn step(harness: &mut Harness<Drags>, x: f32, y: f32, event: PointerEvent) {
+pub(crate) fn step(harness: &mut Harness<Drags>, x: f32, y: f32, event: PointerEvent) {
     harness.step(DriverEvent::Input {
         event: Event::Pointer(event),
         pointer: Some(Point::new(x, y)),
@@ -258,13 +258,13 @@ fn step(harness: &mut Harness<Drags>, x: f32, y: f32, event: PointerEvent) {
 }
 
 /// A window event, then a layout.
-fn window(harness: &mut Harness<Drags>, event: WindowEvent) {
+pub(crate) fn window(harness: &mut Harness<Drags>, event: WindowEvent) {
     harness.step(DriverEvent::Window(event));
     harness.lay_out(&mut Mono::default());
 }
 
 /// Sends `message`, then lays out.
-fn send(harness: &mut Harness<Drags>, message: Message) {
+pub(crate) fn send(harness: &mut Harness<Drags>, message: Message) {
     harness.send(message);
     harness.lay_out(&mut Mono::default());
 }
@@ -276,7 +276,7 @@ fn pad() -> UiId {
 
 /// A pointer event with no position, as a driver sends once the pointer
 /// is outside the window.
-fn unplaced(harness: &mut Harness<Drags>, event: PointerEvent) {
+pub(crate) fn unplaced(harness: &mut Harness<Drags>, event: PointerEvent) {
     harness.step(DriverEvent::Input {
         event: Event::Pointer(event),
         pointer: None,
@@ -294,7 +294,7 @@ fn heard(harness: &Harness<Drags>) -> Vec<CustomEvent> {
 }
 
 /// The app's messages, without the pointer leaving.
-fn log(harness: &Harness<Drags>) -> Vec<Message> {
+pub(crate) fn log(harness: &Harness<Drags>) -> Vec<Message> {
     harness
         .app()
         .log
@@ -305,7 +305,7 @@ fn log(harness: &Harness<Drags>) -> Vec<Message> {
 }
 
 /// A left press on the pad.
-fn press_pad(harness: &mut Harness<Drags>) {
+pub(crate) fn press_pad(harness: &mut Harness<Drags>) {
     step(harness, 50.0, 50.0, PointerEvent::Pressed(PointerButton::Left));
 }
 

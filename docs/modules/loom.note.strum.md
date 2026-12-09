@@ -68,7 +68,7 @@ Put it between a chord source and a synth to play each chord like a hand across 
 
 Four chords from Chord, strummed down and up in turn, on a plucked saw.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Strummed chords"),

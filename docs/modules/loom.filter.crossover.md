@@ -56,7 +56,7 @@ With two bands, only Low split acts, and the Mid output is silent. The splits st
 
 Noise split in two, with only the low and high bands sent on, so the middle is gone.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Noise Without Its Middle"),

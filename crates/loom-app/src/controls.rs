@@ -924,7 +924,7 @@ pub(crate) fn can_learn(spec: &loom_core::ParamSpec) -> bool {
 /// typed on in percent of its own range (panels.md, Values on the front
 /// panel).
 fn typing_spec<'a>(control: &'a loom_core::ParamSpec, full: &'a loom_core::ParamSpec) -> &'a loom_core::ParamSpec {
-    if control.options.percent { control } else { full }
+    if control.reads_as_percent() { control } else { full }
 }
 
 /// Text typed into an inspector value field that is not committed yet

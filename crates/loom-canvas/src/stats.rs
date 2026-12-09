@@ -53,7 +53,7 @@ pub struct RenderCounts {
 }
 
 /// Message classes that can request a canvas frame (#252).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameCause {
     Tick,
     Live,

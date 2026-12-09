@@ -68,8 +68,8 @@ fn rates_in_beats() {
     assert_eq!(rate_beats(13, 4.0), 1.5);
     assert!((rate_beats(14, 4.0) - 2.0 / 3.0).abs() < 1e-15);
     assert_eq!(rate_beats(21, 4.0), 0.125);
-    assert_eq!(RATE_NAMES.len(), 24);
-    assert_eq!(RATE_NAMES[QUARTER], "1/4");
+    assert_eq!(NOTE_LENGTHS.len(), 24);
+    assert_eq!(NOTE_LENGTHS[QUARTER], "1/4");
     assert_eq!(rate_index(f32::NAN), 0);
     assert_eq!(rate_index(99.0), 23);
 }
@@ -92,7 +92,7 @@ fn quarter_notes_fire_on_each_beat() {
 /// The gate width sets the high part of each cycle.
 #[test]
 fn gate_width_sets_the_high_part() {
-    let mut module = clock(&[(WIDTH, 25.0)]);
+    let mut module = clock(&[(WIDTH, 0.25)]);
     let transport = TransportInfo::new(SAMPLE_RATE, running(TimeSignature::FOUR_FOUR), 0.0);
     let [_, _, gate] = call(module.as_mut(), transport, BEAT);
     assert_eq!(highs(&gate).len(), BEAT / 4);
@@ -280,7 +280,7 @@ fn swing_50_is_phase_at_bit_for_bit() {
 /// start at two thirds of the quarter note, on the main gate and on Gate 2.
 #[test]
 fn a_swing_of_two_thirds_moves_the_second_eighth() {
-    let mut module = clock(&[(RATE, 15.0), (SWING, 200.0 / 3.0), (SWING2, 200.0 / 3.0)]);
+    let mut module = clock(&[(RATE, 15.0), (SWING, 2.0 / 3.0), (SWING2, 2.0 / 3.0)]);
     let transport = TransportInfo::new(SAMPLE_RATE, running(TimeSignature::FOUR_FOUR), 0.0);
     let [_, trig, gate, gate2, ..] = call_all(module.as_mut(), transport, 2 * BEAT);
     let expected = [0, 2 * BEAT / 3, BEAT, BEAT + 2 * BEAT / 3];
@@ -312,7 +312,7 @@ fn modulated_swing_gives_one_wrap_per_cycle() {
     // Two LFOs across the swing range, not in step with the cycles.
     let lfo = |period: f32| -> Vec<f32> {
         (0..frames)
-            .map(|i| 65.0 + 15.0 * (std::f32::consts::TAU * i as f32 / period).sin())
+            .map(|i| 0.65 + 0.15 * (std::f32::consts::TAU * i as f32 / period).sin())
             .collect()
     };
     let (swing, swing2) = (lfo(2_917.0), lfo(1_303.0));
@@ -361,7 +361,7 @@ fn a_change_mid_cycle_raises_no_gate() {
     // A rate change. At 0.95 of a quarter every phase is past the width of
     // 25%, and every gate is low. A rate of 1 bar puts the phase at 0.2375:
     // down by 0.71, and below the width.
-    let mut module = clock(&[(WIDTH, 25.0)]);
+    let mut module = clock(&[(WIDTH, 0.25)]);
     call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.0), 64);
     call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.95), 64);
     module.set_param(RATE, 6.0);
@@ -373,7 +373,7 @@ fn a_change_mid_cycle_raises_no_gate() {
     }
     // A ratio change. Gate 2 at "Same" is low at 0.3 of a quarter, past the
     // width. "3 times" moves its phase to 0.9: up by 0.6.
-    let mut module = clock(&[(WIDTH, 25.0)]);
+    let mut module = clock(&[(WIDTH, 0.25)]);
     call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.0), 64);
     let before = call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.3), 64);
     assert!(highs(&before[3]).is_empty());
@@ -382,7 +382,7 @@ fn a_change_mid_cycle_raises_no_gate() {
     assert!(highs(&turned[3]).is_empty());
     // A jump. At 0.95 of a quarter every gate is low; a jump to 0.1 moves
     // every phase down by 0.85, to below the width.
-    let mut module = clock(&[(WIDTH, 25.0)]);
+    let mut module = clock(&[(WIDTH, 0.25)]);
     call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.0), 64);
     call_all(module.as_mut(), TransportInfo::new(SAMPLE_RATE, settings, 0.95), 64);
     let jumped = TransportInfo::new(SAMPLE_RATE, settings, 0.1).with_jump(true);
@@ -406,7 +406,7 @@ fn a_swing_change_waits_for_the_next_pair() {
         TransportInfo::new(SAMPLE_RATE, settings, 0.0),
         BEAT / 4,
     );
-    module.set_param(SWING, 75.0);
+    module.set_param(SWING, 0.75);
     // From a quarter of the way through pair 0 to half way through pair 1.
     let transport = TransportInfo::new(SAMPLE_RATE, settings, 0.25);
     let frames = 5 * BEAT / 4;
@@ -433,7 +433,7 @@ fn a_swing_change_waits_for_the_next_pair() {
 /// rises once a cycle too.
 #[test]
 fn short_cycles_still_give_a_gate() {
-    let mut module = clock(&[(RATE, 23.0), (RATIO2, 30.0), (WIDTH, 1.0)]);
+    let mut module = clock(&[(RATE, 23.0), (RATIO2, 30.0), (WIDTH, 0.01)]);
     let settings = TransportSettings {
         tempo: 299.0,
         ..running(TimeSignature::FOUR_FOUR)
@@ -505,7 +505,7 @@ fn ratios_meet_on_bar_one() {
 }
 
 /// The swing, ratio, gate, and light entries have the values clock.md gives
-/// them, written here as literals: swing 50 to 80 %, default 50; ratio a
+/// them, written here as literals: swing 0.5 to 0.8 (50 to 80 %), default 0.5; ratio a
 /// whole choice of 31 from 0 to 30, default 15, "Same"; gates of type gate
 /// with a default of 0; trigger lights; and the gate rows one row of knobs
 /// apart under the main row. Each is checked on the descriptor's entries
@@ -517,7 +517,7 @@ fn the_descriptor_entries_are_as_the_spec_says() {
     fn swing(spec: &ParamSpec, name: &str) {
         assert_eq!(
             (spec.min, spec.max, spec.default, spec.unit),
-            (50.0, 80.0, 50.0, "%"),
+            (0.5, 0.8, 0.5, ""),
             "{name}"
         );
         assert!(!spec.options.integer, "{name}");
@@ -569,7 +569,7 @@ fn a_stopped_swing_follows_its_assignment_at_any_block_size() {
     };
     let start = TransportInfo::new(SAMPLE_RATE, stopped, 0.25);
     let swing: Vec<f32> = (0..frames)
-        .map(|i| 50.0 + 30.0 * i as f32 / (frames - 1) as f32)
+        .map(|i| 0.5 + 0.3 * i as f32 / (frames - 1) as f32)
         .collect();
     let render = |block: usize| -> Vec<f32> {
         let mut module = clock(&[(RATE, 15.0)]);
@@ -632,11 +632,11 @@ fn a_stop_flashes_no_light() {
 #[test]
 fn swing_values_are_held_in_range() {
     assert_eq!(held_swing(f32::NAN), SWING_MIN);
-    assert_eq!(held_swing(10.0), SWING_MIN);
-    assert_eq!(held_swing(95.0), SWING_MAX);
-    assert_eq!(held_swing(60.0), 60.0);
+    assert_eq!(held_swing(0.1), SWING_MIN);
+    assert_eq!(held_swing(0.95), SWING_MAX);
+    assert_eq!(held_swing(0.6), 0.6);
     let mut module = clock(&[]);
-    module.set_param(CLOCK.params.len(), 70.0);
+    module.set_param(CLOCK.params.len(), 0.7);
     let transport = TransportInfo::new(SAMPLE_RATE, running(TimeSignature::FOUR_FOUR), 0.0);
     let [phase, ..] = call_all(module.as_mut(), transport, 64);
     assert_eq!(phase[32].to_bits(), transport.phase_at(32, 1.0).to_bits());

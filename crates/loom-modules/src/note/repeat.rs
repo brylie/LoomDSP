@@ -12,7 +12,7 @@ mod pending;
 #[cfg(test)]
 mod tests;
 
-use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::pitch::{own_scale, own_scale_slot, scale_param, step_pitch};
 use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
@@ -86,10 +86,10 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
             "Note length",
             "The gap between repeats, as a note length at the tempo when the key is pressed.",
             0.0,
-            (RATE_NAMES.len() - 1) as f32,
+            (NOTE_LENGTHS.len() - 1) as f32,
             15.0,
         )
-        .choices(RATE_NAMES)
+        .choices(NOTE_LENGTHS)
         .shown_when("time_mode", &[1]),
         whole("repeats", "Repeats", "How many repeats each note gets.", 1.0, 16.0, 4.0).shown_when("pattern", &[0, 2]),
         ParamSpec {

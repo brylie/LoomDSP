@@ -48,7 +48,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 | `range` | 0 to 96 dB | 40 dB | The most the gain falls. Expand, Gate, and Duck only |
 | `detect` | 0 Peak, 1 RMS | Peak | Choice. Not in Limit |
 | `match` | 0 Off, 1 On | Off | Choice |
-| `output` | -24 to 24 dB | 0 dB | Smoothed |
+| `output` | 0 to 15.85, shown as −∞ to +24 dB | 1 (0 dB) | Decibel mapping, smoothed. Saved as a gain ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)) |
 | `mix` | 0 to 1 | 1 | Smoothed |
 
 ### Dynamics rules

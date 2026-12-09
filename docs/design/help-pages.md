@@ -6,8 +6,8 @@ Every built-in module has a Markdown help page, generated from its descriptor, s
 - **Status:** Agreed and Implemented, M1. The command (`loom modules --markdown DIR` and `--check`), the folder `docs/modules/`, the marker line, and the stale-page test were agreed in review of [#385](https://github.com/brylie/LoomDSP/pull/385). The family icon in the help overlay is Agreed at the M2.5 plan sign-off and Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) (2026-11-30).
 - **Decision behind it:** none of its own. Builds on [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (ports and parameters carry their own text) and [ADR-0018](../adr/0018-clean-room-module-development.md) (our own words).
 - **Use case and requirements:** FR-LIB-11.
-- **Issues:** [#43](https://github.com/brylie/LoomDSP/issues/43), [#388](https://github.com/brylie/LoomDSP/issues/388).
-- **Code:** `crates/loom-cli/src/help_pages.rs`, the `--markdown` option of `loom modules` in `crates/loom-cli/src/main.rs`. Pages: [`docs/modules/`](../modules/README.md).
+- **Issues:** [#43](https://github.com/brylie/LoomDSP/issues/43), [#388](https://github.com/brylie/LoomDSP/issues/388), [#451](https://github.com/brylie/LoomDSP/issues/451).
+- **Code:** `crates/loom-cli/src/help_pages.rs`, `crates/loom-core/src/descriptor/reference.rs` (the shared model and the example's finder), the `--markdown` option of `loom modules` in `crates/loom-cli/src/main.rs`. Pages: [`docs/modules/`](../modules/README.md).
 
 ## Goal
 
@@ -45,6 +45,15 @@ The index lists every module by family, in the module browser's order ([ADR-0029
 5. **A test fails while the committed pages are out of date** (`committed_pages_are_current` in `help_pages.rs`). Its message names each stale page and says how to regenerate. *Why:* CI then keeps the pages and the descriptors in step, without a person remembering.
 6. **Line endings do not count.** A checkout with Windows line endings is not stale. *Why:* CI runs the tests on Windows too.
 7. **Our own words only.** Pages show descriptor text, which already follows [ADR-0018](../adr/0018-clean-room-module-development.md). Hand-written notes follow it too: no text from other products' manuals.
+8. **An example is marked, not guessed** (#451, the navigator's ruling, 2026-12-08). The example patch in a page's notes is the fenced code block whose info string is `ron example`, and that info string is the only marker:
+
+   ````markdown
+   ```ron example
+   Patch( ... )
+   ```
+   ````
+
+   It lives in the hand-written notes, below the marker line, so the person who writes a module's notes writes it, and `loom modules --markdown` keeps it as it keeps the rest of the notes. Markdown viewers read the first word, `ron`, so the block still shows as RON. A page has at most one example block. Other `ron` blocks are shown as code and never opened. A test fails, naming the page, when a page's notes have a `ron` block but no `ron example` block, two example blocks, or an example that does not parse, hold the module, and load with the registry (`help_pages.rs` tests; the app's `bundled_help_examples_load`). Fences are backtick fences at the start of a line. *Why:* a first-block rule would open a snippet written above the example, and nothing would fail.
 
 ## Acceptance criteria
 
@@ -54,6 +63,8 @@ The index lists every module by family, in the module browser's order ([ADR-0029
 - [x] A page without the marker and a page of an unknown module are kept and reported (`unmarked_and_unknown_pages_are_kept`).
 - [x] A test fails, with the command to run, when a committed page is stale (`committed_pages_are_current`).
 - [x] Every built-in module has hand-written notes with an example patch (FR-LIB-11).
+- [x] The CLI pages and the in-app help build their port and parameter text from one model, `ModuleDescriptor::reference` (#451; `descriptor::reference::tests::the_reference_reads_the_descriptor`).
+- [x] The example is the `ron example` block: a page with an earlier plain `ron` block opens the marked one, and a page with an unmarked `ron` block, two example blocks, or an example that does not load fails a test naming it (#451; `descriptor::reference::tests`, `help_pages::tests::an_unmarked_example_fails_the_page_checks`, `example_patches_in_pages_are_valid`).
 
 ## Help in the app
 
@@ -69,7 +80,7 @@ The overlay has a fixed title row with **Close**, and one scrolling body in read
 
 **With M2.5** ([#944](https://github.com/brylie/LoomDSP/issues/944)): the family line starts with the family's icon, 12 px, before the family word, as in a module browser row ([visual system, Family icons](visual-system.md#family-icons)). The icon has no node of its own; the family word is the text a screen reader reads. The generated pages in `docs/modules/` name the family in words, as they do now, and draw no icon (navigator, 2026-11-30). *Why:* a Markdown page would need an image file for each icon, a second copy of the drawing that can drift from the style definition, and the word already says the family.
 
-The view builds its description, port and parameter information from the module descriptor, as the generated page does. It shows the hand-written notes as Markdown, split around the reference sections as above. Notes and example patches are bundled at compile time, so help works without the repository or a network connection. It does not add a separate link to the GitHub page.
+The view builds its description, port and parameter information from the module descriptor through the same plain-data model the generated page uses (`ModuleDescriptor::reference`, in `loom-core`), so both show the same labels, descriptions, signal types, unconnected values, polarities, ranges, units, choices, and defaults; each lays them out in its own way (#451). It shows the hand-written notes as Markdown, split around the reference sections as above. Notes and example patches are bundled at compile time, so help works without the repository or a network connection. It does not add a separate link to the GitHub page.
 
 When a module has an example, **Open example** opens it as a new patch. It uses the usual unsaved-changes prompt before replacing the current patch. A module without an example has no Open example action. The view has a plain-data model exposed through `App::ui_snapshot()` and `--dump-ui`. Use `--select ID --show-help` with `--dump-ui` or `--screenshot-window` to inspect it without a window. Links to other module pages open their bundled help; links to other documents report that they are not bundled.
 

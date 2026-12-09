@@ -72,7 +72,7 @@ const FLAT: &str = r#"Patch(
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.phase.generator@1"),
         PatchModule(id: 3, kind: "loom.osc.saw@1"),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 800.0}),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
         PatchModule(id: 5, kind: "loom.mod.lfo@1"),
         PatchModule(id: 9, kind: "loom.io.audio-out@1"),
         PatchModule(id: 10, kind: "loom.clock.transport@1"),
@@ -83,8 +83,8 @@ const FLAT: &str = r#"Patch(
         PatchCable(from: (2, "phase"), to: (3, "phase")),
         PatchCable(from: (3, "out"), to: (4, "in")),
         PatchCable(from: (5, "out"), to: (4, "cutoff")),
-        PatchCable(from: (4, "lowpass"), to: (9, "in")),
-        PatchCable(from: (4, "lowpass"), to: (11, "in")),
+        PatchCable(from: (4, "low_pass"), to: (9, "in")),
+        PatchCable(from: (4, "low_pass"), to: (11, "in")),
     ],
 )"#;
 
