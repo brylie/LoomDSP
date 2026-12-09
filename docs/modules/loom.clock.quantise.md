@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Holds a trigger or a gate until the next grid point, so a launch lands on time. With no cable the grid is the bar line, or each part of the bar set by Steps.
+Holds a trigger or a gate until the next grid point, so a launch lands on time. In Phase mode with no phase cable, the grid is the bar line, or each part of the bar set by Steps.
 
 | | |
 |---|---|

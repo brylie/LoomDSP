@@ -20,7 +20,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
     name: "Quantise to Clock",
     category: "Clock",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Holds a trigger or a gate until the next grid point, so a launch lands on time. With no cable the grid is the bar line, or each part of the bar set by Steps.",
+    description: "Holds a trigger or a gate until the next grid point, so a launch lands on time. In Phase mode with no phase cable, the grid is the bar line, or each part of the bar set by Steps.",
     inputs: &[
         gate_input(
             "trigger",

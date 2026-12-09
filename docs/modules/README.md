@@ -70,7 +70,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Phase Trigger](loom.phase.trigger.md) | `loom.phase.trigger` | Fires a trigger each time the phase wraps, forward or backward. |
 | [Phase Warp](loom.phase.warp.md) | `loom.phase.warp` | Speeds a phase up and slows it down inside its cycle. The cycles still line up. |
 | [Phase Wrap and Fold](loom.phase.wrap.md) | `loom.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
-| [Quantise to Clock](loom.clock.quantise.md) | `loom.clock.quantise` | Holds a trigger or a gate until the next grid point, so a launch lands on time. With no cable the grid is the bar line, or each part of the bar set by Steps. |
+| [Quantise to Clock](loom.clock.quantise.md) | `loom.clock.quantise` | Holds a trigger or a gate until the next grid point, so a launch lands on time. In Phase mode with no phase cable, the grid is the bar line, or each part of the bar set by Steps. |
 | [Span Phase](loom.phase.span.md) | `loom.phase.span` | A phase that runs once across a number of bars, counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset. |
 | [Start and Reset Hub](loom.clock.start-reset.md) | `loom.clock.start-reset` | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after the patch opens. With no cables it follows the transport. |
 | [Step Select](loom.gate.step-select.md) | `loom.gate.step-select` | Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled. |

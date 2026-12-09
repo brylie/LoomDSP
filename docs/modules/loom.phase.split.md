@@ -55,7 +55,7 @@ Drive a different voice, envelope, or shape from each part, or use one part's ph
 
 ## Example patch
 
-A noise hit on the third beat of each bar only, from Phase 3.
+A noise hit on the third beat of each bar only. Phase 2 runs across the second beat and drops to 0 as the third beat starts, and Phase Trigger fires on that drop. It also fires once on its first frame, where Phase 2 starts at 0.
 
 ```ron example
 Patch(
@@ -71,7 +71,7 @@ Patch(
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (2, "phase3"), to: (7, "phase")),
+        PatchCable(from: (2, "phase2"), to: (7, "phase")),
         PatchCable(from: (7, "trigger"), to: (3, "gate")),
         PatchCable(from: (4, "out"), to: (5, "in")),
         PatchCable(from: (3, "out"), to: (5, "level")),
