@@ -222,11 +222,11 @@ impl Bench<'_> {
 
     /// Adds a Clock at a rate, high for half of each cycle, as it comes.
     fn clock(&mut self, rate: &str) -> u32 {
-        let choices = CLOCK.params[CLOCK.param_index("rate").expect("a Clock has a rate")]
+        let choices = CLOCK.params[CLOCK.param_index("note").expect("a Clock has a note length")]
             .options
             .choices;
         let index = choices.iter().position(|name| *name == rate).expect("a Clock rate");
-        self.add(&CLOCK, Side::Left, &[("rate", index as f32)])
+        self.add(&CLOCK, Side::Left, &[("note", index as f32)])
     }
 
     /// Adds a module with these values, and gives its number.

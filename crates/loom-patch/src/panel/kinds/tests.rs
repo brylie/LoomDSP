@@ -101,7 +101,7 @@ fn the_file_and_the_live_patch_agree_on_every_shape() {
                 ),
                 "inner": SubPatch(
                     modules: [
-                        PatchModule(id: 1, kind: "loom.filter.multimode@1"),
+                        PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                         PatchModule(id: 2, kind: "loom.display.scope@1"),
                     ],
                     exposed: [
@@ -294,7 +294,7 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
     let mut many = crate::SubPatch::new("Many");
     for id in 1..=COUNT {
         many.modules
-            .push(crate::PatchModule::new(id, "loom.filter.multimode@1"));
+            .push(crate::PatchModule::new(id, "loom.filter.multimode@2"));
         many.exposed.push(Exposed {
             name: format!("Cutoff {id}"),
             module: id,

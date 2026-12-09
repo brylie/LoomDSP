@@ -3,12 +3,12 @@
 //! `docs/design/oscillators.md`).
 //!
 //! Everything a module with an own phase needs is here, so the next one
-//! copies nothing: the `pitch`, `phase`, and `pm` ports, the `tune` and
+//! copies nothing: the `pitch`, `phase`, and `phase_mod` ports, the `tune` and
 //! `octave` knobs, the phase itself ([`PitchedPhase`], shared with the
-//! Phase module so the two are bit-identical), [`shift`], which adds `pm`
+//! Phase module so the two are bit-identical), [`shift`], which adds `phase_mod`
 //! as Phase Shift adds its offset, and [`split`], which reads one call's
 //! inputs. The ADR has the checklist, and `tests/own_phase.rs` checks every
-//! module that declares [`PortDefault::OwnPhase`]. Why `pm` is phase
+//! module that declares [`PortDefault::OwnPhase`]. Why `phase_mod` is phase
 //! modulation, and what its depth means:
 //! [Phase modulation and FM](../../../docs/learn/phase-modulation.md).
 
@@ -22,7 +22,7 @@ use loom_dsp::phase::{Phasor, wrap};
 /// `wrap(wrap(phase) + knob + wrap(offset))`, added left to right. A phase
 /// that is not finite gives 0, and an offset that is not finite adds 0.
 /// Each term is wrapped first, so a huge value cannot overflow the sum or
-/// lose its fraction. Phase Shift and the `pm` input of every module with
+/// lose its fraction. Phase Shift and the `phase_mod` input of every module with
 /// an own phase share it, so the two are the same, bit for bit
 /// (oscillators.md, rules 10 and 15).
 #[inline]
@@ -82,11 +82,11 @@ pub(crate) const PHASE_PORT: PortSpec = PortSpec {
     channels: Channels::Downmix,
 };
 
-/// The `pm` input of a module with an own phase. It must be input 2. It
+/// The `phase_mod` input of a module with an own phase. It must be input 2. It
 /// adds to the phase the wave reads, after the own phase or a cable is
 /// chosen (oscillators.md, rules 10 and 11).
 pub(crate) const PM_PORT: PortSpec = PortSpec {
-    name: "pm",
+    name: "phase_mod",
     label: "Phase mod",
     signal: SignalType::Modulation,
     description: "Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch.",
@@ -181,7 +181,7 @@ pub(crate) struct OwnPhasePorts {
 
 impl OwnPhasePorts {
     /// The indices in `descriptor`. Fails the build unless `pitch` is input
-    /// 0, `phase` input 1, and `pm` input 2, which [`split`] needs, and the
+    /// 0, `phase` input 1, and `phase_mod` input 2, which [`split`] needs, and the
     /// module has `tune` and `octave`.
     pub(crate) const fn of(descriptor: &ModuleDescriptor) -> Self {
         assert!(
@@ -192,7 +192,10 @@ impl OwnPhasePorts {
             matches!(descriptor.input_index("phase"), Some(1)),
             "phase must be input 1"
         );
-        assert!(matches!(descriptor.input_index("pm"), Some(2)), "pm must be input 2");
+        assert!(
+            matches!(descriptor.input_index("phase_mod"), Some(2)),
+            "phase_mod must be input 2"
+        );
         Self {
             phase_in: 1,
             tune: descriptor.param_index("tune").unwrap(),
@@ -216,15 +219,15 @@ impl OwnPhasePorts {
 
 /// Where a module reads its phase for one call: its own, run from the
 /// pitch and the knobs, or the cable's (oscillators.md, rules 1 and 2),
-/// moved by `pm` (rule 10).
+/// moved by `phase_mod` (rule 10).
 pub(crate) struct PhaseIn<'a> {
     /// True while this voice reads the phase input's default.
     own: bool,
     pitch: &'a [f32],
     cable: &'a [f32],
-    /// The `pm` input, in cycles. Unplugged, it reads 0 and adds nothing.
+    /// The `phase_mod` input, in cycles. Unplugged, it reads 0 and adds nothing.
     pm: &'a [f32],
-    /// True when every `pm` value of this call is 0, so the sum can be
+    /// True when every `phase_mod` value of this call is 0, so the sum can be
     /// skipped. It keys on the values only, never on the cable: for 5 ms
     /// after a pull the input still ramps to 0 (rule 16).
     still: bool,
@@ -234,7 +237,7 @@ pub(crate) struct PhaseIn<'a> {
 
 impl PhaseIn<'_> {
     /// The phase the wave reads at frame `i`: the own phase or the
-    /// cable's, moved by `pm` as Phase Shift with its knob at 0 would move
+    /// cable's, moved by `phase_mod` as Phase Shift with its knob at 0 would move
     /// it. The own phase only moves while it is used, so it holds while a
     /// cable is connected (rule 3).
     #[inline]

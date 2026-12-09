@@ -11,7 +11,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.phase.generator@1", params: {"tune": 0.0, "octave": -6.0}, position: Some((300.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.clock.clock@1", position: Some((600.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.clock.clock@2", position: Some((600.0, 0.0))),
         PatchModule(id: 4, kind: "loom.phase.ratio@1", params: {"multiply": 3.0, "divide": 2.0}, position: Some((900.0, 0.0))),
         PatchModule(id: 5, kind: "loom.phase.shift@1", params: {"offset": 0.1}, position: Some((300.0, 330.0))),
         PatchModule(id: 6, kind: "loom.phase.reset@1", position: Some((600.0, 480.0))),

@@ -24,7 +24,7 @@ const HOST: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0}, position: Some((870.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((870.0, 0.0))),
         PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
         PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
         PatchModule(id: 7, kind: "loom.mod.envelope@1", position: Some((240.0, 435.0))),
@@ -39,7 +39,7 @@ const HOST: &str = r#"Patch(
         PatchCable(from: (5, "out"), to: (6, "in")),
         PatchCable(from: (6, "out"), to: (4, "cutoff")),
         PatchCable(from: (1, "gate"), to: (7, "gate")),
-        PatchCable(from: (4, "lowpass"), to: (8, "in")),
+        PatchCable(from: (4, "low_pass"), to: (8, "in")),
         PatchCable(from: (7, "out"), to: (8, "level")),
         PatchCable(from: (8, "out"), to: (9, "in")),
     ],
@@ -576,7 +576,7 @@ fn both_saves_say_what_they_save() {
 fn a_renamed_tile_starts_the_dialog_under_its_name() {
     let dir = TempDir::new("group-label");
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 4, kind: "loom.filter.multimode@1", label: Some("Bass filter"), position: Some((0.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, label: Some("Bass filter"), position: Some((0.0, 0.0))),
     ])"#;
     let mut app = app_with(text, &dir.0);
     let _ = fake::asked();

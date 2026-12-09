@@ -686,7 +686,7 @@ fn deleting_everything_keeps_the_transport_and_its_cable_into_a_port() {
             PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("clocked"), position: Some((240.0, 0.0))),
             PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((480.0, 0.0))),
         ],
-        cables: [PatchCable(from: (1, "beat-phase"), to: (2, "phase"))],
+        cables: [PatchCable(from: (1, "beat_phase"), to: (2, "phase"))],
     )"#;
     let mut app = app_with(text);
     let sine = app.session.hierarchy.id_at(&ModulePath::top(2), 2).unwrap();

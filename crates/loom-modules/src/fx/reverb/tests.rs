@@ -100,7 +100,7 @@ fn every_modes_lines_are_distinct_primes_that_fit() {
         // The network's modes. Spring's loops are checked in
         // `spring_fits_at_every_size`.
         for mode in 0..SHAPES.len() as u32 {
-            for size in [0.0, 100.0] {
+            for size in [0.0, 1.0] {
                 reverb.set_targets(mode, size);
                 let lines = reverb.state.line_targets.map(|length| length as usize);
                 let case = format!("{rate} Hz, {}, size {size}", MODES[mode as usize]);
@@ -194,7 +194,7 @@ fn no_line_passes_the_ceiling(mode: f32) {
         frame += 8;
         let phase = frame as f32 / RATE * 0.5 * core::f32::consts::TAU;
         // The next block plays at the swept size.
-        reverb.set_param(Reverb::SIZE, 50.0 - 50.0 * phase.cos());
+        reverb.set_param(Reverb::SIZE, 0.5 - 0.5 * phase.cos());
     });
     assert!(peak <= 2.0, "mode {mode}: a line held {peak}");
 }
@@ -290,7 +290,7 @@ fn size_glides_critically_damped() {
     let silence = vec![0.0; 64];
     play(&mut reverb, &silence, &silence);
     let from = reverb.state.lines_now;
-    reverb.set_param(Reverb::SIZE, 100.0);
+    reverb.set_param(Reverb::SIZE, 1.0);
     let tau = (GLIDE_SECONDS * f64::from(RATE)) as usize;
     let mut speeds = vec![[0.0f64; LINES]];
     let mut last = from;
@@ -542,7 +542,7 @@ fn a_copy_mid_glide_plays_on_exactly() {
     let mut a = reverb_at(RATE, &[(Reverb::MODE, 0.0)]);
     play(&mut a, &left, &right);
     a.set_param(Reverb::MODE, 1.0);
-    a.set_param(Reverb::SIZE, 20.0);
+    a.set_param(Reverb::SIZE, 0.2);
     play(&mut a, &left[..1000], &right[..1000]);
     assert!(a.state.blend.leaving().is_some(), "the early taps are mid-blend");
     let mut b = reverb_at(RATE, &[]);
@@ -613,7 +613,7 @@ fn cloud_comes_in_empty_on_its_targets() {
     let frames = RATE as usize;
     let (left, right) = (noise(11, frames), noise(12, frames));
     // Cloud fills its all-passes, then Hall leaves them holding that tail.
-    let mut a = reverb_at(RATE, &[(Reverb::MODE, 3.0), (Reverb::DIFFUSION, 40.0)]);
+    let mut a = reverb_at(RATE, &[(Reverb::MODE, 3.0), (Reverb::DIFFUSION, 0.4)]);
     play(&mut a, &left, &right);
     assert_eq!(a.state.settings.inline_gain, 0.5 * 0.4);
     a.set_param(Reverb::MODE, 1.0);
@@ -624,7 +624,7 @@ fn cloud_comes_in_empty_on_its_targets() {
     b.memory.fdn.reset_inline();
     for reverb in [&mut a, &mut b] {
         reverb.set_param(Reverb::MODE, 3.0);
-        reverb.set_param(Reverb::SIZE, 20.0);
+        reverb.set_param(Reverb::SIZE, 0.2);
     }
     play(&mut a, &left[..1], &right[..1]);
     assert_eq!(a.state.inline_now, a.state.inline_targets);
@@ -643,7 +643,7 @@ fn cloud_fits_at_every_size() {
     for rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
         let mut reverb = reverb_at(rate, &[]);
         for size in 0..=100 {
-            reverb.set_targets(CLOUD, size as f32);
+            reverb.set_targets(CLOUD, size as f32 / 100.0);
             let lines = reverb.state.line_targets.map(|length| length as usize);
             let inline = reverb.state.inline_targets.map(|length| length as usize);
             let case = format!("{rate} Hz, size {size}");
@@ -733,7 +733,7 @@ fn the_network_comes_in_empty_on_its_targets() {
     b.state.dc.iter_mut().for_each(DcBlocker::reset);
     for reverb in [&mut a, &mut b] {
         reverb.set_param(Reverb::MODE, 3.0);
-        reverb.set_param(Reverb::SIZE, 20.0);
+        reverb.set_param(Reverb::SIZE, 0.2);
     }
     play(&mut a, &left[..1], &right[..1]);
     assert_eq!(a.state.lines_now, a.state.line_targets);
@@ -751,7 +751,7 @@ fn the_network_comes_in_empty_on_its_targets() {
 fn spring_fits_at_every_size() {
     for rate in [44_100.0, 48_000.0, 96_000.0, 192_000.0] {
         for size in 0..=100 {
-            let mut reverb = reverb_at(rate, &[(Reverb::MODE, 4.0), (Reverb::SIZE, size as f32)]);
+            let mut reverb = reverb_at(rate, &[(Reverb::MODE, 4.0), (Reverb::SIZE, size as f32 / 100.0)]);
             play(&mut reverb, &[0.0], &[0.0]);
             let depth = SPRING_DEPTH * f64::from(rate);
             for side in 0..2 {
@@ -765,7 +765,7 @@ fn spring_fits_at_every_size() {
                 }
             }
             let low = reverb.state.spring.round_trips[0][0] / f64::from(rate);
-            let expected = 0.02 + 0.06 * f64::from(size) / 100.0;
+            let expected = 0.02 + 0.06 * f64::from(size as f32 / 100.0);
             // Size is an f32, so 52% is not exactly 0.52.
             assert!((low - expected).abs() < 1e-7, "{rate} Hz, size {size}: {low} s");
         }
@@ -819,7 +819,7 @@ fn a_click_in_spring_gives_alternating_echoes() {
             (Reverb::MIX, 1.0),
             (Reverb::PREDELAY, 0.0),
             (Reverb::MODULATION, 0.0),
-            (Reverb::SIZE, 100.0),
+            (Reverb::SIZE, 1.0),
         ],
     );
     let [left, _] = play(&mut reverb, &click, &click);
@@ -864,7 +864,7 @@ fn play_interval_changes(from: f32, input: &[f32], changes: &[(usize, f32)]) -> 
         &[
             (Reverb::MODE, 5.0),
             (Reverb::MIX, 1.0),
-            (Reverb::SHIMMER, 100.0),
+            (Reverb::SHIMMER, 1.0),
             (Reverb::INTERVAL, from),
         ],
     );
@@ -948,7 +948,7 @@ fn shimmers_path_holds_no_subnormal_after_silence() {
             &[
                 (Reverb::MODE, 5.0),
                 (Reverb::DECAY, 0.3),
-                (Reverb::SHIMMER, 100.0),
+                (Reverb::SHIMMER, 1.0),
                 (Reverb::INTERVAL, interval),
             ],
         );
@@ -988,7 +988,7 @@ fn shimmer_comes_in_empty() {
     let (left, right) = (noise(17, frames), noise(18, frames));
     let mut a = reverb_at(
         RATE,
-        &[(Reverb::MODE, 5.0), (Reverb::DECAY, 1.0), (Reverb::SHIMMER, 100.0)],
+        &[(Reverb::MODE, 5.0), (Reverb::DECAY, 1.0), (Reverb::SHIMMER, 1.0)],
     );
     play(&mut a, &left, &right);
     a.set_param(Reverb::MODE, HALL);

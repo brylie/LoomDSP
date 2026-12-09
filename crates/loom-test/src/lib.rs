@@ -442,10 +442,25 @@ impl Harness {
         )
     }
 
-    /// Sets parameter `name`, clamped to its range as
-    /// `Controller::set_param` clamps it.
+    /// Sets parameter `name` to `value`, which must lie in its range: a
+    /// value outside it panics, so a test that writes a number in an old
+    /// unit (a percent where the range is 0 to 1) fails at once and is not
+    /// clamped to a value it did not mean. A value in range is then stored
+    /// exactly as the controller stores it: a whole-number parameter rounds,
+    /// and a time below its floor snaps to the minimum. A test of clamping
+    /// itself uses [`Harness::param_clamped`].
     #[track_caller]
     pub fn param(mut self, name: &str, value: f32) -> Self {
+        let index = self.param_in_range(name, value);
+        self.params.push((index, self.descriptor.params[index].clamp(value)));
+        self
+    }
+
+    /// Sets parameter `name`, clamped to its range as
+    /// `Controller::set_param` clamps it: for a test of what a value out of
+    /// range does.
+    #[track_caller]
+    pub fn param_clamped(mut self, name: &str, value: f32) -> Self {
         let index = self.param_named(name);
         self.params.push((index, self.descriptor.params[index].clamp(value)));
         self
@@ -464,15 +479,42 @@ impl Harness {
         self
     }
 
-    /// Changes parameter `name` at `seconds` into the render, clamped as
-    /// [`Harness::param`] clamps it. The harness ends a block there, so the
-    /// change lands on the same frame at every block size.
+    /// Changes parameter `name` at `seconds` into the render. The value
+    /// must lie in its range, as for [`Harness::param`]. The harness ends a
+    /// block there, so the change lands on the same frame at every block
+    /// size. It is stored as [`Harness::param`] stores it.
     #[track_caller]
     pub fn param_at(mut self, seconds: f64, name: &str, value: f32) -> Self {
+        let index = self.param_in_range(name, value);
+        self.param_changes
+            .push((seconds, index, self.descriptor.params[index].clamp(value)));
+        self
+    }
+
+    /// Changes parameter `name` at `seconds` into the render, clamped as
+    /// [`Harness::param_clamped`] clamps it.
+    #[track_caller]
+    pub fn param_at_clamped(mut self, seconds: f64, name: &str, value: f32) -> Self {
         let index = self.param_named(name);
         self.param_changes
             .push((seconds, index, self.descriptor.params[index].clamp(value)));
         self
+    }
+
+    /// The index of parameter `name`, which `value` must lie in the range
+    /// of. Panics with the range otherwise.
+    #[track_caller]
+    fn param_in_range(&self, name: &str, value: f32) -> usize {
+        let index = self.param_named(name);
+        let spec = &self.descriptor.params[index];
+        assert!(
+            (spec.min..=spec.max).contains(&value),
+            "{}: {name} = {value} is outside its range {} to {}; use param_clamped to test clamping",
+            self.descriptor.id,
+            spec.min,
+            spec.max
+        );
+        index
     }
 
     /// The index of parameter `name`. Panics with the names it has.

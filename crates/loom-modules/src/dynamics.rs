@@ -4,7 +4,9 @@
 //! [`loom_dsp::dynamics`] and [`loom_dsp::loudness`].
 
 use crate::cached::Cached;
+use crate::fx::output_level;
 use crate::mix::stereo_port;
+use crate::time::MappedKnob;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
@@ -13,6 +15,10 @@ use loom_core::{FillsRole, roles};
 use loom_dsp::dynamics::{Coefficients, Curve, Detection, Dynamics as Algorithm, Mode, Settings};
 use loom_dsp::loudness::LevelMatch;
 use loom_rt::Smoothed;
+
+/// The top of Dynamics' Output: +24 dB as a linear gain, more than other
+/// effects, to make up a deep reduction (ADR-0076, rule 2).
+const DYNAMICS_OUTPUT_TOP: f32 = 15.848_932;
 
 /// The modes that use the ratio and the knee: compress and expand.
 const SLOPED: &[u32] = &[0, 2];
@@ -26,7 +32,7 @@ const HELD: &[u32] = &[3, 4];
 /// `loom.fx.dynamics`: one gain on both sides, from a level and a curve.
 pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
     id: "loom.fx.dynamics",
-    version: 1,
+    version: 2,
     name: "Dynamics",
     category: "Effect",
     family: loom_core::Family::FiltersAndEffects,
@@ -35,7 +41,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
         stereo_port("in", "In", "The signal to process.", Channels::Stereo),
         stereo_port(
             "sidechain",
-            "Side",
+            "Sidechain",
             "When connected, sets the level instead of the input.",
             Channels::Downmix,
         ),
@@ -43,10 +49,10 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
     outputs: &[
         stereo_port("out", "Out", "The processed signal.", Channels::Stereo),
         PortSpec {
-            name: "gain",
-            label: "Gain",
+            name: "factor",
+            label: "Factor",
             signal: SignalType::Modulation,
-            description: "The gain from the threshold and ratio, from 0 to 1, to drive anything else. It leaves out match, output, and mix.",
+            description: "The factor applied to the signal: 1 when nothing is reduced. It leaves out match, output, and mix, to drive anything else.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
@@ -170,17 +176,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Off", "On"]),
-        ParamSpec {
-            name: "output",
-            label: "Output",
-            description: "The level after everything else.",
-            min: -24.0,
-            max: 24.0,
-            default: 0.0,
-            unit: "dB",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(0.005),
+        output_level("The level after everything else.", DYNAMICS_OUTPUT_TOP, 0.005),
         ParamSpec {
             name: "mix",
             label: "Mix",
@@ -265,7 +261,7 @@ struct Dynamics {
     level_match: LevelMatch,
     coefficients: Cached<Settings, Coefficients>,
     threshold: Smoothed,
-    output: Smoothed,
+    output: MappedKnob,
     mix: Smoothed,
     /// 0 is off and 1 is on, so `match` does not click.
     match_amount: Smoothed,
@@ -288,7 +284,7 @@ impl Dynamics {
     const IN: usize = DYNAMICS.input_index("in").unwrap();
     const SIDECHAIN_IN: usize = DYNAMICS.input_index("sidechain").unwrap();
     const OUT: usize = DYNAMICS.output_index("out").unwrap();
-    const GAIN_OUT: usize = DYNAMICS.output_index("gain").unwrap();
+    const GAIN_OUT: usize = DYNAMICS.output_index("factor").unwrap();
     const MODE: usize = DYNAMICS.param_index("mode").unwrap();
     const THRESHOLD: usize = DYNAMICS.param_index("threshold").unwrap();
     const RATIO: usize = DYNAMICS.param_index("ratio").unwrap();
@@ -326,7 +322,7 @@ impl Dynamics {
             level_match: LevelMatch::new(rate),
             coefficients: Cached::new(settings, Coefficients::new),
             threshold: smoothed(Self::THRESHOLD),
-            output: smoothed(Self::OUTPUT),
+            output: MappedKnob::new(&params[Self::OUTPUT], rate),
             mix: smoothed(Self::MIX),
             match_amount: Smoothed::new(0.0, rate, 0.005),
             mode: params[Self::MODE].default,
@@ -419,7 +415,7 @@ impl Module for Dynamics {
             };
 
             let blend = mix.at_or(i, self.mix.tick());
-            let out_gain = loom_dsp::decibels::db_to_gain(output.at_or(i, self.output.tick()));
+            let out_gain = output.at_or(i, self.output.tick());
             let blended = |dry: f32, wet: f32| (dry + blend * (wet * matched - dry)) * out_gain;
             gain_out[i] = gain;
             left_out[i] = blended(left, wet_left);
@@ -460,7 +456,7 @@ impl Module for Dynamics {
         self.level_match.reset();
         self.match_used = false;
         self.threshold.reset(self.threshold.target());
-        self.output.reset(self.output.target());
+        self.output.settle();
         self.mix.reset(self.mix.target());
         self.match_amount.reset(if self.match_on { 1.0 } else { 0.0 });
         self.reduction = 0.0;

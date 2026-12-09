@@ -4,7 +4,7 @@ use loom_core::testing::run;
 /// An unconnected pitch input: middle C, longer than any test's block.
 const MIDDLE_C: [f32; 4096] = [0.0; 4096];
 
-/// An unconnected `pm` input, which reads 0, longer than any test's block.
+/// An unconnected `phase_mod` input, which reads 0, longer than any test's block.
 const NO_PM: [f32; 4096] = [0.0; 4096];
 
 /// Checks that the saw wave stays within `[-1, 1]` and rises across the cycle.

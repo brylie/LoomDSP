@@ -7,7 +7,7 @@ Bends a signal through a curve to add harmonics.
 | | |
 |---|---|
 | ID | `loom.distort.shaper` |
-| Version | 1 |
+| Version | 2 |
 | Family | Filters and effects |
 | Category | Distortion |
 | Fills roles | [Shaper](loom.role.shaper.md) |
@@ -29,13 +29,13 @@ Bends a signal through a curve to add harmonics.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Curve** (`curve`) | Saturate, Soft clip, Hard clip, Fold, Rectify, Half rectify, or Harmonic | Saturate | The curve the signal is bent through. |
-| **Drive** (`drive`) | 0 dB to +36 dB | +9 dB | How hard the signal is pushed into the curve, up to +36 dB. |
+| **Drive** (`drive`) | 0 to 1 (shown as 0 dB to +36 dB) | +9 dB | How hard the signal is pushed into the curve, up to +36 dB. |
 | **Bias** (`bias`) | -1 to 1 | 0 | Moves the signal off the curve's centre, which changes its harmonics but adds no offset. |
 | **Harmonic** (`harmonic`) | 2 to 8, whole numbers | 3 | Which harmonic a full-scale sine becomes, with Drive at 0 dB. |
-| **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Turn left to darken the shaped signal, right to thin it. At the middle it changes nothing. |
+| **Tone** (`tone`) | -1 to 1 (shown as Dark 100% to Thin 100%) | Flat | Turn left to darken the shaped signal, right to thin it. At the middle it changes nothing. |
 | **Match** (`match`) | Off or On | On | Keeps the level steady as you turn Drive or change Curve, so you hear the sound change and not the loudness. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the shaped signal alone. |
-| **Output** (`output`) | -24 to 24 dB | 0 dB | The level after everything else. |
+| **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after everything else. |
 
 ## Panel
 
@@ -118,7 +118,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1", params: {"octave": -1.0}),
-        PatchModule(id: 3, kind: "loom.distort.shaper@1", params: {"drive": 0.5, "bias": 0.15}),
+        PatchModule(id: 3, kind: "loom.distort.shaper@2", params: {"drive": 0.5, "bias": 0.15}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"release": 0.15}),
         PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),

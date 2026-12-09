@@ -7,6 +7,8 @@ use loom_core::{TimeSignature, TransportSettings};
 const RATE: f32 = 1_000.0;
 const SECONDS: f32 = 0.0;
 const NOTES: f32 = 1.0;
+/// The delay mode with no delay.
+const OFF: f32 = 2.0;
 const FROM_INPUT: f32 = 2.0;
 const RESTART: f32 = 0.0;
 const IGNORE: f32 = 1.0;
@@ -393,13 +395,13 @@ fn a_gate_shorter_than_a_block_lights_the_light() {
 }
 
 /// Plays a trigger on frame 10 in notes, at a transport, and gives the span of
-/// its gate.
-fn note_gate(transport: TransportInfo, length_note: f32, delay_note: f32) -> (usize, usize) {
+/// its gate. A delay note of `None` turns the delay off.
+fn note_gate(transport: TransportInfo, length_note: f32, delay_note: Option<f32>) -> (usize, usize) {
     let mut module = shaper(&[
         (Shaper::LENGTH_MODE, NOTES),
-        (Shaper::DELAY_MODE, NOTES),
+        (Shaper::DELAY_MODE, if delay_note.is_some() { NOTES } else { OFF }),
         (Shaper::LENGTH_NOTE, length_note),
-        (Shaper::DELAY_NOTE, delay_note),
+        (Shaper::DELAY_NOTE, delay_note.unwrap_or(0.0)),
     ]);
     let input = spans(8_000, &[(10, 11)]);
     let silent = vec![0.0; input.len()];
@@ -435,20 +437,18 @@ fn transport(tempo: f64, running: bool) -> TransportInfo {
 /// work while the transport is stopped.
 #[test]
 fn notes_follow_the_tempo() {
-    let rate = |name: &str| RATE_NAMES.iter().position(|n| *n == name).unwrap() as f32;
+    let rate = |name: &str| NOTE_LENGTHS.iter().position(|n| *n == name).unwrap() as f32;
     for running in [true, false] {
         // At 120 BPM and 1 sample per ms, a quarter note is 500 samples.
         let at = transport(120.0, running);
-        assert_eq!(note_gate(at, rate("1/4"), 0.0), (10, 510), "running {running}");
-        assert_eq!(note_gate(at, rate("1/8 dotted"), 0.0), (10, 385));
-        assert_eq!(note_gate(at, rate("1 bar"), 0.0), (10, 2_010));
-        // The delay's names start with None, so each rate is one further on.
-        assert_eq!(note_gate(at, rate("1/16"), rate("1/4") + 1.0), (510, 635));
-        assert_eq!(note_gate(at, rate("1/16"), rate("1 bar") + 1.0), (2_010, 2_135));
-        assert_eq!(note_gate(transport(60.0, running), rate("1/4"), 0.0), (10, 1_010));
+        assert_eq!(note_gate(at, rate("1/4"), None), (10, 510), "running {running}");
+        assert_eq!(note_gate(at, rate("1/8 dotted"), None), (10, 385));
+        assert_eq!(note_gate(at, rate("1 bar"), None), (10, 2_010));
+        assert_eq!(note_gate(at, rate("1/16"), Some(rate("1/4"))), (510, 635));
+        assert_eq!(note_gate(at, rate("1/16"), Some(rate("1 bar"))), (2_010, 2_135));
+        assert_eq!(note_gate(transport(60.0, running), rate("1/4"), None), (10, 1_010));
     }
-    assert_eq!(DELAY_NAMES[0], "None");
-    assert_eq!(DELAY_NAMES[1..], *RATE_NAMES);
+    assert_eq!(SHAPER.params[Shaper::DELAY_NOTE].options.choices, NOTE_LENGTHS);
 }
 
 /// The length and the delay each have their own unit: a length in notes with a
@@ -457,7 +457,7 @@ fn notes_follow_the_tempo() {
 /// nothing.
 #[test]
 fn length_and_delay_have_their_own_units() {
-    let quarter = RATE_NAMES.iter().position(|n| *n == "1/4").unwrap() as f32;
+    let quarter = NOTE_LENGTHS.iter().position(|n| *n == "1/4").unwrap() as f32;
     // At 120 BPM a quarter note is 500 samples.
     for (length_mode, delay_mode, gate) in [
         (SECONDS, SECONDS, (30, 80)),
@@ -466,6 +466,8 @@ fn length_and_delay_have_their_own_units() {
         (SECONDS, NOTES, (510, 560)),
         (NOTES, NOTES, (510, 1_010)),
         (FROM_INPUT, NOTES, (510, 517)),
+        (SECONDS, OFF, (10, 60)),
+        (NOTES, OFF, (10, 510)),
     ] {
         let mut module = shaper(&[
             (Shaper::LENGTH_MODE, length_mode),
@@ -473,7 +475,7 @@ fn length_and_delay_have_their_own_units() {
             (Shaper::LENGTH, 0.05),
             (Shaper::DELAY, 0.02),
             (Shaper::LENGTH_NOTE, quarter),
-            (Shaper::DELAY_NOTE, quarter + 1.0),
+            (Shaper::DELAY_NOTE, quarter),
         ]);
         let input = spans(2_000, &[(10, 17)]);
         let silent = vec![0.0; input.len()];
@@ -500,14 +502,14 @@ fn length_and_delay_have_their_own_units() {
 /// fixed when its input rose.
 #[test]
 fn a_tempo_change_does_not_stretch_a_gate() {
-    let quarter = RATE_NAMES.iter().position(|n| *n == "1/4").unwrap() as f32;
+    let quarter = NOTE_LENGTHS.iter().position(|n| *n == "1/4").unwrap() as f32;
     // At 120 BPM the gate waits until 500 and plays until 1000.
     for (change, what) in [(250, "while it waits"), (750, "while it plays")] {
         let mut module = shaper(&[
             (Shaper::LENGTH_MODE, NOTES),
             (Shaper::DELAY_MODE, NOTES),
             (Shaper::LENGTH_NOTE, quarter),
-            (Shaper::DELAY_NOTE, quarter + 1.0),
+            (Shaper::DELAY_NOTE, quarter),
         ]);
         let input = spans(2_000, &[(0, 1)]);
         let silent = vec![0.0; 2_000];

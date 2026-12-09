@@ -3,7 +3,7 @@
 
 mod waiting;
 
-use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
@@ -12,22 +12,11 @@ use loom_core::{
 use std::num::NonZeroU32;
 use waiting::{Gate, Waiting};
 
-/// The names of the delay's note lengths: none, then the Clock's rates.
-const DELAY_NAMES: [&str; RATE_NAMES.len() + 1] = {
-    let mut names = ["None"; RATE_NAMES.len() + 1];
-    let mut i = 0;
-    while i < RATE_NAMES.len() {
-        names[i + 1] = RATE_NAMES[i];
-        i += 1;
-    }
-    names
-};
-
 /// `loom.gate.shaper`: a gate of another length, later, with triggers at its
 /// start and end.
 pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     id: "loom.gate.shaper",
-    version: 1,
+    version: 2,
     name: "Gate Shaper",
     category: "Gate",
     family: loom_core::Family::TimeAndRhythm,
@@ -61,15 +50,15 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "delay_mode",
             label: "Delay mode",
-            description: "Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo.",
+            description: "Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo. Off: each gate starts at once.",
             min: 0.0,
-            max: 1.0,
+            max: 2.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Seconds", "Notes"]),
+        .choices(&["Seconds", "Notes", "Off"]),
         ParamSpec {
             name: "retrigger",
             label: "Retrigger",
@@ -107,30 +96,30 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         .time()
         .shown_when("delay_mode", &[0]),
         ParamSpec {
-            name: "length_note",
+            name: "note",
             label: "Note length",
             description: "How long each gate lasts, as a note length at the tempo when the input rises.",
             min: 0.0,
-            max: (RATE_NAMES.len() - 1) as f32,
+            max: (NOTE_LENGTHS.len() - 1) as f32,
             default: 18.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(RATE_NAMES)
+        .choices(NOTE_LENGTHS)
         .shown_when("length_mode", &[1]),
         ParamSpec {
             name: "delay_note",
             label: "Note delay",
             description: "How much later each gate starts, as a note length at the tempo when the input rises.",
             min: 0.0,
-            max: RATE_NAMES.len() as f32,
-            default: 0.0,
+            max: (NOTE_LENGTHS.len() - 1) as f32,
+            default: 18.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&DELAY_NAMES)
+        .choices(NOTE_LENGTHS)
         .shown_when("delay_mode", &[1]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
@@ -146,7 +135,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             // At most one knob of each pair shows, by its mode (ADR-0030), so
             // the tile can call both of the pair by the same short name.
             Widget::knob(1, 6, "length"),
-            Widget::knob(4, 6, "length_note").captioned("Length"),
+            Widget::knob(4, 6, "note").captioned("Length"),
             Widget::knob(7, 6, "delay"),
             Widget::knob(10, 6, "delay_note").captioned("Delay"),
         ],
@@ -181,6 +170,25 @@ enum LengthMode {
     FromInput,
 }
 
+/// How the delay before each gate is set (`delay_mode`).
+#[derive(Clone, Copy, PartialEq)]
+enum DelayMode {
+    Seconds,
+    Notes,
+    Off,
+}
+
+impl DelayMode {
+    /// The choice at a value of the `delay_mode` parameter.
+    fn from_value(value: f32) -> Self {
+        match value {
+            v if v >= 1.5 => Self::Off,
+            v if v >= 0.5 => Self::Notes,
+            _ => Self::Seconds,
+        }
+    }
+}
+
 impl LengthMode {
     /// The choice at a value of the `length_mode` parameter.
     fn from_value(value: f32) -> Self {
@@ -197,7 +205,7 @@ struct Times {
     length_mode: LengthMode,
     length: f32,
     length_note: f32,
-    delay_in_notes: bool,
+    delay_mode: DelayMode,
     delay: f32,
     delay_note: f32,
 }
@@ -208,13 +216,13 @@ struct Times {
 struct Shaper {
     sample_rate: f64,
     length_mode: LengthMode,
-    delay_in_notes: bool,
+    delay_mode: DelayMode,
     ignore: bool,
     length: f32,
     delay: f32,
     /// A rate of the Clock.
     length_note: f32,
-    /// 0 for none, then the Clock's rates from 1.
+    /// A note length of the Clock.
     delay_note: f32,
     /// Samples since the module started.
     now: u64,
@@ -235,7 +243,7 @@ impl Shaper {
     const RETRIGGER: usize = SHAPER.param_index("retrigger").unwrap();
     const LENGTH: usize = SHAPER.param_index("length").unwrap();
     const DELAY: usize = SHAPER.param_index("delay").unwrap();
-    const LENGTH_NOTE: usize = SHAPER.param_index("length_note").unwrap();
+    const LENGTH_NOTE: usize = SHAPER.param_index("note").unwrap();
     const DELAY_NOTE: usize = SHAPER.param_index("delay_note").unwrap();
 
     /// At the default settings, with no gate.
@@ -243,7 +251,7 @@ impl Shaper {
         Self {
             sample_rate: f64::from(config.sample_rate),
             length_mode: LengthMode::Seconds,
-            delay_in_notes: false,
+            delay_mode: DelayMode::Seconds,
             ignore: false,
             length_note: SHAPER.params[Self::LENGTH_NOTE].default,
             delay_note: SHAPER.params[Self::DELAY_NOTE].default,
@@ -285,13 +293,10 @@ impl Shaper {
 
     /// The delay of a gate whose input rises now, in samples.
     fn delay(&self, transport: &TransportInfo, now: &Times) -> u32 {
-        let seconds = if !now.delay_in_notes {
-            f64::from(now.delay)
-        } else if now.delay_note < 0.5 {
-            // 0 is no delay, and the rates come after it.
-            0.0
-        } else {
-            Self::note_seconds(transport, rate_index(now.delay_note - 1.0))
+        let seconds = match now.delay_mode {
+            DelayMode::Seconds => f64::from(now.delay),
+            DelayMode::Notes => Self::note_seconds(transport, rate_index(now.delay_note)),
+            DelayMode::Off => 0.0,
         };
         self.samples(seconds)
     }
@@ -371,7 +376,7 @@ impl Module for Shaper {
                     length_mode: length_mode.map_or(i, self.length_mode, LengthMode::from_value),
                     length: length.at_or(i, self.length),
                     length_note: length_note.at_or(i, self.length_note),
-                    delay_in_notes: delay_mode.map_or(i, self.delay_in_notes, |v| v >= 0.5),
+                    delay_mode: delay_mode.map_or(i, self.delay_mode, DelayMode::from_value),
                     delay: delay.at_or(i, self.delay),
                     delay_note: delay_note.at_or(i, self.delay_note),
                 };
@@ -403,7 +408,7 @@ impl Module for Shaper {
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::LENGTH_MODE => self.length_mode = LengthMode::from_value(value),
-            Self::DELAY_MODE => self.delay_in_notes = value >= 0.5,
+            Self::DELAY_MODE => self.delay_mode = DelayMode::from_value(value),
             Self::RETRIGGER => self.ignore = value >= 0.5,
             Self::LENGTH => self.length = value,
             Self::DELAY => self.delay = value,

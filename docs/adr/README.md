@@ -125,4 +125,5 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0073](0073-a-ui-kind-lives-in-one-module.md) | A UI kind lives in one module, and the order between kinds lives in one table | Accepted |
 | [0074](0074-quality-standard-is-todays-sound.md) | Quality has two levels, Standard is today's sound, and no level adds latency | Accepted |
 | [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names | Accepted |
+| [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
 | [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |

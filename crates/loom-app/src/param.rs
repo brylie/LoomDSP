@@ -86,7 +86,7 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
 /// Whether a parameter is a time in seconds, with no names or words of its
 /// own, so it reads in the one format for seconds.
 fn is_seconds(spec: &ParamSpec) -> bool {
-    spec.unit == "s" && spec.options.choices.is_empty() && !spec.options.percent
+    spec.unit == "s" && spec.options.choices.is_empty() && !spec.reads_as_percent()
 }
 
 /// One 1% step of a linear time's span, so each band of the format shows
@@ -184,7 +184,7 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     {
         return name.to_string();
     }
-    if spec.options.percent || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
+    if spec.reads_as_percent() || matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
         return spec.value_text(value);
     }
     // A time keeps every digit it has, so the field holds the value and not

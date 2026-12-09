@@ -185,7 +185,7 @@ fn the_scale_role_checks_its_output_and_is_registered_once() {
         category: "Test",
         family: crate::Family::NotesAndPitch,
         description: "A test Scale and Tuning module.",
-        inputs: &[port("next", crate::SignalType::Gate)],
+        inputs: &[port("clock", crate::SignalType::Gate)],
         outputs: &[
             port("root", crate::SignalType::Pitch),
             port("scale", crate::SignalType::Modulation),
@@ -212,7 +212,7 @@ fn the_scale_role_checks_its_output_and_is_registered_once() {
     };
     static STEREO: ModuleDescriptor = ModuleDescriptor {
         id: "test.stereo",
-        inputs: &[port("next", crate::SignalType::Gate).with_channels(Channels::Stereo)],
+        inputs: &[port("clock", crate::SignalType::Gate).with_channels(Channels::Stereo)],
         ..SCALE
     };
     static SECOND: ModuleDescriptor = ModuleDescriptor {

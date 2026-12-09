@@ -211,7 +211,7 @@ fn closing_a_list_by_keys_keeps_the_focus_on_its_control() {
 #[test]
 fn tab_in_an_open_list_picks_and_moves_on() {
     let (mut ui, random) = with_module("loom.mod.random");
-    let (mode, shape) = (control(random, "mode"), control(random, "shape"));
+    let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
     ui.a11y_action(&mode, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
@@ -225,12 +225,12 @@ fn tab_in_an_open_list_picks_and_moves_on() {
 #[test]
 fn shift_tab_in_an_open_list_picks_and_moves_back() {
     let (mut ui, random) = with_module("loom.mod.random");
-    let (mode, shape) = (control(random, "mode"), control(random, "shape"));
+    let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
     ui.a11y_action(&shape, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
     ui.tap(Key::Tab, Modifiers::SHIFT);
-    assert_eq!(value(&ui, random, "shape"), 1.0, "Centred is picked");
+    assert_eq!(value(&ui, random, "distribution"), 1.0, "Centred is picked");
     assert!(!is_open(&mut ui, &shape));
     assert_eq!(focused(&mut ui), Some(mode));
 }
@@ -276,10 +276,10 @@ fn a_closed_list_steps_in_the_order_the_open_list_shows() {
         }
     }
     let (mut ui, clock) = with_module("loom.clock.clock");
-    ui.a11y_action(&control(clock, "rate"), Action::Focus);
-    let before = value(&ui, clock, "rate");
+    ui.a11y_action(&control(clock, "note"), Action::Focus);
+    let before = value(&ui, clock, "note");
     ui.tap(Key::Up, Modifiers::NONE);
-    assert_eq!(value(&ui, clock, "rate"), before + 1.0, "a knob goes up with Up");
+    assert_eq!(value(&ui, clock, "note"), before + 1.0, "a knob goes up with Up");
 }
 
 /// With no pointer, and no Home, End, or Page key (some keyboards have

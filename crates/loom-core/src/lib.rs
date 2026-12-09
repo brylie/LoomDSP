@@ -67,7 +67,7 @@ pub use descriptor::{
     ParamRange, ParamRef, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortRef, PortSpec, Reference,
     RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, Stem, StepPattern, TIME_FLOOR, Tail, TapsPicture, TapsStems,
     TapsTime, Tempo, Undocumented, Unplugged, Widget, WidgetKind, assert_documented, category_by_slug,
-    control_takes_modulation, decibel_text, example_in, number_text, seconds_text,
+    control_takes_modulation, decibel_text, example_in, number_text, percent_points, percent_text, seconds_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

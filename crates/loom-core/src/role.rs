@@ -243,7 +243,7 @@ fn unit_text(unit: &str) -> String {
 ///
 /// ```ignore
 /// roles: &[FillsRole {
-///     outputs: &[("out", "lowpass")],
+///     outputs: &[("out", "low_pass")],
 ///     ..FillsRole::of(&loom_core::roles::FILTER)
 /// }],
 /// ```

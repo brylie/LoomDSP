@@ -70,8 +70,8 @@ fn flat(effects: &[(&str, &str)]) -> Patch {
 
 const EQ: (&str, &str) = ("loom.filter.eq@1", r#""high_gain": -3.0"#);
 const DYNAMICS: (&str, &str) = (
-    "loom.fx.dynamics@1",
-    r#""threshold": -12.0, "ratio": 2.0, "output": 3.0"#,
+    "loom.fx.dynamics@2",
+    r#""threshold": -12.0, "ratio": 2.0, "output": 1.41254"#,
 );
 const DELAY: (&str, &str) = ("loom.fx.delay-line@1", r#""time": 0.3"#);
 
