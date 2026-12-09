@@ -294,6 +294,20 @@ impl Sheet {
                 ..Pose::default()
             }));
         }
+        // The first curve, with its words in its hover text, as its node
+        // says them (panel-widgets.md, Curve, Screen reader).
+        let curve = (self.module.panel.widgets.iter()).position(|w| matches!(w.kind, WidgetKind::Curve { .. }));
+        if let Some(widget) = curve {
+            let slot = self.module.panel.widgets[widget].bind();
+            let label = (self.module.data.iter())
+                .find(|spec| spec.name == slot)
+                .map_or(slot, |spec| spec.label);
+            self.cells
+                .push(Cell::new(format!("{label} hover text"), plain).posed(Pose {
+                    hover: Some(widget),
+                    ..Pose::default()
+                }));
+        }
         // Where every control is a mode or a button, the first one, as it comes.
         let widest = self.widest_control(|_| true).map(|(widget, wide)| {
             let label = format!("{} focused, widest text {}", self.widget_name(widget), wide.words);

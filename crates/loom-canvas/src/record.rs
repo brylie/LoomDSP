@@ -113,6 +113,11 @@ impl CanvasFrame {
                 colours: SHAPE,
                 items: numbers(&data.shapes),
             });
+            lists.push(RecordList {
+                name: "data.lines",
+                colours: SEGMENT,
+                items: numbers(&data.lines),
+            });
         }
         if let Some(traces) = &self.traces {
             lists.push(RecordList {

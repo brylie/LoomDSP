@@ -37,9 +37,11 @@ use loom_core::{
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
 
+mod coupled;
 mod from_clock;
 mod warp;
 
+pub use coupled::COUPLED;
 pub use from_clock::FROM_CLOCK;
 pub use warp::{MIRROR, WARP};
 
