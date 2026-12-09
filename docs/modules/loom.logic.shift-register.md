@@ -40,7 +40,7 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 | **Mode** (`mode`) | Gates or Values | Gates | Gates: each stage is high or low. Values: each stage holds a value. |
 | **Source** (`source`) | Loop or Input | Loop | Loop: stage 1 takes the last stage of the loop, which may change on the way. Input: stage 1 takes the input. |
 | **Length** (`length`) | 1 to 16, whole numbers | 8 | How many stages the loop has. Its last stage feeds stage 1 when Source is Loop. |
-| **Change** (`change`) | 0 to 100% | 0% | The chance that the stage coming round the loop changes: it flips in Gates mode, and takes a new random value in Values mode. 0 gives a fixed loop. |
+| **Change** (`change`) | 0 to 1 (shown as 0% to 100%) | 0% | The chance that the stage coming round the loop changes: it flips in Gates mode, and takes a new random value in Values mode. 0 gives a fixed loop. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the starting stages and the changes. The same seed gives the same pattern. |
 
 ## Panel
@@ -65,13 +65,13 @@ In Gates mode each stage is high or low; Stepped reads the first eight stages as
 
 An eight-step loop that changes a little each time round. Out 1 plays the rhythm, and Stepped, scaled to one octave, plays the melody.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Slowly Changing Loop"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.clock.clock@1", params: {"rate": 15}),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": 15}),
         PatchModule(id: 3, kind: "loom.logic.shift-register@1", params: {"change": 0.1}),
         PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {"factor": 0.1}),
         PatchModule(id: 5, kind: "loom.osc.saw@1"),

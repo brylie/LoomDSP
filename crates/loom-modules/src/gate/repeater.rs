@@ -1,14 +1,14 @@
 //! Repeater (MT-GATE-03): repeats a gate while it is high, or fires a burst
 //! of triggers from one edge (docs/design/logic-and-gate-tools.md, Repeater).
 
-use crate::clock::{RATE_NAMES, rate_index, rate_seconds};
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
     DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
     ParamSpec, PortIo, ProcessContext, TriggerFlag, Widget,
 };
 
-/// The index of the default note length, 1/16, in [`RATE_NAMES`].
+/// The index of the default note length, 1/16, in [`NOTE_LENGTHS`].
 const SIXTEENTH: f32 = 18.0;
 
 /// The shortest spacing, in samples: one frame high and one low.
@@ -101,13 +101,13 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
             label: "Note length",
             description: "The time from one repeat to the next, as a note length at the tempo of each repeat.",
             min: 0.0,
-            max: (RATE_NAMES.len() - 1) as f32,
+            max: (NOTE_LENGTHS.len() - 1) as f32,
             default: SIXTEENTH,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(RATE_NAMES)
+        .choices(NOTE_LENGTHS)
         .shown_when("time_mode", &[1]),
         ParamSpec {
             name: "count",

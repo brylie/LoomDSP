@@ -1,0 +1,264 @@
+{
+  "about": "Port and parameter keys, and saved values, renamed and converted by scripts/rename_keys.py (ADR-0076). Values convert only on a module below `version`.",
+  "modules": {
+    "loom.io.midi-note": {
+      "params": {
+        "bend-range": "bend_range"
+      }
+    },
+    "loom.clock.transport": {
+      "outputs": {
+        "bar-phase": "bar_phase",
+        "beat-phase": "beat_phase",
+        "bar": "on_bar",
+        "beat": "on_beat"
+      },
+      "params": {
+        "numerator": "beats",
+        "denominator": "beat_unit"
+      }
+    },
+    "loom.clock.divide": {
+      "params": {
+        "n": "division"
+      },
+      "inputs": {
+        "trigger": "clock"
+      }
+    },
+    "loom.clock.counter": {
+      "inputs": {
+        "trigger": "clock"
+      }
+    },
+    "loom.route.selector": {
+      "inputs": {
+        "step": "clock"
+      }
+    },
+    "loom.pitch.scale": {
+      "inputs": {
+        "next": "clock"
+      }
+    },
+    "loom.logic.logic": {
+      "params": {
+        "op": "mode"
+      }
+    },
+    "loom.display.xy": {
+      "outputs": {
+        "x_out": "x",
+        "y_out": "y"
+      },
+      "params": {
+        "time": "window"
+      }
+    },
+    "loom.display.scope": {
+      "params": {
+        "level": "threshold",
+        "slope": "edge"
+      }
+    },
+    "loom.display.spectrum": {
+      "params": {
+        "hold": "peak_hold"
+      }
+    },
+    "loom.mod.random": {
+      "params": {
+        "step": "walk_size",
+        "shape": "distribution"
+      }
+    },
+    "loom.filter.all-pass": {
+      "params": {
+        "gain": "feedback"
+      }
+    },
+    "loom.voice.merge": {
+      "params": {
+        "handoff": "hand_off"
+      }
+    },
+    "loom.osc.sine": {
+      "inputs": {
+        "pm": "phase_mod"
+      }
+    },
+    "loom.osc.saw": {
+      "inputs": {
+        "pm": "phase_mod"
+      }
+    },
+    "loom.osc.pulse": {
+      "inputs": {
+        "pm": "phase_mod"
+      }
+    },
+    "loom.osc.triangle": {
+      "inputs": {
+        "pm": "phase_mod"
+      }
+    },
+    "loom.filter.one-pole": {
+      "outputs": {
+        "lowpass": "low_pass",
+        "highpass": "high_pass"
+      }
+    },
+    "loom.filter.multimode": {
+      "version": 2,
+      "outputs": {
+        "lowpass": "low_pass",
+        "bandpass": "band_pass",
+        "highpass": "high_pass"
+      },
+      "values": {
+        "resonance": {
+          "svf_resonance": true,
+          "old_default": 0.2
+        }
+      }
+    },
+    "loom.clock.clock": {
+      "version": 2,
+      "params": {
+        "rate": "note"
+      },
+      "values": {
+        "width": {
+          "scale": 0.01
+        },
+        "swing": {
+          "scale": 0.01
+        },
+        "swing2": {
+          "scale": 0.01
+        },
+        "swing3": {
+          "scale": 0.01
+        },
+        "swing4": {
+          "scale": 0.01
+        }
+      }
+    },
+    "loom.gate.shaper": {
+      "version": 2,
+      "params": {
+        "length_note": "note"
+      },
+      "values": {
+        "delay_note": {
+          "delay_note": true
+        }
+      }
+    },
+    "loom.fx.delay": {
+      "version": 2,
+      "params": {
+        "time_note": "note"
+      },
+      "values": {
+        "feedback": {
+          "scale": 0.01
+        },
+        "wobble": {
+          "scale": 0.01
+        },
+        "diffusion": {
+          "scale": 0.01
+        },
+        "spread": {
+          "scale": 0.01
+        },
+        "output": {
+          "db_to_gain": true,
+          "most": 3.981072
+        },
+        "note": {
+          "add": 6
+        }
+      }
+    },
+    "loom.fx.reverb": {
+      "version": 2,
+      "params": {
+        "predelay": "pre_delay"
+      },
+      "values": {
+        "size": {
+          "scale": 0.01
+        },
+        "diffusion": {
+          "scale": 0.01
+        },
+        "damping": {
+          "scale": 0.01
+        },
+        "modulation": {
+          "scale": 0.01
+        },
+        "shimmer": {
+          "scale": 0.01
+        },
+        "output": {
+          "db_to_gain": true,
+          "most": 3.981072
+        }
+      }
+    },
+    "loom.fx.dynamics": {
+      "version": 2,
+      "outputs": {
+        "gain": "factor"
+      },
+      "values": {
+        "output": {
+          "db_to_gain": true,
+          "most": 15.848932
+        }
+      }
+    },
+    "loom.distort.drive": {
+      "version": 2,
+      "params": {
+        "lowcut": "low_cut"
+      },
+      "values": {
+        "output": {
+          "db_to_gain": true,
+          "most": 3.981072
+        }
+      }
+    },
+    "loom.distort.shaper": {
+      "version": 2,
+      "values": {
+        "output": {
+          "db_to_gain": true,
+          "most": 3.981072
+        }
+      }
+    },
+    "loom.distort.reducer": {
+      "version": 2,
+      "values": {
+        "jitter": {
+          "scale": 0.01
+        },
+        "output": {
+          "db_to_gain": true,
+          "most": 3.981072
+        }
+      }
+    },
+    "loom.role.source": {
+      "inputs": {
+        "pm": "phase_mod"
+      }
+    }
+  }
+}

@@ -94,16 +94,16 @@ Only one move happens per frame: when two events rise together, the first in ord
 
 Three sections a bar each: event 1 comes from a clock at one bar and walks the states, and the State output picks one of three pitches.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Three Sections"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.clock.clock@1", params: {"rate": 6}),
+        PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": 6}),
         PatchModule(id: 3, kind: "loom.logic.state-machine@1", params: {"states": 3}),
         PatchModule(id: 4, kind: "loom.level.factor-offset@1", params: {"factor": 0.1}),
-        PatchModule(id: 5, kind: "loom.clock.clock@1", params: {"rate": 15}),
+        PatchModule(id: 5, kind: "loom.clock.clock@2", params: {"note": 15}),
         PatchModule(id: 6, kind: "loom.osc.saw@1"),
         PatchModule(id: 7, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.005, "decay": 0.12}),
         PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),

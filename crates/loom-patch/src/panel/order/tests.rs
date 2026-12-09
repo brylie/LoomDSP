@@ -7,7 +7,7 @@ fn settled(names: &[&str], panel: &str) -> (DesignedPanel, Vec<PanelItem>) {
     let mut definition = SubPatch::new("Voice");
     for (index, name) in names.iter().enumerate() {
         let id = index as u32 + 1;
-        definition.modules.push(PatchModule::new(id, "loom.filter.multimode@1"));
+        definition.modules.push(PatchModule::new(id, "loom.filter.multimode@2"));
         definition.exposed.push(Exposed {
             name: (*name).to_string(),
             module: id,

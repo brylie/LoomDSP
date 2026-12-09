@@ -18,7 +18,7 @@ A pulse wave at the pitch, with a set width and smoothed edges for clean high no
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | 0 | Sets the frequency. 0 is middle C, and +0.1 is one octave up. Ignored while a phase cable is connected. |
 | **Phase** (`phase`) | phase | own phase | Position in the wave, from 0 to 1. With no cable, the oscillator runs its own phase at the pitch. A cable replaces it. |
-| **Phase mod** (`pm`) | modulation | 0 | Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch. |
+| **Phase mod** (`phase_mod`) | modulation | 0 | Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch. |
 
 ## Outputs
 
@@ -54,7 +54,7 @@ Patch a pitch into it and it plays, at middle C with nothing connected. Tune and
 
 Plays a thin pulse wave at middle C, with no cables in.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Pulse Voice"),

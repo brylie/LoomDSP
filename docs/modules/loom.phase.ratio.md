@@ -51,7 +51,7 @@ It follows the bar phase with no cable. Reset starts counting wraps again.
 
 Generates a sub-octave phase ramp by dividing the master phase by 2.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Sub Octave Phase"),

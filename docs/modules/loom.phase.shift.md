@@ -51,7 +51,7 @@ With nothing on **Phase**, it follows the bar, and it holds when the transport s
 
 Two sines that share one phase, a quarter of a cycle apart, one on each side.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Quarter Cycle Apart"),

@@ -58,7 +58,7 @@ A stereo voice keeps both of its sides: each output is stereo when the bundle is
 
 Two voices from MIDI Note, each pitch on its own meter. Play two notes to see which voice took which note.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Two voices on meters"),

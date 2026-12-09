@@ -86,7 +86,7 @@ fn a_phase_or_offset_that_is_not_finite() {
 }
 
 /// With no knob and no offset, a phase in its cycle comes back unchanged,
-/// bit for bit, so an unplugged `pm` changes nothing (rule 16).
+/// bit for bit, so an unplugged `phase_mod` changes nothing (rule 16).
 #[test]
 fn no_offset_changes_no_bit() {
     let mut state = 11;
@@ -106,7 +106,7 @@ fn an_offset_reads_ahead() {
 }
 
 /// `OwnPhasePorts::of` finds the ports each oscillator binds, and refuses a
-/// descriptor whose `pm` is not input 2 (ADR-0071). The modules call it at
+/// descriptor whose `phase_mod` is not input 2 (ADR-0071). The modules call it at
 /// compile time; this runs the same checks at run time.
 #[test]
 fn of_finds_pitch_phase_and_pm_in_order() {
@@ -123,7 +123,7 @@ fn of_finds_pitch_phase_and_pm_in_order() {
             descriptor.id
         );
     }
-    // Phase has a pitch at input 0 but no phase or pm input, so it fails.
+    // Phase has a pitch at input 0 but no phase or phase_mod input, so it fails.
     let refused = std::panic::catch_unwind(|| OwnPhasePorts::of(&crate::phase::PHASE));
     assert!(refused.is_err(), "Phase is no own-phase oscillator");
 }

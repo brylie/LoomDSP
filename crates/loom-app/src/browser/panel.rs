@@ -13,8 +13,8 @@
 //! section 5, rule 19).
 
 use super::{
-    About, Browser, DESCRIPTION_HEIGHT, INPUT_HEIGHT, INSERT_LINKED, LIST_HEIGHT, Message, Nav, PADDING, ROW_HEIGHT,
-    SPACING, WIDTH, browser_id, insert_linked_id, menu_id, search_id,
+    About, Browser, DESCRIPTION_HEIGHT, HEADING_HEIGHT, INPUT_HEIGHT, INSERT_LINKED, LIST_HEIGHT, Message, Nav,
+    PADDING, ROW_HEIGHT, SPACING, WIDTH, browser_id, insert_linked_id, menu_id, search_id,
 };
 use crate::App;
 use crate::style;
@@ -55,7 +55,9 @@ struct Looks {
 /// One row as the list shows it.
 #[derive(Debug, Clone, PartialEq)]
 struct Row {
-    /// The key of the group it is in: its kind (`module`, `library`, ...).
+    /// The key of the group it is in: its kind (`module`, `library`, ...),
+    /// or, for a module while the search is empty, its family's icon name
+    /// (`browser/list/<family icon name>/<type id>`).
     group: IdKey,
     /// Its own key in the group.
     key: IdKey,
@@ -73,6 +75,8 @@ struct Row {
     library: bool,
     /// The highlighted row.
     highlighted: bool,
+    /// The heading over its group, while the search is empty.
+    heading: Option<&'static str>,
 }
 
 /// Everything the browser's panel shows, so the runtime builds it again
@@ -244,6 +248,7 @@ impl Browser {
                     description: row.description.clone(),
                     library: row.library,
                     highlighted: model.highlight == Some(at),
+                    heading: row.group,
                 }
             })
             .collect();
@@ -350,22 +355,44 @@ fn build_contents(panel: &Panel) -> Element {
 }
 
 /// The list box: the rows, in a group per kind so each row's UI ID is
-/// `browser/list/<kind>/<name>`, scrolling under the field's keys.
+/// `browser/list/<kind>/<name>` (`browser/list/<family icon name>/<type
+/// id>` for a module while the search is empty), scrolling under the
+/// field's keys. While
+/// the search is empty each group has a heading, on a line of its own,
+/// and is a group a screen reader finds by the heading's name, as the
+/// grouped options of the WAI-ARIA Listbox pattern are
+/// (<https://www.w3.org/WAI/ARIA/apg/patterns/listbox/>). A heading is no
+/// option, so the keys and a screen reader never select it
+/// (module-browser.md, Headings).
 fn list(panel: &Panel) -> Element {
     let size = panel.rows.len();
-    let mut groups: Vec<(IdKey, Vec<Element>)> = Vec::new();
+    let mut groups: Vec<(IdKey, Option<&'static str>, Vec<Element>)> = Vec::new();
     for (at, row) in panel.rows.iter().enumerate() {
         let element = row_element(row, at, panel.looks);
         match groups.last_mut() {
-            Some((group, rows)) if *group == row.group => rows.push(element),
-            _ => groups.push((row.group.clone(), vec![element])),
+            Some((group, _, rows)) if *group == row.group => rows.push(element),
+            _ => groups.push((row.group.clone(), row.heading, vec![element])),
         }
     }
-    let column = Element::column(groups.into_iter().map(|(group, rows)| {
-        Element::column(rows)
+    let looks = panel.looks;
+    let column = Element::column(groups.into_iter().map(|(group, heading, rows)| {
+        let Some(heading) = heading else {
+            return Element::column(rows)
+                .spacing(style::SPACE_SMALL)
+                .width(Length::FILL)
+                .key(group);
+        };
+        let line = Element::text(heading, style::SMALL_TEXT)
+            .colour(looks.quiet)
+            .padding(loom_ui::Padding::symmetric(0.0, style::SPACE_ROW))
+            .width(Length::FILL)
+            .height(Length::Fixed(HEADING_HEIGHT))
+            .key(super::HEADING_KEY);
+        Element::column(std::iter::once(line).chain(rows))
             .spacing(style::SPACE_SMALL)
             .width(Length::FILL)
             .key(group)
+            .access(Access::new(Role::Group, heading))
     }))
     .spacing(style::SPACE_SMALL)
     .width(Length::FILL);
@@ -378,7 +405,8 @@ fn list(panel: &Panel) -> Element {
 }
 
 /// One row: its family's icon, its name, and its mark, the family word, so
-/// the icon is never the only cue (visual-system.md, Family icons). The
+/// the icon is never the only cue (visual-system.md, Family icons); under
+/// a heading that says the family, the heading is that cue. The
 /// icon has no node; the row's name holds the family word. A row with no
 /// icon keeps its room, so the names line up.
 fn row_element(row: &Row, at: usize, looks: Looks) -> Element {

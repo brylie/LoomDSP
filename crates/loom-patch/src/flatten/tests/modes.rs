@@ -74,9 +74,9 @@ fn a_stack_runs_copies_summed_at_one_over_root_n() {
 #[test]
 fn control_outputs_of_a_stack_are_averaged_and_stay_mono() {
     let text = voice_with("mode: Stack, copies: 4, stereo_spread: true,").replace(
-        r#"PatchCable(from: (5, "lowpass"), to: (6, "in")),
+        r#"PatchCable(from: (5, "low_pass"), to: (6, "in")),
                 PatchCable(from: (6, "out"), to: (4, "in")),"#,
-        r#"PatchCable(from: (5, "lowpass"), to: (6, "in")),
+        r#"PatchCable(from: (5, "low_pass"), to: (6, "in")),
                 PatchCable(from: (2, "phase"), to: (4, "in")),"#,
     );
     let (flat, ids) = flatten(&text);
@@ -211,8 +211,8 @@ fn stereo_spread_adds_a_stereo_sum() {
 #[test]
 fn seeds_differ_per_copy() {
     let text = voice_with(r#"mode: Stack, copies: 3,"#).replace(
-        r#"PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),"#,
-        r#"PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}), PatchModule(id: 8, kind: "loom.osc.noise@1", params: {"seed": 65535.0}),"#,
+        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
+        r#"PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}), PatchModule(id: 8, kind: "loom.osc.noise@1", params: {"seed": 65535.0}),"#,
     );
     let (flat, ids) = flatten(&text);
     let seeds: Vec<f32> = [vec![7, 8], vec![7, COPY_STEP + 1, 8], vec![7, COPY_STEP + 2, 8]]
@@ -273,7 +273,7 @@ const MEMBERS: &str = r#"
                 PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.25}),
                 PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out")),
                 PatchModule(id: 3, kind: "loom.struct.output@1", label: Some("trig")),
-                PatchModule(id: 4, kind: "loom.clock.clock@1"),
+                PatchModule(id: 4, kind: "loom.clock.clock@2"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),

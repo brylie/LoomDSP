@@ -114,7 +114,7 @@ fn delay_lines_do_not_keep_bad_values() {
     Harness::new(&time::ALLPASS)
         .seconds(SECONDS)
         .param("time", 0.001)
-        .param("gain", 0.9)
+        .param("feedback", 0.9)
         .input("in", Signal::non_finite_busy())
         .check_non_finite_recovery();
 }
@@ -131,7 +131,7 @@ fn voice_assigner_unison_survives_non_finite_values() {
             .frames(1024)
             .param("voices", 8.0)
             .param("mode", 0.0)
-            .param("unison", value)
+            .param_clamped("unison", value)
             .input(
                 "gate",
                 Signal::from_fn(|f| if (100..400).contains(&f) { 1.0 } else { 0.0 }),

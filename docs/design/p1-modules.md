@@ -20,7 +20,7 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 ## Rules for all modules here
 
 1. **Names follow the catalogue, IDs follow the category.** A module ID is `loom.<slug>.<name>`, where the slug is the category's from the table in [port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories) (ADR-0075).
-2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in Title Case unless noted.
+2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in sentence case unless noted.
 3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Scale` do the same).
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
 5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order, from 0.
@@ -34,12 +34,12 @@ The catalogue type is built as three modules, one per unit. *Why not one module 
 | Module | Output | Parameter | Range | Default |
 |---|---|---|---|---|
 | `loom.math.constant` (exists) | The value, a plain number | `value` | Offers the [control ranges](control-ranges.md) | 0 |
-| `loom.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB (the decibel mapping with -inf at the bottom, [#99](https://github.com/brylie/LoomDSP/issues/99), comes later) | 0 dB |
+| `loom.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB | 0 dB |
 | `loom.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave | `semitones` | -48 to 48 | 0 |
 
 - Level output is `10^(dB/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
 - Both smooth over 5 ms and ignore `value` modulation rules beyond the ordinary [parameter mapping](modulation.md#parameter-mapping).
-- **Level Constant stores its value in dB with the linear mapping,** so the knob is even in dB and the lowest setting is -60 dB (a factor of 0.001). The decibel mapping with -inf at the bottom ([#99](https://github.com/brylie/LoomDSP/issues/99)) is a later change to the knob, not to the module. *Why:* a value in dB needs no new mapping to sound right; -inf is a nicety of the control. The ranges for `loom.math.constant` come with [control ranges](control-ranges.md).
+- **Level Constant stores its value in dB with the linear mapping,** so the knob is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: its level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence. The ranges for `loom.math.constant` come with [control ranges](control-ranges.md).
 - **Ratio is dropped from MT-LEVEL-01.** Nothing says what a ratio outputs, and a ratio is `semitones / 12` through [Convert](https://github.com/brylie/LoomDSP/blob/main/crates/loom-modules/src/math.rs) when needed. The catalogue entry changes to match.
 - Existing patches that use `loom.math.constant` load and sound the same.
 
@@ -97,8 +97,8 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 |---|---|
 | Inputs | `in1` to `in4` (gates, default 0) |
 | Output | `out` |
-| Parameters | `op`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | A select list for `op`, a toggle |
+| Parameters | `mode`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
+| Panel | A select list for `mode`, a toggle |
 
 - **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
@@ -308,15 +308,21 @@ The Envelope, `loom.mod.envelope`, has its own specification: [Envelope](envelop
 
 Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
+### SVF resonance `loom.filter.multimode`
+
+- **Resonance steps the Q evenly in its logarithm.** The damping is `k = 2 × 100^(−resonance)` and `Q = 1/k`, so Q runs from 0.5 at 0 to 50 at 1, and each tenth of the knob multiplies Q by the same amount (about 1.58). *Why:* a straight line in `k` packed most of the audible change into the last tenth of the knob (module audit, A-19).
+- **The default 0.2 gives a small peak:** Q ≈ 1.26, so the low-pass is 1.98 dB up at the cutoff and peaks 2.73 dB up just below it.
+- The Multimode is at version 2 for this change. An old patch's resonance converts as `r_new = log10(2 / (2 − 1.98 r_old)) / 2`, which keeps its Q ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)).
+
 ### One-Pole `loom.filter.one-pole`
 
 | | |
 |---|---|
 | Input | `in`, `cutoff` (pitch, default 0) |
-| Outputs | `lowpass`, `highpass` |
+| Outputs | `low_pass`, `high_pass` |
 | Parameter | `cutoff`: 1 to 20000 Hz, logarithmic, default 1000 |
 
-- First order, 6 dB per octave. `highpass = in − lowpass`.
+- First order, 6 dB per octave. `high_pass = in − low_pass`.
 - **The cutoff is smoothed like the SVF, and the coefficient follows the smoothed value each sample.** *Why:* one rule for every filter. A cable into `cutoff` is applied per sample.
 - At the cutoff frequency both outputs are 3 dB down (the −3 dB test, at 100 Hz, 1 kHz, and 10 kHz).
 

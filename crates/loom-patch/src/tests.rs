@@ -85,8 +85,8 @@ fn every_patch_loads_with_exactly_one_transport() {
     assert!(notes.is_empty());
     let transport = ModuleId(5);
     c.set_param_named(transport, "tempo", 96.0).unwrap();
-    c.set_param_named(transport, "numerator", 7.0).unwrap();
-    c.set_param_named(transport, "denominator", 3.0).unwrap();
+    c.set_param_named(transport, "beats", 7.0).unwrap();
+    c.set_param_named(transport, "beat_unit", 3.0).unwrap();
     c.set_param_named(transport, "run", 0.0).unwrap();
     c.set_param_named(transport, "reset", 1.0).unwrap();
     let text = Patch::from_graph("saved", c.graph()).to_ron().unwrap();
@@ -98,8 +98,8 @@ fn every_patch_loads_with_exactly_one_transport() {
     assert_eq!(
         (
             value("tempo"),
-            value("numerator"),
-            value("denominator"),
+            value("beats"),
+            value("beat_unit"),
             value("run"),
             value("reset")
         ),
@@ -374,7 +374,7 @@ Patch(
     modules: [
         (id: 1, kind: "loom.math.constant@1", params: {"value": 1.0}),
         (id: 2, kind: "loom.mod.envelope@1"),
-        (id: 3, kind: "loom.filter.multimode@1"),
+        (id: 3, kind: "loom.filter.multimode@2"),
         (id: 4, kind: "loom.clock.transport@1"),
     ],
     modulation: [
@@ -451,7 +451,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Mapped"),
     modules: [
-        (id: 1, kind: "loom.filter.multimode@1"),
+        (id: 1, kind: "loom.filter.multimode@2"),
         (id: 2, kind: "loom.clock.transport@1"),
     ],
     midi: [
@@ -534,7 +534,7 @@ fn engine() -> loom_core::EngineParts {
 /// A patch with a mapping in each mode, as `midi-learn.md` writes them.
 const MAPPING_MODES: &str = r#"Patch(
     version: 1,
-    modules: [(id: 1, kind: "loom.filter.multimode@1")],
+    modules: [(id: 1, kind: "loom.filter.multimode@2")],
     midi: [
         (target: (1, "cutoff"), channel: 0, controller: 74, mode: Pickup, range: (0.2, 0.8), invert: true),
         (target: (1, "resonance"), channel: 0, controller: 20, mode: Relative(Offset64)),
@@ -576,7 +576,7 @@ fn mapping_modes_round_trip() {
     assert!(text.contains("mode: Relative(Offset64)"), "{text}");
 
     let plain = Patch::from_ron(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@1")],
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@2")],
            midi: [(target: (1, "cutoff"), channel: 0, controller: 74)])"#,
     )
     .unwrap();
@@ -600,7 +600,7 @@ fn bad_mapping_options_do_not_load() {
         "mode: Relative(SignBit), invert: true",
     ] {
         let text = format!(
-            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@1")],
+            r#"Patch(version: 1, modules: [(id: 1, kind: "loom.filter.multimode@2")],
                midi: [(target: (1, "cutoff"), channel: 0, controller: 74, {fields})])"#
         );
         let patch = Patch::from_ron(&text).unwrap();
@@ -664,4 +664,52 @@ fn an_empty_label_loads_as_no_label() {
     }
     let saved = Patch::from_graph("", parts.controller.graph()).to_ron().unwrap();
     assert!(!saved.contains("label"), "{saved}");
+}
+
+/// An old key fails to load, with an error that names it, and a version
+/// that changed its saved values opens as an unknown module instead of
+/// loading an old number with a new meaning. A set by name on the control
+/// channel refuses the old key too (ADR-0076; port-and-parameter-text.md,
+/// Levels and saved values).
+#[test]
+fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
+    // rename-keys: old on purpose. The patches below keep the old keys.
+    let load = |text: &str| {
+        let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+        let result = Patch::from_ron(text).unwrap().load_into(&mut parts.controller);
+        (parts, result)
+    };
+    let (_, result) =
+        load(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.clock.transport@1", params: {"numerator": 3.0})])"#);
+    let error = result.unwrap_err();
+    assert!(
+        matches!(&error, PatchError::UnknownParam { module: 1, param } if param == "numerator"),
+        "{error}"
+    );
+
+    let (_, result) = load(
+        r#"Patch(version: 1, modules: [(id: 1, kind: "loom.clock.transport@1"), (id: 2, kind: "loom.phase.trigger@1")],
+            cables: [(from: (1, "bar-phase"), to: (2, "phase"))])"#,
+    );
+    let error = result.unwrap_err();
+    assert!(error.to_string().contains("bar-phase"), "{error}");
+
+    let (parts, result) =
+        load(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.fx.delay@1", params: {"mix": 0.3})])"#);
+    let notes = result.unwrap();
+    assert!(
+        notes.iter().any(
+            |note| matches!(note, LoadWarning::UnknownModules { kinds } if kinds.iter().any(|k| k.contains("loom.fx.delay@1")))
+        ),
+        "{notes:?}"
+    );
+    assert!(parts.controller.graph().node(ModuleId(1)).unwrap().unknown.is_some());
+
+    let (mut parts, result) = load(r#"Patch(version: 1, modules: [(id: 1, kind: "loom.clock.transport@1")])"#);
+    result.unwrap();
+    let error = parts
+        .controller
+        .set_param_named(ModuleId(1), "numerator", 3.0)
+        .unwrap_err();
+    assert!(error.to_string().contains("numerator"), "{error}");
 }

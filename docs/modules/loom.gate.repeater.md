@@ -35,7 +35,7 @@ Repeats a gate at a set spacing while it is high, or fires a burst of a set coun
 | **Time** (`time`) | 0.001 to 2 s, logarithmic | 0.125 s | The time from one repeat to the next. It is read at each repeat, so a turn changes the next gap. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | The time from one repeat to the next, as a note length at the tempo of each repeat. |
 | **Count** (`count`) | 1 to 64, whole numbers | 4 | How many repeats a burst fires, the first on the edge. |
-| **Width** (`width`) | 0 to 100% | 50% | How much of each spacing the gate output is high. It is always high for at least one frame and low for at least one before the next repeat. |
+| **Width** (`width`) | 0 to 1 (shown as 0% to 100%) | 50% | How much of each spacing the gate output is high. It is always high for at least one frame and low for at least one before the next repeat. |
 
 ## Panel
 
@@ -61,7 +61,7 @@ The first repeat fires on the edge itself, with no delay. Time sets the spacing 
 
 A Euclidean rhythm whose every hit becomes a fast roll of three thirty-second notes.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Rolls"),

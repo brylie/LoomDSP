@@ -64,12 +64,12 @@ Two of them with opposite amounts undo each other, for Bend and S-curve.
 
 A beat's phase drives two hits, and the skew gives them a swing.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Swung Hits"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 12}),
+        PatchModule(id: 1, kind: "loom.clock.clock@2", params: {"note": 12}),
         PatchModule(id: 2, kind: "loom.phase.warp@1", params: {"shape": 2, "amount": 0.4}),
         PatchModule(id: 3, kind: "loom.gate.euclidean@1", params: {"steps": 2, "hits": 2}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.06}),

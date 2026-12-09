@@ -52,17 +52,19 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 | `mode` | Mode | the six modes above | Clean | Choice | All |
 | `time_mode` | Time mode | 0 Seconds, 1 Notes | Seconds | Choice | All |
 | `time` | Time | 0.001 to 8 s | 0.375 s | Logarithmic. Not smoothed: rules 9 to 11 move the head | Time mode Seconds |
-| `time_note` | Note | the Clock's note lengths from "1 bar" to "1/32 triplet" | 1/8 dotted | Choice | Time mode Notes |
-| `feedback` | Feedback | 0 to 100% | 40% | Linear, smoothed 5 ms | All |
+| `note` | Note length | the shared note lengths, "4 bars" to "1/32 triplet" | 1/8 dotted | Choice | Time mode Notes |
+| `feedback` | Feedback | 0 to 1, shown as 0 to 100% | 0.4 | Linear, smoothed 5 ms | All |
 | `tone` | Tone | -1 to 1 | 0 | Linear, smoothed 10 ms. Value text "Dark 40%", "Flat", "Thin 40%" ([rule 18](#tone)) | All |
-| `wobble` | Wobble | 0 to 100% | 30% | Linear, smoothed 10 ms | Tape, Analog |
-| `diffusion` | Diffusion | 0 to 100% | 60% | Linear, smoothed 10 ms | Diffuse |
+| `wobble` | Wobble | 0 to 1, shown as 0 to 100% | 0.3 | Linear, smoothed 10 ms | Tape, Analog |
+| `diffusion` | Diffusion | 0 to 1, shown as 0 to 100% | 0.6 | Linear, smoothed 10 ms | Diffuse |
 | `change` | Change | 0 Fade, 1 Glide | Fade | Choice. How the echoes move to a new time | Clean, Diffuse |
 | `taps` | Taps | 1 to 4 | 1 | Integer (B3) | Clean, Tape, Diffuse, Analog |
 | `interval` | Interval | 0 Octave up, 1 Fifth up, 2 Octave down | Octave up | Choice (B3) | Shimmer |
-| `spread` | Spread | 0 to 100% | 0% | Linear, smoothed 10 ms. Its description: "0% keeps each side alone; 100% bounces the repeats from side to side" | All |
+| `spread` | Spread | 0 to 1, shown as 0 to 100% | 0 | Linear, smoothed 10 ms. Its description: "0% keeps each side alone; 100% bounces the repeats from side to side" | All |
 | `mix` | Mix | 0 to 1 | 0.3 | Linear, smoothed 10 ms. Equal power. No unit, as the Effect role's `mix` | All |
-| `output` | Output | -24 to 24 dB | 0 dB | Smoothed 10 ms | All |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | Decibel mapping, smoothed 10 ms | All |
+
+Shares are saved from 0 to 1 and shown as percents, and Output is saved as a gain and shown in decibels ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). The rules below say "100%" for a share of 1. The Delay is at version 2.
 
 A shown condition names one choice parameter, as ADR-0030 allows. Hidden controls keep their values, assignments, and MIDI mappings.
 
@@ -88,7 +90,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ### Time
 
-5. **Time is seconds, or a note at the tempo now.** In Notes, the time is the Clock's note length ([clock](clock.md)) at the tempo and the time signature of the frame, read from the tempo, so it also works while the transport is stopped. The note list is the Clock's from "1 bar" down to "1/32 triplet".
+5. **Time is seconds, or a note at the tempo now.** In Notes, the time is the Clock's note length ([clock](clock.md)) at the tempo and the time signature of the frame, read from the tempo, so it also works while the transport is stopped. The note list is the shared one, from "4 bars" down to "1/32 triplet". A note longer than the 8 s limit is held there, as a slow tempo holds one (rule 6).
 6. **The longest time is 8 s.** A longer note time is held at 8 s and `held` is 1. Reverse holds at 4 s (rule 22). *Why:* 8 s is one 4/4 bar at 30 BPM, or two at 60, which ambient patches need. The buffer is sized once.
 7. **Memory is allocated at `new`, never in `process`.** One buffer per side holds 8 s, plus 4 ms of headroom for Tape's wobble (rule 20), plus 4 samples: about 3.1 MB for both sides at 48 kHz and 12.3 MB at 192 kHz. Every mode's state (the diffusers, the loop filters, the two Reverse heads, Shimmer's three pitch shifters and their buffers, about 69 KB for both sides at 48 kHz) is allocated at `new` too, so a mode change allocates nothing (hard rule 1).
 8. **The shortest time is 1 ms, and every read is at least 2 samples behind the write.** *Why:* the read comes before this frame's write, so the newest sample a 4-point read may use is 1 sample old ([delay, rule 6](delay.md#rules), the all-pass case). Some modes have a longer floor: Diffuse (rule 19), Reverse (20 ms, rule 22), and Shimmer (rule 23). Time below a floor is held at the floor, and `held` is 1. *Why Reverse's 20 ms:* each half window is one splice, so below 20 ms the splices come more than 100 times a second and the echo is a buzz, not a sound played backward.
@@ -290,7 +292,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - [x] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 1, the soft limit's knee, comes out once, at exactly the time in samples, with value 1 after the loop's DC blocker: every sample of the echo equals the blocked impulse (rule 14). An impulse of 1.5 comes out as the soft limit of the blocked one (rule 15). (unit test)
 - [x] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below 0 dBFS: each output sample is exactly the blocked input one time ago plus 0.5 times the output one time ago. (unit test)
 - [x] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 1. (unit test)
-- [x] Feedback 100%, full-scale stereo noise for 60 s, every mode and every interval, 4 taps where shown, output +24 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 2 in size. Tape to Shimmer at Fifth up stays within 6.75. (unit test)
+- [x] Feedback 100%, full-scale stereo noise for 60 s, every mode and every interval, 4 taps where shown, output +12 dB: every output sample is finite and within rule 17's bound for its mode, and no buffer sample is above 2 in size. Tape to Shimmer at Fifth up stays within 6.75. (unit test)
 - [x] Feedback below 100%, every mode: after the input stops, the tail falls 60 dB within the time feedback alone predicts, plus 1 s, and not much faster: the energy after four echoes is still at least 0.65 of what feedback alone predicts in Tape, 0.85 in Analog for a burst at about 300 Hz, well under its loop's cutoff, and 0.95 in Clean and Diffuse. (unit test)
 - [x] Notes mode: at 120 BPM, "1/8 dotted" is 0.375 s, and at 20 BPM "1 bar" is held at 8 s with `held` 1. Diffuse with 4 taps and time 10 ms holds at four times its floor with `held` 1. (unit test)
 - [x] Taps: with 4 taps an impulse comes out at T/4, T/2, 3T/4, and T at levels 1, 3/4, 1/2, and 1/4, and the next repeat keeps the feedback's level. A change of `taps` crossfades within the Fade bound. In Glide, inner taps reach their whole samples with no click on a 10 kHz sine. Leaving Tape or Analog with 4 taps does not step, to Clean or to the other. In Tape and Analog, Taps 1 to 4 at 60 ms and full wobble crossfades within the Fade bound, and leaving Tape while taps fade lets the fade go on. (unit test)

@@ -26,7 +26,7 @@ pub(super) const KIT: &str = r#"Patch(
                 PatchModule(id: 3, kind: "loom.display.meter@1", position: Some((200.0, 300.0))),
                 PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((0.0, 600.0))),
                 PatchModule(id: 5, kind: "loom.display.scope@1", position: Some((200.0, 600.0))),
-                PatchModule(id: 6, kind: "loom.clock.clock@1", position: Some((0.0, 900.0))),
+                PatchModule(id: 6, kind: "loom.clock.clock@2", position: Some((0.0, 900.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "gate")),
@@ -159,7 +159,7 @@ const SCOPES: &str = r#"Patch(
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("phase")),
                 PatchModule(id: 2, kind: "test.panel@1"),
                 PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
-                PatchModule(id: 4, kind: "loom.clock.clock@1"),
+                PatchModule(id: 4, kind: "loom.clock.clock@2"),
                 PatchModule(id: 5, kind: "loom.display.scope@1"),
                 PatchModule(id: 6, kind: "loom.display.scope@1"),
                 PatchModule(id: 7, kind: "loom.display.scope@1"),
@@ -190,7 +190,7 @@ const SCOPES: &str = r#"Patch(
     },
     modules: [
         PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
-        PatchModule(id: 2, kind: "loom.clock.clock@1"),
+        PatchModule(id: 2, kind: "loom.clock.clock@2"),
     ],
     cables: [PatchCable(from: (2, "phase"), to: (1, "phase"))],
 )"#;
@@ -249,7 +249,7 @@ fn a_front_panel_scope_has_the_signal_of_its_scope() {
     let text = r#"Patch(
         version: 1,
         modules: [
-            PatchModule(id: 1, kind: "loom.clock.clock@1"),
+            PatchModule(id: 1, kind: "loom.clock.clock@2"),
             PatchModule(id: 2, kind: "loom.display.scope@1"),
         ],
         cables: [PatchCable(from: (1, "gate"), to: (2, "in"))],
@@ -298,7 +298,7 @@ fn a_surface_readout_shows_the_inner_number() {
 #[test]
 fn a_surface_readout_keeps_its_own_text() {
     let text = KIT
-        .replace("loom.display.meter@1", "loom.fx.delay@1")
+        .replace("loom.display.meter@1", "loom.fx.delay@2")
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -318,7 +318,7 @@ fn a_surface_readout_keeps_its_own_text() {
 #[test]
 fn a_surface_says_the_delays_hold_in_its_own_words() {
     let text = KIT
-        .replace("loom.display.meter@1", "loom.fx.delay@1")
+        .replace("loom.display.meter@1", "loom.fx.delay@2")
         .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
         .replace(
             "output: \"out\"),\n                Exposed(name: \"Attack\"",
@@ -328,13 +328,13 @@ fn a_surface_says_the_delays_hold_in_its_own_words() {
     let delay = loom_core::ModuleId(at(&app, &[1, 3]));
     let spec = loom_modules::ALL.iter().find(|d| d.id == "loom.fx.delay").unwrap();
     assert!(spec.displays[0].text.is_some(), "the Echo time has its own words");
-    let note = spec.params.iter().find(|p| p.name == "time_note").unwrap();
+    let note = spec.params.iter().find(|p| p.name == "note").unwrap();
     let bar = note.options.choices.iter().position(|&name| name == "1 bar").unwrap();
     // The patch's Transport sets the tempo.
     let transport = loom_core::ModuleId(at(&app, &[2]));
     let controller = &mut app.session.controller;
     controller.set_param_named(delay, "time_mode", 1.0).unwrap();
-    controller.set_param_named(delay, "time_note", bar as f32).unwrap();
+    controller.set_param_named(delay, "note", bar as f32).unwrap();
     controller.set_param_named(transport, "tempo", 20.0).unwrap();
     controller.commit().unwrap();
     app.run_engine(4_800);

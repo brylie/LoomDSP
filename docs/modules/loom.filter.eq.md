@@ -75,7 +75,7 @@ With every gain at 0 and both cuts off, the signal passes through untouched, bit
 
 A saw with its rumble cut, a dip in the middle, and a little more air.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "EQ on a Saw"),

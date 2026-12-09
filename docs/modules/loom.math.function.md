@@ -48,13 +48,13 @@ B is the second value: the power, the root, the rounding step, or the other sign
 
 A random pitch on every beat, rounded to the nearest semitone. A pitch is 0.1 per octave, so a semitone is 0.1 / 12 = 0.00833, which the Constant feeds into B.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Semitone Steps"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
-        PatchModule(id: 2, kind: "loom.clock.clock@1"),
+        PatchModule(id: 2, kind: "loom.clock.clock@2"),
         PatchModule(id: 3, kind: "loom.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 4, kind: "loom.math.constant@1", params: {"value": 0.0083333}),
         PatchModule(id: 5, kind: "loom.math.function@1", params: {"function": 4}),

@@ -43,7 +43,7 @@ fn patch_with(from: (u32, &str), extra: Option<PatchModule>, phase: Phase) -> Pa
     }];
     if let Phase::Beat = phase {
         patch.cables.push(PatchCable {
-            from: (TRANSPORT, "beat-phase".to_string()),
+            from: (TRANSPORT, "beat_phase".to_string()),
             to: (RINGS, "phase".to_string()),
         });
     }

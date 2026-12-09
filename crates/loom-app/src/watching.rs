@@ -327,8 +327,8 @@ impl App {
                 .graph()
                 .nodes()
                 .filter_map(|(id, node)| {
-                    (node.descriptor.id == "loom.io.audio-in")
-                        .then(|| self.session.controller.display_source(id, 0))
+                    (node.descriptor.id == loom_modules::io::AUDIO_IN.id)
+                        .then(|| self.session.controller.display_source(id, crate::input_session::ACTIVE))
                         .flatten()
                 })
                 .collect(),

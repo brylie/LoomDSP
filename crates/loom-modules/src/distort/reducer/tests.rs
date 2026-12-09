@@ -96,7 +96,7 @@ fn the_spoken_line_matches_the_spec() {
         spoken(&[
             (Reducer::BITS, 1.2),
             (Reducer::RATE, 499.6),
-            (Reducer::JITTER, 25.0),
+            (Reducer::JITTER, 0.25),
             (Reducer::MIX, 0.5),
             (Reducer::SMOOTH, 1.0),
         ]),
@@ -163,7 +163,7 @@ fn silence_stays_silent_with_dither_off() {
                     (Reducer::RATE, rate),
                     (Reducer::JITTER, jitter),
                     (Reducer::SMOOTH, smooth),
-                    (Reducer::OUTPUT, 24.0),
+                    (Reducer::OUTPUT, crate::fx::OUTPUT_TOP),
                 ]);
                 let mut out = process(&mut module, &zeros, 77);
                 module.set_param(Reducer::SMOOTH, 1.0 - smooth);
@@ -276,7 +276,7 @@ fn dither_keeps_holds_flat_and_the_sides_differ() {
     let silence = process(&mut reducer(&dithered), &[0.0; 4_800], 77);
     assert!(silence.iter().any(|&y| y != 0.0) && silence.iter().all(|y| y.abs() <= q));
 
-    for settings in [&dithered[..], &[(Reducer::RATE, 1_000.0), (Reducer::JITTER, 100.0)]] {
+    for settings in [&dithered[..], &[(Reducer::RATE, 1_000.0), (Reducer::JITTER, 1.0)]] {
         let left = process_on(&mut reducer(settings), &input, 77, 0);
         let right = process_on(&mut reducer(settings), &input, 77, 1);
         assert_ne!(left, right, "{settings:?}");
@@ -338,7 +338,7 @@ fn smooth_follows_the_nominal_rate() {
     );
     // Jitter does not move it: it follows the nominal rate.
     let moved = module.cutoff;
-    module.set_param(Reducer::JITTER, 100.0);
+    module.set_param(Reducer::JITTER, 1.0);
     process(&mut module, &[0.0; 9_600], 77);
     assert_eq!(module.cutoff, moved);
 }
@@ -377,14 +377,17 @@ fn smooth_crossfades_from_a_live_filter() {
 fn the_signal_path_matches_its_steps() {
     let params = REDUCER.params;
     let smoothed = |index: usize, value: f32| Smoothed::new(value, RATE, params[index].options.smooth_seconds);
-    let start = [(Reducer::MIX, 0.7), (Reducer::OUTPUT, 3.0), (Reducer::JITTER, 30.0)];
+    let start = [(Reducer::MIX, 0.7), (Reducer::OUTPUT, 1.412538), (Reducer::JITTER, 0.3)];
     let mut module = reducer(&start);
     let mut bits = smoothed(Reducer::BITS, 8.0);
     let mut rate = smoothed(Reducer::RATE, pitch::from_hz(8_000.0));
     let mut rate_hz = 8_000.0;
-    let mut jitter = smoothed(Reducer::JITTER, 30.0);
+    let mut jitter = smoothed(Reducer::JITTER, 0.3);
     let mut mix = smoothed(Reducer::MIX, 0.7);
-    let mut output = smoothed(Reducer::OUTPUT, 3.0);
+    // Output glides on its knob's decibel curve, as the engine's fill does.
+    let mut output = crate::time::MappedKnob::new(&params[Reducer::OUTPUT], RATE);
+    output.set_target(1.412538);
+    output.settle();
     let (mut dithering, mut smoothing) = (false, false);
     let mut hold = Hold::new(channel_seed(JITTER_SEED, 0));
     let mut dither = Dither::new(channel_seed(DITHER_SEED, 0));
@@ -400,9 +403,9 @@ fn the_signal_path_matches_its_steps() {
         (Reducer::RATE, 2_500.0),
         (Reducer::DITHER, 1.0),
         (Reducer::SMOOTH, 1.0),
-        (Reducer::JITTER, 90.0),
+        (Reducer::JITTER, 0.9),
         (Reducer::MIX, 0.2),
-        (Reducer::OUTPUT, -6.0),
+        (Reducer::OUTPUT, 0.501187),
         (Reducer::SMOOTH, 0.0),
     ];
     let mut expected = Vec::with_capacity(input.len());
@@ -435,7 +438,7 @@ fn the_signal_path_matches_its_steps() {
             } else {
                 rate_hz
             };
-            let j = jitter.tick() / 100.0;
+            let j = jitter.tick();
             if hold.tick(Hold::step(r, RATE), j) {
                 let q = step_size(b);
                 let noise = dither.draw(q);
@@ -454,7 +457,7 @@ fn the_signal_path_matches_its_steps() {
                 wet += blend.gain_from * pick(blend.from);
             }
             let x = mix.tick();
-            expected.push(db_to_gain(output.tick()) * ((1.0 - x) * dry + x * wet));
+            expected.push(output.tick() * ((1.0 - x) * dry + x * wet));
         }
     }
     assert_eq!(got.len(), expected.len());
@@ -496,7 +499,7 @@ fn a_bad_input_is_0_for_its_frame() {
 fn reset_starts_again() {
     let input = sine(510.0, 0.7, 0.1);
     let settings = [
-        (Reducer::JITTER, 80.0),
+        (Reducer::JITTER, 0.8),
         (Reducer::DITHER, 1.0),
         (Reducer::SMOOTH, 1.0),
         (Reducer::RATE, 3_000.0),
@@ -517,7 +520,7 @@ fn reset_starts_again() {
 #[test]
 fn a_copy_runs_on_with_its_own_streams() {
     let input = sine(510.0, 0.7, 0.1);
-    let settings = [(Reducer::JITTER, 80.0), (Reducer::DITHER, 1.0)];
+    let settings = [(Reducer::JITTER, 0.8), (Reducer::DITHER, 1.0)];
     let copied = |block: usize, channel: usize| {
         let mut left = reducer(&settings);
         process(&mut left, &input[..999], 77);
@@ -634,11 +637,7 @@ fn every_stream_index_has_its_own_seed() {
 #[test]
 fn every_voice_and_side_plays_its_own_streams() {
     let input = sine(440.0, 0.5, 0.05);
-    let settings = [
-        (Reducer::JITTER, 100.0),
-        (Reducer::DITHER, 1.0),
-        (Reducer::RATE, 3_000.0),
-    ];
+    let settings = [(Reducer::JITTER, 1.0), (Reducer::DITHER, 1.0), (Reducer::RATE, 3_000.0)];
     let mut outputs = Vec::new();
     for voice in 1..=4 {
         for side in 0..2 {

@@ -12,8 +12,9 @@
 //! the loop's input plus the feedback, through the mode's colour stage, then
 //! Tone, then the soft limit, so every buffer sample is at most 2 in size.
 
-use crate::clock::RATE_NAMES;
+use crate::clock::NOTE_LENGTHS;
 use crate::mix::stereo_port;
+use crate::time::MappedKnob;
 use loom_core::safety::DC_CUTOFF_HZ;
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
@@ -30,16 +31,24 @@ use loom_dsp::shaper;
 use loom_rt::Smoothed;
 
 use super::blend::Blend;
+use super::{OUTPUT_TOP, output_level};
 use colour::Colour;
 use text::readout_text;
 
-/// The note lengths, from "1 bar" down: the Clock's list from its seventh
-/// name (delay-effect.md, rule 5).
-const NOTES_FROM: usize = 6;
-/// The note lengths a time in Notes can take.
-const NOTE_NAMES: &[&str] = RATE_NAMES.split_at(NOTES_FROM).1;
+/// The note lengths a time in Notes can take: the one shared list
+/// (delay-effect.md, rule 5).
+const NOTE_NAMES: &[&str] = NOTE_LENGTHS;
 /// "1/8 dotted", the default note.
-const DOTTED_EIGHTH: f32 = 10.0;
+const DOTTED_EIGHTH: f32 = 16.0;
+
+/// The feedback as the face and the spoken line read it: the saved share
+/// in `f64`, rounded to the six decimals an `f32` holds, so a saved 0.1 is
+/// exactly 0.1, and the stems the face draws are the echoes the words
+/// count (module-faces.md, The taps face). The percent said comes from
+/// [`loom_core::percent_points`], as the knob's does.
+fn feedback_read(params: &[f32]) -> f64 {
+    (f64::from(params[Delay::FEEDBACK].clamp(0.0, 1.0)) * 1e6).round() / 1e6
+}
 
 /// The modes, in the order they are built, so a later mode never moves an
 /// earlier one (delay-effect.md, Modes).
@@ -107,7 +116,8 @@ const SEEDS: [u32; 2] = [0x0DE1_A7ED, 0x0DE1_A7EE];
 /// The right side's sines start a quarter period later.
 const STARTS: [f64; 2] = [0.0, 0.25];
 
-/// A percent parameter from 0 to 100, smoothed over `smooth` seconds.
+/// A share from 0 to 1, shown as a percent, smoothed over `smooth` seconds
+/// (port-and-parameter-text.md, Levels and saved values, rule 1).
 const fn percent(
     name: &'static str,
     label: &'static str,
@@ -120,11 +130,12 @@ const fn percent(
         label,
         description,
         min: 0.0,
-        max: 100.0,
+        max: 1.0,
         default,
-        unit: "%",
+        unit: "",
         options: ParamOptions::DEFAULT,
     }
+    .percent()
     .smooth(smooth)
 }
 
@@ -153,7 +164,7 @@ const fn choice(
 /// `loom.fx.delay`: the finished delay.
 pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     id: "loom.fx.delay",
-    version: 1,
+    version: 2,
     name: "Delay",
     category: "Effect",
     family: loom_core::Family::FiltersAndEffects,
@@ -187,8 +198,8 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         .logarithmic()
         .shown_when("time_mode", SECONDS),
         choice(
-            "time_note",
-            "Note",
+            "note",
+            "Note length",
             "How long until the first echo, as a note at the tempo.",
             NOTE_NAMES,
             DOTTED_EIGHTH,
@@ -198,7 +209,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             "feedback",
             "Feedback",
             "How much of each repeat comes back as the next.",
-            40.0,
+            0.4,
             0.005,
         ),
         ParamSpec {
@@ -217,7 +228,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             "wobble",
             "Wobble",
             "How much the speed drifts, bending the repeats' pitch.",
-            30.0,
+            0.3,
             0.01,
         )
         .shown_when("mode", WOBBLES),
@@ -225,7 +236,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             "diffusion",
             "Diffusion",
             "How much each pass smears the repeats.",
-            60.0,
+            0.6,
             0.01,
         )
         .shown_when("mode", DIFFUSES),
@@ -275,17 +286,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(0.01),
-        ParamSpec {
-            name: "output",
-            label: "Output",
-            description: "The level after the mix.",
-            min: -24.0,
-            max: 24.0,
-            default: 0.0,
-            unit: "dB",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(0.01),
+        output_level("The level after the mix.", OUTPUT_TOP, 0.01),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
     panel: Panel::new(
@@ -295,7 +296,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 24, 6, &face::DELAY_FACE),
             Widget::select(0, 6, "mode"),
             Widget::select(6, 6, "time_mode"),
-            Widget::select(12, 6, "time_note"),
+            Widget::select(12, 6, "note"),
             Widget::select(18, 6, "change"),
             // Change's place: the two never show together (panels.md, A
             // shared place).
@@ -422,7 +423,7 @@ struct Delay {
     diffusion: Smoothed,
     spread: Smoothed,
     mix: Smoothed,
-    output: Smoothed,
+    output: MappedKnob,
     /// How much wobble reaches the read, gliding as the tape does.
     wobble_amount: Smoothed,
     last_tone: f32,
@@ -441,7 +442,7 @@ impl Delay {
     const MODE: usize = DELAY.param_index("mode").unwrap();
     const TIME_MODE: usize = DELAY.param_index("time_mode").unwrap();
     const TIME: usize = DELAY.param_index("time").unwrap();
-    const TIME_NOTE: usize = DELAY.param_index("time_note").unwrap();
+    const TIME_NOTE: usize = DELAY.param_index("note").unwrap();
     const FEEDBACK: usize = DELAY.param_index("feedback").unwrap();
     const TONE: usize = DELAY.param_index("tone").unwrap();
     const WOBBLE: usize = DELAY.param_index("wobble").unwrap();
@@ -511,7 +512,7 @@ impl Delay {
             diffusion: smoothed(Self::DIFFUSION),
             spread: smoothed(Self::SPREAD),
             mix: smoothed(Self::MIX),
-            output: smoothed(Self::OUTPUT),
+            output: MappedKnob::new(&params[Self::OUTPUT], sample_rate),
             wobble_amount: Smoothed::new(0.0, sample_rate, TAPE_GLIDE_SECONDS as f32),
             last_tone: f32::NAN,
             chain_hz: f32::NAN,
@@ -721,13 +722,13 @@ impl Module for Delay {
             // never reaches Reverse (rule 11).
             let glide = CHANGES.contains(&mode) && change_p.at_or(i, self.change) >= 0.5;
             let taps = settings.taps();
-            let feedback = (feedback_p.at_or(i, self.feedback.tick()) / 100.0).clamp(0.0, 1.0);
+            let feedback = feedback_p.at_or(i, self.feedback.tick()).clamp(0.0, 1.0);
             let tone = tone_p.at_or(i, self.tone.tick()).clamp(-1.0, 1.0);
-            let wobble = (wobble_p.at_or(i, self.wobble.tick()) / 100.0).clamp(0.0, 1.0);
-            let diffusion = (diffusion_p.at_or(i, self.diffusion.tick()) / 100.0).clamp(0.0, 1.0);
-            let spread = (spread_p.at_or(i, self.spread.tick()) / 100.0).clamp(0.0, 1.0);
+            let wobble = wobble_p.at_or(i, self.wobble.tick()).clamp(0.0, 1.0);
+            let diffusion = diffusion_p.at_or(i, self.diffusion.tick()).clamp(0.0, 1.0);
+            let spread = spread_p.at_or(i, self.spread.tick()).clamp(0.0, 1.0);
             let mix = mix_p.at_or(i, self.mix.tick()).clamp(0.0, 1.0);
-            let gain = loom_dsp::decibels::db_to_gain(output_p.at_or(i, self.output.tick()));
+            let gain = output_p.at_or(i, self.output.tick());
 
             // The time the heads move to.
             let (total, held) = self.target(seconds, mode, taps);
@@ -1000,10 +1001,10 @@ impl Module for Delay {
             &mut self.diffusion,
             &mut self.spread,
             &mut self.mix,
-            &mut self.output,
         ] {
             smoothed.reset(smoothed.target());
         }
+        self.output.settle();
         // The first frame sets the wobble's amount for the time it settles on.
         self.wobble_amount.reset(0.0);
     }
