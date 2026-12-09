@@ -243,13 +243,15 @@ struct Playing {
 enum End {
     /// Clock mode: the end frame.
     Frame(u64),
-    /// Phase mode: when `start` plus the steps of phase passed since `from`
-    /// reaches `length`. A step that starts on a step's edge has `start` 0;
-    /// one entered inside a step, on the first frame or after a reset, has
-    /// its place in that step.
+    /// Phase mode: when the part of its step already passed plus the steps
+    /// of phase moved since `from`, either way, reaches `length`. A note that
+    /// starts on a step's edge has passed none; one entered inside a step, on
+    /// the first frame or after a reset, has passed `frac` of it if the phase
+    /// runs forward, or 1 − `frac` if it runs back.
     Phase {
         from: f64,
-        start: f64,
+        entered: bool,
+        frac: f64,
         division: u32,
         length: f32,
     },
@@ -289,6 +291,9 @@ struct Arpeggiator {
     entering: bool,
     /// Whether the transport played on the last call.
     was_playing: bool,
+    /// The id of the next note: it only moves on, so a `reset` never gives
+    /// a new note the id of one that still plays.
+    next_id: u64,
 }
 
 impl Arpeggiator {
@@ -376,6 +381,7 @@ impl Arpeggiator {
             interval: None,
             entering: true,
             was_playing: false,
+            next_id: 0,
         }
     }
 
@@ -422,10 +428,13 @@ impl Arpeggiator {
             return None;
         }
         let held = &mut held[..n];
-        // Key order first, then a stable sort by pitch for the sorted patterns.
-        held.sort_unstable_by_key(|key| key.order);
-        if pattern != Pattern::AsPlayed {
-            held.sort_by(|a, b| a.pitch.total_cmp(&b.pitch));
+        // By pitch, equal pitches in key order, for the sorted patterns; by
+        // key order for As played. The key order is unique, so an unstable
+        // sort is exact and needs no buffer.
+        if pattern == Pattern::AsPlayed {
+            held.sort_unstable_by_key(|key| key.order);
+        } else {
+            held.sort_unstable_by(|a, b| a.pitch.total_cmp(&b.pitch).then(a.order.cmp(&b.order)));
         }
         let length = n * octaves.clamp(1, 4);
         let place = match pattern {
@@ -505,10 +514,9 @@ impl Module for Arpeggiator {
                     order: self.order,
                 });
             }
-            // The last key released, or the transport stopped under the bar
-            // phase, ends the note that plays.
-            let follows_bar = !cabled && matches!(step_frame.position, Position::Cycles { .. });
-            if self.keys.iter().all(Option::is_none) || frame == 0 && stopped && follows_bar {
+            // With no key down, or the transport stopped while nothing is on
+            // `phase`, the note that plays ends.
+            if self.keys.iter().all(Option::is_none) || frame == 0 && stopped && !cabled {
                 self.end_playing();
             }
             // The note that plays ends when its gate length has passed.
@@ -527,12 +535,21 @@ impl Module for Arpeggiator {
                     (
                         End::Phase {
                             from,
-                            start,
+                            entered,
+                            frac,
                             division,
                             length,
                         },
                         Position::Cycles { at, .. },
-                    ) => start + (at - from).abs() * f64::from(division) >= f64::from(length),
+                    ) if at != from => {
+                        let start = match (entered, at > from) {
+                            (false, _) => 0.0,
+                            (true, true) => frac,
+                            (true, false) => 1.0 - frac,
+                        };
+                        let length = f64::from(length);
+                        start < length && start + (at - from).abs() * f64::from(division) >= length
+                    }
                     _ => false,
                 };
                 if over {
@@ -540,7 +557,10 @@ impl Module for Arpeggiator {
                 }
             }
             // The step: the note that plays ends, and the next one starts.
-            if self.lane.frame(&step_frame, 1, division).is_some() {
+            // In Clock mode with nothing on `phase`, no step plays while the
+            // transport is stopped.
+            let held_back = !cabled && !transport.playing() && matches!(step_frame.position, Position::Clock(_));
+            if self.lane.frame(&step_frame, 1, division).is_some() && !held_back {
                 if let Position::Clock(_) = step_frame.position {
                     self.interval = self.last_clock.map(|last| now - last);
                     self.last_clock = Some(now);
@@ -554,7 +574,8 @@ impl Module for Arpeggiator {
                     Self::whole_of(Self::OCTAVES, value) as usize
                 });
                 if let Some((pitch, velocity)) = self.next_note(pattern, octaves, period) {
-                    let id = NoteId(self.count);
+                    let id = NoteId(self.next_id);
+                    self.next_id = self.next_id.wrapping_add(1);
                     self.count += 1;
                     self.writer.allocator().note_on(Note {
                         id,
@@ -565,19 +586,13 @@ impl Module for Arpeggiator {
                     });
                     let end = match step_frame.position {
                         _ if length >= 1.0 => None,
-                        Position::Cycles { at, origin } => {
-                            let start = if entering {
-                                ((at - origin) * f64::from(division)).rem_euclid(1.0)
-                            } else {
-                                0.0
-                            };
-                            (start < f64::from(length)).then_some(End::Phase {
-                                from: at,
-                                start,
-                                division,
-                                length,
-                            })
-                        }
+                        Position::Cycles { at, origin } => Some(End::Phase {
+                            from: at,
+                            entered: entering,
+                            frac: ((at - origin) * f64::from(division)).rem_euclid(1.0),
+                            division,
+                            length,
+                        }),
                         _ => self.interval.map(|interval| {
                             End::Frame(now + ((interval as f64 * f64::from(length)).round() as u64).max(1))
                         }),
@@ -627,6 +642,7 @@ impl Module for Arpeggiator {
             interval: None,
             entering: true,
             was_playing: false,
+            next_id: 0,
             ..fresh
         };
         self.restart(self.active);

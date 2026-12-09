@@ -1163,6 +1163,7 @@ fn arpeggiator() {
         .reference_outputs(&["pitch", "gate", "velocity"])
         .seconds(0.1)
         .param("read", 1.0)
+        .transport(TransportSettings::default())
         .param("pattern", 2.0)
         .param("octaves", 2.0)
         .param("gate_length", 0.6)
