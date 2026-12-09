@@ -37,7 +37,7 @@ A mono cable plays on both sides. A stereo cable keeps its two sides. The output
 
 Connects a sine oscillator directly to the stereo output.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Direct Output"),

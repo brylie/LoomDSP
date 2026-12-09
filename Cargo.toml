@@ -212,8 +212,9 @@ opt-level = 3
 opt-level = 3
 
 # Tests also read and write patches of megabytes, and check licence
-# expressions. Unoptimised, the parser and these crates spend most of that
-# time in bounds and precondition checks.
+# expressions. Unoptimised, these crates run several times slower: their
+# small functions are not inlined, and each call checks its preconditions.
+# `debug_assertions` stay on.
 [profile.dev.package.ron]
 opt-level = 3
 

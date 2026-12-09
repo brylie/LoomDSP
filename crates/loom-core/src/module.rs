@@ -1007,9 +1007,10 @@ pub mod testing {
 
     /// The pointer tables and right-hand buffers a call to `process` needs,
     /// kept from one call to the next. A test that calls a module once per
-    /// frame, as a feedback loop does, then allocates nothing per call: with
-    /// a new table and buffer for every call, the allocations took most of
-    /// the time of the shared checks over every module.
+    /// frame, as a feedback loop does, then allocates only while the buffers
+    /// grow or the layout changes: with a new table and buffer for every
+    /// call, the allocations took most of the time of the shared checks over
+    /// every module.
     ///
     /// The tables hold raw pointers into the buffers of the last call. They
     /// are rewritten before each call and only read during it.

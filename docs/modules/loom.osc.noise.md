@@ -47,7 +47,7 @@ White noise is flat across the spectrum, pink falls 3 dB per octave, and brown f
 
 Filters pink noise with a resonant filter to create wind textures.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Wind Noise"),

@@ -50,7 +50,8 @@ params: &[
 3. **Labels and descriptions are not stable IDs.** Reword them whenever it helps. *Why:* patch files store only names, so a new text never breaks a patch. Translation can look text up by module ID plus name.
 4. **A label is a short display name in Title Case**, usually one or two words. *Why:* it sits under a knob on a tile.
 5. **A description is one short sentence that fits a tooltip.** Follow the writing style in AGENTS.md: plain words, no em dashes. Longer theory goes in an explainer in `docs/learn/` and in the help page. *Why:* many readers use English as a second language, and a tooltip has little room.
-6. **Missing text is checked in three places.** Text that is empty or only spaces counts as missing.
+6. **A port's shown label can come from module data.** Only where the module declares it, as the Automation module does for its lanes; one function gives the shown label to every view, and the descriptor's label stays the port's name ([automation lanes](automation-lanes.md#a-port-label-from-module-data), ADR-0077). Agreed, not built: M3.5.
+7. **Missing text is checked in three places.** Text that is empty or only spaces counts as missing.
    - Built-in modules: `const _: () = loom_core::assert_documented(ALL);` in `loom-modules`, so a missing text is a compile error that names the module and port.
    - Other modules: the `loom-test` harness fails every render of a module with missing text. `.allow_undocumented()` turns this off for a quick experiment.
    - Loading: `Registry::register` still loads the module, and adds a note to `Registry::notes`. `loom check` prints the notes. *Why:* missing help text is worth fixing, but not worth refusing a patch.

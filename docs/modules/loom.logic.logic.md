@@ -52,7 +52,7 @@ An input with no cable is left out, not counted as low, so you can use as many i
 
 Combines two gate signals with an And operation to trigger an envelope only when both gates are active.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Coincidence Gate"),

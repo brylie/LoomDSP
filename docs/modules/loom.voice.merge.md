@@ -57,7 +57,7 @@ Take the lowest note of a chord as a mono bass. Patch MIDI Note's `pitch` bundle
 
 The two note velocities are averaged into one signal and shown by a meter. A released voice retains its last velocity.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Average two velocities"),

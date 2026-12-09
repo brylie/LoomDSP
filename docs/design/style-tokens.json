@@ -4324,6 +4324,16 @@
           }
         }
       },
+      "browser_heading": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "A heading line over a group of the module browser's rows.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "browser_input": {
         "$type": "dimension",
         "$value": { "value": 30, "unit": "px" },

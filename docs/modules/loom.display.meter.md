@@ -53,7 +53,7 @@ Set View to Meter and history to see the level over the last seconds beside the 
 
 Measures the output of an oscillator before sending it to the main audio output.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Metered Sine"),

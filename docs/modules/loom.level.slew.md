@@ -49,7 +49,7 @@ Rise and Fall are the times to move up or down by 1.0. That is the same speed on
 
 Adds pitch glide between incoming MIDI notes. At rise and fall 1.0, an octave glides in 100 ms.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Portamento"),

@@ -74,7 +74,7 @@ A stereo input is balanced instead. A stereo source already has its own stereo i
 
 Places three drums across the stereo field: the kick centred and raised 3 dB, the snare a little left, and the hat to the right. This is the example patch [Panned Drums](../../examples/patches/panned-drums.ron).
 
-```ron
+```ron example
 // A drum loop placed across the stereo field by the Stereo Mixer.
 // This patch plays on its own. If the transport is stopped, turn on Run.
 //

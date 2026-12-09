@@ -51,7 +51,7 @@ Lowpass and Highpass come from the same cutoff, so together they split a signal 
 
 Smooths white noise through a lowpass filter.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Filtered Noise"),

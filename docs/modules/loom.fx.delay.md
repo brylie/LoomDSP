@@ -85,7 +85,7 @@ The Delay records what it hears and plays it back a moment later. Feedback sends
 
 A plucked saw with a tape echo a dotted eighth behind it. Play a few notes and listen to the repeats bounce between the sides. The example patch [Tape Echo](../../examples/patches/tape-echo.ron) plays a longer version on its own.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Plucked Echo"),

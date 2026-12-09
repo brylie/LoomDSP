@@ -38,7 +38,7 @@ Use Join to combine separate left and right signals into one stereo cable.
 
 This patch joins two constants and splits them again.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Stereo channels"),

@@ -46,7 +46,7 @@ The output is the knob's value, smoothed over 5 ms so a fast turn never clicks. 
 
 One knob that opens the filter and raises the drive together. Turn **Value** up.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "One Knob Filter"),

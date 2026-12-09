@@ -67,7 +67,7 @@ Put a bar clock on **Reset** to make a random pattern repeat. The same seed alwa
 
 A clock with some hits taken out, playing a short envelope on a sine wave.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Sometimes"),

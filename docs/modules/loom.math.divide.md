@@ -44,7 +44,7 @@ Use Divide to divide one signal by another. B reads 1 with no cable. While B is 
 
 Divides an LFO signal by a constant to scale down its amplitude.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Divide Signal"),

@@ -67,7 +67,7 @@ Use Voice assigner to play notes from any source on several voices: a sequencer,
 
 A clock plays a random melody, one note per beat, on 8 voices. Each note's release tail overlaps the next note on another voice.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Random melody on 8 voices"),
