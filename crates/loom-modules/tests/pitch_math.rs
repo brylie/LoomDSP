@@ -231,7 +231,7 @@ fn key_changes(parts: &mut EngineParts, kind: &str, module_first: bool) -> (Modu
     c.set_param_named(scale, "scales", 2.0).unwrap();
     c.set_data(scale, SCALE.data_index("scales").unwrap(), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_named(bar, "trigger", scale, "clock").unwrap();
     let module = early.unwrap_or_else(|| c.add_module(kind).unwrap());
     (module, scale)
 }
