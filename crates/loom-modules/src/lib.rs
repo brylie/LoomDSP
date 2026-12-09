@@ -19,6 +19,7 @@ pub mod distort;
 pub mod dynamics;
 pub mod env;
 pub mod eq;
+mod fade;
 pub mod filter;
 pub mod fx;
 pub mod gate;
@@ -69,6 +70,10 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &filter::ONEPOLE,
     &filter::LADDER,
     &filter::CROSSOVER,
+    &filter::slope::SLOPE,
+    &filter::all_pass_stage::ALL_PASS_STAGE,
+    &filter::comb::COMB,
+    &filter::low_pass_gate::LOW_PASS_GATE,
     &eq::EQ,
     &dynamics::DYNAMICS,
     &fx::delay::DELAY,

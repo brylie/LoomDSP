@@ -4,6 +4,5 @@
 //! `docs/design/shapers.md`. Explainer: `docs/learn/distortion-and-aliasing.md`.
 
 pub mod drive;
-mod fade;
 pub mod reducer;
 pub mod shaper;
