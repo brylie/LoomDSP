@@ -1,18 +1,18 @@
 # Filters Specification
 
-Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`MT-FILTER-04`), the Comb Filter (`MT-FILTER-05`), the Low-Pass Gate (`MT-FILTER-06`), the Formant Filter (`MT-FILTER-08`), the Filter Bank (`MT-FILTER-09`), the Hilbert Pair (`MT-FILTER-10`), the Biquad (`MT-FILTER-11`), and the All-Pass Stage (`MT-FILTER-12`).
+Seven filter modules that build on the filters of M1 and M2: the Slope Filter (`MT-FILTER-04`), the Comb Filter (`MT-FILTER-05`), the Low-Pass Gate (`MT-FILTER-06`), the Filter Bank (`MT-FILTER-09`), the Hilbert Pair (`MT-FILTER-10`), the Biquad (`MT-FILTER-11`), and the All-Pass Stage (`MT-FILTER-12`).
 
 - **Status:** Agreed, M3 (navigator, 2026-12-08). The answers to the review's questions are under [Decisions](#decisions).
-- **Requirements:** FR-LIB-03 (filters), FR-LIB-15 (comb, all-pass, and resonator filters). The Low-Pass Gate, the Formant Filter, the Hilbert Pair, and the Biquad are new catalogue entries.
+- **Requirements:** FR-LIB-03 (filters), FR-LIB-15 (comb, all-pass, and resonator filters). The Low-Pass Gate, the Hilbert Pair, and the Biquad are new catalogue entries.
 - **Background:** [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md). The explainer on poles, zeros, and the biquad is not written yet ([Help pages and explainers](#help-pages-and-explainers)).
 - **Prior art:** analogue synthesizer filters, the low-pass gates of West Coast synthesis, vocoders' filter banks, and frequency shifters, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
-- **Code:** the algorithms are in `loom_dsp::filter` (`crates/loom-dsp/src/filter/`): `butterworth.rs` (the Slope Filter's sections), `comb.rs`, `formant.rs` (the vowel table), `hilbert.rs`, and `biquad.rs`. The all-pass outputs are methods on the existing `svf::Outputs` and `one_pole::Outputs`. The modules are in `crates/loom-modules/src/filter/`, one file each. The fade between two settings that several modules share is `crates/loom-modules/src/fade.rs`. Not built yet: the Formant Filter, the Filter Bank, the Hilbert Pair, and the Biquad, with `formant.rs`, `hilbert.rs`, and `biquad.rs`.
+- **Code:** the algorithms are in `loom_dsp::filter` (`crates/loom-dsp/src/filter/`): `butterworth.rs` (the Slope Filter's sections), `comb.rs`, `hilbert.rs`, and `biquad.rs`. The all-pass outputs are methods on the existing `svf::Outputs` and `one_pole::Outputs`. The modules are in `crates/loom-modules/src/filter/`, one file each. The fade between two settings that several modules share is `crates/loom-modules/src/fade.rs`. Not built yet: the Filter Bank, the Hilbert Pair, and the Biquad, with `hilbert.rs` and `biquad.rs`.
 
 ## Goal
 
-> I want a steeper low-pass than the SVF, so I add a Slope Filter at 48 dB per octave. A Comb Filter tuned to the note turns noise into a plucked string. A Low-Pass Gate struck by a trigger gives a woody, decaying pluck. Four All-Pass Stages and an LFO make a phaser. A Formant Filter sweeps a saw from "ee" to "oo". A Filter Bank tuned to the patch scale makes a drone ring in key. The Hilbert Pair and two sines shift a guitar by 7 Hz. And when I read a filter recipe in a book, I type its five numbers into a Biquad.
+> I want a steeper low-pass than the SVF, so I add a Slope Filter at 48 dB per octave. A Comb Filter tuned to the note turns noise into a plucked string. A Low-Pass Gate struck by a trigger gives a woody, decaying pluck. Four All-Pass Stages and an LFO make a phaser. A Filter Bank tuned to the patch scale makes a drone ring in key. The Hilbert Pair and two sines shift a guitar by 7 Hz. And when I read a filter recipe in a book, I type its five numbers into a Biquad.
 
-## Rules for all eight
+## Rules for all seven
 
 1. **Every filter is a bilinear transform with pre-warping** (Zavalishin, the trapezoidal integrator and the SVF, as `svf.rs` cites), except the Comb Filter and the Biquad, whose structures are their definitions. So each filter is stable while its frequency moves at audio rate, and its tuned frequency lands where the knob says.
 2. **Frequencies are clamped to 5 Hz and to `0.45 × f_s`**, as Ladder and Crossover are, and a NaN frequency reads 1 kHz for that frame, as the SVF does. *Why 0.45:* above it the warped prototype climbs steeply and a small cutoff change moves the response a lot ([Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)).
@@ -121,30 +121,6 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 27. **A phaser:** the help page and the example patch chain four stages, sum them with the dry signal at equal level in a Mixer, and move all four Frequency jacks from one LFO. Each First stage then gives one notch per two stages.
 28. **Face:** none yet; it takes the Response curve, drawing the phase instead of the magnitude. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
 
-## Formant Filter (MT-FILTER-08)
-
-`loom.filter.formant`, name "Formant Filter", category Filter. Description: "Shapes a sound toward a vowel with three resonant bands, and morphs smoothly from one vowel to the next."
-
-| Port or parameter | Label | Range | Default | Notes |
-|---|---|---|---|---|
-| `in` (input) | In | audio | 0 | A bright source, such as a saw or noise, works best. |
-| `vowel` (input) | Vowel | modulation | 0 | Adds to Vowel: +1 moves one vowel along. |
-| `shift` (input) | Shift | pitch | 0 | Adds pitch to every band, 0.1 per octave. |
-| `out` (output) | Out | audio | | |
-| `vowel` | Vowel | 0 to 4 | 2 | 0 "ee", 1 "eh", 2 "ah", 3 "aw", 4 "oo", with a morph between. |
-| `voice` | Voice | Man, Woman, Child | Man | Choice. Which group's average formants. |
-| `shift` | Shift | -12 to +12 st | 0 st | Moves every band, in semitones. |
-| `resonance` | Resonance | 0 to 1 | 0.5 | Narrows the bands, from 400 Hz wide to 40 Hz. |
-
-### Formant Filter rules
-
-29. **The vowels are the averages of Peterson and Barney** (1952, table II) for the vowels of "heed", "head", "hod", "hawed", and "who'd", in that order, which walks around the edge of the vowel chart. Their first three formant frequencies and the relative levels of the formants are stored, for the three voices, in `formant.rs`, each with its row in the paper cited.
-30. **Three band-pass filters in parallel,** one per formant: the SVF's band output times its damping `k`, which has a peak gain of exactly 1, times the formant's level. The sum is the output.
-31. **The morph:** between two neighbouring vowels, each formant's frequency moves on a log scale and its level in dB, both in a straight line with Vowel's fraction. So a slow sweep sounds even. Vowel is clamped to 0 to 4.
-32. **The bandwidth** of every band is `400 Hz × 0.1^resonance`, the same in Hz for every formant, so Q rises with the formant's frequency, as in speech. Q is held at 0.5 or more.
-33. **Shift** multiplies every formant frequency by `2^(semitones / 12)` and the jack's pitch. It moves the vowel's size, not its pitch: a shift up sounds like a smaller speaker.
-34. **Value text:** a vowel's name at a whole number, and "40% ah to aw" between (the share toward the next vowel). **Face:** none yet; it takes the Response curve, from `formant::magnitude_db`. **Spoken line:** "Formant Filter, man, ah. Resonance 50%."
-
 ## Filter Bank (MT-FILTER-09)
 
 `loom.filter.bank`, name "Filter Bank", category Filter. Description: "Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on the notes of the patch scale. With high resonance it rings as a bank of resonators."
@@ -222,14 +198,13 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 | Comb Filter | SVF | Form select; Frequency, Feedback or Depth, Damping knobs |
 | Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
 | All-Pass Stage | One-Pole | Order select; Frequency and Resonance knobs |
-| Formant Filter | SVF | Voice select; Vowel, Shift, Resonance knobs |
 | Filter Bank | EQ | Tuning select; Frequency, Spacing, Bands, Resonance knobs |
 | Hilbert Pair | Multiply | no controls; the ports only |
 | Biquad | EQ | five knobs in one row |
 
 ## Help pages and explainers
 
-- A help page per module, generated, with notes and an example patch below the marker: a string from noise (Comb), a struck pluck (Low-Pass Gate), a four-stage phaser (All-Pass Stage), a vowel sweep (Formant), a drone ringing in the scale (Filter Bank), a frequency shifter (Hilbert Pair), and a low-pass from the cookbook (Biquad).
+- A help page per module, generated, with notes and an example patch below the marker: a string from noise (Comb), a struck pluck (Low-Pass Gate), a four-stage phaser (All-Pass Stage), a drone ringing in the scale (Filter Bank), a frequency shifter (Hilbert Pair), and a low-pass from the cookbook (Biquad).
 - **Explainer, "Poles, zeros, and the biquad"** (`docs/learn/poles-and-zeros.md`): what the five numbers do, the stability triangle, and why the cutoff moves with the sample rate.
 
 ## Decisions
@@ -241,7 +216,6 @@ The navigator's rulings on the review questions, 2026-12-08.
 | Comb Filter controls | Feedback in Peaks (a share with a sign, -1 to 1) and Depth in Notches (a share, 0 to 1), each shown by Form. |
 | Low-Pass Gate's Open | Default 0, closed. |
 | Low-Pass Gate's modes | Both, Filter only, Amplifier only. |
-| Formant levels | Peterson and Barney's relative formant levels, from a published copy of their table that has been read and is cited by page; never recalled numbers, and never from another project's source. |
 | Filter Bank level | `1 / sqrt(bands)`. |
 | Hilbert outputs | Real and Imaginary, with an Envelope output. |
 | Biquad names | `forward0` to `forward2`, `back1`, `back2`, with the books' symbols in the help text and the books' sign (rule 46). |
@@ -263,7 +237,6 @@ The navigator's rulings on the review questions, 2026-12-08.
 - [x] Comb Filter: in Peaks with positive Feedback, from 55 Hz to 2 kHz, the lowest peak is at `f` within 1 cent with Damping 0 and 0.5, and the harmonics below `0.25 f_s` are within 1 cent of `h f` with Damping 0, and the largest peak is 0 dB within 0.1 dB; in Notches at Depth 1, the notches are at the odd harmonics of `f / 2` and reach -60 dB or less. (unit test)
 - [x] Low-Pass Gate: Open 0 settles to exact zeros in Both and Amplifier only; a strike rises within 5 ms; in Amplifier only with a DC input of 1, a strike's output falls to -60 dB at Decay within 10% for Decay of 0.4 s and more; an impulse in Filter only at Open 0 rings down to exact zeros; at Open 0.5 settled, the level is -12 dB within 0.1 dB in Amplifier only. (unit test)
 - [x] All-Pass Stage: flat within 0.01 dB; phase at Frequency is -90 and -180 degrees within 0.5 degree. (unit test)
-- [ ] Formant Filter: at each whole vowel and voice, the three peaks are within 3% of the table's frequencies. (unit test)
 - [ ] Filter Bank: in each tuning the bands peak where rule 35 says within 1%; in Scale they follow a change of scale. (unit test)
 - [ ] Hilbert Pair: the phase difference is 90 degrees, within the figure rule 42 records, from 20 Hz to `0.45 f_s` at 44.1, 48, 96, and 192 kHz; both outputs are flat within 0.01 dB; the envelope of a 1 kHz sine of amplitude 0.5 is 0.5 within 1% after settling. (unit test)
 - [ ] Biquad: matches a direct-form reference in `f64` within 1e-6 for the cookbook's low-pass, high-pass, and peaking recipes; unstable coefficients (`back2` 1, and `back1` -2.1) with full-scale noise in for 10 s stay bounded, under `1 / (1 - 0.9999)` times the input's peak, and report "Held stable". (unit test)
@@ -277,5 +250,4 @@ The navigator's rulings on the review questions, 2026-12-08.
 - J. O. Smith III, *Physical Audio Signal Processing*, W3K Publishing, 2010 (online at CCRMA): "Feedforward Comb Filters", "Feedback Comb Filters", "The Karplus-Strong Algorithm" for a damped loop.
 - V. Zavalishin, *The Art of VA Filter Design*, revision 2.1.2, 2020: the trapezoidal one-pole and SVF and pre-warping, as `one_pole.rs` and `svf.rs` already cite it. The all-pass outputs follow from those filters' transfer functions.
 - R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021: biquad recipes.
-- G. E. Peterson and H. L. Barney, "Control Methods Used in a Study of the Vowels", *JASA* 24(2), 1952: average formant frequencies and levels.
 - B. Gold, A. V. Oppenheim, and C. M. Rader, "Theory and Implementation of the Discrete Hilbert Transform", *Proc. Symposium on Computer Processing in Communications*, 1969; A. V. Oppenheim and R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed., 2010, chapter 12: the Hilbert transform and 90-degree phase splitters.
