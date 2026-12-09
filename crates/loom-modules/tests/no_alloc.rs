@@ -1692,3 +1692,57 @@ fn chord_changes_never_allocate() {
         assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
     }
 }
+
+/// The four note sources with many keys and full lists never allocate on the
+/// audio thread: a 16-voice Note input holds up to 16 keys at once and moves
+/// through 48 pitches, so the Arpeggiator sorts a full set over four octaves,
+/// Strum spreads 16-note chords, Note repeat fills its list with Echo copies,
+/// and Note hold fills its 32-note list with ten-second notes.
+#[test]
+fn note_sources_never_allocate_with_full_lists() {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let c = &mut parts.controller;
+    let note = c.add_module("loom.io.midi-note").unwrap();
+    c.set_param_named(note, "voices", 16.0).unwrap();
+    let arp = c.add_module("loom.note.arpeggiator").unwrap();
+    c.set_param_named(arp, "octaves", 4.0).unwrap();
+    c.set_param_named(arp, "pattern", 2.0).unwrap();
+    let strum = c.add_module("loom.note.strum").unwrap();
+    c.set_param_named(strum, "voices", 16.0).unwrap();
+    c.set_param_named(strum, "direction", 3.0).unwrap();
+    let repeat = c.add_module("loom.note.repeat").unwrap();
+    c.set_param_named(repeat, "voices", 16.0).unwrap();
+    c.set_param_named(repeat, "repeats", 64.0).unwrap();
+    c.set_param_named(repeat, "time", 0.001).unwrap();
+    let hold = c.add_module("loom.note.hold").unwrap();
+    c.set_param_named(hold, "voices", 16.0).unwrap();
+    c.set_param_named(hold, "length_mode", 1.0).unwrap();
+    c.set_param_named(hold, "length", 10.0).unwrap();
+    for source in [arp, strum, repeat, hold] {
+        for port in ["pitch", "gate", "velocity", "pressure", "timbre"] {
+            // The Arpeggiator has no pressure or timbre input.
+            drop(c.connect_named(note, port, source, port));
+        }
+        for port in ["pitch", "gate"] {
+            let output = c.output_ref(source, port).unwrap();
+            c.add_probe(output, ProbeKind::MeterAndScope).unwrap();
+        }
+    }
+    c.set_running(true).unwrap();
+    c.commit().unwrap();
+    let mut left = vec![0.0; 512];
+    let mut right = vec![0.0; 512];
+    for i in 0..400usize {
+        // Control thread: allocation allowed here.
+        let key = 36 + (i % 48) as u8;
+        parts.midi.send(MidiEvent::note_on(0, 0, key, 40 + (i % 80) as u8));
+        if i >= 16 {
+            parts.midi.send(MidiEvent::note_off(0, 0, 36 + ((i - 16) % 48) as u8));
+        }
+        parts.telemetry.meters().for_each(drop);
+        parts.telemetry.scope().for_each(drop);
+        let frames = [1, 77, 128, 512][i % 4];
+        // Audio thread: no allocation allowed.
+        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+    }
+}
