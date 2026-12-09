@@ -15,13 +15,13 @@ const SHOWN: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.mod.envelope@1"),
                 PatchModule(id: 2, kind: "loom.display.scope@1"),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1"),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("env")),
                 PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (2, "out"), to: (5, "in")),
-                PatchCable(from: (3, "lowpass"), to: (2, "in")),
+                PatchCable(from: (3, "low_pass"), to: (2, "in")),
             ],
             exposed: [
                 Exposed(name: "Cutoff", module: 3, param: "cutoff"),
@@ -287,7 +287,7 @@ fn a_slot_exposes_no_displays() {
     hierarchy.definitions.get_mut(&key).unwrap().exposed.push(Exposed {
         name: "Filter out".into(),
         module: 3,
-        item: ItemRef::output("lowpass"),
+        item: ItemRef::output("low_pass"),
         range: None,
     });
     let filter = hierarchy.id_at(&path, 3).unwrap();
@@ -305,7 +305,7 @@ fn a_slot_exposes_no_displays() {
     let slot = hierarchy.path_of(made.slot).last();
     for member in [slot, 3] {
         assert_eq!(
-            hierarchy.expose(controller.graph(), &path, member, &ItemRef::output("lowpass")),
+            hierarchy.expose(controller.graph(), &path, member, &ItemRef::output("low_pass")),
             Err(DISPLAY_IN_SLOT.to_string())
         );
     }
@@ -406,7 +406,7 @@ fn unexposing_one_name_keeps_the_other() {
                 copies: 2,
                 modules: [
                     PatchModule(id: 1, kind: "loom.display.meter@1"),
-                    PatchModule(id: 2, kind: "loom.filter.multimode@1"),
+                    PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}),
                 ],
                 exposed: [
                     Exposed(name: "Meter A", module: 1, output: "out"),

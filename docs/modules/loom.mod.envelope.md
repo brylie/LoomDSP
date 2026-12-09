@@ -68,7 +68,7 @@ Curve bends every stage. At 0 the stages are straight lines. Turn it up for a fa
 
 Applies an amplitude envelope to a sine oscillator driven by MIDI notes.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Envelope"),

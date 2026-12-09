@@ -109,7 +109,7 @@ fn a_new_svf_starts_at_its_cutoff() {
         .input("in", Signal::constant(0.5))
         .render();
     for block in BLOCKS {
-        let out = added_while_playing("loom.filter.multimode", "cutoff", 200.0, "in", "lowpass", block);
-        assert_eq!(out, settled.output("lowpass"), "block {block}");
+        let out = added_while_playing("loom.filter.multimode", "cutoff", 200.0, "in", "low_pass", block);
+        assert_eq!(out, settled.output("low_pass"), "block {block}");
     }
 }

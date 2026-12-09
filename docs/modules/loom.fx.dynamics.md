@@ -7,7 +7,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 | | |
 |---|---|
 | ID | `loom.fx.dynamics` |
-| Version | 1 |
+| Version | 2 |
 | Family | Filters and effects |
 | Category | Effect |
 | Fills roles | [Effect](loom.role.effect.md) |
@@ -17,14 +17,14 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **In** (`in`) | audio, stereo | 0 | The signal to process. |
-| **Side** (`sidechain`) | audio | 0 | When connected, sets the level instead of the input. |
+| **Sidechain** (`sidechain`) | audio | 0 | When connected, sets the level instead of the input. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Out** (`out`) | audio, stereo | bipolar | The processed signal. |
-| **Gain** (`gain`) | modulation | unipolar | The gain from the threshold and ratio, from 0 to 1, to drive anything else. It leaves out match, output, and mix. |
+| **Factor** (`factor`) | modulation | unipolar | The factor applied to the signal: 1 when nothing is reduced. It leaves out match, output, and mix, to drive anything else. |
 
 ## Parameters
 
@@ -40,7 +40,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 | **Release** (`release`) | 0.01 to 2 s, logarithmic | 0.15 s | How fast the gain moves when the signal falls, as one time constant. |
 | **Detect** (`detect`) | Peak or RMS | Peak | How it reads the level: each peak, or the average power. |
 | **Match** (`match`) | Off or On | Off | Turns the result to the loudness of the input, so you compare the sound and not the level. |
-| **Output** (`output`) | -24 to 24 dB | 0 dB | The level after everything else. |
+| **Output** (`output`) | 0 to 15.848932 (shown as −∞ to +24.0 dB) | 0.0 dB | The level after everything else. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the processed signal alone. |
 
 ## Panel
@@ -86,7 +86,7 @@ Limit's ceiling applies before Match, Output, and Mix, so leave Match off when a
 
 A held saw that ducks on each note, with an envelope as the key.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Ducked Saw"),
@@ -94,7 +94,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
         PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": 1, "decay": 0.3}),
-        PatchModule(id: 4, kind: "loom.fx.dynamics@1", params: {"mode": 4, "threshold": -30, "range": 18, "release": 0.2}),
+        PatchModule(id: 4, kind: "loom.fx.dynamics@2", params: {"mode": 4, "threshold": -30, "range": 18, "release": 0.2}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],
     cables: [

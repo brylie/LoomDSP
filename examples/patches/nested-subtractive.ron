@@ -17,7 +17,7 @@ Patch(
             modules: [
                 PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
                 PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("gate")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0, "resonance": 0.6}),
+                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 1000.0, "resonance": 0.195737}),
                 // Filter envelope, scaled to +3 octaves (pitch units: 0.1 per octave).
                 PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}),
                 PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
@@ -28,7 +28,7 @@ Patch(
                 PatchCable(from: (2, "out"), to: (4, "gate")),
                 PatchCable(from: (4, "out"), to: (5, "in")),
                 PatchCable(from: (5, "out"), to: (3, "cutoff")),
-                PatchCable(from: (3, "lowpass"), to: (6, "in")),
+                PatchCable(from: (3, "low_pass"), to: (6, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((20.0, 20000.0)))],
         ),

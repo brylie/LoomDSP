@@ -177,3 +177,17 @@ A sighted user glances at the canvas and sees what connects to what before looki
 6. A sighted user beside them sees the same map drawn small, with the part of the patch in the window marked, and drags that mark to pan the canvas to another part of a large patch.
 
 Requirements: NFR-UX-06, NFR-UX-07, FR-CANVAS-13, FR-CANVAS-06. Specification: [canvas accessibility](../design/canvas-accessibility.md). Research: [overviews of node-link diagrams for screen reader users](../research/2026-11-screen-reader-graph-overviews.md).
+
+### UC12. Shape a long piece over song time (Ilmari)
+
+Goal: a track several minutes long, for an album, whose sound changes over its whole length along curves the musician draws. The patch still plays and arranges itself; the lanes shape it from bar 1 to the end.
+
+1. Open the Automation dock along the bottom of the window. With no lanes yet, press Add lane. An Automation module appears next to the others, and its first lane waits for a name. Type "Pad filter".
+2. Drag from the lane's header onto the pad filter's Cutoff knob. The lane now drives it, and its header says so.
+3. Fit the song in view, and draw the filter opening slowly over the first 64 bars, then closing at the end.
+4. Add more lanes: "Delay mix", "Drum thin", "Reverb size". Keep the one being drawn large and the others small. Collapse the drum lanes while working on the pads.
+5. Click bar 120 on the ruler, so playback starts there, and listen to the bridge without playing from bar 1.
+6. Months later there are 40 lanes across five Automation modules. They are all in the dock, numbered 1 to 40, with their names.
+7. A screen reader user moves through the lanes by name, goes inside one, and moves its points by the beat with the arrow keys.
+
+Requirements: FR-LIB-16, FR-LIB-19, FR-LIB-31, NFR-UX-02. Decision: ADR-0077. Specification: [automation lanes](../design/automation-lanes.md).

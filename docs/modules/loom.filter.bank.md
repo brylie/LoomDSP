@@ -66,7 +66,7 @@ The output is the sum of the bands times `1 / sqrt(bands)`, so one band and sixt
 
 A drone ringing in a pentatonic scale: noise through a narrow bank of eight bands from 110 Hz, raised 6 dB, since narrow bands pass little of the noise.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Scale Drone"),

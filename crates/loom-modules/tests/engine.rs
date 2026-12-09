@@ -537,8 +537,8 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
             let ap_l = c.add_module("loom.filter.all-pass").unwrap();
             let delay_r = c.add_module("loom.fx.delay-line").unwrap();
             let ap_r = c.add_module("loom.filter.all-pass").unwrap();
-            c.set_param_named(ap_l, "gain", 0.0).unwrap();
-            c.set_param_named(ap_r, "gain", 0.0).unwrap();
+            c.set_param_named(ap_l, "feedback", 0.0).unwrap();
+            c.set_param_named(ap_r, "feedback", 0.0).unwrap();
             c.connect_named(sine_l, "out", delay_l, "in").unwrap();
             c.connect_named(delay_l, "out", ap_l, "in").unwrap();
             c.connect_named(ap_l, "out", join, "left").unwrap();
@@ -623,7 +623,7 @@ fn modulation_patch_differs_from_the_same_patch_without_assignments() {
 fn plucked_string_patch_rings_at_a3() {
     // docs/design/delay.md, Worked example: `plucked-string.ron` is tuned to
     // A3 (220 Hz at 48 kHz) once `time` (212.88 samples), `delay1` (1 sample),
-    // and the 3,500 Hz SVF lowpass phase delay (~4.28 samples) are summed.
+    // and the 3,500 Hz SVF low-pass phase delay (~4.28 samples) are summed.
     let mut parts = load_raw("plucked-string.ron");
     let note = [Note {
         note: 57,
@@ -689,7 +689,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         c.set_param_named(delay, "time", 0.008).unwrap();
         let allpass = c.add_module("loom.filter.all-pass").unwrap();
         c.set_param_named(allpass, "time", 0.008).unwrap();
-        c.set_param_named(allpass, "gain", 0.9).unwrap();
+        c.set_param_named(allpass, "feedback", 0.9).unwrap();
         let out = c.add_module("loom.io.audio-out").unwrap();
         let join = c.add_module("loom.mix.join").unwrap();
         c.connect_named(join, "out", out, "in").unwrap();
@@ -703,7 +703,8 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
 
         c.add_assignment_named(mod_osc, "out", delay, "time", 0.1).unwrap();
         c.add_assignment_named(mod_osc, "out", allpass, "time", 0.1).unwrap();
-        c.add_assignment_named(mod_osc, "out", allpass, "gain", 0.1).unwrap();
+        c.add_assignment_named(mod_osc, "out", allpass, "feedback", 0.1)
+            .unwrap();
 
         let delay_ref = c.output_ref(delay, "out").unwrap();
         let allpass_ref = c.output_ref(allpass, "out").unwrap();

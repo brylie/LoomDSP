@@ -48,7 +48,7 @@ The pair holds its input to ±1000 (+60 dB) inside the module, far above any rea
 
 A frequency shifter: a saw moved up by 3 Hz, so its harmonics beat against each other. The LFO's Out and Out +90° are the sine and cosine. An Amplifier takes the result down 6 dB, since the shifted saw's peaks no longer line up.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Frequency Shifter"),

@@ -22,13 +22,13 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 
 ### The Wavetable oscillator
 
-`loom.osc.wavetable` ("Wavetable") is one more module of the Oscillator type (ADR-0017), beside Sine, Saw, Pulse, and Triangle. It has their ports, their knobs, and their rules ([oscillators](oscillators.md#rules)): an own phase with no cable, a phase cable that replaces it, a `pm` input that moves where the table is read, and the Sound source role.
+`loom.osc.wavetable` ("Wavetable") is one more module of the Oscillator type (ADR-0017), beside Sine, Saw, Pulse, and Triangle. It has their ports, their knobs, and their rules ([oscillators](oscillators.md#rules)): an own phase with no cable, a phase cable that replaces it, a `phase_mod` input that moves where the table is read, and the Sound source role.
 
 | | Name | Signal | With no cable | What it does |
 |---|---|---|---|---|
 | Input | `pitch` | pitch | 0, middle C | Sets the frequency, at 0.1 per octave. |
 | Input | `phase` | phase | own phase | Position in the cycle, from 0 to 1. A cable replaces the own phase. |
-| Input | `pm` | modulation | 0 | Moves where the table is read, in cycles, as on the [oscillators](oscillators.md#phase-modulation). |
+| Input | `phase_mod` | modulation | 0 | Moves where the table is read, in cycles, as on the [oscillators](oscillators.md#phase-modulation). |
 | Output | `out` | audio | | The wave, as the table holds it. |
 
 | Knob | Range | Default | What it does |
@@ -289,7 +289,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [x] **The top band:** from a step of 1/1,400, every harmonic up to 0.26 of the sample rate plays within 1.5 dB of its level in the frame. A dense sweep of the step checks it.
 - [x] **A pitch sweep** has no jump: at every change of level pair, the weight reaches 1 on the last level of one pair exactly where the next pair starts at 0, so both sides play the same mix. A test checks the weight on both sides of each change.
 - [x] **Read back bit for bit:** a frame of 2,048, at position 0 and at position 1, gives exactly the stored samples: with a held phase on each sample `n/2048`, and with a step of 1/4,096 on every second output, the ones whose phase lands on a sample.
-- [ ] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `pm` at audio rate, with `position` modulated at audio rate, during a table's ramp, and for the LFO's Wavetable shape (`loom-test` harness).
+- [ ] **Block sizes 1, 77, and 512** give the same output, bit for bit, for the oscillator with its own phase, with a phase cable, with `phase_mod` at audio rate, with `position` modulated at audio rate, during a table's ramp, and for the LFO's Wavetable shape (`loom-test` harness).
 - [ ] **No allocation** in `process`, also while a table is swapped in and ramped (`tests/no_alloc.rs`).
 - [ ] **The own phase:** the Wavetable oscillator moves with no cable (`tests/own_phase.rs`), and with a slot left empty it plays Basic's sine.
 - [ ] **`param_glide`:** the first assignment on `position` does not step (`tests/param_glide.rs`).

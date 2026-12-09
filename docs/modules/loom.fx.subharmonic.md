@@ -59,7 +59,7 @@ The tracker reads the input through a fixed band from 20 Hz to 2 kHz, so it work
 
 A thin saw bass with a sub an octave below at 40%.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Sub Bass"),

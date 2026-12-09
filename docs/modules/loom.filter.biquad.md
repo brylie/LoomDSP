@@ -85,7 +85,7 @@ Turning a knob glides over 10 ms. A cable into a coefficient's input is not smoo
 
 A saw through the cookbook's 1 kHz low-pass at Q 0.707, computed for 48 kHz, and down 6 dB, since a low-pass rounds the saw's edges into peaks above its own.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Cookbook Low-Pass"),

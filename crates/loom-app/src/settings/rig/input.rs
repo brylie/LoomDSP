@@ -43,7 +43,7 @@ impl App {
                 .controller
                 .graph()
                 .nodes()
-                .any(|(_, node)| node.descriptor.id == "loom.io.audio-in")
+                .any(|(_, node)| node.descriptor.id == loom_modules::io::AUDIO_IN.id)
     }
 
     /// Keeps the input stream in step with the patch and the current output.

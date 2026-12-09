@@ -7,7 +7,7 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 | | |
 |---|---|
 | ID | `loom.distort.reducer` |
-| Version | 1 |
+| Version | 2 |
 | Family | Filters and effects |
 | Category | Distortion |
 | Fills roles | [Effect](loom.role.effect.md) |
@@ -30,11 +30,11 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 |---|---|---|---|
 | **Bits** (`bits`) | 1 bit to 24 bits | 8 bits | How many bits each sample keeps. At 1 bit with Dither off, a sample quieter than half scale rounds to 0. |
 | **Rate** (`rate`) | 20 to 96000 Hz, logarithmic | 8000 Hz | How often a sample is taken and held. At or above the sample rate, every sample is taken. |
-| **Jitter** (`jitter`) | 0 to 100 % | 0 % | Moves the length of each hold at random, around the rate. |
+| **Jitter** (`jitter`) | 0 to 1 (shown as 0% to 100%) | 0% | Moves the length of each hold at random, around the rate. |
 | **Dither** (`dither`) | Off or On | Off | Adds a little noise before rounding. The grit sounds smoother and less buzzy. Silent input then gives hiss. |
 | **Smooth** (`smooth`) | Off or On | Off | Softens the steps of the hold. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the reduced signal alone. |
-| **Output** (`output`) | -24 to 24 dB | 0 dB | The level after everything else. |
+| **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after everything else. |
 
 ## Panel
 
@@ -76,7 +76,7 @@ Bits round to the nearest step and do not clip, so with Dither off silence stays
 
 A noise hat on the offbeat eighths, through the Bit Reducer at 6 bits and 8 kHz. Turn Rate down and listen to the hat ring. The example patch [Crushed Drums](../../examples/patches/crushed-drums.ron) adds a kick and a snare.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Crushed Hat"),
@@ -85,7 +85,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.mod.envelope@1", params: {"mode": 1.0, "attack": 0.0005, "decay": 0.05}),
         PatchModule(id: 3, kind: "loom.osc.noise@1"),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
-        PatchModule(id: 5, kind: "loom.distort.reducer@1", params: {"bits": 6.0, "rate": 8000.0}),
+        PatchModule(id: 5, kind: "loom.distort.reducer@2", params: {"bits": 6.0, "rate": 8000.0}),
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [

@@ -360,7 +360,10 @@ fn help_names_the_choice_a_span_follows() {
     let drive = loom_modules::registry().resolve("loom.distort.drive").unwrap();
     let help = Help::new(drive);
     let entry = help.model.params.iter().find(|p| p.name == "drive").unwrap();
-    assert_eq!(entry.details, "0 dB to +30 dB in Overdrive. Default +12 dB.");
+    assert_eq!(
+        entry.details,
+        "0 to 1 (shown as 0 dB to +30 dB in Overdrive). Default +12 dB."
+    );
 }
 
 /// Help text wraps inside the overlay, and a click on the dimmed

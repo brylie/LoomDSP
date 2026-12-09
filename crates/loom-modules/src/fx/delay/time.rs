@@ -3,8 +3,8 @@
 //! face; delay-effect.md, rules 5 to 9 and 26).
 
 use super::{
-    DIFFUSE, DIFFUSER_SECONDS, Delay, MOST_SECONDS, NOTE_NAMES, NOTES_FROM, REVERSE, REVERSE_LEAST_SECONDS,
-    REVERSE_MOST_SECONDS, RIGHT_LONGER, SHIMMER, TAPPED,
+    DIFFUSE, DIFFUSER_SECONDS, Delay, MOST_SECONDS, NOTE_NAMES, REVERSE, REVERSE_LEAST_SECONDS, REVERSE_MOST_SECONDS,
+    RIGHT_LONGER, SHIMMER, TAPPED,
 };
 use crate::clock::{rate_index, rate_seconds};
 use loom_core::Tempo;
@@ -44,7 +44,7 @@ impl Settings {
     pub(super) fn seconds(&self, tempo: Tempo) -> f64 {
         if self.in_notes {
             let note = rate_index(self.note).min(NOTE_NAMES.len() - 1);
-            rate_seconds(NOTES_FROM + note, tempo.bpm, tempo.quarters_per_bar)
+            rate_seconds(note, tempo.bpm, tempo.quarters_per_bar)
         } else {
             f64::from(self.time)
         }

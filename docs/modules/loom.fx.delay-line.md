@@ -54,7 +54,7 @@ Quality High helps on a sweeping or modulated delay where the treble matters, su
 
 Applies an echo delay to an envelope-shaped oscillator pulse.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Echo Delay"),

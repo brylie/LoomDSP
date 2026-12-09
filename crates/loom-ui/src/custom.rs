@@ -37,7 +37,8 @@ mod gpu;
 mod keys;
 mod nodes;
 mod paint;
-mod pointer;
+// Its tests' fixture is shared with `pointer/holds/tests.rs`.
+pub(crate) mod pointer;
 mod ticks;
 
 pub use frame::{FramePlan, FrameStep};

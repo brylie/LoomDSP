@@ -20,7 +20,7 @@ pub(crate) const SLOT_FILE: &str = r#"Patch(
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
                 PatchCable(from: (2, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],
             roles: ["loom.role.filter@1"],
@@ -35,7 +35,7 @@ pub(crate) const SLOT_FILE: &str = r#"Patch(
                     role: "loom.role.filter@1",
                     part: Some(3),
                     held: {
-                        Module("loom.filter.multimode@1"): Held(params: {"cutoff": 800.0, "resonance": 0.4}),
+                        Module("loom.filter.multimode@2"): Held(params: {"cutoff": 800.0, "resonance": 0.4}),
                         SubPatch("comb"): Held(params: {"cutoff": 800.0}),
                     },
                 ))),
@@ -72,14 +72,14 @@ fn the_slot_example_round_trips() {
     assert_eq!(field.part, Some(3));
     assert_eq!(field.held.len(), 2);
     assert_eq!(
-        field.held[&PartKey::Module("loom.filter.multimode@1".to_string())].params["resonance"],
+        field.held[&PartKey::Module("loom.filter.multimode@2".to_string())].params["resonance"],
         0.4
     );
     assert!(field.held.contains_key(&PartKey::SubPatch("comb".to_string())));
     assert_eq!(patch.subpatches["comb"].roles, ["loom.role.filter@1"]);
     let text = patch.to_ron().unwrap();
     assert_eq!(Patch::from_ron(&text).unwrap().to_ron().unwrap(), text);
-    assert!(text.contains("Module(\"loom.filter.multimode@1\"): Held("), "{text}");
+    assert!(text.contains("Module(\"loom.filter.multimode@2\"): Held("), "{text}");
 }
 
 /// A definition with the role's ports and exposed items fits; one missing

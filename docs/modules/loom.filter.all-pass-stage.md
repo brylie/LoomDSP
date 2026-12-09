@@ -54,7 +54,7 @@ The frequency input adds pitch at 0.1 per octave.
 
 A four-stage phaser: a saw through four first-order stages, all swept by one slow LFO, then mixed with the dry saw by an Add. Four stages give two notches.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Four-Stage Phaser"),

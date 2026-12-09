@@ -55,7 +55,7 @@ The cutoff input adds pitch at 0.1 per octave.
 
 A saw through a 48 dB low-pass, with a slow LFO sweeping the cutoff one and a half octaves either way. A Scale sets the depth: a factor of 0.15 gives ±1.5 octaves.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Steep Sweep"),

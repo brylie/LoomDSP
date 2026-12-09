@@ -67,12 +67,12 @@ Use Voice assigner to play notes from any source on several voices: a sequencer,
 
 A clock plays a random melody, one note per beat, on 8 voices. Each note's release tail overlaps the next note on another voice.
 
-```ron
+```ron example
 Patch(
     version: 1,
     metadata: Metadata(name: "Random melody on 8 voices"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1"),
+        PatchModule(id: 1, kind: "loom.clock.clock@2"),
         PatchModule(id: 2, kind: "loom.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 3, kind: "loom.voice.assign@1", params: {"voices": 8, "mode": 0}),
         PatchModule(id: 4, kind: "loom.osc.saw@1"),

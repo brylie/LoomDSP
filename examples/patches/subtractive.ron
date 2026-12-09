@@ -10,7 +10,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 3, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.filter.multimode@1", params: {"cutoff": 300.0, "resonance": 0.6}, position: Some((870.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.195737}, position: Some((870.0, 0.0))),
         // Filter envelope, scaled to +3 octaves (pitch units: 0.1 per octave).
         PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}, position: Some((240.0, 180.0))),
         PatchModule(id: 6, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
@@ -32,9 +32,9 @@ Patch(
         PatchCable(from: (5, "out"), to: (6, "in")),
         PatchCable(from: (6, "out"), to: (4, "cutoff")),
         PatchCable(from: (1, "gate"), to: (7, "gate")),
-        PatchCable(from: (4, "lowpass"), to: (8, "in")),
+        PatchCable(from: (4, "low_pass"), to: (8, "in")),
         PatchCable(from: (7, "out"), to: (8, "level")),
         PatchCable(from: (8, "out"), to: (9, "in")),
-        PatchCable(from: (4, "lowpass"), to: (11, "in")),
+        PatchCable(from: (4, "low_pass"), to: (11, "in")),
     ],
 )

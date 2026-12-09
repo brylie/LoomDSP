@@ -45,7 +45,7 @@ fn two_keys(parts: &mut EngineParts) -> ModuleId {
     let bar = c.add_module("loom.phase.trigger").unwrap();
     c.set_param_named(scale, "scales", 2.0).unwrap();
     c.set_param_named(scale, "root2", 7.0).unwrap();
-    c.connect_named(bar, "trigger", scale, "next").unwrap();
+    c.connect_named(bar, "trigger", scale, "clock").unwrap();
     scale
 }
 
@@ -109,7 +109,7 @@ fn a_loop_through_the_follow_edge_delays_its_cable() {
         let scale = c.add_module("loom.pitch.scale").unwrap();
         let follower = early.unwrap_or_else(|| c.add_module("test.follow").unwrap());
         let out = c.add_module("loom.io.audio-out").unwrap();
-        c.connect_named(follower, "root", scale, "next").unwrap();
+        c.connect_named(follower, "root", scale, "clock").unwrap();
         c.connect_named(follower, "root", out, "in").unwrap();
         let report = c.commit().unwrap().clone();
         assert_eq!(report.loops.len(), 1, "follower first: {follower_first}");
@@ -143,7 +143,7 @@ fn a_loop_through_the_follow_edge_and_an_assignment_delays_each_once() {
     let scale = c.add_module("loom.pitch.scale").unwrap();
     let follower = c.add_module("test.follow").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(follower, "root", scale, "next").unwrap();
+    c.connect_named(follower, "root", scale, "clock").unwrap();
     c.connect_named(follower, "root", out, "in").unwrap();
     let id = c.add_assignment_named(follower, "notes", scale, "mode", 0.5).unwrap();
     let report = c.commit().unwrap().clone();
@@ -165,7 +165,7 @@ fn only_a_patch_follower_makes_a_follow_edge() {
     let follower = c.add_module("test.follow").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(follower, "scale", 1.0).unwrap();
-    c.connect_named(follower, "root", scale, "next").unwrap();
+    c.connect_named(follower, "root", scale, "clock").unwrap();
     c.connect_named(scale, "root", out, "in").unwrap();
     let report = c.commit().unwrap().clone();
     assert!(
@@ -228,7 +228,7 @@ fn a_poly_next_gives_one_scale_buffer() {
     let follower = c.add_module("test.follow").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.set_param_named(voices, "voices", 4.0).unwrap();
-    c.connect_named(voices, "out", scale, "next").unwrap();
+    c.connect_named(voices, "out", scale, "clock").unwrap();
     c.connect_named(follower, "root", out, "in").unwrap();
     let report = c.commit().unwrap().clone();
     let output = OutputRef {
@@ -340,7 +340,7 @@ fn the_loop_breaker_picks_a_member_that_does_not_wait_on_a_follow_edge() {
     let s = c.add_module("loom.pitch.scale").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
     c.connect_named(a, "out", q, "in").unwrap();
-    c.connect_named(q, "root", s, "next").unwrap();
+    c.connect_named(q, "root", s, "clock").unwrap();
     c.connect_named(a, "out", s, "select").unwrap();
     c.connect_named(q, "root", a, "a").unwrap();
     c.connect_named(s, "root", a, "b").unwrap();

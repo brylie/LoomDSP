@@ -72,7 +72,7 @@ fn uniform_fills_each_tenth_of_the_range() {
 #[test]
 fn centred_prefers_the_middle() {
     let trigger = clock(20_000);
-    let mut m = random(&[("shape", 1.0)]);
+    let mut m = random(&[("distribution", 1.0)]);
     let [out, _] = render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64);
     let count = |low: f32, high: f32| out.iter().step_by(2).filter(|&&v| v >= low && v < high).count();
     let middle = count(0.4, 0.6);
@@ -106,7 +106,7 @@ fn the_two_outputs_are_independent() {
 fn a_walk_stays_in_the_range_and_covers_it() {
     let trigger = clock(50_000);
     for step in [0.1, 1.0] {
-        let mut m = random(&[("mode", 1.0), ("step", step), ("low", -2.0), ("high", 3.0)]);
+        let mut m = random(&[("mode", 1.0), ("walk_size", step), ("low", -2.0), ("high", 3.0)]);
         for out in render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64) {
             let (min, max) = out
                 .iter()
@@ -121,7 +121,7 @@ fn a_walk_stays_in_the_range_and_covers_it() {
 #[test]
 fn a_walk_moves_by_at_most_the_step() {
     let trigger = clock(10_000);
-    let mut m = random(&[("mode", 1.0), ("step", 0.05)]);
+    let mut m = random(&[("mode", 1.0), ("walk_size", 0.05)]);
     let [out, _] = render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64);
     for pair in out.windows(2) {
         assert!((pair[1] - pair[0]).abs() <= 0.05 + 1e-5, "{pair:?}");
@@ -143,7 +143,7 @@ fn edges_bounce() {
 #[test]
 fn a_moved_range_rescales_the_walk() {
     let trigger = clock(2_000);
-    let mut m = random(&[("mode", 1.0), ("step", 0.5)]);
+    let mut m = random(&[("mode", 1.0), ("walk_size", 0.5)]);
     let [before, _] = render(m.as_mut(), &trigger, &vec![0.0; trigger.len()], 64);
     assert!(before.iter().all(|v| (0.0..=1.0).contains(v)));
     m.set_param(RANDOM.param_index("low").unwrap(), 5.0);
@@ -232,7 +232,7 @@ fn a_reset_in_walk_mode_ends_a_glide_at_the_middle() {
     trigger[0] = 1.0;
     let mut reset = vec![0.0; 1_000];
     reset[500] = 1.0;
-    let mut m = random(&[("mode", 1.0), ("step", 1.0), ("glide", 1.0)]);
+    let mut m = random(&[("mode", 1.0), ("walk_size", 1.0), ("glide", 1.0)]);
     let [out, _] = render(m.as_mut(), &trigger, &reset, 64);
     assert_ne!(out[499], 0.5);
     assert!(out[500..].iter().all(|&v| v == 0.5));
@@ -277,9 +277,9 @@ fn a_change_of_shape_does_not_shift_the_stream() {
     let trigger = clock(4);
     let reset = vec![0.0; trigger.len()];
     let values = |shape: [f32; 2]| {
-        let mut m = random(&[("shape", shape[0])]);
+        let mut m = random(&[("distribution", shape[0])]);
         let [first, _] = render(m.as_mut(), &trigger, &reset, 64);
-        m.set_param(RANDOM.param_index("shape").unwrap(), shape[1]);
+        m.set_param(RANDOM.param_index("distribution").unwrap(), shape[1]);
         let [second, _] = render(m.as_mut(), &trigger, &reset, 64);
         (first, second)
     };

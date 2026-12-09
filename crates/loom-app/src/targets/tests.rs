@@ -177,11 +177,11 @@ fn prefixes_and_errors() {
     assert!(matches!(input, Part::Port(PortRef { output: false, .. })));
     assert_eq!(name(graph, h, input), Some(format!("{svf}:input:cutoff")));
     assert!(matches!(
-        find(graph, h, svf, "output:lowpass"),
+        find(graph, h, svf, "output:low_pass"),
         Ok(Part::Port(PortRef { output: true, .. }))
     ));
-    let error = find(graph, h, svf, "input:lowpass").unwrap_err();
-    assert!(error.contains("no input `lowpass`"), "{error}");
+    let error = find(graph, h, svf, "input:low_pass").unwrap_err();
+    assert!(error.contains("no input `low_pass`"), "{error}");
     let error = find(graph, h, svf, "output:cutoff").unwrap_err();
     assert!(error.contains("no output `cutoff`"), "{error}");
     assert_eq!(find(graph, h, 999, "cutoff"), Err("no module 999".to_string()));
