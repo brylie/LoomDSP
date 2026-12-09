@@ -263,3 +263,28 @@ fn a_scheduled_note_steals_with_a_one_sample_low() {
 fn module_reset_returns_to_the_start() {
     chord(3.0, 0.01).param("seed", 2.0).check_reset();
 }
+
+/// Equal pitches keep input voice order in both directions: under Down the
+/// two Cs on voices 1 and 2 still play voice 1 first.
+#[test]
+fn equal_pitches_keep_voice_order_both_ways() {
+    for direction in [0.0, 1.0] {
+        let render = Harness::new(&STRUM)
+            .frames(2_000)
+            .param("direction", direction)
+            .param("time", 0.005)
+            .bundle_input("pitch", vec![pitch(7), pitch(0), pitch(0)])
+            .bundle_input(
+                "velocity",
+                vec![Signal::constant(1.0), Signal::constant(0.3), Signal::constant(0.6)],
+            )
+            .bundle_input("gate", (0..3).map(|_| gate(100, 1_500)).collect())
+            .check_block_sizes();
+        let velocities: Vec<f32> = played(&render, 8)
+            .iter()
+            .filter(|note| note.pitch == 0.0)
+            .map(|note| note.velocity)
+            .collect();
+        assert_eq!(velocities, vec![0.3, 0.6], "direction {direction}");
+    }
+}

@@ -226,39 +226,41 @@ impl Strum {
     /// reversed for Down, or shuffled for Random.
     fn order(&mut self, chord: &mut [usize; MAX_VOICES], len: usize, direction: Direction) {
         let chord = &mut chord[..len];
-        let pitch = |voice: usize, reader: &NoteReader| reader.note(voice).pitch;
-        // An insertion sort: stable, and at most 16 notes.
-        for i in 1..chord.len() {
-            let mut j = i;
-            while j > 0 && pitch(chord[j - 1], &self.reader) > pitch(chord[j], &self.reader) {
-                chord.swap(j - 1, j);
-                j -= 1;
-            }
-        }
         let down = match direction {
-            Direction::Up => false,
+            Direction::Up | Direction::Random => false,
             Direction::Down => true,
             Direction::Alternate => {
                 let down = self.down_next;
                 self.down_next = !down;
                 down
             }
-            Direction::Random => {
-                // Fisher-Yates, one draw per note, from the last place down.
-                for i in (1..chord.len()).rev() {
-                    let j = ((self.rng.draw() * (i + 1) as f32) as usize).min(i);
-                    chord.swap(i, j);
-                }
-                // The first note's place is fixed once the others are, but
-                // it still takes its draw, so a chord of n notes draws n.
-                if !chord.is_empty() {
-                    self.rng.draw();
-                }
-                false
-            }
         };
-        if down {
-            chord.reverse();
+        let pitch = |voice: usize, reader: &NoteReader| reader.note(voice).pitch;
+        // An insertion sort by pitch, low first or high first: stable, so
+        // equal pitches keep input voice order both ways, and at most 16
+        // notes.
+        for i in 1..chord.len() {
+            let mut j = i;
+            while j > 0 && {
+                let (a, b) = (pitch(chord[j - 1], &self.reader), pitch(chord[j], &self.reader));
+                if down { a < b } else { a > b }
+            } {
+                chord.swap(j - 1, j);
+                j -= 1;
+            }
+        }
+        if direction == Direction::Random {
+            // Fisher-Yates over the Up order, one draw per note, from the
+            // last place down.
+            for i in (1..chord.len()).rev() {
+                let j = ((self.rng.draw() * (i + 1) as f32) as usize).min(i);
+                chord.swap(i, j);
+            }
+            // The first note's place is fixed once the others are, but it
+            // still takes its draw, so a chord of n notes draws n.
+            if !chord.is_empty() {
+                self.rng.draw();
+            }
         }
     }
 }
@@ -315,7 +317,9 @@ impl Module for Strum {
             if len > 0 {
                 let direction = direction.map_or(frame, self.direction, Direction::from_value);
                 let time = time.at_or(frame, self.time);
-                let time = if time.is_finite() { time.clamp(0.0, 0.25) } else { 0.0 };
+                // The parameter's own clamp: NaN reads as the default, and a
+                // time below the floor of the time mapping as 0.
+                let time = STRUM.params[Self::TIME].clamp(time);
                 self.order(&mut chord, len, direction);
                 for (place, &voice) in chord[..len].iter().enumerate() {
                     let delay = (f64::from(time) * place as f64 * f64::from(self.sample_rate)).round() as u64;
