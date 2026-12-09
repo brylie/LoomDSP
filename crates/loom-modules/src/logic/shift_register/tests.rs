@@ -307,11 +307,51 @@ fn a_modulated_seed_refills_on_its_frame() {
         &mut parts,
         &[(ShiftRegister::SEED, &seed)],
     );
-    let seeded = register(&[(ShiftRegister::SEED, 7.0)]);
+    let seeded = seeded(7.0);
     let first = register(&[]);
     assert_eq!(module.stages, seeded.stages);
     for (k, out) in outs.iter().take(OUTPUTS).enumerate() {
         assert_eq!(out[1], first.stages[k], "out{} before the change", k + 1);
         assert_eq!(out[2], seeded.stages[k], "out{} on the change", k + 1);
     }
+}
+
+/// A register given `seed`, after the one frame on which it refills.
+fn seeded(seed: f32) -> ShiftRegister {
+    let mut module = register(&[(ShiftRegister::SEED, seed)]);
+    play(&mut module, &[0.0], &[0.0], &[0.0]);
+    module
+}
+
+/// A new seed refills the stages on the next frame with the mode in use:
+/// Values, when an assignment moves the mode there from Gates.
+#[test]
+fn a_new_seed_refills_with_the_mode_in_use() {
+    let mut module = register(&[]);
+    module.set_param(ShiftRegister::SEED, 7.0);
+    let still = [0.0];
+    let mut outs = vec![vec![0.0; 1]; OUTPUTS + 1];
+    let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+    loom_core::testing::run_assigned(
+        &mut module,
+        RATE,
+        &[&still, &still, &still],
+        &[true, true, true],
+        &mut parts,
+        &[(ShiftRegister::MODE, &[1.0])],
+    );
+    let values = seeded_values(7.0);
+    assert_eq!(module.stages, values);
+    assert!(
+        module.stages.iter().any(|&v| v != 0.0 && v != 1.0),
+        "the stages hold values, not gates: {:?}",
+        module.stages
+    );
+}
+
+/// The stages of a register in Values mode given `seed`, after one frame.
+fn seeded_values(seed: f32) -> [f32; STAGES] {
+    let mut module = register(&[(ShiftRegister::MODE, 1.0), (ShiftRegister::SEED, seed)]);
+    play(&mut module, &[0.0], &[0.0], &[0.0]);
+    module.stages
 }

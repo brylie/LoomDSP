@@ -205,10 +205,10 @@ impl Function {
 
 impl Module for Function {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let function = io.param(Self::FUNCTION);
         let ([a, b], [out]) = io.split::<2, 1>();
-        let choice = self.choice;
-        for ((out, &a), &b) in out.iter_mut().zip(a).zip(b) {
-            *out = choice.apply(a, b);
+        for (i, ((out, &a), &b)) in out.iter_mut().zip(a).zip(b).enumerate() {
+            *out = function.map_or(i, self.choice, Choice::from_value).apply(a, b);
         }
     }
 

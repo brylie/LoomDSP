@@ -51,6 +51,7 @@ Applies one chosen function to A, and to B where the function takes two values.
 | Cosine | cos(2π A) | no |
 
 - **Power and Root keep A's sign.** *Why:* a bipolar signal stays bipolar, and a negative A never gives NaN.
+- **`function` is read on each frame,** so an assignment on it changes the function from that frame.
 - **sign(0) is 0,** for both zeros, in Power, Root, and Sign. With a negative exponent, an A within 1e-9 of 0 gives 0, the same guard as Divide ([MT-MATH-01](p1-modules.md#arithmetic-mt-math-01)). *Why:* an LFO crossing 0 into Power with B = −1 would otherwise jump between the largest numbers of each sign.
 - **B's normal is 1.** So Power and Root pass A until B is patched, the roundings go to whole numbers, and Mean is the midpoint of A and 1.
 - **The base of Exponential and Logarithm is e,** the mathematical functions. Convert does pitch and decibels.
@@ -83,7 +84,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 - **A NaN on `in`** in Values mode is stored as IEEE gives, as Function passes it.
 - **`stepped`** is the sum of stages 1 to 8, stage k weighted 2^−k. In Gates mode it is the eight stages read as a binary number from 0 to 255/256, with stage 1 the highest bit.
 - **At the start and on `reset`,** every stage gets a seeded value (in Gates mode, high or low with even odds), and the random stream starts again from the seed (rule 1). *Why:* a Gates loop with a change of 0 that started all low would stay silent forever.
-- **A changed seed** refills every stage and restarts the stream on the frame it changes, as a reset does.
+- **A changed seed** refills every stage and restarts the stream on the frame it changes, as a reset does, with the mode in use on that frame.
 - **On one frame,** `reset` comes before `clock`, so that clock shifts the new state.
 - **Each voice and each side has its own stream,** with the voice and the side mixed into the seed ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27).
 - **A state copy keeps every stage.** Only its stream starts again from the seed, for the copy's own voice and side (stereo rule 27). *Why:* a swap must not change the pattern that plays. A reset or a new seed that reaches the copy before it runs refills its stages for its own voice and side, as a fresh module's are.
@@ -140,7 +141,7 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 - **Burst:** `count` repeats from the edge, whatever the input does after it. `end` fires with the last repeat.
 - **On one frame:** `reset`, the input's fall, its rise, then a repeat that is due. An input that is high at a reset must fall and rise again. A new edge drops the running repeats without `end`.
 - **`gate`** is high for `width` of each spacing, rounded to whole frames, with two guards: it is high for at least one frame, so a Width of 0 still gives a one-frame gate, and low for at least one frame before the next repeat, so a Width of 1 still gives a gap. The spacing is never shorter than two frames. In While high mode, the input's fall ends a high `gate` at once.
-- **A new rising edge** restarts the repeats from that edge, in both modes.
+- **A new rising edge** restarts the repeats from that edge, in both modes. A `gate` that is still high then stays high with no gap, as Gate Shaper's Restart does ([p2 modules](p2-modules.md#gate-shaper-mt-gate-01)): `trigger` marks the new start.
 - **Notes** take the tempo and the time signature at each repeat. Like Gate Shaper's notes, they use the tempo and not the moving position, so they work while the transport is stopped.
 - **`reset`** stops the repeats and lowers `gate`. `end` does not fire.
 - **Unused controls hide:** `count` shows only in Burst mode, and one of `time` and `note` shows by `time_mode` (ADR-0030).
@@ -162,12 +163,14 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, and r
 - [x] Function gives each choice's value at chosen points, with the guards at 0, negative values, 1e-9, huge values, and NaN, and never infinity (`function` tests).
 - [x] Function ignores B for the functions that do not use it.
 - [x] Function's Power and Root give 0 at A = ±0, and at A within 1e-9 of 0 with B below 0 (`power_and_root_at_zero_give_zero`).
+- [x] Function follows an assignment on `function` on each frame (`a_modulated_function_applies_on_its_frame`).
 - [x] Shift Register with `source` Loop at change 0 repeats with period `length` for 1000 clocks.
 - [x] Shift Register with `source` Input puts the input on `out{k}` k clocks later.
 - [x] Shift Register's `stepped` equals its eight stages as bits.
 - [x] Shift Register's changes come at the chance set, and the same seed gives the same output.
 - [x] Shift Register: a reset and a clock on one frame shift the new state.
 - [x] Shift Register's `in` uses the gate thresholds in Gates mode, and the stages start seeded.
+- [x] Shift Register: a new seed refills with the mode in use, which an assignment may move (`a_new_seed_refills_with_the_mode_in_use`).
 - [x] Shift Register: a state copy with `source` Input keeps every stage on the copy's own side (`a_copy_keeps_its_stages`), draws its changes from its own stream (`a_copy_draws_changes_from_its_own_stream`), and refills for its own side after a reset or a new seed before it runs (`a_reset_copy_refills_for_its_own_side`, `a_new_seed_on_a_copy_refills_for_its_own_side`).
 - [x] Repeater fires repeat k at k spacings from the edge, at block sizes 1, 77, and 512, with a spacing that is not a whole number of frames.
 - [x] Repeater: a burst of N gives N triggers and `end` with the last; While high stops at the fall, with `end` on the fall; a new edge restarts and fires no `end` for the run it drops.

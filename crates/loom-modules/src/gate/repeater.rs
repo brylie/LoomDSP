@@ -282,7 +282,7 @@ impl Repeater {
     /// Fires a repeat on this frame: the trigger, and the gate for `width`
     /// of the spacing, ending at least one frame before the next repeat.
     fn fire(&mut self, run: &mut Run, spacing: f64, width: f32) {
-        run.fired += 1;
+        run.fired = run.fired.saturating_add(1);
         run.due += spacing;
         let next_frame = (run.due - run.tolerance()).ceil() as u64;
         // Frames until the next repeat: at least 2, as the spacing is.

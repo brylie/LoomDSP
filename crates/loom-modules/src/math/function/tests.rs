@@ -159,3 +159,24 @@ fn an_unknown_parameter_changes_nothing() {
     module.set_param(FUNCTION.params.len(), 0.0);
     assert_eq!(module.choice, Choice::Root);
 }
+
+/// An assignment on `function` picks the function on each frame: Power on
+/// the first two frames, then Cosine, which gives 1 at A = 0.
+#[test]
+fn a_modulated_function_applies_on_its_frame() {
+    let mut module = Function { choice: Choice::Power };
+    let a = [0.0; 4];
+    let b = [1.0; 4];
+    let function = [0.0, 0.0, 13.0, 13.0];
+    let mut out = vec![0.0; 4];
+    loom_core::testing::run_assigned(
+        &mut module,
+        48_000.0,
+        &[&a, &b],
+        &[true, true],
+        &mut [out.as_mut_slice()],
+        &[(Function::FUNCTION, &function)],
+    );
+    assert_eq!(Choice::from_value(13.0), Choice::Cosine);
+    assert_eq!(out, [0.0, 0.0, 1.0, 1.0]);
+}

@@ -59,7 +59,7 @@ Passes gates or values down a chain of stages on each clock, and adds the first 
 
 Use Shift Register for patterns that repeat and slowly change. When Source is Loop, the last stage of the loop, set by Length, feeds the first again, so with Change at 0 the first Length stages repeat for ever. Turn Change up a little and the pattern changes now and then as it comes round; at 100% in Gates mode it inverts each time round. When Source is Input, stage 1 takes the input on each clock, so each output is the input one clock later than the one before it.
 
-In Gates mode each stage is high or low; Stepped reads the first eight stages as one number, which makes a stepped melody from a gate pattern. In Values mode each stage holds a value from 0 to 1. The stages start from the seed, so a loop plays from the first clock, and Reset starts them again.
+In Gates mode each stage is high or low; Stepped reads the first eight stages as one number, which makes a stepped melody from a gate pattern. In Values mode each stage holds a value: the seed and the changes on the way round give values from 0 to 1, and Source set to Input takes the input as it is. The stages start from the seed, so a loop plays from the first clock, and Reset starts them again.
 
 ## Example patch
 

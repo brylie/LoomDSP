@@ -369,3 +369,19 @@ fn an_unknown_parameter_changes_nothing() {
         )
     );
 }
+
+/// The count of repeats in a run stops at its largest value, so a run
+/// that goes on for weeks still ends with `end` on its fall.
+#[test]
+fn the_repeat_count_saturates() {
+    let mut module = repeater(&[]);
+    let mut run = Run {
+        burst: false,
+        edge: 0.0,
+        due: 0.0,
+        fired: u32::MAX,
+        repeating: true,
+    };
+    module.fire(&mut run, 10.0, 0.5);
+    assert_eq!(run.fired, u32::MAX);
+}

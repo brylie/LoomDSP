@@ -366,11 +366,9 @@ impl Module for ShiftRegister {
             Self::SOURCE => self.input = value >= 0.5,
             Self::LENGTH => self.length = value,
             Self::CHANGE => self.change = value,
-            Self::SEED => {
-                self.seed = seed_from(value);
-                self.active = self.seed;
-                self.restart(self.values);
-            }
+            // The stages refill on the next frame, where `process` reads
+            // the mode in use, which an assignment may move.
+            Self::SEED => self.seed = seed_from(value),
             _ => {}
         }
     }
