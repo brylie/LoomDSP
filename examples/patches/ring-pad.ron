@@ -1,0 +1,43 @@
+// A pad through two Ring Modulators: a slow own sine for tremolo, then a
+// fast one for a metallic ring. Play it from a keyboard and hold the keys.
+//
+// The first Ring Modulator sits at AM, the middle of Mix, with its own
+// sine at 5 Hz. Its level rises and falls five times a second: a tremolo.
+// The second plays its own sine at 740 Hz, and Mix at 40% ring adds the
+// sum and difference of each harmonic and 740 Hz. Those partials are not
+// harmonics of the note, so the pad turns bell-like and metallic. Turn its
+// Frequency to hear the ring move between clangorous and nearly in tune,
+// and turn Mix to Ring to lose the note's own pitch. Patch an oscillator
+// into Modulator to replace the own sine, and it follows what it plays.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Ring Pad",
+        description: "A pad with a slow Ring Modulator for tremolo and a fast one for a metallic ring.",
+        tags: ["pad", "ring modulation", "tremolo"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 1400.0, "resonance": 0.0479128}, position: Some((570.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.fx.ring@1", label: Some("Tremolo"), params: {"mix": 0.5, "frequency": 5.0}, position: Some((900.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.fx.ring@1", label: Some("Metal"), params: {"mix": 0.4, "frequency": 740.0}, position: Some((1200.0, 0.0))),
+        // A slow amplitude envelope and VCA, for a pad.
+        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"attack": 0.15, "decay": 0.4, "sustain": 0.8, "release": 0.8}, position: Some((1200.0, 360.0))),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.6}, position: Some((1530.0, 240.0))),
+        PatchModule(id: 8, kind: "loom.io.audio-out@1", position: Some((1770.0, 240.0))),
+        // The patch transport: 120 BPM, 4/4, running.
+        PatchModule(id: 9, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (3, "low_pass"), to: (4, "in")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (1, "gate"), to: (6, "gate")),
+        PatchCable(from: (5, "out"), to: (7, "in")),
+        PatchCable(from: (6, "out"), to: (7, "level")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+    ],
+)

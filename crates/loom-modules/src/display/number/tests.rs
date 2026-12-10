@@ -13,6 +13,7 @@ fn shown(value: f32, connected: bool, show: usize) -> String {
         params: &[VALUE as f32],
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
     })
 }
 
@@ -26,6 +27,7 @@ fn show_as_starts_at_value() {
         params: &[],
         tempo: 120.0,
         quarters_per_bar: 4.0,
+        inputs_cabled: 0,
     };
     assert_eq!(text(&read), "0.250");
 }
@@ -76,6 +78,7 @@ fn the_readout_follows_the_choice_the_module_played() {
             params: &[knob as f32],
             tempo: 120.0,
             quarters_per_bar: 4.0,
+            inputs_cabled: 0,
         })
     };
     assert_eq!(read(VALUE, PERCENT), "25.0 %");

@@ -57,6 +57,11 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
     if spec.options.centred.is_some() {
         return spec.value_text(value);
     }
+    // A mix with a named middle reads in its words, "70% ring"
+    // (`ParamSpec::mix_words`; shapers.md, Ring Modulator).
+    if spec.options.mix_words.is_some() {
+        return spec.value_text(value);
+    }
     // A 0-to-1 value that is a gain reads in whole dB, "+9 dB"
     // (`ParamSpec::reads_in_db`; shapers.md, Parameters).
     if spec.db_span().is_some() {

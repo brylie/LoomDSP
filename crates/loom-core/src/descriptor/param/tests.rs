@@ -438,7 +438,28 @@ fn unplugged_says_what_an_input_plays_and_what_a_cable_leaves_unused() {
         Some(Unplugged {
             input: "phase",
             plays: &["runs at its own rate", ""],
+            cabled: "drives the module in every mode",
             unused: &["rate"],
+        })
+    );
+    assert_eq!(base.options.unplugged, None);
+    assert_eq!(spec.options.choices, base.options.choices);
+}
+
+/// `sets_unplugged` sets what an input plays with no cable from a
+/// parameter with no choices, with its own words for a cable (ADR-0078),
+/// and changes nothing else.
+#[test]
+fn sets_unplugged_says_what_a_source_parameter_plays_and_what_a_cable_does() {
+    let base = std::hint::black_box(param("frequency", 0.1, 20_000.0, 100.0, "Hz"));
+    let spec = base.sets_unplugged("mod", &["plays its own sine"], "replaces the own sine", &[]);
+    assert_eq!(
+        spec.options.unplugged,
+        Some(Unplugged {
+            input: "mod",
+            plays: &["plays its own sine"],
+            cabled: "replaces the own sine",
+            unused: &[],
         })
     );
     assert_eq!(base.options.unplugged, None);
@@ -565,6 +586,112 @@ fn centred_words_need_a_centre() {
         above_typed: "",
     });
     assert!(empty.check_choices().unwrap_err().contains("empty"));
+}
+
+/// The Ring Modulator's Mix words for a test.
+const RING_MIX: MixWords = MixWords {
+    dry: "Dry",
+    middle: "AM",
+    wet: "Ring",
+    middle_width: 0.02,
+};
+
+/// A mix from 0 to 1 that reads as the Ring Modulator's does.
+fn ring_mix() -> ParamSpec {
+    param("mix", 0.0, 1.0, 1.0, "").mix_words(&RING_MIX)
+}
+
+/// Mix words follow the value: "Dry" at 0 only, "AM" from 0.48 to 0.52,
+/// "Ring" at 1 only, and a share with the top's word between, from 1% to
+/// 99% (shapers.md, Ring Modulator parameters).
+#[test]
+fn mix_words_follow_the_value() {
+    let spec = ring_mix();
+    for (value, text) in [
+        (0.0, "Dry"),
+        (0.001, "1% ring"),
+        (0.3, "30% ring"),
+        (0.479, "48% ring"),
+        (0.48, "AM"),
+        (0.5, "AM"),
+        (0.52, "AM"),
+        (0.521, "52% ring"),
+        (0.7, "70% ring"),
+        (0.999, "99% ring"),
+        (1.0, "Ring"),
+    ] {
+        assert_eq!(spec.value_text(value), text, "{value}");
+    }
+    assert_eq!(spec.range_text(), "0 to 1 (shown as Dry to Ring)");
+    assert_eq!(spec.default_text(), "Ring");
+}
+
+/// A mix with words is typed as a number, a word, or a share of the way
+/// to the top, with or without the top's word.
+#[test]
+fn mix_words_are_typed_as_numbers_or_words() {
+    let spec = ring_mix();
+    for (text, value) in [
+        ("0.7", 0.7),
+        ("dry", 0.0),
+        ("Ring", 1.0),
+        ("am", 0.5),
+        ("70% ring", 0.7),
+        ("70 ring", 0.7),
+        ("70%", 0.7),
+        ("300% ring", 1.0),
+    ] {
+        assert_eq!(spec.parse_value_text(text), Ok(value), "{text}");
+    }
+    for text in ["wet", "ring 70", "%"] {
+        assert!(spec.parse_value_text(text).is_err(), "{text}");
+    }
+}
+
+/// A mix narrowed on a surface reads and is typed as a share of its own
+/// range, because mix words name places on the full range: at 0.2 to 0.6
+/// the bottom is not "Dry", and "AM" is not a word it takes. The full
+/// range keeps its words.
+#[test]
+fn a_narrowed_mix_reads_as_a_share() {
+    let full = ring_mix();
+    let narrow = full.in_range(ParamRange::new(0.2, 0.6)).as_share(&full);
+    assert_eq!(narrow.value_text(0.2), "0%");
+    assert_eq!(narrow.value_text(0.4), "50%");
+    assert!(narrow.parse_value_text("am").is_err());
+    let typed = narrow.parse_value_text("50%").unwrap();
+    assert!((typed - 0.4).abs() < 1e-6, "{typed}");
+    let whole = full.in_range(ParamRange::new(0.0, 1.0)).as_share(&full);
+    assert_eq!(whole.value_text(0.0), "Dry");
+    assert_eq!(whole.value_text(0.5), "AM");
+}
+
+/// The registry refuses mix words beside another kind of value text, with
+/// an empty word, or with a middle width outside 0 to 0.5.
+#[test]
+fn mix_words_stand_alone() {
+    assert_eq!(ring_mix().check_choices(), Ok(()));
+    let percent = ring_mix().percent();
+    assert!(percent.check_choices().unwrap_err().contains("mix words have no"));
+    static EMPTY: MixWords = MixWords { middle: "", ..RING_MIX };
+    assert!(
+        ring_mix()
+            .mix_words(&EMPTY)
+            .check_choices()
+            .unwrap_err()
+            .contains("empty")
+    );
+    static WIDE: MixWords = MixWords {
+        middle_width: 0.5,
+        ..RING_MIX
+    };
+    assert!(
+        ring_mix()
+            .mix_words(&WIDE)
+            .check_choices()
+            .unwrap_err()
+            .contains("width")
+    );
 }
 
 /// A drive from 0 to 1 that reads as a gain, as the Shaper's: +36 dB at 1.

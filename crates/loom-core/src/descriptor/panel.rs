@@ -639,6 +639,17 @@ pub struct PanelRead<'a> {
     pub tempo: f64,
     /// Quarter notes in a bar of the time signature now.
     pub quarters_per_bar: f64,
+    /// Which inputs have a cable: bit `i` for input `i` (a module has at
+    /// most 64). A line that speaks of a cable reads it, such as the Ring
+    /// Modulator's "Modulated by a cable." (shapers.md, rule 34).
+    pub inputs_cabled: u64,
+}
+
+impl PanelRead<'_> {
+    /// True when input `index` has a cable.
+    pub fn is_cabled(&self, index: usize) -> bool {
+        index < 64 && self.inputs_cabled & (1 << index) != 0
+    }
 }
 
 /// The kinds of widget a panel can hold. More come with later phases.
@@ -1249,11 +1260,18 @@ impl ModuleDescriptor {
                 if self.input_index(unplugged.input).is_none() {
                     return problem("no such input");
                 }
+                // A mode gives one entry per choice (ADR-0066); a
+                // parameter with no choices sets the source, and says it
+                // in one entry (ADR-0078).
                 if param.options.choices.is_empty() {
-                    return problem("needs a parameter with choice names");
-                }
-                if param.options.choices.len() != unplugged.plays.len() {
+                    if unplugged.plays.len() != 1 || unplugged.plays[0].trim().is_empty() {
+                        return problem("a parameter with no choice names needs one entry, not empty");
+                    }
+                } else if param.options.choices.len() != unplugged.plays.len() {
                     return problem("needs one entry for each choice name");
+                }
+                if unplugged.cabled.trim().is_empty() {
+                    return problem("needs words for what a cable does");
                 }
                 if let Some(name) = unplugged
                     .unused

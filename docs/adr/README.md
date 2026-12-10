@@ -115,7 +115,7 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0063](0063-audio-in-a-patch-is-flac.md) | Audio in a patch is FLAC, 16 or 24 bits for now | Accepted |
 | [0064](0064-audio-in-a-patch-has-hard-limits.md) | Audio in a patch has hard limits | Accepted |
 | [0065](0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Wavetables are band-limited by levels built at load | Accepted |
-| [0066](0066-a-patched-phase-cable-always-wins.md) | A patched phase cable always wins | Accepted |
+| [0066](0066-a-patched-phase-cable-always-wins.md) | A patched phase cable always wins (decision 5 refined by ADR-0078) | Accepted |
 | [0067](0067-music-theory-lives-in-loom-theory.md) | Music theory lives in `loom-theory` | Accepted |
 | [0068](0068-gate-inputs-switch-with-hysteresis.md) | Gate inputs switch with hysteresis | Accepted |
 | [0069](0069-a-buffer-reader-owns-its-audio.md) | A buffer reader owns its audio | Accepted |
@@ -127,3 +127,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names | Accepted |
 | [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
 | [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |
+| [0078](0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) | A parameter with no choices can say what an input plays unplugged | Accepted |
