@@ -9,7 +9,7 @@ use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
     ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc,
-    phase, pitch, rand, route, structure, time, transport, ui,
+    phase, phys, pitch, rand, route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -84,7 +84,7 @@ fn oscillators_at_pitch() {
 }
 
 /// Reference renders for the four oscillators with phase modulation: an
-/// octave below middle C on the own phase, with `pm` a sine of 0.5 cycle
+/// octave below middle C on the own phase, with `phase_mod` a sine of 0.5 cycle
 /// at the same pitch. Its peak speed is more than the pitch, so the read
 /// runs backward for part of each cycle (`docs/design/oscillators.md`,
 /// Phase modulation).
@@ -101,7 +101,7 @@ fn oscillators_with_pm() {
             .seconds(0.05)
             .input("pitch", Signal::constant(-0.1))
             .input(
-                "pm",
+                "phase_mod",
                 Signal::from_fn(move |frame| 0.5 * (std::f32::consts::TAU * hz * frame as f32 / 48_000.0).sin()),
             )
             .check(name);
@@ -176,6 +176,87 @@ fn ladder_18() {
         .param("resonance", 1.0)
         .param("slope", 1.0)
         .check(reference!("ladder_18"));
+}
+
+/// A 120 Hz square wave at 0.5, the filters' shared test input.
+fn square_120(frame: usize) -> f32 {
+    if (frame / 200).is_multiple_of(2) { 0.5 } else { -0.5 }
+}
+
+/// Reference render for `loom.filter.slope`: a square wave through a 24 dB
+/// low-pass whose cutoff sweeps up two octaves.
+#[test]
+fn slope() {
+    Harness::new(&filter::slope::SLOPE)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .input("cutoff", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.2))
+        .param("cutoff", 400.0)
+        .check(reference!("slope"));
+}
+
+/// Reference render for `loom.filter.slope` as a 48 dB high-pass.
+#[test]
+fn slope_high_48() {
+    Harness::new(&filter::slope::SLOPE)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .param("response", 1.0)
+        .param("slope", 5.0)
+        .param("cutoff", 1_000.0)
+        .check(reference!("slope_high_48"));
+}
+
+/// Reference render for `loom.filter.comb` in Peaks: a short click rings
+/// as a plucked string at 220 Hz, darkened by Damping.
+#[test]
+fn comb() {
+    Harness::new(&filter::comb::COMB)
+        .seconds(0.2)
+        .input("in", Signal::from_fn(|frame| if frame < 20 { 0.5 } else { 0.0 }))
+        .param("feedback", 0.98)
+        .param("damping", 0.4)
+        .check(reference!("comb"));
+}
+
+/// Reference render for `loom.filter.comb` in Notches, with its frequency
+/// sweeping up an octave under a square wave.
+#[test]
+fn comb_notches() {
+    Harness::new(&filter::comb::COMB)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .input("frequency", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1))
+        .param("form", 1.0)
+        .param("frequency", 500.0)
+        .check(reference!("comb_notches"));
+}
+
+/// Reference render for `loom.filter.low-pass-gate` in Both: a square wave
+/// struck twice, with a 50 ms Decay and some resonance.
+#[test]
+fn low_pass_gate() {
+    Harness::new(&filter::low_pass_gate::LOW_PASS_GATE)
+        .seconds(0.2)
+        .input("in", Signal::from_fn(square_120))
+        .input("trigger", Signal::from_fn(|frame| trigger(frame % 4_800 < 10)))
+        .param("decay", 0.05)
+        .param("resonance", 0.5)
+        .check(reference!("low_pass_gate"));
+}
+
+/// Reference render for `loom.filter.all-pass-stage` at second order: a
+/// square wave whose edges are smeared, with the frequency sweeping up.
+#[test]
+fn all_pass_stage() {
+    Harness::new(&filter::all_pass_stage::ALL_PASS_STAGE)
+        .seconds(0.1)
+        .input("in", Signal::from_fn(square_120))
+        .input("frequency", Signal::from_fn(|frame| frame as f32 / 4_800.0 * 0.1))
+        .param("order", 1.0)
+        .param("frequency", 500.0)
+        .param("resonance", 0.6)
+        .check(reference!("all_pass_stage"));
 }
 
 /// Reference render for `loom.mod.envelope` in ADSR mode, with a bent
@@ -408,7 +489,7 @@ fn voice_merge() {
         .check(reference!("voice_merge"));
 }
 
-/// Voice merge with Gate hand-off set to Retrigger, on the same voices and
+/// Voice merge with Hand-off set to Retrigger, on the same voices and
 /// mode steps as `voice_merge`: each hand-off between held voices drops
 /// `gate` for one sample (#804).
 #[test]
@@ -416,7 +497,7 @@ fn voice_merge_retrigger() {
     Harness::new(&loom_modules::voice::MERGE)
         .reference_outputs(&["out", "gate"])
         .seconds(0.1)
-        .param("handoff", 1.0)
+        .param("hand_off", 1.0)
         .bundle_input(
             "in",
             (0..8)
@@ -606,9 +687,9 @@ fn xy() {
         .input("y", Signal::from_fn(y))
         .check(reference!("xy"));
     let expected: Vec<f32> = (0..render.frames()).map(x).collect();
-    assert_eq!(render.output("x_out"), expected.as_slice());
+    assert_eq!(render.output("x"), expected.as_slice());
     let expected: Vec<f32> = (0..render.frames()).map(y).collect();
-    assert_eq!(render.output("y_out"), expected.as_slice());
+    assert_eq!(render.output("y"), expected.as_slice());
 }
 
 #[test]
@@ -619,7 +700,7 @@ fn spectrum() {
     let render = Harness::new(&display::SPECTRUM)
         .seconds(0.02)
         .param("tilt", 1.0)
-        .param("hold", 1.0)
+        .param("peak_hold", 1.0)
         .input("in", Signal::from_fn(sine))
         .check(reference!("spectrum"));
     let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
@@ -635,7 +716,7 @@ fn scope() {
         .seconds(0.02)
         .param("window", 0.5)
         .param("auto", 0.0)
-        .param("level", 0.3)
+        .param("threshold", 0.3)
         .input("in", Signal::from_fn(sine))
         .check(reference!("scope"));
     let expected: Vec<f32> = (0..render.frames()).map(sine).collect();
@@ -648,11 +729,11 @@ fn divide() {
     let render = Harness::new(&logic::DIVIDE)
         .seconds(0.1)
         .input(
-            "trigger",
+            "clock",
             Signal::from_fn(|frame| if frame % 480 == 0 { 1.0 } else { 0.0 }),
         )
         .input("reset", Signal::gate(0.055, 0.056))
-        .param("n", 3.0)
+        .param("division", 3.0)
         .param("offset", 0.0)
         .check(reference!("divide"));
     let fired: Vec<usize> = render
@@ -758,7 +839,7 @@ fn allpass() {
             Signal::from_fn(|frame| 0.001 * (frame as f32 * 7.0 / 48_000.0 * std::f32::consts::TAU).sin()),
         )
         .param("time", 0.007)
-        .param("gain", 0.6)
+        .param("feedback", 0.6)
         .check(reference!("allpass"));
 }
 
@@ -868,7 +949,7 @@ fn counter() {
         .frames(2_400)
         .param("steps", 3.0)
         .input(
-            "trigger",
+            "clock",
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 100 < 10)),
         )
         .input(
@@ -929,11 +1010,179 @@ fn euclid_phase() {
         .check(reference!("euclid_phase"));
 }
 
+/// Reference render for `loom.phase.split`: a 20 Hz phase in 5 parts. Each
+/// part's phase lands on the same samples at every block size.
+#[test]
+fn phase_split() {
+    let harness = Harness::new(&phase::SPLIT)
+        .seconds(0.1)
+        .param("parts", 5.0)
+        .input("phase", Signal::phase(20.0));
+    harness.check_reset();
+    assert!(harness.check_copy_state(1_000));
+    harness.check(reference!("phase_split"));
+}
+
+/// Reference render for `loom.phase.span`: spans of 1 bar at 300 BPM, a
+/// tempo change to 240, a stop and a start, and a change to 3/4, which is a
+/// jump. At 16 kHz, so the file stays small.
+#[test]
+fn span_phase() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let steady = Harness::new(&phase::SPAN)
+        .sample_rate(16_000.0)
+        .seconds(3.0)
+        .transport(running)
+        .param("bars", 1.0);
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on the steady transport.
+    steady.check_reset();
+    assert!(steady.check_copy_state(5_000));
+    steady
+        .transport_at(
+            0.9,
+            TransportSettings {
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            1.6,
+            TransportSettings {
+                running: false,
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            1.8,
+            TransportSettings {
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            2.3,
+            TransportSettings {
+                tempo: 240.0,
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..running
+            },
+        )
+        .check(reference!("span_phase"));
+}
+
+/// Reference render for `loom.clock.quantise`: triggers at odd times held
+/// to the beat of the bar phase (4 steps), across a tempo change from 300 to
+/// 200 BPM, a stop and a start, and a change to 3/4. At 16 kHz, so the file
+/// stays small.
+#[test]
+fn quantise() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let steady = Harness::new(&clock::QUANTISE)
+        .sample_rate(16_000.0)
+        .seconds(2.0)
+        .transport(running)
+        .param("steps", 4.0)
+        .input(
+            "trigger",
+            // No pulses from 0.3 to 0.6 s, so the gate falls on the grid.
+            Signal::from_fn(|frame| {
+                let gap = (4_800..9_600).contains(&frame);
+                if !gap && frame % 2_777 < 400 { 1.0 } else { 0.0 }
+            }),
+        );
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on the steady tempo.
+    steady.check_reset();
+    assert!(steady.check_copy_state(5_000));
+    let slower = TransportSettings {
+        tempo: 200.0,
+        ..running
+    };
+    steady
+        .transport_at(0.6, slower)
+        .transport_at(
+            0.9,
+            TransportSettings {
+                running: false,
+                ..slower
+            },
+        )
+        .transport_at(1.2, slower)
+        .transport_at(
+            1.5,
+            TransportSettings {
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..slower
+            },
+        )
+        .check(reference!("quantise"));
+}
+
+/// Reference render for `loom.clock.start-reset` with no cables: a wait of
+/// 0.1 s, then the transport's play gate and reset through its normals, a
+/// stop, a start, a reset, and a tempo change. At 16 kHz, so the file stays
+/// small.
+#[test]
+fn start_reset() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let cabled = Harness::new(&clock::START_RESET)
+        .sample_rate(16_000.0)
+        .seconds(1.0)
+        .transport(running)
+        .param("delay", 0.1)
+        .input(
+            "run",
+            Signal::from_fn(|frame| if (4_000..6_000).contains(&frame) { 0.0 } else { 1.0 }),
+        )
+        .input(
+            "reset",
+            Signal::from_fn(|frame| if (9_000..9_100).contains(&frame) { 1.0 } else { 0.0 }),
+        );
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on cables and a steady tempo.
+    cabled.check_reset();
+    assert!(cabled.check_copy_state(5_000));
+    cabled.check_block_sizes();
+    // With no cables, `run` follows the play gate and `reset` the transport
+    // reset (ADR-0043): a stop, a start, a reset, and a tempo change.
+    let stopped = TransportSettings {
+        running: false,
+        ..running
+    };
+    Harness::new(&clock::START_RESET)
+        .sample_rate(16_000.0)
+        .seconds(1.0)
+        .transport(running)
+        .param("delay", 0.1)
+        .transport_at(0.25, stopped)
+        .transport_at(0.375, running)
+        .transport_reset_at(0.5)
+        .transport_at(
+            0.625,
+            TransportSettings {
+                tempo: 200.0,
+                ..running
+            },
+        )
+        .check(reference!("start_reset"));
+}
+
 /// A harness for `loom.route.selector`: eight tones, one per input, and a step
 /// every 100 frames.
 fn selector_harness() -> Harness {
     let harness = Harness::new(&route::SELECTOR).seconds(0.1).param("count", 8.0).input(
-        "step",
+        "clock",
         Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
     );
     (1..=8).fold(harness, |harness, n| {
@@ -1003,8 +1252,8 @@ fn random_walk() {
         )
         .input("reset", Signal::from_fn(|frame| if frame == 2400 { 1.0 } else { 0.0 }))
         .param("mode", 1.0)
-        .param("shape", 1.0)
-        .param("step", 0.3)
+        .param("distribution", 1.0)
+        .param("walk_size", 0.3)
         .param("glide", 0.001)
         .check(reference!("random_walk"));
 }
@@ -1039,8 +1288,8 @@ fn struct_sum() {
         .input("in1", Signal::phase(100.0))
         .input("in2", Signal::constant(0.5))
         .input("in3", Signal::phase(130.0))
-        .param("gain", 0.5)
-        .param_at(0.01, "gain", 0.25)
+        .param("factor", 0.5)
+        .param_at(0.01, "factor", 0.25)
         .check(reference!("struct_sum"));
 }
 
@@ -1126,6 +1375,10 @@ fn every_dsp_module_has_a_reference_test() {
         &fx::ring::RING,
         &eq::EQ,
         &filter::CROSSOVER,
+        &filter::slope::SLOPE,
+        &filter::comb::COMB,
+        &filter::low_pass_gate::LOW_PASS_GATE,
+        &filter::all_pass_stage::ALL_PASS_STAGE,
         &io::AUDIO_IN,
         &logic::COMPARE,
         &logic::LOGIC,
@@ -1162,12 +1415,20 @@ fn every_dsp_module_has_a_reference_test() {
         &ui::MACRO,
         &gate::EUCLID,
         &gate::SHAPER,
+        &clock::QUANTISE,
+        &clock::START_RESET,
+        &phase::SPLIT,
+        &phase::SPAN,
         &route::SELECTOR,
         &phase::SHIFT,
         &phase::REVERSE,
         &phase::WARP,
         &phase::MIRROR,
         &phase::FROM_CLOCK,
+        &phase::COUPLED,
+        &rand::FRACTAL_NOISE,
+        &phys::BOUNCE,
+        &phys::BROWNIAN,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,
@@ -1227,7 +1488,7 @@ fn pitch_scale() {
         .param("root3", 5.0)
         .param("root4", 2.0)
         .input(
-            "next",
+            "clock",
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 200 < 10)),
         )
         .input(
@@ -1406,7 +1667,7 @@ fn logic_gates() {
         .seconds(0.02)
         .input("in1", Signal::gate(0.0, 0.01))
         .input("in2", Signal::gate(0.005, 0.015))
-        .param("op", 2.0)
+        .param("mode", 2.0)
         .param("invert", 1.0)
         .check(reference!("logic"));
 }
@@ -1536,8 +1797,8 @@ fn clock() {
             tempo: 300.0,
             ..TransportSettings::default()
         })
-        .param("rate", 19.0)
-        .param("width", 25.0)
+        .param("note", 19.0)
+        .param("width", 0.25)
         // The render was made before gates 2 to 4 existed, and swing 50
         // leaves these three as they were, bit for bit.
         .reference_outputs(&["phase", "trigger", "gate"])
@@ -1556,14 +1817,14 @@ fn clock_swing() {
             tempo: 300.0,
             ..TransportSettings::default()
         })
-        .param("rate", 15.0)
-        .param("swing", 66.7)
+        .param("note", 15.0)
+        .param("swing", 0.667)
         .param("ratio2", 16.0)
-        .param("swing2", 75.0)
+        .param("swing2", 0.75)
         .param("ratio3", 15.0)
-        .param("swing3", 80.0)
-        .param_at(0.25, "swing", 55.0)
-        .param_at(0.25, "swing2", 50.0)
+        .param("swing3", 0.8)
+        .param_at(0.25, "swing", 0.55)
+        .param_at(0.25, "swing2", 0.5)
         .check(reference!("clock_swing"));
 }
 
@@ -1682,7 +1943,7 @@ fn drive() {
             .seconds(0.1)
             .input("in", Signal::from_fn(falling_tone))
             .param("mode", mode)
-            .param("lowcut", 120.0)
+            .param("low_cut", 120.0)
             .check(path);
     }
 }
@@ -1697,7 +1958,7 @@ fn bit_reducer() {
         .input("in", Signal::from_fn(falling_tone))
         .param("bits", 6.0)
         .param("rate", 6_000.0)
-        .param("jitter", 50.0)
+        .param("jitter", 0.5)
         .param("dither", 1.0)
         .param("smooth", 1.0)
         .check(reference!("bit_reducer"));
@@ -1763,9 +2024,9 @@ fn delay_effect() {
             .stereo_input("in", [burst(0.05), burst(0.07)])
             .param("mode", mode)
             .param("time", 0.05)
-            .param("feedback", 60.0)
+            .param("feedback", 0.6)
             .param("tone", -0.3)
-            .param("spread", 40.0)
+            .param("spread", 0.4)
             .param("mix", 0.5)
             .check(path);
     }
@@ -1788,9 +2049,9 @@ fn reverb_burst(mode: f32, changes: &[(f64, &str, f32)]) -> Harness {
         .stereo_input("in", [burst(0.05), burst(0.07)])
         .param("mode", mode)
         .param("decay", 0.6)
-        .param("predelay", 0.01)
-        .param("damping", 50.0)
-        .param("modulation", 50.0)
+        .param("pre_delay", 0.01)
+        .param("damping", 0.5)
+        .param("modulation", 0.5)
         .param("mix", 0.5);
     for &(seconds, name, value) in changes {
         harness = harness.param_at(seconds, name, value);
@@ -1818,7 +2079,7 @@ fn reverb() {
 /// and the early taps crossfade, at every block size alike.
 #[test]
 fn reverb_changes() {
-    reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 30.0), (0.2, "mode", 0.0)])
+    reverb_burst(1.0, &[(0.08, "mode", 2.0), (0.12, "size", 0.3), (0.2, "mode", 0.0)])
         .check(reference!("reverb_changes"));
 }
 
@@ -1855,7 +2116,7 @@ fn dynamics_sidechain_and_match() {
         .param("detect", 1.0)
         .param("match", 1.0)
         .param("mix", 0.75)
-        .param("output", 3.0)
+        .param("output", 1.412538)
         .check(reference!("dynamics_sidechain"));
 }
 
@@ -1937,4 +2198,58 @@ fn pitch_quantise_on_trigger() {
         )
         .input("trigger", Signal::from_fn(|frame| trigger(frame % 300 < 10)))
         .check(reference!("pitch_quantise_on_trigger"));
+}
+
+/// Reference render for `loom.phys.bounce`: one drop, six bounces that come
+/// faster, then rest. Exact arithmetic only, so every platform gives the same
+/// bits (living-systems.md, shared rule 1).
+#[test]
+fn bounce() {
+    Harness::new(&phys::BOUNCE)
+        .seconds(0.12)
+        .input("drop", Signal::from_fn(|frame| trigger(frame == 0)))
+        .param("fall", 0.02)
+        .param("keep", 0.5)
+        .tolerance(0.0)
+        .check(reference!("bounce"));
+}
+
+/// Reference render for `loom.phys.brownian`: a fast particle that meets the
+/// walls, with seed 3.
+#[test]
+fn brownian() {
+    Harness::new(&phys::BROWNIAN)
+        .seconds(0.25)
+        .param("speed", 10.0)
+        .param("glide", 0.05)
+        .param("seed", 3.0)
+        .check(reference!("brownian"));
+}
+
+/// Reference render for `loom.mod.fractal-noise`: five layers at 20 Hz,
+/// reset halfway, so the second half repeats the first. Exact arithmetic
+/// only, so every platform gives the same bits.
+#[test]
+fn fractal_noise() {
+    Harness::new(&rand::FRACTAL_NOISE)
+        .seconds(0.1)
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 2_400)))
+        .param("rate", 20.0)
+        .param("layers", 5.0)
+        .tolerance(0.0)
+        .check(reference!("fractal_noise"));
+}
+
+/// Reference render for `loom.phase.coupled`: four phases near 15 Hz that
+/// pull one another into step. Exact arithmetic only, so every platform
+/// gives the same bits.
+#[test]
+fn coupled_phases() {
+    Harness::new(&phase::COUPLED)
+        .seconds(0.1)
+        .param("rate", 15.0)
+        .param("spread", 0.3)
+        .param("pull", 0.3)
+        .tolerance(0.0)
+        .check(reference!("coupled_phases"));
 }

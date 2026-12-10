@@ -277,7 +277,7 @@ fn match_keeps_a_minus_6_db_sine_at_its_level() {
 /// curve: `|wet| ≤ 160`, so `|out| ≤ 160` times the output gain.
 #[test]
 fn huge_inputs_stay_bounded() {
-    let gain = db_to_gain(24.0);
+    let gain = crate::fx::OUTPUT_TOP;
     let mut rng = loom_dsp::random::Rng::new(5);
     let noise: Vec<f32> = (0..480_000).map(|_| 2.0 * rng.draw() - 1.0).collect();
     let huge = vec![1e15_f32; 4_800];
@@ -286,7 +286,7 @@ fn huge_inputs_stay_bounded() {
             (Shaper::CURVE, curve),
             (Shaper::HARMONIC, harmonic),
             (Shaper::DRIVE, 1.0),
-            (Shaper::OUTPUT, 24.0),
+            (Shaper::OUTPUT, crate::fx::OUTPUT_TOP),
         ]);
         let out = process(&mut module, &noise, 512);
         assert!(
@@ -465,13 +465,16 @@ fn a_third_curve_waits_for_the_fade() {
 fn the_signal_path_matches_its_steps() {
     let params = SHAPER.params;
     let smoothed = |index: usize, value: f32| Smoothed::new(value, RATE, params[index].options.smooth_seconds);
-    let start = [(Shaper::TONE, -0.6), (Shaper::MIX, 0.4), (Shaper::OUTPUT, 6.0)];
+    let start = [(Shaper::TONE, -0.6), (Shaper::MIX, 0.4), (Shaper::OUTPUT, 1.995262)];
     let mut module = shaper(&start);
     let mut drive = smoothed(Shaper::DRIVE, params[Shaper::DRIVE].default);
     let mut bias = smoothed(Shaper::BIAS, 0.0);
     let mut tone = smoothed(Shaper::TONE, -0.6);
     let mut mix = smoothed(Shaper::MIX, 0.4);
-    let mut output = smoothed(Shaper::OUTPUT, 6.0);
+    // Output glides on its knob's decibel curve, as the engine's fill does.
+    let mut output = crate::time::MappedKnob::new(&params[Shaper::OUTPUT], RATE);
+    output.set_target(1.995262);
+    output.settle();
     let (mut shaped, mut centre) = (Waveshaper::new(Curve::Saturate), Waveshaper::new(Curve::Saturate));
     let row = match_table::shaper_row(Curve::Saturate);
     let mut dc = DcBlocker::new(DC_CUTOFF_HZ, RATE);
@@ -483,7 +486,7 @@ fn the_signal_path_matches_its_steps() {
         (Shaper::BIAS, 0.4),
         (Shaper::TONE, 0.5),
         (Shaper::MIX, 0.9),
-        (Shaper::OUTPUT, -3.0),
+        (Shaper::OUTPUT, 0.707946),
     ];
     let mut expected = Vec::with_capacity(input.len());
     let mut got = Vec::with_capacity(input.len());
@@ -510,7 +513,7 @@ fn the_signal_path_matches_its_steps() {
             let wet = dc.tick(1.0 * m * w);
             let wet = filter.tick(wet, tone::Coefficients::new(tone.tick(), RATE));
             let x = mix.tick();
-            expected.push(db_to_gain(output.tick()) * ((1.0 - x) * dry + x * wet));
+            expected.push(output.tick() * ((1.0 - x) * dry + x * wet));
         }
     }
     assert_eq!(got.len(), expected.len());

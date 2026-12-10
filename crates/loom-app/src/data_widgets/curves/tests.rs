@@ -1,0 +1,157 @@
+use super::*;
+use loom_core::CurvePoint;
+
+/// A curve of `points`, each `(x, y, bend)`.
+fn curve(points: &[(f32, f32, f32)]) -> Curve {
+    Curve::new(
+        points.iter().map(|&(x, y, bend)| CurvePoint { x, y, bend }).collect(),
+        [],
+    )
+    .0
+}
+
+/// A straight segment draws its two ends alone, and the points are the
+/// curve's.
+#[test]
+fn a_straight_curve_draws_its_points_alone() {
+    let data = curve_data(&curve(&[(0.0, 0.0, 0.0), (0.5, 1.0, 0.0), (1.0, 0.25, 0.0)]), "x", "y");
+    assert_eq!(data.points, [[0.0, 0.0], [0.5, 1.0], [1.0, 0.25]]);
+    assert_eq!(data.line, data.points);
+}
+
+/// A bent segment draws its line through places between its ends, each
+/// where the module reads the curve, left to right, and still meets both
+/// points exactly. At the steepest bends, rising and falling, the middle
+/// of every piece lies within the tolerance of the curve, so a larger view
+/// draws the bend the module plays.
+#[test]
+fn a_bent_segment_is_drawn_where_the_module_reads_it() {
+    for (from, to, bend) in [(0.0, 1.0, 1.0), (0.0, 1.0, -1.0), (1.0, 0.0, 1.0), (1.0, 0.0, -1.0)] {
+        let bent = curve(&[(0.0, from, bend), (1.0, to, 0.0)]);
+        let data = curve_data(&bent, "x", "y");
+        assert!(data.line.len() > 2, "the bend is drawn");
+        assert!(data.line.len() <= 1025, "at most 1,024 pieces");
+        assert_eq!(data.line.first(), Some(&[0.0, from]));
+        assert_eq!(data.line.last(), Some(&[1.0, to]));
+        for &[x, y] in &data.line[1..data.line.len() - 1] {
+            assert_eq!(y, bent.value_at(x), "{x}");
+        }
+        for pair in data.line.windows(2) {
+            let ([x0, y0], [x1, y1]) = (pair[0], pair[1]);
+            assert!(x1 > x0, "left to right");
+            let middle = bent.value_at((x0 + x1) * 0.5);
+            let off = (middle - (y0 + y1) * 0.5).abs();
+            assert!(off <= TOLERANCE, "bend {bend} from {from}: {off} off at {x0}..{x1}");
+        }
+    }
+    // Above the straight line for a positive bend on a rise.
+    let data = curve_data(&curve(&[(0.0, 0.0, 0.7), (1.0, 1.0, 0.0)]), "x", "y");
+    assert!(data.line.iter().all(|&[x, y]| y >= x));
+}
+
+/// A jump is an upright piece: the left point's value, then the right
+/// point's, at one `x`, with no line drawn across it.
+#[test]
+fn a_jump_is_an_upright_piece() {
+    let data = curve_data(
+        &curve(&[(0.0, 0.0, 0.0), (0.5, 0.2, 0.9), (0.5, 0.9, 0.0), (1.0, 1.0, 0.0)]),
+        "x",
+        "y",
+    );
+    assert_eq!(data.line, [[0.0, 0.0], [0.5, 0.2], [0.5, 0.9], [1.0, 1.0]]);
+}
+
+/// A slot at its default draws its default: the descriptor's points, or
+/// the straight line a new slot holds. A refresh with nothing new works no
+/// curve out again.
+#[test]
+fn a_slot_at_its_default_draws_its_default() {
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module("test.sequence").unwrap();
+    app.commit();
+    app.refresh_values();
+    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let on = |slot| {
+        descriptor
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.data_slot() == Some(slot))
+            .unwrap()
+    };
+    let tile = crate::surface::drawn_tile(&app.session.hierarchy, id.0);
+    let views = app.session.data_widgets.views();
+    assert_eq!(views.curve(tile, on("curve")).unwrap().points, [[0.0, 0.0], [1.0, 1.0]]);
+    assert_eq!(
+        views.curve(tile, on("shape")).unwrap().points,
+        [[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]
+    );
+    let builds = app.session.data_widgets.builds();
+    app.refresh_values();
+    assert_eq!(app.session.data_widgets.builds(), builds);
+}
+
+/// A curve's words are a summary in its axis words, then its points while
+/// there are at most eight; with more, the summary alone.
+#[test]
+fn a_curve_says_its_summary_then_its_few_points() {
+    let few = [[0.0, 0.0], [0.25, 0.8], [0.25, 0.1], [1.0, 0.8]];
+    assert_eq!(
+        curve_words("time", "level", &few),
+        "4 points, time 0.00 to 1.00, level 0.00 to 0.80, highest at time 0.25: \
+         point 1 of 4, time 0.00, level 0.00; point 2 of 4, time 0.25, level 0.80; \
+         point 3 of 4, time 0.25, level 0.10; point 4 of 4, time 1.00, level 0.80"
+    );
+    let eight: Vec<[f32; 2]> = (0..8).map(|i| [i as f32 / 7.0, 0.5]).collect();
+    assert!(curve_words("phase", "level", &eight).contains("; point 8 of 8, phase 1.00, level 0.50"));
+    let many: Vec<[f32; 2]> = (0..9).map(|i| [i as f32 / 8.0, i as f32 / 8.0]).collect();
+    assert_eq!(
+        curve_words("phase", "level", &many),
+        "9 points, phase 0.00 to 1.00, level 0.00 to 1.00, highest at phase 1.00"
+    );
+}
+
+/// A new curve in the slot is worked out once and drawn, and setting the
+/// slot back to its default draws the default again. A refresh with
+/// nothing new in between works nothing out.
+#[test]
+fn a_new_curve_is_worked_out_once_and_its_default_returns() {
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module("test.sequence").unwrap();
+    app.commit();
+    app.refresh_values();
+    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let slot = descriptor.data_index("curve").unwrap();
+    let index = (descriptor.panel.widgets.iter())
+        .position(|w| w.data_slot() == Some("curve"))
+        .unwrap();
+    let tile = crate::surface::drawn_tile(&app.session.hierarchy, id.0);
+    let drawn = |app: &crate::App| {
+        app.session
+            .data_widgets
+            .views()
+            .curve(tile, index)
+            .unwrap()
+            .points
+            .clone()
+    };
+    let straight = drawn(&app);
+    assert_eq!(straight, [[0.0, 0.0], [1.0, 1.0]]);
+    let builds = app.session.data_widgets.builds();
+    let new = curve(&[(0.0, 0.2, 0.0), (0.5, 0.9, 0.0), (1.0, 0.4, 0.0)]);
+    app.session
+        .controller
+        .set_data(id, slot, SlotData::Curve(Arc::new(new)))
+        .unwrap();
+    app.commit();
+    app.refresh_values();
+    assert_eq!(drawn(&app), [[0.0, 0.2], [0.5, 0.9], [1.0, 0.4]]);
+    assert_eq!(app.session.data_widgets.builds(), builds + 1);
+    app.refresh_values();
+    assert_eq!(app.session.data_widgets.builds(), builds + 1, "nothing new");
+    app.session.controller.set_data(id, slot, SlotData::Empty).unwrap();
+    app.commit();
+    app.refresh_values();
+    assert_eq!(drawn(&app), straight, "the default line returns");
+    assert_eq!(app.session.data_widgets.builds(), builds + 2);
+}

@@ -23,6 +23,7 @@ pub mod envelope;
 pub mod euclid;
 pub mod fft;
 pub mod filter;
+pub mod gradient_noise;
 pub mod interpolate;
 pub mod limiter;
 pub mod loudness;
@@ -37,6 +38,7 @@ pub mod reverb;
 pub mod sample_read;
 pub mod shaper;
 pub mod slew;
+pub mod systems;
 pub mod voice;
 pub mod wavetable;
 

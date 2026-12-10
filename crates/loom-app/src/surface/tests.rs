@@ -143,7 +143,7 @@ const THREE: &str = r#"Patch(
             metadata: Metadata(name: "Mix"),
             modules: [
                 PatchModule(id: 1, kind: "loom.mix.mixer@1", position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.filter.multimode@1", params: {"cutoff": 500.0}, position: Some((300.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 500.0}, position: Some((300.0, 0.0))),
             ],
             exposed: [
                 Exposed(name: "Resonance", module: 2, param: "resonance"),
@@ -679,7 +679,7 @@ fn an_exposed_display_has_a_widget_among_the_controls() {
         )
         .replace(
             "Exposed(name: \"Cutoff\"",
-            "Exposed(name: \"Low\", module: 2, output: \"lowpass\"),\n                Exposed(name: \"Cutoff\"",
+            "Exposed(name: \"Low\", module: 2, output: \"low_pass\"),\n                Exposed(name: \"Cutoff\"",
         );
     let (controller, hierarchy, _) = load(&text);
     let graph = controller.graph();

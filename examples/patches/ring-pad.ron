@@ -20,7 +20,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((240.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.filter.multimode@1", params: {"cutoff": 1400.0, "resonance": 0.2}, position: Some((570.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 1400.0, "resonance": 0.0479128}, position: Some((570.0, 0.0))),
         PatchModule(id: 4, kind: "loom.fx.ring@1", label: Some("Tremolo"), params: {"mix": 0.5, "frequency": 5.0}, position: Some((900.0, 0.0))),
         PatchModule(id: 5, kind: "loom.fx.ring@1", label: Some("Metal"), params: {"mix": 0.4, "frequency": 740.0}, position: Some((1200.0, 0.0))),
         // A slow amplitude envelope and VCA, for a pad.
@@ -33,7 +33,7 @@ Patch(
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
         PatchCable(from: (2, "out"), to: (3, "in")),
-        PatchCable(from: (3, "lowpass"), to: (4, "in")),
+        PatchCable(from: (3, "low_pass"), to: (4, "in")),
         PatchCable(from: (4, "out"), to: (5, "in")),
         PatchCable(from: (1, "gate"), to: (6, "gate")),
         PatchCable(from: (5, "out"), to: (7, "in")),

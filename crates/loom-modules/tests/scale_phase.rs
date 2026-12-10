@@ -24,7 +24,7 @@ fn the_active_scale_picks_the_same_selector_input() {
         let scales = Harness::new(&loom_modules::pitch::SCALE)
             .frames(FRAMES)
             .param("scales", count as f32)
-            .input("next", next())
+            .input("clock", next())
             .render();
         let phase = scales.output("scale").to_vec();
         let selector = (1..=8).fold(

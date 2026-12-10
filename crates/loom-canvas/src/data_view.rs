@@ -7,9 +7,11 @@
 //! and a grid that changes never rebuilds the controls.
 
 use crate::GridAttribute;
+use crate::curve_view::{CurveData, CurveLayout, CurvePicture, curve_picture};
 use crate::gpu::BuildKey;
 use crate::scene::{GRID, Scene, WidgetViewKind, next_generation};
 use crate::stats::{Counter, count};
+use crate::trace::Segment;
 use loom_style::Style;
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
@@ -579,11 +581,12 @@ impl GridData {
     }
 }
 
-/// The data of every step grid in a scene, by module and widget index, as
-/// the app last gave it.
+/// The data of every step grid and curve in a scene, by module and widget
+/// index, as the app last gave it.
 #[derive(Debug)]
 pub struct DataViews {
     grids: HashMap<(u32, usize), Arc<GridData>>,
+    curves: HashMap<(u32, usize), Arc<CurveData>>,
     /// Each scrolled grid's first step in view; a grid with none here
     /// shows its first step first. It is view state, kept apart from the
     /// data, so a scroll builds only that grid's picture.
@@ -598,6 +601,7 @@ impl Default for DataViews {
     fn default() -> Self {
         Self {
             grids: HashMap::new(),
+            curves: HashMap::new(),
             firsts: HashMap::new(),
             generation: next_generation(),
         }
@@ -613,6 +617,18 @@ impl DataViews {
             return false;
         }
         self.grids.insert((module, widget), Arc::new(data));
+        self.generation = next_generation();
+        true
+    }
+
+    /// Gives the curve at widget `widget` of module `module` this data. True
+    /// when it differs from what the curve had, and only then does its
+    /// picture build again.
+    pub fn set_curve(&mut self, module: u32, widget: usize, data: CurveData) -> bool {
+        if self.curves.get(&(module, widget)).is_some_and(|old| **old == data) {
+            return false;
+        }
+        self.curves.insert((module, widget), Arc::new(data));
         self.generation = next_generation();
         true
     }
@@ -639,13 +655,14 @@ impl DataViews {
         self.firsts.get(&(module, widget)).copied().unwrap_or(0)
     }
 
-    /// Forgets every grid for which `keep` is false: one whose module or
-    /// widget is gone.
+    /// Forgets every grid and curve for which `keep` is false: one whose
+    /// module or widget is gone.
     pub fn retain(&mut self, mut keep: impl FnMut(u32, usize) -> bool) {
-        let before = (self.grids.len(), self.firsts.len());
+        let before = (self.grids.len(), self.curves.len(), self.firsts.len());
         self.grids.retain(|&(module, widget), _| keep(module, widget));
+        self.curves.retain(|&(module, widget), _| keep(module, widget));
         self.firsts.retain(|&(module, widget), _| keep(module, widget));
-        if (self.grids.len(), self.firsts.len()) != before {
+        if (self.grids.len(), self.curves.len(), self.firsts.len()) != before {
             self.generation = next_generation();
         }
     }
@@ -655,7 +672,12 @@ impl DataViews {
         self.grids.get(&(module, widget)).map(|data| &**data)
     }
 
-    /// A number that moves whenever any grid's data does.
+    /// The data of the curve at widget `widget` of module `module`.
+    pub fn curve(&self, module: u32, widget: usize) -> Option<&CurveData> {
+        self.curves.get(&(module, widget)).map(|data| &**data)
+    }
+
+    /// A number that moves whenever any grid's or curve's data does.
     pub fn generation(&self) -> u64 {
         self.generation
     }
@@ -683,10 +705,29 @@ impl PartialEq for PictureKey {
 /// A grid's picture, and what it was built from.
 type Kept = (PictureKey, Arc<[Shape]>);
 
-/// Each grid's last picture, by module and widget index.
+/// What one curve's picture was built from: its data, by its allocation,
+/// its place, and the style.
+#[derive(Debug, Clone)]
+struct CurveKey {
+    data: Arc<CurveData>,
+    rect: [f32; 4],
+    style: u64,
+}
+
+impl PartialEq for CurveKey {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.data, &other.data) && self.rect == other.rect && self.style == other.style
+    }
+}
+
+/// A curve's picture, and what it was built from.
+type KeptCurve = (CurveKey, Arc<CurvePicture>);
+
+/// Each grid's and curve's last picture, by module and widget index.
 #[derive(Debug, Default)]
 pub(crate) struct Pictures {
     kept: RefCell<HashMap<(u32, usize), Kept>>,
+    curves: RefCell<HashMap<(u32, usize), KeptCurve>>,
 }
 
 /// The pictures of every data widget the frame draws, in one buffer.
@@ -694,8 +735,10 @@ pub(crate) struct Pictures {
 pub(crate) struct DataGeometry {
     /// The scene, the data, the steps, and the style this was built from.
     pub key: BuildKey,
-    /// The cells of every grid.
+    /// The cells of every grid, and each curve's box and points.
     pub shapes: Vec<Shape>,
+    /// Each curve's line, drawn over the shapes.
+    pub lines: Vec<Segment>,
     /// The shapes of the pictures this build made new, not those it kept:
     /// what the frame budget counts.
     pub built: usize,
@@ -714,8 +757,10 @@ impl DataGeometry {
         let styled = style.into();
         let (style, style_key) = (styled.style(), styled.key());
         let mut kept = pictures.kept.borrow_mut();
+        let mut kept_curves = pictures.curves.borrow_mut();
         let mut seen = HashSet::new();
         let mut shapes = Vec::new();
+        let mut lines = Vec::new();
         let mut built = 0;
         // A tile at the header-and-jacks step draws no widget
         // (visual-system.md, Level of detail).
@@ -725,6 +770,30 @@ impl DataGeometry {
             .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks);
         for module in modules {
             for (index, widget) in module.panel.widgets.iter().enumerate() {
+                if let WidgetViewKind::Curve(_) = &widget.kind {
+                    let (Some(rect), Some(data)) = (module.widget_bounds(index), views.curves.get(&(module.id, index)))
+                    else {
+                        continue;
+                    };
+                    let key = CurveKey {
+                        data: data.clone(),
+                        rect: [rect.x, rect.y, rect.width, rect.height],
+                        style: style_key,
+                    };
+                    let picture = match kept_curves.get(&(module.id, index)) {
+                        Some((old, picture)) if *old == key => picture.clone(),
+                        _ => {
+                            let picture = Arc::new(curve_picture(data, &CurveLayout::new(rect, style), style));
+                            built += picture.len();
+                            kept_curves.insert((module.id, index), (key, picture.clone()));
+                            picture
+                        }
+                    };
+                    shapes.extend_from_slice(&picture.shapes);
+                    lines.extend_from_slice(&picture.lines);
+                    seen.insert((module.id, index));
+                    continue;
+                }
                 let WidgetViewKind::Grid(view) = &widget.kind else {
                     continue;
                 };
@@ -754,9 +823,11 @@ impl DataGeometry {
             }
         }
         kept.retain(|id, _| seen.contains(id));
+        kept_curves.retain(|id, _| seen.contains(id));
         Self {
             key: BuildKey::default(),
             shapes,
+            lines,
             built,
         }
     }

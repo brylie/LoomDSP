@@ -15,7 +15,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Next** (`next`) | gate | 0 | In Step mode, each rising edge moves to the next scale, and after the last back to the first. The first after the start or a reset stays on scale 1. |
+| **Clock** (`clock`) | gate | 0 | In Step mode, each rising edge moves to the next scale, and after the last back to the first. The first after the start or a reset stays on scale 1. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the scale. 0 is the first. With N scales, 1 / N is the second, and so on. |
 | **Reset** (`reset`) | gate | 0 | In Step mode, a rising edge goes back to the first scale, and the next Next stays there, even on the same sample. |
 
@@ -86,10 +86,10 @@ Patch(
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "bar"), to: (2, "next")),
+        PatchCable(from: (1, "on_bar"), to: (2, "clock")),
         PatchCable(from: (1, "jump"), to: (2, "reset")),
         PatchCable(from: (2, "root"), to: (3, "pitch")),
-        PatchCable(from: (1, "beat"), to: (4, "gate")),
+        PatchCable(from: (1, "on_beat"), to: (4, "gate")),
         PatchCable(from: (3, "out"), to: (5, "in")),
         PatchCable(from: (4, "out"), to: (5, "level")),
         PatchCable(from: (5, "out"), to: (6, "in")),

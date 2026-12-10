@@ -104,7 +104,10 @@ fn drive_reads_in_each_mode_s_span() {
         .map(|mode| DRIVE.spec_at(Drive::DRIVE, &[mode]).unwrap().value_text(1.0))
         .collect();
     assert_eq!(tops, ["+12 dB", "+24 dB", "+30 dB", "+30 dB", "+40 dB", "+48 dB"]);
-    assert_eq!(DRIVE.spec_at(Drive::DRIVE, &[]).unwrap().range_text(), "0 dB to +30 dB");
+    assert_eq!(
+        DRIVE.spec_at(Drive::DRIVE, &[]).unwrap().range_text(),
+        "0 to 1 (shown as 0 dB to +30 dB)"
+    );
     assert_eq!(
         DRIVE.params[Drive::MODE].options.choices,
         ["Warm", "Tape", "Tube", "Overdrive", "Distortion", "Fuzz"]
@@ -125,7 +128,7 @@ fn the_panel_matches_its_table() {
             ("mode", 1, 6),
             ("match", 9, 6),
             ("drive", 1, 8),
-            ("lowcut", 5, 8),
+            ("low_cut", 5, 8),
             ("tone", 9, 8),
             ("mix", 3, 11),
             ("output", 7, 11),
@@ -193,13 +196,20 @@ fn every_match_gain_is_at_most_1_1() {
 /// that times the output gain.
 #[test]
 fn huge_inputs_stay_bounded() {
-    let gain = db_to_gain(24.0);
+    let gain = crate::fx::OUTPUT_TOP;
     let mut rng = loom_dsp::random::Rng::new(5);
     let noise: Vec<f32> = (0..480_000).map(|_| 2.0 * rng.draw() - 1.0).collect();
     let huge = vec![1e15_f32; 480];
     for mode in every_mode() {
         for rate in [RATE, 8_000.0] {
-            let mut module = drive_at(rate, &[(Drive::MODE, mode), (Drive::DRIVE, 1.0), (Drive::OUTPUT, 24.0)]);
+            let mut module = drive_at(
+                rate,
+                &[
+                    (Drive::MODE, mode),
+                    (Drive::DRIVE, 1.0),
+                    (Drive::OUTPUT, crate::fx::OUTPUT_TOP),
+                ],
+            );
             let out = process_at(rate, &mut module, &noise, 512);
             assert!(
                 out.iter().all(|y| y.is_finite() && y.abs() <= WET_BOUND * gain),

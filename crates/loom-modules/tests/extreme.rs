@@ -66,6 +66,10 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "trigger",
         "A huge trigger is a real rising edge, so it takes a value from the stream early.",
     ),
+    ("loom.mod.fractal-noise", "reset", RESTARTS),
+    ("loom.phase.coupled", "reset", RESTARTS),
+    ("loom.phys.brownian", "reset", RESTARTS),
+    ("loom.phys.bounce", "drop", BOUNCE_DROPS),
     (
         "loom.mod.sample-hold",
         "in",
@@ -76,12 +80,32 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "trigger",
         "A huge trigger is a real rising edge, so it takes a value at another moment.",
     ),
+    ("loom.clock.quantise", "trigger", QUANTISE_ORDER),
+    ("loom.clock.quantise", "reset", QUANTISE_ORDER),
+    ("loom.filter.comb", "in", COMB_RINGS),
     (
         "loom.filter.all-pass",
         "in",
         "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
     ),
 ];
+
+/// Why Quantise to Clock cannot match a clean render on its event and reset
+/// inputs, on busy inputs and on port defaults alike.
+const QUANTISE_ORDER: &str = "A huge value is a real rising edge, and an event waits for the next grid point, up to a bar, which is longer than the settling time. With busy inputs it also moves the event before or after the reset, so the reset rightly drops a held event, or lets one through.";
+
+/// Why a living system with a reset input differs after a huge one: a reset
+/// puts its state back at the start, so it runs from another point in time.
+const RESTARTS: &str = "A huge reset is a real rising edge, so the system really restarts, and runs on from its start at another moment than the clean render.";
+
+/// Why Bounce differs after a huge drop: its drop gate is normalled to the
+/// transport playing, so a huge value, or the gate's return after a huge
+/// negative one, is a real rising edge.
+const BOUNCE_DROPS: &str = "A huge drop, or the return of the playing gate after a huge negative one, is a real rising edge, so the ball really falls again and bounces until it rests.";
+
+/// Why the Comb Filter keeps a huge peak: in Peaks its loop rings a guarded
+/// peak down at the default 90% feedback (filters.md, rule 19).
+const COMB_RINGS: &str = "A 300 dB peak recirculates in the comb's loop. The loop's soft limit writes it below 8, and at the default 90% feedback and 220 Hz it falls about 0.9 dB per period, so it still rings when the settling time ends. In Notches the line has no feedback, and the run recovers.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
@@ -278,6 +302,18 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: DRIVE_LOW_CUT,
     },
     AllInputException {
+        module: "loom.filter.comb",
+        inputs: Inputs::Default,
+        setting: Some(("form", 0.0)),
+        reason: COMB_RINGS,
+    },
+    AllInputException {
+        module: "loom.filter.low-pass-gate",
+        inputs: Inputs::Any,
+        setting: Some(("mode", 1.0)),
+        reason: "In Filter only the level stays at 1. A huge positive Open opens the filter; when every input flips to a huge negative value, and then back to the default Open 0, the filter closes to 20 Hz, where the 300 dB peak in its state rings down as about e^(-126 t), too slow for the settling time. In Both and Amplifier only the closed amplifier silences that tail.",
+    },
+    AllInputException {
         module: "loom.filter.eq",
         inputs: Inputs::Any,
         setting: Some(("low_slope", 2.0)),
@@ -308,6 +344,30 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Busy,
         setting: Some(("mode", 0.0)),
         reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
+    },
+    AllInputException {
+        module: "loom.mod.fractal-noise",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: RESTARTS,
+    },
+    AllInputException {
+        module: "loom.phase.coupled",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: RESTARTS,
+    },
+    AllInputException {
+        module: "loom.phys.brownian",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: RESTARTS,
+    },
+    AllInputException {
+        module: "loom.phys.bounce",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: BOUNCE_DROPS,
     },
     // Whole: it has no choice parameter, and all four of its runs fail.
     AllInputException {
@@ -646,7 +706,8 @@ fn a_muted_mixer_input_stays_silent_at_a_huge_level() {
     assert_eq!(last(mixer), 0.0);
 }
 
-/// Amplifier holds a huge input at a gain above 1, and its gain of 0 is silence.
+/// Amplifier holds a huge input at its top gain, above 1, and its gain of 0
+/// is silence.
 #[test]
 fn the_amplifier_holds_an_overflow() {
     let amp = |gain: f32| {
@@ -655,7 +716,7 @@ fn the_amplifier_holds_an_overflow() {
             .param("gain", gain)
             .input("in", Signal::constant(f32::MAX))
     };
-    assert_eq!(last(amp(4.0)), f32::MAX);
+    assert_eq!(last(amp(2.0)), f32::MAX);
     assert_eq!(last(amp(0.0)), 0.0);
 }
 
@@ -722,13 +783,13 @@ fn drive_recovers_with_low_cut_at_its_top() {
         .iter()
         .find(|descriptor| descriptor.id == "loom.distort.drive")
         .expect("Drive is registered");
-    let lowcut = drive.params[drive.param_index("lowcut").expect("a low cut")].max;
+    let lowcut = drive.params[drive.param_index("low_cut").expect("a low cut")].max;
     assert_eq!(lowcut, 1_000.0);
     for mode in 0..6 {
         for busy in [false, true] {
             harness(drive, true, busy)
                 .param("mode", mode as f32)
-                .param("lowcut", lowcut)
+                .param("low_cut", lowcut)
                 .check_extreme_recovery_all();
         }
     }

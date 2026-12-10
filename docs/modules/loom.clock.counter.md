@@ -15,8 +15,8 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Trigger** (`trigger`) | gate | 0 | Each rising edge moves one step. The first after the start or a reset plays step 1. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to step 1, and the next trigger plays it. |
+| **Clock** (`clock`) | gate | 0 | Each rising edge moves one step. The first after the start or a reset plays step 1. |
+| **Reset** (`reset`) | gate | 0 | A rising edge goes back to step 1, and the next clock plays it. |
 
 ## Outputs
 
@@ -70,7 +70,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Four Steps"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1"),
+        PatchModule(id: 1, kind: "loom.clock.clock@2"),
         PatchModule(id: 2, kind: "loom.clock.counter@1", params: {"steps": 4}),
         PatchModule(id: 3, kind: "loom.level.factor-offset@1", params: {"factor": 0.2}),
         PatchModule(id: 4, kind: "loom.osc.triangle@1"),
@@ -78,7 +78,7 @@ Patch(
         PatchModule(id: 6, kind: "loom.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "trigger"), to: (2, "trigger")),
+        PatchCable(from: (1, "trigger"), to: (2, "clock")),
         PatchCable(from: (2, "phase"), to: (3, "in")),
         PatchCable(from: (3, "out"), to: (4, "pitch")),
         PatchCable(from: (4, "out"), to: (5, "in")),

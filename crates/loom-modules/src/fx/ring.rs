@@ -3,8 +3,8 @@
 //! modulation. Spec: `docs/design/shapers.md`, Ring Modulator. Explainer:
 //! `docs/learn/ring-modulation.md`.
 //!
-//! `mod` is a switched input (ADR-0043): with nothing patched it plays the
-//! module's own sine at Frequency, and Frequency says so (ADR-0076).
+//! `modulator` is a switched input (ADR-0043): with nothing patched it plays the
+//! module's own sine at Frequency, and Frequency says so (ADR-0078).
 
 use loom_core::signal::pitch;
 use loom_core::{
@@ -50,7 +50,7 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "mod",
+            name: "modulator",
             label: "Modulator",
             signal: SignalType::Audio,
             description: "Multiplies the input. With nothing patched, the module's own sine at Frequency.",
@@ -93,7 +93,7 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
         }
         .logarithmic()
         .smooth(GLIDE_SECONDS)
-        .sets_unplugged("mod", &["plays its own sine"], "replaces the own sine", &[]),
+        .sets_unplugged("modulator", &["plays its own sine"], "replaces the own sine", &[]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ring::new(config))),
     panel: Panel::new(7, 3, &[Widget::knob(0, 0, "mix"), Widget::knob(4, 0, "frequency")]).spoken(spoken_line),
@@ -119,7 +119,7 @@ fn frequency_words(hz: f32) -> String {
 /// The tile's spoken line, until its face is built (rule 34): "Ring
 /// Modulator, ring mix. Own sine 100 Hz." The mix's value text in lower
 /// case comes before "mix". At mix 0 the line stops after "dry mix.", and
-/// with a cable in `mod` it says "Modulated by a cable. Frequency not
+/// with a cable in `modulator` it says "Modulated by a cable. Frequency not
 /// used." in place of the own sine.
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
@@ -165,7 +165,7 @@ struct Ring {
 
 impl Ring {
     const IN: usize = RING.input_index("in").unwrap();
-    const MOD_IN: usize = RING.input_index("mod").unwrap();
+    const MOD_IN: usize = RING.input_index("modulator").unwrap();
     const MIX: usize = RING.param_index("mix").unwrap();
     const FREQUENCY: usize = RING.param_index("frequency").unwrap();
     /// The member of `source` that plays the own sine.
@@ -205,7 +205,7 @@ impl Module for Ring {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        // A voice past a narrower `mod` bundle reads the default too, so it
+        // A voice past a narrower `modulator` bundle reads the default too, so it
         // plays the own sine (rule 28).
         let target = if io.uses_default(Self::MOD_IN) {
             Self::OWN
@@ -217,7 +217,7 @@ impl Module for Ring {
             self.started = true;
         }
         let (mix_p, frequency_p) = (io.param(Self::MIX), io.param(Self::FREQUENCY));
-        // `split` binds by position: `in`, then `mod`, then `out`.
+        // `split` binds by position: `in`, then `modulator`, then `out`.
         const { assert!(Self::IN == 0 && Self::MOD_IN == 1) };
         let ([input, modulator], [out]) = io.split::<2, 1>();
         for i in 0..input.len() {

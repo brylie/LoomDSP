@@ -335,7 +335,7 @@ fn midi_notes_mode_says_the_choice_it_plays() {
 const KNOBS: [(&str, u32, &str, &str); 6] = [
     ("Detune", SPREAD, "amount", "10%"),
     ("Cutoff", 7, "cutoff", "1.2 kHz"),
-    ("Resonance", 7, "resonance", "0.400"),
+    ("Resonance", 7, "resonance", "0.109"),
     ("LFO rate", 5, "rate", "0.25 Hz"),
     ("LFO depth", 6, "factor", "50%"),
     ("Release", 8, "release", "1.2 s"),

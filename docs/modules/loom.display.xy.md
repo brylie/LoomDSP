@@ -22,24 +22,24 @@ Shows one signal against another. Passes both inputs through unchanged.
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **X** (`x_out`) | audio | bipolar | The X input, unchanged. |
-| **Y** (`y_out`) | audio | bipolar | The Y input, unchanged. |
+| **X** (`x`) | audio | bipolar | The X input, unchanged. |
+| **Y** (`y`) | audio | bipolar | The Y input, unchanged. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Range** (`range`) | ±0.1, ±1, or ±10 | ±1 | The value at each edge of the frame. A point beyond it stays at the edge. |
-| **Time** (`time`) | 0.001 to 0.1 s, logarithmic | 0.02 s | How much history the trace shows. |
+| **Window** (`window`) | 0.001 to 0.1 s, logarithmic | 0.02 s | How much history the trace shows. |
 | **Rotate** (`rotate`) | Off or On | Off | Turns the trace by 45 degrees, so a mono signal is a vertical line. |
 
 ## Panel
 
 6 by 11 grid units.
 
-- XY scope: **X** (`x_out`) across, **Y** (`y_out`) up
+- XY scope: **X** (`x`) across, **Y** (`y`) up
 - Select: **Range** (`range`)
-- Knob: **Time** (`time`)
+- Knob: **Window** (`window`)
 - Toggle: **Rotate** (`rotate`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

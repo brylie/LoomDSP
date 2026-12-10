@@ -123,12 +123,16 @@ pub struct ParamOptions {
     /// range. Shift is 10 times finer. Set with [`ParamSpec::key_step`]
     /// (panel-widgets.md, Number).
     pub key_step: Option<f32>,
-    /// True when values read and are typed as a percent of `min` to `max`.
-    /// A descriptor sets it with [`ParamSpec::percent`] for a value that is
-    /// a share of a whole, such as a place in a recording; the app sets it,
-    /// with [`ParamSpec::as_share`], on a surface control with a narrower
-    /// range (panels.md, Values on the front panel).
+    /// True when values read and are typed as a percent: the value times
+    /// 100, so 0.55 reads "55%". A descriptor sets it with
+    /// [`ParamSpec::percent`] for a share of a whole, saved 0 to 1 or -1 to 1
+    /// (port-and-parameter-text.md, Levels and saved values).
     pub percent: bool,
+    /// True when values read and are typed as a percent of `min` to `max`:
+    /// the place in the range, not the value. The app sets it, with
+    /// [`ParamSpec::as_share`], on a surface control with a narrower range
+    /// (panels.md, Values on the front panel). A descriptor never sets it.
+    pub share_of_range: bool,
     /// Words for a value with a centre at 0, such as Tone's "Dark", "Flat",
     /// and "Thin", or `None`. Set with [`ParamSpec::centred`].
     pub centred: Option<&'static Centred>,
@@ -228,7 +232,7 @@ const MODE_CABLED: &str = "drives the module in every mode";
 
 /// What an input plays with no cable: by the choice of a mode parameter
 /// (ADR-0066), such as an LFO that runs at its rate in Free mode, or set
-/// by a parameter with no choices (ADR-0076), such as the Ring
+/// by a parameter with no choices (ADR-0078), such as the Ring
 /// Modulator's own sine at its Frequency. Build it with
 /// [`ParamSpec::unplugged`] or [`ParamSpec::sets_unplugged`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -244,7 +248,7 @@ pub struct Unplugged {
     /// What a cable in `input` does, in words that follow "Connected, ":
     /// "drives the module in every mode" for a mode
     /// ([`ParamSpec::unplugged`], ADR-0066), or the parameter's own words,
-    /// such as "replaces the own sine" (ADR-0076).
+    /// such as "replaces the own sine" (ADR-0078).
     pub cabled: &'static str,
     /// The other inputs and parameters, by name, that a cable in `input`
     /// leaves unused, such as an LFO's rate. The mode parameter itself is
@@ -300,6 +304,7 @@ impl ParamOptions {
         unplugged: None,
         key_step: None,
         percent: false,
+        share_of_range: false,
         centred: None,
         mix_words: None,
         db_span: None,
@@ -482,7 +487,7 @@ impl ParamSpec {
             },
         };
         let number = match number.strip_suffix('%') {
-            Some(rest) if self.options.percent => rest.trim_end(),
+            Some(rest) if self.reads_as_percent() => rest.trim_end(),
             _ => number,
         };
         let (digits, scale) = match number.strip_suffix('k') {
@@ -491,11 +496,15 @@ impl ParamSpec {
         };
         // In double precision, rounded once, so "375.1 ms" is the nearest
         // value to 0.3751 s.
-        let value = (digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale) as f32;
-        let value = if self.options.percent {
-            self.min + value / 100.0 * (self.max - self.min)
+        let value = digits.parse::<f64>().map_err(|_| bad)? * scale * unit_scale;
+        let value = if self.options.share_of_range {
+            (f64::from(self.min) + value / 100.0 * f64::from(self.max - self.min)) as f32
+        } else if self.options.percent {
+            // Divided in double precision, so "55%" is the nearest value
+            // to 0.55, which reads "55%" again (percent_text).
+            (value / 100.0) as f32
         } else {
-            value
+            value as f32
         };
         // Rust reads "NaN" and "inf" as numbers. A player never means them.
         if value.is_finite() { Ok(value) } else { Err(bad) }
@@ -623,10 +632,12 @@ impl ParamSpec {
             whole_decibel_text(span * value)
         } else if let Some(one) = self.options.whole_one {
             self.whole_text(one, value.round())
-        } else if self.options.percent {
+        } else if self.options.share_of_range {
             let share = f64::from(value - self.min) / f64::from(self.max - self.min) * 100.0;
             // Adding zero turns -0.0 into 0.0, so it never reads "-0%".
             format!("{}%", share.round() + 0.0)
+        } else if self.options.percent {
+            super::percent_text(value)
         } else if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
             decibel_text(value)
         } else if self.unit.is_empty() {
@@ -648,12 +659,24 @@ impl ParamSpec {
                 || self.options.mix_words.is_some()
                 || self.db_span().is_some()
                 || self.options.whole_one.is_some()
+                || self.reads_as_percent()
             {
                 self.value_text(self.min)
             } else {
                 number_text(self.min)
             };
             let mut text = format!("{lowest} to {}", self.value_text(self.max));
+            // A value that reads in another form than it is saved in gives
+            // the saved range first, so a value written by hand means what
+            // it says (port-and-parameter-text.md, Levels and saved values,
+            // rule 6).
+            if self.reads_other_than_saved() {
+                text = format!(
+                    "{} to {} (shown as {text})",
+                    number_text(self.min),
+                    number_text(self.max)
+                );
+            }
             if self.options.integer {
                 text.push_str(", whole numbers");
             }
@@ -786,9 +809,10 @@ impl ParamSpec {
         self
     }
 
-    /// Reads and is typed as a percent of its range, for a value that is a
-    /// share of a whole, such as where a loop starts in a recording: 0.25
-    /// of 0 to 1 reads "25%".
+    /// Reads and is typed as a percent, the value times 100, for a value
+    /// that is a share of a whole, saved 0 to 1 or -1 to 1, such as where a
+    /// loop starts in a recording: 0.25 reads "25%", and -0.95 reads "-95%"
+    /// (port-and-parameter-text.md, Levels and saved values).
     pub const fn percent(mut self) -> Self {
         self.options.percent = true;
         self
@@ -900,7 +924,7 @@ impl ParamSpec {
 
     /// Says what `input` plays while unplugged, for a parameter with no
     /// choice names that sets that source, such as the Ring Modulator's
-    /// Frequency, which sets its own sine (ADR-0076). `plays` has one
+    /// Frequency, which sets its own sine (ADR-0078). `plays` has one
     /// entry, in words that follow "Not connected, ", such as "plays its
     /// own sine". `cabled` says what a cable does, in words that follow
     /// "Connected, ", such as "replaces the own sine". `unused` names the
@@ -971,7 +995,8 @@ impl ParamSpec {
     /// `full`, the parameter's own (panels.md, Values on the front panel). A
     /// range that goes below 0 keeps its numbers: a share would read "50%"
     /// where the value is 0. A parameter whose descriptor reads in percent
-    /// stays in percent at any range, so what it shows is what typing reads.
+    /// keeps its own percent, the value times 100, at any range, so what it
+    /// shows is what typing reads.
     pub fn as_share(&self, full: &ParamSpec) -> Self {
         let mut spec = *self;
         let plain = self.unit.is_empty()
@@ -979,8 +1004,25 @@ impl ParamSpec {
             && !self.options.integer
             && self.options.choices.is_empty();
         let narrower = self.min < self.max && (self.max - self.min) < (full.max - full.min);
-        spec.options.percent = full.options.percent || (plain && narrower && self.min >= 0.0);
+        spec.options.percent = full.options.percent;
+        spec.options.share_of_range = !full.options.percent && plain && narrower && self.min >= 0.0;
         spec
+    }
+
+    /// True when the value reads in another form than the number saved in a
+    /// patch file: in dB by the decibel mapping or a dB span, as a percent,
+    /// or in centred words.
+    pub fn reads_other_than_saved(&self) -> bool {
+        matches!(self.options.mapping, ParamMapping::Decibels { .. })
+            || self.reads_as_percent()
+            || self.options.centred.is_some()
+            || self.options.db_span.is_some()
+    }
+
+    /// True when the value reads and is typed as a percent, of either kind:
+    /// the value times 100, or the place in a narrowed range.
+    pub const fn reads_as_percent(&self) -> bool {
+        self.options.percent || self.options.share_of_range
     }
 
     /// The smallest range in the list that holds `value`: the first one, as
@@ -1071,7 +1113,7 @@ impl ParamSpec {
             }
             if self.options.centred.is_some()
                 || self.options.db_span.is_some()
-                || self.options.percent
+                || self.reads_as_percent()
                 || matches!(self.options.mapping, ParamMapping::Decibels { .. })
                 || !self.options.choices.is_empty()
             {
@@ -1092,7 +1134,7 @@ impl ParamSpec {
                 return problem("a value that reads in dB needs a span that is finite and above 0");
             }
             if self.options.centred.is_some()
-                || self.options.percent
+                || self.reads_as_percent()
                 || matches!(self.options.mapping, ParamMapping::Decibels { .. })
             {
                 return problem("a value that reads in dB has no centred words, percent, or decibel mapping");

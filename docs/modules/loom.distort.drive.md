@@ -7,7 +7,7 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 | | |
 |---|---|
 | ID | `loom.distort.drive` |
-| Version | 1 |
+| Version | 2 |
 | Family | Filters and effects |
 | Category | Distortion |
 | Fills roles | [Shaper](loom.role.shaper.md), [Effect](loom.role.effect.md) |
@@ -29,12 +29,12 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Warm, Tape, Tube, Overdrive, Distortion, or Fuzz | Overdrive | The voicing, gentle to harsh: the curve, how hard it can be driven, and the filters around it. |
-| **Drive** (`drive`) | 0 dB to +30 dB in Overdrive | +12 dB | How hard the signal is pushed into the curve, up to the mode's most. |
-| **Low cut** (`lowcut`) | 20 to 1000 Hz, logarithmic | 30 Hz | Removes bass before the curve, so it does not muddy the harmonics. |
-| **Tone** (`tone`) | Dark 100% to Thin 100% | Flat | Turn left to darken the driven signal, right to thin it. At the middle it changes nothing. |
+| **Drive** (`drive`) | 0 to 1 (shown as 0 dB to +30 dB in Overdrive) | +12 dB | How hard the signal is pushed into the curve, up to the mode's most. |
+| **Low cut** (`low_cut`) | 20 to 1000 Hz, logarithmic | 30 Hz | Removes bass before the curve, so it does not muddy the harmonics. |
+| **Tone** (`tone`) | -1 to 1 (shown as Dark 100% to Thin 100%) | Flat | Turn left to darken the driven signal, right to thin it. At the middle it changes nothing. |
 | **Match** (`match`) | Off or On | On | Keeps the level steady as you turn Drive or change Mode, so you hear the sound change and not the loudness. |
 | **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the driven signal alone. |
-| **Output** (`output`) | -24 to 24 dB | 0 dB | The level after everything else. |
+| **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after everything else. |
 
 ## Panel
 
@@ -44,7 +44,7 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 - Select: **Mode** (`mode`)
 - Toggle: **Match** (`match`)
 - Knob: **Drive** (`drive`)
-- Knob: **Low cut** (`lowcut`)
+- Knob: **Low cut** (`low_cut`)
 - Knob: **Tone** (`tone`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
@@ -95,7 +95,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.io.midi-note@1"),
         PatchModule(id: 2, kind: "loom.osc.saw@1"),
-        PatchModule(id: 3, kind: "loom.distort.drive@1", params: {"mode": 3.0, "drive": 0.55, "lowcut": 120.0}),
+        PatchModule(id: 3, kind: "loom.distort.drive@2", params: {"mode": 3.0, "drive": 0.55, "low_cut": 120.0}),
         PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "loom.io.audio-out@1"),
     ],

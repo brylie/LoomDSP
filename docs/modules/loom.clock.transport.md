@@ -22,11 +22,11 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Bar** (`bar-phase`) | phase | unipolar | Rises from 0 to 1 once per bar. |
-| **Beat** (`beat-phase`) | phase | unipolar | Rises from 0 to 1 once per beat. A beat is the note value of the bottom number, so an eighth note in 6/8. |
+| **Bar phase** (`bar_phase`) | phase | unipolar | Rises from 0 to 1 once per bar. |
+| **Beat phase** (`beat_phase`) | phase | unipolar | Rises from 0 to 1 once per beat. A beat is the note value of the bottom number, so an eighth note in 6/8. |
 | **Playing** (`playing`) | gate | unipolar | High while the transport runs. |
-| **On bar** (`bar`) | gate | unipolar | Fires at the start of each bar while the transport runs. |
-| **On beat** (`beat`) | gate | unipolar | Fires at the start of each beat while the transport runs. |
+| **On bar** (`on_bar`) | gate | unipolar | Fires at the start of each bar while the transport runs. |
+| **On beat** (`on_beat`) | gate | unipolar | Fires at the start of each beat while the transport runs. |
 | **Jump** (`jump`) | gate | unipolar | Fires when the position jumps: a reset or a new time signature. |
 | **Reset** (`reset`) | gate | unipolar | Fires when the transport returns to bar 1 by the Reset button, a trigger into reset, or a MIDI Start, and not on a new time signature. |
 
@@ -35,8 +35,8 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Tempo** (`tempo`) | 20 to 300 BPM | 120 BPM | Quarter notes per minute, in any time signature. In 6/8 a beat is an eighth note, so Beat runs twice as fast as Tempo. |
-| **Beats** (`numerator`) | 1 to 32, whole numbers | 4 | The top number of the time signature: how many beats in a bar. |
-| **Note** (`denominator`) | 1, 2, 4, 8, or 16 | 4 | The bottom number of the time signature: the note value of one beat. |
+| **Beats per bar** (`beats`) | 1 to 32, whole numbers | 4 | The top number of the time signature: how many beats in a bar. |
+| **Beat unit** (`beat_unit`) | 1, 2, 4, 8, or 16 | 4 | The bottom number of the time signature: the note value of one beat. |
 | **Run** (`run`) | Off or On | On | On runs the transport and Off stops it, holding the position. |
 | **Reset** (`reset`) | 0 to 1, whole numbers, not saved | 0 | Returns to bar 1 when pressed. Never saved. |
 
@@ -49,8 +49,8 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 - Light: **Beat** (`beat`): Flashes on each beat.
 - Button: **Reset** (`reset`) (momentary)
 - Number: **Tempo** (`tempo`)
-- Knob: **Beats** (`numerator`)
-- Knob: **Note** (`denominator`)
+- Knob: **Beats per bar** (`beats`)
+- Knob: **Beat unit** (`beat_unit`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -75,7 +75,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96}),
         PatchModule(id: 2, kind: "loom.control.button@1", params: {"on": 1}),
-        PatchModule(id: 3, kind: "loom.clock.clock@1", params: {"rate": 15, "width": 10}),
+        PatchModule(id: 3, kind: "loom.clock.clock@2", params: {"note": 15, "width": 0.1}),
         PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"attack": 0.001, "decay": 0.05, "sustain": 0, "release": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.noise@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1"),

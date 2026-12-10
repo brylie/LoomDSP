@@ -1,0 +1,323 @@
+//! `loom.filter.comb`: the Comb Filter (MT-FILTER-05), a short tuned delay
+//! that boosts (Peaks) or cuts (Notches) a harmonic series. Spec:
+//! `docs/design/filters.md`, Comb Filter, rules 15 to 20. The algorithm is
+//! [`loom_dsp::filter::comb`].
+
+use super::tuned_hz;
+use loom_core::signal::pitch;
+use loom_core::{
+    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+};
+use loom_dsp::blend::{Law, MemberFade};
+use loom_dsp::filter::comb::{Comb as CombLine, Form, Settings};
+use loom_rt::Smoothed;
+
+/// The forms, in choice order.
+const FORMS: &[&str] = &["Peaks", "Notches"];
+
+/// The choice that shows Feedback, and the one that shows Depth.
+const PEAKS: &[u32] = &[0];
+const NOTCHES: &[u32] = &[1];
+
+/// The lowest frequency the comb tunes to: its line holds one period of it
+/// (rule 17).
+const LOWEST_HZ: f32 = 20.0;
+
+/// How long a change of form fades, and how long the knobs glide.
+const GLIDE_SECONDS: f32 = 0.01;
+
+/// `loom.filter.comb`.
+pub static COMB: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.filter.comb",
+    version: 1,
+    name: "Comb Filter",
+    category: "Filter",
+    family: loom_core::Family::FiltersAndEffects,
+    description: "A short tuned delay that boosts or cuts a series of harmonics; with feedback near 100% it rings like a string. The frequency input adds pitch: each +0.1 raises it one octave.",
+    inputs: &[
+        PortSpec {
+            name: "in",
+            label: "In",
+            signal: SignalType::Audio,
+            description: "The audio to filter. Noise or a short click makes a plucked tone.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "frequency",
+            label: "Frequency",
+            signal: SignalType::Pitch,
+            description: "Moves the frequency as pitch: each +0.1 raises it one octave. A note's pitch here tunes the comb to the note.",
+            default: PortDefault::Value(0.0),
+            range: PortRange::Signal,
+            channels: Channels::Downmix,
+        },
+    ],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        signal: SignalType::Audio,
+        description: "The filtered audio. Its highest peak is at the input's level.",
+        default: PortDefault::Value(0.0),
+        range: PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    params: &[
+        ParamSpec {
+            name: "form",
+            label: "Form",
+            description: "Peaks boosts the harmonics of the frequency. Notches cuts between them.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(FORMS),
+        ParamSpec {
+            name: "frequency",
+            label: "Frequency",
+            description: "The fundamental of the harmonic series.",
+            min: LOWEST_HZ,
+            max: 5_000.0,
+            default: 220.0,
+            unit: "Hz",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic()
+        .smooth(GLIDE_SECONDS),
+        ParamSpec {
+            name: "feedback",
+            label: "Feedback",
+            description: "Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down.",
+            min: -1.0,
+            max: 1.0,
+            default: 0.9,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent()
+        .smooth(GLIDE_SECONDS)
+        .shown_when("form", PEAKS),
+        ParamSpec {
+            name: "depth",
+            label: "Depth",
+            description: "Notches only. How deep the notches are. At 100% they reach silence.",
+            min: 0.0,
+            max: 1.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent()
+        .smooth(GLIDE_SECONDS)
+        .shown_when("form", NOTCHES),
+        ParamSpec {
+            name: "damping",
+            label: "Damping",
+            description: "Darkens the echo, so the high harmonics fade first, as on a plucked string.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent()
+        .smooth(GLIDE_SECONDS),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Comb::new(config))),
+    // A unit of margin each side, so the edge knobs' labels fit.
+    panel: Panel::new(
+        13,
+        5,
+        &[
+            Widget::select(3, 0, "form"),
+            Widget::knob(1, 2, "frequency"),
+            Widget::knob(5, 2, "feedback"),
+            Widget::knob(5, 2, "depth"),
+            Widget::knob(9, 2, "damping"),
+        ],
+    )
+    .spoken(spoken_line),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// "Comb Filter, peaks at 220 Hz. Feedback 90%." (rule 20). Notches name
+/// the depth, and a damping above 0 is added.
+fn spoken_line(read: &PanelRead<'_>) -> String {
+    let params = read.params;
+    let text = |index: usize| COMB.params[index].value_text(params[index]);
+    let frequency = text(Comb::FREQUENCY);
+    let (form, amount) = if is_notches(params[Comb::FORM]) {
+        ("notches", format!("Depth {}", text(Comb::DEPTH)))
+    } else {
+        ("peaks", format!("Feedback {}", text(Comb::FEEDBACK)))
+    };
+    let damping = if params[Comb::DAMPING] > 0.0 {
+        format!(", damping {}", text(Comb::DAMPING))
+    } else {
+        String::new()
+    };
+    format!("Comb Filter, {form} at {frequency}. {amount}{damping}.")
+}
+
+/// Whether a `form` value is Notches.
+#[inline]
+fn is_notches(form: f32) -> bool {
+    form >= 0.5
+}
+
+/// State for `loom.filter.comb`: one channel.
+#[derive(Clone)]
+struct Comb {
+    sample_rate: f32,
+    /// One comb per form: 0 Peaks, 1 Notches.
+    combs: [CombLine; 2],
+    fade: MemberFade,
+    /// The frequency in pitch units.
+    frequency: Smoothed,
+    feedback: Smoothed,
+    depth: Smoothed,
+    damping: Smoothed,
+    form: f32,
+}
+
+impl Comb {
+    const FORM: usize = COMB.param_index("form").unwrap();
+    const FREQUENCY: usize = COMB.param_index("frequency").unwrap();
+    const FEEDBACK: usize = COMB.param_index("feedback").unwrap();
+    const DEPTH: usize = COMB.param_index("depth").unwrap();
+    const DAMPING: usize = COMB.param_index("damping").unwrap();
+
+    fn new(config: &ModuleConfig) -> Self {
+        let params = COMB.params;
+        let rate = config.sample_rate;
+        let smoothed = |index: usize| Smoothed::new(params[index].default, rate, GLIDE_SECONDS);
+        let form = params[Self::FORM].default;
+        Self {
+            sample_rate: rate,
+            combs: [CombLine::new(LOWEST_HZ, rate), CombLine::new(LOWEST_HZ, rate)],
+            fade: MemberFade::new((GLIDE_SECONDS * rate).round() as u32, usize::from(is_notches(form))),
+            frequency: Smoothed::new(pitch::from_hz(params[Self::FREQUENCY].default), rate, GLIDE_SECONDS),
+            feedback: smoothed(Self::FEEDBACK),
+            depth: smoothed(Self::DEPTH),
+            damping: smoothed(Self::DAMPING),
+            form,
+        }
+    }
+}
+
+/// A finite share in `min..=max`; NaN reads `fallback`.
+#[inline]
+fn share(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
+    if value.is_nan() {
+        fallback
+    } else {
+        value.clamp(min, max)
+    }
+}
+
+impl Module for Comb {
+    /// Takes the running state of another instance, copying the lines into
+    /// this one's buffers (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        let [a, b] = &mut self.combs;
+        if !(a.copy_from(&other.combs[0]) && b.copy_from(&other.combs[1])) {
+            return false;
+        }
+        self.sample_rate = other.sample_rate;
+        self.fade = other.fade;
+        self.frequency = other.frequency;
+        self.feedback = other.feedback;
+        self.depth = other.depth;
+        self.damping = other.damping;
+        self.form = other.form;
+        true
+    }
+
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (form_p, frequency_p, feedback_p, depth_p, damping_p) = (
+            io.param(Self::FORM),
+            io.param(Self::FREQUENCY),
+            io.param(Self::FEEDBACK),
+            io.param(Self::DEPTH),
+            io.param(Self::DAMPING),
+        );
+        // `split` binds by position: `in`, `frequency`, then `out`.
+        let ([input, frequency_in], [out]) = io.split::<2, 1>();
+        for i in 0..input.len() {
+            let x = loom_dsp::guard(input[i]);
+            let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
+            // The line's shortest delay is three samples, so the comb tunes
+            // no higher than a third of the sample rate (rule 17).
+            let hz = tuned_hz(frequency + frequency_in[i], self.sample_rate).clamp(LOWEST_HZ, self.sample_rate / 3.0);
+            let feedback = share(feedback_p.at_or(i, self.feedback.tick()), -1.0, 1.0, 0.0);
+            let depth = share(depth_p.at_or(i, self.depth.tick()), 0.0, 1.0, 0.0);
+            let damping = share(damping_p.at_or(i, self.damping.tick()), 0.0, 1.0, 0.0);
+            let target = usize::from(is_notches(form_p.at_or(i, self.form)));
+            if target != self.fade.member() && !self.fade.is_fading() {
+                // The incoming comb starts from rest (rule 7).
+                self.combs[target].reset();
+            }
+            let blend = self.fade.tick_with(target, Law::Linear);
+            let rate = self.sample_rate;
+            let settings = |member: usize| match member {
+                0 => Settings::new(Form::Peaks, hz, feedback, damping, rate),
+                _ => Settings::new(Form::Notches, hz, depth, damping, rate),
+            };
+            let mut y = blend.gain_to * self.combs[blend.to].tick(x, settings(blend.to));
+            if blend.from != blend.to {
+                y += blend.gain_from * self.combs[blend.from].tick(x, settings(blend.from));
+            }
+            out[i] = y;
+        }
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::FORM => self.form = value,
+            Self::FREQUENCY => self.frequency.set_target(pitch::from_hz(value)),
+            Self::FEEDBACK => self.feedback.set_target(value),
+            Self::DEPTH => self.depth.set_target(value),
+            Self::DAMPING => self.damping.set_target(value),
+            _ => {}
+        }
+    }
+
+    fn param_glide(&self, index: usize) -> Option<f32> {
+        match index {
+            Self::FREQUENCY => self.frequency.gliding().map(pitch::to_hz),
+            Self::FEEDBACK => self.feedback.gliding(),
+            Self::DEPTH => self.depth.gliding(),
+            Self::DAMPING => self.damping.gliding(),
+            _ => None,
+        }
+    }
+
+    /// Clears both combs and snaps the knobs to their targets.
+    fn reset(&mut self) {
+        for comb in &mut self.combs {
+            comb.reset();
+        }
+        self.fade.reset(usize::from(is_notches(self.form)));
+        for smoothed in [
+            &mut self.frequency,
+            &mut self.feedback,
+            &mut self.depth,
+            &mut self.damping,
+        ] {
+            smoothed.reset(smoothed.target());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

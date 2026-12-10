@@ -161,8 +161,9 @@ pub struct Harness {
     transport: TransportSettings,
     /// Parameter changes during the render: `(seconds, index, value)`.
     param_changes: Vec<(f64, usize, f32)>,
-    /// Transport changes during the render: `(seconds, settings)`.
-    transport_changes: Vec<(f64, TransportSettings)>,
+    /// Transport changes during the render: `(seconds, settings)`, where
+    /// `None` is a reset to bar 1 with the settings in force.
+    transport_changes: Vec<(f64, Option<TransportSettings>)>,
     tolerance: f32,
     reference_outputs: Option<Vec<usize>>,
     allow_undocumented: bool,
@@ -442,10 +443,25 @@ impl Harness {
         )
     }
 
-    /// Sets parameter `name`, clamped to its range as
-    /// `Controller::set_param` clamps it.
+    /// Sets parameter `name` to `value`, which must lie in its range: a
+    /// value outside it panics, so a test that writes a number in an old
+    /// unit (a percent where the range is 0 to 1) fails at once and is not
+    /// clamped to a value it did not mean. A value in range is then stored
+    /// exactly as the controller stores it: a whole-number parameter rounds,
+    /// and a time below its floor snaps to the minimum. A test of clamping
+    /// itself uses [`Harness::param_clamped`].
     #[track_caller]
     pub fn param(mut self, name: &str, value: f32) -> Self {
+        let index = self.param_in_range(name, value);
+        self.params.push((index, self.descriptor.params[index].clamp(value)));
+        self
+    }
+
+    /// Sets parameter `name`, clamped to its range as
+    /// `Controller::set_param` clamps it: for a test of what a value out of
+    /// range does.
+    #[track_caller]
+    pub fn param_clamped(mut self, name: &str, value: f32) -> Self {
         let index = self.param_named(name);
         self.params.push((index, self.descriptor.params[index].clamp(value)));
         self
@@ -464,15 +480,42 @@ impl Harness {
         self
     }
 
-    /// Changes parameter `name` at `seconds` into the render, clamped as
-    /// [`Harness::param`] clamps it. The harness ends a block there, so the
-    /// change lands on the same frame at every block size.
+    /// Changes parameter `name` at `seconds` into the render. The value
+    /// must lie in its range, as for [`Harness::param`]. The harness ends a
+    /// block there, so the change lands on the same frame at every block
+    /// size. It is stored as [`Harness::param`] stores it.
     #[track_caller]
     pub fn param_at(mut self, seconds: f64, name: &str, value: f32) -> Self {
+        let index = self.param_in_range(name, value);
+        self.param_changes
+            .push((seconds, index, self.descriptor.params[index].clamp(value)));
+        self
+    }
+
+    /// Changes parameter `name` at `seconds` into the render, clamped as
+    /// [`Harness::param_clamped`] clamps it.
+    #[track_caller]
+    pub fn param_at_clamped(mut self, seconds: f64, name: &str, value: f32) -> Self {
         let index = self.param_named(name);
         self.param_changes
             .push((seconds, index, self.descriptor.params[index].clamp(value)));
         self
+    }
+
+    /// The index of parameter `name`, which `value` must lie in the range
+    /// of. Panics with the range otherwise.
+    #[track_caller]
+    fn param_in_range(&self, name: &str, value: f32) -> usize {
+        let index = self.param_named(name);
+        let spec = &self.descriptor.params[index];
+        assert!(
+            (spec.min..=spec.max).contains(&value),
+            "{}: {name} = {value} is outside its range {} to {}; use param_clamped to test clamping",
+            self.descriptor.id,
+            spec.min,
+            spec.max
+        );
+        index
     }
 
     /// The index of parameter `name`. Panics with the names it has.
@@ -510,7 +553,17 @@ impl Harness {
     /// change is a jump for one call (clock spec, rule 10). The harness ends a
     /// block there, so the change lands on the same frame at every block size.
     pub fn transport_at(mut self, seconds: f64, settings: TransportSettings) -> Self {
-        self.transport_changes.push((seconds, settings));
+        self.transport_changes.push((seconds, Some(settings)));
+        self
+    }
+
+    /// Resets the transport to bar 1 at `seconds` into the render, running or
+    /// stopped as it was, as the Reset button does. The call that starts there
+    /// sees a jump that is a reset (`TransportInfo::was_reset`), and an input
+    /// on the transport reset default reads 1 on that frame. The harness ends
+    /// a block there, so the reset lands on the same frame at every block size.
+    pub fn transport_reset_at(mut self, seconds: f64) -> Self {
+        self.transport_changes.push((seconds, None));
         self
     }
 
@@ -632,13 +685,21 @@ impl Harness {
             .map(|&(seconds, settings)| (self.frame_at(seconds), settings))
             .collect();
         changes.sort_by_key(|&(frame, _)| frame);
-        for (start, settings) in changes {
+        for (start, change) in changes {
             let last = spans[spans.len() - 1];
             let before = last.info.later(start - last.start);
+            // A reset keeps the settings and returns to position 0.
+            let (settings, reset) = change.map_or((last.settings, true), |settings| (settings, false));
+            let position = if reset { 0.0 } else { before.position() };
             let moved = settings.time_signature != last.settings.time_signature;
-            // Two changes on one frame are one change, so the jump stays.
-            let jump = moved || (start == last.start && last.info.jumped());
-            let info = TransportInfo::new(self.sample_rate, settings, before.position()).with_jump(jump);
+            // Two changes on one frame are one change, so the jump and the
+            // reset stay.
+            let same_frame = start == last.start;
+            let jump = moved || reset || (same_frame && last.info.jumped());
+            let reset = reset || (same_frame && last.info.was_reset());
+            let info = TransportInfo::new(self.sample_rate, settings, position)
+                .with_jump(jump)
+                .with_reset(reset);
             if start == last.start {
                 spans.pop();
             }
@@ -653,7 +714,7 @@ impl Harness {
     fn refuse_scheduled_changes(&self, check: &str) {
         assert!(
             self.param_changes.is_empty() && self.transport_changes.is_empty(),
-            "{}: `{check}` does not support `.param_at` or `.transport_at`: a reset or a new copy cannot replay a \
+            "{}: `{check}` does not support `.param_at`, `.transport_at`, or `.transport_reset_at`: a reset or a new copy cannot replay a \
              schedule that has already run",
             self.descriptor.id
         );
@@ -1359,6 +1420,9 @@ fn default_signal(default: PortDefault, transport: &[TransportSpan], frames: usi
         PortDefault::BeatPhase => (0..frames).map(|frame| at(frame).beat_phase_at(0)).collect(),
         PortDefault::Playing => (0..frames)
             .map(|frame| if at(frame).playing() { 1.0 } else { 0.0 })
+            .collect(),
+        PortDefault::TransportReset => (0..frames)
+            .map(|frame| if at(frame).was_reset() { 1.0 } else { 0.0 })
             .collect(),
     }
 }

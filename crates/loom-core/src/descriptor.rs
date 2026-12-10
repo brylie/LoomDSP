@@ -23,11 +23,11 @@ pub use face::{
     ChoicePlace, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit,
     Stem, StepPattern, Tail, TapsPicture, TapsStems, TapsTime, Tempo,
 };
-pub use format::{decibel_text, number_text};
+pub use format::{decibel_text, number_text, percent_points, percent_text};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    BAR_UNITS, ButtonMode, CELL_UNITS, ChordField, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS, MAX_SELECT_VALUES,
-    Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
+    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, ChordField, CurveWidget, GridLane, GridSpec, LABEL_UNITS, MAX_ACROSS,
+    MAX_SELECT_VALUES, Panel, PanelRead, PanelText, Widget, WidgetKind, control_takes_modulation,
 };
 pub use param::{
     Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions, ParamRange,
@@ -318,15 +318,20 @@ impl ModuleDescriptor {
 
     /// The range of parameter `index` at the module's defaults, as a help
     /// page shows it. A value that reads in dB by a choice reads in the
-    /// default choice's span and names it: "0 dB to +30 dB in Overdrive"
-    /// (shapers.md, rule 41).
+    /// default choice's span and names it: "0 to 1 (shown as 0 dB to +30 dB in
+    /// Overdrive)" (shapers.md, rule 41).
     pub fn range_text_at_defaults(&self, index: usize) -> Option<String> {
         let range = self.spec_at(index, &[])?.range_text();
         let Some(DbSpan::PerChoice { param, .. }) = self.params[index].options.db_span else {
             return Some(range);
         };
         Some(match self.param_index(param).map(|choice| &self.params[choice]) {
-            Some(choice) => format!("{range} in {}", choice.default_text()),
+            // "0 to 1 (shown as 0 dB to +30 dB in Overdrive)": the choice
+            // names the reading, not the saved range.
+            Some(choice) => match range.strip_suffix(')') {
+                Some(open) => format!("{open} in {})", choice.default_text()),
+                None => format!("{range} in {}", choice.default_text()),
+            },
             None => range,
         })
     }
@@ -365,7 +370,7 @@ impl ModuleDescriptor {
     /// "Not connected, ": "reads bar phase" from the input's default, the
     /// words the current choice of a mode parameter gives, such as "runs at
     /// the rate" (ADR-0066), or the words of a parameter with no choices
-    /// that sets the source, such as "plays its own sine" (ADR-0076). It follows the stored values, not a
+    /// that sets the source, such as "plays its own sine" (ADR-0078). It follows the stored values, not a
     /// modulated mode.
     pub fn unplugged_text(&self, input: usize, values: &[f32]) -> String {
         let Some(spec) = self.inputs.get(input) else {
@@ -374,7 +379,7 @@ impl ModuleDescriptor {
         let plays = self.params.iter().enumerate().find_map(|(index, param)| {
             let unplugged = param.options.unplugged.filter(|u| u.input == spec.name)?;
             // A parameter with no choices sets the source: one entry
-            // (ADR-0076).
+            // (ADR-0078).
             let choice = if param.options.choices.is_empty() {
                 0.0
             } else {
@@ -393,7 +398,7 @@ impl ModuleDescriptor {
     /// "Connected, ", when a parameter says what the input plays
     /// unplugged: "drives the module in every mode" for a mode
     /// (ADR-0066), or the parameter's own words, such as "replaces the own
-    /// sine" (ADR-0076). `None` for any other input.
+    /// sine" (ADR-0078). `None` for any other input.
     pub fn cabled_text(&self, input: usize) -> Option<&'static str> {
         let spec = self.inputs.get(input)?;
         self.params
@@ -405,7 +410,7 @@ impl ModuleDescriptor {
     /// "Not used while a phase cable is connected" for the input or
     /// parameter `name` that a cable leaves unused: a parameter that says
     /// what an input plays unplugged, and each name it lists as unused,
-    /// while `cabled` says that input has a cable (ADR-0066, ADR-0076).
+    /// while `cabled` says that input has a cable (ADR-0066, ADR-0078).
     /// `cabled` takes the input's index.
     pub fn cable_unused_text(&self, name: &str, cabled: impl Fn(usize) -> bool) -> Option<String> {
         self.params.iter().find_map(|p| {

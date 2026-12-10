@@ -17,7 +17,7 @@ Multiplies the input by a second signal, from tremolo to metallic ring tones.
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Input** (`in`) | audio | 0 | The signal to modulate. |
-| **Modulator** (`mod`) | audio | 0 | Multiplies the input. With nothing patched, the module's own sine at Frequency. |
+| **Modulator** (`modulator`) | audio | 0 | Multiplies the input. With nothing patched, the module's own sine at Frequency. |
 
 ## Outputs
 

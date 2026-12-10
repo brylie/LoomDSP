@@ -79,7 +79,7 @@ fn a_wobbled_read_stays_inside_its_floor_and_the_buffer() {
         let mut delay = delay_with(
             &[
                 (Delay::MODE, mode as f32),
-                (Delay::WOBBLE, 100.0),
+                (Delay::WOBBLE, 1.0),
                 (Delay::TIME, seconds),
                 (Delay::TAPS, taps),
             ],
@@ -221,7 +221,7 @@ fn play(delay: &mut Delay, input: &[f32]) -> Vec<f32> {
 #[test]
 fn analog_copies_while_its_clock_moves() {
     let input: Vec<f32> = (0..4_800).map(|n| (n as f32 * 0.05).sin() * 0.5).collect();
-    let changes = [(Delay::MODE, 3.0), (Delay::FEEDBACK, 70.0), (Delay::TIME, 0.05)];
+    let changes = [(Delay::MODE, 3.0), (Delay::FEEDBACK, 0.7), (Delay::TIME, 0.05)];
     let mut first = delay_with(&changes, 4_800);
     play(&mut first, &input);
     first.set_param(Delay::TIME, 0.2);
@@ -244,7 +244,7 @@ fn analog_copies_while_its_clock_moves() {
 #[test]
 fn shimmer_copies_inside_its_interval_blend() {
     let input: Vec<f32> = (0..4_800).map(|n| (n as f32 * 0.03).sin() * 0.5).collect();
-    let changes = [(Delay::MODE, 5.0), (Delay::FEEDBACK, 70.0), (Delay::TIME, 0.05)];
+    let changes = [(Delay::MODE, 5.0), (Delay::FEEDBACK, 0.7), (Delay::TIME, 0.05)];
     let mut first = delay_with(&changes, 4_800);
     play(&mut first, &input);
     first.set_param(Delay::INTERVAL, 1.0);
@@ -535,7 +535,7 @@ fn shimmers_warm_parts_copy_as_the_old_shift() {
 #[test]
 fn a_copy_taken_in_clean_shimmers_as_the_original() {
     let input: Vec<f32> = (0..4_800).map(|n| (n as f32 * 0.03).sin() * 0.5).collect();
-    let changes = [(Delay::FEEDBACK, 70.0), (Delay::TIME, 0.05)];
+    let changes = [(Delay::FEEDBACK, 0.7), (Delay::TIME, 0.05)];
     let mut first = delay_with(&changes, 4_800);
     play(&mut first, &input);
     let mut copy = delay_with(&changes, 4_800);
@@ -557,7 +557,7 @@ fn a_shimmer_reset_mid_run_plays_as_a_new_delay() {
     for interval in 0..3 {
         let changes = [
             (Delay::MODE, SHIMMER as f32),
-            (Delay::FEEDBACK, 70.0),
+            (Delay::FEEDBACK, 0.7),
             (Delay::TIME, 0.05),
             (Delay::INTERVAL, interval as f32),
         ];

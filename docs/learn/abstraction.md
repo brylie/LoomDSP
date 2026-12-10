@@ -27,7 +27,7 @@ A swap can only keep the cables if the new module has somewhere for them to go. 
 | Parameter | `resonance` | 0 to 1 | no |
 | Parameter | `drive` | 0 to 1 | no |
 
-A module **declares** that it fills a role, and says which of its own names stand for the role's. The SVF has four outputs and none is called `out`, so its declaration says the role's `out` is its `lowpass`. The one-pole filter has no resonance, and that is fine, because resonance is optional. The registry checks every declaration when a module is registered: a module that claims to be a filter but has no `cutoff` parameter does not load, and the error names the parameter. That check is why a slot can trust any part it is offered.
+A module **declares** that it fills a role, and says which of its own names stand for the role's. The SVF has four outputs and none is called `out`, so its declaration says the role's `out` is its `low_pass`. The one-pole filter has no resonance, and that is fine, because resonance is optional. The registry checks every declaration when a module is registered: a module that claims to be a filter but has no `cutoff` parameter does not load, and the error names the parameter. That check is why a slot can trust any part it is offered.
 
 ### Why kinds, and why optional
 

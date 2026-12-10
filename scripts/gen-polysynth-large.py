@@ -107,7 +107,7 @@ class Patch:
         for module_id, kind, row, column, params, ranges, comment in self.modules:
             if comment:
                 lines.append(f"        // {comment}")
-            fields = [f"id: {module_id}", f'kind: "{kind}@1"']
+            fields = [f"id: {module_id}", f'kind: "{kind}@{VERSIONS.get(kind, 1)}"']
             if params:
                 fields.append("params: {" + ", ".join(f'"{k}": {number(v)}' for k, v in params.items()) + "}")
             if ranges:
@@ -128,6 +128,11 @@ def snap(value):
     return round(value / GRID) * GRID
 
 
+# The modules whose saved values changed meaning, at their new version
+# (ADR-0076). Every other module is at version 1.
+VERSIONS = {"loom.filter.multimode": 2, "loom.fx.dynamics": 2}
+
+
 def number(value):
     """A RON float, always with a decimal point."""
     text = repr(float(value))
@@ -140,7 +145,7 @@ def number(value):
 LAYERS = [
     {
         "osc": "loom.osc.saw", "octave": 0.0, "detune": 0.0003, "seed": 1.0, "lfo": -0.9,
-        "filter": "loom.filter.multimode", "filter_out": "lowpass", "filter_params": {"cutoff": 900.0, "resonance": 0.3},
+        "filter": "loom.filter.multimode", "filter_out": "low_pass", "filter_params": {"cutoff": 900.0, "resonance": 0.0765223},
         "filter_env": {"attack": 0.005, "decay": 0.4, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.01, "decay": 0.5, "sustain": 0.7, "release": 0.8},
     },
@@ -153,13 +158,13 @@ LAYERS = [
     },
     {
         "osc": "loom.osc.triangle", "octave": 1.0, "detune": 0.0002, "seed": 3.0, "lfo": -0.92,
-        "filter": "loom.filter.one-pole", "filter_out": "lowpass", "filter_params": {"cutoff": 2000.0},
+        "filter": "loom.filter.one-pole", "filter_out": "low_pass", "filter_params": {"cutoff": 2000.0},
         "filter_env": {"attack": 0.005, "decay": 0.8, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.3, "decay": 0.5, "sustain": 0.8, "release": 1.5},
     },
     {
         "osc": "loom.osc.sine", "octave": 0.0, "detune": 0.0005, "seed": 4.0, "lfo": -0.86,
-        "filter": "loom.filter.multimode", "filter_out": "lowpass", "filter_params": {"cutoff": 1500.0, "resonance": 0.2},
+        "filter": "loom.filter.multimode", "filter_out": "low_pass", "filter_params": {"cutoff": 1500.0, "resonance": 0.0479128},
         "filter_env": {"attack": 0.005, "decay": 0.5, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.5, "decay": 0.5, "sustain": 0.8, "release": 2.0},
     },
@@ -244,9 +249,9 @@ def build():
     p.cable(assign, "velocity", out_amp, "level")
 
     noise = p.add(6, 0, "loom.osc.noise", comment="Noise, shared by every voice.")
-    noise_filter = p.add(6, 1, "loom.filter.multimode", {"cutoff": 3000.0, "resonance": 0.5})
+    noise_filter = p.add(6, 1, "loom.filter.multimode", {"cutoff": 3000.0, "resonance": 0.148354})
     p.cable(noise, "out", noise_filter, "in")
-    p.cable(noise_filter, "bandpass", noise_amp, "in")
+    p.cable(noise_filter, "band_pass", noise_amp, "in")
 
     fx = 7
     merge = p.add(fx, 0, "loom.voice.merge", comment="Voice Merge (Sum), then the stereo effects.")
@@ -255,7 +260,7 @@ def build():
     echo_right = p.add(fx, 3, "loom.fx.delay-line", {"time": 0.45})
     mix_right = p.add(fx, 4, "loom.mix.crossfade", {"mix": 0.25})
     join = p.add(fx, 5, "loom.mix.join")
-    diffusion = [p.add(fx, 6 + i, "loom.filter.all-pass", {"time": t, "gain": 0.5})
+    diffusion = [p.add(fx, 6 + i, "loom.filter.all-pass", {"time": t, "feedback": 0.5})
                  for i, t in enumerate([0.0047, 0.0061, 0.0083, 0.0109, 0.0137, 0.0171])]
     eq = p.add(fx, 12, "loom.filter.eq", {"low_cut": 60.0, "high_gain": -2.0})
     dynamics = p.add(fx, 13, "loom.fx.dynamics", {"threshold": -12.0, "ratio": 3.0})

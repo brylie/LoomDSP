@@ -161,13 +161,13 @@ fn a_surface_control_has_expose_further_out_and_unexpose_on_its_own_surface() {
     let mut app = app_of(VOICE);
     let random = module_of(&app, "loom.mod.random");
     let step = app.session.controller.graph().node(ModuleId(random)).unwrap();
-    let step = step.descriptor.param_index("step").unwrap();
+    let step = step.descriptor.param_index("walk_size").unwrap();
     let _ = app.send(Message::Inspector(crate::inspector::Message::Expose {
         module: random,
         index: step,
     }));
     let hierarchy = &app.session.hierarchy;
-    let widget = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Step").unwrap();
+    let widget = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Walk size").unwrap();
     open_menu(&mut app, VOICE_TILE, Some(widget.0));
     let shown = items(&app);
     let labels: Vec<&str> = shown.iter().take(2).map(|(label, ..)| label.as_str()).collect();
@@ -326,16 +326,16 @@ fn unexposing_the_focused_control_from_its_tile_leaves_the_focus_on_the_tile() {
     use loom_ui_core::{Key, Modifiers};
     let patch = VOICE.replace(
         "            ],\n        ),\n    },",
-        "            ],\n            exposed: [Exposed(name: \"Step\", module: 1, param: \"step\")],\n        ),\n    },",
+        "            ],\n            exposed: [Exposed(name: \"Walk size\", module: 1, param: \"walk_size\")],\n        ),\n    },",
     );
     let mut ui = crate::ui_test::Ui::with_app(app_of(&patch));
-    let step = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Step");
-    let _ = focus_control(&mut ui, VOICE_TILE, step.expect("Voice shows Step").0);
+    let step = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Walk size");
+    let _ = focus_control(&mut ui, VOICE_TILE, step.expect("Voice shows Walk size").0);
     let _ = ui.tap(Key::ContextMenu, Modifiers::NONE);
     let _ = ui.tap(Key::Down, Modifiers::NONE);
     assert_eq!(ui.a11y_tree().focused().name(), Some("Unexpose on Voice"));
     let _ = ui.tap(Key::Enter, Modifiers::NONE);
-    assert!(exposed(ui.app()).is_empty(), "Step is off the tile");
+    assert!(exposed(ui.app()).is_empty(), "Walk size is off the tile");
     let tile = crate::a11y::tree::tile_id(VOICE_TILE);
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile), "the tile has the focus");
     assert_eq!(ui.app().a11y.focus(), None, "no control keeps the focus");
@@ -349,18 +349,19 @@ fn unexposing_the_focused_control_from_its_tile_leaves_the_focus_on_the_tile() {
 fn unexposing_another_control_of_the_tile_keeps_the_focus() {
     let patch = VOICE.replace(
         "            ],\n        ),\n    },",
-        "            ],\n            exposed: [\n                Exposed(name: \"Step\", module: 1, param: \"step\"),\n                Exposed(name: \"Glide\", module: 1, param: \"glide\"),\n            ],\n        ),\n    },",
+        "            ],\n            exposed: [\n                Exposed(name: \"Walk size\", module: 1, param: \"walk_size\"),\n                Exposed(name: \"Glide\", module: 1, param: \"glide\"),\n            ],\n        ),\n    },",
     );
     let mut ui = crate::ui_test::Ui::with_app(app_of(&patch));
     let hierarchy = &ui.app().session.hierarchy;
-    let step = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Step").expect("Voice shows Step");
+    let step =
+        crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Walk size").expect("Voice shows Walk size");
     let glide = crate::surface::widget_named(hierarchy, ModuleId(VOICE_TILE), "Glide").expect("Voice shows Glide");
-    assert!(step.0 < glide.0, "Step comes before Glide");
+    assert!(step.0 < glide.0, "Walk size comes before Glide");
     let _ = focus_control(&mut ui, VOICE_TILE, glide.0);
     open_menu(ui.app_mut(), VOICE_TILE, Some(step.0));
     pick(ui.app_mut(), "Unexpose on Voice");
     let _ = ui.redraw();
-    assert_eq!(exposed(ui.app()), ["Glide"], "Step is off the tile");
+    assert_eq!(exposed(ui.app()), ["Glide"], "Walk size is off the tile");
     let glide = crate::surface::widget_named(&ui.app().session.hierarchy, ModuleId(VOICE_TILE), "Glide");
     let glide = glide.expect("Voice still shows Glide").0;
     assert_eq!(
@@ -382,7 +383,7 @@ const NESTED: &str = r#"Patch(
     subpatches: {
         "inner": SubPatch(
             metadata: Metadata(name: "Voice"),
-            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@1", position: Some((0.0, 0.0)))],
+            modules: [PatchModule(id: 1, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128}, position: Some((0.0, 0.0)))],
             exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
         ),
         "outer": SubPatch(

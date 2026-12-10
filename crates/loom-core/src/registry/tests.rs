@@ -185,7 +185,7 @@ fn the_scale_role_checks_its_output_and_is_registered_once() {
         category: "Test",
         family: crate::Family::NotesAndPitch,
         description: "A test Scale and Tuning module.",
-        inputs: &[port("next", crate::SignalType::Gate)],
+        inputs: &[port("clock", crate::SignalType::Gate)],
         outputs: &[
             port("root", crate::SignalType::Pitch),
             port("scale", crate::SignalType::Modulation),
@@ -212,7 +212,7 @@ fn the_scale_role_checks_its_output_and_is_registered_once() {
     };
     static STEREO: ModuleDescriptor = ModuleDescriptor {
         id: "test.stereo",
-        inputs: &[port("next", crate::SignalType::Gate).with_channels(Channels::Stereo)],
+        inputs: &[port("clock", crate::SignalType::Gate).with_channels(Channels::Stereo)],
         ..SCALE
     };
     static SECOND: ModuleDescriptor = ModuleDescriptor {
@@ -1774,7 +1774,7 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
 }
 
 /// A parameter with no choices that sets an input's unplugged source
-/// (ADR-0076): its one entry is read at every value, a cable says the
+/// (ADR-0078): its one entry is read at every value, a cable says the
 /// parameter's own words, and the parameter and each unused name it lists
 /// read "Not used" while the input has a cable.
 #[test]

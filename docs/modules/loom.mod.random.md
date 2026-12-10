@@ -29,11 +29,11 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mode** (`mode`) | Step or Walk | Step | Step: each trigger picks a new value. Walk: each trigger moves a little from the last value. |
+| **Mode** (`mode`) | Jump or Walk | Jump | Jump: each trigger picks a new value. Walk: each trigger moves a little from the last value. |
 | **Low** (`low`) | -10 to 10. Control ranges -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 0 | One end of the range. |
 | **High** (`high`) | -10 to 10. Control ranges -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 1 | The other end of the range. |
-| **Shape** (`shape`) | Uniform or Centred | Uniform | Uniform: every value is equally likely. Centred: values near the middle are more likely. |
-| **Step** (`step`) | 0 to 1 | 0.1 | The largest move of a walk, as a fraction of the range. |
+| **Distribution** (`distribution`) | Uniform or Centred | Uniform | Uniform: every value is equally likely. Centred: values near the middle are more likely. |
+| **Walk size** (`walk_size`) | 0 to 1 (shown as 0% to 100%) | 10% | The largest move of a walk, as a share of the range. |
 | **Glide** (`glide`) | 0, or 1 ms to 5 s, logarithmic | 0 s | The time each output takes to reach a new value, as a linear ramp. At 0 it steps. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sequence of values. The same seed gives the same values. |
 
@@ -42,9 +42,9 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 12 by 5 grid units.
 
 - Select: **Mode** (`mode`)
-- Select: **Shape** (`shape`)
+- Select: **Distribution** (`distribution`)
 - Range: **Low** (`low`) to **High** (`high`)
-- Knob: **Step** (`step`)
+- Knob: **Walk size** (`walk_size`)
 - Knob: **Glide** (`glide`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -69,7 +69,7 @@ Patch(
         PatchModule(id: 1, kind: "loom.clock.transport@1"),
         PatchModule(id: 2, kind: "loom.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 3, kind: "loom.phase.trigger@1"),
-        PatchModule(id: 4, kind: "loom.mod.random@1", params: {"mode": 1, "low": -0.2, "high": 0.2, "step": 0.3, "glide": 0.05}),
+        PatchModule(id: 4, kind: "loom.mod.random@1", params: {"mode": 1, "low": -0.2, "high": 0.2, "walk_size": 0.3, "glide": 0.05}),
         PatchModule(id: 5, kind: "loom.osc.sine@1"),
         PatchModule(id: 6, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "loom.io.audio-out@1"),

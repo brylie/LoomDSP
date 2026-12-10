@@ -56,7 +56,7 @@ fn running_filter_keeps_its_state_when_stereo_arrives() {
         c.set_param_named(source, "value", 0.5).unwrap();
         c.set_param_named(filter, "cutoff", 150.0).unwrap();
         c.connect_named(source, "out", filter, "in").unwrap();
-        c.connect_named(filter, "lowpass", split, "in").unwrap();
+        c.connect_named(filter, "low_pass", split, "in").unwrap();
         let l = c.output_ref(split, "left").unwrap();
         let r = c.output_ref(split, "right").unwrap();
         let left_probe = c.add_probe(l, ProbeKind::Scope).unwrap();
@@ -112,14 +112,14 @@ fn stereo_svf_matches_two_mono_filters() {
         c.connect_named(left, "out", join, "left").unwrap();
         c.connect_named(right, "out", join, "right").unwrap();
         c.connect_named(join, "out", stereo, "in").unwrap();
-        c.connect_named(stereo, "lowpass", split, "in").unwrap();
+        c.connect_named(stereo, "low_pass", split, "in").unwrap();
         c.connect_named(left, "out", mono_left, "in").unwrap();
         c.connect_named(right, "out", mono_right, "in").unwrap();
         let outputs = [
             (split, "left"),
             (split, "right"),
-            (mono_left, "lowpass"),
-            (mono_right, "lowpass"),
+            (mono_left, "low_pass"),
+            (mono_right, "low_pass"),
         ];
         let probes: Vec<_> = outputs
             .iter()

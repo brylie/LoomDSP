@@ -1,4 +1,4 @@
-# ADR-0076: A parameter with no choices can say what an input plays unplugged
+# ADR-0078: A parameter with no choices can say what an input plays unplugged
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
@@ -11,7 +11,7 @@
 
 ## Context
 
-The Ring Modulator's `mod` input is switched (ADR-0043): with no cable it plays the module's own sine at Frequency, and a cable replaces the sine. The inspector, the port's hover text, and the screen reader must say so, as they do for the LFO's `phase` (ADR-0066, decision 5).
+The Ring Modulator's `modulator` input is switched (ADR-0043): with no cable it plays the module's own sine at Frequency, and a cable replaces the sine. The inspector, the port's hover text, and the screen reader must say so, as they do for the LFO's `phase` (ADR-0066, decision 5).
 
 ADR-0066 gives those words to a mode parameter, one entry per choice (`ParamSpec::unplugged`), and the registry refuses them on a parameter with no choices. The Ring Modulator has no mode. Its source is set by Frequency, a parameter with no choices, and a cable makes Frequency unused.
 

@@ -54,14 +54,14 @@ const VOICE: &str = r#"Patch(
                 PatchModule(id: 2, kind: "loom.phase.generator@1"),
                 PatchModule(id: 3, kind: "loom.osc.sine@1"),
                 PatchModule(id: 4, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 5, kind: "loom.filter.multimode@1", params: {"cutoff": 1000.0}),
+                PatchModule(id: 5, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
                 PatchModule(id: 6, kind: "loom.level.amplifier@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),
                 PatchCable(from: (2, "phase"), to: (3, "phase")),
                 PatchCable(from: (3, "out"), to: (5, "in")),
-                PatchCable(from: (5, "lowpass"), to: (6, "in")),
+                PatchCable(from: (5, "low_pass"), to: (6, "in")),
                 PatchCable(from: (6, "out"), to: (4, "in")),
             ],
             exposed: [
@@ -106,7 +106,7 @@ fn ports_become_cables_through() {
         .collect();
     assert!(cables.contains(&((1, "pitch"), (phase, "pitch"))), "{cables:?}");
     let amp = id(&ids, &[7, 6]);
-    assert!(cables.contains(&((svf, "lowpass"), (amp, "in"))), "{cables:?}");
+    assert!(cables.contains(&((svf, "low_pass"), (amp, "in"))), "{cables:?}");
     assert!(cables.contains(&((amp, "out"), (9, "in"))), "{cables:?}");
     assert!(cables.contains(&((phase, "phase"), (sine, "phase"))), "{cables:?}");
     assert_eq!(flat.cables.len(), 5);
@@ -147,9 +147,9 @@ fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
         )
         .replace(
             r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
-            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "depth", module: 8, param: "factor"),"#,
+            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "boost", module: 8, param: "factor"),"#,
         )
-        .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "depth": 4.0}"#);
+        .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "boost": 4.0}"#);
     let (flat, _) = flatten(&patch);
     let scale = module(&flat, &[7, 8]);
     let factor = scale.module.descriptor.param_index("factor").unwrap();
@@ -323,7 +323,7 @@ fn three_levels_nest_and_clamp_outer_first() {
         subpatches: {
             "filter": SubPatch(
                 metadata: Metadata(name: "Filter"),
-                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@1")],
+                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
                 exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((200.0, 2000.0)))],
             ),
             "voice": SubPatch(
@@ -742,7 +742,7 @@ fn mappings_that_collide_after_flattening_are_refused_by_path() {
         subpatches: {
             "v": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@1")],
+                modules: [PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128})],
                 midi: [PatchMidiMapping(target: (3, "cutoff"), channel: 0, controller: 1)],
                 exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],
             ),
@@ -871,7 +871,7 @@ fn a_moved_value_reads_in_the_saved_mode_s_span() {
         r#"Patch(
     version: 1,
     modules: [
-        PatchModule(id: 1, kind: "loom.distort.drive@1", params: {"mode": 5.0, "drive": 1.5}),
+        PatchModule(id: 1, kind: "loom.distort.drive@2", params: {"mode": 5.0, "drive": 1.5}),
     ],
     cables: [],
     exposed: [

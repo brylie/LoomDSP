@@ -141,6 +141,38 @@ impl Curve {
         &self.markers
     }
 
+    /// The curve's value at `x`, from 0 to 1 (panel-widgets.md, Curve, The
+    /// bend's shape). An `x` outside 0 to 1 is held at the end, and NaN counts
+    /// as 0. At two points with one `x`, a jump, it is the right one's value.
+    /// It searches the points by halves, takes no memory, and keeps no state,
+    /// so the audio thread may call it.
+    #[must_use]
+    pub fn value_at(&self, x: f32) -> f32 {
+        let points = self.points();
+        let x = held(x);
+        segment_value(points, last_at_or_left(points, x), x)
+    }
+
+    /// [`Curve::value_at`] for a reader whose `x` mostly rises, as a phase
+    /// does: it walks on from the segment in `hint` and leaves the one it read
+    /// there, and searches by halves only when `x` went back. It gives the same
+    /// bits as [`Curve::value_at`] for every `x` and any `hint`.
+    #[must_use]
+    pub fn value_from(&self, x: f32, hint: &mut usize) -> f32 {
+        let points = self.points();
+        let x = held(x);
+        let mut at = (*hint).min(points.len() - 1);
+        if points[at].x > x {
+            at = last_at_or_left(points, x);
+        } else {
+            while points.get(at + 1).is_some_and(|next| next.x <= x) {
+                at += 1;
+            }
+        }
+        *hint = at;
+        segment_value(points, at, x)
+    }
+
     /// True when the curve was made from fewer than two points. A slot puts its
     /// own default in its place.
     pub fn is_short(&self) -> bool {
@@ -178,6 +210,43 @@ impl Curve {
         }
         (!cut.is_nothing()).then(|| (Self::of(points, markers), cut))
     }
+}
+
+/// `x` from 0 to 1, with NaN as 0.
+#[inline]
+fn held(x: f32) -> f32 {
+    if x.is_nan() { 0.0 } else { x.clamp(0.0, 1.0) }
+}
+
+/// The number of the last point at or left of `x`: at a jump, the right one.
+/// The first point is at 0, so there is always one.
+#[inline]
+fn last_at_or_left(points: &[CurvePoint], x: f32) -> usize {
+    points.partition_point(|point| point.x <= x).saturating_sub(1)
+}
+
+/// The value at `x` on the segment that starts at point `at`, or that point's
+/// own value when it is the last. The segment is `y0 + (y1 - y0) g(t)`, where
+/// `g` is the phase warp's bend ([`loom_dsp::phase::warp::bend_within`]),
+/// with its amount turned by the sign of the rise, so that a positive bend
+/// lies above the straight line whichever way the segment goes. The sums are
+/// in `f64`, so each end is its point's value exactly, and rounded once.
+#[inline]
+fn segment_value(points: &[CurvePoint], at: usize, x: f32) -> f32 {
+    let start = points[at];
+    let Some(end) = points.get(at + 1) else {
+        return start.y;
+    };
+    let span = f64::from(end.x) - f64::from(start.x);
+    if span <= 0.0 {
+        return end.y;
+    }
+    let t = (f64::from(x) - f64::from(start.x)) / span;
+    let rise = f64::from(end.y) - f64::from(start.y);
+    // The warp's positive amount starts slowly, which is below the line on a
+    // rise and above it on a fall.
+    let amount = if rise > 0.0 { -start.bend } else { start.bend };
+    (f64::from(start.y) + rise * loom_dsp::phase::warp::bend_within(t, amount)) as f32
 }
 
 /// Whether two numbers are the same but for how they were rounded.

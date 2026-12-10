@@ -18,7 +18,7 @@ fn ring(params: &[(usize, f32)]) -> Ring {
 }
 
 /// Runs `module` over `input` and `modulator` in blocks of `block` frames.
-/// `cabled` says, for each block from the first, whether `mod` has a cable;
+/// `cabled` says, for each block from the first, whether `modulator` has a cable;
 /// past its end the last entry holds.
 fn process(module: &mut Ring, input: &[f32], modulator: &[f32], block: usize, cabled: &[bool]) -> Vec<f32> {
     let mut out = vec![0.0; input.len()];
@@ -69,7 +69,7 @@ fn largest_step(x: &[f32]) -> f32 {
 }
 
 /// The spoken line for `values`, each a parameter and its value over the
-/// defaults, with a cable in `mod` when `cabled`.
+/// defaults, with a cable in `modulator` when `cabled`.
 fn spoken(values: &[(usize, f32)], cabled: bool) -> String {
     let mut params: Vec<f32> = RING.params.iter().map(|spec| spec.default).collect();
     for &(index, value) in values {
@@ -135,7 +135,7 @@ fn the_panel_matches_its_table() {
     assert_eq!(sizes, [(3, 3), (3, 3)]);
 }
 
-/// With sines at 300 Hz in and 1 kHz on `mod`: Mix 1 gives 700 Hz and
+/// With sines at 300 Hz in and 1 kHz on `modulator`: Mix 1 gives 700 Hz and
 /// 1.3 kHz, each at -6 dB, with every other component at least 80 dB
 /// below them; Mix 0.5 gives 300 Hz at -6 dB and the sidebands at -12 dB
 /// within 0.1 dB; Mix 0 gives the input exactly (shapers.md, rule 27).
@@ -178,8 +178,8 @@ fn the_products_are_the_sum_and_difference() {
 }
 
 /// With only `in` patched, the module makes sound: `m` is the own sine at
-/// Frequency, from phase 0. A voice past a narrower `mod` bundle reads
-/// `mod`'s default, so it plays the own sine too, whatever its buffer
+/// Frequency, from phase 0. A voice past a narrower `modulator` bundle reads
+/// `modulator`'s default, so it plays the own sine too, whatever its buffer
 /// holds (shapers.md, rules 28 and 29).
 #[test]
 fn an_unplugged_modulator_plays_the_own_sine() {
@@ -193,10 +193,10 @@ fn an_unplugged_modulator_plays_the_own_sine() {
     }
     assert!(out.iter().any(|v| v.abs() > 0.1), "it makes sound");
     let silent = process(&mut ring(&[]), &input, &vec![0.0; frames], 77, &[false]);
-    assert_eq!(out, silent, "the buffer of an unplugged `mod` is never read");
+    assert_eq!(out, silent, "the buffer of an unplugged `modulator` is never read");
 }
 
-/// Plugging and pulling a cable on `mod` while a tone plays, at 48 kHz,
+/// Plugging and pulling a cable on `modulator` while a tone plays, at 48 kHz,
 /// gives no step larger than the larger of the two products' own largest
 /// steps, plus 1/240 of the largest difference between the two products.
 /// The switch takes 5 ms, 240 frames (shapers.md, rule 28).
@@ -232,7 +232,7 @@ fn plugging_and_pulling_fades_between_the_sources() {
     }
 }
 
-/// A module whose first call has a cable in `mod`, as a patch that loads
+/// A module whose first call has a cable in `modulator`, as a patch that loads
 /// with one does, plays the cable from its first frame with no fade, after
 /// `new` and after `reset` (shapers.md, rule 28).
 #[test]

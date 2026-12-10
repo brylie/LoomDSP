@@ -704,6 +704,8 @@ pub struct CanvasRenderer {
     trace_fills: InstanceBuffer,
     /// Step grids' cells: the one buffer a changed pattern uploads.
     data_shapes: InstanceBuffer,
+    /// Curves' lines: uploaded with the step grids' cells.
+    data_lines: InstanceBuffer,
     /// The background's one instance, and what it last held, so a frame
     /// with the same place and colour uploads nothing.
     background: InstanceBuffer,
@@ -880,6 +882,7 @@ impl CanvasRenderer {
             trace_segments: InstanceBuffer::new(device, "loom-canvas trace segments"),
             trace_fills: InstanceBuffer::new(device, "loom-canvas trace fills"),
             data_shapes: InstanceBuffer::new(device, "loom-canvas step grids"),
+            data_lines: InstanceBuffer::new(device, "loom-canvas curve lines"),
             background: InstanceBuffer::new(device, "loom-canvas background"),
             background_uploaded: None,
             grid_dots: InstanceBuffer::new(device, "loom-canvas grid"),
@@ -983,6 +986,7 @@ impl CanvasRenderer {
             && take_data_upload(&mut self.data_uploaded, data.key)
         {
             self.data_shapes.upload(device, queue, &data.shapes);
+            self.data_lines.upload(device, queue, &data.lines);
         }
         // The overlay is built every frame, but often does not change: a
         // live dot moving under still modulation lines changes only the
@@ -1056,7 +1060,11 @@ impl CanvasRenderer {
         } else {
             (0, 0)
         };
-        let data = if plan.data { self.data_shapes.len() } else { 0 };
+        let (data, data_lines) = if plan.data {
+            (self.data_shapes.len(), self.data_lines.len())
+        } else {
+            (0, 0)
+        };
         let bars = plan.bars.iter().map(|bars| {
             (
                 &self.shapes,
@@ -1089,6 +1097,7 @@ impl CanvasRenderer {
             (&self.traces, &self.control_lines, 4, 0..lines),
             (&self.shapes, &self.control_over, 4, 0..over),
             (&self.shapes, &self.data_shapes, 4, 0..data),
+            (&self.traces, &self.data_lines, 4, 0..data_lines),
             (&self.shapes, &self.trace_fills, 4, 0..fills),
             (&self.traces, &self.trace_segments, 4, 0..traces),
             (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),

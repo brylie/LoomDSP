@@ -236,7 +236,11 @@ fn panel_nodes(
             _ => access,
         };
         let built = add(nodes, widget_id, access, bounds);
-        if control {
+        // A curve holds no live value, but it has nothing to do with the
+        // keys yet, so it is no Tab stop (panel-widgets.md, Curve, Screen
+        // reader; APG: only interactive widgets join the Tab sequence).
+        let curve = detail.is_some_and(|detail| matches!(detail.kind, WidgetViewKind::Curve(_)));
+        if control && !curve {
             built.focusable();
         }
         designed.hold(index, built);
@@ -624,6 +628,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // Screen reader).
         WidgetViewKind::Grid(view) => {
             return grid_access(&detail.name, view, detail.grid.as_ref());
+        }
+        // A curve is a picture named by its slot, its summary and points
+        // read in its axis words as its description (panel-widgets.md,
+        // Curve, Screen reader).
+        WidgetViewKind::Curve(_) => {
+            return Access::new(Role::Image, detail.name.clone()).description(widget.text.clone());
         }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)

@@ -199,7 +199,7 @@ fn renders_inputs_and_parameters_for_the_given_length() {
         .sample_rate(1_000.0)
         .seconds(0.5)
         .input("a", Signal::from_fn(|frame| frame as f32))
-        .param("gain", 5.0)
+        .param_clamped("gain", 5.0)
         .render();
     assert_eq!(render.frames(), 500);
     assert_eq!(render.sample_rate(), 1_000.0);
@@ -1654,4 +1654,159 @@ fn a_voice_count_of_zero_fails() {
 #[should_panic(expected = "channel 2 is not 0 (left) or 1 (right)")]
 fn a_channel_past_the_right_fails() {
     let _ = Harness::new(&VOICE_REPORT).channel(2);
+}
+
+/// One input that follows the transport's reset, copied to one output.
+static RESET_COPY: ModuleDescriptor = ModuleDescriptor {
+    id: "test.reset_copy",
+    version: 1,
+    name: "Reset copy",
+    category: "Test",
+    family: loom_core::Family::Interface,
+    description: "Copies the transport reset.",
+    inputs: &[port("reset", SignalType::Gate).with_default(PortDefault::TransportReset)],
+    outputs: &[port("reset", SignalType::Gate)],
+    params: &[],
+    role: ModuleRole::Dsp(|_| Box::new(ResetCopy)),
+    panel: loom_core::Panel::EMPTY,
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// Copies its one input to its one output.
+struct ResetCopy;
+
+impl Module for ResetCopy {
+    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let ([input], [output]) = io.split::<1, 1>();
+        output.copy_from_slice(input);
+    }
+}
+
+/// The transport reset default is one trigger on the first frame of a span
+/// that starts with a reset, and 0 on every other frame. A time signature
+/// change is a jump but not a reset, so it reads 0. Checked on the spans
+/// themselves and through a render at block sizes 1 and 512.
+#[test]
+fn the_transport_reset_default_fires_once_on_a_reset() {
+    let settings = TransportSettings {
+        running: true,
+        ..TransportSettings::default()
+    };
+    let info = TransportInfo::new(DEFAULT_SAMPLE_RATE, settings, 0.0);
+    let spans = [
+        TransportSpan {
+            start: 0,
+            settings,
+            info,
+        },
+        TransportSpan {
+            start: 700,
+            settings,
+            info: info.with_reset(true),
+        },
+    ];
+    let signal = default_signal(PortDefault::TransportReset, &spans, 1_500);
+    let fired: Vec<usize> = (0..signal.len()).filter(|&i| signal[i] != 0.0).collect();
+    assert_eq!(fired, [700]);
+    assert_eq!(signal[700], 1.0);
+
+    let three_four = TransportSettings {
+        time_signature: loom_core::TimeSignature::new(3, 4),
+        ..settings
+    };
+    let reset = 1_000.0 / f64::from(DEFAULT_SAMPLE_RATE);
+    let new_signature = 1_300.0 / f64::from(DEFAULT_SAMPLE_RATE);
+    let harness = Harness::new(&RESET_COPY)
+        .transport(settings)
+        .frames(1_500)
+        .transport_reset_at(reset)
+        .transport_at(new_signature, three_four);
+    for block in [1, 512] {
+        let render = harness.render_with_block(block);
+        let out = &render.outputs()[0];
+        let fired: Vec<usize> = (0..out.len()).filter(|&i| out[i] != 0.0).collect();
+        assert_eq!(fired, [1_000], "block size {block}");
+        assert_eq!(out[1_000], 1.0, "block size {block}");
+    }
+}
+
+/// A scheduled transport reset returns the bar phase to 0 on its frame, at
+/// every block size, and the transport plays on from there.
+#[test]
+fn a_transport_reset_returns_to_bar_one() {
+    let settings = TransportSettings {
+        tempo: 133.0,
+        ..TransportSettings::default()
+    };
+    let at = 2_000.0 / f64::from(DEFAULT_SAMPLE_RATE);
+    let harness = Harness::new(&ECHO)
+        .transport(settings)
+        .frames(3_000)
+        .transport_reset_at(at);
+    let transport = TransportInfo::new(DEFAULT_SAMPLE_RATE, settings, 0.0);
+    for block in BLOCK_SIZES {
+        let render = harness.render_with_block(block);
+        let bar = &render.outputs()[out::BAR];
+        assert!(bar[1_999] > 0.0, "block size {block}");
+        for (i, &value) in bar[2_000..3_000].iter().enumerate() {
+            assert_eq!(
+                value,
+                transport.bar_phase_at(i),
+                "block size {block}, frame {}",
+                2_000 + i
+            );
+        }
+    }
+    harness.check_block_sizes();
+}
+
+/// A value outside a parameter's range panics in `param` and `param_at`,
+/// so a test that writes a number in an old unit fails at once instead of
+/// being clamped to a value it did not mean (ADR-0076).
+#[test]
+#[should_panic(expected = "gain = 5 is outside its range 0 to 2")]
+fn a_parameter_out_of_range_panics() {
+    let _ = Harness::new(&ECHO).frames(10).param("gain", 5.0);
+}
+
+/// `param_at` checks the range as `param` does.
+#[test]
+#[should_panic(expected = "gain = -1 is outside its range 0 to 2")]
+fn a_change_out_of_range_panics() {
+    let _ = Harness::new(&ECHO).frames(10).param_at(0.001, "gain", -1.0);
+}
+
+/// `param_at_clamped` clamps a change, as the controller does.
+#[test]
+fn a_clamped_change_lands_at_the_end_of_the_range() {
+    let render = Harness::new(&ECHO)
+        .sample_rate(1_000.0)
+        .frames(10)
+        .param_at_clamped(0.005, "gain", 5.0)
+        .render();
+    assert_eq!(render.output("gain")[9], 2.0);
+}
+
+/// [`ECHO`] with a whole-number `gain`, to show that `param` stores a value
+/// as the controller stores it.
+static ECHO_STEPS: ModuleDescriptor = ModuleDescriptor {
+    id: "test.echo_steps",
+    params: &[param("gain", 0.0, 4.0, 1.0, "").integer()],
+    ..ECHO
+};
+
+/// An in-range value on a whole-number parameter rounds, as
+/// `ParamSpec::clamp` rounds it in the controller: 2.5 plays as 3.
+#[test]
+fn an_in_range_value_is_stored_as_the_controller_stores_it() {
+    let render = Harness::new(&ECHO_STEPS)
+        .sample_rate(1_000.0)
+        .frames(10)
+        .param("gain", 2.5)
+        .param_at(0.005, "gain", 1.4)
+        .render();
+    assert_eq!(render.output("gain")[0], 3.0);
+    assert_eq!(render.output("gain")[9], 1.0);
 }

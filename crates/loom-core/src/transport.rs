@@ -199,6 +199,14 @@ impl TransportInfo {
         self
     }
 
+    /// Marks the first frame of this call as a return to bar 1 by a reset,
+    /// which is a jump too, for testing modules.
+    pub fn with_reset(mut self, reset: bool) -> Self {
+        self.reset = reset;
+        self.jumped |= reset;
+        self
+    }
+
     /// True while the transport runs.
     pub fn playing(&self) -> bool {
         self.playing
@@ -285,6 +293,18 @@ impl TransportInfo {
     /// for bit.
     pub fn phase_at(&self, frame: usize, beats: f64) -> f32 {
         self.cycle_at(frame, beats).1
+    }
+
+    /// A span of `bars` bars at frame `frame` of this call, counted from
+    /// position 0: its phase, from 0 up to 1, and the bar inside it, from 0
+    /// to `bars - 1`. Both come from one quotient, so the bar is always
+    /// `floor(phase × bars)`, and a span that starts reads bar 0 on the
+    /// frame its phase does. `bars` is at least 1.
+    pub fn span_at(&self, frame: usize, bars: u32) -> (f32, u32) {
+        let bars = bars.max(1);
+        let phase = self.cycle_at(frame, f64::from(bars) * self.quarters_per_bar).1;
+        let bar = ((f64::from(phase) * f64::from(bars)).floor() as u32).min(bars - 1);
+        (phase, bar)
     }
 
     /// The cycle of `beats` quarter notes at frame `frame` of this call: its number

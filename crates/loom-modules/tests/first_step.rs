@@ -42,10 +42,7 @@ fn clocked(harness: Harness, clock_input: &str) -> Render {
 /// to step 2 (phase 1 / Steps).
 #[test]
 fn counter_plays_its_first_step_on_the_first_clock() {
-    let render = clocked(
-        Harness::new(&loom_modules::logic::COUNTER).param("steps", 4.0),
-        "trigger",
-    );
+    let render = clocked(Harness::new(&loom_modules::logic::COUNTER).param("steps", 4.0), "clock");
     let phase = render.output("phase");
     for (first, second) in FIRST.into_iter().zip(SECOND) {
         assert_eq!(phase[first], 0.0, "first clock, frame {first}");
@@ -63,7 +60,7 @@ fn selector_plays_its_first_input_on_the_first_clock() {
     let harness = (1..=8).fold(harness, |h, n| {
         h.input(&format!("in{n}"), Signal::constant(n as f32 / 8.0))
     });
-    let render = clocked(harness, "step");
+    let render = clocked(harness, "clock");
     let out = render.output("out");
     for (first, second) in FIRST.into_iter().zip(SECOND) {
         assert_eq!(out[first], 1.0 / 8.0, "first clock, frame {first}");
@@ -100,7 +97,7 @@ fn scale_and_tuning_plays_its_first_scale_on_the_first_clock() {
         Harness::new(&loom_modules::pitch::SCALE).param("scales", 4.0),
         |h, n| h.param(&format!("root{n}"), (n - 1) as f32),
     );
-    let render = clocked(harness, "next");
+    let render = clocked(harness, "clock");
     let root = render.output("root");
     let semitone = 0.1 / 12.0;
     for (first, second) in FIRST.into_iter().zip(SECOND) {
@@ -117,7 +114,10 @@ fn scale_and_tuning_plays_its_first_scale_on_the_first_clock() {
 /// the second does not.
 #[test]
 fn clock_divide_fires_on_the_first_clock() {
-    let render = clocked(Harness::new(&loom_modules::logic::DIVIDE).param("n", 2.0), "trigger");
+    let render = clocked(
+        Harness::new(&loom_modules::logic::DIVIDE).param("division", 2.0),
+        "clock",
+    );
     let out = render.output("trigger");
     for (first, second) in [(500, 600), (1100, 1200)] {
         assert_eq!(out[first], 1.0, "first clock, frame {first}");

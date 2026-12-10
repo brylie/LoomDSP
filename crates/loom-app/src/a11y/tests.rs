@@ -1376,7 +1376,7 @@ fn ui_with_control(kind: &str, label: &str) -> (crate::ui_test::Ui, u32, usize, 
 /// (ui-layer.md, section 7, rules 3 and 4).
 #[test]
 fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
-    let (mut ui, _, _, rate) = ui_with_control("loom.clock.clock", "Rate");
+    let (mut ui, _, _, rate) = ui_with_control("loom.clock.clock", "Note");
     let names = loom_modules::clock::CLOCK.params[0].options.choices;
     let triplet = names.iter().position(|name| *name == "1/32 triplet").unwrap();
     let set = request(Action::SetValue, rate, Some(ActionData::NumericValue(triplet as f64)));
@@ -1384,7 +1384,7 @@ fn a_value_cut_on_the_tile_is_whole_for_a_screen_reader() {
     act_at(&mut ui, set, now);
     let update = tree(&mut ui);
     let node = node(&update, rate);
-    assert_eq!(node.label(), Some("Rate"));
+    assert_eq!(node.label(), Some("Note length"), "the full label, not the caption");
     assert_eq!(node.description(), Some("1/32 triplet"));
     assert_eq!(node.numeric_value(), Some(triplet as f64));
 }
@@ -5152,7 +5152,7 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let tree_update = ui.a11y_update();
     let filter = ui.node_of(&tile_id(4));
-    let lowpass = ui.node_of(&tile_id(4).with("output").with("lowpass"));
+    let lowpass = ui.node_of(&tile_id(4).with("output").with("low_pass"));
     let amplifier = ui.node_of(&tile_id(8).with("input").with("in"));
     let scope = ui.node_of(&tile_id(11).with("input").with("in"));
     let words = node(&tree_update, filter).description().unwrap();
@@ -5310,10 +5310,10 @@ fn the_delays_face_says_a_new_note_at_once() {
         .controller
         .graph()
         .node(loom_core::ModuleId(7))
-        .and_then(|node| node.descriptor.param_index("time_note"))
+        .and_then(|node| node.descriptor.param_index("note"))
         .expect("the Delay's note");
     // "1/4", a quarter note: 625 ms at 96 BPM.
-    ui.app_mut().set_param(7, note, 6.0);
+    ui.app_mut().set_param(7, note, 12.0);
     let _ = ui.redraw();
     let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
     let after = delay_face_words(&mut ui);
@@ -5826,7 +5826,7 @@ fn a_port_says_its_type_and_whether_it_is_connected() {
         Some(format!("{}, audio input", svf.inputs[0].label).as_str())
     );
     assert_eq!(
-        node(4, "output", "lowpass").name(),
+        node(4, "output", "low_pass").name(),
         Some(format!("{}, audio output", svf.outputs[0].label).as_str())
     );
     let saw_phase = node(3, "input", "phase");
@@ -6391,6 +6391,63 @@ fn a_step_grid_is_named_by_its_slots_label_or_its_caption() {
     };
     assert_eq!(name(on("pattern")).as_deref(), Some(pattern.label));
     assert_eq!(name(on("scale")).as_deref(), Some("Scale"), "its caption");
+}
+
+/// A curve is a group named by its slot's label, and its points read in its
+/// axis words with two decimals, alike in the UI snapshot and in the screen
+/// reader's description (panel-widgets.md, Curve, Screen reader).
+#[test]
+fn a_curve_reads_its_points_in_its_axis_words() {
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module("test.sequence").unwrap();
+    let descriptor = &loom_modules::test_modules::SEQUENCE;
+    let slot = descriptor.data_index("curve").unwrap();
+    let places = [0.0, 0.1, 0.25, 0.25, 0.5, 0.75, 1.0];
+    let points = places
+        .iter()
+        .zip([0.0, 0.5, 0.8, 0.1, 0.3, 0.9, 1.0])
+        .map(|(&x, y)| loom_core::CurvePoint { x, y, bend: 0.0 })
+        .collect();
+    let (curve, _) = loom_core::Curve::new(points, []);
+    app.session
+        .controller
+        .set_data(id, slot, loom_core::SlotData::Curve(std::sync::Arc::new(curve)))
+        .unwrap();
+    app.commit();
+    app.refresh_values();
+    let index = descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.data_slot() == Some("curve"))
+        .unwrap();
+    let snapshot = app.ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == id.0).unwrap();
+    let widget = &tile.widgets[index];
+    assert_eq!(widget.kind, "curve");
+    assert!(
+        widget
+            .text
+            .contains("; point 3 of 7, time 0.25, level 0.80; point 4 of 7, time 0.25, level 0.10;"),
+        "{}",
+        widget.text
+    );
+    assert!(
+        widget.text.starts_with(
+            "7 points, time 0.00 to 1.00, level 0.00 to 1.00, highest at time 1.00: \
+             point 1 of 7, time 0.00, level 0.00;"
+        ),
+        "{}",
+        widget.text
+    );
+    let ids = app.a11y_widget_ids(&snapshot);
+    let update = canvas_update(&mut app, &snapshot, &ids);
+    let node = node(&update, bare_widget_node(&app, id.0, index));
+    // A picture until it has something to edit, so no Tab stop.
+    assert_eq!(node.role(), Role::Image);
+    assert!(!node.supports_action(Action::Focus), "no Tab stop");
+    assert_eq!(node.label(), Some("Curve"), "its slot's label, not its name");
+    assert_eq!(node.description(), Some(widget.text.as_str()));
 }
 
 /// The Delay's face description in tape-echo.ron, read each 33 ms frame

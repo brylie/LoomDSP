@@ -811,7 +811,7 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "in")),
                 PatchCable(from: (2, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff")],"#;
     let nested = format!(
@@ -837,7 +837,7 @@ fn two_level_comb(outer: (f32, f32), inner: (f32, f32)) -> String {
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
-                PatchCable(from: (3, "lowpass"), to: (4, "in")),
+                PatchCable(from: (3, "low_pass"), to: (4, "in")),
             ],
             exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some(({:?}, {:?})))],
         ),"#,

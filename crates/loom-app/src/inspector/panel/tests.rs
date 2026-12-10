@@ -2055,7 +2055,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
 
 /// The Ring Modulator's Modulator says it plays the own sine while
 /// unplugged and that a cable replaces it, and Frequency says a cable
-/// leaves it unused (shapers.md, rule 28; ADR-0076). The inspector, the
+/// leaves it unused (shapers.md, rule 28; ADR-0078). The inspector, the
 /// port's hover text, and the screen reader say the same, the tile's
 /// spoken line follows the cable (rule 34), and all follow a plug and a
 /// pull.
@@ -2081,7 +2081,7 @@ fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
     };
     let own = "Not connected, plays its own sine";
     assert_eq!(
-        port_said(&mut ui, ring.0, "mod"),
+        port_said(&mut ui, ring.0, "modulator"),
         (format!("{own}."), format!("Audio input. {own}."), own.to_string())
     );
     assert_eq!(
@@ -2094,10 +2094,10 @@ fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
     ui.app_mut()
         .session
         .controller
-        .connect_named(sine, "out", ring, "mod")
+        .connect_named(sine, "out", ring, "modulator")
         .unwrap();
     ui.app_mut().commit();
-    let (line, hover, spoken) = port_said(&mut ui, ring.0, "mod");
+    let (line, hover, spoken) = port_said(&mut ui, ring.0, "modulator");
     let replaces = ", replaces the own sine";
     assert!(line.ends_with(&format!("{replaces}.")), "{line}");
     assert_eq!(hover, format!("Audio input. Connected{replaces}."));
@@ -2120,7 +2120,10 @@ fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
         .disconnect(loom_core::InputRef { module: port, port: 1 })
         .unwrap();
     ui.app_mut().commit();
-    assert_eq!(port_said(&mut ui, ring.0, "mod").1, format!("Audio input. {own}."));
+    assert_eq!(
+        port_said(&mut ui, ring.0, "modulator").1,
+        format!("Audio input. {own}.")
+    );
     assert_eq!(param_unused(&mut ui, ring.0, "frequency").0, None, "the pull");
     let words = tile_line(&mut ui);
     assert!(words.ends_with("Own sine 100 Hz."), "{words}");
