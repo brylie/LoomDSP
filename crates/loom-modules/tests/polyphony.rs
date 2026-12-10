@@ -1809,3 +1809,36 @@ fn the_phase_spread_example_keeps_each_voice_an_eighth_apart() {
         assert_eq!(all(block), voices, "block size {block}");
     }
 }
+
+/// A voice past the end of a narrower `modulator` bundle on the Ring
+/// Modulator plays the module's own sine, though the input has a cable:
+/// four voices of input and two of modulator leave voices 3 and 4 ringing
+/// at Frequency's 100 Hz, while voices 1 and 2 take the cable (shapers.md,
+/// rule 28). One voice would be mono, which every voice shares.
+#[test]
+fn a_voice_past_a_narrower_modulator_bundle_plays_the_own_sine() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let signal = c.add_module("test.voices").unwrap();
+    let modulator = c.add_module("test.voices").unwrap();
+    let ring = c.add_module("loom.fx.ring").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(signal, "voices", 4.0).unwrap();
+    c.set_param_named(modulator, "voices", 2.0).unwrap();
+    c.set_param_named(modulator, "value", 0.5).unwrap();
+    c.connect_named(signal, "out", ring, "in").unwrap();
+    c.connect_named(modulator, "out", ring, "modulator").unwrap();
+    c.connect_named(ring, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let played = render(&mut parts);
+    // Voice v of each source holds its value plus v hundredths.
+    let cabled = 0.01 * 0.5 + 0.02 * 0.51;
+    let own_voices = 0.03 + 0.04;
+    // `render` returns the third buffer of 512 frames at 48 kHz.
+    for (n, &sample) in played.iter().enumerate() {
+        let frame = (1024 + n) as f64;
+        let own = (std::f64::consts::TAU * 100.0 * frame / 48_000.0).sin();
+        let expected = (cabled + own_voices * own) as f32;
+        assert!((sample - expected).abs() < 1e-5, "frame {n}: {sample} != {expected}");
+    }
+}

@@ -1006,16 +1006,23 @@ impl ParamSpec {
         let narrower = self.min < self.max && (self.max - self.min) < (full.max - full.min);
         spec.options.percent = full.options.percent;
         spec.options.share_of_range = !full.options.percent && plain && narrower && self.min >= 0.0;
+        // Mix words name places on the full range, so a narrowed range
+        // reads as a share of itself instead: its bottom is not the dry
+        // signal, and its middle is not the AM point.
+        if spec.options.share_of_range {
+            spec.options.mix_words = None;
+        }
         spec
     }
 
     /// True when the value reads in another form than the number saved in a
     /// patch file: in dB by the decibel mapping or a dB span, as a percent,
-    /// or in centred words.
+    /// or in centred or mix words.
     pub fn reads_other_than_saved(&self) -> bool {
         matches!(self.options.mapping, ParamMapping::Decibels { .. })
             || self.reads_as_percent()
             || self.options.centred.is_some()
+            || self.options.mix_words.is_some()
             || self.options.db_span.is_some()
     }
 

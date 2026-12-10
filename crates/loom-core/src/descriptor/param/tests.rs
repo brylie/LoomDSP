@@ -622,7 +622,7 @@ fn mix_words_follow_the_value() {
     ] {
         assert_eq!(spec.value_text(value), text, "{value}");
     }
-    assert_eq!(spec.range_text(), "Dry to Ring");
+    assert_eq!(spec.range_text(), "0 to 1 (shown as Dry to Ring)");
     assert_eq!(spec.default_text(), "Ring");
 }
 
@@ -646,6 +646,24 @@ fn mix_words_are_typed_as_numbers_or_words() {
     for text in ["wet", "ring 70", "%"] {
         assert!(spec.parse_value_text(text).is_err(), "{text}");
     }
+}
+
+/// A mix narrowed on a surface reads and is typed as a share of its own
+/// range, because mix words name places on the full range: at 0.2 to 0.6
+/// the bottom is not "Dry", and "AM" is not a word it takes. The full
+/// range keeps its words.
+#[test]
+fn a_narrowed_mix_reads_as_a_share() {
+    let full = ring_mix();
+    let narrow = full.in_range(ParamRange::new(0.2, 0.6)).as_share(&full);
+    assert_eq!(narrow.value_text(0.2), "0%");
+    assert_eq!(narrow.value_text(0.4), "50%");
+    assert!(narrow.parse_value_text("am").is_err());
+    let typed = narrow.parse_value_text("50%").unwrap();
+    assert!((typed - 0.4).abs() < 1e-6, "{typed}");
+    let whole = full.in_range(ParamRange::new(0.0, 1.0)).as_share(&full);
+    assert_eq!(whole.value_text(0.0), "Dry");
+    assert_eq!(whole.value_text(0.5), "AM");
 }
 
 /// The registry refuses mix words beside another kind of value text, with

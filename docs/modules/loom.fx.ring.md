@@ -29,7 +29,7 @@ Multiplies the input by a second signal, from tremolo to metallic ring tones.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mix** (`mix`) | Dry to Ring | Ring | 0 is the input alone, the middle is amplitude modulation, and 1 is ring modulation. |
+| **Mix** (`mix`) | 0 to 1 (shown as Dry to Ring) | Ring | 0 is the input alone, the middle is amplitude modulation, and 1 is ring modulation. |
 | **Frequency** (`frequency`) | 0.1 to 20000 Hz, logarithmic | 100 Hz | The frequency of the module's own sine. |
 
 ## Panel
