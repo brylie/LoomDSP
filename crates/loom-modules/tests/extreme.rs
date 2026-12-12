@@ -1120,3 +1120,39 @@ fn every_note_source_recovers_after_clean_notes() {
         }
     }
 }
+
+/// A huge note on an output voice past the first is gone once a clean note
+/// takes that voice again. With two output voices, each note takes the voice
+/// free the longest (polyphony spec, rule 19): the clean note at frame 0
+/// takes voice 0, the huge one at 200 voice 1, the clean one at 400 voice 0,
+/// and the clean one at 600 voice 1 again. A voice not taken again may keep
+/// its values (rule 24), so only the reused voice is checked.
+#[test]
+fn a_note_source_reusing_a_voice_drops_its_huge_note() {
+    let clean = 0.1;
+    for id in ["loom.note.strum", "loom.note.hold"] {
+        let descriptor = ALL
+            .iter()
+            .find(|descriptor| descriptor.id == id)
+            .unwrap_or_else(|| panic!("{id} is not a module"));
+        for huge in [f32::MAX, -f32::MAX] {
+            let render = Harness::new(descriptor)
+                .frames(800)
+                .param("voices", 2.0)
+                .input(
+                    "pitch",
+                    Signal::from_fn(move |f| if (200..300).contains(&f) { huge } else { clean }),
+                )
+                .input("gate", Signal::from_fn(|f| if f % 200 < 100 { 1.0 } else { 0.0 }))
+                .render();
+            let pitch = render.voice_output("pitch", 1, 0);
+            assert_eq!(pitch[250], huge, "{id}: the huge note is on voice 1");
+            assert_eq!(pitch[650], clean, "{id}: voice 1, taken again, plays the clean note");
+            assert_eq!(
+                render.voice_output("gate", 1, 0)[650],
+                1.0,
+                "{id}: voice 1 plays at 650"
+            );
+        }
+    }
+}

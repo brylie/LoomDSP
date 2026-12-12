@@ -1713,7 +1713,7 @@ fn note_sources_never_allocate_with_full_lists() {
     c.set_param_named(strum, "direction", 3.0).unwrap();
     let repeat = c.add_module("loom.note.repeat").unwrap();
     c.set_param_named(repeat, "voices", 16.0).unwrap();
-    c.set_param_named(repeat, "repeats", 64.0).unwrap();
+    c.set_param_named(repeat, "repeats", 16.0).unwrap();
     c.set_param_named(repeat, "time", 0.001).unwrap();
     let hold = c.add_module("loom.note.hold").unwrap();
     c.set_param_named(hold, "voices", 16.0).unwrap();
@@ -1722,7 +1722,10 @@ fn note_sources_never_allocate_with_full_lists() {
     for source in [arp, strum, repeat, hold] {
         for port in ["pitch", "gate", "velocity", "pressure", "timbre"] {
             // The Arpeggiator has no pressure or timbre input.
-            drop(c.connect_named(note, port, source, port));
+            if source == arp && matches!(port, "pressure" | "timbre") {
+                continue;
+            }
+            c.connect_named(note, port, source, port).expect("a note input");
         }
         for port in ["pitch", "gate"] {
             let output = c.output_ref(source, port).unwrap();
