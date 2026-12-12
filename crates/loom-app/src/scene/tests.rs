@@ -564,13 +564,16 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
 }
 
 /// The controls whose longest values are cut in their caption's place while
-/// they have the focus: a Clock note length's dotted and triplet names, which Gate
-/// Shaper's two note knobs share. The value field and the inspector show
-/// them whole. An octave is a whole number, so its value fits.
-const VALUES_CUT: [(&str, &str); 3] = [
+/// they have the focus: a Clock note length's dotted and triplet names, which
+/// Gate Shaper's two note knobs, Note Repeat's note knob, and Repeater's note
+/// knob share. The value field and the inspector show them whole. An octave is
+/// a whole number, so its value fits.
+const VALUES_CUT: [(&str, &str); 5] = [
     ("loom.clock.clock", "note"),
+    ("loom.gate.repeater", "note"),
     ("loom.gate.shaper", "delay_note"),
     ("loom.gate.shaper", "note"),
+    ("loom.note.repeat", "note"),
 ];
 
 /// Every built-in module's parameter values at their defaults, and again at
@@ -789,7 +792,7 @@ fn the_caption_of_a_box_stands_over_it() {
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
 /// and row.
-const ROWS_OFF_CENTRE: [(&str, u8); 7] = [
+const ROWS_OFF_CENTRE: [(&str, u8); 8] = [
     // Taps, a Number one row below the knobs beside it, so its box stands
     // level with their dials: the two grid rows read as one row (module
     // audit, A-30; navigator, 2026-12-06).
@@ -797,6 +800,7 @@ const ROWS_OFF_CENTRE: [(&str, u8); 7] = [
     ("loom.fx.delay", 12),
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.io.midi-note", 2), // Voices under Mode, beside the light.
+    ("loom.note.strum", 2),   // Voices and Seed under the lists, beside the knob.
     // The knobs and the gate light end at the level meter, which stands the
     // panel's full height on the right.
     ("loom.mod.envelope-follower", 2),

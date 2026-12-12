@@ -161,8 +161,9 @@ pub struct Harness {
     transport: TransportSettings,
     /// Parameter changes during the render: `(seconds, index, value)`.
     param_changes: Vec<(f64, usize, f32)>,
-    /// Transport changes during the render: `(seconds, settings)`.
-    transport_changes: Vec<(f64, TransportSettings)>,
+    /// Transport changes during the render: `(seconds, settings)`, where
+    /// `None` is a reset to bar 1 with the settings in force.
+    transport_changes: Vec<(f64, Option<TransportSettings>)>,
     tolerance: f32,
     reference_outputs: Option<Vec<usize>>,
     allow_undocumented: bool,
@@ -552,7 +553,17 @@ impl Harness {
     /// change is a jump for one call (clock spec, rule 10). The harness ends a
     /// block there, so the change lands on the same frame at every block size.
     pub fn transport_at(mut self, seconds: f64, settings: TransportSettings) -> Self {
-        self.transport_changes.push((seconds, settings));
+        self.transport_changes.push((seconds, Some(settings)));
+        self
+    }
+
+    /// Resets the transport to bar 1 at `seconds` into the render, running or
+    /// stopped as it was, as the Reset button does. The call that starts there
+    /// sees a jump that is a reset (`TransportInfo::was_reset`), and an input
+    /// on the transport reset default reads 1 on that frame. The harness ends
+    /// a block there, so the reset lands on the same frame at every block size.
+    pub fn transport_reset_at(mut self, seconds: f64) -> Self {
+        self.transport_changes.push((seconds, None));
         self
     }
 
@@ -674,13 +685,21 @@ impl Harness {
             .map(|&(seconds, settings)| (self.frame_at(seconds), settings))
             .collect();
         changes.sort_by_key(|&(frame, _)| frame);
-        for (start, settings) in changes {
+        for (start, change) in changes {
             let last = spans[spans.len() - 1];
             let before = last.info.later(start - last.start);
+            // A reset keeps the settings and returns to position 0.
+            let (settings, reset) = change.map_or((last.settings, true), |settings| (settings, false));
+            let position = if reset { 0.0 } else { before.position() };
             let moved = settings.time_signature != last.settings.time_signature;
-            // Two changes on one frame are one change, so the jump stays.
-            let jump = moved || (start == last.start && last.info.jumped());
-            let info = TransportInfo::new(self.sample_rate, settings, before.position()).with_jump(jump);
+            // Two changes on one frame are one change, so the jump and the
+            // reset stay.
+            let same_frame = start == last.start;
+            let jump = moved || reset || (same_frame && last.info.jumped());
+            let reset = reset || (same_frame && last.info.was_reset());
+            let info = TransportInfo::new(self.sample_rate, settings, position)
+                .with_jump(jump)
+                .with_reset(reset);
             if start == last.start {
                 spans.pop();
             }
@@ -695,7 +714,7 @@ impl Harness {
     fn refuse_scheduled_changes(&self, check: &str) {
         assert!(
             self.param_changes.is_empty() && self.transport_changes.is_empty(),
-            "{}: `{check}` does not support `.param_at` or `.transport_at`: a reset or a new copy cannot replay a \
+            "{}: `{check}` does not support `.param_at`, `.transport_at`, or `.transport_reset_at`: a reset or a new copy cannot replay a \
              schedule that has already run",
             self.descriptor.id
         );
@@ -1401,6 +1420,9 @@ fn default_signal(default: PortDefault, transport: &[TransportSpan], frames: usi
         PortDefault::BeatPhase => (0..frames).map(|frame| at(frame).beat_phase_at(0)).collect(),
         PortDefault::Playing => (0..frames)
             .map(|frame| if at(frame).playing() { 1.0 } else { 0.0 })
+            .collect(),
+        PortDefault::TransportReset => (0..frames)
+            .map(|frame| if at(frame).was_reset() { 1.0 } else { 0.0 })
             .collect(),
     }
 }

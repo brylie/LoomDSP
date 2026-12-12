@@ -20,7 +20,7 @@ Every LoomDSP input has a normal: its port's default, shown in its hover text an
 |---|---|---|
 | Zero | A filter's `in` | Silence. |
 | A fixed value | An Amplifier's `level`: 1 | That value, so an unpatched Amplifier is open. |
-| A transport signal | A sequencer's `phase` | The bar or beat phase. |
+| A transport signal | A sequencer's `phase` | The bar or beat phase, the play gate, or the transport's reset. |
 | The module's own phase | An oscillator's `phase` | The oscillator runs its own phase at its pitch. |
 
 The rule is short: **when nothing reaches an input, it reads its normal.** That covers four cases that look different on the canvas:

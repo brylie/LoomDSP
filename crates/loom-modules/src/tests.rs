@@ -49,6 +49,10 @@ fn panels_follow_the_spec() {
         // Chord, Panel).
         ("loom.note.chord", "scale"),
         ("loom.note.chord", "root"),
+        ("loom.pitch.math", "scale"),
+        ("loom.note.variation", "scale"),
+        ("loom.note.repeat", "scale"),
+        ("loom.logic.shift-register", "seed"),
     ];
     for descriptor in super::ALL {
         // The modules the editor and the flattener add have no panel: they
@@ -104,6 +108,12 @@ fn panels_follow_the_spec() {
                 );
                 continue;
             }
+            // The State Machine's moves are a table in the inspector
+            // (logic-and-gate-tools.md, State Machine, Panel).
+            if descriptor.id == "loom.logic.state-machine" && param.name != "states" {
+                assert!(widget.is_none(), "{}.{}", descriptor.id, param.name);
+                continue;
+            }
             // Choice controls that stand in for a knob on these modules.
             let non_knob = [
                 ("loom.io.midi-note", "mode"),
@@ -114,6 +124,7 @@ fn panels_follow_the_spec() {
                 ("loom.io.audio-in", "pair"),
                 ("loom.io.audio-in", "mute"),
                 ("loom.gate.euclidean", "source"),
+                ("loom.clock.quantise", "source"),
                 ("loom.route.selector", "mode"),
                 ("loom.phase.wrap", "mode"),
                 ("loom.phase.warp", "shape"),
@@ -170,7 +181,20 @@ fn panels_follow_the_spec() {
                 ("loom.pitch.quantise", "scale"),
                 ("loom.mod.envelope", "loop"),
                 ("loom.note.chord", "read"),
+                // Chord's step reader, shared, so it keeps Chord's key.
+                ("loom.note.arpeggiator", "read"),
                 ("loom.note.chord", "mode"),
+                ("loom.note.strum", "direction"),
+                ("loom.note.strum", "mode"),
+                ("loom.note.hold", "length_mode"),
+                ("loom.note.hold", "latch"),
+                ("loom.note.hold", "mode"),
+                ("loom.note.arpeggiator", "read"),
+                ("loom.note.arpeggiator", "pattern"),
+                ("loom.note.arpeggiator", "mode"),
+                ("loom.note.repeat", "pattern"),
+                ("loom.note.repeat", "time_mode"),
+                ("loom.note.repeat", "mode"),
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
@@ -181,6 +205,11 @@ fn panels_follow_the_spec() {
                 ("loom.mod.function-generator", "fall_note"),
                 ("loom.mod.function-generator", "after"),
                 ("loom.mod.function-generator", "loop"),
+                ("loom.math.function", "function"),
+                ("loom.logic.shift-register", "mode"),
+                ("loom.logic.shift-register", "source"),
+                ("loom.gate.repeater", "mode"),
+                ("loom.gate.repeater", "time_mode"),
                 ("loom.filter.slope", "response"),
                 ("loom.filter.slope", "slope"),
                 ("loom.filter.comb", "form"),
@@ -217,15 +246,35 @@ fn panels_follow_the_spec() {
                 | ("loom.clock.divide", "division" | "offset")
                 | ("loom.clock.counter", "steps")
                 | ("loom.gate.step-select", "steps")
+                | ("loom.logic.shift-register", "length")
+                | ("loom.logic.state-machine", "states")
+                | ("loom.gate.repeater", "count")
                 | ("loom.phase.ratio", "multiply" | "divide")
+                | ("loom.phase.split", "parts")
+                | ("loom.clock.quantise", "steps")
+                | ("loom.phase.span", "bars")
                 | ("loom.voice.split", "first")
-                | ("loom.fx.delay", "taps") => Some(Number),
+                | ("loom.fx.delay", "taps")
+                | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
+                | ("loom.note.variation", "scale_steps" | "seed")
+                | ("loom.note.strum", "voices" | "seed")
+                | ("loom.note.hold", "voices")
+                | ("loom.note.arpeggiator", "division" | "octaves" | "voices" | "seed")
+                | ("loom.note.repeat", "repeats" | "scale_steps" | "voices") => Some(Number),
                 ("loom.mix.mixer" | "loom.mix.stereo", "level1" | "level2" | "level3" | "level4") => {
                     Some(Fader { vertical: true })
                 }
                 ("loom.mix.crossfade", "mix") => Some(Fader { vertical: false }),
                 ("loom.mod.random" | "loom.level.clamp", "low" | "high") => Some(Range {
                     high: "high",
+                    vertical: false,
+                }),
+                ("loom.note.filter", "lowest_note" | "highest_note") => Some(Range {
+                    high: "highest_note",
+                    vertical: false,
+                }),
+                ("loom.note.filter", "lowest_velocity" | "highest_velocity") => Some(Range {
+                    high: "highest_velocity",
                     vertical: false,
                 }),
                 _ => None,
@@ -245,19 +294,23 @@ fn panels_follow_the_spec() {
             .map(|w| w.bind())
             .collect();
         let expected: &[&str] = match descriptor.id {
-            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" => &["gate"],
+            "loom.io.midi-note" | "loom.voice.assign" | "loom.note.chord" | "loom.note.arpeggiator" => &["gate"],
             "loom.io.audio-in" => &["active"],
             "loom.mod.envelope" => &["level"],
             "loom.logic.memory" => &["state"],
             // Trigger lights (panels.md, Lights for one-sample triggers).
             // Phase Trigger's face has the lamp instead (module-faces.md,
             // Which phase ring is which; #947 plan, question 12).
-            "loom.clock.divide" => &["fired"],
+            "loom.clock.divide" | "loom.phase.span" => &["fired"],
+            "loom.clock.quantise" => &["waiting", "fired"],
+            "loom.clock.start-reset" => &["started", "stopped", "reset"],
             "loom.clock.clock" => &["fired", "fired2", "fired3", "fired4"],
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
             "loom.clock.counter" => &["wrapped"],
             "loom.gate.shaper" | "loom.mod.envelope-follower" => &["gate"],
+            "loom.gate.repeater" => &["fired"],
+            "loom.logic.state-machine" => &["changed"],
             "loom.phase.coupled" => &["fired1", "fired2", "fired3", "fired4"],
             "loom.phys.bounce" => &["landed"],
             _ => &[],
@@ -306,12 +359,15 @@ fn level_trims_read_in_decibels() {
 
 /// The times that must reach 0, so they are on the time mapping: 0 at the
 /// bottom, then logarithmic from 1 ms (modulation.md, Parameter mapping).
-const TIMES_FROM_0: [(&str, &str); 5] = [
+const TIMES_FROM_0: [(&str, &str); 8] = [
     ("loom.route.selector", "fade"),
+    ("loom.note.strum", "time"),
+    ("loom.note.variation", "delay"),
     ("loom.io.midi-controller", "smoothing"),
     ("loom.mod.random", "glide"),
     ("loom.gate.shaper", "delay"),
     ("loom.fx.reverb", "pre_delay"),
+    ("loom.clock.start-reset", "delay"),
 ];
 
 /// Every time that reaches 0 is on the time mapping, and the short times a
@@ -599,8 +655,11 @@ fn every_named_choice_is_a_list_or_a_toggle() {
             ("loom.clock.clock", "ratio3"),
             ("loom.clock.clock", "ratio4"),
             ("loom.clock.transport", "beat_unit"),
+            ("loom.gate.repeater", "note"),
             ("loom.gate.shaper", "delay_note"),
             ("loom.gate.shaper", "note"),
+            ("loom.note.hold", "note"),
+            ("loom.note.repeat", "note"),
         ]
     );
     assert!(lists >= 24, "{lists} lists");
@@ -940,9 +999,11 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 
 /// Keys that use other words than their labels, each for a reason
 /// (port-and-parameter-text.md, Keys).
-const KEYS_NOT_FROM_LABELS: [(&str, &str); 12] = [
-    // A light named for its event, captioned with the event's verb.
+const KEYS_NOT_FROM_LABELS: [(&str, &str); 15] = [
+    // Lights named for their event, captioned with the event's verb.
     ("loom.clock.counter", "wrapped"),
+    ("loom.clock.start-reset", "started"),
+    ("loom.clock.start-reset", "stopped"),
     // The echo time now, a display; its label is what a player calls it.
     ("loom.fx.delay", "time_now"),
     // Named for the phase they move; the labels give the number.
@@ -952,6 +1013,8 @@ const KEYS_NOT_FROM_LABELS: [(&str, &str); 12] = [
     ("loom.pitch.scale", "active"),
     // Left as they are by the audit's ruling (ADR-0076, Q9).
     ("loom.note.chord", "read"),
+    // Chord's step reader, shared, so it keeps Chord's key.
+    ("loom.note.arpeggiator", "read"),
     ("loom.display.number", "show"),
     // A sharp note name: the label writes `#`, which a key cannot hold.
     ("loom.mod.note-values", "c_sharp"),
@@ -1014,11 +1077,12 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// `x`, and `y` are the names of an input pair or an axis; `a` to `g` are
 /// also the note names.
 const WHOLE_SHORT_WORDS: &[&str] = &[
-    "a", "as", "auto", "b", "band", "bar", "beat", "bend", "bias", "bits", "c", "cut", "d", "done", "drop", "e",
-    "edge", "end", "f", "fade", "fall", "fire", "form", "g", "gain", "gate", "hand", "held", "high", "hits", "hold",
-    "in", "jump", "keep", "knee", "law", "left", "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off",
-    "on", "open", "out", "pair", "pan", "pass", "peak", "pre", "pull", "rate", "read", "rise", "root", "run", "seed",
-    "show", "size", "step", "sync", "taps", "tilt", "time", "tone", "tune", "unit", "view", "walk", "wrap", "x", "y",
+    "a", "add", "as", "auto", "b", "band", "bar", "bars", "beat", "bend", "bias", "bits", "c", "cut", "d", "done",
+    "drop", "e", "edge", "end", "f", "fade", "fall", "fire", "form", "g", "gain", "gate", "hand", "held", "high",
+    "hits", "hold", "in", "jump", "keep", "knee", "law", "left", "loop", "low", "mid", "mix", "mode", "mute", "note",
+    "now", "off", "on", "open", "out", "pair", "pan", "part", "pass", "peak", "pre", "pull", "rate", "read", "rest",
+    "rise", "root", "run", "seed", "show", "size", "step", "stop", "sync", "taps", "tilt", "time", "tone", "top",
+    "tune", "unit", "view", "walk", "wrap", "x", "y",
 ];
 
 /// Every key is lower-case words joined by underscores, a number right

@@ -52,16 +52,19 @@ pub enum TransportSignal {
     BeatPhase,
     /// The play gate.
     Playing,
+    /// The transport's reset trigger.
+    Reset,
 }
 
 impl TransportSignal {
-    /// The line the port's hover text adds, so the three signals, which share
+    /// The line the port's hover text adds, so the transport signals, which share
     /// one mark, can be told apart (panels.md, Clock mark on transport inputs).
     pub fn hover_line(self) -> &'static str {
         match self {
             Self::BarPhase => "Follows the bar phase while nothing is connected.",
             Self::BeatPhase => "Follows the beat phase while nothing is connected.",
             Self::Playing => "Follows the transport's play gate while nothing is connected.",
+            Self::Reset => "Follows the transport's reset while nothing is connected.",
         }
     }
 
@@ -71,6 +74,7 @@ impl TransportSignal {
             Self::BarPhase => "bar_phase",
             Self::BeatPhase => "beat_phase",
             Self::Playing => "playing",
+            Self::Reset => "transport_reset",
         }
     }
 }

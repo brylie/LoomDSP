@@ -81,6 +81,7 @@ fn continuous_panel_controls_are_knobs() {
                 )
                 | ("loom.mix.crossfade", "mix")
                 | ("loom.mod.random" | "loom.level.clamp", "low")
+                | ("loom.note.filter", "lowest_note" | "lowest_velocity")
         )
     };
     for descriptor in loom_modules::ALL {
