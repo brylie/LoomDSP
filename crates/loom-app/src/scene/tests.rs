@@ -800,10 +800,10 @@ const ROWS_OFF_CENTRE: [(&str, u8); 8] = [
     ("loom.fx.delay", 12),
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.io.midi-note", 2), // Voices under Mode, beside the light.
-    ("loom.note.strum", 2),   // Voices and Seed under the lists, beside the knob.
     // The knobs and the gate light end at the level meter, which stands the
     // panel's full height on the right.
     ("loom.mod.envelope-follower", 2),
+    ("loom.note.strum", 2),   // Voices and Seed under the lists, beside the knob.
     ("loom.voice.assign", 2), // Voices under Mode, beside the light.
     ("loom.voice.assign", 4), // Unison under Voices.
 ];
