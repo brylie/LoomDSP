@@ -548,8 +548,11 @@ impl Module for Arpeggiator {
                             (true, false) => 1.0 - frac,
                         };
                         let length = f64::from(length);
-                        start < length && start + (at - from).abs() * f64::from(division) >= length
+                        start <= length && start + (at - from).abs() * f64::from(division) >= length
                     }
+                    // The phase that times the note is gone: `read` turned to
+                    // Clock or Select.
+                    (End::Phase { .. }, Position::Clock(_) | Position::Select(_)) => true,
                     _ => false,
                 };
                 if over {

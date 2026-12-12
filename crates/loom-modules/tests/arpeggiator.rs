@@ -263,6 +263,41 @@ fn a_note_entered_past_its_gate_length_lasts_to_the_next_step() {
     assert_eq!(notes, vec![(0, 300), (301, 800)]);
 }
 
+/// A note entered exactly at its gate length has reached it, so it ends on
+/// the first frame the phase moves; only one entered past it lasts to the
+/// next step.
+#[test]
+fn a_note_entered_at_its_gate_length_ends_when_the_phase_moves() {
+    // One cycle per 1,000 frames from 0.5, at the default gate length of 0.5.
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(1_200)
+        .param("division", 1.0)
+        .param("mode", RETRIGGER)
+        .input("phase", Signal::from_fn(|f| ((0.5 + f as f64 / 1_000.0) % 1.0) as f32))
+        .input("pitch", pitch(0))
+        .input("gate", gate(0, 5_000))
+        .check_block_sizes();
+    let notes: Vec<(usize, usize)> = played(&render, 1).iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(notes, vec![(0, 1), (500, 1_000)]);
+}
+
+/// A note timed by the bar phase ends when `read` turns to Clock, as its
+/// phase no longer counts, even before a clock comes.
+#[test]
+fn a_phase_note_ends_when_read_turns_to_clock() {
+    // A sixteenth at the default tempo is 6,000 frames, so the note would
+    // end at 3,000 at the default gate length.
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(8_000)
+        .transport(TransportSettings::default())
+        .param_at(1_000.0 / f64::from(loom_test::DEFAULT_SAMPLE_RATE), "read", 1.0)
+        .input("pitch", pitch(0))
+        .input("gate", gate(0, 20_000))
+        .check_block_sizes();
+    let notes: Vec<(usize, usize)> = played(&render, 1).iter().map(|n| (n.start, n.end)).collect();
+    assert_eq!(notes, vec![(0, 1_000)]);
+}
+
 /// A key pressed between steps waits for the next step.
 #[test]
 fn a_key_pressed_between_steps_waits_for_the_next_step() {
