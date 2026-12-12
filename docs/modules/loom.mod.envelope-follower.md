@@ -21,7 +21,7 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | modulation | unipolar | The level, 0 to 1 at 0 dB Gain; more Gain reads higher. A full-scale sine reads 1 in Peak with a short attack. |
+| **Out** (`out`) | modulation | unipolar | The level: 0 to 1 for a sound up to full scale at 0 dB Gain, higher for a louder sound or more Gain. A full-scale sine reads 1 in Peak with a short attack. |
 | **Gate** (`gate`) | gate | unipolar | High while the level is above the threshold. It stays high until the level drops a little below it (6 dB). |
 
 ## Parameters
@@ -54,7 +54,7 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 
 ## When to use it
 
-Use the Envelope follower to let one sound move another. Cable a drum loop in and its level opens a filter on a pad, so the pad breathes with the drums. The level comes out from 0 to 1 at 0 dB Gain, and higher as you turn Gain up, and the gate goes high while the level is over the threshold, so a loud passage can switch something on.
+Use the Envelope follower to let one sound move another. Cable a drum loop in and its level opens a filter on a pad, so the pad breathes with the drums. The level comes out from 0 to 1 for a sound up to full scale at 0 dB Gain, and higher for a louder sound or as you turn Gain up, and the gate goes high while the level is over the threshold, so a loud passage can switch something on.
 
 Peak follows each sample, so it catches a sharp hit. RMS follows the power, which is closer to how loud a sound seems. A short attack and release follow every hit; a long release gives a slow swell that follows a phrase. Turn the filter on to listen to only part of the sound: Low-pass follows a bass line, High-pass follows the cymbals. See [Following a level](../learn/dynamics-detection.md#following-a-level).
 
