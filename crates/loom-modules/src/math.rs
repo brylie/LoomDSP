@@ -30,6 +30,10 @@ pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> Fac
 }
 use loom_rt::Smoothed;
 
+mod function;
+
+pub use function::FUNCTION;
+
 /// The control ranges of a value that can reach 10: Constant's `value`,
 /// Clamp's `low` and `high`, Remap's four ends, and Random's two ends
 /// (`docs/design/control-ranges.md`). Scale's list is this one with

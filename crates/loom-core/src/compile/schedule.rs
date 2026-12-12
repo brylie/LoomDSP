@@ -295,6 +295,9 @@ pub(crate) struct TransportBuffers {
     pub bar_phase: Option<*mut f32>,
     pub beat_phase: Option<*mut f32>,
     pub playing: Option<*mut f32>,
+    /// The transport reset: a trigger on the first frame after a return to
+    /// bar 1.
+    pub reset: Option<*mut f32>,
     /// Engine slot of the Transport module, if the patch has one.
     pub module: Option<u32>,
     /// True when the Transport's `run` or `reset` input has a cable: the

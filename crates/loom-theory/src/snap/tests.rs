@@ -189,3 +189,146 @@ fn at_or_below_finds_the_note_under_a_pitch() {
     assert_eq!(at_or_below(&tuning, Scale::from_classes(0, &[]), 0.0), None);
     assert_eq!(at_or_below(&tuning, scale, f64::NAN), None);
 }
+
+/// Two scale steps in C major move E4 to G4: E, F, G (D. Benson, *Music: A
+/// Mathematical Offering*, 2006, ch. 5, scales as subsets of a tuning's
+/// classes, counted along their own notes).
+#[test]
+fn two_scale_steps_move_e_to_g_in_c_major() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, c_major(), 400.0, 2), 700.0);
+}
+
+/// A note bent 20 cents above E keeps the bend after the move, so a bend or a
+/// vibrato on the input survives (note-effects.md, Moving a pitch by scale
+/// steps, item 3).
+#[test]
+fn a_bent_note_keeps_its_bend() {
+    let tuning = Tuning::EQUAL_12;
+    assert!((steps_from(&tuning, c_major(), 420.0, 2) - 720.0).abs() < 1e-9);
+}
+
+/// Steps cross the period in both directions: B4 up one is C5, C4 down one is
+/// B3, and C4 down eight is B2, a period and one note below.
+#[test]
+fn steps_cross_the_period_both_ways() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, c_major(), 1100.0, 1), 1200.0);
+    assert_eq!(steps_from(&tuning, c_major(), 0.0, -1), -100.0);
+    assert_eq!(steps_from(&tuning, c_major(), 0.0, -8), -1300.0);
+    assert_eq!(steps_from(&tuning, c_major(), 0.0, 7), 1200.0);
+}
+
+/// A pitch off the scale counts from the scale note below it and keeps its
+/// distance: C# in C major, up one, is D plus 100 cents.
+#[test]
+fn a_pitch_off_the_scale_counts_from_the_note_below() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, c_major(), 100.0, 1), 300.0);
+}
+
+/// Zero steps, and a pitch that is not finite, come back unchanged to the
+/// last bit, whatever the scale.
+#[test]
+fn zero_steps_change_nothing() {
+    let tuning = Tuning::EQUAL_12;
+    for cents in [0.0, 123.456_789, -5_000.25, 1e9] {
+        assert_eq!(steps_from(&tuning, c_major(), cents, 0).to_bits(), cents.to_bits());
+    }
+    assert!(steps_from(&tuning, c_major(), f64::NAN, 3).is_nan());
+    assert_eq!(steps_from(&tuning, c_major(), f64::INFINITY, 3), f64::INFINITY);
+}
+
+/// A scale with no class in counts as chromatic.
+#[test]
+fn an_empty_scale_counts_as_chromatic() {
+    let tuning = Tuning::EQUAL_12;
+    assert_eq!(steps_from(&tuning, Scale::from_classes(0, &[]), 0.0, 3), 300.0);
+}
+
+/// Steps count the tuning's own classes and period: in 19 equal divisions, the
+/// chromatic scale's next note is one nineteenth of an octave up, and 19 steps
+/// are one period.
+#[test]
+fn steps_follow_a_tuning_of_another_size() {
+    let tuning = BuiltIn::Equal19.tuning();
+    let scale = Scale::CHROMATIC;
+    let one = steps_from(&tuning, scale, 0.0, 1);
+    assert!((one - 1200.0 / 19.0).abs() < 1e-9, "{one}");
+    let period = steps_from(&tuning, scale, 0.0, 19);
+    assert!((period - 1200.0).abs() < 1e-9, "{period}");
+}
+
+/// The scale's root does not change a move by steps: the steps count from
+/// the note itself, and a scale's classes do not depend on its root, so C
+/// major with root C and the same classes with root A move every note
+/// alike (note-effects.md, rule 5: no `root` on Pitch math or Note
+/// variation).
+#[test]
+fn the_root_does_not_change_a_move() {
+    let tuning = Tuning::EQUAL_12;
+    let classes = [0, 2, 4, 5, 7, 9, 11];
+    let on_c = Scale::from_classes(0, &classes);
+    let on_a = Scale::from_classes(9, &classes);
+    for cents in [-1_250.0, -100.0, 0.0, 130.0, 400.0, 1_100.0, 2_350.0] {
+        for steps in [-9, -2, -1, 1, 3, 8] {
+            assert_eq!(
+                steps_from(&tuning, on_c, cents, steps),
+                steps_from(&tuning, on_a, cents, steps),
+                "{cents} by {steps}"
+            );
+        }
+    }
+}
+
+/// Every note of a scale, built as its `f32` pitch from `pitch_of`, moves
+/// to the scale note `steps` away, within a thousandth of a cent. An `f32`
+/// pitch's cents land a little under the note, and the anchor's tolerance
+/// keeps that from anchoring on the note below (note-effects.md, Moving a
+/// pitch by scale steps).
+fn every_note_moves_to_its_neighbour(tuning: Tuning, classes: &[usize]) {
+    let scale = Scale::from_classes(0, classes);
+    let notes = classes.len() as i32;
+    for octave in -5..=5 {
+        for (place, &class) in classes.iter().enumerate() {
+            let cents = cents_of_pitch(tuning.pitch_of(class, octave));
+            for steps in [-7, -2, -1, 1, 2, 7] {
+                let moved = place as i32 + steps;
+                let target = tuning.cents_of(
+                    classes[moved.rem_euclid(notes) as usize],
+                    octave + moved.div_euclid(notes),
+                );
+                let got = steps_from(&tuning, scale, cents, steps);
+                assert!(
+                    (got - target).abs() < 1e-3,
+                    "class {class} octave {octave} by {steps}: {got} against {target}"
+                );
+            }
+        }
+    }
+}
+
+/// Every note of C major in 12 equal, octaves −5 to +5, moves by ±1, ±2,
+/// and ±7 steps to the right note: F5 up one is G5, not F#5.
+#[test]
+fn every_note_of_c_major_moves_to_the_right_note() {
+    every_note_moves_to_its_neighbour(Tuning::EQUAL_12, &MAJOR);
+}
+
+/// Every note of a seven-note scale in 19 equal moves to the right note.
+#[test]
+fn every_note_of_a_19_equal_scale_moves_to_the_right_note() {
+    every_note_moves_to_its_neighbour(BuiltIn::Equal19.tuning(), &[0, 3, 6, 8, 11, 14, 17]);
+}
+
+/// A scale note anchors on itself even when another class of the tuning lies
+/// within [`ANCHOR_TOLERANCE`] above it, so it lands on the next note, not
+/// one too far; a pitch a hair under a note still anchors on that note.
+#[test]
+fn a_scale_note_anchors_on_itself_beside_a_close_class() {
+    let tuning = Tuning::from_cents(&[0.0, 0.005, 100.0], 1200.0).unwrap();
+    let chromatic = Scale::CHROMATIC;
+    assert!((steps_from(&tuning, chromatic, 0.0, 1) - 0.005).abs() < 1e-9);
+    assert!((steps_from(&tuning, chromatic, 0.005, 1) - 100.0).abs() < 1e-9);
+    assert!((steps_from(&tuning, chromatic, 100.0 - 1e-4, 1) - (1200.0 - 1e-4)).abs() < 1e-9);
+}

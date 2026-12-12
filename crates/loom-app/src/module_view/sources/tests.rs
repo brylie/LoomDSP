@@ -15,14 +15,84 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.gate.step-select", "gate6", "the cycle has four steps"),
     ("loom.gate.step-select", "gate7", "the cycle has four steps"),
     ("loom.gate.step-select", "gate8", "the cycle has four steps"),
+    (
+        "loom.logic.shift-register",
+        "out3",
+        "seed 1 starts its loop with stages 4 and 5 high, which come round to stages 3 and 4 only after the run's six clocks",
+    ),
+    (
+        "loom.logic.shift-register",
+        "out4",
+        "seed 1 starts its loop with stages 4 and 5 high, which come round to stages 3 and 4 only after the run's six clocks",
+    ),
+    ("loom.logic.state-machine", "gate5", "the machine has four states"),
+    ("loom.logic.state-machine", "gate6", "the machine has four states"),
+    ("loom.logic.state-machine", "gate7", "the machine has four states"),
+    ("loom.logic.state-machine", "gate8", "the machine has four states"),
     ("loom.math.constant", "out", "a constant, 0 as it comes"),
     ("loom.pitch.constant", "out", "a constant, middle C (0) as it comes"),
     ("loom.struct.input", "out", "at the root nothing feeds a Patch Input"),
     ("loom.io.audio-in", "out", "no audio device in a test"),
     ("loom.io.midi-note", "pressure", "no key pressure in the test message"),
     ("loom.io.midi-note", "timbre", "no timbre message in the test message"),
+    (
+        "loom.mod.function-generator",
+        "end",
+        "the clock triggers again before the 0.2 s fall ends",
+    ),
+    (
+        "loom.mod.note-values",
+        "b",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "d",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "e",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "f",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "f_sharp",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "g",
+        "the driven pitch never lands on this note name",
+    ),
+    (
+        "loom.mod.note-values",
+        "g_sharp",
+        "the driven pitch never lands on this note name",
+    ),
     ("loom.note.chord", "pressure", "Chord sends no key pressure"),
     ("loom.note.chord", "timbre", "Chord sends no timbre"),
+    (
+        "loom.note.arpeggiator",
+        "pressure",
+        "the Arpeggiator sends no key pressure",
+    ),
+    ("loom.note.arpeggiator", "timbre", "the Arpeggiator sends no timbre"),
+    (
+        "loom.phase.span",
+        "bar_number",
+        "the run stays in the first bar of the span",
+    ),
+    ("loom.phase.span", "trigger", "a span of 4 bars outlasts the run"),
+    ("loom.phase.split", "phase5", "the cycle has four parts"),
+    ("loom.phase.split", "phase6", "the cycle has four parts"),
+    ("loom.phase.split", "phase7", "the cycle has four parts"),
+    ("loom.phase.split", "phase8", "the cycle has four parts"),
     ("loom.voice.split", "out2", "one voice comes in"),
     ("loom.voice.split", "out3", "one voice comes in"),
     ("loom.voice.split", "out4", "one voice comes in"),
@@ -49,14 +119,34 @@ const QUIET: &[(&str, &str, &str)] = &[
 const STEADY: &[(&str, &str, &str)] = &[
     ("loom.clock.transport", "playing", "the Transport runs throughout"),
     ("loom.level.constant", "out", "a constant, 1 as it comes"),
+    (
+        "loom.clock.quantise",
+        "gate",
+        "a rise comes in every grid step, so the gate holds high",
+    ),
     ("loom.io.midi-controller", "out", "one control change, held"),
     ("loom.io.midi-note", "gate", "one note, held"),
+    (
+        "loom.mod.envelope-follower",
+        "gate",
+        "the driven noise stays above the -30 dB threshold",
+    ),
     ("loom.io.midi-note", "pitch", "one note, held"),
     ("loom.io.midi-note", "velocity", "one note, held"),
     (
         "loom.note.chord",
         "velocity",
         "its velocity input keeps its default of 1",
+    ),
+    (
+        "loom.note.strum",
+        "pitch",
+        "each note takes the next of 8 voices, and the meter reads the first ones, which keep their first notes",
+    ),
+    (
+        "loom.note.hold",
+        "pitch",
+        "each note takes the next of 8 voices, and the meter reads the first ones, which keep their first notes",
     ),
     ("loom.control.button", "gate", "on throughout"),
     ("loom.control.macro", "out", "one value throughout"),
@@ -240,9 +330,11 @@ fn every_input_gets_a_source_of_its_own() {
             let transport = descriptor.id == "loom.clock.transport";
             let chord = descriptor.id == "loom.note.chord";
             let reader = descriptor.id == "loom.sample.reader";
+            let hub = descriptor.id == "loom.clock.start-reset";
             let bounce = descriptor.id == "loom.phys.bounce";
             let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
+                _ if hub => &[],
                 (_, true, ..) => &["reset", "velocity"],
                 (_, _, true, _) => &["trigger"],
                 (.., true) => &["drop"],

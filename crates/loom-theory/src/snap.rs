@@ -20,7 +20,15 @@ use crate::scale::Scale;
 use crate::tuning::Tuning;
 
 /// Cents in one unit of LoomDSP pitch: 0.1 is an octave of 1,200 cents.
-const CENTS_PER_PITCH: f64 = 12_000.0;
+pub const CENTS_PER_PITCH: f64 = 12_000.0;
+
+/// How far above a pitch a scale note may be and still be its anchor in
+/// [`steps_from`], in cents. A note's pitch is an `f32` from
+/// [`Tuning::pitch_of`], so its cents can land a little under the note
+/// itself: up to about 4e-4 cent within five octaves of middle C. 0.01 cent
+/// is far above that rounding and far below any musical interval. (A tuning
+/// read from a Scala file can still hold two classes closer than this.)
+pub const ANCHOR_TOLERANCE: f64 = 0.01;
 
 /// A pitch in LoomDSP's units as cents from pitch 0.0, exactly.
 #[inline]
@@ -125,6 +133,65 @@ pub fn above(tuning: &Tuning, scale: Scale, note: Note) -> Option<Note> {
 #[inline]
 pub fn contains(tuning: &Tuning, scale: Scale, note: Note) -> bool {
     note.class < tuning.count() && scale.fit(tuning.count()).contains(note.class)
+}
+
+/// `cents` moved `steps` notes along `scale` in `tuning`, keeping its
+/// distance from its anchor, in cents (note-effects.md, Moving a pitch by
+/// scale steps).
+///
+/// The anchor is the scale note at or below `cents`, or the next one up
+/// when that is up to [`ANCHOR_TOLERANCE`] above `cents` and nearer, so a
+/// note's own `f32` pitch anchors on that note and a scale note anchors on
+/// itself. This is the rule Chord uses to
+/// count scale steps from a root that is not in the scale (p2-modules.md,
+/// Resolving a chord, item 3). It moves `steps` notes, up for a positive
+/// count and down for a negative one, on into the next or the last period,
+/// and the result keeps `cents`' distance above it, so a bent note stays as
+/// bent and a scale note lands on a scale note. A scale with no class of the
+/// tuning in counts as chromatic. `steps` of 0, and a `cents` that is not
+/// finite, return `cents` unchanged. The cost does not grow with the number
+/// of steps: a few passes over the tuning's classes.
+#[inline]
+pub fn steps_from(tuning: &Tuning, scale: Scale, cents: f64, steps: i32) -> f64 {
+    if steps == 0 || !cents.is_finite() {
+        return cents;
+    }
+    let count = tuning.count();
+    let fitted = scale.fit(count);
+    let scale = if fitted.bits() == 0 {
+        Scale::CHROMATIC.fit(count)
+    } else {
+        fitted
+    };
+    let octave = (cents / tuning.period_cents()).floor() as i32;
+    let Some(below) = highest_at_or_below(tuning, scale, octave, cents) else {
+        return cents;
+    };
+    // The next scale note up is the anchor instead only when it is within
+    // the tolerance above and nearer than the note below: so a scale note
+    // anchors on itself, and a pitch a hair under a note on that note.
+    let anchor = match above(tuning, scale, below) {
+        Some(up)
+            if up.cents(tuning) - cents <= ANCHOR_TOLERANCE
+                && up.cents(tuning) - cents < cents - below.cents(tuning) =>
+        {
+            up
+        }
+        _ => below,
+    };
+    // The anchor's place among the scale's classes, lowest first.
+    let notes = scale.notes(count) as i32;
+    let place = (0..anchor.class).filter(|&class| scale.contains(class)).count() as i32;
+    let moved = place.saturating_add(steps);
+    let wanted = moved.rem_euclid(notes);
+    let Some(class) = (0..count).filter(|&class| scale.contains(class)).nth(wanted as usize) else {
+        return cents;
+    };
+    let target = Note {
+        class,
+        octave: anchor.octave.saturating_add(moved.div_euclid(notes)),
+    };
+    target.cents(tuning) + (cents - anchor.cents(tuning))
 }
 
 /// The highest note of `scale` in `octave` at or below `cents`, or the

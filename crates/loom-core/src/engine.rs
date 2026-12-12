@@ -1358,6 +1358,17 @@ impl Engine {
             let buffer = unsafe { std::slice::from_raw_parts_mut(buffer, frames) };
             buffer.fill(if transport.playing() { 1.0 } else { 0.0 });
         }
+        if let Some(buffer) = transport_buffers.reset {
+            // SAFETY: as for the bar phase buffer above.
+            let buffer = unsafe { std::slice::from_raw_parts_mut(buffer, frames) };
+            buffer.fill(0.0);
+            // A return to bar 1 always starts a call (`TransportInfo::was_reset`).
+            if transport.was_reset()
+                && let Some(first) = buffer.first_mut()
+            {
+                *first = 1.0;
+            }
+        }
 
         let mut run_op = |op: &ModuleOp, offset: usize, len: usize, cable_fades: &mut [InputFade]| {
             for downmix in &downmixes[op.downmixes.0 as usize..op.downmixes.1 as usize] {

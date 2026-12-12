@@ -686,6 +686,21 @@ fn dynamics_and_loudness_never_allocate() {
     });
 }
 
+/// The envelope follower, in both detections.
+#[test]
+fn the_envelope_follower_never_allocates() {
+    let mut follower = dynamics::follower::Follower::new();
+    let coefficients = dynamics::follower::Coefficients::new(0.01, 0.15, RATE);
+    assert_no_alloc(|| {
+        for detection in [dynamics::Detection::Peak, dynamics::Detection::Rms] {
+            for i in 0..FRAMES {
+                follower.tick(falling_peaks(i), detection, coefficients);
+            }
+        }
+        follower.reset();
+    });
+}
+
 /// The sample reader: every event, both sources, a held wrap, a clone, and a
 /// reset, on audio made before the check.
 #[test]

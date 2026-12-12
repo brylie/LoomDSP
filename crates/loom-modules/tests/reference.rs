@@ -8,8 +8,8 @@
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
-    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc,
-    phase, phys, pitch, rand, route, structure, time, transport, ui,
+    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
+    osc, phase, phys, pitch, rand, route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -389,6 +389,128 @@ fn envelope_ar() {
         .param("release", 0.04)
         .param("curve", -0.3)
         .check(reference!("envelope_ar"));
+}
+
+/// Reference render for `loom.mod.envelope-follower`: a 220 Hz tone that
+/// swells and falls, followed in RMS with the band-pass on, and its gate, which opens
+/// on the swell and closes on the quiet tail.
+#[test]
+fn envelope_follower() {
+    let tone = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let swell = (t * 10.0).min(1.0) * if t < 0.12 { 1.0 } else { 0.1 };
+            swell * (std::f32::consts::TAU * 220.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.3)
+        .stereo_input("in", [tone(), tone()])
+        .param("detect", 1.0)
+        .param("attack", 0.005)
+        .param("release", 0.04)
+        .param("filter", 2.0)
+        .param("cutoff", 220.0)
+        .param("threshold", -12.0)
+        .check(reference!("envelope_follower"));
+}
+
+/// Reference render for `loom.mod.envelope-follower` in Peak with the
+/// high-pass at 1 kHz: a loud 80 Hz tone all through, and a quiet 4 kHz
+/// burst in the middle, which is all the follower reads.
+#[test]
+fn envelope_follower_peak_high_pass() {
+    let mix = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let burst = if (0.08..0.16).contains(&t) { 0.3 } else { 0.0 };
+            0.8 * (std::f32::consts::TAU * 80.0 * t).sin() + burst * (std::f32::consts::TAU * 4_000.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.25)
+        .stereo_input("in", [mix(), mix()])
+        .param("attack", 0.001)
+        .param("release", 0.03)
+        .param("filter", 3.0)
+        .param("cutoff", 1_000.0)
+        .param("threshold", -20.0)
+        .check(reference!("envelope_follower_peak_high_pass"));
+}
+
+/// Reference render for `loom.mod.function-generator` in Notes with Hold:
+/// a 1/16 rise at 300 BPM, the tempo halved part way up, so the rest of the
+/// rise takes twice as long, then the top held, and a second trigger at the
+/// top that starts nothing new.
+#[test]
+fn function_generator_notes_hold() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .transport_at(
+            0.035,
+            TransportSettings {
+                tempo: 150.0,
+                ..TransportSettings::default()
+            },
+        )
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (7_200..7_680).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .param("time_mode", 1.0)
+        .param("after", 1.0)
+        .param("curve", -0.3)
+        .check(reference!("function_generator_notes_hold"));
+}
+
+/// Reference render for `loom.mod.function-generator`: a trigger, a
+/// retrigger in the middle of the fall, then Loop with `in` at 0.2, with a
+/// bent curve.
+#[test]
+fn function_generator() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (2_400..2_880).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .input("in", Signal::constant(0.2))
+        .param("rise", 0.01)
+        .param("fall", 0.03)
+        .param("curve", 0.4)
+        .param("loop", 1.0)
+        .check(reference!("function_generator"));
+}
+
+/// Reference render for `loom.mod.note-values`: one voice climbing a
+/// semitone every 10 ms with its gate pulsing, so each name's gate lights
+/// in turn and the count follows the gate.
+#[test]
+fn note_values() {
+    Harness::new(&note::NOTE_VALUES)
+        .seconds(0.13)
+        .input("pitch", Signal::from_fn(|frame| (frame / 480) as f32 / 120.0))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if frame % 480 < 360 { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("note_values"));
 }
 
 /// Reference render for `loom.mod.envelope` in AD mode with loop: cycles
@@ -1060,6 +1182,174 @@ fn euclid_phase() {
         .check(reference!("euclid_phase"));
 }
 
+/// Reference render for `loom.phase.split`: a 20 Hz phase in 5 parts. Each
+/// part's phase lands on the same samples at every block size.
+#[test]
+fn phase_split() {
+    let harness = Harness::new(&phase::SPLIT)
+        .seconds(0.1)
+        .param("parts", 5.0)
+        .input("phase", Signal::phase(20.0));
+    harness.check_reset();
+    assert!(harness.check_copy_state(1_000));
+    harness.check(reference!("phase_split"));
+}
+
+/// Reference render for `loom.phase.span`: spans of 1 bar at 300 BPM, a
+/// tempo change to 240, a stop and a start, and a change to 3/4, which is a
+/// jump. At 16 kHz, so the file stays small.
+#[test]
+fn span_phase() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let steady = Harness::new(&phase::SPAN)
+        .sample_rate(16_000.0)
+        .seconds(3.0)
+        .transport(running)
+        .param("bars", 1.0);
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on the steady transport.
+    steady.check_reset();
+    assert!(steady.check_copy_state(5_000));
+    steady
+        .transport_at(
+            0.9,
+            TransportSettings {
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            1.6,
+            TransportSettings {
+                running: false,
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            1.8,
+            TransportSettings {
+                tempo: 240.0,
+                ..running
+            },
+        )
+        .transport_at(
+            2.3,
+            TransportSettings {
+                tempo: 240.0,
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..running
+            },
+        )
+        .check(reference!("span_phase"));
+}
+
+/// Reference render for `loom.clock.quantise`: triggers at odd times held
+/// to the beat of the bar phase (4 steps), across a tempo change from 300 to
+/// 200 BPM, a stop and a start, and a change to 3/4. At 16 kHz, so the file
+/// stays small.
+#[test]
+fn quantise() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let steady = Harness::new(&clock::QUANTISE)
+        .sample_rate(16_000.0)
+        .seconds(2.0)
+        .transport(running)
+        .param("steps", 4.0)
+        .input(
+            "trigger",
+            // No pulses from 0.3 to 0.6 s, so the gate falls on the grid.
+            Signal::from_fn(|frame| {
+                let gap = (4_800..9_600).contains(&frame);
+                if !gap && frame % 2_777 < 400 { 1.0 } else { 0.0 }
+            }),
+        );
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on the steady tempo.
+    steady.check_reset();
+    assert!(steady.check_copy_state(5_000));
+    let slower = TransportSettings {
+        tempo: 200.0,
+        ..running
+    };
+    steady
+        .transport_at(0.6, slower)
+        .transport_at(
+            0.9,
+            TransportSettings {
+                running: false,
+                ..slower
+            },
+        )
+        .transport_at(1.2, slower)
+        .transport_at(
+            1.5,
+            TransportSettings {
+                time_signature: loom_core::TimeSignature::new(3, 4),
+                ..slower
+            },
+        )
+        .check(reference!("quantise"));
+}
+
+/// Reference render for `loom.clock.start-reset` with no cables: a wait of
+/// 0.1 s, then the transport's play gate and reset through its normals, a
+/// stop, a start, a reset, and a tempo change. At 16 kHz, so the file stays
+/// small.
+#[test]
+fn start_reset() {
+    let running = TransportSettings {
+        tempo: 300.0,
+        ..TransportSettings::default()
+    };
+    let cabled = Harness::new(&clock::START_RESET)
+        .sample_rate(16_000.0)
+        .seconds(1.0)
+        .transport(running)
+        .param("delay", 0.1)
+        .input(
+            "run",
+            Signal::from_fn(|frame| if (4_000..6_000).contains(&frame) { 0.0 } else { 1.0 }),
+        )
+        .input(
+            "reset",
+            Signal::from_fn(|frame| if (9_000..9_100).contains(&frame) { 1.0 } else { 0.0 }),
+        );
+    // A reset or a copy cannot replay a schedule of changes, so they are
+    // checked on cables and a steady tempo.
+    cabled.check_reset();
+    assert!(cabled.check_copy_state(5_000));
+    cabled.check_block_sizes();
+    // With no cables, `run` follows the play gate and `reset` the transport
+    // reset (ADR-0043): a stop, a start, a reset, and a tempo change.
+    let stopped = TransportSettings {
+        running: false,
+        ..running
+    };
+    Harness::new(&clock::START_RESET)
+        .sample_rate(16_000.0)
+        .seconds(1.0)
+        .transport(running)
+        .param("delay", 0.1)
+        .transport_at(0.25, stopped)
+        .transport_at(0.375, running)
+        .transport_reset_at(0.5)
+        .transport_at(
+            0.625,
+            TransportSettings {
+                tempo: 200.0,
+                ..running
+            },
+        )
+        .check(reference!("start_reset"));
+}
+
 /// A harness for `loom.route.selector`: eight tones, one per input, and a step
 /// every 100 frames.
 fn selector_harness() -> Harness {
@@ -1223,6 +1513,179 @@ fn struct_select() {
         .check(reference!("struct_select"));
 }
 
+/// Note Variation: twelve notes over a slow pitch wave in C major, each
+/// with a chance to drop, up to 4 ms late, up to half as loud, and up to 2
+/// scale steps away.
+#[test]
+fn note_variation() {
+    Harness::new(&loom_modules::note::VARIATION)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .scale_tables(c_major_tables())
+        .param("chance", 0.8)
+        .param("delay", 0.004)
+        .param("velocity", 0.5)
+        .param("scale_steps", 2.0)
+        .param("seed", 11.0)
+        .input(
+            "pitch",
+            Signal::from_fn(|frame| 0.05 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
+        )
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if frame % 400 < 250 { 1.0 } else { 0.0 }),
+        )
+        .input("velocity", Signal::constant(0.9))
+        .check(reference!("note_variation"));
+}
+
+/// Note repeat: three keys a fifth apart, Bounce with 5 repeats at a ratio
+/// of 0.7 from a 15 ms gap, each copy one scale step up in C major.
+#[test]
+fn note_repeat() {
+    Harness::new(&loom_modules::note::REPEAT)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .scale_tables(c_major_tables())
+        .param("pattern", 2.0)
+        .param("time", 0.015)
+        .param("repeats", 5.0)
+        .param("ratio", 0.7)
+        .param("scale_steps", 1.0)
+        .param("gate_length", 0.6)
+        .bundle_input(
+            "pitch",
+            [0, 7, 14]
+                .map(|semitones| Signal::constant(semitones as f32 / 120.0))
+                .into(),
+        )
+        .bundle_input(
+            "gate",
+            (0..3)
+                .map(|v| {
+                    Signal::from_fn(move |frame| {
+                        if (v * 1_500..v * 1_500 + 300).contains(&frame) {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    })
+                })
+                .collect(),
+        )
+        .check(reference!("note_repeat"));
+}
+
+/// Arpeggiator: C, E, and G held, then A added, Up and down over two
+/// octaves, one note per clock every 300 frames, Gate length 60 %.
+#[test]
+fn arpeggiator() {
+    Harness::new(&loom_modules::note::ARPEGGIATOR)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .param("read", 1.0)
+        .transport(TransportSettings::default())
+        .param("pattern", 2.0)
+        .param("octaves", 2.0)
+        .param("gate_length", 0.6)
+        .bundle_input(
+            "pitch",
+            [0, 4, 7, 9]
+                .map(|semitones| Signal::constant(semitones as f32 / 120.0))
+                .into(),
+        )
+        .bundle_input(
+            "gate",
+            (0..4)
+                .map(|v| Signal::from_fn(move |frame| if v < 3 || frame >= 2_400 { 1.0 } else { 0.0 }))
+                .collect(),
+        )
+        .bundle_input(
+            "velocity",
+            (0..4).map(|v| Signal::constant(0.4 + v as f32 * 0.15)).collect(),
+        )
+        .input(
+            "clock",
+            Signal::from_fn(|frame| if frame % 300 < 20 { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("arpeggiator"));
+}
+
+/// Note hold: a climbing line of short keys on two input voices, Scaled by
+/// 1.5, with `hold` high over the middle third, into 8 voices.
+#[test]
+fn note_hold() {
+    Harness::new(&loom_modules::note::HOLD)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .param("length_mode", 3.0)
+        .param("factor", 1.5)
+        .bundle_input(
+            "pitch",
+            (0..2)
+                .map(|v| Signal::from_fn(move |frame| ((frame / 600) * 2 + v) as f32 / 120.0))
+                .collect(),
+        )
+        .bundle_input(
+            "gate",
+            (0..2)
+                .map(|v| Signal::from_fn(move |frame| if (frame + v * 300) % 600 < 250 { 1.0 } else { 0.0 }))
+                .collect(),
+        )
+        .input(
+            "hold",
+            Signal::from_fn(|frame| if (1_600..3_200).contains(&frame) { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("note_hold"));
+}
+
+/// Strum: a C major triad struck three times on four input voices (the
+/// fourth adds the octave), strummed 4 ms apart, Alternate, into 8 voices.
+#[test]
+fn strum() {
+    let strikes = || Signal::from_fn(|frame| if frame % 1_600 < 1_000 { 1.0 } else { 0.0 });
+    Harness::new(&loom_modules::note::STRUM)
+        .reference_outputs(&["pitch", "gate", "velocity"])
+        .seconds(0.1)
+        .param("time", 0.004)
+        .param("direction", 2.0)
+        .bundle_input(
+            "pitch",
+            [0, 4, 7, 12]
+                .map(|semitones| Signal::constant(semitones as f32 / 120.0))
+                .into(),
+        )
+        .bundle_input("gate", (0..4).map(|_| strikes()).collect())
+        .bundle_input(
+            "velocity",
+            (0..4).map(|v| Signal::constant(0.5 + v as f32 * 0.1)).collect(),
+        )
+        .check(reference!("strum"));
+}
+
+/// Note Filter: six notes climbing an octave each half-step of the range,
+/// with soft and loud velocities, split by a range around middle C and a
+/// velocity range from 50 %.
+#[test]
+fn note_filter() {
+    Harness::new(&loom_modules::note::FILTER)
+        .reference_outputs(&["gate", "rest"])
+        .seconds(0.1)
+        .param("lowest_note", -7.0)
+        .param("highest_note", 7.0)
+        .param("lowest_velocity", 0.5)
+        .input("pitch", Signal::from_fn(|frame| ((frame / 800) as f32 - 2.5) * 0.04))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if frame % 800 < 500 && frame < 4800 { 1.0 } else { 0.0 }),
+        )
+        .input(
+            "velocity",
+            Signal::from_fn(|frame| if (frame / 800) % 3 == 0 { 0.3 } else { 0.9 }),
+        )
+        .check(reference!("note_filter"));
+}
+
 #[test]
 fn every_dsp_module_has_a_reference_test() {
     // Add a test above when you add a module to `ALL`.
@@ -1282,6 +1745,10 @@ fn every_dsp_module_has_a_reference_test() {
         &math::DIV,
         &math::CONSTANT,
         &math::CONVERT,
+        &math::FUNCTION,
+        &gate::REPEATER,
+        &logic::SHIFT_REGISTER,
+        &logic::STATE_MACHINE,
         &level::AMP,
         &midi::NOTE_IN,
         &loom_modules::voice::MERGE,
@@ -1289,6 +1756,12 @@ fn every_dsp_module_has_a_reference_test() {
         &loom_modules::voice::SPREAD,
         &loom_modules::voice::ASSIGN,
         &loom_modules::note::CHORD,
+        &loom_modules::note::FILTER,
+        &loom_modules::note::VARIATION,
+        &loom_modules::note::STRUM,
+        &loom_modules::note::HOLD,
+        &loom_modules::note::ARPEGGIATOR,
+        &loom_modules::note::REPEAT,
         &midi::CONTROLLER_IN,
         &display::METER,
         &display::NUMBER,
@@ -1300,6 +1773,10 @@ fn every_dsp_module_has_a_reference_test() {
         &ui::MACRO,
         &gate::EUCLID,
         &gate::SHAPER,
+        &clock::QUANTISE,
+        &clock::START_RESET,
+        &phase::SPLIT,
+        &phase::SPAN,
         &route::SELECTOR,
         &phase::SHIFT,
         &phase::REVERSE,
@@ -1316,6 +1793,7 @@ fn every_dsp_module_has_a_reference_test() {
         &transport::TRANSPORT,
         &pitch::SCALE,
         &pitch::QUANTISE,
+        &pitch::MATH,
         &display::SPECTRUM,
         &display::XY,
         &structure::INPUT,
@@ -1325,6 +1803,9 @@ fn every_dsp_module_has_a_reference_test() {
         &structure::modes::SPREAD_SUM,
         &structure::modes::MEMBER,
         &structure::modes::SELECT,
+        &env::ENVELOPE_FOLLOWER,
+        &env::FUNCTION_GENERATOR,
+        &note::NOTE_VALUES,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {
@@ -2052,6 +2533,28 @@ fn pitch_quantise() {
         .check(reference!("pitch_quantise"));
 }
 
+/// Reference render for `loom.pitch.math`: a slow wave over two octaves
+/// moved 2 steps up C major, a fifth up by the ratio 3 over 2, with an
+/// octave down and a 50-cent spread, and a stepped pitch added.
+#[test]
+fn pitch_math() {
+    Harness::new(&pitch::MATH)
+        .reference_outputs(&["pitch", "low", "high"])
+        .frames(4_800)
+        .scale_tables(c_major_tables())
+        .param("scale_steps", 2.0)
+        .param("ratio_top", 3.0)
+        .param("ratio_bottom", 2.0)
+        .param("octave", -1.0)
+        .param("spread", 50.0)
+        .input(
+            "pitch",
+            Signal::from_fn(|frame| 0.1 * (std::f32::consts::TAU * frame as f32 / 4_800.0).sin()),
+        )
+        .input("add", Signal::from_fn(|frame| (frame / 1_200) as f32 / 120.0))
+        .check(reference!("pitch_math"));
+}
+
 /// Reference render for `loom.pitch.quantise` in On trigger mode: the same
 /// wave, sampled and held every 300 frames.
 #[test]
@@ -2066,6 +2569,117 @@ fn pitch_quantise_on_trigger() {
         )
         .input("trigger", Signal::from_fn(|frame| trigger(frame % 300 < 10)))
         .check(reference!("pitch_quantise_on_trigger"));
+}
+
+/// Reference renders for `loom.math.function`: one function of each kind on
+/// a ramp from -2 to 2, with B fixed where it is used. Results reach a few
+/// units, so one float step may differ between maths libraries.
+#[test]
+fn function() {
+    let ramp = || Signal::from_fn(|frame| frame as f32 / 480.0 * 4.0 - 2.0);
+    let cases = [
+        ("function_power", 0.0, 3.0),
+        ("function_logarithm", 3.0, 1.0),
+        ("function_round", 4.0, 0.25),
+        ("function_sine", 12.0, 1.0),
+    ];
+    for (name, function, b) in cases {
+        let harness = Harness::new(&math::FUNCTION)
+            .seconds(0.01)
+            .input("a", ramp())
+            .input("b", Signal::constant(b))
+            .param("function", function)
+            .tolerance(1e-5);
+        harness.check_reset();
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/reference/{name}.wav"));
+        harness.check(path);
+    }
+}
+
+/// Reference render for `loom.gate.repeater` in While high mode: a gate
+/// held for 30 ms every 60 ms, repeated every 7.3 ms, which is not a whole
+/// number of frames, with a reset in the third gate.
+#[test]
+fn repeater_while_high() {
+    let harness = Harness::new(&gate::REPEATER)
+        .seconds(0.2)
+        .param("time", 0.0073)
+        .param("width", 0.3)
+        .input("gate", Signal::from_fn(|frame| trigger(frame % 2_880 < 1_440)))
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 6_500)));
+    harness.check_reset();
+    assert!(harness.check_copy_state(1_000));
+    harness.check(reference!("repeater_while_high"));
+}
+
+/// Reference render for `loom.gate.repeater` in Burst mode, in notes: a
+/// burst of 5 sixteenths at 300 BPM from a trigger every 0.25 s, so a new
+/// trigger cuts each burst short.
+#[test]
+fn repeater_burst() {
+    let harness = Harness::new(&gate::REPEATER)
+        .seconds(0.6)
+        .sample_rate(16_000.0)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .param("mode", 1.0)
+        .param("time_mode", 1.0)
+        .param("count", 5.0)
+        .input("gate", Signal::from_fn(|frame| trigger(frame % 4_000 < 10)));
+    harness.check_reset();
+    assert!(harness.check_copy_state(3_000));
+    harness.check(reference!("repeater_burst"));
+}
+
+/// Reference render for `loom.logic.shift-register` in Gates mode: a loop of
+/// 5 stages with a 30 % chance of change, clocked every 2 ms.
+#[test]
+fn shift_register_loop() {
+    let harness = Harness::new(&logic::SHIFT_REGISTER)
+        .seconds(0.1)
+        .param("length", 5.0)
+        .param("change", 0.3)
+        .param("seed", 9.0)
+        .input("clock", Signal::from_fn(|frame| trigger(frame % 96 < 48)));
+    harness.check_reset();
+    // A seeded module starts its stream again on a copy (stereo.md, rule 27).
+    harness.check_copy_state_repeatable(1_000);
+    harness.check(reference!("shift_register_loop"));
+}
+
+/// Reference render for `loom.logic.shift-register` in Values mode, fed from
+/// a slow sine: each stage holds the sine one clock later than the stage
+/// before.
+#[test]
+fn shift_register_values() {
+    let harness = Harness::new(&logic::SHIFT_REGISTER)
+        .seconds(0.1)
+        .param("mode", 1.0)
+        .param("source", 1.0)
+        .input("in", Signal::from_fn(|frame| (frame as f32 * 0.002).sin()))
+        .input("clock", Signal::from_fn(|frame| trigger(frame % 240 < 120)));
+    harness.check_reset();
+    // A seeded module starts its stream again on a copy (stereo.md, rule 27).
+    harness.check_copy_state_repeatable(1_000);
+    harness.check(reference!("shift_register_values"));
+}
+
+/// Reference render for `loom.logic.state-machine`: event 1 steps through 3
+/// states, event 2 jumps from State 1 to State 3, and a reset comes late.
+#[test]
+fn state_machine() {
+    let harness = Harness::new(&logic::STATE_MACHINE)
+        .seconds(0.1)
+        .param("states", 3.0)
+        .param("state1_event2", 3.0)
+        .input("event1", Signal::from_fn(|frame| trigger(frame % 480 == 10)))
+        .input("event2", Signal::from_fn(|frame| trigger(frame % 1_440 == 250)))
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 4_000)));
+    harness.check_reset();
+    assert!(harness.check_copy_state(1_000));
+    harness.check(reference!("state_machine"));
 }
 
 /// Reference render for `loom.phys.bounce`: one drop, six bounces that come

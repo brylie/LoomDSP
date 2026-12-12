@@ -146,7 +146,7 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
     assert!(items.contains(&"Swap Filter to Ladder".to_string()), "{items:?}");
     assert!(items.contains(&"Dissolve sub-patch".to_string()), "{items:?}");
     assert!(!items.iter().any(|l| l.contains("Remove part")), "{items:?}");
-    // A search by the mark finds both.
+    // A search by the mark finds every built-in.
     ui.send(Message::OpenBrowser);
     ui.redraw();
     ui.send(Message::Browser(browser::Message::Query("built in".into())));
@@ -160,7 +160,16 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
         .iter()
         .map(|r| r.name.clone())
         .collect();
-    assert_eq!(names, ["Synth voice", "Effect chain", "Chord sequencer"]);
+    assert_eq!(
+        names,
+        [
+            "Synth voice",
+            "Effect chain",
+            "Chord sequencer",
+            "Euclidean rings",
+            "Vibrato"
+        ]
+    );
 }
 
 /// No tile overlaps another, at the top of each example or inside its
