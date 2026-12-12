@@ -125,9 +125,10 @@ pub fn contains(tuning: &Tuning, scale: Scale, note: Note) -> bool {
 /// distance from its anchor, in cents (note-effects.md, Moving a pitch by
 /// scale steps).
 ///
-/// The anchor is the scale note at or below `cents`, or up to
-/// [`ANCHOR_TOLERANCE`] above it, so a note's own `f32` pitch anchors on
-/// that note. This is the rule Chord uses to
+/// The anchor is the scale note at or below `cents`, or the next one up
+/// when that is up to [`ANCHOR_TOLERANCE`] above `cents` and nearer, so a
+/// note's own `f32` pitch anchors on that note and a scale note anchors on
+/// itself. This is the rule Chord uses to
 /// count scale steps from a root that is not in the scale (p2-modules.md,
 /// Resolving a chord, item 3). It moves `steps` notes, up for a positive
 /// count and down for a negative one, on into the next or the last period,
@@ -148,10 +149,21 @@ pub fn steps_from(tuning: &Tuning, scale: Scale, cents: f64, steps: i32) -> f64 
     } else {
         fitted
     };
-    let reach = cents + ANCHOR_TOLERANCE;
-    let octave = (reach / tuning.period_cents()).floor() as i32;
-    let Some(anchor) = highest_at_or_below(tuning, scale, octave, reach) else {
+    let octave = (cents / tuning.period_cents()).floor() as i32;
+    let Some(below) = highest_at_or_below(tuning, scale, octave, cents) else {
         return cents;
+    };
+    // The next scale note up is the anchor instead only when it is within
+    // the tolerance above and nearer than the note below: so a scale note
+    // anchors on itself, and a pitch a hair under a note on that note.
+    let anchor = match above(tuning, scale, below) {
+        Some(up)
+            if up.cents(tuning) - cents <= ANCHOR_TOLERANCE
+                && up.cents(tuning) - cents < cents - below.cents(tuning) =>
+        {
+            up
+        }
+        _ => below,
     };
     // The anchor's place among the scale's classes, lowest first.
     let notes = scale.notes(count) as i32;

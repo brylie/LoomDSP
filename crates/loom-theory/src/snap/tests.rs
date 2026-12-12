@@ -304,3 +304,15 @@ fn every_note_of_c_major_moves_to_the_right_note() {
 fn every_note_of_a_19_equal_scale_moves_to_the_right_note() {
     every_note_moves_to_its_neighbour(BuiltIn::Equal19.tuning(), &[0, 3, 6, 8, 11, 14, 17]);
 }
+
+/// A scale note anchors on itself even when another class of the tuning lies
+/// within [`ANCHOR_TOLERANCE`] above it, so it lands on the next note, not
+/// one too far; a pitch a hair under a note still anchors on that note.
+#[test]
+fn a_scale_note_anchors_on_itself_beside_a_close_class() {
+    let tuning = Tuning::from_cents(&[0.0, 0.005, 100.0], 1200.0).unwrap();
+    let chromatic = Scale::CHROMATIC;
+    assert!((steps_from(&tuning, chromatic, 0.0, 1) - 0.005).abs() < 1e-9);
+    assert!((steps_from(&tuning, chromatic, 0.005, 1) - 100.0).abs() < 1e-9);
+    assert!((steps_from(&tuning, chromatic, 100.0 - 1e-4, 1) - (1200.0 - 1e-4)).abs() < 1e-9);
+}
