@@ -91,6 +91,7 @@ const EXCEPTIONS: &[(&str, &str, &str)] = &[
     ("loom.clock.quantise", "trigger", QUANTISE_ORDER),
     ("loom.clock.quantise", "reset", QUANTISE_ORDER),
     ("loom.filter.comb", "in", COMB_RINGS),
+    ("loom.filter.hilbert", "in", HILBERT_RINGS),
     (
         "loom.logic.shift-register",
         "clock",
@@ -181,6 +182,10 @@ const REPEAT_COPIES: &str = "Each copy takes the value its note had at its rise,
 /// Why the Comb Filter keeps a huge peak: in Peaks its loop rings a guarded
 /// peak down at the default 90% feedback (filters.md, rule 19).
 const COMB_RINGS: &str = "A 300 dB peak recirculates in the comb's loop. The loop's soft limit writes it below 8, and at the default 90% feedback and 220 Hz it falls about 0.9 dB per period, so it still rings when the settling time ends. In Notches the line has no feedback, and the run recovers.";
+
+/// Why the Hilbert Pair keeps a huge peak: its lowest all-pass poles lie near
+/// 1, so its band reaches down to `1.04e-4 f_s` (filters.md, rule 42).
+const HILBERT_RINGS: &str = "A huge peak, held at +60 dB as it enters, rings down through the all-pass chains. Their lowest poles, at about 0.9997 so that the 90 degrees reach 5 Hz at 48 kHz, lose about 0.0023 dB a sample, so the peak needs about 1.1 s to fall away, past the settling time. The chains are linear, and the tail falls at that rate to exact zeros.";
 
 /// Why the Delay keeps a huge peak: at its turned-up feedback of 100% the loop
 /// holds what it is given (delay-effect.md, rule 14).
@@ -414,6 +419,12 @@ const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Default,
         setting: Some(("form", 0.0)),
         reason: COMB_RINGS,
+    },
+    AllInputException {
+        module: "loom.filter.hilbert",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: HILBERT_RINGS,
     },
     AllInputException {
         module: "loom.filter.low-pass-gate",

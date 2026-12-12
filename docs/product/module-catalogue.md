@@ -103,9 +103,9 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 | MT-FILTER-06 | Low-pass gate | A filter and an amplifier closed together by one control, for plucked and percussive tones. | Character | M3 | New | Built (`loom.filter.low-pass-gate`, [spec](../design/filters.md)) |
 | MT-FILTER-07 | Crossover | Splits a signal into two or three frequency bands that sum to a flat level. | | M2 | New | Built (`loom.filter.crossover`) |
 | MT-FILTER-08 | Formant filter | Shapes a sound toward vowel sounds, with a morph between vowels. | | M3 | New | Planned |
-| MT-FILTER-09 | Filter bank | Many band-pass filters in parallel, fixed or tuned. With high resonance it is a resonator bank. | | M3 | FR-LIB-15 | Planned |
-| MT-FILTER-10 | Hilbert pair | Splits a signal into two outputs 90 degrees apart, for frequency shifting and envelope detection. | Quality | M3 | New | Planned |
-| MT-FILTER-11 | Biquad | A general two-pole, two-zero filter set by coefficients, for building custom filters in a patch. | | M3 | New | Planned |
+| MT-FILTER-09 | Filter bank | Many band-pass filters in parallel, fixed or tuned. With high resonance it is a resonator bank. | | M3 | FR-LIB-15 | Built (`loom.filter.bank`, [spec](../design/filters.md)) |
+| MT-FILTER-10 | Hilbert pair | Splits a signal into two outputs 90 degrees apart, for frequency shifting and envelope detection. | Quality | M3 | New | Built (`loom.filter.hilbert`, [spec](../design/filters.md)) |
+| MT-FILTER-11 | Biquad | A general two-pole, two-zero filter set by coefficients, for building custom filters in a patch. | | M3 | New | Built (`loom.filter.biquad`, [spec](../design/filters.md)) |
 | MT-FILTER-12 | All-pass stage | A first- or second-order all-pass filter tuned by pitch, for phasers and phase dispersion. | | M3 | FR-LIB-15 | Built (`loom.filter.all-pass-stage`, [spec](../design/filters.md)) |
 
 ## Shapers and distortion
@@ -115,7 +115,7 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 | MT-SHAPE-01 | Shaper | Bends a signal through a transfer curve to add harmonics. Curves include soft and hard clipping, saturation, folding, rectifying, polynomial curves that pick a harmonic of a sine, and a user-drawn curve. | Character, Quality, Mix and output | M3 | FR-LIB-09 | Built in part (`loom.distort.shaper`: every curve but the user-drawn one, which waits for #281, [shapers](../design/shapers.md); oversampling, the Quality trait, waits for #538) |
 | MT-SHAPE-02 | Bit and rate reducer | Lowers bit depth and sample rate on purpose, for digital grit. | Mix and output | M3 | New | Built (`loom.distort.reducer`, [shapers](../design/shapers.md#bit-reducer-mt-shape-02)) |
 | MT-SHAPE-03 | Ring and amplitude modulator | Multiplies two signals, with a blend from dry through amplitude modulation to ring modulation. | | M3 | New | Planned |
-| MT-SHAPE-04 | Subharmonic generator | Derives tones at whole-number fractions of the input frequency. | | M3 | New | Planned |
+| MT-SHAPE-04 | Subharmonic generator | Derives tones at whole-number fractions of the input frequency. | | M3 | New | Built (`loom.fx.subharmonic`, [spec](../design/subharmonic.md)) |
 
 ## Level, mixing, and routing
 

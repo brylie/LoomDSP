@@ -17,7 +17,7 @@ use loom_dsp::euclid::Pattern;
 use loom_dsp::fft::{Complex, Dft, Fft};
 use loom_dsp::filter::dc_blocker::DcBlocker;
 use loom_dsp::filter::tone::{self, Tone};
-use loom_dsp::filter::{butterworth, comb, crossover, eq, ladder, one_pole, svf};
+use loom_dsp::filter::{biquad, butterworth, comb, crossover, eq, hilbert, ladder, one_pole, svf};
 use loom_dsp::gradient_noise::Fbm;
 use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
@@ -35,6 +35,7 @@ use loom_dsp::sample_read::{Events, Markers, SampleRead, Source};
 use loom_dsp::shaper::match_table::{self, DRIVE_MODES};
 use loom_dsp::shaper::{Curve, Order, Waveshaper};
 use loom_dsp::slew::Slew;
+use loom_dsp::subharmonic::Subharmonic;
 use loom_dsp::systems::bounce::Bounce;
 use loom_dsp::systems::brownian::{Brownian, Settings as BrownianSettings};
 use loom_dsp::systems::pulse_coupled::PulseCoupled;
@@ -149,6 +150,33 @@ fn butterworth_and_comb_never_allocate() {
         chain.reset();
         peaks.reset();
         assert!(notches.copy_from(&other));
+    });
+}
+
+/// The Biquad with a stable and an unstable setting, its shape and
+/// response, the Hilbert Pair, and the Subharmonic through a division
+/// change, a stop, and a reset.
+#[test]
+fn biquad_hilbert_and_subharmonic_never_allocate() {
+    let mut filter = biquad::Biquad::new();
+    let mut pair = hilbert::Hilbert::new();
+    let mut sub = Subharmonic::new(RATE);
+    assert_no_alloc(|| {
+        for i in 0..20 * FRAMES {
+            let x = (i as f32 * 0.0144).sin() * 0.5;
+            let back = if i < FRAMES { [-1.9, 0.95] } else { [-2.1, 1.0] };
+            let c = biquad::Coefficients::new([0.01, 0.02, 0.01], back);
+            filter.tick(x * 0.01, c);
+            let _ = (c.is_held(), c.pole_radius(), c.shape().words());
+            let _ = biquad::magnitude_db(c, 1_000.0, RATE);
+            let _ = pair.tick(x).envelope();
+            let input = if i < 15 * FRAMES { x } else { 0.0 };
+            sub.tick(input, if i < 8 * FRAMES { 2 } else { 3 });
+            let _ = sub.frequency();
+        }
+        filter.reset();
+        pair.reset();
+        sub.reset();
     });
 }
 

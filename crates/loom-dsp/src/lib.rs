@@ -38,6 +38,7 @@ pub mod reverb;
 pub mod sample_read;
 pub mod shaper;
 pub mod slew;
+pub mod subharmonic;
 pub mod systems;
 pub mod voice;
 pub mod wavetable;

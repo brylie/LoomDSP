@@ -792,12 +792,7 @@ fn the_caption_of_a_box_stands_over_it() {
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
 /// and row.
-const ROWS_OFF_CENTRE: [(&str, u8); 8] = [
-    // Taps, a Number one row below the knobs beside it, so its box stands
-    // level with their dials: the two grid rows read as one row (module
-    // audit, A-30; navigator, 2026-12-06).
-    ("loom.fx.delay", 11),
-    ("loom.fx.delay", 12),
+const ROWS_OFF_CENTRE: [(&str, u8); 6] = [
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.io.midi-note", 2), // Voices under Mode, beside the light.
     // The knobs and the gate light end at the level meter, which stands the
@@ -808,22 +803,40 @@ const ROWS_OFF_CENTRE: [(&str, u8); 8] = [
     ("loom.voice.assign", 4), // Unison under Voices.
 ];
 
+/// The row a widget belongs to: its own grid row, except that a number one
+/// grid row below a row of knobs joins that row. It stands lower so its
+/// caption is level with their dials and its box with their captions, and
+/// the two grid rows read as one (panels.md, Panel layout, principle 7). A
+/// number there cannot sit under a knob, which is 3 rows high, so it is
+/// beside them.
+fn row_of(panel: &loom_core::Panel, widget: &loom_core::Widget) -> u8 {
+    let beside_knobs = widget.kind == WidgetKind::Number
+        && panel
+            .widgets
+            .iter()
+            .any(|w| w.kind == WidgetKind::Knob && w.y + 1 == widget.y);
+    if beside_knobs { widget.y - 1 } else { widget.y }
+}
+
 /// Every row of controls is centred in its panel, as near as the grid
-/// allows: the room at its two ends differs by one unit at most. [`ROWS_OFF_CENTRE`]
-/// names the others (panels.md, Panel layout, principle 7). It reads the
-/// panel as declared, with every control shown: a row with a hidden control
-/// is centred again as the tile is laid out, which principle 5's tests check.
+/// allows: the room at its two ends differs by one unit at most. A number
+/// one grid row below knobs is part of their row ([`row_of`]).
+/// [`ROWS_OFF_CENTRE`] names the others (panels.md, principle 7). It reads
+/// the panel as declared, with every control shown: a row with a hidden
+/// control is centred again as the tile is laid out, which principle 5's
+/// tests check.
 #[test]
 fn every_row_is_centred() {
     let mut off = Vec::new();
     for d in loom_modules::ALL {
         for widget in d.panel.widgets {
-            let row: Vec<_> = d.panel.widgets.iter().filter(|w| w.y == widget.y).collect();
+            let y = row_of(&d.panel, widget);
+            let row: Vec<_> = d.panel.widgets.iter().filter(|w| row_of(&d.panel, w) == y).collect();
             let left = row.iter().map(|w| w.x).min().unwrap();
             let right = row.iter().map(|w| w.x + d.widget_size(w).0).max().unwrap();
             let room = d.panel.width - right;
             if left.abs_diff(room) > 1 {
-                off.push((d.id, widget.y));
+                off.push((d.id, y));
             }
         }
     }
@@ -1406,6 +1419,44 @@ fn a_row_closes_up_keeping_its_spacing() {
     let x = |i: usize| panel.widgets[i].x;
     assert_eq!((x(1) - x(0), x(3) - x(1)), (4, 4), "1 unit kept between the knobs");
     assert_eq!(x(6) - x(4), 3, "touching knobs stay touching");
+}
+
+/// A number one grid row below knobs closes up with them as one row, so a
+/// hidden knob leaves no hole beside the number (panels.md, principle 7):
+/// the Filter Bank's Bands when Spacing hides.
+#[test]
+fn a_number_beside_knobs_closes_up_with_them() {
+    let widget = |kind, x, y| WidgetView {
+        kind,
+        x,
+        y,
+        label: String::new(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+        given_size: None,
+        takes_modulation: true,
+    };
+    let knob = |x| widget(WidgetViewKind::Knob { steps: 0 }, x, 2);
+    let number = widget(
+        WidgetViewKind::Number {
+            steps: 15,
+            key_step: 0.0,
+        },
+        13,
+        3,
+    );
+    let mut panel = PanelView {
+        width: 19,
+        height: 5,
+        widgets: vec![knob(1), knob(5), knob(9), number],
+        ..PanelView::default()
+    };
+    close_up(&mut panel, &[false, true, false, false]);
+    let x = |i: usize| panel.widgets[i].x;
+    assert_eq!((x(2) - x(0), x(3) - x(2)), (4, 4), "the row keeps its 1 unit gaps");
+    assert_eq!(x(0), 19 - (x(3) + 5), "the joined row is centred");
 }
 
 /// Two widgets that share a place leave no gap between them, so they do not

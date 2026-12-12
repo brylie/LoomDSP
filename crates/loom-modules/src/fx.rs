@@ -5,6 +5,7 @@
 mod blend;
 pub mod delay;
 pub mod reverb;
+pub mod subharmonic;
 mod time_text;
 
 /// The top of an effect's Output: +12 dB as a linear gain (ADR-0076,

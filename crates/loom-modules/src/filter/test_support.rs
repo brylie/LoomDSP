@@ -1,4 +1,4 @@
-//! Helpers the filter modules' unit tests share: running a module over whole
+//! Helpers the filter and effect modules' unit tests share: running a module over whole
 //! signals in blocks, test signals, and measures.
 
 use core::f64::consts::TAU;

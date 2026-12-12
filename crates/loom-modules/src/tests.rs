@@ -215,6 +215,7 @@ fn panels_follow_the_spec() {
                 ("loom.filter.comb", "form"),
                 ("loom.filter.low-pass-gate", "mode"),
                 ("loom.filter.all-pass-stage", "order"),
+                ("loom.filter.bank", "tuning"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -255,6 +256,8 @@ fn panels_follow_the_spec() {
                 | ("loom.phase.span", "bars")
                 | ("loom.voice.split", "first")
                 | ("loom.fx.delay", "taps")
+                | ("loom.filter.bank", "bands")
+                | ("loom.fx.subharmonic", "division")
                 | ("loom.pitch.math", "scale_steps" | "octave" | "semitones" | "ratio_top" | "ratio_bottom")
                 | ("loom.note.variation", "scale_steps" | "seed")
                 | ("loom.note.strum", "voices" | "seed")
@@ -737,11 +740,17 @@ fn every_role_parameter_has_a_module_behind_it() {
 }
 
 /// A parameter in octaves is a whole number, since the modules round it
-/// (module audit A-22, oscillators.md).
+/// (module audit A-22, oscillators.md). The Filter Bank's Spacing is the
+/// one exception: a distance between bands, not a transposition, so it is
+/// continuous (filters.md, Filter Bank).
 #[test]
 fn octaves_are_whole_numbers() {
+    let distances = [("loom.filter.bank", "spacing")];
     for descriptor in super::ALL {
         for param in descriptor.params.iter().filter(|p| p.unit == "oct") {
+            if distances.contains(&(descriptor.id, param.name)) {
+                continue;
+            }
             assert!(param.options.integer, "{} {}", descriptor.id, param.name);
         }
     }
@@ -776,11 +785,11 @@ fn on_and_off_parameters_are_named() {
 
 /// A count of things is a Number on the tile, never a Knob (module audit
 /// A-30): a whole number with no unit and no choice names. A whole number
-/// with a unit, such as Octave, is an amount and may be a knob. The two
-/// exceptions are the ones panels.md, principle 11, names.
+/// with a unit, such as Octave, is an amount and may be a knob. The
+/// exception is the one panels.md, principle 11, names.
 #[test]
 fn counts_are_numbers_on_the_tile() {
-    let exceptions = [("loom.clock.transport", "beats"), ("loom.fx.delay", "taps")];
+    let exceptions = [("loom.clock.transport", "beats")];
     let mut knobs = Vec::new();
     for descriptor in super::ALL.iter().filter(|d| d.id.starts_with("loom.")) {
         for widget in descriptor.panel.widgets {
@@ -1077,12 +1086,12 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// `x`, and `y` are the names of an input pair or an axis; `a` to `g` are
 /// also the note names.
 const WHOLE_SHORT_WORDS: &[&str] = &[
-    "a", "add", "as", "auto", "b", "band", "bar", "bars", "beat", "bend", "bias", "bits", "c", "cut", "d", "done",
-    "drop", "e", "edge", "end", "f", "fade", "fall", "fire", "form", "g", "gain", "gate", "hand", "held", "high",
-    "hits", "hold", "in", "jump", "keep", "knee", "law", "left", "loop", "low", "mid", "mix", "mode", "mute", "note",
-    "now", "off", "on", "open", "out", "pair", "pan", "part", "pass", "peak", "pre", "pull", "rate", "read", "rest",
-    "rise", "root", "run", "seed", "show", "size", "step", "stop", "sync", "taps", "tilt", "time", "tone", "top",
-    "tune", "unit", "view", "walk", "wrap", "x", "y",
+    "a", "add", "as", "auto", "b", "back", "band", "bar", "bars", "beat", "bend", "bias", "bits", "c", "cut", "d",
+    "done", "drop", "e", "edge", "end", "f", "fade", "fall", "fire", "form", "g", "gain", "gate", "hand", "held",
+    "high", "hits", "hold", "in", "jump", "keep", "knee", "law", "left", "loop", "low", "mid", "mix", "mode", "mute",
+    "note", "now", "off", "on", "open", "out", "pair", "pan", "part", "pass", "peak", "pre", "pull", "rate", "read",
+    "real", "rest", "rise", "root", "run", "seed", "show", "size", "step", "stop", "sub", "sync", "taps", "tilt",
+    "time", "tone", "top", "tune", "unit", "view", "walk", "wrap", "x", "y",
 ];
 
 /// Every key is lower-case words joined by underscores, a number right
