@@ -134,9 +134,12 @@ struct Strum {
     down_next: bool,
     /// The frames since the module started.
     now: u64,
-    /// Each input voice's start, while its note waits: its frame, and its
-    /// place in its chord, so notes due on one frame start in chord order.
-    waiting: [Option<(u64, usize)>; MAX_VOICES],
+    /// Each input voice's start, while its note waits: its frame, and the
+    /// number it was queued as, so starts due on one frame keep the order
+    /// they were queued in, across chords and inside one (rule 3).
+    waiting: [Option<(u64, u64)>; MAX_VOICES],
+    /// Counts the starts queued, for the order of equal frames.
+    queued: u64,
 }
 
 impl Strum {
@@ -205,6 +208,7 @@ impl Strum {
             down_next: false,
             now: 0,
             waiting: [None; MAX_VOICES],
+            queued: 0,
         }
     }
 
@@ -295,7 +299,7 @@ impl Module for Strum {
                     self.writer.allocator().note_off(NoteId(voice as u64));
                 }
             }
-            // The starts due now, in the order of their chord.
+            // The starts due now, in the order they were queued.
             let mut due = [0usize; MAX_VOICES];
             let mut count = 0;
             for (voice, waiting) in self.waiting.iter().enumerate() {
@@ -304,7 +308,7 @@ impl Module for Strum {
                     count += 1;
                 }
             }
-            due[..count].sort_unstable_by_key(|&v| self.waiting[v].map(|(at, place)| (at, place, v)));
+            due[..count].sort_unstable_by_key(|&v| self.waiting[v]);
             for &voice in &due[..count] {
                 self.waiting[voice] = None;
                 let note = self.reader.note(voice);
@@ -330,7 +334,8 @@ impl Module for Strum {
                         let note = self.reader.note(voice);
                         self.writer.allocator().note_on(note);
                     } else {
-                        self.waiting[voice] = Some((self.now + delay, place));
+                        self.queued += 1;
+                        self.waiting[voice] = Some((self.now + delay, self.queued));
                     }
                 }
             }
@@ -362,6 +367,7 @@ impl Module for Strum {
         self.writer.reset();
         self.reset_in = EdgeDetector::new();
         self.waiting = [None; MAX_VOICES];
+        self.queued = 0;
         self.now = 0;
         self.restart(self.active);
     }

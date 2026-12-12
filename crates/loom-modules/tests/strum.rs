@@ -288,3 +288,32 @@ fn equal_pitches_keep_voice_order_both_ways() {
         assert_eq!(velocities, vec![0.3, 0.6], "direction {direction}");
     }
 }
+
+/// Starts due on one frame keep the order they were queued in (rules for
+/// sources, rule 3), across chords as well as inside one. On one Legato
+/// voice the last start sounds: chord C E G at frame 100 queues G for frame
+/// 1,060, and chord C# D at frame 580 queues D for the same frame, after G,
+/// so D sounds.
+#[test]
+fn starts_due_together_keep_the_order_they_were_queued_in() {
+    let render = Harness::new(&STRUM)
+        .frames(1_200)
+        .param("direction", 0.0)
+        .param("time", 0.01)
+        .param("voices", 1.0)
+        .param("mode", 2.0)
+        .bundle_input("pitch", vec![pitch(0), pitch(1), pitch(2), pitch(4), pitch(7)])
+        .bundle_input(
+            "gate",
+            vec![
+                gate(100, 2_000),
+                gate(580, 2_000),
+                gate(580, 2_000),
+                gate(100, 2_000),
+                gate(100, 2_000),
+            ],
+        )
+        .check_block_sizes();
+    let pitch_out = render.voice_output("pitch", 0, 0);
+    assert_eq!((pitch_out[1_100] * 120.0).round() as i32, 2);
+}
