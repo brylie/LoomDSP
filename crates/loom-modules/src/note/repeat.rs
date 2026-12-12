@@ -396,6 +396,9 @@ impl Module for Repeat {
             // The keys released: the input note ends, and so does a roll.
             for voice in (0..MAX_VOICES).filter(|&v| edges.falls[v]) {
                 if let Some(serial) = self.serials[voice].take() {
+                    // Roll's input note may still have its end waiting:
+                    // take it out, so it frees its place.
+                    self.pending.remove_end(Self::id(serial, 0));
                     self.writer.allocator().note_off(Self::id(serial, 0));
                 }
                 self.rolls[voice] = None;

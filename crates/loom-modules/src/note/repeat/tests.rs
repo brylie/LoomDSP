@@ -82,3 +82,19 @@ fn a_list_full_of_ends_gives_back_the_end_due_last() {
     assert_eq!(ids.first(), Some(&1_000));
     assert!(!ids.contains(&1_001));
 }
+
+/// Taking out a note's end frees its place, keeps the order of the rest, and
+/// leaves a start of the same id.
+#[test]
+fn remove_end_takes_out_only_that_notes_end() {
+    let mut pending = Pending::new(note(0));
+    for (due, start, id) in [(5, false, 1), (3, true, 1), (4, false, 2), (6, false, 3)] {
+        assert_eq!(pending.add(event(due, start, id)), Added::Waits);
+    }
+    pending.remove_end(NoteId(1));
+    assert_eq!(pending.len(), 3);
+    let order: Vec<(u64, bool)> = std::iter::from_fn(|| pending.due(10))
+        .map(|e| (e.note.id.0, e.start))
+        .collect();
+    assert_eq!(order, vec![(1, true), (2, false), (3, false)]);
+}

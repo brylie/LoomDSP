@@ -1,7 +1,7 @@
 //! Note repeat's fixed list of future starts and ends (note effects, Rules
 //! for sources, rule 3).
 
-use loom_dsp::voice::Note;
+use loom_dsp::voice::{Note, NoteId};
 
 /// How many future starts and ends the list holds (note effects, Note
 /// repeat).
@@ -115,6 +115,20 @@ impl Pending {
         }
         self.len -= 1;
         Some(event)
+    }
+
+    /// Takes out the end of note `id`, if one waits, so a note ended early
+    /// frees its place in the list. Starts stay.
+    pub(crate) fn remove_end(&mut self, id: NoteId) {
+        let mut kept = 0;
+        for place in 0..self.len {
+            let entry = self.events[place];
+            if entry.1.start || entry.1.note.id != id {
+                self.events[kept] = entry;
+                kept += 1;
+            }
+        }
+        self.len = kept;
     }
 
     /// Forgets every event.

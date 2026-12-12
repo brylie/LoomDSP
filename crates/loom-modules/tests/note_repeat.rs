@@ -59,7 +59,8 @@ fn bounce_shrinks_each_gap_by_the_ratio() {
 }
 
 /// Roll repeats at full velocity while the key is down, the input note
-/// itself lasting only a copy's length; releasing the key ends the roll.
+/// itself lasting only a copy's length; releasing the key ends the roll,
+/// and a copy that has started still lasts its length.
 #[test]
 fn roll_repeats_while_the_key_is_down() {
     let render = one_key(1.0, 2_100).check_block_sizes();
@@ -67,8 +68,37 @@ fn roll_repeats_while_the_key_is_down() {
     // Starts at 100, 580, 1,060, 1,540, 2,020; none after the release.
     let starts: Vec<usize> = played.iter().map(|n| n.0).collect();
     assert_eq!(starts, vec![100, 580, 1_060, 1_540, 2_020]);
-    assert!(played.iter().all(|n| n.1 - n.0 == 240 || n.1 == 2_100), "{played:?}");
+    // A copy that has started keeps its length past the release.
+    assert!(played.iter().all(|n| n.1 - n.0 == 240), "{played:?}");
     assert!(played.iter().all(|n| n.3 == 0.8), "{played:?}");
+}
+
+/// A key released before its Roll input note's end takes that end out of
+/// the waiting list. Sixteen strikes of a 16-key chord on a two-second Roll
+/// at full gate length would otherwise fill the list with ends, and the copies
+/// of a later Echo note would be dropped.
+#[test]
+fn a_released_roll_note_frees_its_place_in_the_list() {
+    let strikes = |voice: usize| {
+        Signal::from_fn(move |f| {
+            // Sixteen strikes 10 frames apart, then voice 0 alone at 400.
+            let struck = (f / 10 < 16 && f % 10 < 5) || (voice == 0 && (400..410).contains(&f));
+            if struck { 1.0 } else { 0.0 }
+        })
+    };
+    let seconds = |frame: f64| frame / f64::from(loom_test::DEFAULT_SAMPLE_RATE);
+    let render = Harness::new(&REPEAT)
+        .frames(1_200)
+        .param("pattern", 1.0)
+        .param("time", 2.0)
+        .param("gate_length", 1.0)
+        .param_at(seconds(300.0), "pattern", 0.0)
+        .param_at(seconds(300.0), "time", 0.01)
+        .bundle_input("pitch", (0..16).map(|v| Signal::constant(v as f32 / 120.0)).collect())
+        .bundle_input("gate", (0..16).map(strikes).collect())
+        .check_block_sizes();
+    let starts: Vec<usize> = notes(&render).iter().map(|n| n.0).collect();
+    assert!(starts.contains(&880), "the first Echo copy plays: {starts:?}");
 }
 
 /// Scale steps move each copy along the scale: in C major, 1 step per copy
