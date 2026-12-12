@@ -1,0 +1,75 @@
+// The built-in Vibrato (MT-MOD-04) on a sine voice: MIDI Note plays the
+// sine, and the mod wheel (MIDI Controller, CC 1) sets how deep the
+// vibrato is. Its depth starts at 0, so move the mod wheel to hear it.
+// Its definition is the same as crates/loom-app/library/
+// Vibrato.ron, which a test checks (docs/design/sub-patches.md, Built-in
+// abstractions).
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Vibrato",
+        description: "A sine voice with the built-in Vibrato. Hold a note, then move the mod wheel to hear it.",
+        license: "CC0-1.0",
+    ),
+    subpatches: {
+        "vibrato": SubPatch(
+            metadata: Metadata(
+                name: "Vibrato",
+                description: "A pitch wobble that waits after each note, then fades in, as deep as the mod wheel or pressure says.",
+                authors: ["LoomDSP contributors"],
+                license: "CC0-1.0",
+            ),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("gate"), position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("depth"), position: Some((0.0, 330.0))),
+                PatchModule(id: 3, kind: "loom.mod.envelope@1", label: Some("Delay and fade"), params: {"mode": 2.0, "delay": 0.3, "attack": 0.5, "release": 0.05}, position: Some((240.0, 0.0))),
+                PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 5.5}, position: Some((240.0, 330.0))),
+                PatchModule(id: 5, kind: "loom.level.amplifier@1", label: Some("Fade"), position: Some((630.0, 330.0))),
+                PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Depth"), position: Some((930.0, 330.0))),
+                PatchModule(id: 7, kind: "loom.pitch.constant@1", label: Some("Span"), params: {"semitones": 1.0}, position: Some((630.0, 600.0))),
+                PatchModule(id: 8, kind: "loom.level.factor-offset@1", label: Some("Amount"), params: {"factor": 0.25}, position: Some((930.0, 600.0))),
+                PatchModule(id: 9, kind: "loom.math.multiply@1", label: Some("Width"), position: Some((1230.0, 330.0))),
+                PatchModule(id: 10, kind: "loom.struct.output@1", label: Some("out"), position: Some((1530.0, 330.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (3, "gate")),
+                PatchCable(from: (4, "out"), to: (5, "in")),
+                PatchCable(from: (3, "out"), to: (5, "level")),
+                PatchCable(from: (5, "out"), to: (6, "in")),
+                PatchCable(from: (2, "out"), to: (6, "level")),
+                PatchCable(from: (7, "out"), to: (8, "in")),
+                PatchCable(from: (6, "out"), to: (9, "a")),
+                PatchCable(from: (8, "out"), to: (9, "b")),
+                PatchCable(from: (9, "out"), to: (10, "in")),
+            ],
+            exposed: [
+                Exposed(name: "rate", module: 4, param: "rate", range: Some((2.0, 10.0))),
+                Exposed(name: "amount", module: 8, param: "factor", range: Some((0.0, 1.0))),
+                Exposed(name: "delay", module: 3, param: "delay", range: Some((0.0, 2.0))),
+                Exposed(name: "fade in", module: 3, param: "attack", range: Some((0.001, 3.0))),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((-240.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.io.midi-controller@1", label: Some("Mod wheel"), position: Some((-240.0, 300.0))),
+        PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("vibrato"), position: Some((240.0, 300.0))),
+        PatchModule(id: 4, kind: "loom.math.add@1", label: Some("Pitch sum"), position: Some((480.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.osc.sine@1", position: Some((720.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"attack": 0.02, "release": 0.3}, position: Some((720.0, 300.0))),
+        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((1000.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.io.audio-out@1", position: Some((1240.0, 0.0))),
+        PatchModule(id: 9, kind: "loom.clock.transport@1", position: Some((0.0, 600.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "out"), to: (3, "depth")),
+        PatchCable(from: (1, "pitch"), to: (4, "a")),
+        PatchCable(from: (3, "out"), to: (4, "b")),
+        PatchCable(from: (4, "out"), to: (5, "pitch")),
+        PatchCable(from: (1, "gate"), to: (6, "gate")),
+        PatchCable(from: (5, "out"), to: (7, "in")),
+        PatchCable(from: (6, "out"), to: (7, "level")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+    ],
+)

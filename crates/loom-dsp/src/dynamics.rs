@@ -49,9 +49,11 @@ const MOST_POWER: f32 = 1e38;
 /// toward 0 dB would become a denormal.
 const SETTLED_DB: f64 = 1e-6;
 
-/// The per-sample factor of a one-pole with this time constant.
+/// The per-sample factor of a one-pole with this time constant: the share of
+/// the distance to the target that stays after one sample, `exp(-1 / (time ×
+/// rate))`. The envelope follower shares it, so a time means the same on both.
 #[inline]
-fn pole(seconds: f32, sample_rate: f32) -> f32 {
+pub fn pole(seconds: f32, sample_rate: f32) -> f32 {
     (-1.0 / (seconds * sample_rate)).exp()
 }
 
@@ -328,6 +330,8 @@ impl Dynamics {
         crate::decibels::db_to_gain(self.gain_db())
     }
 }
+
+pub mod follower;
 
 #[cfg(test)]
 mod tests;

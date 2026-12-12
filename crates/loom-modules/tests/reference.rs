@@ -8,8 +8,8 @@
 use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
-    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, osc,
-    phase, phys, pitch, rand, route, structure, time, transport, ui,
+    ALL, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, midi, mix, note,
+    osc, phase, phys, pitch, rand, route, structure, time, transport, ui,
 };
 use loom_test::{Harness, Signal, reference};
 
@@ -339,6 +339,128 @@ fn envelope_ar() {
         .param("release", 0.04)
         .param("curve", -0.3)
         .check(reference!("envelope_ar"));
+}
+
+/// Reference render for `loom.mod.envelope-follower`: a 220 Hz tone that
+/// swells and falls, followed in RMS with the band-pass on, and its gate, which opens
+/// on the swell and closes on the quiet tail.
+#[test]
+fn envelope_follower() {
+    let tone = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let swell = (t * 10.0).min(1.0) * if t < 0.12 { 1.0 } else { 0.1 };
+            swell * (std::f32::consts::TAU * 220.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.3)
+        .stereo_input("in", [tone(), tone()])
+        .param("detect", 1.0)
+        .param("attack", 0.005)
+        .param("release", 0.04)
+        .param("filter", 2.0)
+        .param("cutoff", 220.0)
+        .param("threshold", -12.0)
+        .check(reference!("envelope_follower"));
+}
+
+/// Reference render for `loom.mod.envelope-follower` in Peak with the
+/// high-pass at 1 kHz: a loud 80 Hz tone all through, and a quiet 4 kHz
+/// burst in the middle, which is all the follower reads.
+#[test]
+fn envelope_follower_peak_high_pass() {
+    let mix = || {
+        Signal::from_fn(|frame| {
+            let t = frame as f32 / 48_000.0;
+            let burst = if (0.08..0.16).contains(&t) { 0.3 } else { 0.0 };
+            0.8 * (std::f32::consts::TAU * 80.0 * t).sin() + burst * (std::f32::consts::TAU * 4_000.0 * t).sin()
+        })
+    };
+    Harness::new(&env::ENVELOPE_FOLLOWER)
+        .seconds(0.25)
+        .stereo_input("in", [mix(), mix()])
+        .param("attack", 0.001)
+        .param("release", 0.03)
+        .param("filter", 3.0)
+        .param("cutoff", 1_000.0)
+        .param("threshold", -20.0)
+        .check(reference!("envelope_follower_peak_high_pass"));
+}
+
+/// Reference render for `loom.mod.function-generator` in Notes with Hold:
+/// a 1/16 rise at 300 BPM, the tempo halved part way up, so the rest of the
+/// rise takes twice as long, then the top held, and a second trigger at the
+/// top that starts nothing new.
+#[test]
+fn function_generator_notes_hold() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .transport_at(
+            0.035,
+            TransportSettings {
+                tempo: 150.0,
+                ..TransportSettings::default()
+            },
+        )
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (7_200..7_680).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .param("time_mode", 1.0)
+        .param("after", 1.0)
+        .param("curve", -0.3)
+        .check(reference!("function_generator_notes_hold"));
+}
+
+/// Reference render for `loom.mod.function-generator`: a trigger, a
+/// retrigger in the middle of the fall, then Loop with `in` at 0.2, with a
+/// bent curve.
+#[test]
+fn function_generator() {
+    Harness::new(&env::FUNCTION_GENERATOR)
+        .seconds(0.25)
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| {
+                if (480..960).contains(&frame) || (2_400..2_880).contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        )
+        .input("in", Signal::constant(0.2))
+        .param("rise", 0.01)
+        .param("fall", 0.03)
+        .param("curve", 0.4)
+        .param("loop", 1.0)
+        .check(reference!("function_generator"));
+}
+
+/// Reference render for `loom.mod.note-values`: one voice climbing a
+/// semitone every 10 ms with its gate pulsing, so each name's gate lights
+/// in turn and the count follows the gate.
+#[test]
+fn note_values() {
+    Harness::new(&note::NOTE_VALUES)
+        .seconds(0.13)
+        .input("pitch", Signal::from_fn(|frame| (frame / 480) as f32 / 120.0))
+        .input(
+            "gate",
+            Signal::from_fn(|frame| if frame % 480 < 360 { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("note_values"));
 }
 
 /// Reference render for `loom.mod.envelope` in AD mode with loop: cycles
@@ -1627,6 +1749,9 @@ fn every_dsp_module_has_a_reference_test() {
         &structure::modes::SPREAD_SUM,
         &structure::modes::MEMBER,
         &structure::modes::SELECT,
+        &env::ENVELOPE_FOLLOWER,
+        &env::FUNCTION_GENERATOR,
+        &note::NOTE_VALUES,
     ]
     .map(|descriptor| descriptor.id);
     for descriptor in ALL {

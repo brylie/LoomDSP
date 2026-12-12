@@ -57,3 +57,15 @@ fn reset_passes_through_again() {
     slew.reset();
     assert_eq!(slew.tick(-0.5, 1.0, 1.0), -0.5);
 }
+
+/// `set` puts the output where it is told and the next tick moves on from
+/// there; a value that is not finite gives a fresh limiter.
+#[test]
+fn set_moves_the_output_without_a_ramp() {
+    let mut slew = Slew::new(1_000.0);
+    slew.set(0.5);
+    assert_eq!(slew.value(), 0.5);
+    assert!((slew.tick(1.0, 1.0, 1.0) - 0.501).abs() < 1e-6);
+    slew.set(f32::NAN);
+    assert_eq!(slew.tick(0.25, 1.0, 1.0), 0.25, "fresh again: passes straight through");
+}

@@ -198,6 +198,13 @@ fn panels_follow_the_spec() {
                 ("loom.display.number", "show"),
                 ("loom.fx.delay-line", "quality"),
                 ("loom.filter.all-pass", "quality"),
+                ("loom.mod.envelope-follower", "detect"),
+                ("loom.mod.envelope-follower", "filter"),
+                ("loom.mod.function-generator", "time_mode"),
+                ("loom.mod.function-generator", "rise_note"),
+                ("loom.mod.function-generator", "fall_note"),
+                ("loom.mod.function-generator", "after"),
+                ("loom.mod.function-generator", "loop"),
                 ("loom.math.function", "function"),
                 ("loom.logic.shift-register", "mode"),
                 ("loom.logic.shift-register", "source"),
@@ -301,7 +308,7 @@ fn panels_follow_the_spec() {
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
             "loom.clock.counter" => &["wrapped"],
-            "loom.gate.shaper" => &["gate"],
+            "loom.gate.shaper" | "loom.mod.envelope-follower" => &["gate"],
             "loom.gate.repeater" => &["fired"],
             "loom.logic.state-machine" => &["changed"],
             "loom.phase.coupled" => &["fired1", "fired2", "fired3", "fired4"],
@@ -318,6 +325,7 @@ fn panels_follow_the_spec() {
         let expected: &[&str] = match descriptor.id {
             "loom.display.meter" => &["out"],
             "loom.fx.dynamics" => &["reduction"],
+            "loom.mod.envelope-follower" => &["out"],
             _ => &[],
         };
         assert_eq!(meters, expected, "{}", descriptor.id);
@@ -407,11 +415,15 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // The two Mixers' levels, Amplifier gain, Audio In gain, and every
-            // effect's Output read in decibels (modulation.md, Parameter
-            // mapping; ADR-0076, rule 2).
-            let trim = [("loom.level.amplifier", "gain"), ("loom.io.audio-in", "gain")]
-                .contains(&(descriptor.id, param.name))
+            // The two Mixers' levels, Amplifier gain, Audio In gain, the
+            // Envelope follower's gain, and every effect's Output read in
+            // decibels (modulation.md, Parameter mapping; ADR-0076, rule 2).
+            let trim = [
+                ("loom.level.amplifier", "gain"),
+                ("loom.io.audio-in", "gain"),
+                ("loom.mod.envelope-follower", "gain"),
+            ]
+            .contains(&(descriptor.id, param.name))
                 || param.name == "output";
             let mixer = matches!(descriptor.id, "loom.mix.mixer" | "loom.mix.stereo");
             if trim || mixer && param.name.starts_with("level") {
@@ -987,7 +999,7 @@ fn keys_and_labels(d: &loom_core::ModuleDescriptor) -> Vec<(&'static str, &'stat
 
 /// Keys that use other words than their labels, each for a reason
 /// (port-and-parameter-text.md, Keys).
-const KEYS_NOT_FROM_LABELS: [(&str, &str); 10] = [
+const KEYS_NOT_FROM_LABELS: [(&str, &str); 15] = [
     // Lights named for their event, captioned with the event's verb.
     ("loom.clock.counter", "wrapped"),
     ("loom.clock.start-reset", "started"),
@@ -1004,6 +1016,12 @@ const KEYS_NOT_FROM_LABELS: [(&str, &str); 10] = [
     // Chord's step reader, shared, so it keeps Chord's key.
     ("loom.note.arpeggiator", "read"),
     ("loom.display.number", "show"),
+    // A sharp note name: the label writes `#`, which a key cannot hold.
+    ("loom.mod.note-values", "c_sharp"),
+    ("loom.mod.note-values", "d_sharp"),
+    ("loom.mod.note-values", "f_sharp"),
+    ("loom.mod.note-values", "g_sharp"),
+    ("loom.mod.note-values", "a_sharp"),
 ];
 
 /// The parameters labelled Gain or Level that are saved as a number of dB,
@@ -1056,14 +1074,15 @@ const SHORT_WORDS: &[&str] = &["lfo", "svf", "midi", "adsr", "mod", "freq", "q"]
 /// Whole words of four letters or fewer that keys use. A key word that
 /// short is either one of these or on [`SHORT_WORDS`], so a new clipped
 /// word, such as `res` for resonance, is a visible decision. `a`, `b`,
-/// `x`, and `y` are the names of an input pair or an axis.
+/// `x`, and `y` are the names of an input pair or an axis; `a` to `g` are
+/// also the note names.
 const WHOLE_SHORT_WORDS: &[&str] = &[
-    "a", "add", "as", "auto", "b", "band", "bar", "bars", "beat", "bend", "bias", "bits", "cut", "done", "drop",
-    "edge", "end", "fade", "fall", "fire", "form", "gain", "gate", "hand", "held", "high", "hits", "hold", "in",
-    "jump", "keep", "knee", "law", "left", "loop", "low", "mid", "mix", "mode", "mute", "note", "now", "off", "on",
-    "open", "out", "pair", "pan", "part", "pass", "peak", "pre", "pull", "rate", "read", "rest", "rise", "root", "run",
-    "seed", "show", "size", "step", "stop", "sync", "taps", "tilt", "time", "tone", "top", "tune", "unit", "view",
-    "walk", "wrap", "x", "y",
+    "a", "add", "as", "auto", "b", "band", "bar", "bars", "beat", "bend", "bias", "bits", "c", "cut", "d", "done",
+    "drop", "e", "edge", "end", "f", "fade", "fall", "fire", "form", "g", "gain", "gate", "hand", "held", "high",
+    "hits", "hold", "in", "jump", "keep", "knee", "law", "left", "loop", "low", "mid", "mix", "mode", "mute", "note",
+    "now", "off", "on", "open", "out", "pair", "pan", "part", "pass", "peak", "pre", "pull", "rate", "read", "rest",
+    "rise", "root", "run", "seed", "show", "size", "step", "stop", "sync", "taps", "tilt", "time", "tone", "top",
+    "tune", "unit", "view", "walk", "wrap", "x", "y",
 ];
 
 /// Every key is lower-case words joined by underscores, a number right

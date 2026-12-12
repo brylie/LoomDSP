@@ -323,6 +323,7 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/patches/subtractive.ron", &[6], ONE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 5], ONE, ONE),
     ("examples/patches/synth-voice.ron", &[2, 12], ONE, ONE),
+    ("examples/patches/vibrato.ron", &[3, 8], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's

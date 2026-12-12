@@ -39,6 +39,19 @@ impl Slew {
         self.fresh = true;
     }
 
+    /// Puts the output at `value` with no ramp, as if it had arrived there,
+    /// so the next tick moves on from it. A value that is not finite gives
+    /// a fresh limiter, whose next sample passes straight through.
+    #[inline]
+    pub fn set(&mut self, value: f32) {
+        if value.is_finite() {
+            self.out = f64::from(value);
+            self.fresh = false;
+        } else {
+            self.reset();
+        }
+    }
+
     /// The output.
     #[inline]
     pub fn value(&self) -> f32 {

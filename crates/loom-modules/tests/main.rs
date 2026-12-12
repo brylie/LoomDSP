@@ -68,6 +68,7 @@ mod strum;
 mod subpatches;
 mod synth_voice;
 mod transport;
+mod vibrato;
 mod voice_assign;
 mod voice_merge;
 mod voice_split;
