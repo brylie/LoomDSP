@@ -1,0 +1,58 @@
+// Euclidean rings (MT-GATE-04), built into LoomDSP: four Euclidean Rhythm
+// modules read from one phase (docs/design/logic-and-gate-tools.md,
+// Euclidean rings). The phase input feeds all four; with no cable in it,
+// each ring reads its normal, the bar phase, so they still share one phase.
+// The defaults are four layers of one bar. examples/patches/euclidean-rings.ron
+// holds the same definition; a test keeps the two equal.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Euclidean rings",
+        description: "Four Euclidean rhythms read from one phase, each with its own steps, hits, and rotation, so the hits that land together line up.",
+        authors: ["LoomDSP contributors"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("phase"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.gate.euclidean@1", label: Some("Ring 1"), params: {"steps": 16.0, "hits": 4.0}, position: Some((360.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.gate.euclidean@1", label: Some("Ring 2"), params: {"steps": 16.0, "hits": 2.0, "rotation": 4.0}, position: Some((360.0, 360.0))),
+        PatchModule(id: 4, kind: "loom.gate.euclidean@1", label: Some("Ring 3"), params: {"steps": 16.0, "hits": 7.0}, position: Some((360.0, 720.0))),
+        PatchModule(id: 5, kind: "loom.gate.euclidean@1", label: Some("Ring 4"), params: {"steps": 16.0, "hits": 3.0, "rotation": 2.0}, position: Some((360.0, 1080.0))),
+        PatchModule(id: 7, kind: "loom.struct.output@1", label: Some("trigger1"), position: Some((840.0, 0.0))),
+        PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("gate1"), position: Some((840.0, 120.0))),
+        PatchModule(id: 9, kind: "loom.struct.output@1", label: Some("trigger2"), position: Some((840.0, 360.0))),
+        PatchModule(id: 10, kind: "loom.struct.output@1", label: Some("gate2"), position: Some((840.0, 480.0))),
+        PatchModule(id: 11, kind: "loom.struct.output@1", label: Some("trigger3"), position: Some((840.0, 720.0))),
+        PatchModule(id: 12, kind: "loom.struct.output@1", label: Some("gate3"), position: Some((840.0, 840.0))),
+        PatchModule(id: 13, kind: "loom.struct.output@1", label: Some("trigger4"), position: Some((840.0, 1080.0))),
+        PatchModule(id: 14, kind: "loom.struct.output@1", label: Some("gate4"), position: Some((840.0, 1200.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "phase")),
+        PatchCable(from: (1, "out"), to: (3, "phase")),
+        PatchCable(from: (1, "out"), to: (4, "phase")),
+        PatchCable(from: (1, "out"), to: (5, "phase")),
+        PatchCable(from: (2, "trigger"), to: (7, "in")),
+        PatchCable(from: (2, "gate"), to: (8, "in")),
+        PatchCable(from: (3, "trigger"), to: (9, "in")),
+        PatchCable(from: (3, "gate"), to: (10, "in")),
+        PatchCable(from: (4, "trigger"), to: (11, "in")),
+        PatchCable(from: (4, "gate"), to: (12, "in")),
+        PatchCable(from: (5, "trigger"), to: (13, "in")),
+        PatchCable(from: (5, "gate"), to: (14, "in")),
+    ],
+    exposed: [
+        Exposed(name: "ring 1 steps", module: 2, param: "steps"),
+        Exposed(name: "ring 1 hits", module: 2, param: "hits"),
+        Exposed(name: "ring 1 rotation", module: 2, param: "rotation"),
+        Exposed(name: "ring 2 steps", module: 3, param: "steps"),
+        Exposed(name: "ring 2 hits", module: 3, param: "hits"),
+        Exposed(name: "ring 2 rotation", module: 3, param: "rotation"),
+        Exposed(name: "ring 3 steps", module: 4, param: "steps"),
+        Exposed(name: "ring 3 hits", module: 4, param: "hits"),
+        Exposed(name: "ring 3 rotation", module: 4, param: "rotation"),
+        Exposed(name: "ring 4 steps", module: 5, param: "steps"),
+        Exposed(name: "ring 4 hits", module: 5, param: "hits"),
+        Exposed(name: "ring 4 rotation", module: 5, param: "rotation"),
+    ],
+)

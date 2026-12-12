@@ -53,6 +53,11 @@ const SWITCHED: &[(&str, &str, &str)] = &[
         "phase",
         "Clock mode steps on each clock while unplugged",
     ),
+    (
+        "loom.clock.quantise",
+        "phase",
+        "Clock mode takes a grid point on each clock while unplugged",
+    ),
 ];
 
 /// True when `input` of `module` is a switched input.

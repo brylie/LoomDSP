@@ -289,6 +289,7 @@ impl<'l, 'a> Builder<'l, 'a> {
             bar_phase: buffer(DefaultKey::BarPhase),
             beat_phase: buffer(DefaultKey::BeatPhase),
             playing: buffer(DefaultKey::Playing),
+            reset: buffer(DefaultKey::TransportReset),
             module: transport_node.and_then(|(_, slot, _)| slot).map(|slot| slot as u32),
             grid: transport_node.is_some_and(|(id, _, _)| graph.cables.keys().any(|to| to.module == id)),
             run_cable: transport_node

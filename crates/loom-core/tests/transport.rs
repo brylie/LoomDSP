@@ -117,6 +117,8 @@ fn eventful_run(block: usize) -> Vec<Vec<f32>> {
             (looped, BAR),
             (looped, JUMPED),
             (looped, CTX_BAR),
+            (plain, RESET),
+            (looped, RESET),
         ],
     );
     let report = parts.controller.commit().unwrap();
@@ -132,7 +134,7 @@ fn eventful_run(block: usize) -> Vec<Vec<f32>> {
             _ => {}
         }
     });
-    (0..8).map(|i| capture.get(i).to_vec()).collect()
+    (0..10).map(|i| capture.get(i).to_vec()).collect()
 }
 
 #[test]
@@ -142,7 +144,19 @@ fn transport_signals_do_not_depend_on_block_size() {
         assert!(eventful_run(block) == reference, "block size {block} differs from 1024");
     }
 
-    let [bar, beat, play, jumped, ctx_bar, loop_bar, loop_jumped, loop_ctx_bar] = &reference[..] else {
+    let [
+        bar,
+        beat,
+        play,
+        jumped,
+        ctx_bar,
+        loop_bar,
+        loop_jumped,
+        loop_ctx_bar,
+        reset,
+        loop_reset,
+    ] = &reference[..]
+    else {
         unreachable!()
     };
     assert_eq!(bar.len(), 16 * 1024);
@@ -181,6 +195,13 @@ fn transport_signals_do_not_depend_on_block_size() {
     for jumps in [jumped, loop_jumped] {
         let at: Vec<usize> = (0..jumps.len()).filter(|&i| jumps[i] != 0.0).collect();
         assert_eq!(at, vec![8192, 10_240]);
+    }
+    // The transport reset default (ADR-0043) fires once, on the first frame
+    // of the reset, and the time signature's jump is no reset.
+    for resets in [reset, loop_reset] {
+        let at: Vec<usize> = (0..resets.len()).filter(|&i| resets[i] != 0.0).collect();
+        assert_eq!(at, vec![8192]);
+        assert_eq!(resets[8192], 1.0);
     }
 }
 
@@ -250,12 +271,12 @@ fn modules_can_be_tested_with_a_transport() {
         max_block: 4,
     });
     let zeros = [0.0f32; 4];
-    let inputs: [&[f32]; 5] = [&zeros; 5];
-    let mut outputs = [[0.0f32; 4]; 8];
+    let inputs: [&[f32]; 6] = [&zeros; 6];
+    let mut outputs = [[0.0f32; 4]; 9];
 
     // The default test transport is stopped at position 0.
     let mut outs: Vec<&mut [f32]> = outputs.iter_mut().map(|o| &mut o[..]).collect();
-    testing::run(module.as_mut(), SAMPLE_RATE, &inputs, &[false; 5], &mut outs, &[]);
+    testing::run(module.as_mut(), SAMPLE_RATE, &inputs, &[false; 6], &mut outs, &[]);
     assert_eq!(outputs[CTX_BAR], [0.0; 4]);
     assert_eq!(outputs[JUMPED], [0.0; 4]);
 
@@ -267,7 +288,7 @@ fn modules_can_be_tested_with_a_transport() {
         SAMPLE_RATE,
         transport,
         &inputs,
-        &[false; 5],
+        &[false; 6],
         &mut outs,
         &[],
     );

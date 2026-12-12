@@ -155,6 +155,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1 s holds two beats of the same loop, each drum at its place in
         // the stereo field.
         Some("panned-drums") => (48_000, &[]),
+        // 1 s holds two beats at 120 BPM: all four rings, each on its own
+        // drum. The rings against four Euclidean Rhythms are checked in
+        // `tests/euclidean_rings.rs`.
+        Some("euclidean-rings") => (48_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

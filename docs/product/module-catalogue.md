@@ -43,16 +43,16 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 | MT-CLOCK-01 | Transport | The patch's one transport: run, reset, and tempo on its panel; bar phase, beat phase, play gate, and bar and beat triggers as outputs. | | M1 | FR-LIB-27 | Built (`loom.clock.transport`) |
 | MT-CLOCK-02 | Clock | A phase, trigger, and gate at musical rates, with swing, and more gate outputs, each with its own division, multiplication, and swing. | Timebase | M1 to M3 | FR-LIB-27 | Built (`loom.clock.clock`, [spec](../design/clock.md#clock-details): swing, and gates 2 to 4 at their own ratio and swing) |
 | MT-CLOCK-03 | Clock divide | With Offset 0 it fires on the first trigger after the start or a reset, then every N. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. | | M1 | FR-LIB-27 | Built (`loom.clock.divide`) |
-| MT-CLOCK-04 | Quantise to clock | Holds a trigger until the next clock pulse or bar line, so launches land on time. | | M3 | New | Planned |
-| MT-CLOCK-05 | Start and reset hub | Sends one start, stop, and reset to many modules, with an optional delay after a patch loads. | | M3 | New | Planned |
+| MT-CLOCK-04 | Quantise to clock | Holds a trigger until the next clock pulse or bar line, so launches land on time. | | M3 | New | Built (`loom.clock.quantise`, [spec](../design/clock.md#quantise-to-clock-details)) |
+| MT-CLOCK-05 | Start and reset hub | Sends one start, stop, and reset to many modules, with an optional delay after a patch loads. | | M3 | New | Built (`loom.clock.start-reset`, [spec](../design/clock.md#start-and-reset-hub-details)) |
 | MT-PHASE-01 | Phasor | A rising 0 to 1 ramp at a pitch. Proposed: a mode that runs a set number of cycles on a trigger and then stops. | Retrigger | M1 | FR-LIB-01 | Built (`loom.phase.generator`, rate set by pitch, [spec](../design/oscillators.md#the-phase-module)). Musical divisions are Clock's (MT-CLOCK-02), and slow rates the LFO's. The run-and-stop mode is proposed, not built |
 | MT-PHASE-02 | Phase scale | Runs a phase faster or slower by a whole-number ratio, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset. With no cable it follows the bar and counts bars. | | M1 | FR-LIB-27 | Built (`loom.phase.ratio`) |
 | MT-PHASE-03 | Phase trigger | Fires a trigger each time a phase wraps. | | M1 | FR-LIB-27 | Built (`loom.phase.trigger`) |
 | MT-PHASE-04 | Phase reset | Restarts a phase at zero on a trigger. Proposed: a hold input that freezes the phase where it is. | | M2 | FR-LIB-01 | Built (`loom.phase.reset`); the hold input is proposed, not built |
 | MT-PHASE-05 | Phase warp | Changes how a phase moves within each cycle without changing its period: offset, bend, S-curve, skew, reverse, and mirror. Proposed: repeating part of a cycle (a stutter), a small seeded change of slope each cycle to loosen the timing, and swing as a named preset. | | M2 to M3 | FR-LIB-01 | Built (`loom.phase.shift`, `loom.phase.reverse`, `loom.phase.warp`, `loom.phase.mirror`, [spec](../design/p2-modules.md#phase-warp-and-phase-mirror-mt-phase-05)); the proposed additions are not planned |
-| MT-PHASE-06 | Phase split | Divides one cycle into N parts and outputs a phase for each part. | | M3 | New | Planned |
+| MT-PHASE-06 | Phase split | Divides one cycle into N parts and outputs a phase for each part. | | M3 | New | Built (`loom.phase.split`, [spec](../design/clock.md#phase-split-details)) |
 | MT-PHASE-08 | Phase wrap and fold | Brings any signal into the 0 to 1 phase range, by wrapping it around or by folding it back at the edges. | | M1 | FR-LIB-01 | Built (`loom.phase.wrap`) |
-| MT-PHASE-07 | Span phase | A phase that covers N bars and is anchored to bar 1, so it has the same value at the same musical time after any jump. | | M3 | New | Planned |
+| MT-PHASE-07 | Span phase | A phase that covers N bars and is anchored to bar 1, so it has the same value at the same musical time after any jump. | | M3 | New | Built (`loom.phase.span`, [spec](../design/clock.md#span-phase-details)) |
 | MT-PHASE-09 | Clock to phase | Turns a clock that arrives as triggers into a phase, by measuring the time between them, so it can be multiplied and divided like any phase. Proposed: a looseness setting, so it leans toward the incoming clock over several beats in place of locking at once. | | M3 | FR-LIB-27 | Built (`loom.phase.from-clock`, [spec](../design/clock.md#clock-to-phase)); the looseness setting is proposed, not built |
 | MT-PHASE-10 | Coupled phases | Several phases, each at its own rate, that pull toward one another each time one of them wraps. With no coupling they drift apart; with more, they fall into step, as many natural oscillators do. Each phase has a trigger output. | Timebase, Seed | M3 | New | Built (`loom.phase.coupled`, [spec](../design/living-systems.md#coupled-phases-mt-phase-10)); the Timebase trait's synced and phase-driven modes are not built |
 | MT-PHASE-11 | Seasons (abstraction) | A slow cycle that changes the depth and rate of a faster one, nested two or three deep. Made from phase modules. | | M3 | New | Idea |
@@ -188,7 +188,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-MATH-01 | Arithmetic | Adds, subtracts, multiplies, or divides two or more signals. | | M1 | FR-LIB-05 | Built (`loom.math.add`, `loom.math.subtract`, `loom.math.multiply`, `loom.math.divide`, none with a parameter: a fixed scale or offset is MT-LEVEL-03, [ADR-0072](../adr/0072-math-modules-are-single-purpose.md); Divide outputs 0 while B is within 1e-9 of zero) |
-| MT-MATH-02 | Function | Applies one chosen function: power, root, exponential, logarithm, rounding, absolute value and sign, minimum, maximum, mean, or trigonometry. The tile shows the symbol. | | M3 | New | Planned |
+| MT-MATH-02 | Function | Applies one chosen function: power, root, exponential, logarithm, rounding, absolute value and sign, minimum, maximum, mean, or trigonometry. | | M3 | FR-LIB-05 | Built (`loom.math.function`, [spec](../design/logic-and-gate-tools.md#function-mt-math-02)) |
 | MT-MATH-03 | Convert | Converts between units: linear and decibels, frequency and pitch. Proposed: between a pair of X and Y values and an angle with a distance, with the angle as a phase. | | M1 | FR-SIG-05 | Built (`loom.math.convert`: dB, level, pitch, Hz; limits are -120 to 120 dB, 0.001 Hz, and pitch 1.0); the X and Y conversion is proposed, not built |
 | MT-MATH-04 | Expression | Evaluates a short typed formula on its inputs. The formula is data, parsed and checked when the patch loads, never run as code (vision, principle 7). | | M3 | New | Planned |
 | MT-LOGIC-01 | Compare | Outputs a gate when one signal is above, below, or equal to another, inside a window, or on a rising or falling edge. Proposed: a soft threshold that a signal below it sometimes passes, less often the further below it is. | | M1 to M3 | FR-LIB-05 | Built (`loom.logic.compare`, with above, below, equal, window, and edge modes, [M1 modules](../design/p1-modules.md#compare-loomlogiccompare)) |
@@ -196,8 +196,8 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-LOGIC-03 | Memory | Stores a gate state: set and reset, toggle, and data on a clock. The latch that cycles through N states is Counter (MT-LOGIC-04), with Step Select for a gate per state. | | M1 to M3 | FR-LIB-05 | Built (`loom.logic.memory`; the N-state latch is `loom.clock.counter`) |
 | MT-LOGIC-04 | Counter | Counts triggers from 0 to N-1, outputs the count as a phase, and fires when it wraps. Covers countdowns and "after N times". | | M3 | FR-LIB-22 | Built (`loom.clock.counter`, [spec](../design/arrangement.md#counter-details)) |
 | MT-LOGIC-05 | Step select | N gate outputs, one high at a time, chosen by a phase. | | M3 | FR-LIB-22 | Built (`loom.gate.step-select`, [spec](../design/arrangement.md#step-select-details)) |
-| MT-LOGIC-06 | Shift register | Passes values or gates down a chain of stages on each clock. In a loop, the last stage feeds the first, and each bit may flip as it comes round, with a set chance: none gives a fixed loop, a little gives a loop that slowly changes. The first eight stages also give a stepped value. | Seed | M3 | New | Planned |
-| MT-LOGIC-07 | State machine | Moves between named states on triggers and conditions, with one gate out per state. | | M3 | FR-LIB-22 | Planned |
+| MT-LOGIC-06 | Shift register | Passes values or gates down a chain of stages on each clock. In a loop, the last stage feeds the first, and each bit may flip as it comes round, with a set chance: none gives a fixed loop, a little gives a loop that slowly changes. The first eight stages also give a stepped value. | Seed | M3 | New | Built (`loom.logic.shift-register`, [spec](../design/logic-and-gate-tools.md#shift-register-mt-logic-06)) |
+| MT-LOGIC-07 | State machine | Moves between numbered states on triggers and conditions, with one gate out per state. Named states wait for a table kind of module data. | | M3 | FR-LIB-22 | Built (`loom.logic.state-machine`, [spec](../design/logic-and-gate-tools.md#state-machine-mt-logic-07)) |
 | MT-LOGIC-08 | Value stack | Stores values and gives them back first-in-first-out or last-in-first-out. | | M3 | New | Planned |
 | MT-LOGIC-09 | Binary code | Converts a number to one gate per bit, and back. | | M3 | New | Planned |
 | MT-LOGIC-10 | Sorter | Sends the high values of a stream one way and the low ones another, with a limit on how long it can go on before it must forget. | | M3 | New | Idea |
@@ -208,8 +208,8 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 |---|---|---|---|---|---|---|
 | MT-GATE-01 | Gate shaper | Sets the length of a gate, delays it, or turns its start or end into a trigger. Proposed: several delayed copies on separate outputs, and a rest time after each gate during which new ones are ignored. | Timebase | M3 | New | Built (`loom.gate.shaper`, [spec](../design/p2-modules.md#gate-shaper-mt-gate-01)); the proposed parts are not built |
 | MT-GATE-02 | Euclidean rhythm | Spreads N hits as evenly as possible over M steps, with rotation. | | M2 | FR-LIB-08 | Built (`loom.gate.euclidean`) |
-| MT-GATE-03 | Repeater | Repeats a gate at a rate while it is high, or fires a quick burst of N triggers from one trigger. | Timebase | M3 | New | Planned |
-| MT-GATE-04 | Euclidean rings (abstraction) | Four Euclidean rhythms read from one phase, each with its own hits, steps, and rotation, so the hits that land together line up under one hand. | | M3 | New | Planned |
+| MT-GATE-03 | Repeater | Repeats a gate at a rate while it is high, or fires a quick burst of N triggers from one trigger. | Timebase | M3 | New | Built (`loom.gate.repeater`, [spec](../design/logic-and-gate-tools.md#repeater-mt-gate-03)) |
+| MT-GATE-04 | Euclidean rings (abstraction) | Four Euclidean rhythms read from one phase, each with its own hits, steps, and rotation, so the hits that land together line up. | | M3 | New | Built (built-in `Euclidean rings`, [spec](../design/logic-and-gate-tools.md#euclidean-rings-mt-gate-04)) |
 
 ## Pitch and scale
 
@@ -487,7 +487,7 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M0 | 3 | 0 |
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
-| M3 | 187 | 126 |
-| **Total** | **246** | **127** |
+| M3 | 187 | 125 |
+| **Total** | **246** | **126** |
 
 53 of the M3 types are ideas. Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted. The summary is counted from the tables above; update it when entries change.

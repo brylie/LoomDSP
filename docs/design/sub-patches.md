@@ -136,14 +136,14 @@ Exposing follows [Panels: exposed controls](panels.md#exposed-controls-in-a-sub-
 
 ### Built-in abstractions (Agreed 2026-11-14)
 
-The maintainer agreed these on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700).
+The maintainer agreed these on the plan for [#700](https://github.com/brylie/LoomDSP/issues/700). The built-ins are the Synth voice and the Effect chain (below), the [Chord sequencer](p2-modules.md#the-chord-sequencer-mt-seq-07), and [Euclidean rings](logic-and-gate-tools.md#euclidean-rings-mt-gate-04).
 
 - **They ship as patch files bundled with the app** (`crates/loom-app/library/`, embedded in the binary). They are not copied into the player's library folder. *Why:* copying would write to the player's Documents folder, leave stale copies after an update, and bring back a built-in the player deleted. *Why files and not code:* a built-in is an ordinary patch, the same thing Save to library writes.
 - **The module browser lists them first** in an empty search, with the mark `Built in`. Each row's text is its name, and the area under the list shows its one-sentence description, with the detail `Built in, inserted as a copy`. A row has no menu. Search finds a built-in by its name, `sub-patch`, and `built in` ([module browser](module-browser.md)).
 - **Inserting one makes a copy.** There is no Insert linked: a link follows a file in the library folder, and a built-in has none. A link to a file that changes with each app update would change a saved patch when it loads (rule 3). A built-in never follows a link into the player's library folder.
 - **Metadata:** authors `LoomDSP contributors`, licence `CC0-1.0`, as the example patches have, so a patch built from a built-in carries no attribution duty.
-- **To learn from one,** insert it and open it, or read its example patch (`examples/patches/synth-voice.ron`, `effect-chain.ron`). Inside, modules read by their type names until module labels are shown everywhere ([#526](https://github.com/brylie/LoomDSP/issues/526)).
-- **Neither built-in declares a role yet.** A sub-patch that fills a role cannot change mode, so a Synth voice that filled Voice could not be stacked. [#766](https://github.com/brylie/LoomDSP/issues/766) lets a stack fill the roles its inside fills.
+- **To learn from one,** insert it and open it, or read its example patch (`examples/patches/synth-voice.ron`, `effect-chain.ron`, `chord-sequencer.ron`, `euclidean-rings.ron`). Inside, modules read by their type names until module labels are shown everywhere ([#526](https://github.com/brylie/LoomDSP/issues/526)).
+- **No built-in declares a role yet.** A sub-patch that fills a role cannot change mode, so a Synth voice that filled Voice could not be stacked. [#766](https://github.com/brylie/LoomDSP/issues/766) lets a stack fill the roles its inside fills.
 
 #### The Synth voice (MT-SRC-08)
 

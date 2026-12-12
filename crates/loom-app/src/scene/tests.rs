@@ -564,11 +564,13 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
 }
 
 /// The controls whose longest values are cut in their caption's place while
-/// they have the focus: a Clock note length's dotted and triplet names, which Gate
-/// Shaper's two note knobs and Note Repeat's note knob share. The value field and
-/// the inspector show them whole. An octave is a whole number, so its value fits.
-const VALUES_CUT: [(&str, &str); 4] = [
+/// they have the focus: a Clock note length's dotted and triplet names, which
+/// Gate Shaper's two note knobs, Note Repeat's note knob, and Repeater's note
+/// knob share. The value field and the inspector show them whole. An octave is
+/// a whole number, so its value fits.
+const VALUES_CUT: [(&str, &str); 5] = [
     ("loom.clock.clock", "note"),
+    ("loom.gate.repeater", "note"),
     ("loom.gate.shaper", "delay_note"),
     ("loom.gate.shaper", "note"),
     ("loom.note.repeat", "note"),

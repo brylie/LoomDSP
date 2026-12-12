@@ -30,7 +30,7 @@ pub(crate) fn stream_word(seed: u32, channel: usize, number: u32) -> u32 {
 /// The stream number Voice spread draws its Random offsets from
 /// (`docs/design/polyphony.md`, Voice spread). The numbers already taken all
 /// start at 0: Random's two outputs use 0 and 1, Chance's four lanes use 0 to
-/// 3, and Selector uses 0. Voice spread's own number keeps its offsets apart
+/// 3, Selector uses 0, and Shift Register uses 8. Voice spread's own number keeps its offsets apart
 /// from those streams at the same seed, so its first values do not repeat
 /// theirs. A new user of `stream` picks a number not listed here and adds
 /// it to this list.
@@ -54,11 +54,11 @@ pub(crate) const VARIATION_STREAMS: u32 = 71;
 
 /// The stream number Strum's Random direction draws from
 /// (`docs/design/note-effects.md`, Strum).
-pub(crate) const STRUM_STREAM: u32 = 69;
+pub(crate) const STRUM_STREAM: u32 = 75;
 
 /// The stream number the Arpeggiator's Random pattern draws from
 /// (`docs/design/note-effects.md`, Arpeggiator).
-pub(crate) const ARPEGGIATOR_STREAM: u32 = 70;
+pub(crate) const ARPEGGIATOR_STREAM: u32 = 76;
 
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
