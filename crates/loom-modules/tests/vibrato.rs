@@ -51,6 +51,8 @@ fn play(patch: &Patch) -> Vec<f32> {
 
 /// The largest size of `samples`.
 fn peak(samples: &[f32]) -> f32 {
+    // A NaN would vanish in `max` and read as silence.
+    assert!(samples.iter().all(|x| x.is_finite()), "a sample is not finite");
     samples.iter().fold(0.0, |m, x| m.max(x.abs()))
 }
 

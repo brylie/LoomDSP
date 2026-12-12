@@ -36,7 +36,7 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 | **Fall note** (`fall_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/4 | The fall time as a note at the tempo. |
 | **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the rise and fall are set in seconds or as notes at the tempo. |
 | **Curve** (`curve`) | -1 to 1 | 0 | Bends the rise and the fall. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
-| **After** (`after`) | Fall or Hold | Fall | What follows the top: Fall goes back to the input; Hold stays at 1 until the next trigger. |
+| **After** (`after`) | Fall or Hold | Fall | What follows the top: Fall goes back to the input; Hold stays at 1 while Hold is chosen. |
 | **Loop** (`loop`) | Off or On | Off | Starts a new rise whenever nothing runs, so the level cycles between the input and 1. |
 
 ## Panel
@@ -57,7 +57,7 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 
 ## When to use it
 
-Use the Function generator for a rise and a fall you start with a trigger, such as a pluck on a filter or a swell on a volume. It rises to 1, then falls back to whatever its input sits at, so a fall can end on a level that another module sets. A held trigger holds the top; Hold keeps the top until the next trigger.
+Use the Function generator for a rise and a fall you start with a trigger, such as a pluck on a filter or a swell on a volume. It rises to 1, then falls back to whatever its input sits at, so a fall can end on a level that another module sets. A held trigger holds the top; Hold keeps the top for as long as Hold is chosen, and a new trigger does not bring it down.
 
 Turn Loop on and it starts a new rise each time a fall ends: an LFO whose rise and fall you set apart, such as a slow rise and a fast fall. In Notes the two times follow the tempo. While nothing runs, the output slides toward its input at one unit per rise or fall time, so it also smooths a jumpy control. A trigger during a fall starts the rise from where the level is, so it never jumps. See [Envelopes](../learn/envelopes.md) for the curve.
 

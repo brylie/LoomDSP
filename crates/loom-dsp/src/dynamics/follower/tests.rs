@@ -117,3 +117,13 @@ fn a_tiny_level_switched_to_rms_is_silence() {
     follower.switch_detection(Detection::Peak, Detection::Rms);
     assert_eq!(follower, Follower::new());
 }
+
+/// A very long time still moves the level: the share is worked out in
+/// `f64`, where in `f32` the share for 1000 s rounds to 1 and stalls.
+#[test]
+fn a_very_long_attack_still_moves() {
+    let coefficients = Coefficients::new(1_000.0, 1_000.0, RATE);
+    let mut follower = Follower::new();
+    let level = follower.tick(1.0, Detection::Peak, coefficients);
+    assert!(level > 0.0, "{level}");
+}

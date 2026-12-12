@@ -156,7 +156,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "after",
             label: "After",
-            description: "What follows the top: Fall goes back to the input; Hold stays at 1 until the next trigger.",
+            description: "What follows the top: Fall goes back to the input; Hold stays at 1 while Hold is chosen.",
             min: 0.0,
             max: 1.0,
             default: 0.0,

@@ -5,7 +5,7 @@
 //!
 //! The detected value is smoothed with two shares: the attack's while the
 //! detected value is above the output, the release's while it is below. The
-//! shares are [`pole`], so a time means what it means on
+//! shares are [`pole`](super::pole), so a time means what it means on
 //! [`Dynamics`](super::Dynamics): a step covers 63% of its height in one time
 //! constant. Built from first principles; Giannoulis, Massberg, and Reiss
 //! (JAES 60(6), 2012) discuss the same branching smoother as background.
@@ -23,7 +23,7 @@
 //! assert!((level - 0.5).abs() < 1e-4);
 //! ```
 
-use super::{Detection, pole};
+use super::Detection;
 
 /// The smoothed value that reads as silence. A falling value would otherwise
 /// become a denormal.
@@ -50,10 +50,12 @@ impl Coefficients {
 }
 
 /// The share for one time, or 0 for a time that is not above 0 or not finite.
+/// It is [`pole`](super::pole)'s `exp(−1 / (time × rate))`, worked out in `f64`, so a very
+/// long time still moves: in `f32` the share for 1000 s rounds to 1.
 #[inline]
 fn share(seconds: f32, sample_rate: f32) -> f64 {
     if seconds > 0.0 && seconds.is_finite() {
-        f64::from(pole(seconds, sample_rate))
+        (-1.0 / (f64::from(seconds) * f64::from(sample_rate))).exp()
     } else {
         0.0
     }

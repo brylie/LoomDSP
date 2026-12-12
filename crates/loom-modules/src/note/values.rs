@@ -212,10 +212,15 @@ impl Module for NoteValues {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        // Rule 1: the gate cable's width says how many voices there are. A
-        // voice past a narrower pitch cable reads the pitch input's normal,
-        // through `voice_input` (ADR-0043).
-        let voices = io.input_width(Self::GATE).voices.min(MAX_VOICES);
+        // Rule 1: the wider cable says how many voices there are. A mono
+        // cable feeds every voice, and a voice past a narrower cable reads
+        // its input's normal, both through `voice_input` (ADR-0043;
+        // polyphony.md, rule 6).
+        let voices = io
+            .input_width(Self::GATE)
+            .voices
+            .max(io.input_width(Self::PITCH).voices)
+            .min(MAX_VOICES);
         let gate_sides = io.input_width(Self::GATE).sides;
         // A voice the cable no longer carries lets go of its gate.
         for gate in &mut self.gates[voices..] {

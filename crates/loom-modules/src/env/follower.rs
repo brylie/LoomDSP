@@ -51,7 +51,7 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
             name: "out",
             label: "Out",
             signal: SignalType::Modulation,
-            description: "The level, 0 to 1. A full-scale sine reads 1 in Peak.",
+            description: "The level, 0 to 1 at 0 dB Gain; more Gain reads higher. A full-scale sine reads 1 in Peak with a short attack.",
             default: PortDefault::Value(0.0),
             // The usual range at unity Gain. A range is a hint, never a
             // limit (port-ranges.md), and Gain above 0 dB can read up to

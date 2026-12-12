@@ -104,7 +104,7 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 ### Rules
 
-1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). A voice past a narrower cable reads its port's normal (ADR-0043), so its gate is low. Every output is one value for the whole chord.
+1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). The wider of the two cables sets how many voices there are. A mono cable feeds every voice, so three pitches under one mono gate are three held notes, and a voice past a narrower cable reads its port's normal (ADR-0043), so a voice with no gate is low ([polyphony](polyphony.md#rules), rule 6). Every output is one value for the whole chord.
 2. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
 3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `floor(pitch × 120 + 0.5) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). A pitch half way between two names takes the upper one, as a note name on a knob does from C-1 up. In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
 4. **A non-finite pitch** reads as 0, so it lights C.
