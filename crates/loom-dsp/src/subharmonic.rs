@@ -214,6 +214,9 @@ impl Subharmonic {
                 // the period is dropped.
                 self.seen = false;
                 self.opening = false;
+                // A first period waiting for its confirming crossing is
+                // dropped too, so the next note confirms its own.
+                self.candidate = None;
             }
             if let Some(period) = self.period
                 && self.window > period

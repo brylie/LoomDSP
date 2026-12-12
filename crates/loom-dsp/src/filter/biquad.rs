@@ -26,6 +26,15 @@ use std::f64::consts::PI;
 /// decays by `1 / e` in about 10,000 samples.
 pub const POLE_LIMIT: f64 = 0.9999;
 
+/// The largest either sum of the filter may hold (rule 47). Coefficients
+/// that change every frame can grow the sums even when each set is stable
+/// alone, so the sums are held here. With the coefficients held, a sum stays
+/// under `(|b0| + |b1| + |b2|) / (1 - R)^2` times the input's peak: at most
+/// 12 / 1e-8 times the guard's 1e15, about 1.2e24. So this limit never
+/// touches a filter whose coefficients hold still, and it keeps the output
+/// finite, even as an `f32`.
+pub const STATE_LIMIT: f64 = 1e30;
+
 /// The filter's coefficients for one sample, held stable.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Coefficients {
@@ -209,8 +218,8 @@ impl Biquad {
     pub fn tick(&mut self, input: f32, c: Coefficients) -> f32 {
         let x = f64::from(input);
         let y = c.b0 * x + self.s1;
-        self.s1 = c.b1 * x - c.a1 * y + self.s2;
-        self.s2 = c.b2 * x - c.a2 * y;
+        self.s1 = (c.b1 * x - c.a1 * y + self.s2).clamp(-STATE_LIMIT, STATE_LIMIT);
+        self.s2 = (c.b2 * x - c.a2 * y).clamp(-STATE_LIMIT, STATE_LIMIT);
         self.flush();
         y as f32
     }

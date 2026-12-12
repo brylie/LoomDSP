@@ -248,3 +248,29 @@ fn non_finite_coefficients_read_zero() {
     let coefficients = Coefficients::new([f32::NAN, 1.0, f32::INFINITY], [f32::NEG_INFINITY, f32::NAN]);
     assert_eq!(coefficients, Coefficients::new([0.0, 1.0, 0.0], [0.0, 0.0]));
 }
+
+/// Rule 47: two coefficient sets, each with both poles at radius 0.9, that
+/// swap every frame grow the sums of a plain filter by about 2.17 times a
+/// frame. Here they are held at the state limit, so full-scale noise in for
+/// 1 s gives finite output, and once the swapping stops the filter decays to
+/// exact zeros.
+#[test]
+fn coefficients_that_swap_every_frame_stay_bounded() {
+    let up = Coefficients::new([1.0, 0.0, 0.0], [1.8, 0.81]);
+    let down = Coefficients::new([1.0, 0.0, 0.0], [-1.8, 0.81]);
+    assert!(!up.is_held() && !down.is_held());
+    let mut filter = Biquad::new();
+    let input = noise(RATE as usize, 7);
+    let mut peak = 0.0_f32;
+    for (n, &x) in input.iter().enumerate() {
+        let y = filter.tick(x, if n % 2 == 0 { up } else { down });
+        assert!(y.is_finite(), "frame {n}: {y}");
+        peak = peak.max(y.abs());
+    }
+    assert!(f64::from(peak) <= STATE_LIMIT * 1.01, "{peak}");
+    let mut last = 1.0;
+    for _ in 0..RATE as usize {
+        last = filter.tick(0.0, up);
+    }
+    assert_eq!(last, 0.0);
+}

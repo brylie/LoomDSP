@@ -89,7 +89,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 ### Acceptance criteria: panel layout
 
-- [x] A count is a number on every built-in tile, but the two that principle 11 names (`counts_are_numbers_on_the_tile`).
+- [x] A count is a number on every built-in tile, but the one that principle 11 names (`counts_are_numbers_on_the_tile`).
 - [x] Every built-in on and off parameter is named Off and On, and every toggle and button holds one (`on_and_off_parameters_are_named`, `every_named_choice_is_a_list_or_a_toggle`).
 
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).

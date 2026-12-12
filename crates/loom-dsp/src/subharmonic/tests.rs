@@ -306,3 +306,32 @@ fn periods_outside_the_range_are_ignored() {
     let out = render(&sine(3_000.0, 0.5, 0.5), 2);
     assert!(out.iter().all(|&y| y == 0.0));
 }
+
+/// Rules 1 and 5: a burst too short to confirm a period leaves nothing for
+/// the next note. After 0.2 s of rest the new note's first interval waits
+/// for its own confirmation, so it locks at its third crossing, not at its
+/// second against the burst's unconfirmed interval.
+#[test]
+fn a_rest_drops_an_unconfirmed_period() {
+    let period = f64::from(RATE) / 110.0;
+    for cycles in [1.6, 2.2, 2.6] {
+        let mut input = sine(110.0, 0.5, cycles / 110.0);
+        input.extend(std::iter::repeat_n(0.0, 9_600));
+        let start = input.len();
+        input.extend(sine(110.0, 0.5, 0.2));
+        let mut sub = Subharmonic::new(RATE);
+        let mut locked = None;
+        for (n, &x) in input.iter().enumerate() {
+            sub.tick(x, 2);
+            if n >= start && locked.is_none() && sub.frequency().is_some() {
+                locked = Some(n - start);
+            }
+        }
+        let at = locked.expect("the note locks") as f64;
+        assert!(
+            at >= 1.8 * period,
+            "burst of {cycles} cycles: locked {} periods in",
+            at / period
+        );
+    }
+}
