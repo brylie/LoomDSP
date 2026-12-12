@@ -81,10 +81,17 @@ One page for each built-in module and slot role, made from its descriptor. After
 
 | Module | ID | Description |
 |---|---|---|
+| [Arpeggiator](loom.note.arpeggiator.md) | `loom.note.arpeggiator` | Plays the held notes one at a time, in a pattern, at a rate. |
 | [Chord](loom.note.chord.md) | `loom.note.chord` | Plays a progression of chords from its own lane, as notes on several voices. |
+| [Note Filter](loom.note.filter.md) | `loom.note.filter` | Passes notes inside a pitch and velocity range on one gate, and the rest on another. |
+| [Note Hold](loom.note.hold.md) | `loom.note.hold` | Sets or scales how long notes last, or keeps them sounding after the keys are released. |
+| [Note Repeat](loom.note.repeat.md) | `loom.note.repeat` | Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. |
+| [Note Variation](loom.note.variation.md) | `loom.note.variation` | Small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch. |
 | [Pitch Constant](loom.pitch.constant.md) | `loom.pitch.constant` | Outputs a fixed pitch, set in semitones from middle C. |
+| [Pitch Math](loom.pitch.math.md) | `loom.pitch.math` | Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitch, and gives a pair spread around it. |
 | [Pitch Quantiser](loom.pitch.quantise.md) | `loom.pitch.quantise` | Snaps a pitch to the nearest note of a scale, and pulses when the note changes. |
 | [Scale and Tuning](loom.pitch.scale.md) | `loom.pitch.scale` | Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules that follow the patch scale use the new scale on the same sample. |
+| [Strum](loom.note.strum.md) | `loom.note.strum` | Spreads the notes of a chord in time, from low to high or high to low. |
 
 ## Logic and math
 

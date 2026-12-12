@@ -47,6 +47,19 @@ pub(crate) const FRACTAL_NOISE_STREAM: u32 = 66;
 /// and starts from: phase `i` uses `COUPLED_STREAM + i`, so 67 to 70.
 pub(crate) const COUPLED_STREAM: u32 = 67;
 
+/// The first of the four stream numbers Note variation draws from, 71 to
+/// 74: chance, delay, velocity, and pitch (`docs/design/note-effects.md`,
+/// Note variation).
+pub(crate) const VARIATION_STREAMS: u32 = 71;
+
+/// The stream number Strum's Random direction draws from
+/// (`docs/design/note-effects.md`, Strum).
+pub(crate) const STRUM_STREAM: u32 = 75;
+
+/// The stream number the Arpeggiator's Random pattern draws from
+/// (`docs/design/note-effects.md`, Arpeggiator).
+pub(crate) const ARPEGGIATOR_STREAM: u32 = 76;
+
 /// The `seed` parameter of every random module (M2 modules, rule 1).
 pub(crate) const fn seed_param(description: &'static str) -> ParamSpec {
     ParamSpec {

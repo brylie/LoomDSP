@@ -82,7 +82,7 @@ What the player sees.
 
 ### The voice count
 
-12. **The voice count is a parameter, `voices`, from 1 to 16, on every source.** Its default is 1, so an existing patch with a Note input keeps playing as it did. [Chord](p2-modules.md#chord-mt-note-02) is the one exception, with 8: a chord needs voices. It changes the graph, so it is not modulatable, as the stack's Copies is ([sub-patches](sub-patches.md#modes)). It is kept in the inspector and saved with the patch. Changing it is one undo step. *Why on the source:* FR-VOICE-01 asks that a patch or sub-patch can be polyphonic with a voice count. The count belongs to whatever hands out the voices, and a patch or a sub-patch is polyphonic wherever a bundle flows through it. A sub-patch's Patch input passes a bundle's width through unchanged, and a sub-patch with a source inside has that source's count. A sub-patch that wants a count of its own, whatever feeds it, puts a Voice assigner at its input. Nothing is marked.
+12. **The voice count is a parameter, `voices`, from 1 to 16, on every source.** Its default is 1, so an existing patch with a Note input keeps playing as it did. [Chord](p2-modules.md#chord-mt-note-02), and the note effects that play several notes at once ([Note hold, Strum, and Note repeat](note-effects.md#rules-for-sources)), start at 8: a chord needs voices. It changes the graph, so it is not modulatable, as the stack's Copies is ([sub-patches](sub-patches.md#modes)). It is kept in the inspector and saved with the patch. Changing it is one undo step. *Why on the source:* FR-VOICE-01 asks that a patch or sub-patch can be polyphonic with a voice count. The count belongs to whatever hands out the voices, and a patch or a sub-patch is polyphonic wherever a bundle flows through it. A sub-patch's Patch input passes a bundle's width through unchanged, and a sub-patch with a source inside has that source's count. A sub-patch that wants a count of its own, whatever feeds it, puts a Voice assigner at its input. Nothing is marked.
 
 13. **Stack mode and voices multiply.** A stacked sub-patch fed a bundle runs copies times voices. *Why allowed:* unison of a polyphonic voice is a normal instrument. The cost is the product, and the inspector shows it as it shows any module's load.
 
@@ -185,7 +185,7 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
 | Panel | `voices` as a number. `mode` as a select list showing the choices the count uses. |
 
 - With `voices` at 1 in Legato mode the module behaves exactly as it does today: last-note priority, and the gate high while any note is held. *Why:* existing patches and reference renders do not change.
-- Notes from several MIDI channels (`channel` at 0) share the voices. Which channel a voice came from is not an output; a patch that needs channels apart uses one Note input per channel. Routing by channel inside a note effect (MT-NOTE-07) is specified with that module.
+- Notes from several MIDI channels (`channel` at 0) share the voices. Which channel a voice came from is not an output; a patch that needs channels apart uses one Note input per channel. [Note filter](note-effects.md#note-filter-mt-note-07) (MT-NOTE-07) therefore does not route by channel.
 - `pressure` and `timbre` are the catalogue's Expression input (MT-IO-05), on this module rather than a separate one. *Why:* expression has to reach the voice that plays its note, and only the module that allocated the voice knows which that is.
 - MPE: the module follows the MPE zone on its channel when the device announces one, and each member channel's bend, pressure, and timbre reach the voice playing that channel's note.
 
@@ -719,13 +719,13 @@ Cost:
 - **Event cables.** Decided against in ADR-0038. A later ADR can add them beside bundles.
 - **SIMD across voices** (NFR-PERF-03). A later engine optimisation; the rules here do not change for it.
 - **Release velocity**, and per-note expression stored in clips (a later addition to [notes](module-data.md#notes)).
-- **The M3 sources:** the note cycle (MT-ARR-01), Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules. Chord and the chord sequencer have theirs in [P2 modules](p2-modules.md#chord-mt-note-02).
+- **The M3 sources:** the note cycle (MT-ARR-01), Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules; the note effects are in [Note effects and players](note-effects.md). Chord and the chord sequencer have theirs in [P2 modules](p2-modules.md#chord-mt-note-02).
 - **Recording notes** (OQ-15) and **launching cycles** ([arrangement](arrangement.md)).
 - **MIDI out** beyond the sketch above ([#510](https://github.com/brylie/LoomDSP/issues/510)).
 - **Retuning MIDI notes to the tuning** ([scale and tuning](scale-and-tuning.md#out-of-scope)).
 - **A voice count on a patch or sub-patch.** FR-VOICE-01 is met by the count on the source (rule 12).
 - **A playable keyboard** (MT-UI-04): a source like Note input, specified with its widget.
-- **A voice's MIDI channel as a signal.** Note input does not output it; MT-NOTE-07's routing by channel is specified with that module (M3).
+- **A voice's MIDI channel as a signal.** Note input does not output it, so [Note filter](note-effects.md#note-filter-mt-note-07) does not route by channel: one Note input per channel does.
 
 ## Allocator interface (implemented, #673)
 

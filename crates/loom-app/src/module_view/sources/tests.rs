@@ -38,6 +38,12 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.note.chord", "pressure", "Chord sends no key pressure"),
     ("loom.note.chord", "timbre", "Chord sends no timbre"),
     (
+        "loom.note.arpeggiator",
+        "pressure",
+        "the Arpeggiator sends no key pressure",
+    ),
+    ("loom.note.arpeggiator", "timbre", "the Arpeggiator sends no timbre"),
+    (
         "loom.phase.span",
         "bar_number",
         "the run stays in the first bar of the span",
@@ -86,6 +92,16 @@ const STEADY: &[(&str, &str, &str)] = &[
         "loom.note.chord",
         "velocity",
         "its velocity input keeps its default of 1",
+    ),
+    (
+        "loom.note.strum",
+        "pitch",
+        "each note takes the next of 8 voices, and the meter reads the first ones, which keep their first notes",
+    ),
+    (
+        "loom.note.hold",
+        "pitch",
+        "each note takes the next of 8 voices, and the meter reads the first ones, which keep their first notes",
     ),
     ("loom.control.button", "gate", "on throughout"),
     ("loom.control.macro", "out", "one value throughout"),

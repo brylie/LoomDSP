@@ -105,6 +105,13 @@ Patch(
         PatchModule(id: 141, kind: "loom.gate.repeater@1", position: Some((600.0, 9180.0))),
         PatchModule(id: 142, kind: "loom.logic.shift-register@1", position: Some((1200.0, 9180.0))),
         PatchModule(id: 143, kind: "loom.logic.state-machine@1", position: Some((1800.0, 9180.0))),
+        PatchModule(id: 180, kind: "loom.note.filter@1", position: Some((0.0, 11580.0))),
+        PatchModule(id: 181, kind: "loom.pitch.math@1", position: Some((600.0, 11580.0))),
+        PatchModule(id: 182, kind: "loom.note.variation@1", position: Some((1500.0, 11580.0))),
+        PatchModule(id: 200, kind: "loom.note.hold@1", position: Some((0.0, 12780.0))),
+        PatchModule(id: 201, kind: "loom.note.arpeggiator@1", position: Some((900.0, 12780.0))),
+        PatchModule(id: 202, kind: "loom.note.repeat@1", position: Some((1800.0, 12780.0))),
+        PatchModule(id: 203, kind: "loom.note.strum@1", position: Some((0.0, 13380.0))),
     ],
     cables: [],
 )

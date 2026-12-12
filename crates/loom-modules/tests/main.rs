@@ -10,6 +10,7 @@
 
 mod common;
 
+mod arpeggiator;
 mod audio_input;
 mod buffer_reader;
 mod cable_fade;
@@ -38,6 +39,10 @@ mod modulation;
 mod module_data;
 mod non_finite;
 mod normals;
+mod note_filter;
+mod note_hold;
+mod note_repeat;
+mod note_variation;
 mod output_safety;
 mod own_phase;
 mod pairs;
@@ -45,6 +50,7 @@ mod panels;
 mod panic;
 mod param_glide;
 mod patches;
+mod pitch_math;
 mod polyphonic_midi;
 mod quantise;
 mod ranges;
@@ -58,6 +64,7 @@ mod shapers;
 mod slots;
 mod stereo_mixer;
 mod stereo_tools;
+mod strum;
 mod subpatches;
 mod synth_voice;
 mod transport;

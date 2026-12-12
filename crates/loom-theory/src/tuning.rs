@@ -22,12 +22,10 @@
 //! octave 0 is pitch 0.0.
 
 use crate::MAX_CLASSES;
+use crate::snap::CENTS_PER_PITCH;
 
 /// Cents in an octave.
 pub const OCTAVE_CENTS: f64 = 1_200.0;
-
-/// Cents in one unit of LoomDSP pitch: 0.1 is an octave of 1,200 cents.
-const CENTS_PER_PITCH: f64 = 12_000.0;
 
 /// The cents of a frequency ratio: `1200 × log2(ratio)`. A ratio of 2 is
 /// 1,200 cents, and 3/2 is about 701.955. A ratio of 0 gives −infinity, and
