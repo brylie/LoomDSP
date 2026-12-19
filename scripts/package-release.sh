@@ -56,12 +56,24 @@ macos)
     LOOM_SKIP_BUILD=1 LOOM_TARGET="$triple" LOOM_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)" \
         LOOM_BUNDLE_ID=io.github.brylie.loomdsp \
         sh scripts/bundle-macos.sh >/dev/null
+    # Signs with a Developer ID and notarises when LOOM_SIGN_IDENTITY and
+    # LOOM_NOTARY_PROFILE are set. Otherwise it says so and keeps the ad
+    # hoc signature (docs/dev/macos-signing.md).
+    sh scripts/sign-macos.sh "$target/LoomDSP.app"
     # ditto keeps the permissions and attributes that a plain copy drops.
     ditto --norsrc --noextattr --noqtn "$target/LoomDSP.app" "$stage/LoomDSP.app"
-    first_launch="Open LoomDSP.app by right-clicking it and choosing Open, then Open again.
-macOS warns because this build is not signed yet. Without that step it
-says the developer cannot be verified. You can also allow it under
-System Settings, Privacy & Security."
+    if xcrun stapler validate -q "$stage/LoomDSP.app" >/dev/null 2>&1; then
+        first_launch="Double-click LoomDSP.app. The first time, macOS asks whether you
+want to open an app downloaded from the internet. Choose Open."
+    else
+        first_launch="Double-click LoomDSP.app. macOS refuses to open it the first time,
+because this build is not signed by a registered developer yet. Close
+that message. Open System Settings, then Privacy & Security, and under
+Security choose Open Anyway beside LoomDSP. Enter your password, then
+choose Open Anyway again. You do this once.
+On macOS 14 or older, you can instead right-click LoomDSP.app and
+choose Open, then Open again."
+    fi
     ;;
 windows)
     cp "$target/loom-app.exe" "$target/loom.exe" "$stage/"

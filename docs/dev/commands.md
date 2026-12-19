@@ -120,6 +120,8 @@ cargo run --release -p loom-app -- patch-library/patches/subtractive.ron --fake-
 echo '{"cmd":"set","module":4,"param":"cutoff","value":800}' | nc -U loom.sock   # also snapshot, locate, screenshot, sample, note, key, type, press, hover, drag, undo, new, quit
 echo '{"cmd":"audio","device":"BlackHole"}' | nc -U loom.sock   # real devices only, not --fake-audio; also output_safety, midi; snapshot's "audio" says if the device calls back
 scripts/bundle-macos.sh                                              # LoomDSP.app, so macOS automation tools can drive the window
+scripts/package-release.sh macos arm64                               # the release zip in dist/; signs and notarises when LOOM_SIGN_IDENTITY and LOOM_NOTARY_PROFILE are set
+scripts/sign-macos.sh path/to/LoomDSP.app                            # Developer ID, hardened runtime, notarise, staple; steps in docs/dev/macos-signing.md
 cargo run --release -p loom-app -- --module loom.filter.multimode --fake-audio   # the app on one module, module 1; --drive runs test signals into it
 ```
 

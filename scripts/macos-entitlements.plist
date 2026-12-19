@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for LoomDSP.app when scripts/sign-macos.sh signs it with a
+  Developer ID and the hardened runtime. Notarisation needs the hardened
+  runtime, and the hardened runtime blocks some things unless the app asks
+  for them here. Ask for as little as possible: each entry widens what the
+  app may do.
+
+  What is here, and why:
+  - audio-input: the hardened runtime blocks the microphone and every
+    other audio input without it, even when the player allows access in
+    System Settings. Patches process live sound through Audio In, and
+    Info.plist already says so in NSMicrophoneUsageDescription.
+
+  What is not here, and why:
+  - MIDI: CoreMIDI needs no entitlement in an app that is not sandboxed.
+  - Audio output: needs no entitlement.
+  - The app sandbox: not used. The app opens and saves patch files
+    anywhere the player chooses, and reads audio files beside a patch.
+  - JIT, unsigned memory, library validation, dyld variables: the app is
+    one Rust binary that loads no plug-ins and writes no code at run time.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+</dict>
+</plist>

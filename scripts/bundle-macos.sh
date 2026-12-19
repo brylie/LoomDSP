@@ -6,8 +6,9 @@
 # control channel (docs/design/control-channel.md) reaches what the tree
 # does not, such as the canvas's pointer state.
 #
-# No signing, no notarisation, no icon. The release workflow
-# (docs/design/releases.md) uses it too, with these optional variables:
+# Signed ad hoc only: no Developer ID, no notarisation, no icon. The
+# release workflow (docs/design/releases.md) uses it too, with these
+# optional variables:
 #   LOOM_TARGET=x86_64-apple-darwin   build for another target triple
 #   LOOM_SKIP_BUILD=1                 use the binary that is already built
 #   LOOM_BUNDLE_ID=io.github.brylie.loomdsp   the bundle identifier
@@ -85,5 +86,15 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# Sign the whole bundle ad hoc. The linker signs the bare binary ad hoc, but
+# that signature does not cover Info.plist, so `codesign --verify` and
+# Gatekeeper reject the bundle ("code has no resources but signature
+# indicates they must be present"), and a downloaded copy can be called
+# damaged. An ad hoc signature over the bundle is valid, so a downloaded
+# copy gets the "unidentified developer" warning, which the player can
+# pass in System Settings. It needs no certificate. A Developer ID signature
+# and notarisation replace it later (docs/design/releases.md, Signing).
+codesign --force --sign - --identifier "$bundle_id" "$app" >&2
 
 echo "$app"

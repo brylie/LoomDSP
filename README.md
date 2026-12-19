@@ -82,7 +82,7 @@ Get the file for your computer from the [latest release](https://github.com/bryl
 
 These early alpha builds are not signed yet, so macOS and Windows warn the first time. Each download has a `README.txt` with the steps:
 
-- **macOS:** right-click `LoomDSP.app`, choose **Open**, then **Open** again.
+- **macOS:** double-click `LoomDSP.app`. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside LoomDSP. Enter your password, then choose **Open Anyway** again. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
 - **Windows:** double-click `loom-app.exe`. On the "Windows protected your PC" screen, choose **More info**, then **Run anyway**.
 - **Linux:** run `./loom-app` in a terminal.
 

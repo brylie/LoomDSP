@@ -72,24 +72,28 @@ After the release is created, the maintainer edits its notes to add those breaks
 
 ### Signing
 
-The first releases are unsigned. The workflow has no signing steps, because signing needs paid certificates the project does not have, and signing code that cannot be tested should not run in a job that can write releases.
+The release workflow signs nothing yet. Signing code that cannot be tested should not run in a job that can write releases, so CI signing waits until the certificates exist and their secrets are set.
 
-When the certificates exist, signing is added in a later change that updates this section:
+On macOS, a local build can be signed and notarised already. `scripts/package-release.sh` runs `scripts/sign-macos.sh` on the app before it is zipped. With `LOOM_SIGN_IDENTITY` set, that script signs with the Developer ID certificate and the hardened runtime, using the entitlements in `scripts/macos-entitlements.plist`. With `LOOM_NOTARY_PROFILE` set too, it notarises the app with `notarytool` and staples the ticket. Both settings are names: the key and the password stay in the keychain. With neither set, it says so and leaves the ad hoc signature. The steps for the certificate and the profile are in [macOS signing](../dev/macos-signing.md). *Why a script of its own:* the same step serves a build on Brylie's Mac now and the workflow later, so the workflow only has to fill a temporary keychain and set the names.
+
+Without a certificate, `scripts/bundle-macos.sh` signs the bundle ad hoc, which needs no certificate. *Why:* the linker signs only the bare binary, and that signature does not cover `Info.plist`. A bundle signed that way fails `codesign --verify`, and a downloaded copy can be reported as damaged, with no way to open it from System Settings. An ad hoc signature over the whole bundle is valid, so the player meets the ordinary first-launch check in the table below.
+
+Signing in the workflow is added in a later change that updates this section:
 
 | System | Needs | Where it goes |
 |---|---|---|
-| macOS | Developer ID certificate and notarisation credentials | `scripts/package-release.sh` signs `LoomDSP.app` before it is zipped. The workflow notarises the zip and staples the ticket. |
+| macOS | Developer ID certificate and notarisation credentials, as GitHub secrets | The workflow imports the certificate into a temporary keychain, stores the notary profile there, and sets the names. `scripts/package-release.sh` then signs, notarises, and staples as it does locally. |
 | Windows | A signing certificate, or a signing service account | The workflow signs `loom-app.exe` and `loom.exe` before packaging. |
 
-*Why later, not now:* the unsigned path is the one we can test today. The ADR keeps the door open, because every build already goes through one packaging script.
+*Why later, not now:* the path without a certificate is the one we can test in CI today. The ADR keeps the door open, because every build already goes through one packaging script.
 
 ### First launch
 
-Unsigned builds make the operating system warn. `README.txt`, the project README, and the getting-started guide give these steps.
+Builds without a certificate make the operating system warn. `README.txt`, the project README, and the getting-started guide give these steps. A notarised macOS build only asks once whether to open an app downloaded from the internet, and its `README.txt` says so instead: `scripts/package-release.sh` chooses the text by checking the stapled ticket.
 
 | System | What happens | What to do |
 |---|---|---|
-| macOS | "LoomDSP cannot be opened" because the developer is not verified | Right-click `LoomDSP.app`, choose **Open**, then **Open** again. Or allow it under System Settings, Privacy & Security. |
+| macOS | The app is not opened, because Apple cannot check it | Close the message. In System Settings, Privacy & Security, choose **Open Anyway** beside LoomDSP, enter the password, and choose **Open Anyway** again. On macOS 14 or older, right-click the app and choose **Open**. Since macOS 15, that right-click no longer passes the check. |
 | Windows | SmartScreen shows "Windows protected your PC" | Choose **More info**, then **Run anyway**. |
 | Linux | No warning | Run `chmod +x loom-app` if the file is not executable, then `./loom-app`. |
 
@@ -115,9 +119,18 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [ ] Manual, on each system: download the release, check the checksum, open the app following `README.txt`, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
 - [ ] Manual: `loom --help` runs from the unpacked Windows and Linux archives.
 
+### macOS signing
+
+- [x] Given a bundle from `scripts/bundle-macos.sh`, when it is checked with `codesign --verify --deep --strict`, then it is valid (it is signed ad hoc over the whole bundle).
+- [x] Given no `LOOM_SIGN_IDENTITY`, when `scripts/package-release.sh macos arm64` runs, then `scripts/sign-macos.sh` says the app keeps its ad hoc signature, exits 0, and the zip's `README.txt` gives the Open Anyway steps.
+- [x] Given `LOOM_SIGN_IDENTITY=-` (an ad hoc stand-in for a certificate), when `scripts/sign-macos.sh` runs, then the app is signed with the hardened runtime and the audio input entitlement, and it starts.
+- [ ] Manual: with Brylie's Developer ID and notary profile set, the script signs, notarises, and staples; on a second Mac, `spctl --assess` answers `source=Notarized Developer ID` and `xcrun stapler validate` succeeds ([macOS signing](../dev/macos-signing.md)).
+- [ ] Manual: the notarised app plays `subtractive.ron` with sound from a MIDI keyboard, so the hardened runtime blocks neither audio nor MIDI.
+- [ ] Manual: on macOS 15 or later, a downloaded build without a Developer ID opens after Open Anyway in System Settings, as `README.txt` says.
+
 ## Out of scope
 
-- Signing and notarisation, and getting the certificates (see Signing above).
+- Signing and notarisation in the workflow, and getting the certificates (see Signing above). Signing a local macOS build is in scope.
 - Installers: a macOS disk image, a Windows MSI, a Linux AppImage.
 - Package managers (Homebrew, winget, Flathub).
 - Linux on ARM, and Windows on ARM.
