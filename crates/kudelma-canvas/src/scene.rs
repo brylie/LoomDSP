@@ -1907,6 +1907,12 @@ pub enum Hit {
         widget: usize,
         /// The part of the curve under the point.
         part: crate::input::CurvePart,
+        /// The section that shows its bend handle: the one a drag
+        /// here would bend, or whose column holds the point. `None` over a
+        /// point or a flag, where a bend changes nothing, and where the
+        /// tile draws no handles (panel-widgets.md, Curve, The bend
+        /// handle).
+        section: Option<usize>,
     },
     /// A control on a module's panel.
     Widget {

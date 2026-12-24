@@ -405,6 +405,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "PAGE_STEPS",
         "how many whole steps Page Up and Page Down move a spin button: a gesture",
     ),
+    behaviour(
+        "crates/kudelma-canvas/src/curve_view.rs",
+        "BEND_REACH",
+        "how far a bend of 1 moves a curve's line at its middle, a share of the section: the bend's mathematics",
+    ),
     // #287: a step grid's keys.
     behaviour(
         "crates/kudelma-canvas/src/input/curve_keys.rs",

@@ -546,8 +546,9 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
         let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
-        // A curve's hover text and its focused point have a cell each.
-        let curve = 2 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
+        // A curve's hover text, off its line and on it, its focused point,
+        // and its focused section have a cell each.
+        let curve = 4 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
         // A curve whose slot declares markers has a cell of its markers.
         let markers = (module.panel.widgets.iter())
             .filter(|w| matches!(w.kind, WidgetKind::Curve { .. }))

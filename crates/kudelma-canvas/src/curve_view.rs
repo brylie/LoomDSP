@@ -51,6 +51,13 @@ pub const QUARTERS: [f32; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
 /// The words of [`QUARTERS`], as the larger view writes them.
 pub const QUARTER_WORDS: [&str; 5] = ["0", "0.25", "0.5", "0.75", "1"];
 
+/// How far a bend of 1 moves the middle of a segment's line, as a share of
+/// the segment's height. The line's middle goes in a straight proportion to
+/// the bend, so a drag of the middle needs no more of the bend's shape than
+/// this. It is `kudelma_dsp::phase::warp::bend_within` at a half, which the
+/// app checks (`the_bend_handle_lies_on_the_line_the_module_reads`).
+pub const BEND_REACH: f32 = 7.0 / 18.0;
+
 /// What a curve shows now. Both axes run from 0 to 1, with `y` up. The app
 /// reads the curve, so the canvas needs no knowledge of how a bend shapes a
 /// segment: it draws the line it is given.
@@ -230,7 +237,61 @@ pub fn flag_places(data: &CurveData, layout: &CurveLayout, style: &Style) -> Vec
     places.into_iter().map(|(_, place)| place).collect()
 }
 
+impl CurveView {
+    /// The colour of the curve's line: its output's signal colour, or the
+    /// text colour.
+    pub(crate) fn line_colour(&self, style: &Style) -> Color {
+        self.signal.map_or(style.surfaces.text, |role| style.signal(role))
+    }
+
+    /// The mark of a point at `centre`. A point the module plays is a
+    /// handle: square, in the value colour, with a handle's gap. Any other
+    /// is a dot in the line's colour.
+    pub(crate) fn point_mark(&self, centre: Point, style: &Style) -> Vec<Shape> {
+        if self.signal.is_some() {
+            return point_outline(centre, style).mark(style.surfaces.well, style).to_vec();
+        }
+        let side = style.canvas.controls.curve_point;
+        let dot = Outline::centred(centre, [side; 2], side * 0.5);
+        let colour = self.line_colour(style);
+        vec![Shape::new(dot.rect, dot.radius, colour, colour, 0.0)]
+    }
+}
+
 impl CurveData {
+    /// True if a bend changes the shape of `section`: not a jump, and not a
+    /// section with both ends at one height.
+    pub fn bends_at(&self, section: usize) -> bool {
+        match (self.points.get(section), self.points.get(section + 1)) {
+            (Some(from), Some(to)) => from[0] < to[0] && from[1] != to[1],
+            _ => false,
+        }
+    }
+
+    /// The middle of `section`'s line, `[x, y]`, where its bend puts it.
+    /// `None` for a section that a bend does not change.
+    pub fn bend_middle(&self, section: usize) -> Option<[f32; 2]> {
+        if !self.bends_at(section) {
+            return None;
+        }
+        let ([x0, y0], [x1, y1]) = (self.points[section], self.points[section + 1]);
+        let bend = self.bends.get(section)?.clamp(-1.0, 1.0);
+        // A positive bend lies above the straight line, rising or falling.
+        Some([(x0 + x1) * 0.5, (y0 + y1) * 0.5 + (y1 - y0).abs() * bend * BEND_REACH])
+    }
+
+    /// The places of the drawn line along `section`, from one point to the
+    /// next. Empty for a section the curve lacks.
+    pub(crate) fn section_line(&self, section: usize) -> &[[f32; 2]] {
+        let (Some(from), Some(to)) = (self.points.get(section), self.points.get(section + 1)) else {
+            return &[];
+        };
+        let start = self.line.iter().position(|at| at == from).unwrap_or(0);
+        let rest = &self.line[start.min(self.line.len())..];
+        let end = rest.iter().position(|at| at == to).map_or(rest.len(), |end| end + 1);
+        &rest[..end]
+    }
+
     /// The height of the drawn line at `x`, from 0 to 1 across: where a
     /// live position line meets it. At a jump it gives the height after
     /// the jump, as the module reads it. `None` for a curve with no line.
@@ -324,6 +385,13 @@ impl CurveLayout {
         })
     }
 
+    /// True while the points lie far enough apart across, on average, for
+    /// their marks to show and not merge.
+    pub(crate) fn shows_points(&self, data: &CurveData, style: &Style) -> bool {
+        let gaps = data.points.len().saturating_sub(1).max(1) as f32;
+        self.area.width / gaps >= style.canvas.controls.curve_point_room
+    }
+
     /// The box the curve draws in.
     pub fn plot(&self) -> Rect {
         self.plot
@@ -383,12 +451,11 @@ impl CurvePicture {
 /// points lie at least `curve_point_room` apart across on average. Closer,
 /// the dots would merge, and the line shows alone.
 pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLayout, style: &Style) -> CurvePicture {
-    let signal = view.signal;
     count(Counter::DataBuilds);
     let controls = &style.canvas.controls;
     let plot = layout.plot();
     let shapes = vec![crate::controls::sunk(plot, controls.display_radius, style)];
-    let colour = signal.map_or(style.surfaces.text, |role| style.signal(role));
+    let colour = view.line_colour(style);
     let (width, min_px) = (controls.curve_line, style.canvas.trace.min_px);
     // The quarter grid goes under the line, in the faces' grid colour.
     let mut lines: Vec<Segment> = if view.quarters {
@@ -413,23 +480,13 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
     if let Some(mark) = layout.expand().filter(|_| view.expands) {
         lines.extend(expand_mark(mark, style));
     }
-    let side = controls.curve_point;
-    let roomy = shows_points(data, layout, style);
-    let points = data.points.iter().filter(|_| roomy).map(|&at| layout.to_world(at));
-    let mut over: Vec<Shape> = if signal.is_some() {
-        // A point the module plays is a handle: square, in the value colour,
-        // with a handle's gap.
-        points
-            .flat_map(|centre| point_outline(centre, style).mark(style.surfaces.well, style))
-            .collect()
-    } else {
-        points
-            .map(|centre| {
-                let dot = Outline::centred(centre, [side; 2], side * 0.5);
-                Shape::new(dot.rect, dot.radius, colour, colour, 0.0)
-            })
-            .collect()
-    };
+    let roomy = layout.shows_points(data, style);
+    let mut over: Vec<Shape> = data
+        .points
+        .iter()
+        .filter(|_| roomy)
+        .flat_map(|&at| view.point_mark(layout.to_world(at), style))
+        .collect();
     // Each marker's flag on its stem, in the dim text colour, over the line.
     let dim = style.surfaces.text_dim;
     for place in flag_places(data, layout, style) {
@@ -441,12 +498,6 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
         }
     }
     CurvePicture { shapes, lines, over }
-}
-
-/// True while a curve's points lie far enough apart to be drawn.
-pub(crate) fn shows_points(data: &CurveData, layout: &CurveLayout, style: &Style) -> bool {
-    let gaps = data.points.len().saturating_sub(1).max(1) as f32;
-    layout.area.width / gaps >= style.canvas.controls.curve_point_room
 }
 
 /// The shape of a point the module plays, at `centre`: a square, as each is

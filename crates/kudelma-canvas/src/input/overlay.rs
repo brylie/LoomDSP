@@ -438,9 +438,7 @@ impl CanvasModel<'_> {
         self.playing_marks(state, px, &mut overlay);
         // The level each bar of a bars grid sounds at.
         self.sounding_marks(state, &mut overlay);
-        // Each curve's live position.
         self.snap_marks(state, &mut overlay);
-        self.position_marks(state, &mut overlay);
         // The cell a grid's chord lists edit.
         self.selected_marks(state, px, &mut overlay);
         // The grip under the pointer, where a press would take it, takes
@@ -711,6 +709,10 @@ impl CanvasModel<'_> {
         {
             overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
+        self.bend_marks(state, &mut overlay);
+        // Each curve's live position, over the handle and the selected section,
+        // so its ring stays whole.
+        self.position_marks(state, &mut overlay);
         match &state.interaction {
             Interaction::Wiring { from, pulled } => {
                 // A control that would take this output as an assignment is

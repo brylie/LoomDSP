@@ -44,6 +44,7 @@ fn point(state: &CanvasInput) -> Option<(u32, usize, usize)> {
                 module,
                 widget,
                 part: CurvePart::Point(point),
+                ..
             }),
         ) => Some((module, widget, point)),
         _ => None,
@@ -83,7 +84,7 @@ impl CanvasModel<'_> {
     pub(super) fn curve_point_glow(&self, state: &CanvasInput) -> Option<Shape> {
         let (module, widget, point) = point(state)?;
         let (view, layout, data) = self.curve_parts(module, widget)?;
-        let shown = view.signal.is_some() && crate::curve_view::shows_points(data, &layout, self.style);
+        let shown = view.signal.is_some() && layout.shows_points(data, self.style);
         let &at = data.points.get(point).filter(|_| shown)?;
         Some(crate::curve_view::point_outline(layout.to_world(at), self.style).glow(self.style))
     }

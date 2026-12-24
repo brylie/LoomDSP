@@ -50,6 +50,47 @@ fn a_bent_segment_is_drawn_where_the_module_reads_it() {
     assert!(data.line.iter().all(|&[x, y]| y >= x));
 }
 
+/// The canvas puts a bend handle at the middle of a segment, moved by its
+/// share of the bend: that is the line the module reads, rising and
+/// falling, at every bend.
+#[test]
+fn the_bend_handle_lies_on_the_line_the_module_reads() {
+    for (from, to) in [(0.0_f32, 1.0_f32), (0.9, 0.2)] {
+        for bend in [-1.0, -0.4, 0.0, 0.25, 1.0] {
+            let read = curve(&[(0.0, from, bend), (1.0, to, 0.0)]).value_at(0.5);
+            let handle = (from + to) * 0.5 + (to - from).abs() * bend * kudelma_canvas::BEND_REACH;
+            assert!((read - handle).abs() < 1e-6, "bend {bend}: {read} and {handle}");
+        }
+    }
+}
+
+/// On an odd curve the left half is the right half turned round, and each
+/// handle still lies on the line.
+#[test]
+fn an_odd_curve_s_handles_lie_on_its_line() {
+    let spec = CurveSpec {
+        odd: true,
+        wrap: false,
+        markers: &[],
+    };
+    let mut odd = curve(&[
+        (0.0, 0.0, 0.0),
+        (0.25, 0.4, 0.0),
+        (0.5, 0.5, 0.0),
+        (0.75, 0.6, 0.0),
+        (1.0, 1.0, 0.0),
+    ]);
+    for (segment, bend) in [(0, 0.7), (2, -0.6)] {
+        let edit = kudelma_canvas::CurveEdit::Bend { segment, bend };
+        odd = crate::curve_edits::edited(&odd, &spec, &edit).expect("a bend");
+    }
+    let data = curve_data(&odd, "in", "out");
+    for section in 0..4 {
+        let [x, y] = data.bend_middle(section).expect("a section that bends");
+        assert!((odd.value_at(x) - y).abs() < 1e-5, "section {section}");
+    }
+}
+
 /// A jump is an upright piece: the left point's value, then the right
 /// point's, at one `x`, with no line drawn across it.
 #[test]

@@ -158,6 +158,30 @@ fn a_grabbed_segment_bends() {
     assert_eq!(selected(&state), Some((CurvePart::Segment(0), false)), "Escape lets go");
 }
 
+/// The arrows do nothing to a grabbed flat segment, and the status line says
+/// why.
+#[test]
+fn a_grabbed_flat_segment_does_not_bend() {
+    let (scene, mut views) = (scene(), views());
+    let points = vec![[0.0, 0.5], [1.0, 0.5]];
+    let data = crate::CurveData {
+        line: points.clone(),
+        points,
+        bends: vec![0.0; 2],
+        ..crate::CurveData::default()
+    };
+    views.set_curve(TILE, CURVE, data);
+    let selection = BTreeSet::from([TILE]);
+    let canvas = CanvasModel::new(&scene, &selection).data(&views);
+    let mut state = focused();
+    for press in [Key::Enter, Key::Right, Key::Enter] {
+        key(&canvas, &mut state, press);
+    }
+    assert_eq!(selected(&state), Some((CurvePart::Segment(0), true)));
+    assert!(edit_of(&key(&canvas, &mut state, Key::Up)).is_none());
+    assert_eq!(canvas.focused_curve_hint(&state), Some(SEGMENT_FLAT_HINT));
+}
+
 /// The plus key adds a point in the middle of the selected segment, and
 /// Delete removes the selected point; neither acts on the other kind.
 #[test]
@@ -226,8 +250,8 @@ fn the_selected_part_has_a_mark() {
     };
     assert_eq!(
         canvas.curve_part_mark(TILE, CURVE, segment, 1.0).len(),
-        2,
-        "a band, then the line over it"
+        4,
+        "a band, then the line over it, then the points at its ends"
     );
 }
 

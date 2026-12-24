@@ -147,6 +147,22 @@ fn a_bend_is_held_from_minus_one_to_one() {
     assert_eq!(back.points()[0].bend, 0.0);
 }
 
+/// A jump and a flat section take no bend, since it would not show; one
+/// that they hold from before can be cleared.
+#[test]
+fn a_flat_section_and_a_jump_take_no_bend() {
+    let mut points: Vec<CurvePoint> = [[0.0, 0.2], [0.5, 0.2], [0.5, 0.9], [1.0, 0.1]]
+        .map(|[x, y]| CurvePoint::new(x, y))
+        .to_vec();
+    points[0].bend = 0.4;
+    let start = Curve::of_points(points, Vec::new());
+    let bend = |segment, bend| edited(&start, &PLAIN, &CurveEdit::Bend { segment, bend });
+    assert_eq!(bend(0, 0.5), None);
+    assert_eq!(bend(1, 0.5), None);
+    assert_eq!(bend(2, 0.5).unwrap().points()[2].bend, 0.5);
+    assert_eq!(bend(0, 0.0).unwrap().points()[0].bend, 0.0);
+}
+
 /// A new point lies on the curve where it is added, takes the bend of the
 /// segment it splits, and keeps a marker on the point it was on.
 #[test]

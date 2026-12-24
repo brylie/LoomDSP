@@ -460,7 +460,7 @@ fn curve_events(
                 to: if level { [x, to] } else { [to, y] },
             }
         }
-        Piece::CurveSegment(segment) => {
+        Piece::CurveSegment(segment) if data.bends_at(segment) => {
             let now = data.bends.get(segment).copied().unwrap_or(0.0);
             let Some(bend) = asked(now, kudelma_canvas::CURVE_BEND_STEP, -1.0).filter(|&bend| bend != now) else {
                 return Vec::new();
