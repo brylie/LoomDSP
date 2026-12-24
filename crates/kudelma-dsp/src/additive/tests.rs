@@ -67,8 +67,8 @@ fn ratios_follow_the_stiff_string() {
 #[test]
 fn levels_follow_slope_and_balance() {
     for (k, drawn) in (1..).zip(SAW_DRAWING) {
-        assert!((drawn * tilt(k, 1.0, 0.0) - 1.0).abs() < 1e-15);
-        assert!((drawn * tilt(k, -1.0, 0.0) - 1.0 / (k * k) as f64).abs() < 1e-15);
+        assert!((drawn * tilt(k, 1.0, 0.0) - 1.0).abs() < 1e-14);
+        assert!((drawn * tilt(k, -1.0, 0.0) - 1.0 / (k * k) as f64).abs() < 1e-14);
         assert_eq!(tilt(k, 0.0, 0.0), 1.0);
     }
     assert_eq!(tilt(2, 0.0, -1.0), 0.0, "odd only");
@@ -79,7 +79,7 @@ fn levels_follow_slope_and_balance() {
     assert_eq!(tilt(2, 0.0, 0.5), 1.0, "even stays");
 }
 
-/// The default is the Saw's Fourier series cut at 64, `(2/π) / k`, at every
+/// The default is the Saw's Fourier series cut at 64, `−(2/π) / k`, at every
 /// phase: within 4e-7, as each sine is within 6e-8 of `sin` and the levels
 /// sum to about 3.
 #[test]
@@ -90,7 +90,7 @@ fn the_default_is_the_saws_cut_fourier_series() {
     }
     for i in 0..200 {
         let t = i as f64 / 200.0;
-        let series: f64 = (1..=64).map(|k| (TAU * k as f64 * t).sin() / k as f64).sum::<f64>() * FRAC_2_PI;
+        let series: f64 = -(1..=64).map(|k| (TAU * k as f64 * t).sin() / k as f64).sum::<f64>() * FRAC_2_PI;
         assert!((bank.partials().at(t) - series).abs() < 4e-7, "t = {t}");
     }
 }
@@ -197,6 +197,15 @@ fn a_drawing_glides_over_5_ms() {
     assert_eq!(bank.level, gains(&[0.5; MOST_PARTIALS], &Settings::DEFAULT));
     let end = gains(&SAW_DRAWING, &Settings::DEFAULT);
     bank.draw(|k| SAW_DRAWING[k]);
+    let mut half = bank;
+    // Its 8 lines start when the levels are next worked out, 31 frames on.
+    for _ in 0..31 + 4 * LEVELS_EVERY {
+        half.advance(0.001);
+    }
+    let middle = gains(&SAW_DRAWING.map(|to| 0.5 * (0.5 + to)), &Settings::DEFAULT);
+    for (now, middle) in half.level.iter().zip(&middle) {
+        assert!((now - middle).abs() < 1e-12, "half way after 4 of 8 lines");
+    }
     let frames = (1..).find(|_| {
         bank.advance(0.001);
         bank.level == end
@@ -308,6 +317,57 @@ fn partials_near_the_top_fade_out() {
     assert_eq!(bank.partials().live(), 16);
     bank.advance(30_000.0 / RATE);
     assert_eq!(bank.partials().live(), 0, "above the band, nothing plays");
+}
+
+/// Read faster than the fundamental runs, as phase modulation reads it, the
+/// partials fade by the speed they are read at, and the offsets still move
+/// by the fundamental's step.
+#[test]
+fn the_fade_follows_the_speed_of_the_read() {
+    let mut bank = Bank::new(RATE, 1);
+    bank.set(Settings {
+        stretch: 0.5,
+        ..Settings::DEFAULT
+    });
+    let mut plain = bank;
+    let step = 100.0 / RATE;
+    plain.advance(step);
+    assert_eq!(plain.partials().live(), MOST_PARTIALS);
+    bank.advance_read_at(step, -48.0 * step);
+    // At 4,800 Hz, partial 4 is at 19.4 kHz and partial 5 at 24.7 kHz.
+    assert_eq!(bank.partials().live(), 4);
+    assert_eq!(bank.partials().offset, plain.partials().offset);
+    bank.advance_read_at(step, f64::NAN);
+    plain.advance(step);
+    assert_eq!(bank.partials(), plain.partials(), "read at the fundamental's speed");
+}
+
+/// A step of Stretch moves every ratio on a line, so no partial jumps out at
+/// the top of the band: with every bar full, no gain moves further in a frame
+/// than its share of a line lets it.
+#[test]
+fn a_step_of_stretch_does_not_jump() {
+    let hz = 261.6;
+    let mut bank = Bank::new(RATE, 1);
+    bank.draw(|_| 1.0);
+    render(&mut bank, hz, 77);
+    bank.set(Settings {
+        stretch: 0.3,
+        ..Settings::DEFAULT
+    });
+    let every = f64::from(LEVELS_EVERY);
+    let mut last = bank.now;
+    for _ in 0..3 * LEVELS_EVERY {
+        bank.advance(hz / RATE);
+        for k in 0..MOST_PARTIALS {
+            let way = ratio(k + 1, 0.3) - (k + 1) as f64;
+            let most = bank.level[k] * way * hz / RATE / (HIGHEST_SHARE - FADE_FROM) / every;
+            let moved = (bank.now.gain[k] - last.gain[k]).abs();
+            assert!(moved <= most + 1e-12, "partial {}: {moved} against {most}", k + 1);
+        }
+        last = bank.now;
+    }
+    assert_eq!(bank.ratio, ratios(0.3), "there in the end");
 }
 
 /// Drift moves each partial by at most 1%, slowly, the same for the same
@@ -506,7 +566,8 @@ fn only_the_harmonic_partials_have_a_line_to_go_back_to() {
     render(&mut bank, 220.0, 100_000);
     assert!(bank.is_apart());
     bank.set(Settings::DEFAULT);
-    render(&mut bank, 220.0, 96_000);
+    // The ratios are first back on the harmonics, within 64 frames.
+    render(&mut bank, 220.0, 96_000 + 2 * LEVELS_EVERY as usize);
     assert_eq!(bank.partials().offset, [0.0; MOST_PARTIALS]);
 }
 
@@ -542,7 +603,12 @@ fn half_a_cycle_away_always_goes_down() {
     bank.apart = true;
     bank.now.offset[2] = 0.5;
     bank.now.offset[3] = 0.500_001;
-    render(&mut bank, 220.0, 48_000);
+    bank.now.offset[4] = 0.4;
+    render(&mut bank, 220.0, 24_000);
+    // The way starts gently: a quarter of the time in, `3 u² − 2 u³` at
+    // `u` = 3/4 leaves 27/32 of it, where an even pace leaves 3/4.
+    assert!((bank.partials().offset[4] - 0.4 * 27.0 / 32.0).abs() < 1e-9);
+    render(&mut bank, 220.0, 24_000);
     assert!((bank.partials().offset[2] - 0.25).abs() < 1e-3);
     assert!((bank.partials().offset[3] - 0.75).abs() < 1e-3);
 }

@@ -3,8 +3,9 @@
 //!
 //! Any periodic tone is a sum of sines at whole multiples of its
 //! fundamental (J. O. Smith, *Spectral Audio Signal Processing*, 2011, sums
-//! of sinusoids). Partial `k` here plays `sin(2π (k φ + δₖ))`, where `φ` is
+//! of sinusoids). Partial `k` here plays `−sin(2π (k φ + δₖ))`, where `φ` is
 //! the fundamental's phase in cycles and `δₖ` is the partial's own offset.
+//! The minus makes the drawing `1/k` a saw that rises, as the Saw does.
 //!
 //! - With no stretch and no drift, every `δₖ` stays 0, and the tone is a plain
 //!   function of `φ`: a phase cable reads it as a table, and phase modulation
@@ -27,9 +28,10 @@
 //! of the band fades out, so a rising pitch never folds it back down as an
 //! alias.
 //!
-//! The levels are worked out every [`LEVELS_EVERY`] frames, and each gain
-//! moves on a straight line to the next.
+//! The levels and the ratios are worked out every [`LEVELS_EVERY`] frames,
+//! and each moves on a straight line to the next.
 
+use crate::exact::{exp2_unrounded, log2};
 use crate::gradient_noise::{gradient_noise, slope};
 use crate::hard_sync::Wave;
 use core::f64::consts::{FRAC_2_PI, TAU};
@@ -145,18 +147,24 @@ impl Default for Settings {
 #[inline]
 #[must_use]
 pub fn ratio(k: usize, stretch: f64) -> f64 {
+    debug_assert!(k >= 1 && (0.0..=1.0).contains(&stretch));
     let n = k as f64;
     n * (1.0 + MOST_STRETCH * stretch * stretch * n * n).sqrt()
 }
 
 /// What slope and balance make of partial `k`'s drawn level, from 1:
 /// `k^slope`, times `1 − balance` (at most 1) for an odd partial or
-/// `1 + balance` (at most 1) for an even one.
+/// `1 + balance` (at most 1) for an even one. The power comes from [`crate::exact`],
+/// so it has the same bits on every machine.
 #[inline]
 #[must_use]
 pub fn tilt(k: usize, slope: f64, balance: f64) -> f64 {
+    debug_assert!(k >= 1 && (-2.0..=2.0).contains(&slope) && (-1.0..=1.0).contains(&balance));
     let side = if k % 2 == 1 { 1.0 - balance } else { 1.0 + balance };
-    (k as f64).powf(slope) * side.min(1.0)
+    // Partial 1, and every partial with no slope, stays exactly as drawn.
+    let octaves = slope * log2(k as f64);
+    let power = if octaves == 0.0 { 1.0 } else { exp2_unrounded(octaves) };
+    power * side.min(1.0)
 }
 
 /// Each partial's gain, from the levels `drawn` and the slope, balance, and
@@ -168,6 +176,7 @@ pub fn tilt(k: usize, slope: f64, balance: f64) -> f64 {
 #[must_use]
 #[inline]
 pub fn gains(drawn: &[f64; MOST_PARTIALS], settings: &Settings) -> [f64; MOST_PARTIALS] {
+    debug_assert!(settings.is_valid());
     let mut gains = [0.0; MOST_PARTIALS];
     let mut power = 0.0;
     for (k, (gain, drawn)) in gains.iter_mut().zip(drawn).enumerate().take(settings.partials) {
@@ -236,13 +245,14 @@ pub struct Partials {
 }
 
 impl Partials {
-    /// The tone at the fundamental's phase `t`, in cycles.
+    /// The tone at the fundamental's phase `t`, in cycles: the sines taken
+    /// away from 0, so a saw drawing rises, as the Saw does.
     #[inline]
     #[must_use]
     pub fn at(&self, t: f64) -> f64 {
         let mut sum = 0.0;
         for k in 0..self.live {
-            sum += self.gain[k] * sine((k + 1) as f64 * t + self.offset[k]);
+            sum -= self.gain[k] * sine((k + 1) as f64 * t + self.offset[k]);
         }
         sum
     }
@@ -304,6 +314,23 @@ struct Return {
 /// Each frame, [`Bank::advance`] moves it by the fundamental's step, then
 /// [`Bank::partials`] gives the wave to read. It is plain data, so a copy
 /// carries the tone on (ADR-0022).
+///
+/// ```
+/// use kudelma_dsp::additive::{Bank, Settings};
+///
+/// // A 110 Hz tone at 48 kHz, of its first 8 partials.
+/// let mut bank = Bank::new(48_000.0, 1);
+/// bank.set(Settings { partials: 8, ..Settings::DEFAULT });
+/// let step = 110.0 / 48_000.0;
+/// let mut phase = 0.0_f64;
+/// let mut peak = 0.0_f64;
+/// for _ in 0..480 {
+///     bank.advance(step);
+///     peak = peak.max(bank.partials().at(phase).abs());
+///     phase = (phase + step).fract();
+/// }
+/// assert!(peak > 0.9 && peak < 1.25);
+/// ```
 #[derive(Debug, Clone, Copy)]
 pub struct Bank {
     /// Each partial's gain now, before its band fade.
@@ -312,7 +339,7 @@ pub struct Bank {
     target: [f64; MOST_PARTIALS],
     /// How far each gain moves in a frame.
     slide: [f64; MOST_PARTIALS],
-    /// Whether any gain moves.
+    /// Whether any gain or ratio moves.
     sliding: bool,
     /// How many partials from the first may be heard before the target.
     reach: usize,
@@ -328,8 +355,14 @@ pub struct Bank {
     apart: bool,
     /// The way back into line.
     home: Return,
-    /// The ratios for the stretch.
+    /// Each partial's frequency over the fundamental's now, before drift.
     ratio: [f64; MOST_PARTIALS],
+    /// The ratios the partials are on a straight line to.
+    ratio_target: [f64; MOST_PARTIALS],
+    /// How far each ratio moves in a frame.
+    ratio_slide: [f64; MOST_PARTIALS],
+    /// Whether every ratio is a harmonic's.
+    harmonic: bool,
     /// Each partial's drift now, as a share of its frequency.
     drift: [f64; MOST_PARTIALS],
     /// The wave of this frame.
@@ -365,7 +398,7 @@ impl Bank {
         };
         // A rate that is not a number casts to 0 frames, held to 1.
         let ticks = (rate * DRAWN_GLIDE / f64::from(LEVELS_EVERY)).ceil() as u32;
-        let mut bank = Self {
+        Self {
             level: [0.0; MOST_PARTIALS],
             target: [0.0; MOST_PARTIALS],
             slide: [0.0; MOST_PARTIALS],
@@ -386,7 +419,10 @@ impl Bank {
                 left: 0,
                 whole: ((rate * IN_LINE_GLIDE).round() as u32).max(1),
             },
-            ratio: [0.0; MOST_PARTIALS],
+            ratio: ratios(0.0),
+            ratio_target: ratios(0.0),
+            ratio_slide: [0.0; MOST_PARTIALS],
+            harmonic: true,
             drift: [0.0; MOST_PARTIALS],
             now: Partials {
                 gain: [0.0; MOST_PARTIALS],
@@ -400,25 +436,19 @@ impl Bank {
             along: 0.0,
             drift_step: DRIFT_HZ * f64::from(DRIFT_EVERY) / drift_rate,
             rate,
-        };
-        bank.ratios();
-        bank
+        }
     }
 
     /// Uses `settings` from the next [`advance`](Self::advance). Settings
     /// out of range or not finite are refused, and the last ones stay.
-    /// The levels follow when they are next worked out, on a straight line;
-    /// the ratios are worked out here, only when they change.
+    /// The levels and the ratios follow when they are next worked out, on a
+    /// straight line.
     #[inline]
     pub fn set(&mut self, settings: Settings) {
         if !settings.is_valid() || settings == self.settings {
             return;
         }
-        let old = self.settings;
         self.settings = settings;
-        if old.stretch != settings.stretch {
-            self.ratios();
-        }
         if settings.drift == 0.0 {
             // Drift off puts every partial back on its ratio.
             self.drift = [0.0; MOST_PARTIALS];
@@ -443,7 +473,8 @@ impl Bank {
         self.drawing.left = self.drawing.whole;
     }
 
-    /// Starts the next frame at the levels it is set to, with no glide.
+    /// Starts the next frame at the levels and the ratios it is set to, with
+    /// no glide.
     #[inline]
     pub fn settle(&mut self) {
         self.fresh = true;
@@ -483,7 +514,18 @@ impl Bank {
     /// finite moves nothing.
     #[inline]
     pub fn advance(&mut self, step: f64) {
+        self.advance_read_at(step, step);
+    }
+
+    /// [`advance`](Self::advance) for a wave that is read at another speed
+    /// than the fundamental's, as phase modulation reads it: `read` is the
+    /// cycles the read phase moved this frame. The offsets move by `step`,
+    /// and the partials fade out near the top of the band by `read`, the
+    /// speed they are heard at. A `read` that is not finite counts as `step`.
+    #[inline]
+    pub fn advance_read_at(&mut self, step: f64, read: f64) {
         let step = if step.is_finite() { step } else { 0.0 };
+        let speed = if read.is_finite() { read.abs() } else { step.abs() };
         let drifting = self.settings.drift > 0.0;
         if drifting {
             self.wander();
@@ -496,14 +538,16 @@ impl Bank {
             for (level, slide) in self.level.iter_mut().zip(&self.slide).take(self.reach) {
                 *level += slide;
             }
+            for (ratio, slide) in self.ratio.iter_mut().zip(&self.ratio_slide) {
+                *ratio += slide;
+            }
         }
-        if self.settings.stretch == 0.0 && !drifting {
+        if self.harmonic && !drifting {
             self.come_home();
         } else {
             self.home.left = 0;
             self.apart |= step != 0.0;
         }
-        let speed = step.abs();
         let mut live = 0;
         for k in 0..self.reach {
             let ratio = self.ratio[k] * (1.0 + self.drift[k]);
@@ -524,8 +568,8 @@ impl Bank {
         self.now.live = live;
     }
 
-    /// Works out the gains to go to in the next [`LEVELS_EVERY`] frames, and
-    /// how far each moves in a frame.
+    /// Works out the gains and the ratios to go to in the next
+    /// [`LEVELS_EVERY`] frames, and how far each moves in a frame.
     #[inline(never)]
     fn aim(&mut self) {
         self.until_levels = LEVELS_EVERY;
@@ -534,10 +578,14 @@ impl Bank {
             self.drawing.left = 0;
             self.aimed = self.settings;
             self.target = gains(&self.drawing.to, &self.settings);
+            self.ratio_target = ratios(self.settings.stretch);
         }
         // The line's own end, not the sum of its steps, which rounds.
         self.level = self.target;
-        let key = |s: &Settings| (s.partials, s.slope, s.balance);
+        self.ratio = self.ratio_target;
+        let bent = self.aimed.stretch != self.settings.stretch;
+        self.harmonic = self.aimed.stretch == 0.0 && !bent;
+        let key = |s: &Settings| (s.partials, s.slope, s.balance, s.stretch);
         self.sliding = self.drawing.left > 0 || key(&self.aimed) != key(&self.settings);
         if self.sliding {
             self.drawing.left = self.drawing.left.saturating_sub(1);
@@ -546,6 +594,14 @@ impl Bank {
             let share = 1.0 / f64::from(LEVELS_EVERY);
             for ((slide, to), from) in self.slide.iter_mut().zip(&self.target).zip(&self.level) {
                 *slide = (to - from) * share;
+            }
+            self.ratio_slide = [0.0; MOST_PARTIALS];
+            if bent {
+                self.ratio_target = ratios(self.settings.stretch);
+                let ways = self.ratio_target.iter().zip(&self.ratio);
+                for (slide, (to, from)) in self.ratio_slide.iter_mut().zip(ways) {
+                    *slide = (to - from) * share;
+                }
             }
         }
         // A partial that falls silent plays until its line ends.
@@ -622,14 +678,12 @@ impl Bank {
         self.along -= whole;
         self.point = self.point.wrapping_add(whole as u32);
     }
+}
 
-    /// Works out the ratios.
-    fn ratios(&mut self) {
-        let stretch = self.settings.stretch;
-        for (k, slot) in self.ratio.iter_mut().enumerate() {
-            *slot = ratio(k + 1, stretch);
-        }
-    }
+/// Every partial's [`ratio`] at `stretch`.
+#[inline]
+fn ratios(stretch: f64) -> [f64; MOST_PARTIALS] {
+    core::array::from_fn(|k| ratio(k + 1, stretch))
 }
 
 #[cfg(test)]

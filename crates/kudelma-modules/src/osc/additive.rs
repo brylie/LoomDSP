@@ -161,6 +161,8 @@ struct Additive {
     /// The phase cable's last value, for its step to the next; `None` while
     /// the own phase plays, and after a reset.
     cable: Option<f32>,
+    /// The last `phase_mod`, for its step to the next; `None` after a reset.
+    moved_by: Option<f32>,
     partials: f32,
     slope: f32,
     balance: f32,
@@ -194,6 +196,7 @@ impl Additive {
             phase: PitchedPhase::new(config.sample_rate),
             sync: HardSync::new(),
             cable: None,
+            moved_by: None,
             partials: default(Self::PARTIALS),
             slope: default(Self::SLOPE),
             balance: default(Self::BALANCE),
@@ -270,6 +273,7 @@ impl Module for Additive {
         let speed = self.phase.clone();
         let (base, channel) = (self.seed, self.channel);
         let (bank, active, cable) = (&mut self.bank, &mut self.active, &mut self.cable);
+        let moved_by = &mut self.moved_by;
         // The partials for frame `i`, moved on by one frame.
         let partials = |i: usize| {
             let next = seed.map_or(i, base, |v| seed_from(v, base));
@@ -278,16 +282,20 @@ impl Module for Additive {
                 bank.restart(STREAMS.word(next, channel, 0));
             }
             bank.set(settings(i));
-            // The partials move by the fundamental's own step, or by the
+            // The offsets move by the fundamental's own step, or by the
             // cable's. Phase mod moves the read only, as it moves a
             // harmonic, so a `sync` cable that never wraps plays the same
-            // bits as none (oscillators.md, rule 19).
+            // bits as none (oscillators.md, rule 19). The partials fade by
+            // the speed of the read, with phase mod in it (rule 2).
             let now = phase_in.cable_at(i);
             let last = core::mem::replace(cable, now);
-            bank.advance(match now {
+            let step = match now {
                 Some(now) => last.map_or(0.0, |last| step_between(last, now)),
                 None => phase_in.own_step(i, &speed),
-            });
+            };
+            let shift = phase_in.moved_by(i);
+            let shifted = moved_by.replace(shift).map_or(0.0, |last| step_between(last, shift));
+            bank.advance_read_at(step, step + shifted);
             *bank.partials()
         };
         let plain = |wave: &Partials, p| wave.at(f64::from(p)) as f32;
@@ -334,6 +342,7 @@ impl Module for Additive {
         self.phase.reset();
         self.sync.reset();
         self.cable = None;
+        self.moved_by = None;
         self.restart(self.active);
         self.bank.settle();
     }

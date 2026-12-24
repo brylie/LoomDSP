@@ -278,6 +278,7 @@ fn the_built_faces_match_their_archetype() {
         (osc::SAW.id, Waveform),
         (osc::TRIANGLE.id, Waveform),
         (osc::PULSE.id, Waveform),
+        (osc::ADDITIVE.id, Waveform),
         (logic::COMPARE.id, TimeTrace),
         (level::SLEW.id, TimeTrace),
         (rand::RANDOM.id, TimeTrace),

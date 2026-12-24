@@ -1622,6 +1622,7 @@ impl CanvasModel<'_> {
         let at = match self.crossing_hover_place(state, target, bounds) {
             Some((anchor, true)) => crate::hover::place_below(size, anchor, bounds, self.style),
             Some((grid, false)) => crate::hover::place(size, grid, bounds, self.style),
+            None if self.shows_wave_above(target) => crate::hover::place_below(size, anchor, bounds, self.style),
             None => crate::hover::place(size, anchor, bounds, self.style),
         };
         // The pointer keeps the text by where it is drawn.

@@ -215,7 +215,7 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 - [x] Synced, with a moving `phase_mod`, each module gives the same output at block sizes 1, 77, and 512.
 - [x] With a phase cable in, a `sync` cable changes no bit.
 - [x] A falling master gives the same wave as a rising one wrapping at the same moments, within 1e-3.
-- [x] Each module synced to 1,100 Hz at 2.7 times that keeps under 1.5 % of a naive synced wave's alias power, and the Additive ([sound sources](sound-sources.md#additive-oscillator-mt-src-03)) under 3 % with its 64 default partials and 1.5 % with one, as Sine (`tests/sync.rs`).
+- [x] Each module synced to 1,100 Hz at 2.7 times that keeps under 1.5 % of a naive synced wave's alias power, and the Additive ([sound sources](sound-sources.md#additive-oscillator-mt-src-03)) under 3 % with its 64 default partials, at a 221 Hz master too, where 36 of them play, and 1.5 % with one, as Sine (`tests/sync.rs`).
 - [x] From 55 Hz to 7 kHz, aliasing is at least 80 dB below a Saw and 60 dB below a Pulse at width 0.01 (`aliasing_is_below_its_limits`), and their harmonics and the Pulse's mean are those of the plain waves (`the_saw_has_its_fourier_series`, `the_pulse_has_its_fourier_series_and_mean`).
 - [x] A still phase reads the plain Saw and Pulse exactly, and the wave changes smoothly as a phase slows to a stop (`a_still_phase_reads_the_plain_waves`, `the_wave_moves_smoothly_with_the_speed`).
 - [x] A Pulse gives one gate edge per cycle from 0.5 to 3,520 Hz at widths from 0.01 to 0.99, wherever both parts last two samples or more (`a_pulse_is_one_gate_edge_per_cycle`).

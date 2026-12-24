@@ -37,7 +37,7 @@ static WAVE: FaceSpec = FaceSpec {
         }),
         handle: no_handle,
         start: from_zero,
-        // The default drawing peaks near 1.2.
+        // The default drawing peaks near 1.2. A louder one is drawn to fit.
         range: [-1.25, 1.25],
         phase: None,
         notes: None,
@@ -92,7 +92,8 @@ fn cycle(params: &[f32], drawn: &Pattern, steps: usize) -> Vec<f32> {
         .map(|i| {
             let t = i as f64 / steps as f64;
             let partials = gains.iter().zip(1_u32..).filter(|(gain, _)| **gain > 0.0);
-            partials.map(|(gain, k)| gain * sine(f64::from(k) * t)).sum::<f64>() as f32
+            // Taken away from 0, as the sound's are, so a saw drawing rises.
+            partials.fold(0.0, |sum, (gain, k)| sum - gain * sine(f64::from(k) * t)) as f32
         })
         .collect()
 }

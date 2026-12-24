@@ -110,6 +110,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         live_dot: 3.75,
         modulation_dot: 4.0,
         reach_inset: [8.0, 2.0],
+        row_reach_below: 1.5,
         reach_bar: 3.0,
         reach_now: [2.0, 7.0],
         xy_point: 6.75,

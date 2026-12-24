@@ -1799,6 +1799,16 @@
           }
         }
       },
+      "row_reach_below": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "How far the reach bar passes the foot of a box in a port row, which has no room for it under its text.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
       "reach_bar": {
         "$type": "dimension",
         "$value": { "value": 3, "unit": "px" },

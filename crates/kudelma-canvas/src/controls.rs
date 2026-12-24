@@ -1691,7 +1691,8 @@ fn light(rect: Rect, name: NameSide, beside: bool, position: f32, style: &Style)
 }
 
 /// Where a number shows how far its modulation reaches: a thin line inside
-/// the foot of its box, or under a symbol's value. Its left end is the
+/// the foot of its box, on the foot itself in a port row, or under a
+/// symbol's value. Its left end is the
 /// parameter's lowest setting and its right end the highest.
 fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
@@ -1699,7 +1700,10 @@ fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
         WidgetViewKind::Number { symbol: None, name, .. } => control_box(rect, *name, style),
         _ => rect,
     };
-    let [side, foot] = controls.reach_inset;
+    let [side, mut foot] = controls.reach_inset;
+    if let NameSide::InPortRow(_) = kind.name_side() {
+        foot = -controls.row_reach_below;
+    }
     let height = controls.reach_bar;
     Rect::new(
         Point::new(boxed.x + side, boxed.y + boxed.height - foot - height),

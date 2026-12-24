@@ -298,18 +298,31 @@ fn a_drawn_wave_follows_the_stroke() {
     let sine = points(Some(&full(1)));
     assert_ne!(sine, still);
     let quarter = sine[128][1];
-    let expected = (std::f32::consts::FRAC_2_PI + 1.25) / 2.5;
+    let expected = (1.25 - std::f32::consts::FRAC_2_PI) / 2.5;
     assert!((quarter - expected).abs() < 1e-4, "{quarter}");
 }
 
-/// The spoken line says when a drawn wave passes the picture, and only then.
+/// A drawn wave louder than the axis is drawn smaller, so its peak is on the
+/// edge and none of it is cut, and the spoken line says so. One that fits
+/// keeps its size, and says nothing.
 #[test]
-fn a_drawn_wave_says_when_it_peaks_above_the_picture() {
+fn a_loud_drawn_wave_is_drawn_to_fit() {
     use kudelma_modules::osc::ADDITIVE;
     let (_, face) = face(&ADDITIVE);
     let node = node(&ADDITIVE, &[]);
-    let line = |newest: Option<&Arc<Pattern>>| value(&ADDITIVE, face, &node, "", None, newest).line;
-    assert!(!line(None).contains(PEAKS_ABOVE), "the default fits: {}", line(None));
-    let loud = line(Some(&full(16)));
-    assert!(loud.ends_with(PEAKS_ABOVE), "{loud}");
+    let drawn = |newest: Option<&Arc<Pattern>>| {
+        let value = value(&ADDITIVE, face, &node, "", None, newest);
+        let heights = value.curves[0].points.iter().map(|[_, y]| *y);
+        let (low, high) = heights.fold((1.0_f32, 0.0_f32), |(low, high), y| (low.min(y), high.max(y)));
+        (value.line, low, high)
+    };
+    let (line, low, high) = drawn(None);
+    assert!(!line.contains(TO_FIT), "the default fits: {line}");
+    assert!(low > 0.0 && high < 1.0, "{low} to {high}");
+    let (line, low, high) = drawn(Some(&full(16)));
+    assert!(line.ends_with(TO_FIT), "{line}");
+    assert!(
+        (0.0..1e-6).contains(&low) && (1.0 - 1e-6..=1.0).contains(&high),
+        "{low} to {high}"
+    );
 }

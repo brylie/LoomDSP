@@ -211,30 +211,36 @@ fn a_phase_cable_turns_sync_off() {
 }
 
 /// A master that falls wraps when it passes 0, at the same moments as one
-/// that rises, so the synced wave is the same (rule 24). This master wraps
-/// exactly on a sample when it rises, and just before the next one when it
-/// falls, so the filter makes the sample beside the restart with few points
-/// in one and many in the other. The Additive's 64 partials move fastest
-/// within a sample, so there the two differ the most.
+/// that rises, so the synced wave is the same (rule 24).
+///
+/// At 201.3 Hz the wraps fall between the samples, and the two agree to
+/// 1e-5 on every oscillator. At 200 Hz every wrap is exactly on a sample
+/// when the master rises, and just before the next one when it falls, so the
+/// filter makes the sample beside the restart with few points in one and
+/// many in the other. There the difference grows with how fast the wave
+/// moves within a sample: measured on the Additive, 0.000004 with 1 partial,
+/// 0.0003 with 16, and 0.0023 with 64.
 #[test]
 fn a_falling_master_syncs_as_a_rising_one() {
     for (descriptor, shape) in sync_modules() {
-        let most = if matches!(shape, Played::Additive) { 3e-3 } else { 1e-3 };
-        let rising = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
-        let falling = harness(descriptor, 200.0 * RATIO, 0.1).input(
-            key(descriptor, "sync"),
-            Signal::from_fn(|n| {
-                let p = (200.0 * n as f64 / RATE).fract();
-                if p == 0.0 { 0.0 } else { (1.0 - p) as f32 }
-            }),
-        );
-        let (up, down) = (render(descriptor, &rising), render(descriptor, &falling));
-        let worst = (480..up.len()).fold(0.0f32, |worst, n| worst.max((up[n] - down[n]).abs()));
-        assert!(
-            worst < most,
-            "{}: rising and falling differ by up to {worst}",
-            descriptor.id
-        );
+        let on_a_sample = if matches!(shape, Played::Additive) { 3e-3 } else { 1e-3 };
+        for (master, most) in [(201.3, 1e-4), (200.0, on_a_sample)] {
+            let rising = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(master));
+            let falling = harness(descriptor, 200.0 * RATIO, 0.1).input(
+                key(descriptor, "sync"),
+                Signal::from_fn(move |n| {
+                    let p = (master * n as f64 / RATE).fract();
+                    if p == 0.0 { 0.0 } else { (1.0 - p) as f32 }
+                }),
+            );
+            let (up, down) = (render(descriptor, &rising), render(descriptor, &falling));
+            let worst = (480..up.len()).fold(0.0f32, |worst, n| worst.max((up[n] - down[n]).abs()));
+            assert!(
+                worst < most,
+                "{}, master at {master} Hz: rising and falling differ by up to {worst}",
+                descriptor.id
+            );
+        }
     }
 }
 
@@ -265,10 +271,10 @@ fn share_off(wave: &[f32], base: f64) -> f64 {
     (total - harmonics).max(0.0) / total
 }
 
-/// The same synced wave with no band limit: the phase jumps to where each
+/// The same wave synced to `master` hertz with no band limit: the phase jumps to where each
 /// wrap leaves it, and `shape` is read there.
-fn naive(shape: &impl Wave, step: f64, frames: usize) -> Vec<f32> {
-    let master = MASTER / RATE;
+fn naive(shape: &impl Wave, master: f64, step: f64, frames: usize) -> Vec<f32> {
+    let master = master / RATE;
     let mut own = 0.0f64;
     (0..frames)
         .map(|n| {
@@ -289,26 +295,32 @@ fn naive(shape: &impl Wave, step: f64, frames: usize) -> Vec<f32> {
 /// Every module, synced, keeps under 1.5% of the alias power of the same wave
 /// synced with no band limit (rule 21), and the Additive under 3%. Before the
 /// master's first wrap the module plays its free wave, which is not
-/// periodic with the master, so the measure starts 480 samples in, 11 whole
-/// master cycles, and runs one second.
+/// periodic with the master, so the measure starts 480 samples in, past that
+/// wrap, and runs one second.
 #[test]
 fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
     const SKIP: usize = 480;
     for (descriptor, shape) in sync_modules() {
-        let hz = f64::from(pitch::to_hz(pitch::from_hz((MASTER * RATIO) as f32)));
-        let synced = harness(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
-            .input(key(descriptor, "sync"), Signal::phase(MASTER));
-        let played = render(descriptor, &synced);
-        let second = RATE as usize;
-        let reference = naive(&shape.at(hz / RATE), hz / RATE, SKIP + second);
-        let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
-        let most = if matches!(shape, Played::Additive) { 0.03 } else { 0.015 };
-        assert!(
-            left < most,
-            "{}: {:.1}% of the naive alias power left",
-            descriptor.id,
-            left * 100.0
-        );
+        let additive = matches!(shape, Played::Additive);
+        // The Additive's 64 partials reach the band only at a low pitch: at
+        // the usual master 7 of them play, and at 221 Hz 36 do.
+        let masters: &[f64] = if additive { &[MASTER, 221.0] } else { &[MASTER] };
+        for &master in masters {
+            let hz = f64::from(pitch::to_hz(pitch::from_hz((master * RATIO) as f32)));
+            let synced = harness(descriptor, master * RATIO, 1.0 + SKIP as f64 / RATE)
+                .input(key(descriptor, "sync"), Signal::phase(master));
+            let played = render(descriptor, &synced);
+            let second = RATE as usize;
+            let reference = naive(&shape.at(hz / RATE), master, hz / RATE, SKIP + second);
+            let left = share_off(&played[SKIP..SKIP + second], master) / share_off(&reference[SKIP..], master);
+            let most = if additive { 0.03 } else { 0.015 };
+            assert!(
+                left < most,
+                "{} at {master} Hz: {:.1}% of the naive alias power left",
+                descriptor.id,
+                left * 100.0
+            );
+        }
     }
 }
 
@@ -411,10 +423,9 @@ fn additive_peak(partials: usize, balance: f64) -> f32 {
     (0..10_000).fold(0.0_f64, |m, i| m.max(wave.at(f64::from(i) / 10_000.0).abs())) as f32
 }
 
-/// Synced, the Sine, the Triangle, and the Additive with few partials pass
-/// the peak of their free wave only by the ripple that the filter leaves
-/// beside a restart (rule 21). With many partials the Additive nears a saw,
-/// which ripples beside its own jump too, so it is left out as the Saw is.
+/// Synced, the Sine, the Triangle, and the Additive pass the peak of their
+/// free wave only by the ripple that the filter leaves beside a restart
+/// (rule 21).
 #[test]
 fn a_synced_wave_with_no_jump_passes_its_peak_only_by_the_ripple_of_a_restart() {
     for (descriptor, shape) in sync_modules() {
@@ -423,7 +434,15 @@ fn a_synced_wave_with_no_jump_passes_its_peak_only_by_the_ripple_of_a_restart() 
             continue;
         }
         let settings: &[(f32, f32)] = if matches!(shape, Played::Additive) {
-            &[(1.0, 0.0), (2.0, 0.0), (4.0, -1.0), (4.0, 0.0)]
+            &[
+                (1.0, 0.0),
+                (2.0, 0.0),
+                (4.0, -1.0),
+                (4.0, 0.0),
+                (16.0, -1.0),
+                (16.0, 0.0),
+                (64.0, 0.0),
+            ]
         } else {
             &[(0.0, 0.0)]
         };
@@ -514,7 +533,7 @@ fn a_one_partial_additive_syncs_as_cleanly_as_sine() {
     });
     bank.advance(hz / RATE);
     let second = RATE as usize;
-    let reference = naive(bank.partials(), hz / RATE, SKIP + second);
+    let reference = naive(bank.partials(), MASTER, hz / RATE, SKIP + second);
     let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
     assert!(left < 0.015, "{:.1}% of the naive alias power left", left * 100.0);
 }

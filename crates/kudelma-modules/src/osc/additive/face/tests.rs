@@ -18,13 +18,14 @@ fn saw() -> std::sync::Arc<Pattern> {
     }
 }
 
-/// The default picture is a saw that starts and ends at 0, peaks near 1.2,
-/// and stays inside the plot.
+/// The default picture is a saw that starts and ends at 0, rises between as
+/// the Saw does, peaks near 1.2, and stays inside the plot.
 #[test]
 fn the_default_picture_is_a_saw_inside_the_plot() {
     let points = cycle(&params(&[]), &saw(), STEPS);
     assert_eq!(points.len(), STEPS + 1);
     assert!(points[0].abs() < 1e-6 && points[STEPS].abs() < 1e-4);
+    assert!(points[STEPS / 4] < -0.4 && points[3 * STEPS / 4] > 0.4, "it rises");
     let peak = points.iter().fold(0.0_f32, |m, y| m.max(y.abs()));
     assert!((1.1..1.25).contains(&peak), "{peak}");
 }
@@ -50,7 +51,7 @@ fn the_picture_follows_what_the_bars_make() {
         ..Step::DEFAULT
     }])];
     let sine = cycle(&params(&[]), &Pattern::new(one, Vec::new()).0, STEPS);
-    assert!((sine[STEPS / 4] - core::f32::consts::FRAC_2_PI).abs() < 1e-5);
+    assert!((sine[STEPS / 4] + core::f32::consts::FRAC_2_PI).abs() < 1e-5);
 }
 
 /// The words show while Stretch or Drift is up and while the partials glide

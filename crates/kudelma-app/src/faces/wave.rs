@@ -18,8 +18,9 @@ pub(crate) const POINTS: usize = 192;
 /// What the spoken line adds while the face shows a captured cycle.
 pub(crate) const FOLLOWING: &str = "Following the Phase input.";
 
-/// What the spoken line of a drawn wave adds while it is cut at the edge.
-pub(crate) const PEAKS_ABOVE: &str = "Peaks above the picture.";
+/// What the spoken line of a drawn wave adds while it is louder than the
+/// axis, so it is drawn smaller.
+pub(crate) const TO_FIT: &str = "Drawn smaller to fit.";
 
 /// The most notes the face writes; past them it says "+N".
 pub(crate) const MOST_NOTES: usize = 4;
@@ -51,10 +52,12 @@ pub(crate) fn drawing(draw: &WaveformDraw, node: &Node, newest: Option<&Arc<Patt
 }
 
 /// One cycle at `params`, as heights on the axis, left to right, of
-/// `drawing` when the wave is drawn. Empty when
+/// `drawing` when the wave is drawn, and whether that wave is drawn smaller
+/// to fit its axis (module-faces.md, The Additive's picture). Empty when
 /// the module cannot say its cycle, as the LFO's Wavetable shape before a
 /// cycle is captured: no line, rather than one that says 0.
-pub(crate) fn points(draw: &WaveformDraw, params: &[f32], drawing: Option<&Pattern>) -> Vec<[f32; 2]> {
+pub(crate) fn points(draw: &WaveformDraw, params: &[f32], drawing: Option<&Pattern>) -> (Vec<[f32; 2]>, bool) {
+    let mut to_fit = false;
     let points: Vec<[f32; 2]> = match (draw.wave, drawing) {
         (WaveCycle::Params(wave), _) => (0..=POINTS)
             .map(|i| {
@@ -64,18 +67,41 @@ pub(crate) fn points(draw: &WaveformDraw, params: &[f32], drawing: Option<&Patte
                 [x, height(draw, wave(params, at))]
             })
             .collect(),
-        (WaveCycle::Drawn(drawn), Some(pattern)) => (drawn.cycle)(params, pattern, drawn.steps)
-            .into_iter()
-            .enumerate()
-            .map(|(i, value)| [i as f32 / drawn.steps as f32, height(draw, value)])
-            .collect(),
+        (WaveCycle::Drawn(drawn), Some(pattern)) => {
+            let cycle = (drawn.cycle)(params, pattern, drawn.steps);
+            let share = share_that_fits(draw, &cycle);
+            to_fit = share < 1.0;
+            let at = |(i, value): (usize, f32)| {
+                let y = height(draw, value * share);
+                // A peak drawn to the edge stays inside it when rounded.
+                [
+                    i as f32 / drawn.steps as f32,
+                    if to_fit { y.clamp(0.0, 1.0) } else { y },
+                ]
+            };
+            cycle.into_iter().enumerate().map(at).collect()
+        }
         (WaveCycle::Drawn(_), None) => Vec::new(),
     };
     if points.iter().all(|[_, y]| y.is_finite()) {
-        points
+        (points, to_fit)
     } else {
-        Vec::new()
+        (Vec::new(), false)
     }
+}
+
+/// How much of its size a drawn `cycle` keeps so that its highest and its
+/// lowest point stay on the axis: 1 when they do already.
+fn share_that_fits(draw: &WaveformDraw, cycle: &[f32]) -> f32 {
+    let [low, high] = draw.range;
+    cycle.iter().fold(1.0, |share: f32, &value| {
+        let edge = if value > 0.0 { high } else { low };
+        if value / edge > 1.0 {
+            share.min(edge / value)
+        } else {
+            share
+        }
+    })
 }
 
 /// A captured cycle, which runs from phase 0, moved to the face's places,
@@ -97,7 +123,7 @@ pub(crate) fn in_view(captured: &[[f32; 2]], start: f32) -> Vec<[f32; 2]> {
 /// while a parameter is modulated. Empty when it lies on the set cycle,
 /// within a thousandth of the face (module-faces.md, Waveform).
 pub(crate) fn live_points(draw: WaveformDraw, set: &[f32], live: &[f32], drawing: Option<&Pattern>) -> Vec<[f32; 2]> {
-    let (a, b) = (points(&draw, set, drawing), points(&draw, live, drawing));
+    let ((a, _), (b, _)) = (points(&draw, set, drawing), points(&draw, live, drawing));
     let same = a.iter().zip(&b).all(|(p, q)| (p[1] - q[1]).abs() < 1e-3);
     if same { Vec::new() } else { b }
 }
@@ -150,15 +176,12 @@ pub(crate) fn value(
     if !notes.is_empty() {
         parts.push(format!("{notes}."));
     }
-    let points = captured.map_or_else(
+    let (points, to_fit) = captured.map_or_else(
         || points(&draw, params, drawing(&draw, node, newest).as_deref()),
-        |cycle| in_view(cycle, (draw.start)(params)),
+        |cycle| (in_view(cycle, (draw.start)(params)), false),
     );
-    // A drawn wave can pass the axis, which stays, so its line is cut there
-    // (module-faces.md, The Additive's picture).
-    let cut = points.iter().any(|[_, y]| !(0.0..=1.0).contains(y));
-    if cut && matches!(draw.wave, WaveCycle::Drawn(_)) {
-        parts.push(PEAKS_ABOVE.to_string());
+    if to_fit {
+        parts.push(TO_FIT.to_string());
     }
     let mut handles = Vec::new();
     let mut marks = Vec::new();

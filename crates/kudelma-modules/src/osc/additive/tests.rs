@@ -260,7 +260,7 @@ fn a_seed_write_restarts_on_the_same_frame_at_any_block_size() {
 }
 
 /// The drawing sets the levels: with only partial 3 drawn full, the tone is
-/// that sine alone, at the Saw's first partial's level.
+/// that sine alone, upside down, at the Saw's first partial's level.
 #[test]
 fn the_drawing_is_the_tone() {
     let phase: Vec<f32> = (0..200).map(|i| i as f32 / 200.0).collect();
@@ -268,8 +268,84 @@ fn the_drawing_is_the_tone() {
     let third = drawing(|k| if k == 3 { 1.0 } else { 0.0 });
     let out = render_drawn(m.as_mut(), &third, 200, 64, None, Some(&phase));
     for (p, y) in phase.iter().zip(&out) {
-        let sine = core::f32::consts::FRAC_2_PI * (core::f32::consts::TAU * 3.0 * p).sin();
+        let sine = -core::f32::consts::FRAC_2_PI * (core::f32::consts::TAU * 3.0 * p).sin();
         assert!((y - sine).abs() < 1e-5, "at {p}: {y} and {sine}");
+    }
+}
+
+/// A new Additive is the Saw: the two at one pitch differ only by the Saw's
+/// partials above the 64th, so they add as one tone and never cancel. At
+/// 110 Hz those are 65 to 218, whose share of the power is
+/// `(1/64.5 − 1/218.5) / (π²/6)`, so the difference is 0.081 of the Saw,
+/// 22 dB down.
+#[test]
+fn the_default_is_the_saw_module() {
+    let Some(create) = crate::osc::SAW.role.factory() else {
+        unreachable!("the Saw plays")
+    };
+    let mut saw = create(&ModuleConfig {
+        sample_rate: RATE,
+        max_block: 512,
+    });
+    let frames = 48_000;
+    let pitch = vec![kudelma_core::signal::pitch::from_hz(110.0); frames];
+    let additive = render(make(&[]).as_mut(), frames, 512, Some(&pitch), None);
+    let zeros = vec![0.0; 512];
+    let mut plain = vec![0.0; frames];
+    for (pitch, out) in pitch.chunks(512).zip(plain.chunks_mut(512)) {
+        let quiet = &zeros[..pitch.len()];
+        let ctx = ProcessContext::new(RATE, pitch.len(), &[]);
+        let cabled = [true, false, false, false];
+        run_with_context(saw.as_mut(), &ctx, &[pitch, quiet, quiet, quiet], &cabled, &mut [out]);
+    }
+    let rms = |pairs: &dyn Fn(f32, f32) -> f32| {
+        let sum: f64 = additive
+            .iter()
+            .zip(&plain)
+            .map(|(&a, &s)| f64::from(pairs(a, s)).powi(2))
+            .sum();
+        (sum / frames as f64).sqrt()
+    };
+    let alone = rms(&|_, s| s);
+    let left = rms(&|a, s| a - s) / alone;
+    assert!((0.07..0.09).contains(&left), "their difference is {left} of the Saw");
+    let both = rms(&|a, s| a + s) / alone;
+    assert!(both > 1.98, "together they are {both} times the Saw");
+}
+
+/// Phase modulation that reads the wave at three times its pitch plays what a
+/// phase cable at three times the pitch plays: the partials that would pass
+/// the top of the band fade out at the speed they are read at (rule 2;
+/// oscillators.md, rule 14). At 660 Hz the 33rd is the first silent one, and
+/// at 220 Hz all 64 play.
+#[test]
+fn phase_mod_fades_the_partials_by_the_speed_of_the_read() {
+    let frames = 4_800;
+    let ramp = |hz: f64| -> Vec<f32> {
+        (0..frames)
+            .map(|n| (hz * n as f64 / f64::from(RATE)).fract() as f32)
+            .collect()
+    };
+    let (zeros, twice, thrice) = (vec![0.0; frames], ramp(440.0), ramp(660.0));
+    let once = ramp(220.0);
+    let play = |phase: &[f32], moved_by: &[f32]| {
+        let data = [default_drawing()];
+        let mut out = vec![0.0; frames];
+        let ctx = ProcessContext::new(RATE, frames, &[]).with_data(&data);
+        let cabled = [false, true, true, false];
+        run_with_context(
+            make(&[]).as_mut(),
+            &ctx,
+            &[&zeros, phase, moved_by, &zeros],
+            &cabled,
+            &mut [&mut out],
+        );
+        out
+    };
+    let (modulated, plain) = (play(&once, &twice), play(&thrice, &zeros));
+    // The first frame has no step yet, so nothing fades there.
+    for (n, (a, b)) in modulated.iter().zip(&plain).enumerate().skip(1) {
+        assert!((a - b).abs() < 1e-3, "frame {n}: {a} and {b}");
     }
 }
 

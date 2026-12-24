@@ -68,20 +68,21 @@ fn the_wave_moves_during_a_stroke() {
     assert_eq!(drawn(&ui).0, before, "taken back");
 }
 
-/// The wave keeps its axis, so a flat drawing passes it, and the spoken line
-/// says so. The default drawing fits, and says nothing.
+/// A flat drawing is louder than the wave's axis, so the wave is drawn
+/// smaller, whole, and the spoken line says so. The default drawing fits,
+/// and says nothing.
 #[test]
-fn a_loud_drawing_says_that_it_peaks_above_the_picture() {
+fn a_loud_drawing_is_drawn_to_fit() {
     let mut ui = additive("");
     let (points, line) = drawn(&ui);
     assert!(points.iter().all(|[_, y]| (0.0..=1.0).contains(y)));
-    assert!(!line.contains("above"), "{line}");
+    assert!(!line.contains("to fit"), "{line}");
     let (from, to) = (over(&mut ui, 0, 1.0), over(&mut ui, 63, 1.0));
     let _ = ui.drag(from, to, 1);
     let _ = ui.redraw();
     let (points, line) = drawn(&ui);
-    assert!(points.iter().any(|[_, y]| *y > 1.0));
-    assert!(line.contains("Peaks above the picture."), "{line}");
+    assert!(points.iter().all(|[_, y]| (0.0..=1.0).contains(y)));
+    assert!(line.contains("Drawn smaller to fit."), "{line}");
 }
 
 /// "Partials in line" is said while Drift is up, and not at the default.

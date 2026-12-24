@@ -175,3 +175,29 @@ fn a_half_row_stands_half_a_unit_right() {
         assert_eq!(b.y, a.y);
     }
 }
+
+/// In a port row, a modulated number's bar and the line at its value now
+/// stand clear below its text, and inside the row (panels.md, Beside an
+/// input).
+#[test]
+fn a_reach_bar_in_a_port_row_is_clear_of_the_text() {
+    let style = &kudelma_style::DARK;
+    let kind = WidgetViewKind::Number {
+        key_step: 0.0,
+        steps: 0,
+        symbol: None,
+        name: NameSide::InPortRow(1),
+    };
+    let row = Rect::new(Point::ORIGIN, Size::new(240.0, crate::ROW));
+    let mark = ModulationMark::Range { low: 0.2, high: 0.8 };
+    let shapes = reach_marks(&kind, row, mark, Some(0.5), style);
+    assert_eq!(shapes.len(), 2, "the bar and the line");
+    // No unit in a row has a descender, so the text ends at its baseline:
+    // half a capital's height, 0.73 em, below the middle.
+    let baseline = row.center_y() + 0.73 * 0.5 * crate::tile_text::LABEL_SIZE;
+    for shape in shapes {
+        let [_, top, _, height] = shape.rect();
+        assert!(top > baseline, "from {top}, with the text down to {baseline}");
+        assert!(top + height <= row.height, "down to {}", top + height);
+    }
+}

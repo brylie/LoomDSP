@@ -4,6 +4,7 @@
 //! Linux, so a value that differs anywhere fails (dsp-algorithms.md, What a caller
 //! must do).
 
+use kudelma_dsp::additive::tilt;
 use kudelma_dsp::decibels::gain_to_db;
 use kudelma_dsp::exact::{atan2, exp, exp_m1, exp2, ln, log2, sin_cos};
 
@@ -110,5 +111,21 @@ fn gain_to_db_golden_bits() {
     for (gain, bits) in cases {
         let got = gain_to_db(gain).to_bits();
         assert_eq!(got, bits, "{gain}: {got:#x}");
+    }
+}
+
+/// The Additive's Slope gives the same bits on every machine: a separate
+/// Python calculation of the same steps gives these too.
+#[test]
+fn slope_golden_bits() {
+    let cases: [(usize, f64, u64); 4] = [
+        (3, 0.7, 0x4001_42e8_1c88_9914),
+        (64, -1.3, 0x3f72_6111_86ba_e673),
+        (10, 2.0, 0x4058_ffff_ffff_ffff),
+        (47, -0.25, 0x3fd8_716c_2494_95a9),
+    ];
+    for (k, slope, bits) in cases {
+        let got = tilt(k, slope, 0.0).to_bits();
+        assert_eq!(got, bits, "partial {k} at {slope}: {got:#x}");
     }
 }

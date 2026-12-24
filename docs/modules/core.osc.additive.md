@@ -58,7 +58,7 @@ A tone made of up to 64 sine partials. Draw how loud each one is, and shape them
 
 ## How it sounds
 
-The Additive builds its tone from sines, its partials: the first at the pitch, and each next one higher. With nothing patched it plays at once, as a saw, as loud as the [Saw](core.osc.saw.md).
+The Additive builds its tone from sines, its partials: the first at the pitch, and each next one higher. With nothing patched it plays at once, as a saw, the same as the [Saw](core.osc.saw.md): layered at one pitch, the two add up. With only the first partial it is a [Sine](core.osc.sine.md) upside down, so layered with a Sine at the same pitch and level it falls silent.
 
 - **The bars** set how loud each partial is, the first at the left. Drag across them to draw a tone. Their sounding marks show each level after Slope and Balance.
 - **Partials** sets how many play, up to 64. The bars above that number stay as you drew them, and come back when you turn it up. Partials that would pass the top of the band fade out, so a high note has fewer.
@@ -67,13 +67,15 @@ The Additive builds its tone from sines, its partials: the first at the pitch, a
 - **Stretch** spreads the partials above their usual places, as a stiff string does. A little sounds like a piano's upper notes; a lot sounds like a bell.
 - **Drift** lets each partial wander slowly in pitch, for a slow shimmer on long, held sounds such as pads. It starts at 0. With it up, repeated notes, as in a bass line, each start with a different wave. **Seed**, in the inspector, picks the wandering: the same seed drifts the same way.
 
-The wave above the bars is the tone with its partials in line. Stretch and Drift move them apart, so the shape at the output then differs, and "Partials in line" shows while it does. When you turn both back to 0, the partials take 2 seconds to glide back into line.
+The wave above the bars is the tone with its partials in line. A loud drawing is drawn smaller, so its peaks stay in the picture. Stretch and Drift move them apart, so the shape at the output then differs, and "Partials in line" shows while it does. When you turn both back to 0, the partials take 2 seconds to glide back into line.
 
 **Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on [Sine](core.osc.sine.md). With the partials in line, a phase cable reads the tone like a table, and hard sync repeats exactly.
 
-**Mind the level.** A drawing with many high bars peaks well above 1, because all its partials meet at one point of the cycle. With every bar full it peaks near 4.75. Turn it down after the module, before anything that clips.
+**Mind the level.** A drawing with many high bars peaks well above 1, because all its partials meet at one point of the cycle. With every bar full it peaks near 4.8. A bright drawing also gets quieter on high notes, as the partials that fade out still count. Turn it down after the module, before anything that clips.
 
 **Mind the load.** 64 partials with many voices is the expensive end: eight voices take about eight times the work of one. If the audio breaks up, turn Partials down first. 16 partials take about half the work of 64.
+
+**Modulate at a moderate speed.** Slope, Balance, Partials, and Stretch follow an envelope or an LFO smoothly, up to about 750 Hz. For tones from faster modulation, use **Phase mod**.
 
 ## From an older patch
 
