@@ -6,13 +6,13 @@
 # Usage: scripts/collect/crates.sh
 #
 # Output:
-#   {"crates": {"loom-core": {"normal": ["loom-rt", "rtrb"], "build": [], "dev": ["loom-test"]}}}
+#   {"crates": {"kudelma-core": {"normal": ["kudelma-rt", "rtrb"], "build": [], "dev": ["kudelma-test"]}}}
 # A dependency is named by its package name. A target-specific one counts
 # too.
 set -eu
 
-# LOOM_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
-root=${LOOM_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
+# KUDELMA_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
+root=${KUDELMA_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$root"
 
 cargo metadata --no-deps --format-version 1 | jq '

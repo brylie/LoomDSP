@@ -65,20 +65,20 @@ unused-license-exception = "allow"
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
-# Replaced by loom-ui (ADR-0041).
+# Replaced by kudelma-ui (ADR-0041).
 deny = [
-    { crate = "iced", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_core", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_debug", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_futures", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_graphics", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_program", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_renderer", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_runtime", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_tiny_skia", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_wgpu", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_widget", reason = "replaced by loom-ui (ADR-0041)" },
-    { crate = "iced_winit", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_core", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_debug", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_futures", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_graphics", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_program", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_renderer", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_runtime", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_tiny_skia", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_wgpu", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_widget", reason = "replaced by kudelma-ui (ADR-0041)" },
+    { crate = "iced_winit", reason = "replaced by kudelma-ui (ADR-0041)" },
 ]
 
 [sources]

@@ -71,7 +71,7 @@ Settings that only change speed, such as the target folder, `[build] jobs`, and 
 
 ### The record
 
-One small file per key, in `$(git rev-parse --git-common-dir)/loom-check-passes/` (decision 4). The git common folder is shared by every worktree of a clone and deleted with it, and is never in a commit. A record is written to a temporary file and renamed into place, so agents running at once never read half a record.
+One small file per key, in `$(git rev-parse --git-common-dir)/kudelma-check-passes/` (decision 4). The git common folder is shared by every worktree of a clone and deleted with it, and is never in a commit. A record is written to a temporary file and renamed into place, so agents running at once never read half a record.
 
 The file holds what the skip line shows: the check name, the tree hash, when it passed, how long it took, and the branch and commit. A record older than 7 days is not reused, and run.sh deletes records older than that when it writes a new one, so the folder stays small.
 
@@ -84,7 +84,7 @@ cargo clippy.............................................................Passed
 - hook id: cargo-clippy
 - duration: 0.26s
 
-  reused: passed on this tree 4 min ago (31.2 s); LOOM_CHECK_REUSE=0 runs it
+  reused: passed on this tree 4 min ago (31.2 s); KUDELMA_CHECK_REUSE=0 runs it
 ```
 
 When the check does run, its own output shows, as with any verbose hook. fmt and typos print nothing when they pass, and the scripts print one line. clippy prints its `Finished` line. prek prints the hook ID and duration of a verbose hook even when it printed nothing.
@@ -97,10 +97,10 @@ CI runs the mise tasks one by one (`mise run clippy` and so on), never `check` o
 
 ### Forcing a full run
 
-- `LOOM_CHECK_REUSE=0` in the environment turns reuse off for that command (for example `LOOM_CHECK_REUSE=0 git commit`) or for a whole shell. Checks still write pass records, so the next run can reuse them.
+- `KUDELMA_CHECK_REUSE=0` in the environment turns reuse off for that command (for example `KUDELMA_CHECK_REUSE=0 git commit`) or for a whole shell. Checks still write pass records, so the next run can reuse them.
 - `mise run check-reuse-clear` (`devtel.py reuse-clear`) deletes every pass record of the clone.
-- Reuse is never on in CI. run.sh already runs the command directly when `CI` is set, and `LOOM_CHECK_REUSE=1` does not change that.
-- Reuse is separate from `LOOM_DEVTEL`: turning telemetry off does not turn reuse off, and the other way round.
+- Reuse is never on in CI. run.sh already runs the command directly when `CI` is set, and `KUDELMA_CHECK_REUSE=1` does not change that.
+- Reuse is separate from `KUDELMA_DEVTEL`: turning telemetry off does not turn reuse off, and the other way round.
 
 Skipping a hook with `--no-verify` is still never allowed (AGENTS.md). Writing a pass record by hand counts as skipping a hook.
 
@@ -137,4 +137,4 @@ Brylie settled these on 2026-11-26, taking the recommended answer each time. ADR
 
 ## Testing
 
-`mise run devtel-test` runs `scripts/devtel/tests/test_reuse.py`, which works in a temporary git repository and tests: a pass is reused on the same key; any change to the tree, tool versions, a listed variable, or a Cargo configuration file runs the check; a failure is never recorded; a check that changes the tree (a formatter) is not recorded; `LOOM_CHECK_REUSE=0` and `CI` always run the check; a damaged record runs the check; old records are not reused and are pruned; and the skip line names the time and the way to force a run.
+`mise run devtel-test` runs `scripts/devtel/tests/test_reuse.py`, which works in a temporary git repository and tests: a pass is reused on the same key; any change to the tree, tool versions, a listed variable, or a Cargo configuration file runs the check; a failure is never recorded; a check that changes the tree (a formatter) is not recorded; `KUDELMA_CHECK_REUSE=0` and `CI` always run the check; a damaged record runs the check; old records are not reused and are pruned; and the skip line names the time and the way to force a run.

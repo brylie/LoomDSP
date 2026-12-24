@@ -1,0 +1,29 @@
+[package]
+name = "kudelma-analysis"
+description = "Measurements on recorded Kudelma audio (peak, clipping, steps, and DC), and reading and writing WAV files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "dsp", "analysis", "wav", "qa"]
+categories = ["multimedia::audio"]
+
+[dependencies]
+kudelma-core.workspace = true
+kudelma-dsp.workspace = true
+hound.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The identity of each file a review reads.
+sha2.workspace = true
+
+[dev-dependencies]
+# Not `kudelma_test::TempDir`: kudelma-test depends on this crate, so that would be a
+# cycle.
+tempfile.workspace = true
+
+[lints]
+workspace = true

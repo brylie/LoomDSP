@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the health of the LoomDSP test suite for a test review.
+"""Measure the health of the Kudelma test suite for a test review.
 
 Prints Markdown (or JSON with --json). The numbers are a map of where to
 look, not findings: a slow test that renders a whole patch may be fine.
@@ -51,7 +51,7 @@ BUSY = 1.0
 # Load per core above which the full local run is refused without --force.
 TOO_LOADED = 1.5
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-# nextest result line: "PASS [   0.024s] (   1/4450) loom-analysis tests::name"
+# nextest result line: "PASS [   0.024s] (   1/4450) kudelma-analysis tests::name"
 RESULT = re.compile(
     r"^\s*(PASS|FAIL|FLAKY|TRY \d+ \w+|SLOW|TIMEOUT|LEAK|SIGSEGV|SIGABRT|ABORT)\s*"
     r"\[\s*([\d.]+)s\]\s*(?:\(\s*\d+/\d+\))?\s+(\S+)\s+(\S+)"
@@ -127,7 +127,7 @@ PATTERNS = {
     "sleep": re.compile(r"\bthread::sleep\b|\bsleep\(Duration"),
     "poll": re.compile(r"\brecv_timeout\b|\.elapsed\(\)\s*[<>]|Instant::now\(\)\s*\+|\bdeadline\b"),
     "temp folder": re.compile(r"\btemp_dir\(\)|\btempfile\b|\bTempDir\b|\bmkdtemp\b"),
-    "GPU": re.compile(r"\brequest_adapter\b|\bLOOM_REQUIRE_GPU\b|\bwgpu::Instance\b|\bheadless_device\b|\bcapture\("),
+    "GPU": re.compile(r"\brequest_adapter\b|\bKUDELMA_REQUIRE_GPU\b|\bwgpu::Instance\b|\bheadless_device\b|\bcapture\("),
     "audio device": re.compile(r"\bcpal::\b|\bdefault_host\(\)|\bdefault_output_device\b"),
     "system fonts": re.compile(r"\bload_system_fonts\b|\bsystem_fonts\b|\bFontCollection::new\b|\bfontdb\b"),
     "environment": re.compile(r"\benv::var\(\s*\"(HOME|USER|TMPDIR|XDG_[A-Z_]+|APPDATA)\""),
@@ -437,7 +437,7 @@ def coverage(root: Path, run_id: str | None, lcov: Path | None) -> dict:
             return {"available": False, "why": "no CI run to read the coverage artifact from"}
         # The artifact is about 24 MB. It goes in a folder that is removed
         # afterwards, so this review does not add to the temp folder it checks.
-        with tempfile.TemporaryDirectory(prefix="loom-test-review-") as folder:
+        with tempfile.TemporaryDirectory(prefix="kudelma-test-review-") as folder:
             if gh("run", "download", run_id, "-n", "coverage", "-D", folder) is None:
                 return {"available": False, "why": f"run {run_id} has no `coverage` artifact (expired, or the job failed)"}
             report = coverage(root, run_id, Path(folder) / "lcov.info")
@@ -585,7 +585,7 @@ def probe(root: Path, ci_tests: dict[str, float], repeat: int, timeout: float, o
     binary's floor; the others sample the setup its tests share, which is
     where a harness's cost hides. The temp-folder sweep of 2026-11 ran only
     in tests that opened the UI harness: the fastest and the median test of
-    `loom-app` missed it, and only the 90th-percentile pick caught it. Each runs `repeat` times with the shared
+    `kudelma-app` missed it, and only the 90th-percentile pick caught it. Each runs `repeat` times with the shared
     temp folder and `repeat` times with an empty one. Wall time depends on
     the load; user and kernel CPU time much less, and kernel time far above
     user time points at file-system work such as walking a folder.
@@ -631,7 +631,7 @@ def probe_one(binary: dict, test: str, label: str, ci_tests: dict[str, float], r
     env = dict(os.environ, CARGO_MANIFEST_DIR=binary["cwd"], NEXTEST="1", RUST_TEST_THREADS="1")
     before = load()
     shared = [run_once(binary["path"], test, binary["cwd"], env, timeout) for _ in range(repeat)]
-    empty_dir = tempfile.mkdtemp(prefix="loom-test-review-")
+    empty_dir = tempfile.mkdtemp(prefix="kudelma-test-review-")
     clean_env = dict(env, TMPDIR=empty_dir, TMP=empty_dir, TEMP=empty_dir)
     clean = [run_once(binary["path"], test, binary["cwd"], clean_env, timeout) for _ in range(repeat)]
     # What one run left behind: the folder held all `repeat` runs.
@@ -793,7 +793,7 @@ def markdown(report: dict) -> str:
             f"commit `{ci_commit or '?'}`, not `{report['commit']}`, so line numbers may have moved"
         out.append(f"Total {cov['total_percent']}% of lines, test files left out. Measured by CI on {same}. "
                    "Unrun public functions: `pub fn` with no line of its body run; never `pub(crate)`, `const fn`, or "
-                   "`#[inline]` (llvm-cov does not count those when another crate calls them). In the `loom-app` "
+                   "`#[inline]` (llvm-cov does not count those when another crate calls them). In the `kudelma-app` "
                    "binary, `pub` is still private to the crate.\n")
         out.append(table(["Crate", "Lines", "Covered %", "Public fns never run"],
                          [[r["crate"], r["lines"], r["percent"], r["unrun_pub_fns"]] for r in cov["crates"]]))

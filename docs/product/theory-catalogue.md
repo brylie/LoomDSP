@@ -1,10 +1,10 @@
 # Theory Catalogue
 
-The theory catalogue lists the music theory LoomDSP plans to hold in its `loom-theory` crate, in our own words. It is the long list of what the crate can grow into, so each idea has a home before anyone designs it. The [module catalogue](module-catalogue.md) says which modules a player gets; this catalogue says which pieces of theory those modules can share.
+The theory catalogue lists the music theory Kudelma plans to hold in its `kudelma-theory` crate, in our own words. It is the long list of what the crate can grow into, so each idea has a home before anyone designs it. The [module catalogue](module-catalogue.md) says which modules a player gets; this catalogue says which pieces of theory those modules can share.
 
 Status: **Draft** (2026-12-04). Open for discussion.
 
-- **Decision behind it:** [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory lives in `loom-theory`).
+- **Decision behind it:** [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory lives in `kudelma-theory`).
 - **How it is written:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room). Entries name ideas from music theory, not from other products.
 
 ## How to read it
@@ -29,17 +29,17 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 
 | ID | Capability | What it is | Used by | Status | Source |
 |---|---|---|---|---|---|
-| TH-PITCH-01 | Equal divisions | Divides an interval, usually the octave, into any number of equal steps, and gives the pitch of each step. | MT-PITCH-03, FR-LIB-29 | Built (`loom-theory`) | Textbook |
-| TH-PITCH-02 | Just ratios | Steps given as whole-number frequency ratios, such as 3/2 and 5/4, and their pitches. | MT-PITCH-03, FR-LIB-29 | Built (`loom-theory`) | Textbook |
-| TH-PITCH-03 | Cents | Converts a frequency ratio to cents, and cents to LoomDSP's pitch units (0.1 per octave). | MT-PITCH-03, MT-PITCH-01 | Built (`loom-theory`) | Textbook |
-| TH-PITCH-04 | Scale step pitch | The pitch of any step of a tuning, counted from a root, across octaves or other repeat intervals. | MT-PITCH-02, MT-SEQ-01, MT-NOTE-02 | Built (`loom-theory`) | Textbook |
-| TH-PITCH-05 | Scala scale files | Reads a `.scl` scale description from text into a tuning, with no file access. | MT-PITCH-03, FR-LIB-29 | Built (`loom-theory`) | Standard |
+| TH-PITCH-01 | Equal divisions | Divides an interval, usually the octave, into any number of equal steps, and gives the pitch of each step. | MT-PITCH-03, FR-LIB-29 | Built (`kudelma-theory`) | Textbook |
+| TH-PITCH-02 | Just ratios | Steps given as whole-number frequency ratios, such as 3/2 and 5/4, and their pitches. | MT-PITCH-03, FR-LIB-29 | Built (`kudelma-theory`) | Textbook |
+| TH-PITCH-03 | Cents | Converts a frequency ratio to cents, and cents to Kudelma's pitch units (0.1 per octave). | MT-PITCH-03, MT-PITCH-01 | Built (`kudelma-theory`) | Textbook |
+| TH-PITCH-04 | Scale step pitch | The pitch of any step of a tuning, counted from a root, across octaves or other repeat intervals. | MT-PITCH-02, MT-SEQ-01, MT-NOTE-02 | Built (`kudelma-theory`) | Textbook |
+| TH-PITCH-05 | Scala scale files | Reads a `.scl` scale description from text into a tuning, with no file access. | MT-PITCH-03, FR-LIB-29 | Built (`kudelma-theory`) | Standard |
 | TH-PITCH-06 | Scala keyboard maps | Reads a `.kbm` keyboard map: which key plays which step, and the reference key and pitch. | MT-PITCH-03 | Idea | Standard |
 | TH-PITCH-07 | MIDI Tuning Standard | Reads and writes tuning messages, so outside instruments can share a tuning. | MT-PITCH-03, FR-LIB-29 | Idea | Standard |
 | TH-PITCH-08 | Reference pitch | The pitch of a reference note, such as A at 440 Hz, and the move of a whole tuning to another reference. | MT-PITCH-03 | Idea | Standard |
 | TH-PITCH-09 | Microtonal steps | Steps smaller than a semitone, and their names, in tunings with many divisions. | MT-PITCH-03, MT-PITCH-02 | Idea | Textbook |
 | TH-PITCH-10 | Nearest step | Finds the step of a scale nearest to a pitch, with a margin so a pitch near the middle does not flicker between two steps. | MT-PITCH-02, MT-FX-17 | Planned (batch G) | Textbook |
-| TH-PITCH-11 | Move by scale steps | Moves a pitch a whole number of notes along a scale, counted from the scale note at or below it, keeping its distance from that note. | MT-PITCH-01, MT-NOTE-05, MT-NOTE-04 | Built (`loom-theory`, `snap::steps_from`) | Textbook |
+| TH-PITCH-11 | Move by scale steps | Moves a pitch a whole number of notes along a scale, counted from the scale note at or below it, keeping its distance from that note. | MT-PITCH-01, MT-NOTE-05, MT-NOTE-04 | Built (`kudelma-theory`, `snap::steps_from`) | Textbook |
 
 ## Intervals and spelling
 
@@ -65,11 +65,11 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | ID | Capability | What it is | Used by | Status | Source |
 |---|---|---|---|---|---|
 | TH-CHORD-01 | Chord symbols | Reads a chord symbol, such as Am7 or C/G, into its root, quality, and added notes, and writes one back. | MT-NOTE-02, MT-SEQ-07, UC10 | Planned | Textbook |
-| TH-CHORD-02 | Chord resolution | Turns a chord into the notes it holds, in a scale or as fixed intervals. | MT-NOTE-02, MT-SEQ-07 | Built (`loom-theory`) | Textbook |
+| TH-CHORD-02 | Chord resolution | Turns a chord into the notes it holds, in a scale or as fixed intervals. | MT-NOTE-02, MT-SEQ-07 | Built (`kudelma-theory`) | Textbook |
 | TH-CHORD-03 | Quality, extensions, and alterations | Triad qualities, sevenths, ninths and beyond, and raised or lowered notes. | MT-NOTE-02 | Idea | Textbook |
-| TH-CHORD-04 | Inversions | Which chord note is lowest: root position, first inversion, and so on. | MT-NOTE-02 | Built (`loom-theory`) | Textbook |
+| TH-CHORD-04 | Inversions | Which chord note is lowest: root position, first inversion, and so on. | MT-NOTE-02 | Built (`kudelma-theory`) | Textbook |
 | TH-CHORD-05 | Slash chords | A chord over a named bass note that may not belong to it. | MT-NOTE-02, UC10 | Idea | Textbook |
-| TH-CHORD-06 | Voicings | How a chord's notes are spread over octaves: close, open, and wide spreads. | MT-NOTE-02, MT-NOTE-03 | Built (`loom-theory`) | Textbook |
+| TH-CHORD-06 | Voicings | How a chord's notes are spread over octaves: close, open, and wide spreads. | MT-NOTE-02, MT-NOTE-03 | Built (`kudelma-theory`) | Textbook |
 | TH-CHORD-07 | Chord finder | Names the chord a group of notes makes, best match first. | UC10 | Idea | Paper |
 
 ## Harmony
@@ -120,9 +120,9 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | ID | Capability | What it is | Used by | Status | Source |
 |---|---|---|---|---|---|
 | TH-RHY-01 | Metre and accent | Strong and weak beats from a time signature, and their weight. | MT-SEQ-04, MT-NOTE-05 | Idea | Textbook |
-| TH-RHY-02 | Euclidean rhythms | Spreads a number of hits as evenly as possible over a number of steps. It stays in `loom-dsp`, where it is built. | MT-GATE-02 | Built (`loom-dsp`) | Paper |
+| TH-RHY-02 | Euclidean rhythms | Spreads a number of hits as evenly as possible over a number of steps. It stays in `kudelma-dsp`, where it is built. | MT-GATE-02 | Built (`kudelma-dsp`) | Paper |
 | TH-RHY-03 | Necklace rhythms | Rhythms counted the same under rotation, and how to list or choose them. | MT-GATE-02, MT-SEQ-04 | Idea | Paper |
-| TH-RHY-04 | Polyrhythm and polymeter | Two or more pulses against each other, and lanes of different lengths, and where they meet again. The lanes' meeting point is built in `loom.seq.lanes` ([polymeter](../learn/polymeter.md)). | MT-SEQ-01, FR-LIB-14 | Built (`loom-modules`) | Textbook |
+| TH-RHY-04 | Polyrhythm and polymeter | Two or more pulses against each other, and lanes of different lengths, and where they meet again. The lanes' meeting point is built in `core.seq.lanes` ([polymeter](../learn/polymeter.md)). | MT-SEQ-01, FR-LIB-14 | Built (`kudelma-modules`) | Textbook |
 | TH-RHY-05 | Swing and groove | Moves off-beats later, or each step by its own amount, from a stored shape. | MT-SEQ-01, MT-NOTE-05 | Idea | Paper |
 | TH-RHY-06 | Subdivision | Splits a beat into equal parts, tuplets included. | MT-SEQ-01 | Idea | Textbook |
 

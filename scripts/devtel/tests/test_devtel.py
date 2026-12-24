@@ -34,16 +34,16 @@ class StoreTestCase(unittest.TestCase):
             # Reuse is off here, so these tests never write pass records into
             # the repository they run in (test_reuse.py tests it).
             {
-                "LOOM_DEVTEL_DIR": os.path.join(self.dir, "store"),
-                "LOOM_DEVTEL": "1",
-                "LOOM_DEVTEL_NO_FORK": "1",
-                "LOOM_CHECK_REUSE": "0",
+                "KUDELMA_DEVTEL_DIR": os.path.join(self.dir, "store"),
+                "KUDELMA_DEVTEL": "1",
+                "KUDELMA_DEVTEL_NO_FORK": "1",
+                "KUDELMA_CHECK_REUSE": "0",
                 # No snapshot of this machine's mbx store at each import.
-                "LOOM_MBX": "0",
+                "KUDELMA_MBX": "0",
             },
         )
         self.env.start()
-        for name in ("TRACEPARENT", "LOOM_DEVTEL_SESSION", "CLAUDE_ENV_FILE", "MISE_TASK_NAME"):
+        for name in ("TRACEPARENT", "KUDELMA_DEVTEL_SESSION", "CLAUDE_ENV_FILE", "MISE_TASK_NAME"):
             os.environ.pop(name, None)
 
     def tearDown(self):
@@ -108,7 +108,7 @@ class EncodingTests(unittest.TestCase):
 
     def test_project_prefix_matches_claude_code_folders(self):
         """Claude Code turns every character but letters and digits into a dash."""
-        self.assertEqual(devtel.claude_project_prefix("/Users/a/code/LoomDSP"), "-users-a-code-loomdsp")
+        self.assertEqual(devtel.claude_project_prefix("/Users/a/code/Kudelma"), "-users-a-code-kudelma")
 
 
 class GitTraceTests(unittest.TestCase):
@@ -163,12 +163,12 @@ class SwitchTests(unittest.TestCase):
     """When recording is on."""
 
     def test_off_in_ci_unless_asked(self):
-        """CI turns recording off; LOOM_DEVTEL=1 turns it back on; 0 always wins."""
-        with mock.patch.dict(os.environ, {"CI": "true", "LOOM_DEVTEL": ""}):
+        """CI turns recording off; KUDELMA_DEVTEL=1 turns it back on; 0 always wins."""
+        with mock.patch.dict(os.environ, {"CI": "true", "KUDELMA_DEVTEL": ""}):
             self.assertFalse(devtel.enabled())
-        with mock.patch.dict(os.environ, {"CI": "true", "LOOM_DEVTEL": "1"}):
+        with mock.patch.dict(os.environ, {"CI": "true", "KUDELMA_DEVTEL": "1"}):
             self.assertTrue(devtel.enabled())
-        with mock.patch.dict(os.environ, {"CI": "", "LOOM_DEVTEL": "0"}):
+        with mock.patch.dict(os.environ, {"CI": "", "KUDELMA_DEVTEL": "0"}):
             self.assertFalse(devtel.enabled())
 
 
@@ -198,12 +198,12 @@ class WriterTests(StoreTestCase):
             self.assertEqual(devtel.parse_traceparent(handle.read()), ("a" * 32, span["spanId"]))
 
     def test_run_skips_the_tree_hash_when_asked(self):
-        """LOOM_DEVTEL_TREE=0 records the span with no tree, for a cheap step."""
-        os.environ["LOOM_DEVTEL_TREE"] = "0"
+        """KUDELMA_DEVTEL_TREE=0 records the span with no tree, for a cheap step."""
+        os.environ["KUDELMA_DEVTEL_TREE"] = "0"
         try:
             self.assertEqual(devtel.run_step("demo", ["sh", "-c", "exit 0"]), 0)
         finally:
-            del os.environ["LOOM_DEVTEL_TREE"]
+            del os.environ["KUDELMA_DEVTEL_TREE"]
         (span,) = self.spool_spans("hooks")
         self.assertFalse(attributes_of(span).get("loom.devtel.tree"))
 
@@ -214,7 +214,7 @@ class WriterTests(StoreTestCase):
     def test_run_sh_runs_directly_when_off(self):
         """With devtel off, run.sh runs the command and records nothing."""
         script = os.path.join(os.path.dirname(devtel.__file__), "run.sh")
-        env = dict(os.environ, LOOM_DEVTEL="0")
+        env = dict(os.environ, KUDELMA_DEVTEL="0")
         result = subprocess.run(["sh", script, "demo", "sh", "-c", "echo hi; exit 4"], env=env, capture_output=True, text=True)
         self.assertEqual((result.returncode, result.stdout), (4, "hi\n"))
         self.assertEqual(self.spool_spans("hooks"), [])
@@ -237,7 +237,7 @@ class WriterTests(StoreTestCase):
             text = handle.read()
         root = devtel.session_root_span_id(SESSION)
         self.assertIn("export TRACEPARENT=00-%s-%s-01" % (devtel.session_trace_id(SESSION), root), text)
-        self.assertIn("export LOOM_DEVTEL_SESSION=%s" % SESSION, text)
+        self.assertIn("export KUDELMA_DEVTEL_SESSION=%s" % SESSION, text)
 
     def test_hook_survives_bad_input(self):
         """The hook entry point exits 0 on input that is not JSON."""
@@ -276,7 +276,7 @@ class MbxTests(StoreTestCase):
 
     def test_a_snapshot_records_the_lifetime_totals(self):
         """One span in the mbx spool holds the counters, compiler time in ms."""
-        os.environ["LOOM_MBX"] = fake_mbx(self.dir, MBX_REPORT)
+        os.environ["KUDELMA_MBX"] = fake_mbx(self.dir, MBX_REPORT)
         devtel.record_mbx_stats()
         spans = self.spool_spans("mbx")
         self.assertEqual(len(spans), 1)
@@ -291,11 +291,11 @@ class MbxTests(StoreTestCase):
         self.assertEqual(attributes["loom.mbx.since"], "1797714341")
 
     def test_no_mbx_or_a_failed_one_records_nothing(self):
-        """LOOM_MBX=0, a failing mbx, or a missing one leave no span."""
+        """KUDELMA_MBX=0, a failing mbx, or a missing one leave no span."""
         devtel.record_mbx_stats()
-        os.environ["LOOM_MBX"] = fake_mbx(self.dir, MBX_REPORT, code=1)
+        os.environ["KUDELMA_MBX"] = fake_mbx(self.dir, MBX_REPORT, code=1)
         devtel.record_mbx_stats()
-        os.environ["LOOM_MBX"] = os.path.join(self.dir, "missing")
+        os.environ["KUDELMA_MBX"] = os.path.join(self.dir, "missing")
         devtel.record_mbx_stats()
         self.assertEqual(self.spool_spans("mbx"), [])
 
@@ -308,7 +308,7 @@ class ArchiveTests(StoreTestCase):
         """Write a made-up transcript, subagent file, and task span."""
         super().setUp()
         projects = os.path.join(self.dir, "projects")
-        os.environ["LOOM_DEVTEL_CLAUDE_PROJECTS"] = projects
+        os.environ["KUDELMA_DEVTEL_CLAUDE_PROJECTS"] = projects
         folder = os.path.join(projects, devtel.claude_project_prefix(devtel.repo_root()) + "--claude-worktrees-demo")
         os.makedirs(os.path.join(folder, SESSION, "subagents"))
         self.transcript = os.path.join(folder, SESSION + ".jsonl")
@@ -369,7 +369,7 @@ class ArchiveTests(StoreTestCase):
         snapshot(start + 48 * hour, 2, 4, 0, 6, 1)
         devtel.emit("tests", "tests", [devtel.span(devtel.new_trace_id(), devtel.new_span_id(), None,
                                                    "test build", start, start + 90 * 10**9, {})])
-        os.environ["LOOM_MBX"] = fake_mbx(self.dir, MBX_REPORT)
+        os.environ["KUDELMA_MBX"] = fake_mbx(self.dir, MBX_REPORT)
         self.assertEqual(devtel.import_all(quiet=True), 0)
         # The import took one snapshot of its own, from the stand-in mbx.
         imported = self.query("select count(*) as n from spool_spans where name = 'mbx stats'")[0]["n"]

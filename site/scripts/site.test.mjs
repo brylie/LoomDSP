@@ -40,7 +40,7 @@ test("site links resolve under the configured Pages base", () => {
 test("the directory and every patch lead to help with the right examples", () => {
   const directory = page("modules/");
   for (const file of readdirSync("../docs/modules")) {
-    if (!file.startsWith("loom.") || !file.endsWith(".md")) continue;
+    if (!file.startsWith("core.") || !file.endsWith(".md")) continue;
     const id = file.slice(0, -3);
     const link = `href="${base}modules/${id}/"`;
     const html = page(`modules/${id}/`);
@@ -97,7 +97,7 @@ test("the desktop walkthrough links to real controls and full-size views", () =>
   assert.equal(section.match(/type="radio"/g)?.length, 4);
   assert.equal(section.match(/<dialog /g)?.length, 4);
   const patch = detail("polymeter");
-  for (const id of ["loom.seq.lanes", "loom.filter.multimode", "loom.mix.mixer"]) {
+  for (const id of ["core.seq.lanes", "core.filter.multimode", "core.mix.mixer"]) {
     assert.ok(patch.modules.some((kind) => kind.startsWith(id + "@")));
     assert.ok(section.includes(`href="${base}modules/${id}/"`));
   }
@@ -112,10 +112,10 @@ test("the desktop walkthrough links to real controls and full-size views", () =>
 /** Module guides enlarge their desktop panels in place. Slot roles have no panel to draw. */
 test("each module has a full-size panel and slot roles have none", () => {
   for (const file of readdirSync("../docs/modules")) {
-    if (!file.startsWith("loom.") || !file.endsWith(".md")) continue;
+    if (!file.startsWith("core.") || !file.endsWith(".md")) continue;
     const id = file.slice(0, -3);
     const html = page(`modules/${id}/`);
-    if (id.startsWith("loom.role.")) {
+    if (id.startsWith("core.role.")) {
       assert.ok(!html.includes("images/modules/"), id);
       continue;
     }
@@ -130,10 +130,10 @@ test("each module has a full-size panel and slot roles have none", () => {
  * Skip the startup fade and require a changing signal, not a DC offset. */
 test("every module example makes sound without devices", () => {
   for (const file of readdirSync("../docs/modules")) {
-    if (!file.startsWith("loom.") || !file.endsWith(".md")) continue;
+    if (!file.startsWith("core.") || !file.endsWith(".md")) continue;
     const id = file.slice(0, -3);
     const html = page(`modules/${id}/`);
-    if (id.startsWith("loom.role.")) {
+    if (id.startsWith("core.role.")) {
       assert.ok(!html.includes("data-example="), id);
       continue;
     }
@@ -191,10 +191,10 @@ test("the marked example keeps surrounding snippets and the rest of the guide", 
 
 /** The harp is the listening version. The pulse in the guide stays in the source. */
 test("All-Pass has live Time and Feedback controls below its still panel", () => {
-  const html = page("modules/loom.filter.all-pass/");
+  const html = page("modules/core.filter.all-pass/");
   const [intro, example] = html.split('<h2 id="example-patch">');
   assert.ok(!intro.includes('type="range"'));
   assert.ok(example.includes("Harp in the pines"));
   assert.ok(example.includes('>Time</label>') && example.includes('>Feedback</label>'));
-  assert.ok(example.indexOf("loom.osc.pulse") > example.indexOf("<details"));
+  assert.ok(example.indexOf("core.osc.pulse") > example.indexOf("<details"));
 });

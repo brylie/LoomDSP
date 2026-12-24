@@ -1,6 +1,6 @@
 # Envelope Specification
 
-How the Envelope (`loom.mod.envelope`) turns a gate into a level: its modes, its six stages, its loop, and what happens when the mode changes while it plays.
+How the Envelope (`core.mod.envelope`) turns a gate into a level: its modes, its six stages, its loop, and what happens when the mode changes while it plays.
 
 - **Kind:** living specification.
 - **Status:** Implemented (agreed in the navigator's D3 plan rulings, 2026-12-05).
@@ -9,7 +9,7 @@ How the Envelope (`loom.mod.envelope`) turns a gate into a level: its modes, its
 - **Prior art:** hardware and software envelope generators name their stages delay, attack, hold, decay, sustain, and release. We use the names and the order, not any product's design.
 - **Source:** E-mu Systems, *SoundFont Technical Specification*, version 2.04, 2006: section 8.1.2, generators 33 to 38 (the volume envelope's delay, attack, hold, decay, sustain, and release), and section 9.1.7, Envelope Generators. It is cited only for the order of the six stages and for what delay and hold mean. [Sources and departures](#sources-and-departures) lists where we differ.
 - **Issues:** [#35](https://github.com/brylie/LoomDSP/issues/35) (AD mode and curve), [#1027](https://github.com/brylie/LoomDSP/issues/1027) (AR, delay, hold, and loop).
-- **Code:** the stage machine in `crates/loom-dsp/src/envelope.rs`; the module, its panel, and its preview in `crates/loom-modules/src/env.rs`.
+- **Code:** the stage machine in `crates/kudelma-dsp/src/envelope.rs`; the module, its panel, and its preview in `crates/kudelma-modules/src/env.rs`.
 
 ## Goal
 
@@ -167,7 +167,7 @@ The source fixes the order of the six stages, and the meaning of a delay (a wait
 
 ## Acceptance criteria
 
-- [x] With no delay, no hold, and no loop, the envelope gives the same samples as the M1 envelope, bit for bit, through random gates, retriggers, resets, and changes between ADSR and AD, at three curves of 0 and above (`loom-dsp` test), and `envelope.wav` does not move. `envelope_ad.wav`, at curve -0.3, moved once, with the new shape below curve 0.
+- [x] With no delay, no hold, and no loop, the envelope gives the same samples as the M1 envelope, bit for bit, through random gates, retriggers, resets, and changes between ADSR and AD, at three curves of 0 and above (`kudelma-dsp` test), and `envelope.wav` does not move. `envelope_ad.wav`, at curve -0.3, moved once, with the new shape below curve 0.
 - [x] A delay and a hold of 0, 1, and 480 frames land the attack's and the decay's first steps on the frames the frame rules give. At 44.1 kHz, 10.4 frames take 10 and 10.6 take 11, and a time set below the frames already spent ends the stage on that frame.
 - [x] A release goes on through a delay sample for sample, also when the gate falls again during the delay. AD's decay goes on through a delay sample for sample, and a level that is not falling holds for the delay's frames.
 - [x] A retrigger during a delay starts it again; the gate falling during a delay releases in ADSR and AR and does nothing in AD; the gate falling during a hold releases in ADSR and does nothing in AD.

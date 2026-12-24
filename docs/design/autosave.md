@@ -9,14 +9,14 @@ The desktop app keeps a recovery copy of the open patch while it has unsaved cha
 - **Background:** none.
 - **Prior art:** most desktop editors keep a hidden copy of unsaved work and offer it after a crash. We use only that convention: a quiet background copy, and a question at the next start.
 - **Issues:** [#15](https://github.com/brylie/LoomDSP/issues/15).
-- **Code:** `crates/loom-app/src/recovery.rs` (folders, locks, the writer thread, the schedule, the offer), `App::boot` and `App::restored` in `boot.rs`, `App::autosave` in `lib.rs`, and `RunFiles` in `document.rs`. It reuses `Patch::from_graph` from `loom-patch` and `patch_file::save` from `loom-app`, finds the folders with `etcetera`, and formats times with `jiff`. Tests: `recovery/tests.rs` and `autosave_tests.rs`.
+- **Code:** `crates/kudelma-app/src/recovery.rs` (folders, locks, the writer thread, the schedule, the offer), `App::boot` and `App::restored` in `boot.rs`, `App::autosave` in `lib.rs`, and `RunFiles` in `document.rs`. It reuses `Patch::from_graph` from `kudelma-patch` and `patch_file::save` from `kudelma-app`, finds the folders with `etcetera`, and formats times with `jiff`. Tests: `recovery/tests.rs` and `autosave_tests.rs`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
 
 ## Goal
 
-> I have patched for an hour without saving. The app crashes, or my laptop runs out of battery while the app is open. When I start LoomDSP again, it tells me it found my unsaved patch from a few seconds before the crash, and one click brings it back.
+> I have patched for an hour without saving. The app crashes, or my laptop runs out of battery while the app is open. When I start Kudelma again, it tells me it found my unsaved patch from a few seconds before the crash, and one click brings it back.
 
 > On stage the app crashes in the middle of a set. I restart it, press Restore, and I am playing the same patch again within seconds.
 
@@ -57,11 +57,11 @@ All sessions share one recovery folder, in the operating system's per-user data 
 
 | OS | Folder |
 |---|---|
-| macOS | `~/Library/Application Support/LoomDSP/recovery/` |
-| Windows | `%LOCALAPPDATA%\LoomDSP\recovery\` |
-| Linux and other Unix | `$XDG_STATE_HOME/loomdsp/recovery/`, or `~/.local/state/loomdsp/recovery/` when `XDG_STATE_HOME` is unset, empty, or not an absolute path |
+| macOS | `~/Library/Application Support/Kudelma/recovery/` |
+| Windows | `%LOCALAPPDATA%\Kudelma\recovery\` |
+| Linux and other Unix | `$XDG_STATE_HOME/kudelma/recovery/`, or `~/.local/state/kudelma/recovery/` when `XDG_STATE_HOME` is unset, empty, or not an absolute path |
 
-*Why these folders:* macOS and Windows use the same base folder as [preferences](preferences.md#where-the-file-lives), so all LoomDSP files on one machine are in one place. On Linux the XDG specification separates settings (config) from data the app keeps between runs (state); a recovery copy is state.
+*Why these folders:* macOS and Windows use the same base folder as [preferences](preferences.md#where-the-file-lives), so all Kudelma files on one machine are in one place. On Linux the XDG specification separates settings (config) from data the app keeps between runs (state); a recovery copy is state.
 
 Inside it, one `scan.lock` file that instances lock briefly at start (see How the app knows the last run crashed), and **one folder per session**, named `<start time>-<process ID>`, for example `20261020T143005-48211`. Each session folder holds:
 
@@ -145,7 +145,7 @@ A clean exit deletes the session's own folder, as the last thing it does. So a f
 When there is an orphan with a recovery copy, the app asks a question in a native dialog as soon as its window is open, before it loads any patch. Until the answer, the window shows an empty patch, which makes no sound:
 
 > **Restore unsaved changes to "drone.ron"?**
-> LoomDSP did not close properly. A copy of your unsaved changes from 20 October, 14:31 was kept.
+> Kudelma did not close properly. A copy of your unsaved changes from 20 October, 14:31 was kept.
 > **[Restore]  [Discard]  [Not Now]**
 
 For a patch never saved, the name is `Untitled`. The time is `written`, in local time.
@@ -194,9 +194,9 @@ If `file` no longer exists, the question adds: `"drone.ron" no longer exists.` R
 
 | Restored patch | Current file | Unsaved mark | Title |
 |---|---|---|---|
-| Had a file, file unchanged since | The same file | Set | `* drone.ron - LoomDSP` |
-| Had a file, file changed or missing | None | Set | `* drone (recovered) - LoomDSP` |
-| Never saved | None | Set | `* Untitled - LoomDSP` |
+| Had a file, file unchanged since | The same file | Set | `* drone.ron - Kudelma` |
+| Had a file, file changed or missing | None | Set | `* drone (recovered) - Kudelma` |
+| Never saved | None | Set | `* Untitled - Kudelma` |
 
 - The status bar says `Restored unsaved changes from 20 October, 14:31.`
 - The patch is **always marked unsaved**. *Why:* it differs from what is on disk, or there is nothing on disk. The mark tells the player to save it.
@@ -263,7 +263,7 @@ On New or Open, after the question about unsaved changes, the session's copy (`i
 4. **Writing never stalls the UI and never touches the audio thread.** The UI thread only builds plain patch data; a writer thread does the I/O. *Why:* hard rule 1 for audio, and a frozen UI on stage is as bad as a crash.
 5. **Writes are atomic and in order.** Each file is written through a temporary file and a rename, and writes and deletes reach the disk in the order they were sent. *Why:* a crash during a write must leave the previous copy whole.
 6. **A restored patch is always marked unsaved, and never silently overwrites a file that changed since the copy.** *Why:* the player decides which version wins.
-7. **Recovery lives in `loom-app` only.** No engine crate reads or writes recovery files. *Why:* hard rule 6.
+7. **Recovery lives in `kudelma-app` only.** No engine crate reads or writes recovery files. *Why:* hard rule 6.
 8. **Non-interactive runs neither ask nor touch recovery files.** *Why:* tests and scripts must not block on a dialog or consume a user's copy.
 
 ## Acceptance criteria
@@ -280,7 +280,7 @@ Tests point `--recovery-dir` (or the function behind it) at a temporary folder. 
 - [ ] Given the offer, when Discard is chosen, the orphan folder is gone. When Not Now is chosen, the folder is unchanged and the offer appears at the next start.
 - [ ] Given an orphan with a current file unchanged since, when restored, then the current file is that file and the title shows the unsaved mark.
 - [ ] Given an orphan whose current file was modified after `file_modified`, then the offer carries the "has changed" line, and after Restore there is no current file and the saved file is unchanged.
-- [ ] Given an orphan for a never-saved patch, when restored, then the title is `* Untitled - LoomDSP`.
+- [ ] Given an orphan for a never-saved patch, when restored, then the title is `* Untitled - Kudelma`.
 - [ ] After a restore, the new session's `patch.ron` exists before the orphan folder is deleted.
 - [ ] Given an orphan whose `patch.ron` does not parse, when Restore is chosen, then the error appears, the app starts empty, and the orphan folder is unchanged.
 - [ ] Given a recovery folder that cannot be written, when a change is made, then the status bar shows the failure once and the app keeps running.
@@ -306,7 +306,7 @@ Tests point `--recovery-dir` (or the function behind it) at a temporary folder. 
 - Recovery for several windows (there is one window per app; see [files.md](files.md#out-of-scope)).
 - Forcing each copy to disk (`fsync`) before the rename. See Limitations.
 - A preference to change the timing or turn autosave off. The [preferences](preferences.md) window can gain one later.
-- Recovery in the web runtime and in `loom play` and `loom render`.
+- Recovery in the web runtime and in `kudelma play` and `kudelma render`.
 
 ## Limitations
 

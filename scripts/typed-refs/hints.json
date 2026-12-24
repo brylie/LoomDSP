@@ -1,265 +1,265 @@
 {
  "bind": [
   {
-   "file": "crates/loom-app/src/a11y/tests.rs",
+   "file": "crates/kudelma-app/src/a11y/tests.rs",
    "fn": "delay_words_under_lfo",
    "expr": "delay",
    "path": "fx::delay::DELAY"
   },
   {
-   "file": "crates/loom-app/src/clipboard/tests.rs",
+   "file": "crates/kudelma-app/src/clipboard/tests.rs",
    "fn": "a_duplicated_voice_sounds_like_one_built_by_hand",
    "expr": "join",
    "path": "mix::JOIN"
   },
   {
-   "file": "crates/loom-app/src/clipboard/tests.rs",
+   "file": "crates/kudelma-app/src/clipboard/tests.rs",
    "fn": "copy_unknown_module_remaps_named_links",
    "expr": "phase",
    "path": "phase::PHASE"
   },
   {
-   "file": "crates/loom-app/src/faces/number_line/tests.rs",
+   "file": "crates/kudelma-app/src/faces/number_line/tests.rs",
    "fn": "a_polyphonic_number_line_says_voice_1",
    "expr": "note",
    "path": "midi::NOTE_IN"
   },
   {
-   "file": "crates/loom-app/src/faces/phase_ring/tests.rs",
+   "file": "crates/kudelma-app/src/faces/phase_ring/tests.rs",
    "fn": "a_polyphonic_ring_says_voice_1",
    "expr": "note",
    "path": "midi::NOTE_IN"
   },
   {
-   "file": "crates/loom-app/src/faces/taps/tests.rs",
+   "file": "crates/kudelma-app/src/faces/taps/tests.rs",
    "fn": "a_modulated_tempo_gives_the_face_the_time_the_engine_plays",
    "expr": "delay",
    "path": "fx::delay::DELAY"
   },
   {
-   "file": "crates/loom-app/src/faces/tests.rs",
+   "file": "crates/kudelma-app/src/faces/tests.rs",
    "fn": "with_reduced_motion_each_snapshot_says_its_age_and_why",
    "expr": "meter",
    "path": "display::METER"
   },
   {
-   "file": "crates/loom-app/src/live/tests.rs",
+   "file": "crates/kudelma-app/src/live/tests.rs",
    "fn": "engine_telemetry_reaches_levels_and_traces",
    "expr": "ModuleId(3)",
    "path": "osc::SINE"
   },
   {
-   "file": "crates/loom-app/src/live/tests.rs",
+   "file": "crates/kudelma-app/src/live/tests.rs",
    "fn": "engine_telemetry_reaches_levels_and_traces",
    "expr": "ModuleId(4)",
    "path": "env::ENVELOPE"
   },
   {
-   "file": "crates/loom-app/src/live/tests.rs",
+   "file": "crates/kudelma-app/src/live/tests.rs",
    "fn": "meters_on_screen_get_probes_and_lose_them_off_screen",
    "expr": "ModuleId(3)",
    "path": "osc::SINE"
   },
   {
-   "file": "crates/loom-app/src/live/tests.rs",
+   "file": "crates/kudelma-app/src/live/tests.rs",
    "fn": "meters_on_the_subtractive_patch_rise_fall_and_change_colour",
    "expr": "meter",
    "path": "display::METER"
   },
   {
-   "file": "crates/loom-app/src/scene/live_positions/tests.rs",
+   "file": "crates/kudelma-app/src/scene/live_positions/tests.rs",
    "fn": "moved_to",
    "expr": "source",
    "path": "math::CONSTANT"
   },
   {
-   "file": "crates/loom-app/src/snapshot/tests.rs",
+   "file": "crates/kudelma-app/src/snapshot/tests.rs",
    "fn": "the_headless_run_shows_what_the_live_path_shows",
    "expr": "module",
    "path": "math::CONSTANT"
   },
   {
-   "file": "crates/loom-app/src/surface/app_tests.rs",
+   "file": "crates/kudelma-app/src/surface/app_tests.rs",
    "fn": "a_surface_says_the_delays_hold_in_its_own_words",
    "expr": "delay",
    "path": "fx::delay::DELAY"
   },
   {
-   "file": "crates/loom-app/src/tests.rs",
+   "file": "crates/kudelma-app/src/tests.rs",
    "fn": "a_step_name_does_not_outlive_its_edit",
    "expr": "vca",
    "path": "level::AMP"
   },
   {
-   "file": "crates/loom-app/src/tests.rs",
+   "file": "crates/kudelma-app/src/tests.rs",
    "fn": "panic_is_not_an_edit",
    "expr": "vca",
    "path": "level::AMP"
   },
   {
-   "file": "crates/loom-app/src/tests.rs",
+   "file": "crates/kudelma-app/src/tests.rs",
    "fn": "the_playing_engine_wakes_a_staged_commit_and_keeps_undo",
    "expr": "ids[0]",
    "path": "math::CONSTANT"
   },
   {
-   "file": "crates/loom-app/src/xy/app_tests.rs",
+   "file": "crates/kudelma-app/src/xy/app_tests.rs",
    "fn": "outputs",
    "expr": "ModuleId(xy)",
    "path": "display::XY"
   },
   {
-   "file": "crates/loom-host-desktop/src/tests.rs",
+   "file": "crates/kudelma-host-desktop/src/tests.rs",
    "fn": "mpe_zone_survives_engine_replacement_and_new_modules",
    "expr": "later",
    "path": "midi::NOTE_IN"
   },
   {
-   "file": "crates/loom-host-desktop/src/tests.rs",
+   "file": "crates/kudelma-host-desktop/src/tests.rs",
    "fn": "mpe_zone_survives_engine_replacement_and_new_modules",
    "expr": "out",
    "path": "io::AUDIO_OUT"
   },
   {
-   "file": "crates/loom-modules/tests/buffer_reader.rs",
+   "file": "crates/kudelma-modules/tests/buffer_reader.rs",
    "fn": "a_bar_phase_plays_one_loop_per_bar",
    "expr": "transport",
    "path": "transport::TRANSPORT"
   },
   {
-   "file": "crates/loom-modules/tests/buffer_reader.rs",
+   "file": "crates/kudelma-modules/tests/buffer_reader.rs",
    "fn": "an_assigned_marker_still_jumps",
    "expr": "reader",
    "path": "sample::READER"
   },
   {
-   "file": "crates/loom-modules/tests/buffer_reader.rs",
+   "file": "crates/kudelma-modules/tests/buffer_reader.rs",
    "fn": "new_audio_snaps_to_the_modulated_markers",
    "expr": "reader",
    "path": "sample::READER"
   },
   {
-   "file": "crates/loom-modules/tests/clock_logic.rs",
+   "file": "crates/kudelma-modules/tests/clock_logic.rs",
    "fn": "steps_follow_each_other_in_a_loop",
    "expr": "shaper",
    "path": "gate::SHAPER"
   },
   {
-   "file": "crates/loom-modules/tests/polyphony.rs",
+   "file": "crates/kudelma-modules/tests/polyphony.rs",
    "fn": "added_voices_start_reset_and_surviving_voices_keep_state",
    "expr": "split",
    "path": "voice::SPLIT"
   },
   {
-   "file": "crates/loom-modules/tests/quantise.rs",
+   "file": "crates/kudelma-modules/tests/quantise.rs",
    "fn": "an_all_off_own_lane_set_through_the_controller_passes_the_input",
    "expr": "quantiser",
    "path": "pitch::QUANTISE"
   },
   {
-   "file": "crates/loom-modules/tests/quantise.rs",
+   "file": "crates/kudelma-modules/tests/quantise.rs",
    "fn": "key_changes",
    "expr": "scale",
    "path": "pitch::SCALE"
   },
   {
-   "file": "crates/loom-modules/tests/quantise.rs",
+   "file": "crates/kudelma-modules/tests/quantise.rs",
    "fn": "own_ignores_the_key_but_follows_the_tuning",
    "expr": "scale",
    "path": "pitch::SCALE"
   },
   {
-   "file": "crates/loom-modules/tests/selector_stereo.rs",
+   "file": "crates/kudelma-modules/tests/selector_stereo.rs",
    "fn": "a_stereo_modulation_source_can_part_the_sides",
    "expr": "join",
    "path": "mix::JOIN"
   },
   {
-   "file": "crates/loom-modules/tests/selector_stereo.rs",
+   "file": "crates/kudelma-modules/tests/selector_stereo.rs",
    "fn": "a_stereo_modulation_source_can_part_the_sides",
    "expr": "selector",
    "path": "route::SELECTOR"
   },
   {
-   "file": "crates/loom-modules/tests/selector_stereo.rs",
+   "file": "crates/kudelma-modules/tests/selector_stereo.rs",
    "fn": "make_stereo",
    "expr": "join",
    "path": "mix::JOIN"
   },
   {
-   "file": "crates/loom-modules/tests/stereo_tools.rs",
+   "file": "crates/kudelma-modules/tests/stereo_tools.rs",
    "fn": "stereo_svf_matches_two_mono_filters",
    "expr": "filter",
    "path": "filter::SVF"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "a_fresh_transport_waits_for_a_low_run_cable",
    "expr": "b",
    "path": "ui::BUTTON"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "a_fresh_transport_waits_for_a_low_run_cable",
    "expr": "button.unwrap()",
    "path": "ui::BUTTON"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "a_fresh_transport_waits_for_a_low_run_cable",
    "expr": "t",
    "path": "transport::TRANSPORT"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "removing_the_run_cable_leaves_the_transport_as_it_was",
    "expr": "button",
    "path": "ui::BUTTON"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "removing_the_run_cable_leaves_the_transport_as_it_was",
    "expr": "t",
    "path": "transport::TRANSPORT"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "run_and_reset_inputs_are_read_on_the_grid",
    "expr": "t",
    "path": "transport::TRANSPORT"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "run_edited_off_and_on_after_the_cable_goes_starts",
    "expr": "button",
    "path": "ui::BUTTON"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "run_edited_off_and_on_after_the_cable_goes_starts",
    "expr": "t",
    "path": "transport::TRANSPORT"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "the_beat_follows_the_bottom_number",
    "expr": "t",
    "path": "transport::TRANSPORT"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "unpatched_phase_trigger_follows_the_running_bar",
    "expr": "b",
    "path": "ui::BUTTON"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "unpatched_phase_trigger_follows_the_running_bar",
    "expr": "button.unwrap()",
    "path": "ui::BUTTON"
   },
   {
-   "file": "crates/loom-modules/tests/transport.rs",
+   "file": "crates/kudelma-modules/tests/transport.rs",
    "fn": "unpatched_phase_trigger_follows_the_running_bar",
    "expr": "t",
    "path": "transport::TRANSPORT"

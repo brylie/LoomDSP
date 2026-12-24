@@ -1,22 +1,22 @@
 // The smallest playable instrument: a sine wave with an envelope.
-// Play it with: loom play patch-library/patches/sine.ron
+// Play it with: kudelma play patch-library/patches/sine.ron
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Sine",
         description: "The smallest playable instrument: a sine wave with an envelope.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["basics"],
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 3, kind: "loom.osc.sine@1"),
-        PatchModule(id: 4, kind: "loom.mod.envelope@1"),
-        PatchModule(id: 5, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
-        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 3, kind: "core.osc.sine@1"),
+        PatchModule(id: 4, kind: "core.mod.envelope@1"),
+        PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
+        PatchModule(id: 6, kind: "core.io.audio-out@1"),
         // The patch transport: 120 BPM, 4/4, running.
-        PatchModule(id: 7, kind: "loom.clock.transport@1"),
+        PatchModule(id: 7, kind: "core.clock.transport@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (3, "pitch")),

@@ -7,7 +7,7 @@ A development-only way for a script or an AI agent to drive the running app by n
 - **Decision behind it:** None. It builds on the plain-data UI snapshot ([ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md)).
 - **Use case and requirements:** Developer tooling. No user requirement.
 - **Issues:** [#207](https://github.com/brylie/LoomDSP/issues/207) (part 3), `press` and `arm`: [#256](https://github.com/brylie/LoomDSP/issues/256); pointer commands: [#251](https://github.com/brylie/LoomDSP/issues/251); lights, meters, and screenshot areas: [#254](https://github.com/brylie/LoomDSP/issues/254); stats and cut labels in the snapshot: [#234](https://github.com/brylie/LoomDSP/issues/234); places in the snapshot: [#250](https://github.com/brylie/LoomDSP/issues/250); `sample`: [#255](https://github.com/brylie/LoomDSP/issues/255); devices and stream health: [#26](https://github.com/brylie/LoomDSP/issues/26); script variables: [#340](https://github.com/brylie/LoomDSP/issues/340); related [#190](https://github.com/brylie/LoomDSP/issues/190) (accessibility).
-- **Code:** `crates/loom-app/src/control.rs` (commands and their types), `control/transport.rs` (socket and script lines), `control/run.rs` (running each command), `control/resolve.rs` (names in commands to ports, keys, and places on screen), `pointer.rs` (pointer commands), `targets.rs` (names); the clock and recorder it relies on are in `crates/loom-host-desktop`.
+- **Code:** `crates/kudelma-app/src/control.rs` (commands and their types), `control/transport.rs` (socket and script lines), `control/run.rs` (running each command), `control/resolve.rs` (names in commands to ports, keys, and places on screen), `pointer.rs` (pointer commands), `targets.rs` (names); the clock and recorder it relies on are in `crates/kudelma-host-desktop`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -18,7 +18,7 @@ An agent building a feature wants to check it in the real app: "select the filte
 
 - `--screenshot`, `--screenshot-window`, and `--dump-ui` show a still frame of a patch at start. With `--frames`, `--dump-ui` and `--screenshot-window` can run the engine for a while first, but they cannot show what happens after an edit or a note.
 - The headless `Ui` harness drives the real view, but only inside a Rust test.
-- Desktop automation can see and click the window of `LoomDSP.app`, and the window exposes an accessibility tree on macOS, Windows, and Linux (#190). On macOS, automation has been checked to find a control by name, read its value, and act on it through the tree; on Windows and Linux this is not checked yet. It cannot see the canvas's own state: what is under the pointer, a pinned badge, a drag in progress.
+- Desktop automation can see and click the window of `Kudelma.app`, and the window exposes an accessibility tree on macOS, Windows, and Linux (#190). On macOS, automation has been checked to find a control by name, read its value, and act on it through the tree; on Windows and Linux this is not checked yet. It cannot see the canvas's own state: what is under the pointer, a pinned badge, a drag in progress.
 
 The control channel fills the gap: commands by name into the running app, and replies with what the UI shows. It also tells pixel-based automation where a named control is, so its clicks land.
 
@@ -27,12 +27,12 @@ The control channel fills the gap: commands by name into the running app, and re
 Started with a flag naming a Unix domain socket, for example:
 
 ```sh
-loom-app patch-library/patches/subtractive.ron --fake-audio --control /tmp/loom.sock
+kudelma-app patch-library/patches/subtractive.ron --fake-audio --control /tmp/kudelma.sock
 ```
 
-Add `--record out.wav` to also save what the app plays, across `open` commands, until `quit`. `loom analyze out.wav` then measures it, for example to check that opening a patch gives no click ([audio QA harness](audio-qa.md#recording-the-whole-run)).
+Add `--record out.wav` to also save what the app plays, across `open` commands, until `quit`. `kudelma analyze out.wav` then measures it, for example to check that opening a patch gives no click ([audio QA harness](audio-qa.md#recording-the-whole-run)).
 
-Any client that can write lines to a Unix socket works, such as `nc -U /tmp/loom.sock` or `socat`. A client sends one JSON object per line and gets one JSON object per line back, in the same order. `id` is optional and comes back as it was sent:
+Any client that can write lines to a Unix socket works, such as `nc -U /tmp/kudelma.sock` or `socat`. A client sends one JSON object per line and gets one JSON object per line back, in the same order. `id` is optional and comes back as it was sent:
 
 ```text
 > {"id": 1, "cmd": "select", "modules": [4]}
@@ -64,7 +64,7 @@ Any client that can write lines to a Unix socket works, such as `nc -U /tmp/loom
 | `save_selection` | `path` | Saves the selection as a [saved group](sub-patches.md#saved-groups), as Save selection to library does after the dialog, named by the file's stem. Not an edit. Replies with no fields once the file is written, or the save failed, also when it [waits](module-data.md#a-save-that-waits). Fails at once during a drag; with `Nothing selected to save` when nothing is selected, and `Nothing to save: the Transport and port tiles are not saved in a group.` when only those are; with `Bass voice.ron is a sub-patch in your library. Choose another name.` when the file is a sub-patch in the library, and with `Bass voice.ron already exists and is not a saved group. Choose another name.` for any other file there that is not a group, also one that is not a patch; and when 16 commands wait for the same save | |
 | `note` | `note`, optional `velocity` (default 100), `on` | A MIDI note on or off on channel 1, as a MIDI port sends it | |
 | `cc` | `controller`, `value`, optional `channel` (1 to 16, default 1) | A MIDI control change. Replies once the engine has taken it and the app has applied it: mapped controls moved, or the armed parameter learned it | |
-| `key` | `key` (a character, or `escape`, `enter`, `tab`, `space`, `delete`, `backspace`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `f1`, `f2`, `f6`), optional `modifiers` (`cmd`, `ctrl`, `shift`, `alt`) | A key press and release, each on its own frame, sent to the window as a real key is: the window's layers hand each one to the shell as input (`Report::input`), one a frame, so it takes a real key's path: the runtime's Tab, an element's keys, its fields, then the app's shortcuts ([UI layer](ui-layer.md), section 6, rule 6). A character carries its text, unless Command or Ctrl is held. `cmd` is the platform's shortcut key: Command on a Mac and Ctrl elsewhere. `[` and `]` carry their place on the keyboard, as a US layout gives it, so a scripted bracket follows a cable as a real one does on every machine ([UI layer](ui-layer.md), section 1, Keys in `loom-ui-core`, rule 5). A widget can take it (the canvas takes Escape while a badge is pinned); what none takes goes to the app as the app's input listener routes it | |
+| `key` | `key` (a character, or `escape`, `enter`, `tab`, `space`, `delete`, `backspace`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `f1`, `f2`, `f6`), optional `modifiers` (`cmd`, `ctrl`, `shift`, `alt`) | A key press and release, each on its own frame, sent to the window as a real key is: the window's layers hand each one to the shell as input (`Report::input`), one a frame, so it takes a real key's path: the runtime's Tab, an element's keys, its fields, then the app's shortcuts ([UI layer](ui-layer.md), section 6, rule 6). A character carries its text, unless Command or Ctrl is held. `cmd` is the platform's shortcut key: Command on a Mac and Ctrl elsewhere. `[` and `]` carry their place on the keyboard, as a US layout gives it, so a scripted bracket follows a cable as a real one does on every machine ([UI layer](ui-layer.md), section 1, Keys in `kudelma-ui-core`, rule 5). A widget can take it (the canvas takes Escape while a badge is pinned); what none takes goes to the app as the app's input listener routes it | |
 | `type` | `text` | Types into the text field that has focus, one character at a time, as a keyboard does ([Typing text](#typing-text)). A typed `[` or `]` carries its place as `key` does, so both do the same. Refused when no text field has focus | |
 | `toolbar` | `button`: `new`, `learn` (MIDI learn), `hold` (Hold note), `panic` (Panic), `undo`, `redo`, `panel` (View › Panel), `sidebar` (the Sidebar button). While a question is open: its buttons, `save`, `dont-save`, `cancel`, `replace`, `quit-anyway`, or `ok`, and `panic` | Clicks a toolbar button by name, through the message it sends. Refused when the button is disabled, opens a dialog (rule 9), or is Add module (use `add`). Was `press` before [#392](https://github.com/brylie/LoomDSP/issues/392); `press` is now only the mouse button ([Pointer commands](#pointer-commands)) | |
 | `midi_options` | `target`: a mapped parameter (`"4:cutoff"`); optional `mode` (`absolute`, `pickup`, `relative`), `encoding` (`offset64`, `twos_complement`, `sign_bit`), `low`, `high`, `invert` | Changes the mapping's options, as its inspector rows do. Fields left out keep their value. One undo step | |
@@ -231,7 +231,7 @@ Example, the rate and buffer steps of Part 2:
 
 ### The `audio` field
 
-The `snapshot` reply gets a second field, `audio`, next to `snapshot`. It reads the callback counters of the stream that plays now (`CallbackStats` in `loom-host-desktop`).
+The `snapshot` reply gets a second field, `audio`, next to `snapshot`. It reads the callback counters of the stream that plays now (`CallbackStats` in `kudelma-host-desktop`).
 
 | Field | What it is |
 |---|---|
@@ -268,7 +268,7 @@ The `snapshot` reply gets a second field, `audio`, next to `snapshot`. It reads 
 
 ### Fake host
 
-The fake host in `crates/loom-app/src/devices.rs` gets a device that starts, makes a few callbacks, and then stops calling back, with no error. This is what the macOS rate change did. An app test opens it through `audio`, reads `snapshot` (`advanced` is true), and reads it again (`advanced` is false). The fake counts in steps, not on the clock, so the test needs no sleeps.
+The fake host in `crates/kudelma-app/src/devices.rs` gets a device that starts, makes a few callbacks, and then stops calling back, with no error. This is what the macOS rate change did. An app test opens it through `audio`, reads `snapshot` (`advanced` is true), and reads it again (`advanced` is false). The fake counts in steps, not on the clock, so the test needs no sleeps.
 
 ### Acceptance criteria
 
@@ -289,7 +289,7 @@ The fake host in `crates/loom-app/src/devices.rs` gets a device that starts, mak
 ### Out of scope
 
 - **A warning in the app** when the device stops calling back. The app could say so in the status bar, but that is a user feature for the preferences spec, not this tool. It is an open point there.
-- **Listening.** The script cannot hear a click at the device. `--record` and `loom analyze` cover what the engine plays.
+- **Listening.** The script cannot hear a click at the device. `--record` and `kudelma analyze` cover what the engine plays.
 
 ## Script variables
 
@@ -301,17 +301,17 @@ A script that names a device runs only on a machine with that device. `examples/
 
 `--control-script` replaces `${NAME}` in the string values of a command with the environment variable `NAME`, after the line is read as JSON and before the command runs.
 
-| In the script | `LOOM_RATE=96000` | Becomes |
+| In the script | `KUDELMA_RATE=96000` | Becomes |
 |---|---|---|
-| `"rate": "${LOOM_RATE}"` | the whole string is one variable | `"rate": 96000`, a number |
-| `"device": "${LOOM_DEVICE}"` with `LOOM_DEVICE=MOTU` | the whole string is one variable | `"device": "MOTU"`, a string |
+| `"rate": "${KUDELMA_RATE}"` | the whole string is one variable | `"rate": 96000`, a number |
+| `"device": "${KUDELMA_DEVICE}"` with `KUDELMA_DEVICE=MOTU` | the whole string is one variable | `"device": "MOTU"`, a string |
 | `"path": "${HOME}/out.png"` | the variable is part of a string | `"path": "/Users/ada/out.png"`, text |
 
 Example, Part 2 of the manual check on any machine:
 
 ```sh
-LOOM_DEVICE="MOTU" LOOM_RATE=96000 LOOM_BUFFER=64 \
-  cargo run --release -p loom-app -- examples/dev/check-drone.ron \
+KUDELMA_DEVICE="MOTU" KUDELMA_RATE=96000 KUDELMA_BUFFER=64 \
+  cargo run --release -p kudelma-app -- examples/dev/check-drone.ron \
   --preferences target/check-prefs.ron --control-script examples/dev/check-devices-part-2.jsonl
 ```
 
@@ -320,15 +320,15 @@ LOOM_DEVICE="MOTU" LOOM_RATE=96000 LOOM_BUFFER=64 \
 - **V1. Script files only.** The socket (`--control`) takes commands as they are sent. *Why:* a client on the socket is a program that can build its own command. A script file is the only form that cannot.
 - **V2. Inside string values only.** The line is parsed as JSON first, and only string values are searched, never keys or the raw text. *Why:* a value with a quote or a backslash in it, such as a Windows path, cannot break the JSON.
 - **V3. A whole-string variable keeps its type.** When a string is exactly one `${NAME}`, the value becomes a JSON number or `true` / `false` if it reads as one, and a string otherwise. A variable inside a longer string is always text. *Why:* `rate`, `buffer`, and `value` take numbers, and `on` takes a boolean. Without this, a script could not choose them.
-- **V4. An unset variable stops the script.** The reply is `ok: false` and names the variable, the script ends there, and the app quits with status 2. An empty variable counts as unset. There are no default values. *Why:* a silent default such as BlackHole is the bug this section fixes. Status 2 is "could not run", not "a check failed" (status 1), as for `loom analyze`.
+- **V4. An unset variable stops the script.** The reply is `ok: false` and names the variable, the script ends there, and the app quits with status 2. An empty variable counts as unset. There are no default values. *Why:* a silent default such as BlackHole is the bug this section fixes. Status 2 is "could not run", not "a check failed" (status 1), as for `kudelma analyze`.
 - **V5. Names are `[A-Z0-9_]`, starting with a letter.** `$` with anything else, such as `$5` or `${x}`, is left as it is. *Why:* environment variable names on every system fit this, and a price or a regular expression in a string stays as written.
-- **V6. The reply says what was used.** A reply to a command that had variables gets a `vars` field: each name and the value it had, for example `"vars": {"LOOM_DEVICE": "MOTU"}`. *Why:* the person reading the output sees which device the run used, without the replies growing for commands that had none.
+- **V6. The reply says what was used.** A reply to a command that had variables gets a `vars` field: each name and the value it had, for example `"vars": {"KUDELMA_DEVICE": "MOTU"}`. *Why:* the person reading the output sees which device the run used, without the replies growing for commands that had none.
 
 ### Acceptance criteria
 
 - [x] Unit tests for the replacement: a whole-string number, boolean, and string; a variable inside a longer string; two variables in one string; a quote and a backslash in a value; `$5` and `${x}` left alone; an unset and an empty variable refused with the variable's name.
-- [x] An app test runs a script file through `--control-script` with a variable set, and sees the command applied (for example `set` with `"value": "${LOOM_TEST_VALUE}"`).
-- [x] `examples/dev/check-devices-part-2.jsonl` uses `${LOOM_DEVICE}`, `${LOOM_RATE}`, and `${LOOM_BUFFER}`, and the manual check says to set them. Checked on macOS with two different devices, 2026-10-25: BlackHole 2ch at 96 kHz with 32 frames, and External Headphones at 96 kHz with 64 frames. Every snapshot after a change had `advanced: true`, and the app exited with status 0.
+- [x] An app test runs a script file through `--control-script` with a variable set, and sees the command applied (for example `set` with `"value": "${KUDELMA_TEST_VALUE}"`).
+- [x] `examples/dev/check-devices-part-2.jsonl` uses `${KUDELMA_DEVICE}`, `${KUDELMA_RATE}`, and `${KUDELMA_BUFFER}`, and the manual check says to set them. Checked on macOS with two different devices, 2026-10-25: BlackHole 2ch at 96 kHz with 32 frames, and External Headphones at 96 kHz with 64 frames. Every snapshot after a change had `advanced: true`, and the app exited with status 0.
 - [x] A script with an unset variable exits with status 2 and names it. Checked on macOS with `--fake-audio`, 2026-10-25.
 
 ### Out of scope

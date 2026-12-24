@@ -25,15 +25,15 @@ Patch(
     metadata: Metadata(
         name: "Shaken groove",
         description: "Maracas, tambourine, shaker, clave, and hand drum in a swung bar. Light shakes and strong accents differ in tone, not only in loudness.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "percussion", "rhythm", "swing"],
         license: "CC0-1.0",
         self_playing: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 100.0}, position: Some((0.0, 340.0))),
-        PatchModule(id: 2, kind: "loom.clock.clock@2", label: Some("Swung sixteenths"), params: {"note": "1/16", "swing": 0.58}, position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.seq.lanes@1", label: Some("Shakers and clave"), params: {"division": 1.0, "length": 1.0, "type2": "Gate", "type3": "Gate"}, data: {
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 100.0}, position: Some((0.0, 340.0))),
+        PatchModule(id: 2, kind: "core.clock.clock@2", label: Some("Swung sixteenths"), params: {"note": "1/16", "swing": 0.58}, position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "core.seq.lanes@1", label: Some("Shakers and clave"), params: {"division": 1.0, "length": 1.0, "type2": "Gate", "type3": "Gate"}, data: {
             "pattern": Pattern(lanes: [
                 // Maracas.
                 Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.55, 0.0, 0.4, 0.0, 1.0, 0.0, 0.4, 0.0, 0.55, 0.0, 0.45, 0.0, 1.0, 0.0, 0.6]),
@@ -45,21 +45,21 @@ Patch(
                 Steps(on: [0, 3, 6, 10, 12], values: [0.9, 0.0, 0.0, 0.75, 0.0, 0.0, 0.85, 0.0, 0.0, 0.0, 0.75, 0.0, 0.85]),
             ]),
         }, position: Some((440.0, 0.0))),
-        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Hand drum"), params: {"division": 1.0, "length": 0.5, "type2": "Value"}, data: {
+        PatchModule(id: 4, kind: "core.seq.lanes@1", label: Some("Hand drum"), params: {"division": 1.0, "length": 0.5, "type2": "Value"}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.3, 0.0, 0.15, 0.0, 0.85, 0.0, 0.15, 0.0, 0.3, 0.0, 0.15, 0.0, 0.75, 0.0, 0.9]),
                 Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [1.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.5, 0.0, 1.0, 0.0, 0.5, 0.0, 0.6, 0.0, 0.6]),
             ]),
         }, position: Some((440.0, 560.0))),
-        PatchModule(id: 5, kind: "loom.acoustic.shaker@1", label: Some("Maracas"), position: Some((1520.0, 0.0))),
-        PatchModule(id: 6, kind: "loom.acoustic.shaker@1", label: Some("Tambourine"), params: {"instrument": "Tambourine", "seed": 2.0}, position: Some((1520.0, 440.0))),
-        PatchModule(id: 7, kind: "loom.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker", "seed": 3.0}, position: Some((1520.0, 880.0))),
-        PatchModule(id: 8, kind: "loom.pitch.constant@1", label: Some("Clave pitch"), params: {"semitones": 34.0}, position: Some((1520.0, 1320.0))),
-        PatchModule(id: 9, kind: "loom.acoustic.bars-and-bells@1", label: Some("Clave"), params: {"instrument": "Xylophone", "ring": 0.3}, position: Some((1840.0, 1320.0))),
-        PatchModule(id: 10, kind: "loom.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1840.0, 1760.0))),
-        PatchModule(id: 11, kind: "loom.mix.mixer@1", label: Some("Shakers"), params: {"level1": 2.0, "level2": 0.556, "level3": 0.8}, position: Some((1940.0, 0.0))),
-        PatchModule(id: 12, kind: "loom.mix.mixer@1", label: Some("All"), params: {"level1": 1.35}, position: Some((2280.0, 0.0))),
-        PatchModule(id: 13, kind: "loom.io.audio-out@1", position: Some((2620.0, 0.0))),
+        PatchModule(id: 5, kind: "core.acoustic.shaker@1", label: Some("Maracas"), position: Some((1520.0, 0.0))),
+        PatchModule(id: 6, kind: "core.acoustic.shaker@1", label: Some("Tambourine"), params: {"instrument": "Tambourine", "seed": 2.0}, position: Some((1520.0, 440.0))),
+        PatchModule(id: 7, kind: "core.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker", "seed": 3.0}, position: Some((1520.0, 880.0))),
+        PatchModule(id: 8, kind: "core.pitch.constant@1", label: Some("Clave pitch"), params: {"semitones": 34.0}, position: Some((1520.0, 1320.0))),
+        PatchModule(id: 9, kind: "core.acoustic.bars-and-bells@1", label: Some("Clave"), params: {"instrument": "Xylophone", "ring": 0.3}, position: Some((1840.0, 1320.0))),
+        PatchModule(id: 10, kind: "core.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1840.0, 1760.0))),
+        PatchModule(id: 11, kind: "core.mix.mixer@1", label: Some("Shakers"), params: {"level1": 2.0, "level2": 0.556, "level3": 0.8}, position: Some((1940.0, 0.0))),
+        PatchModule(id: 12, kind: "core.mix.mixer@1", label: Some("All"), params: {"level1": 1.35}, position: Some((2280.0, 0.0))),
+        PatchModule(id: 13, kind: "core.io.audio-out@1", position: Some((2620.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (2, "phase"), to: (3, "phase")),

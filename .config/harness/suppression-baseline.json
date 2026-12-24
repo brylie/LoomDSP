@@ -1,18 +1,18 @@
 {
   "suppression_baseline": {
-    "loom-app": 46,
-    "loom-canvas": 4,
-    "loom-codecs": 17,
-    "loom-core": 70,
-    "loom-dsp": 2,
-    "loom-host-desktop": 3,
-    "loom-modules": 47,
-    "loom-patch": 34,
-    "loom-picture": 3,
-    "loom-rt": 2,
-    "loom-test": 1,
-    "loom-theory": 2,
-    "loom-ui": 8,
-    "loom-web": 1
+    "kudelma-app": 46,
+    "kudelma-canvas": 4,
+    "kudelma-codecs": 17,
+    "kudelma-core": 70,
+    "kudelma-dsp": 2,
+    "kudelma-host-desktop": 3,
+    "kudelma-modules": 47,
+    "kudelma-patch": 34,
+    "kudelma-picture": 3,
+    "kudelma-rt": 2,
+    "kudelma-test": 1,
+    "kudelma-theory": 2,
+    "kudelma-ui": 8,
+    "kudelma-web": 1
   }
 }

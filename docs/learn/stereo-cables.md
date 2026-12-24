@@ -1,6 +1,6 @@
 # Stereo cables
 
-Why LoomDSP works out which cables carry stereo instead of making every cable stereo, why most modules run as two copies, what happens when stereo meets an input that wants mono, and why a mono sound is panned but a stereo one is balanced.
+Why Kudelma works out which cables carry stereo instead of making every cable stereo, why most modules run as two copies, what happens when stereo meets an input that wants mono, and why a mono sound is panned but a stereo one is balanced.
 
 - **Specification:** [Stereo cables](../design/stereo.md)
 - **Decision:** [ADR-0020](../adr/0020-inferred-channel-count.md)
@@ -22,7 +22,7 @@ In Eurorack, stereo is two cables: one per side, often into a "dual" module that
 
 Most cables in a modular patch are not audio. They carry LFOs, envelopes, pitch, gates, and phases. An LFO is the same on both sides, so a stereo LFO cable is two copies of the same numbers. Computing it twice wastes CPU and memory, and in a large patch the waste is most of the work.
 
-So LoomDSP lets stereo exist only where something makes it: a stereo sample, a panner, a stereo reverb. From there it spreads only through inputs that ask for it, which are usually audio inputs. A module that receives stereo there runs once per side, so all its outputs become stereo, even an envelope or a gate it makes from the audio. Control inputs and modulation never start this on their own: a stereo cable into a cutoff input is averaged to one value, and the LFO cables around it stay mono.
+So Kudelma lets stereo exist only where something makes it: a stereo sample, a panner, a stereo reverb. From there it spreads only through inputs that ask for it, which are usually audio inputs. A module that receives stereo there runs once per side, so all its outputs become stereo, even an envelope or a gate it makes from the audio. Control inputs and modulation never start this on their own: a stereo cable into a cutoff input is averaged to one value, and the LFO cables around it stay mono.
 
 ## Why it is worked out when the patch compiles
 
@@ -58,9 +58,9 @@ The obvious answer is to add the two sides. It fails for the most common case, a
 | 0.5 | 0.0 | 0.5 | 0.25 | 0.5 |
 | 0.0 | 0.5 | 0.5 | 0.25 | 0.0 (lost) |
 
-Adding doubles the centred signal, which is a jump of 6 dB. Taking the left side silently loses anything panned right. The mean keeps a centred signal at its level and hears both sides, so LoomDSP downmixes audio to mono with the mean. (This is not wave folding, which bends a waveform to add harmonics. A downmix only mixes the two sides.)
+Adding doubles the centred signal, which is a jump of 6 dB. Taking the left side silently loses anything panned right. The mean keeps a centred signal at its level and hears both sides, so Kudelma downmixes audio to mono with the mean. (This is not wave folding, which bends a waveform to add harmonics. A downmix only mixes the two sides.)
 
-A fourth method is common in broadcast: equal power, `(left + right) / √2`. Two unrelated signals, such as the two sides of a wide reverb, add up in power rather than in level, so dividing by √2 keeps their loudness. But a centred mono signal comes back 3 dB louder. Patches feed control inputs with LFOs and envelopes far more often than with reverb tails, so LoomDSP keeps the mean.
+A fourth method is common in broadcast: equal power, `(left + right) / √2`. Two unrelated signals, such as the two sides of a wide reverb, add up in power rather than in level, so dividing by √2 keeps their loudness. But a centred mono signal comes back 3 dB louder. Patches feed control inputs with LFOs and envelopes far more often than with reverb tails, so Kudelma keeps the mean.
 
 ### A downmix can cancel
 
@@ -116,7 +116,7 @@ To place a mono sound between the speakers, a pan gives it to both sides at two 
 | Centre | 0.5, 0.5 (−6 dB each, a dip) | 0.707, 0.707 (−3 dB each) |
 | Hard right | 0, 1 | 0, 1 |
 
-A stereo sound is different: it already has its place on each side. Panning it would take 3 dB off both sides in the centre. A balance leaves the centre at unity and only lowers the side it turns away from. This is why the [Stereo Mixer](../modules/loom.mix.stereo.md) pans a mono cable and balances a stereo one.
+A stereo sound is different: it already has its place on each side. Panning it would take 3 dB off both sides in the centre. A balance leaves the centre at unity and only lowers the side it turns away from. This is why the [Stereo Mixer](../modules/core.mix.stereo.md) pans a mono cable and balances a stereo one.
 
 One more thing follows from constant power. If the stereo mix is summed back to mono, a centred sound gives 0.707 + 0.707 = 1.41, 3 dB more than a sound panned hard to one side, which gives 1.
 
@@ -128,7 +128,7 @@ A sound in the centre is the same on both sides, so it is all mid and has no sid
 
 This is what Width works on. It keeps the mid and scales the side: at 0 there is no side left, so both speakers play the mid and the sound is mono; at 100% nothing changes; above it the differences grow and the sound spreads out, while a centred voice stays where it is. A mono cable has no side at all, so Width cannot widen it: there is no difference to make bigger.
 
-LoomDSP takes the mean, not the sum divided by √2, so the mid is the same number a stereo cable [downmixes](#when-stereo-meets-a-mono-input) to. Mid/Side Split gives the two parts on mono cables, so a filter or a compressor can work on one of them, and Mid/Side Join puts them back together. The idea is old: A. D. Blumlein patented sum and difference stereo in 1931.
+Kudelma takes the mean, not the sum divided by √2, so the mid is the same number a stereo cable [downmixes](#when-stereo-meets-a-mono-input) to. Mid/Side Split gives the two parts on mono cables, so a filter or a compressor can work on one of them, and Mid/Side Join puts them back together. The idea is old: A. D. Blumlein patented sum and difference stereo in 1931.
 
 ## How other systems do it
 
@@ -136,4 +136,4 @@ LoomDSP takes the mean, not the sum divided by √2, so the mid is the same numb
 - **VCV Rack:** one cable can carry several channels, mostly for polyphony. Each module decides what to do with them, so the behaviour is per module.
 - **Bitwig Grid:** signals are stereo by default, so the player rarely thinks about it, and mono signals still travel as two channels.
 
-LoomDSP sits between these. Like Grid, the player does not manage stereo. Like Eurorack, a mono cable costs one channel.
+Kudelma sits between these. Like Grid, the player does not manage stereo. Like Eurorack, a mono cable costs one channel.

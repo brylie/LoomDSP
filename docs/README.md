@@ -1,8 +1,8 @@
-# LoomDSP Documentation
+# Kudelma Documentation
 
-This folder holds the guides, product requirements, and architecture decisions for LoomDSP.
+This folder holds the guides, product requirements, and architecture decisions for Kudelma.
 
-LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current phases and planned work.
+Kudelma is in early alpha. See the [roadmap](product/roadmap.md) for the current phases and planned work.
 
 ## Guides
 
@@ -21,7 +21,7 @@ LoomDSP is in early alpha. See the [roadmap](product/roadmap.md) for the current
 | [Contributing](../CONTRIBUTING.md) | Developers | Build, test, hooks, CI, and pull requests |
 | [Releasing](dev/releasing.md) | Maintainer | Cut a release candidate, check it, promote it, pull a bad one, and set the signing secrets |
 | [Module help pages](modules/README.md) | Everyone | One page per built-in module: ports, parameters, ranges, and notes |
-| [Learn](learn/README.md) | Everyone | The theory behind LoomDSP: phase, cycles, triggers, and why things work the way they do |
+| [Learn](learn/README.md) | Everyone | The theory behind Kudelma: phase, cycles, triggers, and why things work the way they do |
 
 ## Kinds of documents
 
@@ -32,7 +32,7 @@ Each kind of document has one job, so readers know what to trust and writers kno
 | **Decision (ADR)** | [`adr/`](adr/README.md) | One decision: context, options, the choice, consequences. | Frozen once accepted. A changed decision gets a new ADR that [refines or supersedes](adr/README.md#when-a-new-adr-changes-an-old-one) the old one. |
 | **Specification** | [`design/`](design/README.md) | How a feature works: behaviour, rules, acceptance criteria, out of scope, open points. | Written before the code ([spec first](design/README.md#spec-first)). Living: updated with the code it describes. |
 | **Product** | [`product/`](product/vision.md) | Vision, design philosophy, personas and use cases, requirements, roadmap, open questions. | Living. |
-| **Guide** | `guide/`, `dev/` | How to use LoomDSP, or how to work on it. | Living. |
+| **Guide** | `guide/`, `dev/` | How to use Kudelma, or how to work on it. | Living. |
 | **Explainer** | [`learn/`](learn/README.md) | The theory behind a feature: what the signal is, why the obvious approach fails, how other modular systems do it. | Living: updated with the behaviour it explains. |
 | **Benchmark** | [`benchmarks/`](benchmarks/) | Measurements on a stated machine and date. | Add new results; keep old ones for comparison. |
 | **Research** | [`research/`](research/2026-10-prior-art-survey.md) | What we learned from other products and sources, on a stated date. Non-normative: evidence, not decisions. | Frozen. Write a new snapshot instead of updating an old one. |
@@ -43,7 +43,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 
 | Document | Purpose |
 |---|---|
-| [Vision](product/vision.md) | Why LoomDSP exists, goals, non-goals, and success measures |
+| [Vision](product/vision.md) | Why Kudelma exists, goals, non-goals, and success measures |
 | [Design philosophy](product/philosophy.md) | The leanings behind the design, such as living systems and creativity by constraint, and how they trade off |
 | [Personas and use cases](product/personas-and-use-cases.md) | Who we build for and what they need to do |
 | [Functional requirements](product/requirements.md) | What the system must do, with IDs and priorities |
@@ -53,7 +53,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Module catalogue](product/module-catalogue.md) | Every planned module type, trait, and role, with stable IDs, phases, and requirements |
 | [Instrument catalogue](product/instrument-catalogue.md) | The acoustic instruments to play, in families, with their techniques and the order to build them |
 | [Instrument progress](product/instrument-progress.md) | Where each acoustic instrument stands: built, compared with a recording, refined, or accepted by ear |
-| [Theory catalogue](product/theory-catalogue.md) | The music theory modules share in `loom-theory`, with stable IDs, from built to idea |
+| [Theory catalogue](product/theory-catalogue.md) | The music theory modules share in `kudelma-theory`, with stable IDs, from built to idea |
 | [Glossary](product/glossary.md) | Shared vocabulary |
 
 ## Architecture

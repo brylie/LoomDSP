@@ -1,10 +1,10 @@
 # Phase and Cycles
 
-What a phase signal is, how LoomDSP finds the end of a cycle, and why the obvious ways to do it fail. For musicians and developers who are new to phase-driven patching.
+What a phase signal is, how Kudelma finds the end of a cycle, and why the obvious ways to do it fail. For musicians and developers who are new to phase-driven patching.
 
 - **Kind:** explainer.
 - **Used by:** [clock and transport specification](../design/clock.md) (Phase Trigger, Clock Divide), [arrangement specification](../design/arrangement.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signal model), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) (arrangement from phase).
-- **Code:** `loom_core::signal::WrapDetector`, `loom.phase.generator`, `loom.phase.trigger`.
+- **Code:** `kudelma_core::signal::WrapDetector`, `core.phase.generator`, `core.phase.trigger`.
 
 ## What a phase is
 
@@ -25,19 +25,19 @@ Many things in a modular patch are phases:
 
 *Why you rarely patch a phase by hand:* a module whose phase input has no cable still gets one. An oscillator runs its own phase from its pitch, and an LFO or sequencer follows the transport's bar phase ([clock](../design/clock.md#default-inputs)). So a note into an oscillator plays at once, and a phase cable is only needed to share a phase or to bend it ([oscillators](../design/oscillators.md)).
 
-This is a **normalled** input, in Eurorack terms: the jack is wired inside the module to a default source, and a cable breaks that link. A cable into an oscillator's phase input therefore *replaces* its own phase. It does not add to it. Adding a signal to a running phase is phase modulation, which many Eurorack VCOs offer on a separate PM input. LoomDSP's oscillators have one too, `phase_mod`, so a shared or bent phase stays exactly what you patched until you patch `phase_mod` ([ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), [phase modulation and FM](phase-modulation.md)).
+This is a **normalled** input, in Eurorack terms: the jack is wired inside the module to a default source, and a cable breaks that link. A cable into an oscillator's phase input therefore *replaces* its own phase. It does not add to it. Adding a signal to a running phase is phase modulation, which many Eurorack VCOs offer on a separate PM input. Kudelma's oscillators have one too, `phase_mod`, so a shared or bent phase stays exactly what you patched until you patch `phase_mod` ([ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), [phase modulation and FM](phase-modulation.md)).
 
-**In Eurorack** a phase is just a ramp or sawtooth voltage. **In Bitwig Grid**, phase is a signal type of its own, with a whole family of modules that change it (the Ø modules: shift, reverse, mirror, bend, and others). LoomDSP follows Grid here: everything is a number on a cable, and phase is one way to read that number.
+**In Eurorack** a phase is just a ramp or sawtooth voltage. **In Bitwig Grid**, phase is a signal type of its own, with a whole family of modules that change it (the Ø modules: shift, reverse, mirror, bend, and others). Kudelma follows Grid here: everything is a number on a cable, and phase is one way to read that number.
 
 ### Which phase source?
 
 | You want a phase that follows | Use |
 |---|---|
-| A pitch | [Phase](../modules/loom.phase.generator.md) |
-| A slow rate in Hz | The **Phase** output of the [LFO](../modules/loom.mod.lfo.md) |
-| A note length, such as 1/4 | [Clock](../modules/loom.clock.clock.md) |
-| The bar or the beat | [Transport](../modules/loom.clock.transport.md), or no cable: many phase inputs follow the bar by themselves |
-| Triggers from somewhere else | [Clock to Phase](../modules/loom.phase.from-clock.md) |
+| A pitch | [Phase](../modules/core.phase.generator.md) |
+| A slow rate in Hz | The **Phase** output of the [LFO](../modules/core.mod.lfo.md) |
+| A note length, such as 1/4 | [Clock](../modules/core.clock.clock.md) |
+| The bar or the beat | [Transport](../modules/core.clock.transport.md), or no cable: many phase inputs follow the bar by themselves |
+| Triggers from somewhere else | [Clock to Phase](../modules/core.phase.from-clock.md) |
 
 ## A phase on a cable is a list of samples
 
@@ -51,7 +51,7 @@ The phase passed 0 *between* samples 3 and 4. No sample is exactly 0. This is no
 
 ## Finding the end of a cycle
 
-Many modules need to know when a cycle ends: a clock that fires on each beat, a looper's end trigger, a divider that counts bars. LoomDSP uses one rule for all of them:
+Many modules need to know when a cycle ends: a clock that fires on each beat, a looper's end trigger, a divider that counts bars. Kudelma uses one rule for all of them:
 
 > A cycle ends where the phase **jumps by more than half a cycle** (0.5) from one sample to the next, in either direction.
 
@@ -77,7 +77,7 @@ The trigger fires on the **first sample of the new cycle** (sample 4 above). Tha
 
 ### The first sample
 
-When a module starts, there is no earlier sample to compare with. LoomDSP fires on the first sample only if the phase is exactly 0. A phase that starts on a bar line (the transport starts at exactly 0) marks bar 1. A module added halfway through a bar does not fire a trigger as if a bar had just started.
+When a module starts, there is no earlier sample to compare with. Kudelma fires on the first sample only if the phase is exactly 0. A phase that starts on a bar line (the transport starts at exactly 0) marks bar 1. A module added halfway through a bar does not fire a trigger as if a bar had just started.
 
 ### Every case at a glance
 
@@ -174,7 +174,7 @@ But 0.7 has no exact `f32`. The nearest one is a hair too low, and dropping the 
 | To the nearest | 0.69999999 | 6.9999999 | 6, one step early |
 | Up | 0.70000005 | 7.0000005 | 7 |
 
-So LoomDSP rounds a count **up**, to the smallest `f32` that is not below the true fraction (`loom_dsp::phase::fraction`). The error is far too small to reach the next step. A phase made by counting samples, as in Clock to Phase, is rounded up for the same reason: rounded to the nearest, many hits of a multiplied clock would come one sample late.
+So Kudelma rounds a count **up**, to the smallest `f32` that is not below the true fraction (`kudelma_dsp::phase::fraction`). The error is far too small to reach the next step. A phase made by counting samples, as in Clock to Phase, is rounded up for the same reason: rounded to the nearest, many hits of a multiplied clock would come one sample late.
 
 ## Who should report the end of a cycle
 
@@ -198,25 +198,25 @@ So it needs a steady clock. Add swing after the phase, not before it.
 
 ## Triggers, in short
 
-The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger output is high for exactly one sample, and trigger inputs count rising edges (a sample where the input goes high, above 0.2, after a low one; [triggers and gates](triggers-and-gates.md)). *Why one sample:* two triggers close together never merge, so a counter never misses one. See [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers).
+The event that marks the end of a cycle is a **trigger**. In Kudelma a trigger output is high for exactly one sample, and trigger inputs count rising edges (a sample where the input goes high, above 0.2, after a low one; [triggers and gates](triggers-and-gates.md)). *Why one sample:* two triggers close together never merge, so a counter never misses one. See [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers).
 
-## In LoomDSP
+## In Kudelma
 
 | Piece | What it does |
 |---|---|
-| `loom_dsp::phase::Phasor` | The running phase and its step limit, usable outside a patch. |
-| `loom.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. |
-| `loom.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
-| `loom_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
-| `loom.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
-| `loom.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
-| `loom.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |
-| `loom_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
-| `loom_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |
-| `loom.phase.ratio`, `loom.phase.wrap`, `loom.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
-| `loom.phase.shift`, `loom.phase.reverse` | Move a phase along its cycle, and run it backward. |
-| `loom.phase.warp` (Phase Warp), `loom.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
-| `loom_dsp::phase::warp` | The curves of both, usable outside a patch. |
+| `kudelma_dsp::phase::Phasor` | The running phase and its step limit, usable outside a patch. |
+| `core.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. |
+| `core.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
+| `kudelma_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
+| `core.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
+| `core.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
+| `core.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |
+| `kudelma_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
+| `kudelma_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |
+| `core.phase.ratio`, `core.phase.wrap`, `core.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
+| `core.phase.shift`, `core.phase.reverse` | Move a phase along its cycle, and run it backward. |
+| `core.phase.warp` (Phase Warp), `core.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
+| `kudelma_dsp::phase::warp` | The curves of both, usable outside a patch. |
 
 ## Further reading
 

@@ -9,7 +9,7 @@ How the engine decides which cables carry stereo, and what modules do with it, s
 - **Background:** [Stereo cables](../learn/stereo-cables.md): why copies, how each signal type downmixes, why a downmix can cancel. [Hot patching](../learn/hot-patching.md): why a cold copy 1 clicks.
 - **Prior art:** Eurorack patches stereo as two cables and dual modules. VCV Rack carries several channels on one cable and lets each module decide what to do with them. Bitwig Grid works in stereo by default. Named only to explain the trade-offs; the rules below are our own.
 - **Issues:** #23, #203 (new paths without a cold start)
-- **Code:** `crates/loom-core/src/descriptor.rs` (`Channels` in `descriptor/port.rs`), `compile.rs` (downmixes in `compile/inputs.rs`, the keys that carry state across swaps in `compile/keys.rs`), `module.rs`, and `engine.rs`; Join and Split in `crates/loom-modules/src/mix.rs`; the stereo tool in `mix/pan.rs` (with the strip it shares with the Stereo Mixer in `mix/strip.rs`), `mix/width.rs`, and `mix/mid_side.rs`.
+- **Code:** `crates/kudelma-core/src/descriptor.rs` (`Channels` in `descriptor/port.rs`), `compile.rs` (downmixes in `compile/inputs.rs`, the keys that carry state across swaps in `compile/keys.rs`), `module.rs`, and `engine.rs`; Join and Split in `crates/kudelma-modules/src/mix.rs`; the stereo tool in `mix/pan.rs` (with the strip it shares with the Stereo Mixer in `mix/strip.rs`), `mix/width.rs`, and `mix/mid_side.rs`.
 
 ## Goal
 
@@ -62,7 +62,7 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 8. **Widths are found with a work queue, to a fixed point.** Start with every module and output mono, and queue every module with a `Stereo` output. Mark every module whose slot that widens holds two channels as running as two copies, and queue it too (not built yet, [#836](https://github.com/brylie/LoomDSP/issues/836)). Take a module from the queue and apply rule 7 to its outputs. For each module those outputs feed, apply rule 6. If it now runs as two copies, mark it and queue it. Stop when the queue is empty. A module changes from mono to stereo at most once, so each module is queued at most once and each cable is followed at most once. The work is linear in modules plus cables. *Why:* inside a feedback loop the widths depend on each other, so a single pass in order is not enough. Repeating full passes until nothing changes would also be correct, but in the worst case costs modules times cables. Starting from mono means a loop is stereo only if stereo enters it, which is the smallest answer that is consistent.
 
-9. **Unit delays follow the same rules.** `loom.route.one-sample-delay` has a `PerChannel` input and output. A delay the compiler inserts takes the width of the cable it breaks. Each channel has its own delay state, carried across schedule swaps by its key and channel. When an existing mono delay gains a right channel, the new right delay starts with the left delay's held sample. If the delay is new and its old source was mono, both sides start from the source's last sample. *Why:* a delay is an ordinary per-channel module; treating it any other way would mix the sides inside a loop. Copying the held sample avoids a one-sample drop as the loop becomes stereo. The keys are types of their own in `crates/loom-core/src/compile/keys.rs`: `TapKey` for a delay, `SourceKey` for an output channel, and `FillKey` for a parameter fill. Each is one 64-bit number on the audio thread. That file documents the fields, their ranges, the reserved bits, and the order the merges rely on, and its tests check that two different things never share a key.
+9. **Unit delays follow the same rules.** `core.route.one-sample-delay` has a `PerChannel` input and output. A delay the compiler inserts takes the width of the cable it breaks. Each channel has its own delay state, carried across schedule swaps by its key and channel. When an existing mono delay gains a right channel, the new right delay starts with the left delay's held sample. If the delay is new and its old source was mono, both sides start from the source's last sample. *Why:* a delay is an ordinary per-channel module; treating it any other way would mix the sides inside a loop. Copying the held sample avoids a one-sample drop as the loop becomes stereo. The keys are types of their own in `crates/kudelma-core/src/compile/keys.rs`: `TapKey` for a delay, `SourceKey` for an output channel, and `FillKey` for a parameter fill. Each is one 64-bit number on the audio thread. That file documents the fields, their ranges, the reserved bits, and the order the merges rely on, and its tests check that two different things never share a key.
 
 ### What inputs read
 
@@ -110,7 +110,7 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 ### API
 
-18. **Stereo ports have their own accessors.** `PortIo::stereo_input(index)` returns `[&[f32]; 2]` and `PortIo::stereo_output(index)` returns `[&mut [f32]; 2]`. `PortIo::input`, `output`, and `split` are unchanged and, used on a `Stereo` port, give the left channel. *Why:* mono modules keep exactly the code they have. Only modules that opted in to stereo see two buffers. `PortIo::is_stereo_input(index)` is true while a stereo cable reaches a `Stereo` input, and false for a mono cable or none. When a mono cable takes a stereo one's place, it is false from the new schedule's first call, while the right side still fades to the left ([live patching](live-patching.md), rule 9). *Why:* a module that treats the widths differently, such as the [Stereo Mixer](p1-modules.md#stereo-mixer-loommixstereo), whose pan becomes a balance, must know the cable, and can glide over the same fade. Comparing the two sides would take a correlated stereo source for mono.
+18. **Stereo ports have their own accessors.** `PortIo::stereo_input(index)` returns `[&[f32]; 2]` and `PortIo::stereo_output(index)` returns `[&mut [f32]; 2]`. `PortIo::input`, `output`, and `split` are unchanged and, used on a `Stereo` port, give the left channel. *Why:* mono modules keep exactly the code they have. Only modules that opted in to stereo see two buffers. `PortIo::is_stereo_input(index)` is true while a stereo cable reaches a `Stereo` input, and false for a mono cable or none. When a mono cable takes a stereo one's place, it is false from the new schedule's first call, while the right side still fades to the left ([live patching](live-patching.md), rule 9). *Why:* a module that treats the widths differently, such as the [Stereo Mixer](p1-modules.md#stereo-mixer-coremixstereo), whose pan becomes a balance, must know the cable, and can glide over the same fade. Comparing the two sides would take a correlated stereo source for mono.
 
 19. **The compile report lists the width of every output.** *Why:* the canvas needs it to draw stereo cables (FR-CANVAS-12), and the inspector to show it.
 
@@ -128,7 +128,7 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 Join and Split are in rule 21. The stereo tool has four more modules. Each has a `Stereo` port, so none is ever copied (rule 5), and a mono cable into a stereo input costs nothing (rule 12). **Status:** Agreed, M3 (navigator, 2026-12-08), [#992](https://github.com/brylie/LoomDSP/issues/992).
 
-**Pan** `loom.mix.pan`: places a sound between left and right.
+**Pan** `core.mix.pan`: places a sound between left and right.
 
 | | |
 |---|---|
@@ -137,11 +137,11 @@ Join and Split are in rule 21. The stereo tool has four more modules. Each has a
 | Parameters | `pan`: −1 (left) to 1 (right), default 0, read as "L 40%", "Centre", and "R 40%", as on the Stereo Mixer, smoothed as a position over 5 ms, with its glide reported |
 | Panel | One knob |
 
-- **One strip of the [Stereo Mixer](p1-modules.md#stereo-mixer-loommixstereo), alone.** A mono cable is panned with the constant-power law, `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996), so each side is −3 dB at the centre and a sound panned across keeps its loudness. A stereo cable is balanced: at the centre both sides pass at unity, and turning one way lowers the far side by `cos(pan·π/2)`. When the cable's width changes, the gains glide from one law to the other over the cable's 5 ms fade, as on the Stereo Mixer (rule 18). The two modules share the strip in code.
+- **One strip of the [Stereo Mixer](p1-modules.md#stereo-mixer-coremixstereo), alone.** A mono cable is panned with the constant-power law, `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996), so each side is −3 dB at the centre and a sound panned across keeps its loudness. A stereo cable is balanced: at the centre both sides pass at unity, and turning one way lowers the far side by `cos(pan·π/2)`. When the cable's width changes, the gains glide from one law to the other over the cable's 5 ms fade, as on the Stereo Mixer (rule 18). The two modules share the strip in code.
 - **The `pan` jack** adds to the knob after the assignments, in the knob's unit, and the sum is clamped to −1 to 1. A jack value that is not finite is left out. *Why a jack:* an LFO on it is an auto-pan that keeps its loudness, as a tremolo in stereo needs; a linear pan would dip 3 dB at the centre.
 - The knob's hover text says "Pan for a mono cable, balance for a stereo cable."
 
-**Width** `loom.mix.width`: makes a stereo sound narrower or wider.
+**Width** `core.mix.width`: makes a stereo sound narrower or wider.
 
 | | |
 |---|---|
@@ -155,7 +155,7 @@ Join and Split are in rule 21. The stereo tool has four more modules. Each has a
 - **The mid part never changes,** so a centred lead stays where it is while the sides move. There is no loudness correction. Sources: the sum and difference form of a stereo pair (A. D. Blumlein, British patent 394,325, 1931; U. Zölzer (ed.), *DAFX*, 2nd ed., Wiley, 2011, the chapter on spatial effects).
 - *Why 0 to 2 shown as a percent:* 100% means "as it came in", the usual reading of a width control.
 
-**Mid/Side Split** `loom.mix.mid-side-split` and **Mid/Side Join** `loom.mix.mid-side-join`: turn a stereo cable into its mid and side parts, and back.
+**Mid/Side Split** `core.mix.mid-side-split` and **Mid/Side Join** `core.mix.mid-side-join`: turn a stereo cable into its mid and side parts, and back.
 
 | | Mid/Side Split | Mid/Side Join |
 |---|---|---|
@@ -204,7 +204,7 @@ Join and Split are in rule 21. The stereo tool has four more modules. Each has a
 - [x] Given a stereo cable into a port, when the player hovers it, then the hover text says "Stereo". (Manual check.)
 - [x] Given a descriptor with `Downmix` on an output, or a module with a `Stereo` port and a `PerChannel` input, then the registry rejects it.
 - [x] (Rules 25 to 27.) Given a running SVF that turns stereo, with the same signal on both sides, then its right output is bit-identical to its left from the first frame after the swap, and the `no_alloc` tests pass.
-- [x] (Rules 25 and 26.) Given each built-in module with state, except seeded modules covered by rule 27, other than the exceptions of rule 15, which are covered here (Selector, the Distributor, and Voice spread), when the harness runs it for N frames, copies its state into a new instance, and runs both on, then both outputs are bit-identical from frame N. (`Harness::check_copy_state`, `loom-modules/tests/copy_state.rs`; no allocation in `no_alloc.rs`. The engine calls it at the schedule swap.)
+- [x] (Rules 25 and 26.) Given each built-in module with state, except seeded modules covered by rule 27, other than the exceptions of rule 15, which are covered here (Selector, the Distributor, and Voice spread), when the harness runs it for N frames, copies its state into a new instance, and runs both on, then both outputs are bit-identical from frame N. (`Harness::check_copy_state`, `kudelma-modules/tests/copy_state.rs`; no allocation in `no_alloc.rs`. The engine calls it at the schedule swap.)
 - [x] (Rule 27.) Given a seeded module that turns stereo, other than the exceptions of rule 15 (Selector, the Distributor, and Voice spread), then its left and right outputs differ after the swap, and are the same on every run.
 - [x] (Stereo tool.) Pan: a mono cable follows the constant-power law and a stereo cable the balance, the law glides over the cable fade, the `pan` jack adds after the assignments and is clamped, and the Stereo Mixer's reference render is bit-identical after the strip it shares moved out. Tests: `stereo_tools::pan_*`, `the_pan_jack_adds_and_is_clamped`, and the shared strip's glide in `stereo_mixer::a_change_of_width_glides_over_the_cable_fade`; references `pan`, `stereo_mixer`.
 - [x] (Stereo tool.) Width: a width of 1 is bit-identical, 0 is the mean on both sides, a mono cable is unchanged at any width, and the mid never changes. Tests: `stereo_tools::width_*`, `a_mono_cable_is_unchanged_at_any_width`; reference `width`.
@@ -220,7 +220,7 @@ The compiler, engine, module, no-allocation and UI tests cover the cases above. 
 - **Polyphony** (FR-SIG-08, M2). Voice count is another dimension, decided with voice allocation.
 - **Choosing a width by hand,** such as forcing a cable mono. A player who wants that patches through a downmix input or a stereo tool.
 - **Mid/side cables.** Mid/side is a conversion a module does ([the stereo tool](#the-stereo-tool-mt-mix-03)), not a cable width.
-- **Other stereo modules,** such as a stereo reverb. Each follows the catalogue. The Stereo Mixer is in [p1-modules.md](p1-modules.md#stereo-mixer-loommixstereo). Join and Split (rule 21) and the stereo tool are in scope.
+- **Other stereo modules,** such as a stereo reverb. Each follows the catalogue. The Stereo Mixer is in [p1-modules.md](p1-modules.md#stereo-mixer-coremixstereo). Join and Split (rule 21) and the stereo tool are in scope.
 - **Cable styles for stereo** (FR-CANVAS-12, M2).
 
 ## Open points

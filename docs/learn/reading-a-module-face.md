@@ -2,7 +2,7 @@
 
 A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
 
-The spec is [module faces](../design/module-faces.md). The code is `loom-canvas/src/face.rs` (drawing), `loom-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `loom-dsp`.
+The spec is [module faces](../design/module-faces.md). The code is `kudelma-canvas/src/face.rs` (drawing), `kudelma-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `kudelma-dsp`.
 
 ## What the curve is
 
@@ -30,7 +30,7 @@ That is why the handle's height is resonance, not the curve's height. The handle
 
 ## Why the curve is exact, not a sketch
 
-Each curve is drawn from the module's own maths: `magnitude_db` in `loom-dsp` takes the parameters and a frequency and gives the gain the code really applies. A test plays a sine through each filter and checks that what comes out matches the curve. So the face never shows a textbook shape that the module does not have.
+Each curve is drawn from the module's own maths: `magnitude_db` in `kudelma-dsp` takes the parameters and a frequency and gives the gain the code really applies. A test plays a sine through each filter and checks that what comes out matches the curve. So the face never shows a textbook shape that the module does not have.
 
 This matters most near the top of the range. A digital filter's response depends on the sample rate: close to half of it, a bell gets narrower and a cutoff behaves differently from its analogue model ([Filters near half the sample rate](filters-near-half-the-sample-rate.md)). A face drawn from an analogue formula would be wrong there. One drawn from the module's own maths is right, so the curve moves a little when the sample rate changes, as the sound does.
 

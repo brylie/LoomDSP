@@ -1,8 +1,8 @@
 """The short form of the rewritten code (ADR-0080).
 
-`loom_core::output!(loom_modules::osc::SINE, "out")` becomes
-`output!(osc::SINE, "out")`, with one `use loom_core::{…}` for the key macros
-the file uses and one `use loom_modules::{…}` for the module families it
+`kudelma_core::output!(kudelma_modules::osc::SINE, "out")` becomes
+`output!(osc::SINE, "out")`, with one `use kudelma_core::{…}` for the key macros
+the file uses and one `use kudelma_modules::{…}` for the module families it
 names. A family keeps its prefix, so `level::SCALE` and `pitch::SCALE` stay
 apart.
 
@@ -24,8 +24,8 @@ MACROS = [
 
 
 def families(root: pathlib.Path) -> list[str]:
-    """The public module families of loom-modules, from its lib.rs."""
-    lib = (root / "crates/loom-modules/src/lib.rs").read_text()
+    """The public module families of kudelma-modules, from its lib.rs."""
+    lib = (root / "crates/kudelma-modules/src/lib.rs").read_text()
     return re.findall(r"^pub mod (\w+);", lib, re.M)
 
 
@@ -102,9 +102,9 @@ def shorten(path: pathlib.Path, text: str, crate: str, src: bool, fams: list[str
     def skipped(i: int) -> bool:
         return any(a <= i < b for a, b in skip)
 
-    in_core = crate == "loom-core" and src
-    macro_root = "crate" if in_core else "loom_core"
-    fam_root = "crate" if crate == "loom-modules" and src else "loom_modules"
+    in_core = crate == "kudelma-core" and src
+    macro_root = "crate" if in_core else "kudelma_core"
+    fam_root = "crate" if crate == "kudelma-modules" and src else "kudelma_modules"
     stmts = [s for s in _statements(m) if not skipped(s[0])]
     imported: dict[str, set[str]] = {}
     for s in stmts:

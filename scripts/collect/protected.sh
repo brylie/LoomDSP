@@ -11,17 +11,17 @@
 #   number that rose from one that fell.
 #
 # Usage: scripts/collect/protected.sh
-# LOOM_HARNESS_BASE names the base commit, as for diff.sh.
+# KUDELMA_HARNESS_BASE names the base commit, as for diff.sh.
 #
 # Output:
 #   {"protected": {"lint_changes": ["Cargo.toml"],
 #     "baselines": {"suppression_baseline": {"old": {..}, "new": {..}}}}}
 set -eu
 
-# LOOM_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
-root=${LOOM_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
+# KUDELMA_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
+root=${KUDELMA_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$root"
-base=${LOOM_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
+base=${KUDELMA_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
 
 # The lint rules in a file's text on standard input.
 lint_rules() {

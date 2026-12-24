@@ -5,7 +5,7 @@ What an envelope's stages are, why delay and hold exist, why each stage keeps it
 - **Kind:** explainer.
 - **Used by:** [Envelope specification](../design/envelope.md).
 - **Related:** [Triggers and gates](triggers-and-gates.md), which explains the gate an envelope follows.
-- **Code:** `loom_dsp::envelope`, `crates/loom-modules/src/env.rs`.
+- **Code:** `kudelma_dsp::envelope`, `crates/kudelma-modules/src/env.rs`.
 
 ## What an envelope is
 
@@ -35,7 +35,7 @@ A new note can arrive before the last one has died away: a retrigger. The envelo
 
 The obvious answer is to start the attack from 0. That jumps from 0.4 to 0 in one sample, and a jump in a level is a click you can hear.
 
-So the attack starts from where the level is, and rises to 1. That raises a second question: how long does it take? If the attack were a *rate*, "rise by 1 in 10 ms", a rise from 0.4 would take only 6 ms, and the attack knob would mean something different on every note. In LoomDSP each stage takes its set time from any start level. The attack from 0.4 takes the full 10 ms, and the knob always means what it says.
+So the attack starts from where the level is, and rises to 1. That raises a second question: how long does it take? If the attack were a *rate*, "rise by 1 in 10 ms", a rise from 0.4 would take only 6 ms, and the attack knob would mean something different on every note. In Kudelma each stage takes its set time from any start level. The attack from 0.4 takes the full 10 ms, and the knob always means what it says.
 
 The same idea runs through the rest:
 
@@ -53,7 +53,7 @@ That is an LFO, a low-frequency oscillator, but with two differences that make i
 
 So a looping envelope gives a tremolo or a filter wobble that begins with each note, at a shape the attack and decay knobs draw.
 
-## In LoomDSP
+## In Kudelma
 
 - The Envelope has three modes, ADSR, AD, and AR, with a delay, a hold, a loop, and one curve that bends every timed stage ([Envelope specification](../design/envelope.md)).
 - Delay and hold are counted in whole samples, and a time of 0 takes none, so an envelope with neither sounds exactly as it did before they existed.

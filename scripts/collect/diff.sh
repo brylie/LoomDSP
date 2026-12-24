@@ -5,7 +5,7 @@
 # with the commit the branch started from. Untracked files count as added.
 #
 # Usage: scripts/collect/diff.sh
-# LOOM_HARNESS_BASE names the base commit. It defaults to the merge base with
+# KUDELMA_HARNESS_BASE names the base commit. It defaults to the merge base with
 # origin/main; CI sets it to the pull request's base.
 #
 # Output:
@@ -13,10 +13,10 @@
 #       {"path": "crates/a/src/lib.rs", "added": 3, "deleted": 1, "binary": false}]}}
 set -eu
 
-# LOOM_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
-root=${LOOM_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
+# KUDELMA_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
+root=${KUDELMA_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$root"
-base=${LOOM_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
+base=${KUDELMA_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
 base=$(git rev-parse "$base")
 
 {

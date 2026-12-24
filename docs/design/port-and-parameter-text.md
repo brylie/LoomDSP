@@ -7,7 +7,7 @@ Every port and parameter carries a short label and a one-sentence description, s
 - **Decision behind it:** [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md)
 - **Use case and requirements:** FR-LIB-11, FR-SDK-01, NFR-UX-04
 - **Issues:** #115 (fields and checks), #43 (help pages), [#118](https://github.com/brylie/LoomDSP/issues/118) (display values)
-- **Code:** `PortSpec`, `ParamSpec`, `ParamOptions`, and `DisplaySpec` in `loom-core/src/descriptor/` (`port.rs`, `param.rs`, `display.rs`), and `assert_documented` and `ModuleDescriptor::undocumented` in `loom-core/src/descriptor/lint.rs`; `Registry::notes` in `loom-core/src/registry.rs`; `Harness::allow_undocumented` in `loom-test`.
+- **Code:** `PortSpec`, `ParamSpec`, `ParamOptions`, and `DisplaySpec` in `kudelma-core/src/descriptor/` (`port.rs`, `param.rs`, `display.rs`), and `assert_documented` and `ModuleDescriptor::undocumented` in `kudelma-core/src/descriptor/lint.rs`; `Registry::notes` in `kudelma-core/src/registry.rs`; `Harness::allow_undocumented` in `kudelma-test`.
 
 ## Goal
 
@@ -52,25 +52,25 @@ params: &[
 5. **A description is one short sentence that fits a tooltip.** Follow the writing style in AGENTS.md: plain words, no em dashes. Longer theory goes in an explainer in `docs/learn/` and in the help page. *Why:* many readers use English as a second language, and a tooltip has little room.
 6. **A port's shown label can come from module data.** Only where the module declares it, as the Automation module does for its lanes; one function gives the shown label to every view, and the descriptor's label stays the port's name ([automation lanes](automation-lanes.md#a-port-label-from-module-data), ADR-0077). Agreed, not built: M3.5.
 7. **Missing text is checked in three places.** Text that is empty or only spaces counts as missing.
-   - Built-in modules: `const _: () = loom_core::assert_documented(ALL);` in `loom-modules`, so a missing text is a compile error that names the module and port.
-   - Other modules: the `loom-test` harness fails every render of a module with missing text. `.allow_undocumented()` turns this off for a quick experiment.
-   - Loading: `Registry::register` still loads the module, and adds a note to `Registry::notes`. `loom check` prints the notes. *Why:* missing help text is worth fixing, but not worth refusing a patch.
+   - Built-in modules: `const _: () = kudelma_core::assert_documented(ALL);` in `kudelma-modules`, so a missing text is a compile error that names the module and port.
+   - Other modules: the `kudelma-test` harness fails every render of a module with missing text. `.allow_undocumented()` turns this off for a quick experiment.
+   - Loading: `Registry::register` still loads the module, and adds a note to `Registry::notes`. `kudelma check` prints the notes. *Why:* missing help text is worth fixing, but not worth refusing a patch.
 
 ## Acceptance criteria
 
 - [x] `PortSpec` and `ParamSpec` have required `label` and `description` fields and no `new()`.
 - [x] Every built-in port and parameter has a label and a description, and the crate does not compile if one is empty.
 - [x] The harness fails on missing text unless `.allow_undocumented()` is called.
-- [x] The registry loads a module with missing text and keeps a note; `loom check` prints the notes.
+- [x] The registry loads a module with missing text and keeps a note; `kudelma check` prints the notes.
 
 ## Display values
 
-**Status:** Implemented ([#118](https://github.com/brylie/LoomDSP/issues/118)). Code: `DisplaySpec` in `loom-core/src/descriptor/display.rs`, `panel_view` and `display_text` in `loom-app/src/scene.rs`, `hover_content` in `loom-canvas/src/widget/hover_text.rs`.
+**Status:** Implemented ([#118](https://github.com/brylie/LoomDSP/issues/118)). Code: `DisplaySpec` in `kudelma-core/src/descriptor/display.rs`, `panel_view` and `display_text` in `kudelma-app/src/scene.rs`, `hover_content` in `kudelma-canvas/src/widget/hover_text.rs`.
 
 A module's display values (the lights and step positions of [panels](panels.md#display-values-69)) get the same treatment.
 
 - A `ModuleDescriptor` lists them as `displays: &[DisplaySpec]`. `DisplaySpec { name, label, description, kind }` is a struct literal with every field required, like `PortSpec`. `name` is the stable ID (used by panels and `Module::displays`), `label` is the caption, `description` is one sentence, and `kind` is `Level` or `Trigger` ([panels](panels.md#lights-for-one-sample-triggers)). At most 4 per module, as now.
-- **The same three checks** as ports and parameters: `assert_documented`, the `loom-test` harness, and `Registry::notes`. The same label and description rules (rules 4 and 5) apply. The label of a light is its caption, so "Level" for ADSR's `level` becomes "Envelope Level" if that reads better.
+- **The same three checks** as ports and parameters: `assert_documented`, the `kudelma-test` harness, and `Registry::notes`. The same label and description rules (rules 4 and 5) apply. The label of a light is its caption, so "Level" for ADSR's `level` becomes "Envelope Level" if that reads better.
 - **Light captions show the label,** not the name.
 - **Lights show hover text:** the label in bold, then the description, then the current value as text: the label and the value, such as "Gate: 1.00". A `Level` value shows as a number with two decimals. A `Trigger` value shows "lit" while its light is lit, else "dark". A lamp beside a jack shows its port's label and description instead, and says "fired", "on", or "off" ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why:* a light with no explanation is a mystery on a front panel. *Why a number, not words such as "high":* a display value has no unit yet, so the UI cannot tell a gate from a level. Words can come with display value units (see the open question in [#118](https://github.com/brylie/LoomDSP/issues/118)).
 - **Meters get hover text from the output they show.** A meter is bound to an output port, which already has a label and a description, so it shows those, the label first whether or not the tile draws it, plus the RMS level in dB ("Out: -12.0 dB", or "below -60 dB"). It gets no `DisplaySpec` of its own. *Why:* two texts for one signal could disagree.
@@ -80,12 +80,12 @@ A module's display values (the lights and step positions of [panels](panels.md#d
 
 - [x] `DisplaySpec` has required `label` and `description` fields, and the crate does not compile if one is empty.
 - [x] The harness and the registry check them as for ports and parameters.
-- [x] A light's caption is its label, and hovering it shows the description and the value. A test beside `tiles_show_labels_not_names` in `crates/loom-app/src/scene.rs` checks the labels.
+- [x] A light's caption is its label, and hovering it shows the description and the value. A test beside `tiles_show_labels_not_names` in `crates/kudelma-app/src/scene.rs` checks the labels.
 - [x] A meter's hover text is its output's label, description, and level.
 
 ## Module names and summaries
 
-**Status:** Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). Code: `module_text_follows_the_rules` in `crates/loom-modules/src/lib.rs`.
+**Status:** Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). Code: `module_text_follows_the_rules` in `crates/kudelma-modules/src/lib.rs`.
 
 A module's name and one-line summary are the first text a user meets: in the browser, hover text, the inspector, and help. They speak to a musician.
 
@@ -106,13 +106,13 @@ A module's name and one-line summary are the first text a user meets: in the bro
 
 ## Module IDs and categories
 
-**Status:** Agreed and implemented, M3 ([ADR-0075](../adr/0075-one-set-of-rules-for-module-ids-categories-and-names.md)). Code: `CATEGORIES` in `crates/loom-core/src/descriptor/category.rs`; tests `module_ids_follow_their_category` in `crates/loom-modules/src/tests.rs` and `test_the_mapping_matches_categories_in_loom_core` in `scripts/tests/test_rename_modules.py`.
+**Status:** Agreed and implemented, M3 ([ADR-0075](../adr/0075-one-set-of-rules-for-module-ids-categories-and-names.md)). Code: `CATEGORIES` in `crates/kudelma-core/src/descriptor/category.rs`; tests `module_ids_follow_their_category` in `crates/kudelma-modules/src/tests.rs` and `test_the_mapping_matches_categories_in_kudelma_core` in `scripts/tests/test_rename_modules.py`.
 
 A **category** names one job a player looks for, such as Filter or Clock. It belongs to exactly one family ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), which sets the module's icon and its group in the browser. The category is the finer label: search matches it and the module's help page shows it, but a row in the browser does not, since the browser groups by family. Its **slug** is the prefix of a built-in module's ID.
 
-1. **A built-in module ID is `loom.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by hyphens. It may leave out the category's word (Phase Mirror is `loom.phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `sample-hold`). Words are spelled out (`multiply`, `amplifier`), except an acronym (`lfo`, `svf`, `midi`, `adsr`). A word that is one word in the module's label stays one word in the ID, and words the label spells apart are joined by hyphens (`all-pass`, `one-pole`). A number in the label is spelled out, so an ID never starts with a digit (`one-sample-delay`). Where the name is an abbreviation or a single general word, the ID may use a descriptive word instead (Phase is `loom.phase.generator`); the module's description then holds that word, so a search for it finds the module, and the help page shows both the name and the ID. *Why hyphens:* port and parameter names use underscores, so an ID is never mistaken for one.
+1. **A built-in module ID is `core.<slug>.<name>`.** `<name>` is the module's name in lowercase words joined by hyphens. It may leave out the category's word (Phase Mirror is `core.phase.mirror`), may drop other words for a short form that still reads as the name (`factor-offset`, `sample-hold`). Words are spelled out (`multiply`, `amplifier`), except an acronym (`lfo`, `svf`, `midi`, `adsr`). A word that is one word in the module's label stays one word in the ID, and words the label spells apart are joined by hyphens (`all-pass`, `one-pole`). A number in the label is spelled out, so an ID never starts with a digit (`one-sample-delay`). Where the name is an abbreviation or a single general word, the ID may use a descriptive word instead (Phase is `core.phase.generator`); the module's description then holds that word, so a search for it finds the module, and the help page shows both the name and the ID. *Why hyphens:* port and parameter names use underscores, so an ID is never mistaken for one.
 2. **The descriptor's `category` is its slug's name, and its `family` is its slug's family.**
-3. **Outside the rule:** `loom.role.*` (slot roles, not modules), `loom.internal.*`, and IDs outside `loom.`, such as the `test.*` modules.
+3. **Outside the rule:** `core.role.*` (slot roles, not modules), `core.internal.*`, and IDs outside `core.`, such as the `test.*` modules.
 4. **A job is a category once the [module catalogue](../product/module-catalogue.md) holds three entries for it,** built or not, so the first module of a job finds its prefix waiting. No view lists a category that holds no built module: the browser groups by family, and search and help read only built descriptors.
 5. **A module's source file need not sit in a folder named for its slug.**
 6. **After the first release an ID never changes,** even if its module later moves category. Help then shows the new category beside the old prefix.
@@ -160,7 +160,7 @@ The table, in family order. It matches `CATEGORIES`.
 
 ## Levels and saved values
 
-**Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/loom-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, and `every_allowlist_entry_names_a_real_key` in `crates/loom-modules/src/tests.rs`, `saved_values_follow_their_unit` in `crates/loom-modules/src/tests/mappings.rs`, and `a_percent_reads_the_value_times_100` in `crates/loom-core/src/descriptor/param/tests.rs`.
+**Status:** Agreed and implemented, M3 ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)). Code: `ParamSpec::percent` and `ParamSpec::range_text` in `crates/kudelma-core/src/descriptor/param.rs`; the tests `keys_follow_the_name_rule`, `labels_are_in_sentence_case`, and `every_allowlist_entry_names_a_real_key` in `crates/kudelma-modules/src/tests.rs`, `saved_values_follow_their_unit` in `crates/kudelma-modules/src/tests/mappings.rs`, and `a_percent_reads_the_value_times_100` in `crates/kudelma-core/src/descriptor/param/tests.rs`.
 
 A patch file saves each parameter as one number, or as the name of a choice ([Choices go by name](#choices-go-by-name)). These rules say which number, so the same idea is saved the same way on every module, and a value written by hand or sent on the control channel means what it says.
 
@@ -186,7 +186,7 @@ For the parameters of modules a player can add, the label says what the control 
 2. **A trim on a signal is saved as a linear factor** and uses the decibel mapping ([modulation](modulation.md#parameter-mapping)), so its knob reaches silence at the bottom. *Why:* the gain modules multiply, and one form for every trim means `"output": 0.5` is −6 dB everywhere (audit A-03).
 3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Level Constant's level. It is read as written.
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
-5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `loom check` fails, instead of loading a wrong number in silence.
+5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `kudelma check` fails, instead of loading a wrong number in silence.
 6. **The help page gives the saved range, then how it reads,** such as "0 to 3.981072 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0% to 100%)". `ParamSpec::range_text` writes it from the descriptor.
 7. **A note is saved in semitones from middle C and reads as its name.** `.reads_as_note()` shows 0 as "C4" and 4 as "E4", and a value between two notes with its cents, "E4 +30¢". A typed name sets the value: "E4", "c#3", "Db3", "C-1". A typed number is semitones. Key state's Key and Note filter's two ends read this way. *Why:* a player watching a key thinks "E4", not "+4 st", and the saved number stays the one pitch maths uses (navigator, #1171 review).
 8. **A value of 0 that means something other than a number reads as a word.** `.reads_zero_as("All")` shows a MIDI channel of 0, which listens to every channel, as "All", and a typed "All" sets 0. Every other value reads as a number. Every MIDI channel parameter reads this way. *Why:* "0" is no channel, and a player should not have to read the description to learn it listens to all.
@@ -220,8 +220,8 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 - [x] No parameter has the unit "%"; every percent parameter lies within -1 to 1, except a listed factor shown past 100% (test over the registry). Implemented: `saved_values_follow_their_unit`, and `literal_shares_and_trims_are_in_their_saved_unit` for numbers written in the source.
 - [x] Every parameter labelled Gain, Level, or Output, or ending in one of them, reads in dB: the decibel mapping, or the unit dB and on the list of numbers of dB (test over the registry). Implemented: `saved_values_follow_their_unit`.
 - [x] `.percent()` text: 0.55 reads "55%", -0.95 reads "-95%", and "55%" typed sets 0.55 (test). Implemented: `a_percent_reads_the_value_times_100`.
-- [x] A choice is saved and read by its name, also through nested sub-patches, and a list in another order gives the same choice (`saved_values/tests.rs` in `loom-patch`, `saved_value/tests.rs` in `loom-core`).
-- [x] A tile's choice comes back from copy and paste, also behind an unknown module, and a part's choice comes back from a swap out and in (`clipboard/tests/choices.rs` in `loom-app`, `saved_values/tests.rs`).
+- [x] A choice is saved and read by its name, also through nested sub-patches, and a list in another order gives the same choice (`saved_values/tests.rs` in `kudelma-patch`, `saved_value/tests.rs` in `kudelma-core`).
+- [x] A tile's choice comes back from copy and paste, also behind an unknown module, and a part's choice comes back from a swap out and in (`clipboard/tests/choices.rs` in `kudelma-app`, `saved_values/tests.rs`).
 - [x] A name the list does not have, a number on a parameter with choices, and a name on a parameter without are refused, with the reason (the same tests).
 - [x] Two choices with the same name are refused by the registry (`descriptor/param/tests.rs`).
 - [x] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`). Implemented: `decibel_text_reads_as_the_spec_shows`, `centred_words_follow_the_value` (a percent), and `help_names_the_choice_a_span_follows`.

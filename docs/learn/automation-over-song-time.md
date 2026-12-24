@@ -1,13 +1,13 @@
 # Automation over song time
 
-A phase repeats; a song does not. This explainer shows the difference between reading a curve by a phase and reading it by the song's position, why an automation lane holds its value before and after its points, and why each lane in LoomDSP is an output.
+A phase repeats; a song does not. This explainer shows the difference between reading a curve by a phase and reading it by the song's position, why an automation lane holds its value before and after its points, and why each lane in Kudelma is an output.
 
 - **Decision:** [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md). Builds on [ADR-0011](../adr/0011-everything-is-a-module.md) and [ADR-0015](../adr/0015-one-transport-per-patch.md).
 - **Specification:** [Automation lanes](../design/automation-lanes.md), [Clock: Position](../design/clock.md#position).
 
 ## Two kinds of time
 
-LoomDSP's modules mostly follow a **phase**: a number that runs from 0 to 1 and starts again ([phase and cycles](phase-and-cycles.md)). A curve read by a phase repeats each cycle. That is right for an LFO shape, a drum pattern, or a four-bar loop.
+Kudelma's modules mostly follow a **phase**: a number that runs from 0 to 1 and starts again ([phase and cycles](phase-and-cycles.md)). A curve read by a phase repeats each cycle. That is right for an LFO shape, a drum pattern, or a four-bar loop.
 
 A piece also has **song time**: one position that starts at bar 1 and runs to the end, without coming back. The transport keeps it as a count of quarter-note beats since bar 1 ([clock](../design/clock.md#position)). At 120 BPM, five minutes is 600 beats, or 150 bars of 4/4.
 
@@ -25,7 +25,7 @@ A lane holds the first point's value before it, and the last point's value after
 
 ## Why each lane is an output
 
-In LoomDSP, everything that changes the sound is a module, and modules talk through outputs ([ADR-0011](../adr/0011-everything-is-a-module.md)). A lane is an output of an Automation module, so it can:
+In Kudelma, everything that changes the sound is a module, and modules talk through outputs ([ADR-0011](../adr/0011-everything-is-a-module.md)). A lane is an output of an Automation module, so it can:
 
 - feed a cable into any input, as an LFO can;
 - drive a parameter through an assignment, with a depth ([modulation without cables](modulation-without-cables.md));

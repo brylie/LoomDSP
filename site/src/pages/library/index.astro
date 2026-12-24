@@ -22,11 +22,11 @@ const tags = [...new Set(rows.flatMap((row) => row.tags))].sort();
 const built = library.built.slice(0, 10);
 ---
 <Base
-  title="Patch library: LoomDSP"
-  description="Patches for LoomDSP to open, play, and take apart. Each one is free to use and change.">
+  title="Patch library: Kudelma"
+  description="Patches for Kudelma to open, play, and take apart. Each one is free to use and change.">
   <section>
     <h1>Patch library</h1>
-    <p class="lead">Patches to open, play, and take apart. Download one and open it in LoomDSP, or save it as your own.</p>
+    <p class="lead">Patches to open, play, and take apart. Download one and open it in Kudelma, or save it as your own.</p>
     <p class="hint">Play runs the patch live in your browser. The first play loads the engine (about 1.3 MB).</p>
 
     <form class="filters" id="filters" hidden role="search" aria-label="Search the patch library">
@@ -114,7 +114,7 @@ const built = library.built.slice(0, 10);
         picked.every((tag) => tags.includes(tag ?? ""));
       item.hidden = !match;
       // A patch that leaves the list takes its Stop button with it.
-      if (!match && item.querySelector(".playing")) document.dispatchEvent(new CustomEvent("loom:sound"));
+      if (!match && item.querySelector(".playing")) document.dispatchEvent(new CustomEvent("kudelma:sound"));
       if (match) shown += 1;
     }
     // The filters may be folded away: their summary says how many are on.

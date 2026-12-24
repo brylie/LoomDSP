@@ -104,16 +104,16 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 
 | Module | Inputs | Outputs | Parameters | Behaviour |
 |---|---|---|---|---|
-| **Transport** `loom.clock.transport` | run (gate), reset (trigger) | bar phase, beat phase, playing (gate), bar (trigger), beat (trigger), jump (trigger), reset (trigger) | tempo, numerator, denominator, run, reset (transient) | Exactly one per patch, and cannot be deleted. Its panel controls the transport (see above). Jump fires when the position moves by anything other than normal playback (a reset, a host loop). Reset fires only when the transport returns to bar 1 by a reset or a MIDI Start. |
-| **Clock** `loom.clock.clock` | none | phase, trigger, gate | note length, gate width, swing | A phase at a musical rate: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each straight, dotted, or triplet. Trigger fires on each wrap. Gate is high for the first part of each cycle (gate width, 1 to 99 percent). Swing makes the second cycle of each pair late. |
-| **Button** `loom.control.button` | none | gate | mode (toggle, momentary), on, hold (transient) | A large button. Toggle flips `on` on each press and the gate is `on`. Momentary holds `hold` high while the button is held and the gate is `hold`. |
-| **Clock Divide** `loom.clock.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N minus 1) | Counts rising edges. With Offset 0 it fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. Offset N minus 1 fires on the Nth trigger, once per whole group. |
-| **Phase Scale** `loom.phase.ratio` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
-| **Phase Trigger** `loom.phase.trigger` | phase | trigger | bar phase | Fires a trigger each time the input phase wraps: forward from near 1 to near 0, or backward from near 0 to near 1. Unpatched, it reads the bar phase, so it fires at each bar start while the transport runs. |
-| **Quantise to Clock** `loom.clock.quantise` | trigger, phase (bar phase), clock, reset | trigger, gate | source (Phase, Clock), steps (1 to 64) | Holds an event until the next grid point: the bar line, a part of the bar, or a clock. See Quantise to Clock details. |
-| **Phase Split** `loom.phase.split` | phase | part phase, part, phase 1 to 8 | parts (2 to 8) | Divides each cycle into equal parts, with a phase for each part that runs 0 to 1 across it and reads 0 outside it. See Phase Split details. |
-| **Span Phase** `loom.phase.span` | none | phase, trigger, bar | bars (1 to 64) | A phase over a number of bars, counted from bar 1, with a trigger at each start and the bar inside the span. See Span Phase details. |
-| **Start and Reset Hub** `loom.clock.start-reset` | run (play gate), reset (transport reset) | run, start, stop, reset | delay (0 to 10 s) | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after it starts. See Start and Reset Hub details. |
+| **Transport** `core.clock.transport` | run (gate), reset (trigger) | bar phase, beat phase, playing (gate), bar (trigger), beat (trigger), jump (trigger), reset (trigger) | tempo, numerator, denominator, run, reset (transient) | Exactly one per patch, and cannot be deleted. Its panel controls the transport (see above). Jump fires when the position moves by anything other than normal playback (a reset, a host loop). Reset fires only when the transport returns to bar 1 by a reset or a MIDI Start. |
+| **Clock** `core.clock.clock` | none | phase, trigger, gate | note length, gate width, swing | A phase at a musical rate: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each straight, dotted, or triplet. Trigger fires on each wrap. Gate is high for the first part of each cycle (gate width, 1 to 99 percent). Swing makes the second cycle of each pair late. |
+| **Button** `core.control.button` | none | gate | mode (toggle, momentary), on, hold (transient) | A large button. Toggle flips `on` on each press and the gate is `on`. Momentary holds `hold` high while the button is held and the gate is `hold`. |
+| **Clock Divide** `core.clock.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N minus 1) | Counts rising edges. With Offset 0 it fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. Offset N minus 1 fires on the Nth trigger, once per whole group. |
+| **Phase Scale** `core.phase.ratio` | phase, reset | phase | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
+| **Phase Trigger** `core.phase.trigger` | phase | trigger | bar phase | Fires a trigger each time the input phase wraps: forward from near 1 to near 0, or backward from near 0 to near 1. Unpatched, it reads the bar phase, so it fires at each bar start while the transport runs. |
+| **Quantise to Clock** `core.clock.quantise` | trigger, phase (bar phase), clock, reset | trigger, gate | source (Phase, Clock), steps (1 to 64) | Holds an event until the next grid point: the bar line, a part of the bar, or a clock. See Quantise to Clock details. |
+| **Phase Split** `core.phase.split` | phase | part phase, part, phase 1 to 8 | parts (2 to 8) | Divides each cycle into equal parts, with a phase for each part that runs 0 to 1 across it and reads 0 outside it. See Phase Split details. |
+| **Span Phase** `core.phase.span` | none | phase, trigger, bar | bars (1 to 64) | A phase over a number of bars, counted from bar 1, with a trigger at each start and the bar inside the span. See Span Phase details. |
+| **Start and Reset Hub** `core.clock.start-reset` | run (play gate), reset (transport reset) | run, start, stop, reset | delay (0 to 10 s) | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after it starts. See Start and Reset Hub details. |
 
 *The `phase` inputs of Phase Scale and Phase Trigger read the bar phase when unpatched, as the LFO does in sync mode.* Why: a phase input held at 0 never wraps, so either module would do nothing on its own. On the bar phase, Phase Scale makes a cycle locked to the bar, and Phase Trigger marks the bars. To get several triggers per bar, cable Phase Scale's output into Phase Trigger.
 
@@ -125,7 +125,7 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
 
 ### Transport details
 
-**Status:** Implemented ([#73](https://github.com/brylie/LoomDSP/issues/73)). Code: `loom.clock.transport` in `loom-modules/src/transport.rs`; `TRANSPORT_MODULE`, `TRANSPORT_GRID`, and `TransportRequest` in `loom-core/src/transport.rs`; `ModuleRole::Transport` and the registry check for its Run gate input. The engine reads the role and calls `Module::transport_request`. `Controller` and `Patch::load_into` enforce the singleton rules. These details were settled while building the module.
+**Status:** Implemented ([#73](https://github.com/brylie/LoomDSP/issues/73)). Code: `core.clock.transport` in `kudelma-modules/src/transport.rs`; `TRANSPORT_MODULE`, `TRANSPORT_GRID`, and `TransportRequest` in `kudelma-core/src/transport.rs`; `ModuleRole::Transport` and the registry check for its Run gate input. The engine reads the role and calls `Module::transport_request`. `Controller` and `Patch::load_into` enforce the singleton rules. These details were settled while building the module.
 
 - **Names.** Inputs `run` (gate) and `reset` (gate, rising edges). Outputs `bar_phase` (label "Bar phase"), `beat_phase` ("Beat phase"), `playing`, `on_bar` ("On bar"), `on_beat` ("On beat"), `jump`, and `reset` ("Reset"). *Why the full labels:* a key and its label use the same words (ADR-0076). Parameters `tempo` (20 to 300 BPM, default 120, not smoothed), `beats` (label "Beats per bar", 1 to 32, default 4), `beat_unit` (label "Beat unit", a choice: 0 "1", 1 "2", 2 "4", 3 "8", 4 "16"; default 2, so 4/4), `run` (0 or 1, default 1), and `reset` (0 or 1, transient). *Why a choice for the denominator:* only powers of two up to 16 are valid, and a choice cannot hold another value.
 - **Panel** (Brylie's decision, 2026-12-18, with the module designer's brief). 12 by 10 grid units, beside the ports: the bar face on top, 4 units high ([module faces](module-faces.md#the-bar-form)); under it the Run button, 3 units wide, and the tempo number, 9 units wide; under them a number for beats per bar, a select list for the beat unit, and the Reset button, 4 units each. It has no Beat light: the bar face shows the beat. The face stands for the `beat` display, so the exposure picker still offers it, and a surface draws it as a light. On the tile the beats per bar number and the beat unit list are [joined boxes](panel-widgets.md#joined-boxes): one caption, "Time", over both, with "/" between them, so they read "4 / 4" as a musician says it (module designer, 2026-12-19); the hover text, the inspector, and a screen reader keep the whole labels, "Beats per bar" and "Beat unit". Reset is a button with no mode parameter, `Widget::momentary`: it is always momentary, and holds its own parameter. *Why a new widget form:* the Button module's widget needs a mode parameter, and a reset that could latch would never fire again. Display values: `running` (1 while the transport runs), `beat` (a trigger, which the face stands for), and `place`, which the bar face reads: the bar from 0, plus the bar phase, at the block's last frame. *Why one value:* each display value is its own atomic, so a bar number and a phase read apart could come from two blocks, and at a bar line the face would show the new bar with the old phase. In `f32` the phase keeps 1/512 of a bar up to bar 16384, which is hours of music at any tempo.
@@ -139,7 +139,7 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
 
 ### Clock details
 
-**Status:** Implemented ([#74](https://github.com/brylie/LoomDSP/issues/74); swing, [#1027](https://github.com/brylie/LoomDSP/issues/1027); one gate, decided by Brylie on 2026-12-13). Code: `loom.clock.clock` in `loom-modules/src/clock.rs`, `TransportInfo::phase_at` and `TransportInfo::swing_at` in `loom-core`, and `warp::skew_at_corner` in `loom-dsp`. These details were settled while building the module.
+**Status:** Implemented ([#74](https://github.com/brylie/LoomDSP/issues/74); swing, [#1027](https://github.com/brylie/LoomDSP/issues/1027); one gate, decided by Brylie on 2026-12-13). Code: `core.clock.clock` in `kudelma-modules/src/clock.rs`, `TransportInfo::phase_at` and `TransportInfo::swing_at` in `kudelma-core`, and `warp::skew_at_corner` in `kudelma-dsp`. These details were settled while building the module.
 
 - **Parameters.** `note` (label "Note length") is a choice of 24, the shared note lengths, in this order from 0: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each as straight, then dotted, then triplet ("4 bars", "4 bars dotted", "4 bars triplet", "2 bars", and so on). The default is 1/4 (12). `width` (label "Width", since "Gate width" is cut under a knob) is a share from 0.01 to 0.99, shown as 1 to 99 percent, default 0.5, not smoothed. *Why one choice, not a length and a feel:* the table lists two parameters, and one knob reaches every rate. `swing` (label "Swing") is a share from 0.5 to 0.8, shown as 50 to 80 percent, default 0.5, not smoothed (see Swing below). Both are saved as shares (ADR-0076, rule 1), so the Clock is at version 2.
 - **Lengths in quarter notes.** A bar rate is a number of bars, so it follows the time signature: 1 bar in 7/8 is 3.5 quarter notes. A note rate is a fraction of a whole note and does not: 1/4 is one quarter note in any metre. Dotted is 3/2 of straight, triplet 2/3.
@@ -157,7 +157,7 @@ Trigger outputs are high for one sample, and trigger inputs count rising edges (
   - any whole-number ratio, such as 5 times or 1/3: Phase Scale on the Clock's phase, then Phase Trigger, as a locked phase at that ratio.
 - **Swing.** The swing is the share of each pair of cycles that the first cycle takes: 50 is even, two thirds (about 67) is 2:1, the triplet feel, and 80 is 4:1.
   - *Pairs.* The cycle grid counts from position 0, with or without swing. Only the numbering of the pairs restarts at each bar line: the cycles that start inside a bar are numbered 0, 1, 2, and so on from the first one, and cycles 0 and 1 form a pair, then 2 and 3. A cycle whose partner would start in the next bar plays straight. So every bar line on the cycle grid stays on it, the third quarter note of a bar of 3/4 is straight, and a cycle of a bar or longer is never swung. A time signature change is a jump, so the numbering follows the new bars at once.
-  - *The phase.* Across a pair, a place `u` runs from 0 to 1. With a swing share `s`, the first cycle's phase is `u / s`, and the second's is `(u - s) / (1 - s)`. This is the Warp module's skew with its corner at `s` (`loom_dsp::phase::warp::skew_at_corner`), so a swung Clock and Warp's skew agree. The sums are in `f64` and the phase is rounded to `f32` once, last. A straight cycle's phase is the rate phase above.
+  - *The phase.* Across a pair, a place `u` runs from 0 to 1. With a swing share `s`, the first cycle's phase is `u / s`, and the second's is `(u - s) / (1 - s)`. This is the Warp module's skew with its corner at `s` (`kudelma_dsp::phase::warp::skew_at_corner`), so a swung Clock and Warp's skew agree. The sums are in `f64` and the phase is rounded to `f32` once, last. A straight cycle's phase is the rate phase above.
   - *Bit for bit at 50.* While the swing is exactly 50, the phase is the rate phase from `TransportInfo::phase_at`, the same call as without swing, so a Clock with no swing gives what it gave before swing existed.
   - *Held per pair.* The Clock reads its swing once, on the first frame of each pair, and holds it for the pair. It reads it again on the first frame after a jump or a change of rate. While the transport is stopped, it reads the swing on every frame, so the phase output follows the Swing knob, and the first playing frame reads it again. *Why:* within a pair the phase then only rises, an LFO on swing gives exactly one wrap per cycle, and the frames are the same at any block size. A change of swing never re-arms the wrap detector.
   - *Under a limit.* When the transport holds its position below the next MIDI clock pulse, a swung phase is held below 1 as the rate phase is (`TransportInfo::swing_at`).
@@ -199,18 +199,18 @@ These details were settled while building the module.
 - **The first frame** fires only when the phase is exactly 0. *Why:* a phase that starts on a bar line marks bar 1, but a module added halfway through a cycle must not fire.
 - **Jumps.** A reset to 0 from above 0.5, or any other jump of more than half a cycle, looks the same on the cable as a wrap, and fires once. A smaller jump does not fire.
 - **Crossings and turnarounds.** To fire when a phase passes another position *p*, shift the phase by *-p* first, then use Phase Trigger. A ping-pong phase never wraps; take its turnarounds from the phase that drives it. [Phase and cycles](../learn/phase-and-cycles.md#phases-that-never-wrap) explains both with examples.
-- **Shared rule.** The rule lives in `loom_core::signal::WrapDetector`. Every trigger that marks the end of a cycle should use it: Phase Trigger now, and later the Clock trigger, the Transport's bar and beat triggers, and the end trigger of cycles (FR-LIB-20). *Why:* they must all agree on where a cycle ends.
+- **Shared rule.** The rule lives in `kudelma_core::signal::WrapDetector`. Every trigger that marks the end of a cycle should use it: Phase Trigger now, and later the Clock trigger, the Transport's bar and beat triggers, and the end trigger of cycles (FR-LIB-20). *Why:* they must all agree on where a cycle ends.
 
 ### Phase Scale details
 
-**Status:** Implemented ([#31](https://github.com/brylie/LoomDSP/issues/31)). Code: `loom.phase.ratio` in `loom-modules/src/phase.rs`.
+**Status:** Implemented ([#31](https://github.com/brylie/LoomDSP/issues/31)). Code: `core.phase.ratio` in `kudelma-modules/src/phase.rs`.
 
 - **Default input.** The `phase` input defaults to bar phase. Unpatched, Phase Scale runs with the transport, and a cable from its output to Phase Trigger turns the scaled bar into triggers. *Why:* a constant phase never wraps, so a value default would make an unpatched Phase Scale output a flat 0 at every ratio.
 - **With no cable, Divide counts bars from bar 1.** While `phase` reads its default, on the module's first frame, on a jump (frame 0 of a call that jumped: a transport reset or a time signature change), and on the frame a cable is pulled, the count of wraps takes the transport's bar number, from 0 for bar 1 (`TransportInfo::bar_at`), and the next frame is compared with this one's phase only. The bar number and the bar phase come from one `f64` quotient, so they agree at a bar line. The `reset` input still starts the count at 0. *Why:* the output then lines up with the song position: 0 right after a transport reset, and the same as a Clock of `divide` bars when the module is added mid-song or the time signature changes. Counting from the module's first frame would put a module added in bar 7 half a cycle away from one that was there from bar 1.
 
 ### Quantise to Clock details
 
-**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-CLOCK-04). Code: `loom.clock.quantise` in `loom-modules/src/clock/quantise.rs`; its grid is Euclidean Rhythm's step rule, shared in `gate/step_follower.rs`.
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-CLOCK-04). Code: `core.clock.quantise` in `kudelma-modules/src/clock/quantise.rs`; its grid is Euclidean Rhythm's step rule, shared in `gate/step_follower.rs`.
 
 Holds an event until the next grid point, so a launch lands on the beat or the bar.
 
@@ -234,7 +234,7 @@ Holds an event until the next grid point, so a launch lands on the beat or the b
 
 ### Phase Split details
 
-**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-PHASE-06). Code: `loom.phase.split` in `loom-modules/src/phase/split.rs`.
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-PHASE-06). Code: `core.phase.split` in `kudelma-modules/src/phase/split.rs`.
 
 Divides each cycle of a phase into equal parts, and gives each part a phase of its own.
 
@@ -248,14 +248,14 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 - **The part.** With `p` the input wrapped to 0 to 1 and `N` the parts, the part is `k = floor(p × N)`, at most N − 1. A phase that is not finite reads as 0.
 - **The part's phase** is `p × N − k`, worked out in `f64` and rounded to `f32` last. A value that rounds to 1 becomes 0. It goes to `part_phase` always, and to output `phase{k + 1}`.
 - **Every other output reads 0**, and so do the outputs above `parts`. *Why 0:* a Phase Trigger on `phase{k}` then fires once per cycle, on the frame the next part starts, which is the end of part `k`. It never fires at the part's start, because the output goes from 0 to a small value there. The one exception is a fresh Phase Trigger's first frame: it reads a first 0 as a wrap, as it does on any phase that starts at 0, so a trigger on an output that reads 0 there fires once. A phase has no 1 to rest at.
-- **`part_number`** is `k / N`, rounded up (`loom_dsp::phase::fraction`), so a reader with N steps, such as Step Select, reads the right part ([a count read back from a phase](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
+- **`part_number`** is `k / N`, rounded up (`kudelma_dsp::phase::fraction`), so a reader with N steps, such as Step Select, reads the right part ([a count read back from a phase](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **No state.** A jump in the input moves every output with it, and there is no latency.
 - **Face.** The phase ring with two rings: the input outside, `part_phase` inside. Spoken: "Phase Split. Input: bar phase 0.37, output 0.48." It has no handle; `parts` is its number. With reduced motion the hands step every 250 ms, as on every phase ring.
 - *Why at most 8 parts:* eight outputs fit the tile. For more, Phase Scale multiplies the phase and Step Select gives a gate per step.
 
 ### Span Phase details
 
-**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-PHASE-07). Code: `loom.phase.span` in `loom-modules/src/phase/span.rs`.
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-PHASE-07). Code: `core.phase.span` in `kudelma-modules/src/phase/span.rs`.
 
 A phase that runs once across a number of bars, counted from bar 1.
 
@@ -275,7 +275,7 @@ A phase that runs once across a number of bars, counted from bar 1.
 
 ### Start and Reset Hub details
 
-**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-CLOCK-05). Code: `loom.clock.start-reset` in `loom-modules/src/clock/start_reset.rs`.
+**Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-CLOCK-05). Code: `core.clock.start-reset` in `kudelma-modules/src/clock/start_reset.rs`.
 
 One run gate and one reset, turned into start, stop, and reset triggers for many modules, with one reset for all a set time after the module starts.
 
@@ -301,11 +301,11 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 - [x] Phase Split's part outputs each run 0 to 1 across their own part and read 0 outside it, a Phase Trigger on a part fires at its end, `part_number` reads back as its part, and a bad or large phase stays in range (`each_output_runs_across_its_own_part_only`, `a_phase_trigger_on_a_part_fires_at_its_end`, `the_part_reads_back_as_its_number`, `a_bad_or_large_phase_is_held_in_range`; reference `phase_split`).
 - [x] Span Phase of 1 bar is the bar phase bit for bit, its value depends on the position alone, its trigger fires only at span starts and never while stopped, and `bar_number` agrees with its phase on every frame, 0 at each start (`one_bar_is_the_bar_phase`, `the_value_depends_only_on_the_position`, `the_trigger_fires_only_at_span_starts`, `a_stopped_transport_holds_and_does_not_fire`, `the_bar_agrees_with_the_phase_at_every_span_start`; reference `span_phase` across a tempo change, a stop and a start, and 3/4).
 - [x] The Start and Reset Hub resets and starts at once with no delay, waits `delay` and then resets and starts, passes Run and Reset on with start and stop triggers, and does not wait again after a live edit (`no_delay_resets_and_starts_at_once`, `a_delay_waits_then_resets_and_starts`, `run_and_reset_pass_through`, `a_copy_does_not_wait_again`). Its reference `start_reset` has no cables, so it plays through both normals: a stop, a start, a transport reset, and a tempo change, at block sizes 1, 77, and 512.
-- [x] The transport reset default reads 1 on the first frame after a return to bar 1 and 0 otherwise, never on a time signature change, at every block size and in a feedback loop (`transport_signals_do_not_depend_on_block_size` in loom-core; `the_transport_reset_default_fires_once_on_a_reset` in loom-test).
+- [x] The transport reset default reads 1 on the first frame after a return to bar 1 and 0 otherwise, never on a time signature change, at every block size and in a feedback loop (`transport_signals_do_not_depend_on_block_size` in kudelma-core; `the_transport_reset_default_fires_once_on_a_reset` in kudelma-test).
 
 ### Button details
 
-**Status:** Agreed ([#75](https://github.com/brylie/LoomDSP/issues/75)). Code: `loom.control.button` in `loom-modules/src/ui.rs`, and `WidgetKind::Button` and `ButtonMode` in `loom-core`.
+**Status:** Agreed ([#75](https://github.com/brylie/LoomDSP/issues/75)). Code: `core.control.button` in `kudelma-modules/src/ui.rs`, and `WidgetKind::Button` and `ButtonMode` in `kudelma-core`.
 
 - **Parameters.** `mode` is a choice: 0 Toggle (the default), 1 Momentary. `on` is a whole number, 0 or 1, default 0, and is saved: it is the toggle's latch. `hold` is a whole number, 0 or 1, default 0, and is [transient](transient-params.md): it is never saved. The output `gate` is `on` in Toggle mode and `hold` in Momentary mode. `process` reads `mode`. *Why:* the gesture decides which parameter changes, and the module decides which one counts. Keeping the hold out of the file means a patch saved while a button is held loads with the gate low. The registry requires `mode` to be a choice from 0 to 1, and `on` and `hold` to be different parameters from it and from each other.
 - **No extra threshold.** A whole-number parameter is rounded after the clamp ([modulation](modulation.md), rule 5), so the module only sees 0 or 1. The gate is that value, with no smoothing.
@@ -338,9 +338,9 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 
 ## Clock to phase
 
-**Status:** Implemented, M3 ([#116](https://github.com/brylie/LoomDSP/issues/116)). Code: `loom.phase.from-clock` in `loom-modules/src/phase/from_clock.rs`. Decides how LoomDSP multiplies a clock that arrives only as triggers: turn it into a phase, then multiply the phase as usual with Phase Scale and Phase Trigger. *Why:* every clock tool in LoomDSP works in the phase domain ([phase and cycles](../learn/phase-and-cycles.md)); this module is the one place that has to measure time.
+**Status:** Implemented, M3 ([#116](https://github.com/brylie/LoomDSP/issues/116)). Code: `core.phase.from-clock` in `kudelma-modules/src/phase/from_clock.rs`. Decides how Kudelma multiplies a clock that arrives only as triggers: turn it into a phase, then multiply the phase as usual with Phase Scale and Phase Trigger. *Why:* every clock tool in Kudelma works in the phase domain ([phase and cycles](../learn/phase-and-cycles.md)); this module is the one place that has to measure time.
 
-`loom.phase.from-clock` (MT-PHASE-09):
+`core.phase.from-clock` (MT-PHASE-09):
 
 | | |
 |---|---|
@@ -352,7 +352,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 - **Period:** the number of samples between the last two triggers. Until the second trigger there is no period: `phase` stays 0 and `running` is low.
 - **On each trigger,** `phase` snaps to 0 and the period becomes the latest measured one at once. *Why snap:* the output stays aligned with the input; a gradual correction would drift for a while after every change.
 - **It needs a steady clock,** because the last gap stands for the next one. A clock that speeds up reaches its trigger before the phase reaches the end, so a multiplied clock misses its last steps there. A swung clock, or one that drops a trigger, waits and misses by turns. *Why accept it:* the module cannot know the next gap, and staying aligned with the input matters more.
-- **Between triggers,** `phase` rises by `1 / period` per sample: sample *k* after a trigger gives *k* / period, rounded up to the next `f32` and held just below 1 (`loom_dsp::phase::fraction`). *Why up:* rounded to the nearest, many points of a multiplied clock come one sample late ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)). If it reaches the end before the next trigger (the clock slowed down), it holds just below 1 until the trigger. *Why hold:* wrapping early would fire a multiplied trigger the input never asked for.
+- **Between triggers,** `phase` rises by `1 / period` per sample: sample *k* after a trigger gives *k* / period, rounded up to the next `f32` and held just below 1 (`kudelma_dsp::phase::fraction`). *Why up:* rounded to the nearest, many points of a multiplied clock come one sample late ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)). If it reaches the end before the next trigger (the clock slowed down), it holds just below 1 until the trigger. *Why hold:* wrapping early would fire a multiplied trigger the input never asked for.
 - **Stopped:** after 2 periods with no trigger, `running` goes low and `phase` holds. The next trigger starts a new measurement, as at the start. A trigger exactly 2 periods after the last one is in time. *Why a limit in periods:* it suits slow and fast clocks alike.
 - **Two triggers close together,** as from a switch that bounces, measure a tiny period. `running` goes low 2 of those later, and the next trigger starts a new measurement, so the phase is 0 for one whole period.
 - **Phase Trigger after it** fires where the phase wraps. On a first start the phase is 0 until the second trigger, so it fires on the first frame (the first-frame rule) and on neither of the first two triggers. After a stop the phase is held near 1, so the first trigger does fire, and the second does not.
@@ -364,7 +364,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 
 **Status:** Implemented, M2 ([#77](https://github.com/brylie/LoomDSP/issues/77), 2026-11-01). Requirements: FR-MIDI-07, FR-LIB-25.
 
-> I play with a drum machine. In Preferences I set the clock source to it. The Transport tile says "Following TR clock", my sequencers follow its tempo and its Start and Stop, and the LoomDSP clock goes on to my synth.
+> I play with a drum machine. In Preferences I set the clock source to it. The Transport tile says "Following TR clock", my sequencers follow its tempo and its Start and Stop, and the Kudelma clock goes on to my synth.
 
 ### Following an external clock
 
@@ -416,7 +416,7 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 
 #### Portable MIDI crate
 
-[ADR-0047](../adr/0047-portable-midi-protocol.md) puts short MIDI message encoding and decoding, clock units, and fixed-size interval calculations in `loom-midi`. The crate takes timestamps from its callers and can build for `wasm32-unknown-unknown`. `loom-core` owns input selection, the patch transport, and scheduled clock events. `loom-host-desktop` owns device connections, timestamps, and timed sending.
+[ADR-0047](../adr/0047-portable-midi-protocol.md) puts short MIDI message encoding and decoding, clock units, and fixed-size interval calculations in `kudelma-midi`. The crate takes timestamps from its callers and can build for `wasm32-unknown-unknown`. `kudelma-core` owns input selection, the patch transport, and scheduled clock events. `kudelma-host-desktop` owns device connections, timestamps, and timed sending.
 
 #### Acceptance checks: timing details
 
@@ -518,7 +518,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 - [x] Reset sets the position to 0, and `jumped` is true for exactly one call per module: the one that covers the first frame after the reset.
 - [x] Out-of-range tempo is clamped. An out-of-range time signature is refused and changes nothing.
 - [x] Many inputs that follow the same transport signal read one shared buffer.
-- [x] The allocation tests (`loom-core/tests/transport_no_alloc.rs`, `loom-modules/tests/no_alloc.rs`) cover a patch with transport defaults and transport changes.
+- [x] The allocation tests (`kudelma-core/tests/transport_no_alloc.rs`, `kudelma-modules/tests/no_alloc.rs`) cover a patch with transport defaults and transport changes.
 
 ### Acceptance criteria: modules and UI (Draft)
 

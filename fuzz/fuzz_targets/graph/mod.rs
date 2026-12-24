@@ -13,10 +13,10 @@
 //! again as a plain test.
 
 use arbitrary::Arbitrary;
-use loom_core::{
+use kudelma_core::{
     input, EngineConfig, EngineParts, InputRef, MidiEvent, ModuleDescriptor, ModuleId, OutputRef, OutputSafety, create_engine,
 };
-use loom_modules::io::AUDIO_OUT;
+use kudelma_modules::io::AUDIO_OUT;
 use std::sync::Arc;
 
 /// Most steps in one input. More finds little more and runs slower.
@@ -96,7 +96,7 @@ pub struct Played {
 /// same output (hard rule 2). Every call to `Engine::process` runs inside
 /// `assert_no_alloc`, so an allocation or a free on the audio thread aborts
 /// (hard rule 1).
-pub fn play(registry: &Arc<loom_core::Registry>, session: &Session, piece: usize) -> Played {
+pub fn play(registry: &Arc<kudelma_core::Registry>, session: &Session, piece: usize) -> Played {
     let kinds: Vec<&'static ModuleDescriptor> = registry.iter().collect();
     let config = EngineConfig {
         output_safety: safety_of(session.safety),

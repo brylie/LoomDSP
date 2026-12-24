@@ -1,16 +1,16 @@
 # Tape Specification
 
-A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and the shared tape algorithm in `loom-dsp` that it and the Delay's Tape mode both use.
+A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and the shared tape algorithm in `kudelma-dsp` that it and the Delay's Tape mode both use.
 
 - **Kind:** living specification.
 - **Status:** Agreed.
-- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals). No new ADR: the choices below are rules with their reasons.
+- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `kudelma-dsp`), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals). No new ADR: the choices below are rules with their reasons.
 - **Use case and requirements:** [FR-LIB-15](../product/requirements.md#5-module-library-lib), [NFR-RT-01](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-SND-02](../product/non-functional-requirements.md#sound-quality-and-determinism-snd). Catalogue: MT-FX-18, trait Mix and output.
 - **Evidence:** [Tape processing, 2026-12-12](../research/2026-12-12-tape-processing.md), a research snapshot of the theory and of what tape effects offer.
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md), [Delays and interpolation](../learn/delays-and-interpolation.md).
 - **Prior art:** tape recorders and tape effects, named only to explain an idea. The module is designed from the sources under [Sources](#sources).
 - **Sibling:** the Delay's Tape mode ([delay effect, rule 20](delay-effect.md#tape)) uses the same saturation, loss, and wobble ([The shared algorithm](#the-shared-algorithm)).
-- **Code:** `crates/loom-dsp/src/tape.rs` (the shared algorithm), `crates/loom-modules/src/fx/tape.rs` (the module). Neither is built yet.
+- **Code:** `crates/kudelma-dsp/src/tape.rs` (the shared algorithm), `crates/kudelma-modules/src/fx/tape.rs` (the module). Neither is built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -21,7 +21,7 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 
 ## Behaviour
 
-`loom.fx.tape`, name "Tape", category Effect, family Filters and effects. Its description holds the words "saturation", "wow", "flutter", and "hiss", so a search for any of them finds it.
+`core.fx.tape`, name "Tape", category Effect, family Filters and effects. Its description holds the words "saturation", "wow", "flutter", and "hiss", so a search for any of them finds it.
 
 | | |
 |---|---|
@@ -72,7 +72,7 @@ For each side, every frame:
 
 3. **The saturation is the Delay's:** `tanh` with first-order antiderivative anti-aliasing, started from 0 ([delay effect, rule 20](delay-effect.md#tape); Parker et al. 2016). Drive raises the level before it.
 4. **Match is Drive's static match for its Tape mode** ([shapers, rules 12 and 38](shapers.md#drive-rules)). Drive's Tape mode has the same curve, the same +6 dB shelf before it, and the same +24 dB span, so its row already counts the shelf, and Tape reads it at the same `drive`. With Match on, turning Drive changes the character, and a -6 dBFS low tone keeps its level. With Match off, the output rises with Drive until the curve flattens it. *Why:* make-up gain is the norm in tape effects ([research](../research/2026-12-12-tape-processing.md#conventions)), and the row already exists, so Tape adds none. The shelf's settings are the constants Drive's row was built with, in `shaper::match_table`, so the two cannot drift apart.
-5. **Emphasis around the tape.** A high shelf of +6 dB at 3 kHz, Q 0.707, comes before the drive, and its exact inverse, the same shelf at -6 dB, comes after the stage. A quiet signal passes them flat. Loud treble reaches the curve 6 dB hotter, so it saturates first. *Why:* a tape machine boosts the treble before the tape and cuts it after (Kadis, "Equalization"). **They are Drive's Tape shelves,** the same settings that Drive's Tape mode reads from `loom_dsp::shaper::match_table` ([shapers, rule 36](shapers.md#drive-rules)), run by the same `filter::eq` sections, so one shape has one implementation. They sit outside `tape::Stage`, so the Delay does not run them.
+5. **Emphasis around the tape.** A high shelf of +6 dB at 3 kHz, Q 0.707, comes before the drive, and its exact inverse, the same shelf at -6 dB, comes after the stage. A quiet signal passes them flat. Loud treble reaches the curve 6 dB hotter, so it saturates first. *Why:* a tape machine boosts the treble before the tape and cuts it after (Kadis, "Equalization"). **They are Drive's Tape shelves,** the same settings that Drive's Tape mode reads from `kudelma_dsp::shaper::match_table` ([shapers, rule 36](shapers.md#drive-rules)), run by the same `filter::eq` sections, so one shape has one implementation. They sit outside `tape::Stage`, so the Delay does not run them.
 6. **No hysteresis and no bias.** *Why:* the Jiles-Atherton model needs a solver and 16 times oversampling (Chowdhury 2019, sections 3.2 and 5.1), and oversampling waits for latency compensation (#538). Without the loop, a bias control has nothing to act on. See [Out of scope](#out-of-scope).
 
 ### Speed
@@ -93,7 +93,7 @@ For each side, every frame:
     - **Above f_s / 4 the stage is darker than its setting.** The loss makes up the saturation's two-sample average only while its Q stays at or below 0.707, which holds up to f_s / 4: 12 kHz at 48 kHz ([delay effect, rule 20](delay-effect.md#tape)). Above it, the average's own loss, `cos(π f / f_s)`, dominates: at 48 kHz the pair is -8.1 dB at 15 kHz and -14.7 dB at 20 kHz, and 6 dB down at 13.8 and 15.8 kHz. So at 44.1 and 48 kHz, 15 and 30 ips differ less in the top end than in the bump and the hiss. At 96 kHz they are 6 dB down at their settings. *Why this is kept:* the stage is the Delay's, and a shelf outside it to win back the average's loss would be a second loss path the Delay does not have. At 15 and 30 ips the tape is already bright, and the table is tuned by listening.
     - **The head bump** of the open-reel speeds is `v / L` with L = 7.5 mm, a chosen starting value that puts 15 ips at 51 Hz: 381 mm/s over 7.5 mm. The sources say only that the bump follows the speed and depends on the head. The cassette's bump, 50 Hz, is a starting value too. At 3 3/4 ips the bump is below hearing, so only the fall below it shows.
     - **The hiss offset** adds 3 dB for each halving of speed. *Why:* a slower tape has less output for the same noise (Kadis).
-9. **A change of speed glides, and never clicks.** The loss's cutoff and the bump's frequency move to the new speed's values over 100 ms, along a straight line in log frequency, recomputing their settings once per frame while they move. The hiss level moves over the same 100 ms. *Why:* the Delay's Analog mode already moves its loop filters' cutoff with the clock, frame by frame, with no click ([delay effect, rule 21](delay-effect.md#analog-b3)). The `filter::eq` sections keep their stability when their settings move at audio rate (`loom_dsp::filter::eq`). A filter whose settings glide needs no crossfade between two chains, as Drive's new curve does.
+9. **A change of speed glides, and never clicks.** The loss's cutoff and the bump's frequency move to the new speed's values over 100 ms, along a straight line in log frequency, recomputing their settings once per frame while they move. The hiss level moves over the same 100 ms. *Why:* the Delay's Analog mode already moves its loop filters' cutoff with the clock, frame by frame, with no click ([delay effect, rule 21](delay-effect.md#analog-b3)). The `filter::eq` sections keep their stability when their settings move at audio rate (`kudelma_dsp::filter::eq`). A filter whose settings glide needs no crossfade between two chains, as Drive's new curve does.
 
 ### Head bump
 
@@ -146,7 +146,7 @@ For each side, every frame:
 
 ## The shared algorithm
 
-`loom_dsp::tape` holds what the Delay's Tape mode and the Tape module share. It follows [DSP algorithms](dsp-algorithms.md): plain structs, `tick` for one sample, `Copy` coefficients computed apart from `tick`, no allocation after `new`.
+`kudelma_dsp::tape` holds what the Delay's Tape mode and the Tape module share. It follows [DSP algorithms](dsp-algorithms.md): plain structs, `tick` for one sample, `Copy` coefficients computed apart from `tick`, no allocation after `new`.
 
 | Item | What it is |
 |---|---|
@@ -176,7 +176,7 @@ For each side, every frame:
 
 ## Acceptance criteria
 
-- [ ] The shared algorithm: the Delay's reference render `delay_effect_tape` and every Delay test give the same output, bit for bit, through `loom_dsp::tape`. (reference render)
+- [ ] The shared algorithm: the Delay's reference render `delay_effect_tape` and every Delay test give the same output, bit for bit, through `kudelma_dsp::tape`. (reference render)
 - [ ] With every knob at its default but `bump` at 0 and Match on, a -6 dBFS sine at 1 kHz at 15 ips comes out within 0.5 dB of its input, with no delay beyond the saturation's half sample. (unit test)
 - [ ] Wow and Flutter at 0: a parallel patch of the dry input and Tape at Drive 0, Match on, mixed 50/50, has no notch from 100 Hz to 10 kHz deeper than 1 dB. (unit test)
 - [ ] With Match on, a -6 dBFS 100 Hz sine keeps its level within 0.5 dB across the Drive range. (unit test)
@@ -189,7 +189,7 @@ For each side, every frame:
 - [ ] Wow modulated to 5 reads as 1: the read is never ahead of the write and never more than 6.1 ms behind. Head bump modulated to 5 lifts at most 6 dB. (unit test)
 - [ ] Two Tapes with different seeds hiss, drop out, and wow apart; with the same seed, identically. (unit test)
 - [ ] Two renders of one patch are bit-identical, and the output does not depend on the block size. (module test harness)
-- [ ] No allocation in `process`; `tape` items in `crates/loom-dsp/tests/no_alloc.rs` and `src/static_checks.rs`. (unit test)
+- [ ] No allocation in `process`; `tape` items in `crates/kudelma-dsp/tests/no_alloc.rs` and `src/static_checks.rs`. (unit test)
 - [ ] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch. The help page says that Wow and Flutter delay the sound by up to about 3 ms, gliding. (checks)
 
 ## Out of scope

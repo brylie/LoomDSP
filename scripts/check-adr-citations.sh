@@ -15,7 +15,7 @@
 set -eu
 
 adr_dir=docs/adr
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-adr-citations.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-adr-citations.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
 git ls-files -- AGENTS.md CLAUDE.md '*/AGENTS.md' '*/CLAUDE.md' '.claude/*.md' '.agents/*.md' ':!.agents/skills/rust-skills' > "$scratch/files"

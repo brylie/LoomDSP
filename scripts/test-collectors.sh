@@ -5,12 +5,12 @@
 # Usage: scripts/test-collectors.sh
 set -eu
 # CI sets the base for the real branch; the scratch repository has its own.
-unset LOOM_HARNESS_BASE
+unset KUDELMA_HARNESS_BASE
 
 collect=$(cd "$(dirname "$0")/collect" && pwd -P)
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-collectors.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-collectors.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
-export LOOM_HARNESS_ROOT="$scratch"
+export KUDELMA_HARNESS_ROOT="$scratch"
 
 put() {
     mkdir -p "$(dirname "$scratch/$1")"

@@ -1,0 +1,43 @@
+[package]
+name = "kudelma-lab"
+description = "The Kudelma instrument lab: play, see, and measure a sound algorithm on its own, in a browser page and from a command."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "synthesizer", "dsp", "analysis"]
+categories = ["multimedia::audio", "development-tools"]
+publish = false
+# The test target is listed below: the files in `tests/` are modules of
+# `tests/main.rs`, not binaries of their own.
+autotests = false
+
+# `cdylib` is the WebAssembly file the page loads. `rlib` is the same code for
+# the command and the tests.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kudelma-analysis.workspace = true
+kudelma-dsp.workspace = true
+# Writes the picture of a sound.
+png.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# The command only; the page has no command line.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+clap.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

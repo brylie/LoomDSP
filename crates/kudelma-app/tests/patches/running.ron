@@ -1,0 +1,20 @@
+// For `--frames` tests: a constant sets a Memory, feeds a level meter, and
+// modulates a filter's cutoff. So a running engine lights the Memory's
+// state light, fills the meter, and moves the cutoff knob's live dot.
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Running"),
+    modules: [
+        PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.6}),
+        PatchModule(id: 2, kind: "core.logic.memory@1"),
+        PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
+        PatchModule(id: 4, kind: "core.display.meter@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "a")),
+        PatchCable(from: (1, "out"), to: (4, "in")),
+    ],
+    modulation: [
+        (source: (1, "out"), target: (3, "cutoff"), depth: 0.25),
+    ],
+)

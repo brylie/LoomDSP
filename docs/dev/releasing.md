@@ -39,7 +39,7 @@ The workflow stops before building, and signs nothing, when:
 
 3. On GitHub, open **Releases**, then **Draft a new release**.
 4. **Choose a tag:** type `v0.1.0-rc.1` and choose **Create new tag on publish**. Target: `main`.
-5. **Previous tag:** the `notes_start` tag from above, then press **Generate release notes**. When `notes_start` is empty (the first rc, and 0.1.0), do not generate notes: the list would hold every pull request since the project began. Write a short summary of what LoomDSP can do instead.
+5. **Previous tag:** the `notes_start` tag from above, then press **Generate release notes**. When `notes_start` is empty (the first rc, and 0.1.0), do not generate notes: the list would hold every pull request since the project began. Write a short summary of what Kudelma can do instead.
 6. Edit the notes:
    - Add a short **Highlights** paragraph at the top if there is something new to try.
    - Read the description of each pull request in the list. Copy every break under **Breaking changes**, with how to move a patch by hand, or which release still opens it.
@@ -64,9 +64,9 @@ Then:
    shasum -a 256 -c SHA256SUMS.txt --ignore-missing
    ```
 
-2. On a Mac, open the `.dmg`. Check that the install window shows LoomDSP, the Applications folder, and the background between them. Drag LoomDSP to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
+2. On a Mac, open the `.dmg`. Check that the install window shows Kudelma, the Applications folder, and the background between them. Drag Kudelma to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
 3. Open `subtractive.ron` (from the [patch library](https://brylie.github.io/LoomDSP/library/), or the Linux download's `patch-library/patches`), play it with a MIDI keyboard or **Hold note**, and hear sound.
-4. On Linux, run `./loom-app` and `./loom --help` from the unpacked folder.
+4. On Linux, run `./kudelma-app` and `./kudelma --help` from the unpacked folder.
 
 ### If the build fails
 
@@ -106,7 +106,7 @@ GitHub has no "yank". To pull a release that is broken or unsafe:
    gh run list --workflow release.yml --event release --status queued
    gh run cancel <run-id>    # for each run listed
    gh run watch <run-id>     # until each has stopped
-   gh release delete-asset v0.1.0 LoomDSP-0.1.0-macos-arm64.dmg
+   gh release delete-asset v0.1.0 Kudelma-0.1.0-macos-arm64.dmg
    ```
 
 3. Publish a fixed release with a new version (0.1.1), never the same tag again. People and tools may already have the old files under that name.
@@ -127,7 +127,7 @@ The signing secrets are named in one file, [`fnox.toml`](../../fnox.toml). It ho
 
 | Where | Secrets | Kept in |
 |---|---|---|
-| The maintainer's Mac | `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE` (two names; the keys stay in the keychain) | The login keychain, service `loomdsp`, through fnox |
+| The maintainer's Mac | `KUDELMA_SIGN_IDENTITY`, `KUDELMA_NOTARY_PROFILE` (two names; the keys stay in the keychain) | The login keychain, service `kudelma`, through fnox |
 | CI, on a published release | The six below | GitHub secrets in the `release` environment |
 
 | CI secret | What it holds |
@@ -151,20 +151,20 @@ With none of the six set, the macOS build is unsigned and the **Downloads** sect
    mise install
    ```
 
-2. Import the Developer ID Application certificate into your login keychain, and make the notarytool profile, as [macOS signing](macos-signing.md) says. Name the profile `loomdsp-notary`.
+2. Import the Developer ID Application certificate into your login keychain, and make the notarytool profile, as [macOS signing](macos-signing.md) says. Name the profile `kudelma-notary`.
 3. Store the two names through fnox. Each command asks for the value at a hidden prompt:
 
    ```bash
-   fnox set LOOM_SIGN_IDENTITY --provider keychain
+   fnox set KUDELMA_SIGN_IDENTITY --provider keychain
    ```
 
    Enter the certificate name exactly as `security find-identity -v -p codesigning` shows it: `Developer ID Application: Your Name (TEAMID)`.
 
    ```bash
-   fnox set LOOM_NOTARY_PROFILE --provider keychain
+   fnox set KUDELMA_NOTARY_PROFILE --provider keychain
    ```
 
-   Enter `loomdsp-notary`.
+   Enter `kudelma-notary`.
    If `fnox set` changes `fnox.toml`, look at `git diff`: the file must still hold names only.
 4. Check that fnox finds both:
 
@@ -240,8 +240,8 @@ The ruleset stops other people and other apps. It cannot tell you from an agent 
 ### How the workflow signs
 
 1. The macOS build job of a published release imports the certificate into a keychain that lives only for that job, with a random password.
-2. It stores the API key as the `loomdsp-notary` profile in that keychain.
-3. It sets `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE`, and `LOOM_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then signs, notarises, and staples the app and then the disk image, as it does on your Mac.
+2. It stores the API key as the `kudelma-notary` profile in that keychain.
+3. It sets `KUDELMA_SIGN_IDENTITY`, `KUDELMA_NOTARY_PROFILE`, and `KUDELMA_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then signs, notarises, and staples the app and then the disk image, as it does on your Mac.
 4. **Check signature** checks the disk image's signature, stapled ticket, and Gatekeeper's verdict, then mounts it and checks the same for the app inside.
 5. The keychain and the key files are deleted, even when a step fails.
 

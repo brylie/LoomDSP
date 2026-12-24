@@ -20,7 +20,7 @@
 # such as scripts/claude/hook-check.sh, turns its result into what the agent
 # reads. In CI (CI set), messages are GitHub annotations.
 #
-# LOOM_HARNESS_BASE names the commit a branch started from. It defaults to
+# KUDELMA_HARNESS_BASE names the commit a branch started from. It defaults to
 # the merge base with origin/main.
 set -u
 
@@ -28,7 +28,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root" || exit 1
 mode="${1:-}"
 [ "$#" -gt 0 ] && shift
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-harness.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-harness.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
 # Merges the collectors' JSON files into one input document.
@@ -62,7 +62,7 @@ policies() {
 
 # The Rust files this branch changed, committed or not, that still exist.
 changed_rust() {
-    base=${LOOM_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
+    base=${KUDELMA_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
     {
         git diff --name-only "$base" -- 'crates/*.rs'
         git ls-files --others --exclude-standard -- 'crates/*.rs'
@@ -109,7 +109,7 @@ edit)
     exit "$status"
     ;;
 stop)
-    base=${LOOM_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
+    base=${KUDELMA_HARNESS_BASE:-$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)}
     # Nothing changed on this branch: nothing to check.
     if git diff --quiet "$base" && [ -z "$(git ls-files --others --exclude-standard)" ]; then
         exit 0
@@ -117,7 +117,7 @@ stop)
     # The tree as it stands, committed or not. When the last stop passed on
     # this same tree, with the same base, there is nothing new to check: an
     # agent's turn often ends with no edit since the last one.
-    stamp="$(git rev-parse --git-path loom-harness-stop)"
+    stamp="$(git rev-parse --git-path kudelma-harness-stop)"
     index="$scratch/index"
     cp "$(git rev-parse --git-path index)" "$index" 2>/dev/null || true
     tree=$(GIT_INDEX_FILE="$index" git add -A > /dev/null 2>&1 && GIT_INDEX_FILE="$index" git write-tree)

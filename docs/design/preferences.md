@@ -9,14 +9,14 @@ A per-machine preferences file and window for the desktop app, so a player sets 
 - **Background:** [Output safety explainer](../learn/output-safety.md), for the first setting. For reduced motion, the explainer [Reduced motion](../learn/reduced-motion.md).
 - **Prior art:** most desktop apps keep settings in a file in the operating system's per-user settings folder, and open a settings window with Cmd+, on macOS. We use only those conventions.
 - **Issues:** follows [#131](https://github.com/brylie/LoomDSP/issues/131); [#201](https://github.com/brylie/LoomDSP/issues/201) (output safety), [#26](https://github.com/brylie/LoomDSP/issues/26) (devices), [#946](https://github.com/brylie/LoomDSP/issues/946) (reduced motion).
-- **Code:** the file in `crates/loom-app/src/preferences.rs`; window messages in `crates/loom-app/src/settings.rs`, the view and its data in `settings/{view,model}.rs`, and state that survives an engine restart in `settings/rig.rs` and `settings/rig/`; devices in `crates/loom-app/src/devices.rs`. Tests: the `tests` modules of those three files.
+- **Code:** the file in `crates/kudelma-app/src/preferences.rs`; window messages in `crates/kudelma-app/src/settings.rs`, the view and its data in `settings/{view,model}.rs`, and state that survives an engine restart in `settings/rig.rs` and `settings/rig/`; devices in `crates/kudelma-app/src/devices.rs`. Tests: the `tests` modules of those three files.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
 
 ## Goal
 
-"My audio interface sends control voltages to my modular, so I run with output safety off. I don't want to type a flag every time I start LoomDSP. And when I play through the PA at a gig, I want to turn safety back on from inside the app, without restarting."
+"My audio interface sends control voltages to my modular, so I run with output safety off. I don't want to type a flag every time I start Kudelma. And when I play through the PA at a gig, I want to turn safety back on from inside the app, without restarting."
 
 The app needs one place for settings that belong to this computer and its hardware, not to a patch. Output safety is the first. Audio and MIDI devices are the second ([their own section](#audio-and-midi-devices)). Others can follow later (see Out of scope).
 
@@ -35,9 +35,9 @@ One file, `preferences.ron`, in the operating system's per-user settings folder:
 
 | OS | Path |
 |---|---|
-| macOS | `~/Library/Application Support/LoomDSP/preferences.ron` |
-| Windows | `%LOCALAPPDATA%\LoomDSP\preferences.ron` |
-| Linux and other Unix | `$XDG_CONFIG_HOME/loomdsp/preferences.ron`, or `~/.config/loomdsp/preferences.ron` when `XDG_CONFIG_HOME` is unset or empty |
+| macOS | `~/Library/Application Support/Kudelma/preferences.ron` |
+| Windows | `%LOCALAPPDATA%\Kudelma\preferences.ron` |
+| Linux and other Unix | `$XDG_CONFIG_HOME/kudelma/preferences.ron`, or `~/.config/kudelma/preferences.ron` when `XDG_CONFIG_HOME` is unset or empty |
 
 The app creates the folder when it first writes the file.
 
@@ -62,7 +62,7 @@ RON, like patches (ADR-0008):
 | `show_activity` | `true`, `false` | `true` |
 | `author` | Your name, as text, for example `"Ada Lovelace"` | `""` (not set) |
 | `default_license` | `Some("<SPDX expression>")`, or `None` | `None` (no default) |
-| `library` | `Some("<folder>")`, or `None` | `None`: `LoomDSP/Library` in your Documents folder |
+| `library` | `Some("<folder>")`, or `None` | `None`: `Kudelma/Library` in your Documents folder |
 | `reduced_motion` | `FollowSystem`, `On`, `Off` | `FollowSystem` |
 
 `author`, `default_license`, and `library` are described in [patch metadata](patch-metadata.md#defaults-preferences). A `default_license` that is not a valid SPDX expression falls back to no default, with the usual note, so the app never starts a patch with a licence the player did not choose.
@@ -182,7 +182,7 @@ With `--no-audio`, there is no engine to tell. The choice is saved and used by t
 
 **Status:** Implemented with [#946](https://github.com/brylie/LoomDSP/issues/946) (Agreed at the M2.5 plan sign-off, 2026-11-30).
 
-"Bright, moving pictures make me feel sick, so I turned motion off on my computer. LoomDSP should know that without my asking."
+"Bright, moving pictures make me feel sick, so I turned motion off on my computer. Kudelma should know that without my asking."
 
 Reduced motion stops what moves on its own on the canvas: with it on, no face sweeps, scrolls, or flashes, and moving marks step instead, the marks that follow modulation and lights drawn at their brightness among them; a trigger light holds for 250 ms instead of flashing, at any tempo and with the transport stopped; and the scope, the Level Meter's level history, the XY Scope, and the Spectrum widget and face each show a still snapshot, refreshed once a second and labelled with its age. Level meters keep their ballistics, and a port's activity ring needs no other form ([module faces](module-faces.md#reduced-motion)). It changes motion only. The sound is the same, and every value still shows, as a still picture or as text (NFR-UX-09).
 
@@ -192,9 +192,9 @@ Reduced motion stops what moves on its own on the canvas: with it on, no face sw
 | On | Nothing on the canvas sweeps, scrolls, or flashes. Scopes, histories, and spectra show still snapshots. |
 | Off | Faces, modulated marks, lights, scopes, histories, and spectra move as the patch plays. |
 
-- **Follow system** reads Reduce motion on macOS, the animation effects setting on Windows, and on Linux the desktop portal's reduced-motion setting (`org.freedesktop.appearance`, `reduced-motion`) on a desktop that gives one. For up to half a second after the app starts on Linux, while that first read is on its way, motion is reduced and the line says "Reading your system's setting." (below). When the system has no such setting, or the app cannot read it, Follow system means Off, and the line says "Your system gives no setting, so full motion is shown. Choose On to reduce it." *Why:* a player who set it once for their computer should not set it again for LoomDSP; a system that gives no setting asks for nothing, and the line says what that means, so the player knows to choose On.
+- **Follow system** reads Reduce motion on macOS, the animation effects setting on Windows, and on Linux the desktop portal's reduced-motion setting (`org.freedesktop.appearance`, `reduced-motion`) on a desktop that gives one. For up to half a second after the app starts on Linux, while that first read is on its way, motion is reduced and the line says "Reading your system's setting." (below). When the system has no such setting, or the app cannot read it, Follow system means Off, and the line says "Your system gives no setting, so full motion is shown. Choose On to reduce it." *Why:* a player who set it once for their computer should not set it again for Kudelma; a system that gives no setting asks for nothing, and the line says what that means, so the player knows to choose On.
 - **When the system's setting changes while the app runs,** Follow system follows it the next time the app's window gains focus. The app reads the system's setting when it starts and each time its window gains focus, and at no other time. *Why:* a player changes the setting in the system's own settings window, then comes back to the app, so the change shows as they return.
-- **On and Off** win over the system's setting, for a player who wants LoomDSP to differ from their other apps.
+- **On and Off** win over the system's setting, for a player who wants Kudelma to differ from their other apps.
 - **A choice applies at once,** as the window's other choices do. It never touches the engine or the sound.
 - **The keys** are the list's, as for Patch map ([Keys and focus](#keys-and-focus)).
 - **Decided:** what it covers (Brylie, 2026-11-29, widened on 2026-11-30): everything that moves on its own on the canvas, which is the faces built, trigger lights, the scope, the Level Meter's level history, the XY Scope, and the Spectrum widget, and the marks that follow modulation and lights drawn at their brightness (stepping every 250 ms), while level meters keep their ballistics. A light holds 250 ms at any tempo and with the transport stopped (Brylie, 2026-11-30). How often a snapshot refreshes (navigator, 2026-11-29) and the lines under the list (plan review, 2026-11-30), as written above. On Linux, while the first read is on its way, Follow system reports Reading for at most 500 ms and treats it as motion reduced, the safe side (navigator, 2026-11-30). The details are in [module faces](module-faces.md#reduced-motion).
@@ -203,7 +203,7 @@ Reduced motion stops what moves on its own on the canvas: with it on, no face sw
 ## Rules
 
 1. **Preferences belong to the machine, never the patch.** Opening, saving, or creating a patch never writes preferences, and a patch cannot hold one. Opening a patch never reads them. Only the [patch metadata](patch-metadata.md#defaults-preferences) preferences are read for a patch: a new patch copies `author` and `default_license` into its own fields once, Save reads `author` to offer credit, and Save As starts in `library`. The patch keeps the copied values, not a link to the preferences. *Why:* ADR-0019, rule 2. A patch from someone else must not change the player's protection.
-2. **The preferences store lives in `loom-app`.** No engine crate reads or writes the file. *Why:* hard rule 6. The engine crates stay portable and file-free. The app reads the file and passes plain values into `EngineConfig` and the `Controller`.
+2. **The preferences store lives in `kudelma-app`.** No engine crate reads or writes the file. *Why:* hard rule 6. The engine crates stay portable and file-free. The app reads the file and passes plain values into `EngineConfig` and the `Controller`.
 3. **A problem with the file never blocks start and never turns protection off.** A file that cannot be read or parsed gives the defaults for every field. A field with a value the app does not know falls back to its default alone, and the other fields keep their values. Defaults are the safe choice. *Why:* see Reading the file.
 4. **The app writes only on a change, atomically.** *Why:* see Writing the file.
 5. **A command-line flag sets the effective value for one run and is never saved.** *Why:* see The command-line flag.
@@ -234,7 +234,7 @@ Tests point `--preferences` (or the loading function behind it) at a temporary f
 - [x] A press on the backdrop leaves the window open; **Clear** moves the focus to **Learn** (test).
 - [x] Closing the licence chooser opened from **Choose** puts the focus back on **Choose**, whatever had the focus when it opened (test).
 - [x] Given no `reduced_motion` in the file, or a value the app does not know, the choice is Follow system, and an unknown value is named in the status bar; given `On`, faces step as their reduced-motion forms say, trigger lights hold for 250 ms, and the scope, the level history, the XY Scope, and the Spectrum widget and face each show a still snapshot refreshed once a second and labelled with its age, whatever the system reports; a choice is saved and applies at once (test, with the system's setting given by the test, never read from the machine). M2.5. Tests: `reduced_motion_reads_and_falls_back_to_follow_system`, `reduced_motion_follows_the_system_unless_chosen`, `a_motion_choice_reaches_the_watchers_whatever_the_system_reports`, and the `with_reduced_motion_*` tests in `faces`, `lights`, and `monitor`.
-- [x] Under Follow system, while the system's motion setting is `Reading`, motion is reduced and the line says "Reading your system's setting."; an `Unknown` after it shows full motion, and a `Reduce` or `Allow` that follows the `Unknown` applies at once; a driver that never reports `Reading` starts from its first value (test, with the values given by the test). On Linux the portal read runs off the UI thread, one at a time; the first read reports `Reading` until it answers or 500 ms pass, then `Unknown` if it has not answered or has failed; an answer is applied whenever it arrives, the first read's late answer included; a read on window focus that fails or never answers keeps the last value; and a read that never returns holds its slot, so no second read starts (test in `loom-ui` over the read's answer handling, with a fake bus). M2.5. Tests: `reduced_motion_resolves_with_the_system`, and `loom-ui`'s `shell/motion/tests.rs` over the read's answers.
+- [x] Under Follow system, while the system's motion setting is `Reading`, motion is reduced and the line says "Reading your system's setting."; an `Unknown` after it shows full motion, and a `Reduce` or `Allow` that follows the `Unknown` applies at once; a driver that never reports `Reading` starts from its first value (test, with the values given by the test). On Linux the portal read runs off the UI thread, one at a time; the first read reports `Reading` until it answers or 500 ms pass, then `Unknown` if it has not answered or has failed; an answer is applied whenever it arrives, the first read's late answer included; a read on window focus that fails or never answers keeps the last value; and a read that never returns holds its slot, so no second read starts (test in `kudelma-ui` over the read's answer handling, with a fake bus). M2.5. Tests: `reduced_motion_resolves_with_the_system`, and `kudelma-ui`'s `shell/motion/tests.rs` over the read's answers.
 - [x] Under Follow system, the line under the list says what the system reports, and "Your system gives no setting, so full motion is shown. Choose On to reduce it." when it reports nothing; a change the system reports takes effect when the window gains focus (test, through the test driver). M2.5. Tests: `reduced_motion_resolves_with_the_system`, `reduced_motion_follows_the_system_unless_chosen`.
 - [ ] **Manual check.** On macOS, Windows, and Linux: Cmd+, or Ctrl+, opens the window. With Noise at gain 4 playing, switching between all three modes dips and returns without a click, and the level changes as expected (under the ceiling in Low latency and Clean, clipped in Off). After restarting the app, the last choice is still selected.
 
@@ -244,12 +244,12 @@ The second section of the Preferences window: which audio output plays the patch
 
 - **Status:** Implemented in #26 (#275, #276), except the manual check. It builds on the file, flag, and window rules above, which were built with it.
 - **Use case and requirements:** UC3 (perform live), FR-APP-01, FR-MIDI-01.
-- **Issues:** [#26](https://github.com/brylie/LoomDSP/issues/26). Related, not built here: [#27](https://github.com/brylie/LoomDSP/issues/27) (MIDI hot-plugging, FR-MIDI-08), [#28](https://github.com/brylie/LoomDSP/issues/28) (audio device loss, FR-APP-04), [#29](https://github.com/brylie/LoomDSP/issues/29) (audio input), [#163](https://github.com/brylie/LoomDSP/issues/163) (`loom play` opens every MIDI input).
-- **Code:** `crates/loom-app/src/devices.rs` (the `Host` trait, what is offered, the choice at start, and a fake host for tests), `crates/loom-app/src/settings/rig/output.rs` (restarting audio), `settings/rig/recovery.rs` (lost outputs), and `settings/rig/midi.rs` (MIDI inputs and clock routing), and `crates/loom-host-desktop` (`outputs`, `RunningAudio::stop`, `MidiConnection::close`). `loom play` keeps its own `--device`, `--sample-rate`, `--buffer`, `--midi`, and `--no-midi`.
+- **Issues:** [#26](https://github.com/brylie/LoomDSP/issues/26). Related, not built here: [#27](https://github.com/brylie/LoomDSP/issues/27) (MIDI hot-plugging, FR-MIDI-08), [#28](https://github.com/brylie/LoomDSP/issues/28) (audio device loss, FR-APP-04), [#29](https://github.com/brylie/LoomDSP/issues/29) (audio input), [#163](https://github.com/brylie/LoomDSP/issues/163) (`kudelma play` opens every MIDI input).
+- **Code:** `crates/kudelma-app/src/devices.rs` (the `Host` trait, what is offered, the choice at start, and a fake host for tests), `crates/kudelma-app/src/settings/rig/output.rs` (restarting audio), `settings/rig/recovery.rs` (lost outputs), and `settings/rig/midi.rs` (MIDI inputs and clock routing), and `crates/kudelma-host-desktop` (`outputs`, `RunningAudio::stop`, `MidiConnection::close`). `kudelma play` keeps its own `--device`, `--sample-rate`, `--buffer`, `--midi`, and `--no-midi`.
 
 ### Goal
 
-"At home I play through my laptop speakers. In the studio I use my USB interface at 96 kHz with a small buffer, so the keys feel tight. I want to pick the interface once and have LoomDSP use it next time. I have two keyboards plugged in, and one of them is a drum pad I use with another program, so I want to turn that one off."
+"At home I play through my laptop speakers. In the studio I use my USB interface at 96 kHz with a small buffer, so the keys feel tight. I want to pick the interface once and have Kudelma use it next time. I have two keyboards plugged in, and one of them is a drum pad I use with another program, so I want to turn that one off."
 
 ### What is saved
 
@@ -283,8 +283,8 @@ Two new fields in `preferences.ron`. They hold the player's choice, not what the
 | `panic` | `None`, `Some(Cc(<channel>, <controller>))`, or `Some(Note(<channel>, <note>))`, channels from 0 ([panic](panic.md#midi-trigger)) | `None` |
 
 - `SystemDefault` follows the operating system's choice, and changes when the player changes it there. `Named` sticks to one device. *Why:* a laptop player wants "whatever macOS is set to". A studio player wants "the interface, never the speakers". They are different choices, and both need a way to say so.
-- A device is matched by its full name, exactly. *Why:* `loom play --device` matches part of a name, which is quick to type but can pick the wrong one of two similar interfaces. A saved choice is made by clicking, so the full name is known.
-- MIDI saves the inputs that are **off**, not the ones that are on. *Why:* a controller the app has never seen plays at once, with no trip to the Preferences window. This is what the app does today, what #163 proposes for `loom play`, and what #27 needs when a controller is plugged in on stage.
+- A device is matched by its full name, exactly. *Why:* `kudelma play --device` matches part of a name, which is quick to type but can pick the wrong one of two similar interfaces. A saved choice is made by clicking, so the full name is known.
+- MIDI saves the inputs that are **off**, not the ones that are on. *Why:* a controller the app has never seen plays at once, with no trip to the Preferences window. This is what the app does today, what #163 proposes for `kudelma play`, and what #27 needs when a controller is plugged in on stage.
 - A bad value in one of these fields falls back to that field's default, like any other field (Reading the file).
 
 ### The window section
@@ -353,7 +353,7 @@ The app always gets to a running patch, and it plays on the system default devic
 
 ### Command-line flags
 
-The app takes the same flags as `loom play`, with the same rule as `--output-safety`: a flag sets the effective value for this run and is never saved.
+The app takes the same flags as `kudelma play`, with the same rule as `--output-safety`: a flag sets the effective value for this run and is never saved.
 
 | Flag | Effect for this run |
 |---|---|
@@ -368,7 +368,7 @@ When a flag sets a value, a line under that control says `Set by --device for th
 
 A device change checks the capabilities of the same output it opens. After a successful switch, incompatible rate and buffer flags give way to the saved choice if it is supported, or the new device's default. Compatible flags continue to apply.
 
-*Why the flags:* scripts and agents use the control channel with `--fake-audio` and need a known setup, and a player can rescue a run on a strange machine without editing files. Matching `loom play` keeps one set of names.
+*Why the flags:* scripts and agents use the control channel with `--fake-audio` and need a known setup, and a player can rescue a run on a strange machine without editing files. Matching `kudelma play` keeps one set of names.
 
 ### Rules
 
@@ -407,7 +407,7 @@ The host is behind a small trait in tests, with a fake list of devices, rates, a
 - A MIDI channel filter on an input. See The window section.
 - Choosing the host audio API (for example ASIO or JACK instead of WASAPI or ALSA). The app uses the system's default API.
 - Per-device MIDI mappings (FR-MIDI-06, M3).
-- Device choice in `loom play`. It keeps its flags; #163 changes its MIDI default.
+- Device choice in `kudelma play`. It keeps its flags; #163 changes its MIDI default.
 
 ### Open points
 
@@ -423,8 +423,8 @@ None. Settled in review:
 
 - Other preferences: theme, the last folder used by Open and Save ([files.md](files.md)). Each needs its own section here when it comes. The store and window are built so they can grow.
 - The user's author name and default licence for new patches. Their behaviour is in the [patch metadata spec](patch-metadata.md); they get a section here when it is agreed.
-- A native menu bar entry (LoomDSP > Settings on macOS). The app has no menu bar yet.
-- Preferences for `loom play` and `loom render`. The CLI keeps its flags.
+- A native menu bar entry (Kudelma > Settings on macOS). The app has no menu bar yet.
+- Preferences for `kudelma play` and `kudelma render`. The CLI keeps its flags.
 - Syncing preferences between machines.
 - Several Preferences windows, or a window separate from the main one.
 - Migrating a file with a version above 1. Version 1 is the only version until the first release.

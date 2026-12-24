@@ -1,13 +1,13 @@
 // The built-in Harmonic tremolo (MT-FX-03) on a saw voice: MIDI Note plays the
 // saw, and the built-in moves its sound. Its definition is the same as
-// crates/loom-app/library/Harmonic tremolo.ron, which a test checks
+// crates/kudelma-app/library/Harmonic tremolo.ron, which a test checks
 // (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Harmonic tremolo",
         description: "A saw voice through the built-in Harmonic tremolo.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["tremolo", "effect", "built-in"],
         license: "CC0-1.0",
     ),
@@ -16,19 +16,19 @@ Patch(
             metadata: Metadata(
                 name: "Harmonic tremolo",
                 description: "The lows and the highs swing in turn, one up while the other is down: a softer, phasey tremolo.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.filter.crossover@1", label: Some("Split"), params: {"bands": "Two", "low_split": 800.0}, position: Some((300.0, 0.0))),
-                PatchModule(id: 4, kind: "loom.mod.lfo@1", label: Some("Swing"), params: {"rate": 4.0, "amount": 0.5, "offset": 0.5}, position: Some((0.0, 500.0))),
-                PatchModule(id: 5, kind: "loom.level.factor-offset@1", label: Some("Flip"), params: {"factor": -1.0, "offset": 1.0}, position: Some((440.0, 500.0))),
-                PatchModule(id: 6, kind: "loom.level.amplifier@1", label: Some("Low swing"), position: Some((700.0, 0.0))),
-                PatchModule(id: 7, kind: "loom.level.amplifier@1", label: Some("High swing"), position: Some((700.0, 220.0))),
-                PatchModule(id: 8, kind: "loom.mix.mixer@1", label: Some("Bands"), position: Some((1000.0, 0.0))),
-                PatchModule(id: 9, kind: "loom.mix.crossfade@1", label: Some("Depth"), params: {"law": "Linear", "mix": 0.7}, position: Some((1340.0, 0.0))),
-                PatchModule(id: 2, kind: "loom.struct.output@1", label: Some("out"), position: Some((1660.0, 0.0))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+                PatchModule(id: 3, kind: "core.filter.crossover@1", label: Some("Split"), params: {"bands": "Two", "low_split": 800.0}, position: Some((300.0, 0.0))),
+                PatchModule(id: 4, kind: "core.mod.lfo@1", label: Some("Swing"), params: {"rate": 4.0, "amount": 0.5, "offset": 0.5}, position: Some((0.0, 500.0))),
+                PatchModule(id: 5, kind: "core.level.factor-offset@1", label: Some("Flip"), params: {"factor": -1.0, "offset": 1.0}, position: Some((440.0, 500.0))),
+                PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Low swing"), position: Some((700.0, 0.0))),
+                PatchModule(id: 7, kind: "core.level.amplifier@1", label: Some("High swing"), position: Some((700.0, 220.0))),
+                PatchModule(id: 8, kind: "core.mix.mixer@1", label: Some("Bands"), position: Some((1000.0, 0.0))),
+                PatchModule(id: 9, kind: "core.mix.crossfade@1", label: Some("Depth"), params: {"law": "Linear", "mix": 0.7}, position: Some((1340.0, 0.0))),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out"), position: Some((1660.0, 0.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
@@ -63,13 +63,13 @@ Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((-320.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.osc.saw@1", position: Some((100.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}, position: Some((100.0, 360.0))),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((400.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("harmonic tremolo"), position: Some((700.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.io.audio-out@1", position: Some((1180.0, 0.0))),
-        PatchModule(id: 8, kind: "loom.clock.transport@1", position: Some((-320.0, 320.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((-320.0, 0.0))),
+        PatchModule(id: 2, kind: "core.osc.saw@1", position: Some((100.0, 0.0))),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}, position: Some((100.0, 360.0))),
+        PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((400.0, 0.0))),
+        PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("harmonic tremolo"), position: Some((700.0, 0.0))),
+        PatchModule(id: 7, kind: "core.io.audio-out@1", position: Some((1180.0, 0.0))),
+        PatchModule(id: 8, kind: "core.clock.transport@1", position: Some((-320.0, 320.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

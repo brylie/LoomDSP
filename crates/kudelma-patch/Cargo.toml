@@ -1,0 +1,30 @@
+[package]
+name = "kudelma-patch"
+description = "Kudelma patch file format (RON), loading, saving, and migrations."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "patch", "ron", "modular", "synthesizer"]
+categories = ["multimedia::audio", "encoding"]
+
+[features]
+# Lets the desktop tests bound the work in their actual scene build.
+test-follows = []
+
+[dependencies]
+kudelma-core.workspace = true
+kudelma-dsp.workspace = true
+serde.workspace = true
+ron.workspace = true
+spdx.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kudelma-modules = { workspace = true, features = ["test-modules"] }
+
+[lints]
+workspace = true

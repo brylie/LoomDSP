@@ -10,7 +10,7 @@ Each port says what range of values it usually carries, so the app can tell the 
 - **Prior art:** Eurorack and VCV Rack publish typical voltage ranges as conventions, for example 0 to 10 V for envelopes and about ±5 V for audio. Module panels often print their output range. In both, a module does not change its settings when you patch it; the player adjusts by ear and by eye.
 - **Related specs:** [Control ranges](control-ranges.md) (Draft), [Modulation](modulation.md) rule 4 (Draft), [Port and parameter text](port-and-parameter-text.md) (Implemented), [Telemetry](telemetry.md) (Implemented).
 - **Issues:** [#122](https://github.com/brylie/LoomDSP/issues/122) (control ranges, where this idea came up), [#144](https://github.com/brylie/LoomDSP/issues/144) (range replaces polarity).
-- **Code:** Tier 1 is in `PortSpec` and the registry in `crates/loom-core`, with port text in `crates/loom-app`.
+- **Code:** Tier 1 is in `PortSpec` and the registry in `crates/kudelma-core`, with port text in `crates/kudelma-app`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -158,7 +158,7 @@ The width matters for warnings. A warning that a gate *never* goes high is safe,
 
 6. **Propagation runs on the control thread only.** It runs when the graph changes and when a parameter that a hook reads changes, at most a few times a second. *Why:* hard rule 1. The audio thread never sees ranges. Propagation is linear in the number of cables, so this is cheap.
 7. **Ranges never change the sound.** Output is bit-identical with and without propagation. *Why:* like telemetry probes (telemetry rule 6), ranges are view state.
-8. **Hooks are pure functions.** No state, no allocation required, the same result for the same inputs. They live in `loom-core` types and build for `wasm32-unknown-unknown`. *Why:* they run often, and the CLI and a future web build should give the same warnings (hard rule 6).
+8. **Hooks are pure functions.** No state, no allocation required, the same result for the same inputs. They live in `kudelma-core` types and build for `wasm32-unknown-unknown`. *Why:* they run often, and the CLI and a future web build should give the same warnings (hard rule 6).
 9. **Loops through hooks give unknown, not a guess.** *Why:* iterating around a loop can grow without end (an Add feeding itself through a delay grows on every pass). Methods that force such an iteration to stop are complex and give poor estimates. Outputs without hooks still give their declared range, so most loops stay mostly known.
 10. **An estimate is never narrower than the hints allow.** *Why:* a too-narrow range would make "never goes high" false. Too wide is the safe error, and the text says "about" and "up to".
 11. **Warnings never block, and never fire on unknown ranges.** *Why:* "patch anything to anything" (FR-SIG-03). A warning is advice for a learner, not a rule.
@@ -184,7 +184,7 @@ The width matters for warnings. A warning that a gate *never* goes high is safe,
 - [x] Port hover text shows the nominal range.
 - [x] Output of every reference render is bit-identical before and after ranges are added.
 
-- [x] A port whose range follows a choice reads the held choice's span and polarity, and a change of the choice recompiles and remaps every assignment from it, while a move of another parameter does not recompile (tests in `loom-core` and on Macro).
+- [x] A port whose range follows a choice reads the held choice's span and polarity, and a change of the choice recompiles and remaps every assignment from it, while a move of another parameter does not recompile (tests in `kudelma-core` and on Macro).
 - [x] The registry refuses a followed parameter that is not a graph-shaping choice whose default is its first choice, and a span list whose length is not the choice count (test).
 
 ### Tier 2
@@ -232,7 +232,7 @@ Settled on 2026-11-01 from the written leanings ([#146](https://github.com/bryli
 - **Overestimation** is shown with "about" for received and sent ranges and "up to" in warnings, as drafted above. Hover text on the range explains in one sentence why an estimate can be wider than the signal, and links the explainer.
 - **Warnings** use the thresholds in the table: more than 4 times the expected span, or no overlap. They show only in the inspector; canvas ports get no mark. *Why:* marks would add clutter to every patch for advice.
 - **Match** is offered for Constant `value`, and for Scale `offset` only while `in` has no cable. Scale `factor` gets no Match. The default for a module made from a dragged cable waits for that gesture.
-- **API:** `Controller::port_range(port)` and a list of warnings, so `loom check` prints the same warnings as the app.
+- **API:** `Controller::port_range(port)` and a list of warnings, so `kudelma check` prints the same warnings as the app.
 - **Phase:** Tiers 2 and 3 are M3.5.
 - **Explainer:** "What is on this cable?" in `docs/learn/`, written with Tier 2 and linked from this spec.
 

@@ -3,7 +3,7 @@
 Sing "ah" on a low note and then on a high one. The pitch changes, but the vowel stays "ah". This explainer shows why: a voice is a source and a filter, and the filter's peaks, the formants, stay where they are while the pitch moves. It is the idea behind the Formant module.
 
 - **Specification:** [Filters, Formant](../design/filters.md#formant-mt-filter-08), rules 51 to 60.
-- **Code:** `crates/loom-modules/src/filter/formant.rs`. Its peaks are the EQ's bell, `crates/loom-dsp/src/filter/eq.rs`.
+- **Code:** `crates/kudelma-modules/src/filter/formant.rs`. Its peaks are the EQ's bell, `crates/kudelma-dsp/src/filter/eq.rs`.
 
 ## A source and a filter
 
@@ -41,7 +41,7 @@ All values are in Hz. Two things stand out.
 
 Women's formants are about 15% higher than men's, between 2 and 3 semitones, because their vocal tracts are shorter.
 
-**How the table was made.** It comes from the data file `vowdata.dat` of the data set, which is published under the MIT licence. For each speaker group and vowel, it is the mean of the steady-state F1, F2, and F3 columns over the speakers, leaving out the zeros that mark a formant that could not be measured, rounded to 10 Hz. The recordings themselves are not part of LoomDSP.
+**How the table was made.** It comes from the data file `vowdata.dat` of the data set, which is published under the MIT licence. For each speaker group and vowel, it is the mean of the steady-state F1, F2, and F3 columns over the speakers, leaving out the zeros that mark a formant that could not be measured, rounded to 10 Hz. The recordings themselves are not part of Kudelma.
 
 ## Evenly spaced peaks
 

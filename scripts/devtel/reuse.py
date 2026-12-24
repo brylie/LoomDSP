@@ -6,7 +6,7 @@ covers the check's command line, the working tree, the tool versions mise
 resolves, and the settings outside the tree that change what a check
 reports. Every error here means the check runs: reuse fails open.
 
-Never on in CI (ADR-0049). LOOM_CHECK_REUSE=0 turns it off.
+Never on in CI (ADR-0049). KUDELMA_CHECK_REUSE=0 turns it off.
 Standard library only, and Python 3.9 compatible, like devtel.py.
 """
 
@@ -21,7 +21,7 @@ import time
 FORMAT = "1"
 # A record older than this is neither reused nor kept.
 MAX_AGE_SECONDS = 7 * 24 * 3600
-FOLDER = "loom-check-passes"
+FOLDER = "kudelma-check-passes"
 # Environment variables that change what fmt, clippy, or the scripts report.
 ENV_KEYS = (
     "RUSTFLAGS",
@@ -34,10 +34,10 @@ ENV_KEYS = (
 
 
 def enabled():
-    """Whether reuse is on: off with LOOM_CHECK_REUSE=0, and always off in CI."""
+    """Whether reuse is on: off with KUDELMA_CHECK_REUSE=0, and always off in CI."""
     if os.environ.get("CI"):
         return False
-    return os.environ.get("LOOM_CHECK_REUSE", "") != "0"
+    return os.environ.get("KUDELMA_CHECK_REUSE", "") != "0"
 
 
 def _git(*args, cwd=None):
@@ -189,7 +189,7 @@ def skip_line(record, now=None):
     """The one line a reused check prints, so nobody takes it for a fresh run."""
     now = time.time() if now is None else now
     took = record.get("duration_ms", 0) / 1000.0
-    return "reused: passed on this tree %s ago (%.1f s); LOOM_CHECK_REUSE=0 runs it" % (
+    return "reused: passed on this tree %s ago (%.1f s); KUDELMA_CHECK_REUSE=0 runs it" % (
         ago(now - record.get("passed_at", now)),
         took,
     )

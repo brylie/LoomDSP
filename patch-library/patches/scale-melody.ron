@@ -1,14 +1,14 @@
 // The built-in Scale melody (MT-SEQ-04) playing a plucked sine: each
 // eighth note picks a new note in the patch scale, and the gate strikes an
 // envelope. Change the patch scale and the melody follows. Its definition
-// is the same as crates/loom-app/library/Scale melody.ron, which a test
+// is the same as crates/kudelma-app/library/Scale melody.ron, which a test
 // checks (docs/design/sub-patches.md, Built-in abstractions).
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Scale melody",
         description: "A sine pluck played by the built-in Scale melody: a new note in the patch scale on each eighth.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "melody", "built-in"],
         license: "CC0-1.0",
         self_playing: true,
@@ -18,21 +18,21 @@ Patch(
             metadata: Metadata(
                 name: "Scale melody",
                 description: "A new random note in the patch scale on each clock, jumping or walking within a range. The seed makes it repeatable.",
-                authors: ["LoomDSP contributors"],
+                authors: ["Kudelma contributors"],
                 license: "CC0-1.0",
             ),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("reset"), position: Some((0.0, 380.0))),
-                PatchModule(id: 2, kind: "loom.clock.clock@2", params: {"note": "1/8"}, position: Some((0.0, 0.0))),
-                PatchModule(id: 3, kind: "loom.mod.random@1", label: Some("Notes"), position: Some((380.0, 0.0))),
-                PatchModule(id: 8, kind: "loom.pitch.constant@1", label: Some("Span"), params: {"semitones": 24.0}, position: Some((380.0, 380.0))),
-                PatchModule(id: 9, kind: "loom.math.multiply@1", label: Some("Spread"), position: Some((720.0, 0.0))),
-                PatchModule(id: 10, kind: "loom.pitch.constant@1", label: Some("Lowest"), params: {"semitones": 0.0}, position: Some((720.0, 320.0))),
-                PatchModule(id: 11, kind: "loom.math.add@1", label: Some("Raise"), position: Some((1020.0, 0.0))),
-                PatchModule(id: 4, kind: "loom.pitch.quantise@1", position: Some((1340.0, 0.0))),
-                PatchModule(id: 5, kind: "loom.struct.output@1", label: Some("pitch"), position: Some((1720.0, 0.0))),
-                PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("gate"), position: Some((1720.0, 180.0))),
-                PatchModule(id: 7, kind: "loom.struct.output@1", label: Some("trigger"), position: Some((1720.0, 320.0))),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("reset"), position: Some((0.0, 380.0))),
+                PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1/8"}, position: Some((0.0, 0.0))),
+                PatchModule(id: 3, kind: "core.mod.random@1", label: Some("Notes"), position: Some((380.0, 0.0))),
+                PatchModule(id: 8, kind: "core.pitch.constant@1", label: Some("Span"), params: {"semitones": 24.0}, position: Some((380.0, 380.0))),
+                PatchModule(id: 9, kind: "core.math.multiply@1", label: Some("Spread"), position: Some((720.0, 0.0))),
+                PatchModule(id: 10, kind: "core.pitch.constant@1", label: Some("Lowest"), params: {"semitones": 0.0}, position: Some((720.0, 320.0))),
+                PatchModule(id: 11, kind: "core.math.add@1", label: Some("Raise"), position: Some((1020.0, 0.0))),
+                PatchModule(id: 4, kind: "core.pitch.quantise@1", position: Some((1340.0, 0.0))),
+                PatchModule(id: 5, kind: "core.struct.output@1", label: Some("pitch"), position: Some((1720.0, 0.0))),
+                PatchModule(id: 6, kind: "core.struct.output@1", label: Some("gate"), position: Some((1720.0, 180.0))),
+                PatchModule(id: 7, kind: "core.struct.output@1", label: Some("trigger"), position: Some((1720.0, 320.0))),
             ],
             cables: [
                 PatchCable(from: (2, "trigger"), to: (3, "trigger")),
@@ -70,12 +70,12 @@ Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("scale melody"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.osc.sine@1", position: Some((540.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}, position: Some((540.0, 360.0))),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.5}, position: Some((840.0, 0.0))),
-        PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((1140.0, 0.0))),
-        PatchModule(id: 6, kind: "loom.clock.transport@1", position: Some((0.0, 320.0))),
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("scale melody"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((540.0, 0.0))),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}, position: Some((540.0, 360.0))),
+        PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((840.0, 0.0))),
+        PatchModule(id: 5, kind: "core.io.audio-out@1", position: Some((1140.0, 0.0))),
+        PatchModule(id: 6, kind: "core.clock.transport@1", position: Some((0.0, 320.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

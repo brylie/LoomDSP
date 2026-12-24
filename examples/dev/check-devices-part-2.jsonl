@@ -1,12 +1,12 @@
 {"id": "start", "cmd": "wait", "ms": 1000}
 {"id": "start", "cmd": "snapshot"}
-{"id": "interface-same-rate", "cmd": "audio", "device": "${LOOM_DEVICE}"}
+{"id": "interface-same-rate", "cmd": "audio", "device": "${KUDELMA_DEVICE}"}
 {"id": "interface-same-rate", "cmd": "wait", "ms": 1000}
 {"id": "interface-same-rate", "cmd": "snapshot"}
-{"id": "rate-96k", "cmd": "audio", "rate": "${LOOM_RATE}"}
+{"id": "rate-96k", "cmd": "audio", "rate": "${KUDELMA_RATE}"}
 {"id": "rate-96k", "cmd": "wait", "ms": 1000}
 {"id": "rate-96k", "cmd": "snapshot"}
-{"id": "smallest-buffer", "cmd": "audio", "buffer": "${LOOM_BUFFER}"}
+{"id": "smallest-buffer", "cmd": "audio", "buffer": "${KUDELMA_BUFFER}"}
 {"id": "smallest-buffer", "cmd": "wait", "ms": 1000}
 {"id": "smallest-buffer", "cmd": "snapshot"}
 {"id": "smallest-buffer", "cmd": "wait", "ms": 1000}

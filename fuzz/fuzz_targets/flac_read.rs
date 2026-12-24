@@ -1,4 +1,4 @@
-//! Fuzzes the FLAC reader (`loom_codecs::flac::Reader`), which reads the
+//! Fuzzes the FLAC reader (`kudelma_codecs::flac::Reader`), which reads the
 //! audio files that patches name. Any bytes must give an error or blocks
 //! as the header states them, never a panic, a hang, or a large
 //! allocation (the run sets `-rss_limit_mb` and `-malloc_limit_mb`).
@@ -6,7 +6,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use loom_codecs::flac::Reader;
+use kudelma_codecs::flac::Reader;
 use std::io::Cursor;
 
 fuzz_target!(|data: &[u8]| {

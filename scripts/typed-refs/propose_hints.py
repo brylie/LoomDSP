@@ -77,7 +77,7 @@ def main() -> int:
         for expr, needs in sorted(uses.items()):
             # A module of a loaded patch file is named by its place in that
             # file, which this file's text cannot tell: never guess it.
-            if re.fullmatch(r"(?:loom_core::)?ModuleId\(\d+\)", expr):
+            if re.fullmatch(r"(?:kudelma_core::)?ModuleId\(\d+\)", expr):
                 continue
             fits = [i for i, d in descriptors.items() if all(n in d[w] for w, n in needs)]
             if len(fits) > 1:

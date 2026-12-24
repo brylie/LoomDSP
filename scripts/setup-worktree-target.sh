@@ -63,19 +63,19 @@ fi
 # When mr-boxington (mbx) runs the builds, it keeps each checkout's target
 # itself, beside its shared compile store, within one disk budget
 # (docs/dev/build-performance.md). It manages a target only when no Cargo
-# config sets target-dir, so this config then sets none. LOOM_MBX names the
+# config sets target-dir, so this config then sets none. KUDELMA_MBX names the
 # mbx program, or is 0 for a target of the worktree's own under target-root;
 # by default it is the mbx that mise installed for this checkout. Not on
 # Windows, where this script writes no wrapper either.
-case ${LOOM_UNAME:-$(uname -s)} in
+case ${KUDELMA_UNAME:-$(uname -s)} in
     MINGW* | MSYS* | CYGWIN*) on_windows=1 ;;
     *) on_windows=0 ;;
 esac
 mbx=""
-if [ "${LOOM_MBX:-}" = 0 ] || [ "$on_windows" = 1 ]; then
+if [ "${KUDELMA_MBX:-}" = 0 ] || [ "$on_windows" = 1 ]; then
     :
-elif [ -n "${LOOM_MBX:-}" ]; then
-    mbx=$LOOM_MBX
+elif [ -n "${KUDELMA_MBX:-}" ]; then
+    mbx=$KUDELMA_MBX
 else
     mbx=$(cd "$root" && mise which mbx 2>/dev/null || true)
 fi
@@ -135,14 +135,14 @@ if [ -n "$mbx" ]; then
         fi
     }
     mbx_setting cache_dir "$mbx_dir"
-    mbx_setting gc.max_total_size "${LOOM_BUILD_BUDGET:-300GiB}"
-    mbx_setting target.max_age "${LOOM_TARGET_MAX_AGE:-1d}"
+    mbx_setting gc.max_total_size "${KUDELMA_BUILD_BUDGET:-300GiB}"
+    mbx_setting target.max_age "${KUDELMA_TARGET_MAX_AGE:-1d}"
 else
 key=$(printf '%s' "$root" | git hash-object --stdin | cut -c 1-16)
 target="$target_root/$key"
 escaped_target=$(printf '%s' "$target" | sed 's/\\/\\\\/g; s/"/\\"/g')
-marker="$target/.loomdsp-worktree-target"
-expected_marker=$(printf 'LoomDSP worktree target v1\n%s\n%s' "$root" "$common")
+marker="$target/.kudelma-worktree-target"
+expected_marker=$(printf 'Kudelma worktree target v1\n%s\n%s' "$root" "$common")
 
 if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
     echo "Target is not a plain directory: $target" >&2
@@ -181,9 +181,9 @@ fi
 fi
 # Half the cores, rounded up, so several agents building on one machine
 # leave each other room. `mise run check` runs the tests on as many
-# threads. LOOM_BUILD_JOBS overrides it.
+# threads. KUDELMA_BUILD_JOBS overrides it.
 cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
-jobs=${LOOM_BUILD_JOBS:-$(((cores + 1) / 2))}
+jobs=${KUDELMA_BUILD_JOBS:-$(((cores + 1) / 2))}
 
 # Every worktree compiles through sccache, one cache for the machine
 # (scripts/rustc-wrapper.sh). Only when this checkout has the wrapper, so a
@@ -191,11 +191,11 @@ jobs=${LOOM_BUILD_JOBS:-$(((cores + 1) / 2))}
 # on Windows, where Cargo cannot run a shell script as its wrapper. This
 # script runs there under Git Bash, MSYS2, or Cygwin, whose `uname -s`
 # starts with MINGW, MSYS, or CYGWIN. Under WSL, Cargo is a Linux program,
-# so the wrapper works. LOOM_UNAME stands in for `uname -s` in the tests.
+# so the wrapper works. KUDELMA_UNAME stands in for `uname -s` in the tests.
 wrapper=""
 sccache=""
 macos=0
-case ${LOOM_UNAME:-$(uname -s)} in
+case ${KUDELMA_UNAME:-$(uname -s)} in
     MINGW* | MSYS* | CYGWIN*) windows=1 ;;
     Darwin) windows=0 macos=1 ;;
     *) windows=0 ;;
@@ -224,13 +224,13 @@ mkdir -p "$root/.cargo"
         echo
         echo '[env]'
         echo '# The sccache mise installed. If mise upgrades it, run this script again.'
-        printf 'LOOM_SCCACHE = "%s"\n' "$(printf '%s' "$sccache" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+        printf 'KUDELMA_SCCACHE = "%s"\n' "$(printf '%s' "$sccache" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     fi
     if [ "$macos" = 1 ]; then
         # On macOS, debug info is "unpacked" by default: it stays in object
         # files beside each binary, and every incremental rebuild leaves a
         # new set without removing the old one, about 110 MB per rebuild of
-        # loom-app's tests. "packed" gathers it into a .dSYM at each link,
+        # kudelma-app's tests. "packed" gathers it into a .dSYM at each link,
         # and no object files are left. The .dSYM costs about 3 s more per
         # link of a large test binary with line tables, and far more with
         # full debug info, so both lines go together, also on branches older

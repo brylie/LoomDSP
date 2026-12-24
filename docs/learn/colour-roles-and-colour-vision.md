@@ -1,10 +1,10 @@
 # Colour roles and colour vision
 
-Every cable and jack in LoomDSP has a colour, and every colour means one thing. This explainer shows why colour belongs to signals and state rather than to modules, how we measure whether two colours can be told apart, why a colour that passes for most people can fail for one player in twelve, and why every colour has a second cue that is not colour at all.
+Every cable and jack in Kudelma has a colour, and every colour means one thing. This explainer shows why colour belongs to signals and state rather than to modules, how we measure whether two colours can be told apart, why a colour that passes for most people can fail for one player in twelve, and why every colour has a second cue that is not colour at all.
 
 - **Decision:** [ADR-0052](../adr/0052-signal-colour-and-shape.md) (signal colour and shape) and [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md) (one style definition in its own crate).
 - **Specification:** [Visual system, Signal colours and shapes](../design/visual-system.md#signal-colours-and-shapes) and [The style definition](../design/visual-system.md#the-style-definition).
-- **Code:** the role colours in `crates/loom-style/src/dark/roles.rs`, the measures in `crates/loom-style/src/measure.rs`, and the floors and their tests in `crates/loom-style/src/floors.rs`.
+- **Code:** the role colours in `crates/kudelma-style/src/dark/roles.rs`, the measures in `crates/kudelma-style/src/measure.rs`, and the floors and their tests in `crates/kudelma-style/src/floors.rs`.
 
 ## One colour, one meaning
 
@@ -51,7 +51,7 @@ These rules are tests over the style definition, not things to remember. The def
 
 ## How other systems do it
 
-Hardware modules have no cable colours: a cable is whatever colour was in the drawer, and players often use their own code, such as one colour for audio and another for control voltage. Software environments differ. Some colour a cable by what it carries, so the colour is the signal's; others let the player pick each cable's colour, so the colour is a note the player writes. LoomDSP takes the first way for the five signal types, and keeps a palette of user colours apart from the roles for the second (FR-CANVAS-07).
+Hardware modules have no cable colours: a cable is whatever colour was in the drawer, and players often use their own code, such as one colour for audio and another for control voltage. Software environments differ. Some colour a cable by what it carries, so the colour is the signal's; others let the player pick each cable's colour, so the colour is a note the player writes. Kudelma takes the first way for the five signal types, and keeps a palette of user colours apart from the roles for the second (FR-CANVAS-07).
 
 ## Further reading
 

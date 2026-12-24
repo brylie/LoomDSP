@@ -5,7 +5,7 @@ Why adding a sound to a shifted copy of itself cuts notches into it, why a phase
 - **Kind:** explainer.
 - **Used by:** [Phaser specification](../design/phaser.md).
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Delays and interpolation](delays-and-interpolation.md), [Echoes and reverberation](echoes-and-reverberation.md), [Feedback loops](feedback-loops.md).
-- **Code:** `loom.fx.phaser` (`crates/loom-modules/src/fx/phaser.rs`) and its chain, `loom_dsp::filter::phaser`.
+- **Code:** `core.fx.phaser` (`crates/kudelma-modules/src/fx/phaser.rs`) and its chain, `kudelma_dsp::filter::phaser`.
 
 ## 1. A sound plus a shifted copy
 

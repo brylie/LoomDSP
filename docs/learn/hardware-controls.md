@@ -8,7 +8,7 @@ A hardware knob stays where you left it. A patch does not know that. You load a 
 
 **Pickup** solves it by ignoring the knob until it reaches the parameter. Turn the knob down, and nothing happens until the knob passes the cutoff's position. From there, the knob and the parameter move as one. Nothing jumps, because at the moment they join, they are in the same place.
 
-The catch is that the player cannot see where the knob is. So while a pickup waits and its knob moves, LoomDSP draws a hollow ghost mark at the knob's position. You turn the knob until the ghost reaches the value.
+The catch is that the player cannot see where the knob is. So while a pickup waits and its knob moves, Kudelma draws a hollow ghost mark at the knob's position. You turn the knob until the ghost reaches the value.
 
 Three details took some thought.
 
@@ -40,7 +40,7 @@ Hearing follows ratios. Doubling a gain sounds like the same change at any level
 
 A decibel scale has a problem at the bottom: silence is a gain of 0, and 0 is minus infinity in decibels. No straight line reaches it. So a decibel control picks a **floor**, here −60 dB. The bottom of the travel is exactly silence, and the very next position is the floor. Below −60 dB the step to silence is too small to matter.
 
-LoomDSP's mapping is one straight line in dB from the floor to the top. On a Mixer level from 0 to 2, that puts 0 dB at about 91% of the travel, and one MIDI step is about 0.52 dB. Many hardware faders put 0 dB lower and bend the scale, so more of the travel sits near unity. We kept the straight line because it is easy to read and to explain, and we may revisit it.
+Kudelma's mapping is one straight line in dB from the floor to the top. On a Mixer level from 0 to 2, that puts 0 dB at about 91% of the travel, and one MIDI step is about 0.52 dB. Many hardware faders put 0 dB lower and bend the scale, so more of the travel sits near unity. We kept the straight line because it is easy to read and to explain, and we may revisit it.
 
 The stored value stays a linear gain. A module still multiplies by it, and a saved patch keeps its numbers. Only how the control turns and reads changes.
 
@@ -61,4 +61,4 @@ Modulation works in position, so a modulated time sweeps evenly in ratio, not in
 ## Where this lives
 
 - Specification: [MIDI learn: Mapping modes](../design/midi-learn.md#mapping-modes-fr-midi-09), [Modulation: Parameter mapping](../design/modulation.md#parameter-mapping).
-- Code: `ControlState` in `crates/loom-core/src/midi_map.rs`, and `ParamMapping::Decibels` and `ParamMapping::Time` in `crates/loom-core/src/descriptor/param.rs`.
+- Code: `ControlState` in `crates/kudelma-core/src/midi_map.rs`, and `ParamMapping::Decibels` and `ParamMapping::Time` in `crates/kudelma-core/src/descriptor/param.rs`.

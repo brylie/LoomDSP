@@ -83,6 +83,74 @@ dependencies = [
 ]
 
 [[package]]
+name = "kudelma-codecs"
+version = "0.1.0"
+
+[[package]]
+name = "kudelma-core"
+version = "0.1.0"
+dependencies = [
+ "kudelma-dsp",
+ "kudelma-midi",
+ "kudelma-rt",
+ "kudelma-theory",
+ "rtrb",
+ "thiserror",
+]
+
+[[package]]
+name = "kudelma-dsp"
+version = "0.1.0"
+
+[[package]]
+name = "kudelma-fuzz"
+version = "0.0.0"
+dependencies = [
+ "arbitrary",
+ "assert_no_alloc",
+ "kudelma-codecs",
+ "kudelma-core",
+ "kudelma-modules",
+ "kudelma-patch",
+ "kudelma-theory",
+ "libfuzzer-sys",
+]
+
+[[package]]
+name = "kudelma-midi"
+version = "0.1.0"
+
+[[package]]
+name = "kudelma-modules"
+version = "0.1.0"
+dependencies = [
+ "kudelma-core",
+ "kudelma-dsp",
+ "kudelma-rt",
+ "kudelma-theory",
+]
+
+[[package]]
+name = "kudelma-patch"
+version = "0.1.0"
+dependencies = [
+ "kudelma-core",
+ "kudelma-dsp",
+ "ron",
+ "serde",
+ "spdx",
+ "thiserror",
+]
+
+[[package]]
+name = "kudelma-rt"
+version = "0.1.0"
+
+[[package]]
+name = "kudelma-theory"
+version = "0.1.0"
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -97,74 +165,6 @@ dependencies = [
  "arbitrary",
  "cc",
 ]
-
-[[package]]
-name = "loom-codecs"
-version = "0.1.0"
-
-[[package]]
-name = "loom-core"
-version = "0.1.0"
-dependencies = [
- "loom-dsp",
- "loom-midi",
- "loom-rt",
- "loom-theory",
- "rtrb",
- "thiserror",
-]
-
-[[package]]
-name = "loom-dsp"
-version = "0.1.0"
-
-[[package]]
-name = "loom-fuzz"
-version = "0.0.0"
-dependencies = [
- "arbitrary",
- "assert_no_alloc",
- "libfuzzer-sys",
- "loom-codecs",
- "loom-core",
- "loom-modules",
- "loom-patch",
- "loom-theory",
-]
-
-[[package]]
-name = "loom-midi"
-version = "0.1.0"
-
-[[package]]
-name = "loom-modules"
-version = "0.1.0"
-dependencies = [
- "loom-core",
- "loom-dsp",
- "loom-rt",
- "loom-theory",
-]
-
-[[package]]
-name = "loom-patch"
-version = "0.1.0"
-dependencies = [
- "loom-core",
- "loom-dsp",
- "ron",
- "serde",
- "spdx",
- "thiserror",
-]
-
-[[package]]
-name = "loom-rt"
-version = "0.1.0"
-
-[[package]]
-name = "loom-theory"
-version = "0.1.0"
 
 [[package]]
 name = "proc-macro2"

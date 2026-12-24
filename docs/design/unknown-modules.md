@@ -1,6 +1,6 @@
 # Unknown Modules Specification
 
-How a patch loads when it uses modules this build of LoomDSP does not have: each one becomes a silent placeholder tile that keeps its data and saves it back unchanged.
+How a patch loads when it uses modules this build of Kudelma does not have: each one becomes a silent placeholder tile that keeps its data and saves it back unchanged.
 
 - **Kind:** living specification.
 - **Status:** Implemented ([#18](https://github.com/brylie/LoomDSP/issues/18)).
@@ -9,11 +9,11 @@ How a patch loads when it uses modules this build of LoomDSP does not have: each
 - **Background:** none needed.
 - **Prior art:** many modular and DAW tools keep a missing plugin or module as an empty slot, so a project survives a trip to a computer without it. We describe our own behaviour here.
 - **Issues:** [#18](https://github.com/brylie/LoomDSP/issues/18). Related: [copy and paste](clipboard.md) (pasting an unknown module), [#101](https://github.com/brylie/LoomDSP/issues/101) (keyboard).
-- **Code:** Loading: `crates/loom-patch`. Silent processing: `crates/loom-core`. The tile and inspector: `crates/loom-app` and `crates/loom-canvas`.
+- **Code:** Loading: `crates/kudelma-patch`. Silent processing: `crates/kudelma-core`. The tile and inspector: `crates/kudelma-app` and `crates/kudelma-canvas`.
 
 ## Goal
 
-"A friend sent me a patch made with a newer LoomDSP. It uses a module my version does not have. I still want to open it, play the rest, and send it back without losing their work."
+"A friend sent me a patch made with a newer Kudelma. It uses a module my version does not have. I still want to open it, play the rest, and send it back without losing their work."
 
 The patch loads, the unknown module shows as a placeholder, and saving writes it back as it was.
 
@@ -21,21 +21,21 @@ The patch loads, the unknown module shows as a placeholder, and saving writes it
 
 ### Which modules are unknown
 
-A module is unknown when its `kind` (`"id@version"`) is not in this build's registry. That includes a known module at a version this build does not have, such as `loom.osc.saw@2` when only `@1` exists.
+A module is unknown when its `kind` (`"id@version"`) is not in this build's registry. That includes a known module at a version this build does not have, such as `core.osc.saw@2` when only `@1` exists.
 
 | In the patch file | What happens |
 |---|---|
 | A `kind` the registry does not have | The module loads as a placeholder |
-| A `kind` that is not `id@version` | The load fails, as today. No LoomDSP writes it, so the file was damaged or edited by hand |
+| A `kind` that is not `id@version` | The load fails, as today. No Kudelma writes it, so the file was damaged or edited by hand |
 | A known module with an unknown parameter or port | The load fails, as today (Out of scope) |
 
 ### The placeholder
 
-- **Ports.** The placeholder shows the ports the patch names on it: an input for each port a cable goes into, and an output for each port a cable or a modulation assignment comes from. They are in the order the file first names them. Each port is labelled with its name from the file. Its hover text says "Not known to this version of LoomDSP". A port that the module has but the patch never names is not shown, because nothing in the file says it exists.
+- **Ports.** The placeholder shows the ports the patch names on it: an input for each port a cable goes into, and an output for each port a cable or a modulation assignment comes from. They are in the order the file first names them. Each port is labelled with its name from the file. Its hover text says "Not known to this version of Kudelma". A port that the module has but the patch never names is not shown, because nothing in the file says it exists.
 - **The tile.** Its title is the module's label if it has one, else its `kind`. Its body shows a question mark and "Unknown module". Its border is dashed. It has no controls, lights, or meters. It is sized to fit its ports, like any tile. *Why a dashed border and a mark:* the tile must look different by shape and text, not only by colour (NFR-UX-03).
-- **The inspector.** It shows the `kind`, then "This version of LoomDSP does not have this module. It makes no sound. Its settings are kept and saved." An editable **Label** field changes the tile title. Pressing Enter or **Apply** saves the field as one undo step. An empty field clears the label and restores the kind as the title. Typing before applying is session-only. Below that, the saved parameters, by name, with their numbers as the file has them, are read only. Assignments and MIDI mappings that touch it are listed as for any module.
+- **The inspector.** It shows the `kind`, then "This version of Kudelma does not have this module. It makes no sound. Its settings are kept and saved." An editable **Label** field changes the tile title. Pressing Enter or **Apply** saves the field as one undo step. An empty field clears the label and restores the kind as the title. Typing before applying is session-only. Below that, the saved parameters, by name, with their numbers as the file has them, are read only. Assignments and MIDI mappings that touch it are listed as for any module.
 - **Sound.** Every output is 0. Inputs are read by nothing. The placeholder is scheduled like any other module, so a feedback loop through it is handled as any loop is.
-- **On load,** the status bar says how many modules are unknown and what to do, for example: **2 modules are not in this version: `loom.fx.shimmer@1`, `loom.osc.saw@2`. They make no sound. Their settings are kept when you save. A newer LoomDSP may have them, or they were renamed.** When some modules share a kind, it counts both: **5 modules of 1 kind are not in this version: `loom.fx.shimmer@1`.** With more than three kinds, it names three and says how many more. *Why "or they were renamed":* before the first release a module ID can change (ADR-0075), and a patch saved with the old ID opens with that module unknown. There is no lookup from an old ID to its new one, because that is a migration, which starts with the first release.
+- **On load,** the status bar says how many modules are unknown and what to do, for example: **2 modules are not in this version: `core.fx.shimmer@1`, `core.osc.saw@2`. They make no sound. Their settings are kept when you save. A newer Kudelma may have them, or they were renamed.** When some modules share a kind, it counts both: **5 modules of 1 kind are not in this version: `core.fx.shimmer@1`.** With more than three kinds, it names three and says how many more. *Why "or they were renamed":* before the first release a module ID can change (ADR-0075), and a patch saved with the old ID opens with that module unknown. There is no lookup from an old ID to its new one, because that is a migration, which starts with the first release.
 
 ### What the user can do with it
 
@@ -61,8 +61,8 @@ A module is unknown when its `kind` (`"id@version"`) is not in this build's regi
 
 ### On the command line
 
-- `loom check` lists the unknown modules and exits with status 1. *Why:* `check` asks whether this build can play the patch. With unknown modules it cannot, fully, and a script or CI job should see that.
-- `loom render` warns on stderr, names the unknown modules, and renders with the placeholders silent. *Why:* the user may want to hear the rest of the patch.
+- `kudelma check` lists the unknown modules and exits with status 1. *Why:* `check` asks whether this build can play the patch. With unknown modules it cannot, fully, and a script or CI job should see that.
+- `kudelma render` warns on stderr, names the unknown modules, and renders with the placeholders silent. *Why:* the user may want to hear the rest of the patch.
 
 ## Acceptance criteria
 
@@ -74,7 +74,7 @@ A module is unknown when its `kind` (`"id@version"`) is not in this build's regi
 - [x] On load, the status bar names the unknown kinds once, and an edit after that does not repeat it (app test).
 - [x] Dragging a cable onto a placeholder port, or from one, adds nothing and the status bar says why. Delete, move, label, copy, and paste work, each with one undo step (app tests).
 - [x] The inspector for a placeholder shows its `kind`, the message, and its saved parameters read only (app test).
-- [x] `loom check` on a patch with an unknown module exits 1 and lists it. `loom render` renders it and warns (CLI tests).
+- [x] `kudelma check` on a patch with an unknown module exits 1 and lists it. `kudelma render` renders it and warns (CLI tests).
 - [x] Manual check: the placeholder tile looks different from a known tile by shape and text, in a window screenshot.
 
 ## Out of scope

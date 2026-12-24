@@ -331,7 +331,7 @@ already likes the rubber mallet. **Keeping the default is a good result.**
 
 1. After audit, compare rubber `ff` C4 and E4. Put G4 and C5 aside
    unopened. Reserve softer dynamics and another player's strokes for a
-   second session. First render the [lab defaults](../../crates/loom-lab/src/solids.rs)
+   second session. First render the [lab defaults](../../crates/kudelma-lab/src/solids.rs)
    at the same pitches. Hold effort, strike position, tube and mute
    fixed. Document the chosen velocity. A printed `ff` has no unique
    MIDI equivalent.

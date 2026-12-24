@@ -2,7 +2,7 @@
 
 A patch that plays is full of motion: a scope's trace scrolls, a spectrum flickers, a trigger light flashes, an LFO sweeps a knob's dot round. For some people that motion is not decoration but a problem. **Reduced motion** is the setting that stills it, without hiding anything the motion was telling you. This explainer teaches why it is needed, and why it works the way it does.
 
-The spec is [module faces, Reduced motion](../design/module-faces.md#reduced-motion), and the setting is in [Preferences](../design/preferences.md#reduced-motion). The code is `loom-app/src/motion.rs`, with the pieces in `lights.rs`, `monitor.rs`, and `faces/ring.rs`.
+The spec is [module faces, Reduced motion](../design/module-faces.md#reduced-motion), and the setting is in [Preferences](../design/preferences.md#reduced-motion). The code is `kudelma-app/src/motion.rs`, with the pieces in `lights.rs`, `monitor.rs`, and `faces/ring.rs`.
 
 ## Who it is for
 
@@ -10,7 +10,7 @@ The spec is [module faces, Reduced motion](../design/module-faces.md#reduced-mot
 - **Attention.** Something that moves on its own pulls the eye, again and again. For people with attention difficulties, a screen full of flickering meters makes it hard to work on one thing.
 - **Seizures.** Fast flashing can trigger seizures in people with photosensitive epilepsy. A trigger light that flashes at 8 Hz flashes in the range to avoid.
 
-Every major desktop system has a setting for this: Reduce motion on macOS, the animation effects setting on Windows, and the desktop portal's reduced-motion setting on Linux. Web pages read the same wish through the `prefers-reduced-motion` media feature. LoomDSP follows the system by default, and Preferences can turn it on or off for the app alone.
+Every major desktop system has a setting for this: Reduce motion on macOS, the animation effects setting on Windows, and the desktop portal's reduced-motion setting on Linux. Web pages read the same wish through the `prefers-reduced-motion` media feature. Kudelma follows the system by default, and Preferences can turn it on or off for the app alone.
 
 ## The rule: still, but nothing lost
 

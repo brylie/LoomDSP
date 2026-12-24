@@ -4,13 +4,13 @@ Why a new cable into a running patch can click, what state has to carry over for
 
 - **Specification:** [Changing a running patch](../design/live-patching.md), [Stereo cables](../design/stereo.md) rules 13 and 25 to 27
 - **Decision:** [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md)
-- **Measurements:** `crates/loom-modules/tests/hot_patch.rs` (run with `--nocapture` to see the numbers)
+- **Measurements:** `crates/kudelma-modules/tests/hot_patch.rs` (run with `--nocapture` to see the numbers)
 
 ## What a player expects
 
 On a Eurorack case every module runs all the time. An LFO with nothing plugged into it still swings. A filter with no input still holds whatever charge its capacitors have. A cable does not start anything: it connects two things that are already running. So plugging the LFO into a filter's cutoff picks the LFO up mid-cycle, and the filter answers from where it was. VCV Rack behaves the same way.
 
-LoomDSP mostly works like that. Every module lives in a slot on the audio thread and runs whether or not it is patched. When the player edits the patch, the engine compiles a new schedule and swaps it in at a buffer boundary. The modules stay in their slots and keep their state.
+Kudelma mostly works like that. Every module lives in a slot on the audio thread and runs whether or not it is patched. When the player edits the patch, the engine compiles a new schedule and swaps it in at a buffer boundary. The modules stay in their slots and keep their state.
 
 The trouble is state that is *not* in a module slot. There are two kinds: the one-sample delays the compiler inserts to break feedback loops, and the extra copy of a module that turns stereo.
 
@@ -58,7 +58,7 @@ The fix is to start a new delay with the value it would hold if it had always be
 
 ## Cable changes: hold, then ramp
 
-Rules 5 and 6 make the *new signal* right from its first sample. But plugging a cable is still a step: the input read one thing a moment ago and reads another now. A step in a signal is a click. On hardware the same step happens, and the player hears it. LoomDSP softens it (live patching spec, rule 9).
+Rules 5 and 6 make the *new signal* right from its first sample. But plugging a cable is still a step: the input read one thing a moment ago and reads another now. A step in a signal is a click. On hardware the same step happens, and the player hears it. Kudelma softens it (live patching spec, rule 9).
 
 When a cable into an input is plugged, pulled, or moved, the input holds the last value it read and moves in a straight line to the new signal over 5 ms. Five milliseconds is long enough that the step stops being a click and short enough that nobody hears it as a fade.
 
@@ -72,7 +72,7 @@ When a cable into an input is plugged, pulled, or moved, the input holds the las
 
 A phase input switches, but the wave made from it still jumps. Plug a new phase cable into a running Sine and the Sine moves to another place in its cycle on one frame: its output steps, and the step is a click. A ramp on the phase cannot fix this. A phase that slides from 0.9 to 0.1 does not go the short way through the wrap; it sweeps back through most of the cycle, so the oscillator plays a fast run through its wave, and it falls out of lock with every module that shares the phase for those 5 ms.
 
-So LoomDSP keeps the phase exact and fades what the phase drives. When a module's phase cable is plugged, pulled, or moved, every audio, modulation, and pitch input its outputs feed fades from its last value over 5 ms, as if its own cable had changed. That includes the audio output, and an assignment whose source is that module. The fade follows phase cables on, so replugging the phase into a Phase Shift also fades whatever the oscillator after it feeds. Gate and trigger inputs on the way still switch, for the reason above (live patching spec, rule 9).
+So Kudelma keeps the phase exact and fades what the phase drives. When a module's phase cable is plugged, pulled, or moved, every audio, modulation, and pitch input its outputs feed fades from its last value over 5 ms, as if its own cable had changed. That includes the audio output, and an assignment whose source is that module. The fade follows phase cables on, so replugging the phase into a Phase Shift also fades whatever the oscillator after it feeds. Gate and trigger inputs on the way still switch, for the reason above (live patching spec, rule 9).
 
 *Cost:* the compiler fades on a phase cable change, not on a jump it has measured. A change that does not move the phase still fades, and a fade into a signal that did not step is a short dip, as for any moved cable. Two gestures meet this: moving a phase cable to a source with the same phase, and inserting a Phase Shift at offset 0 into a running oscillator's phase cable. Each makes a 5 ms dip. A check that skips the fade when the phase does not jump is [a follow-up issue](https://github.com/brylie/LoomDSP/issues/786).
 

@@ -1,11 +1,11 @@
 # Real-time safety
 
-Why the audio thread must never allocate memory, take a lock, wait, print, or touch a file, and how LoomDSP is built so that it never has to. Written for musicians first, with the code rules at the end.
+Why the audio thread must never allocate memory, take a lock, wait, print, or touch a file, and how Kudelma is built so that it never has to. Written for musicians first, with the code rules at the end.
 
 - **Kind:** explainer.
 - **Used by:** [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (lock-free boundary), [architecture](../dev/architecture.md), [AGENTS.md](../../AGENTS.md#hard-rules) (hard rule 1).
 - **Related:** [Block-size invariance](block-size-invariance.md), [Stopping a stream without a click](stopping-a-stream.md).
-- **Code:** `crates/loom-core/src/engine.rs`, `crates/loom-modules/tests/no_alloc.rs`.
+- **Code:** `crates/kudelma-core/src/engine.rs`, `crates/kudelma-modules/tests/no_alloc.rs`.
 
 ## The deadline
 
@@ -32,9 +32,9 @@ Freeing memory counts as allocation, because it does the same bookkeeping. Even 
 
 The deadline does not change when the CPU is busy elsewhere. A laptop that is also running a browser, a DAW, and a video call is the normal case, not the exception.
 
-## How LoomDSP avoids all four
+## How Kudelma avoids all four
 
-Every other kind of work still has to happen: the UI changes parameters, loads patches, draws meters. LoomDSP splits the work between two threads ([ADR-0001](../adr/0001-lock-free-control-audio-boundary.md)):
+Every other kind of work still has to happen: the UI changes parameters, loads patches, draws meters. Kudelma splits the work between two threads ([ADR-0001](../adr/0001-lock-free-control-audio-boundary.md)):
 
 - The **control thread** can do anything. It owns the editable graph, builds the next schedule, allocates all the memory, and loads modules.
 - The **audio thread** only executes. It never creates and never destroys.
@@ -52,7 +52,7 @@ A UI drawing a meter does the same in the other direction: the engine writes the
 
 ## Proving it
 
-A promise in a document is not enough. `crates/loom-modules/tests/no_alloc.rs` runs the engine under `assert_no_alloc`, a tool that stops the test if any allocation or free happens inside the guarded code. The test edits the patch between buffers, so schedule swaps and parameter changes are covered. If a module author adds a `Vec::push` or a `format!` to `process`, the test fails.
+A promise in a document is not enough. `crates/kudelma-modules/tests/no_alloc.rs` runs the engine under `assert_no_alloc`, a tool that stops the test if any allocation or free happens inside the guarded code. The test edits the patch between buffers, so schedule swaps and parameter changes are covered. If a module author adds a `Vec::push` or a `format!` to `process`, the test fails.
 
 ## Rules for code on the audio thread
 

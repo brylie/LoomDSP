@@ -12,14 +12,14 @@ Each idea has three parts: what it means, where it shows in the design, and what
 
 ## Living systems
 
-A LoomDSP patch is meant to play, change, and respond on its own, not only to play back what was written. Its models come from natural systems: growth, decay, drift, populations, weather, and the rules of cellular automata and chaos. The player sets up the conditions and steers. The system does the rest.
+A Kudelma patch is meant to play, change, and respond on its own, not only to play back what was written. Its models come from natural systems: growth, decay, drift, populations, weather, and the rules of cellular automata and chaos. The player sets up the conditions and steers. The system does the rest.
 
 - **Where it shows:** Chance and the random sources vary a pattern without repeating it. In the [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) example, a random walk drifts inside a scale. Automaton, built for M3, grows rows of cells from a rule. The arrangement is made of counters and logic in the grid, not a fixed timeline ([ADR-0011](../adr/0011-everything-is-a-module.md), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md)). M3 is named after this idea.
 - **What it costs:** a system that runs itself is harder to predict. That is why the canvas must [show the system](#show-the-system), and why its surprises must be [repeatable](#repeatable-surprise).
 
 ## Creativity by constraint
 
-A limit is part of the instrument. A short recording, a fixed number of steps, or a capped gain asks the player to make more from less, and many musicians find their best ideas inside such walls. LoomDSP chooses its limits on purpose, states them plainly, and keeps them few.
+A limit is part of the instrument. A short recording, a fixed number of steps, or a capped gain asks the player to make more from less, and many musicians find their best ideas inside such walls. Kudelma chooses its limits on purpose, states them plainly, and keeps them few.
 
 - **Where it shows:**
   - A patch holds at most 10 MB of audio, with no override ([ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md), [limits](../design/module-data.md#limits)). A short field recording, sliced and triggered by chance, can carry a whole piece.
@@ -52,7 +52,7 @@ A module plays a sensible sound from its defaults, and an input with nothing con
 
 ## Repeatable surprise
 
-Randomness in LoomDSP is seeded. The same patch with the same input gives the same output, bit for bit, at any block size. A surprise comes from the system the player built, not from the computer it runs on.
+Randomness in Kudelma is seeded. The same patch with the same input gives the same output, bit for bit, at any block size. A surprise comes from the system the player built, not from the computer it runs on.
 
 - **Where it shows:** every random source takes a seed ([Repeatable randomness](../learn/repeatable-randomness.md)). A shared patch sounds the same on another computer, so a listener hears what the maker heard.
 - **What it costs:** variation that never repeats needs an outside source, such as a live input. A seed that changes for each performance is the player's choice, made in the patch.
@@ -68,22 +68,22 @@ A system that plays itself must show what it is doing. The canvas and the module
 
 A musician who uses a screen reader can build, read, and play a patch. Every control has a name, a role, and a keyboard path from the day it is built, not in a later pass. A patch can be traced by ear ([UC11](personas-and-use-cases.md)).
 
-- **Where it shows:** LoomDSP has its own UI layer so that every target can be accessible ([ADR-0041](../adr/0041-own-ui-layer.md)). Colours are checked for contrast and for colour vision. Where a behaviour is in doubt, we follow the WAI-ARIA Authoring Practices.
+- **Where it shows:** Kudelma has its own UI layer so that every target can be accessible ([ADR-0041](../adr/0041-own-ui-layer.md)). Colours are checked for contrast and for colour vision. Where a behaviour is in doubt, we follow the WAI-ARIA Authoring Practices.
 - **What it costs:** every new view and widget takes longer to build. We accept that cost: a feature that leaves someone out is not finished.
 
 ## Learn by patching
 
-LoomDSP is also a way to learn modular sound design. A built-in device is an open sub-patch, so its inside is a lesson. Every decision comes with its theory in an explainer ([principle 11](vision.md#product-principles)). Names and help text use plain words, because many players read English as a second language.
+Kudelma is also a way to learn modular sound design. A built-in device is an open sub-patch, so its inside is a lesson. Every decision comes with its theory in an explainer ([principle 11](vision.md#product-principles)). Names and help text use plain words, because many players read English as a second language.
 
 - **Where it shows:** [`docs/learn/`](../learn/README.md), linked from specifications and from the code. Abstractions such as Euclidean Rings open to show their parts.
 - **What it costs:** writing the explainer is part of the work, not extra.
 
 ## Familiar where it helps, our own where it matters
 
-Players arrive with habits from hardware and software: 1 V per octave, a gate is high, a VCO has a tune knob. Where such a convention exists and serves the player, LoomDSP follows it, and its DSP follows the published literature. Where no convention exists, or where one would limit the idea, we design our own from the theory and from our use cases.
+Players arrive with habits from hardware and software: 1 V per octave, a gate is high, a VCO has a tune knob. Where such a convention exists and serves the player, Kudelma follows it, and its DSP follows the published literature. Where no convention exists, or where one would limit the idea, we design our own from the theory and from our use cases.
 
 - **Where it shows:** pitch is 0.1 per octave, so 1.0 is 10 V for a Eurorack user. Filters follow textbook designs, with citations. Modules, names, panels, and words are our own ([ADR-0018](../adr/0018-clean-room-module-development.md)).
-- **Our own voice:** we learn from practitioners and from theory, never by copying another product's module list, panel, or manual. The clean-room rule protects the project legally, and it also keeps LoomDSP original in what it offers.
+- **Our own voice:** we learn from practitioners and from theory, never by copying another product's module list, panel, or manual. The clean-room rule protects the project legally, and it also keeps Kudelma original in what it offers.
 - **What it costs:** a design from first principles takes longer than a copy. It also needs a check against convention, so that a difference is a choice and not an accident.
 
 ## Ideas lead, the engine grows
@@ -95,7 +95,7 @@ The project exists to build these ideas. When an idea needs something the engine
 
 ## Trust at first sight
 
-A player who opens LoomDSP, or sees a screenshot, should trust at once that it is a reliable creative tool and worth their time. It should feel familiar, tactile, polished, elegant, and inspiring, and help them into flow. Parts look solid enough to touch, so a hardware player feels at home, without trying to look real. A module's face shows how it works, simply and at once, so it needs almost no help page; and a playing patch moves where the work happens, so it looks alive. Like a tapestry, a patch should look better as it grows.
+A player who opens Kudelma, or sees a screenshot, should trust at once that it is a reliable creative tool and worth their time. It should feel familiar, tactile, polished, elegant, and inspiring, and help them into flow. Parts look solid enough to touch, so a hardware player feels at home, without trying to look real. A module's face shows how it works, simply and at once, so it needs almost no help page; and a playing patch moves where the work happens, so it looks alive. Like a tapestry, a patch should look better as it grows.
 
 - **Where it shows:** controls share one set of measures, raised to touch and sunk to read ([ADR-0093](../adr/0093-controls-share-one-set-of-measures.md)); a value with its unit and a symbol stands in for a knob where the number matters ([ADR-0094](../adr/0094-a-plain-value-may-be-played-and-modulated.md)); nothing is drawn where nothing is. The working rules are in the [design guidelines](../dev/design-guidelines.md).
 - **What it costs:** a module is designed as a whole, with its face drawn and reviewed, not patched one part at a time. Modules grow larger, and busy ones need a new arrangement.

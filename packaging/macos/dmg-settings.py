@@ -2,7 +2,7 @@
 # (docs/design/releases.md, "Downloads"). scripts/package-release.sh runs
 #
 #   dmgbuild -s packaging/macos/dmg-settings.py -D app=PATH -D background=PATH \
-#       LoomDSP dist/LoomDSP-VERSION-macos-ARCH.dmg
+#       Kudelma dist/Kudelma-VERSION-macos-ARCH.dmg
 #
 # dmgbuild writes the window layout straight into the image, so no Finder
 # script runs. That keeps the build working on a CI machine with no screen.
@@ -22,7 +22,7 @@ application = defines["app"]  # noqa: F821 (given by dmgbuild)
 app_name = os.path.basename(application)
 
 # A compressed, read-only image (LZFSE on APFS). It opens on macOS 10.13
-# and later, which every Mac that runs LoomDSP has.
+# and later, which every Mac that runs Kudelma has.
 format = "ULFO"
 filesystem = "APFS"
 files = [application]

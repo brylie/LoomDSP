@@ -14,13 +14,13 @@ The card's name describes the practice, never a person: "Generative, voice by vo
 - **Persona and use cases:** <persona>; <UC numbers>. Live questions also use <persona, UC3 if live performance matters>.
 - **Agreed:** <who agreed the card, and the date>. A card with no Agreed line is not run.
 
-A lens is a way of looking, not a person. Reviewers use this card to ask whether LoomDSP lets someone with this practice make what they make, quickly and live, and teach it. Reviewers never speak as the practitioner or guess what they would say. The card uses LoomDSP's own words for modules; the snapshot holds the names.
+A lens is a way of looking, not a person. Reviewers use this card to ask whether Kudelma lets someone with this practice make what they make, quickly and live, and teach it. Reviewers never speak as the practitioner or guess what they would say. The card uses Kudelma's own words for modules; the snapshot holds the names.
 
 ## The practice in one paragraph
 
 <One line that names the practice.>
 
-<One paragraph, in LoomDSP's words: what is made, how a piece grows, which few ideas carry it, how it ends, and how it is taught. No names, no third-party modules. End with links to the snapshot's sections it draws from.>
+<One paragraph, in Kudelma's words: what is made, how a piece grows, which few ideas carry it, how it ends, and how it is taught. No names, no third-party modules. End with links to the snapshot's sections it draws from.>
 
 ## Questions for the patch challenges
 
@@ -34,7 +34,7 @@ Answer each with yes, no, or "yes, but" and the evidence: the patch line, the st
 <Rules for questions:
 
 - One question tests one technique or one habit. Two parts are fine when they belong together.
-- A question that needs a measurement names the command and the numbers: `loom render` for how long, `loom analyze` with which limits, and what counts as a failure. Where the command-line tool cannot measure it, the question says to log the missing check as a finding.
+- A question that needs a measurement names the command and the numbers: `kudelma render` for how long, `kudelma analyze` with which limits, and what counts as a failure. Where the command-line tool cannot measure it, the question says to log the missing check as a finding.
 - A listening judgement says so: "The reviewer says so and Brylie confirms it."
 - A question that touches a hard rule (determinism, real-time safety) says how it stays inside the rule.>
 

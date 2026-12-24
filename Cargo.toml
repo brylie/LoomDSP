@@ -1,26 +1,26 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/loom-rt",
-    "crates/loom-dsp",
-    "crates/loom-theory",
-    "crates/loom-codecs",
-    "crates/loom-core",
-    "crates/loom-midi",
-    "crates/loom-modules",
-    "crates/loom-patch",
-    "crates/loom-test",
-    "crates/loom-analysis",
-    "crates/loom-lab",
-    "crates/loom-web",
-    "crates/loom-host-desktop",
-    "crates/loom-cli",
-    "crates/loom-ui-core",
-    "crates/loom-ui",
-    "crates/loom-style",
-    "crates/loom-picture",
-    "crates/loom-canvas",
-    "crates/loom-app",
+    "crates/kudelma-rt",
+    "crates/kudelma-dsp",
+    "crates/kudelma-theory",
+    "crates/kudelma-codecs",
+    "crates/kudelma-core",
+    "crates/kudelma-midi",
+    "crates/kudelma-modules",
+    "crates/kudelma-patch",
+    "crates/kudelma-test",
+    "crates/kudelma-analysis",
+    "crates/kudelma-lab",
+    "crates/kudelma-web",
+    "crates/kudelma-host-desktop",
+    "crates/kudelma-cli",
+    "crates/kudelma-ui-core",
+    "crates/kudelma-ui",
+    "crates/kudelma-style",
+    "crates/kudelma-picture",
+    "crates/kudelma-canvas",
+    "crates/kudelma-app",
 ]
 # Fuzz targets need nightly; they have their own workspace (#44).
 # `examples/accesskit-macos-repro` is a reproduction for AccessKit upstream.
@@ -33,28 +33,28 @@ edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
 repository = "https://github.com/brylie/LoomDSP"
-authors = ["LoomDSP contributors"]
+authors = ["Kudelma contributors"]
 readme = "README.md"
 
 [workspace.dependencies]
-loom-rt = { path = "crates/loom-rt", version = "0.1.0" }
-loom-dsp = { path = "crates/loom-dsp", version = "0.1.0" }
-loom-theory = { path = "crates/loom-theory", version = "0.1.0" }
-loom-codecs = { path = "crates/loom-codecs", version = "0.1.0" }
-loom-midi = { path = "crates/loom-midi", version = "0.1.0" }
-loom-core = { path = "crates/loom-core", version = "0.1.0" }
-loom-modules = { path = "crates/loom-modules", version = "0.1.0" }
-loom-patch = { path = "crates/loom-patch", version = "0.1.0" }
-loom-test = { path = "crates/loom-test", version = "0.1.0" }
-loom-analysis = { path = "crates/loom-analysis", version = "0.1.0" }
-loom-host-desktop = { path = "crates/loom-host-desktop", version = "0.1.0" }
-loom-ui-core = { path = "crates/loom-ui-core", version = "0.1.0" }
-# Without its default `shell`, so a crate that only paints (loom-canvas)
+kudelma-rt = { path = "crates/kudelma-rt", version = "0.1.0" }
+kudelma-dsp = { path = "crates/kudelma-dsp", version = "0.1.0" }
+kudelma-theory = { path = "crates/kudelma-theory", version = "0.1.0" }
+kudelma-codecs = { path = "crates/kudelma-codecs", version = "0.1.0" }
+kudelma-midi = { path = "crates/kudelma-midi", version = "0.1.0" }
+kudelma-core = { path = "crates/kudelma-core", version = "0.1.0" }
+kudelma-modules = { path = "crates/kudelma-modules", version = "0.1.0" }
+kudelma-patch = { path = "crates/kudelma-patch", version = "0.1.0" }
+kudelma-test = { path = "crates/kudelma-test", version = "0.1.0" }
+kudelma-analysis = { path = "crates/kudelma-analysis", version = "0.1.0" }
+kudelma-host-desktop = { path = "crates/kudelma-host-desktop", version = "0.1.0" }
+kudelma-ui-core = { path = "crates/kudelma-ui-core", version = "0.1.0" }
+# Without its default `shell`, so a crate that only paints (kudelma-canvas)
 # pulls in no window toolkit. The app turns `shell` on.
-loom-ui = { path = "crates/loom-ui", version = "0.1.0", default-features = false }
-loom-canvas = { path = "crates/loom-canvas", version = "0.1.0" }
-loom-style = { path = "crates/loom-style", version = "0.1.0" }
-loom-picture = { path = "crates/loom-picture", version = "0.1.0" }
+kudelma-ui = { path = "crates/kudelma-ui", version = "0.1.0", default-features = false }
+kudelma-canvas = { path = "crates/kudelma-canvas", version = "0.1.0" }
+kudelma-style = { path = "crates/kudelma-style", version = "0.1.0" }
+kudelma-picture = { path = "crates/kudelma-picture", version = "0.1.0" }
 
 rtrb = "0.4"
 thiserror = "2"
@@ -62,12 +62,12 @@ serde = { version = "1", features = ["derive"] }
 ron = "0.12.3"
 # SPDX licence expressions in patch files (patch-metadata.md, ADR-0023).
 spdx = "0.13"
-# JSON for `loom-app --dump-ui`.
+# JSON for `kudelma-app --dump-ui`.
 serde_json = "1"
 # SHA-256 for the patch library's file hashes (MIT OR Apache-2.0).
 sha2 = "0.10"
 hound = "3.5"
-# Reads the FLAC that loom-codecs writes, in its tests only. Nobody reads its
+# Reads the FLAC that kudelma-codecs writes, in its tests only. Nobody reads its
 # source (ADR-0061).
 claxon = "0.4.3"
 cpal = "0.18"
@@ -79,9 +79,9 @@ assert_no_alloc = "1.1"
 # Test folders that remove themselves on drop, even when a test panics.
 tempfile = "3"
 # UI (desktop app only; the engine crates never depend on these).
-# The GPU for loom-ui's paint and the canvas, and the app's frames. Every
+# The GPU for kudelma-ui's paint and the canvas, and the app's frames. Every
 # backend each desktop OS can use: Metal, DX12, Vulkan, and GL as the
-# fallback. `webgpu` is for the browser build of loom-ui (roadmap, web
+# fallback. `webgpu` is for the browser build of kudelma-ui (roadmap, web
 # target); on desktop it compiles nothing.
 wgpu = { version = "27", default-features = false, features = [
     "std",
@@ -93,7 +93,7 @@ wgpu = { version = "27", default-features = false, features = [
     "webgpu",
     "parking_lot",
 ] }
-# The window for loom-ui's shell (docs/design/ui-layer.md, section 2). On
+# The window for kudelma-ui's shell (docs/design/ui-layer.md, section 2). On
 # Linux, both window systems, with libwayland loaded when the app runs, not
 # linked when it builds, and window decorations drawn on the client side,
 # because many Wayland compositors (GNOME's among them) draw none.
@@ -123,10 +123,10 @@ fontique = { version = "=0.12.0", features = ["fontconfig-dlopen"] }
 # grid for stacks. Only the parts we use; `slotmap` and `smallvec` are
 # already in the lock.
 taffy = { version = "0.15.1", default-features = false, features = ["std", "flexbox", "grid", "taffy_tree", "content_size"] }
-# Glyph rasterising and atlas packing for loom-ui's paint and canvas text.
+# Glyph rasterising and atlas packing for kudelma-ui's paint and canvas text.
 swash = "0.2.10"
 etagere = "0.2.15"
-# PNG files for `loom-app --screenshot`.
+# PNG files for `kudelma-app --screenshot`.
 png = "0.18"
 # Per-user folders for autosave recovery copies (docs/design/autosave.md).
 etcetera = "0.11"
@@ -176,10 +176,10 @@ allow_attributes_without_reason = "warn"
 # Dev and test builds of our own crates keep file and line tables only, as
 # CI already did: a panic's backtrace still names each file and
 # line, though a frame shows a function without its module path (`run`,
-# not `loom_core::engine::run`). There are no variable or type descriptions, so a
+# not `kudelma_core::engine::run`). There are no variable or type descriptions, so a
 # debugger shows less; for a debugging session, build with
 # `CARGO_PROFILE_DEV_DEBUG=true`. On macOS, full debug info made each
-# rebuild of loom-app's tests leave about 110 MB of object files behind;
+# rebuild of kudelma-app's tests leave about 110 MB of object files behind;
 # line tables make them about 7 times smaller, and the macOS setting that
 # scripts/setup-worktree-target.sh writes (`split-debuginfo = "packed"`)
 # stops them, for a few seconds more per link (CONTRIBUTING.md, "A live
@@ -220,54 +220,54 @@ debug = 1
 # Tests render seconds to hours of audio. Optimise the engine crates and the
 # codecs in dev and test builds; `debug_assertions` stay on, so the
 # no-allocation tests still run.
-[profile.dev.package.loom-core]
+[profile.dev.package.kudelma-core]
 opt-level = 3
 
-[profile.dev.package.loom-dsp]
+[profile.dev.package.kudelma-dsp]
 opt-level = 3
 
-[profile.dev.package.loom-theory]
+[profile.dev.package.kudelma-theory]
 opt-level = 3
 
-[profile.dev.package.loom-codecs]
+[profile.dev.package.kudelma-codecs]
 opt-level = 3
 
-[profile.dev.package.loom-modules]
+[profile.dev.package.kudelma-modules]
 opt-level = 3
 
-[profile.dev.package.loom-test]
+[profile.dev.package.kudelma-test]
 opt-level = 3
 
-[profile.dev.package.loom-analysis]
+[profile.dev.package.kudelma-analysis]
 opt-level = 3
 
 # The instrument lab's tests render and measure every instrument.
-[profile.dev.package.loom-lab]
+[profile.dev.package.kudelma-lab]
 opt-level = 3
 
 [profile.dev.package.rtrb]
 opt-level = 3
 
 # The UI crates under the app, for its tests: each one opens a window in a
-# process of its own. Level 1 takes most of the gain. `loom-app` itself
+# process of its own. Level 1 takes most of the gain. `kudelma-app` itself
 # stays unoptimised: it is the largest crate and the one edited most, and
 # optimising it too saved little more.
-[profile.dev.package.loom-canvas]
+[profile.dev.package.kudelma-canvas]
 opt-level = 1
 
-[profile.dev.package.loom-patch]
+[profile.dev.package.kudelma-patch]
 opt-level = 1
 
-[profile.dev.package.loom-picture]
+[profile.dev.package.kudelma-picture]
 opt-level = 1
 
-[profile.dev.package.loom-style]
+[profile.dev.package.kudelma-style]
 opt-level = 1
 
-[profile.dev.package.loom-ui]
+[profile.dev.package.kudelma-ui]
 opt-level = 1
 
-[profile.dev.package.loom-ui-core]
+[profile.dev.package.kudelma-ui-core]
 opt-level = 1
 
 # Tests also read and write patches of megabytes, and check licence

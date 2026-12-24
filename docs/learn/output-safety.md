@@ -3,7 +3,7 @@
 Why a signal can be "legal" and still harm speakers or ears, and what a safety stage on the final output does about it.
 
 - **Used by:** [Output safety spec](../design/output-safety.md), [ADR-0019](../adr/0019-output-safety-stage.md).
-- **Code:** `crates/loom-core/src/safety.rs`, `crates/loom-dsp/src/limiter.rs`, `crates/loom-dsp/src/filter/dc_blocker.rs`.
+- **Code:** `crates/kudelma-core/src/safety.rs`, `crates/kudelma-dsp/src/limiter.rs`, `crates/kudelma-dsp/src/filter/dc_blocker.rs`.
 
 ## What the clip already does
 
@@ -29,7 +29,7 @@ At 20 Hz, the lowest note anyone hears, the filter cuts only about 0.3 dB.
 
 **A wrong turn:** "just subtract the average". The average of what? A running average over a window is itself a low-pass filter, and subtracting it is a high-pass, only a more expensive one.
 
-Eurorack modules usually have DC-coupled outputs on purpose, because the same jack carries audio and control voltages. Audio interfaces usually block DC at their outputs, but not all do: some are DC-coupled on purpose, so they can send control voltages to a modular. That is why LoomDSP's safety stage can be turned off.
+Eurorack modules usually have DC-coupled outputs on purpose, because the same jack carries audio and control voltages. Audio interfaces usually block DC at their outputs, but not all do: some are DC-coupled on purpose, so they can send control voltages to a modular. That is why Kudelma's safety stage can be turned off.
 
 ## Loud, but legal
 
@@ -46,7 +46,7 @@ A limiter has to decide how fast to turn the gain down.
 - **No lookahead.** The limiter sees a loud sample only when it arrives. To keep that sample under the ceiling, the gain must drop at once, in the same sample. A sudden gain change is a small distortion: for those first peaks, the limiter acts almost like a clip. Then the gain recovers smoothly. No latency is added.
 - **Lookahead.** The limiter delays the audio by a few milliseconds and looks at the samples coming up. It can start turning the gain down before the loud sample arrives, so the change is smooth and inaudible. The price is the delay: every sound comes out that much later.
 
-For a live player, 2 ms of extra latency is noticeable on top of the device's own buffer. For a safety net that should only act on accidents, a moment of distortion during an accident is the better trade. That is why LoomDSP's default has no lookahead, and *Clean* mode is a choice.
+For a live player, 2 ms of extra latency is noticeable on top of the device's own buffer. For a safety net that should only act on accidents, a moment of distortion during an accident is the better trade. That is why Kudelma's default has no lookahead, and *Clean* mode is a choice.
 
 ## Clicks at the start
 

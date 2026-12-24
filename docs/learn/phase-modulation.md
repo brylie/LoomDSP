@@ -1,17 +1,17 @@
 # Phase Modulation and FM
 
-When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound the same. What differs is that phase modulation does not detune the carrier as the depth grows, as exponential FM through Pitch does. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why LoomDSP's oscillators have a `phase_mod` input and not a linear FM input.
+When the modulator is a sine, phase modulation and linear frequency modulation with a matching index sound the same. What differs is that phase modulation does not detune the carrier as the depth grows, as exponential FM through Pitch does. This explainer shows why, what the depth means, and where the sound starts to alias. It is for players who want an FM tone, and for developers who wonder why Kudelma's oscillators have a `phase_mod` input and not a linear FM input.
 
 - **Kind:** explainer.
 - **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `patch-library/patches/phase-mod.ron`.
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Why feedback FM turns to noise](feedback-fm.md), [Pitch at 0.1 per octave](pitch.md).
-- **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/loom-modules/src/own_phase.rs), and the oscillators `loom.osc.sine`, `saw`, `pulse`, and `triangle` in [`osc.rs`](../../crates/loom-modules/src/osc.rs).
+- **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/kudelma-modules/src/own_phase.rs), and the oscillators `core.osc.sine`, `saw`, `pulse`, and `triangle` in [`osc.rs`](../../crates/kudelma-modules/src/osc.rs).
 
 ## Three ways to wobble an oscillator
 
 An oscillator reads a wave at a phase, and the phase runs at the oscillator's frequency ([phase and cycles](phase-and-cycles.md)). A second signal, the **modulator**, can change that in three ways.
 
-| Kind | What the modulator changes | In LoomDSP |
+| Kind | What the modulator changes | In Kudelma |
 |---|---|---|
 | Exponential FM | The pitch, in octaves | Patch into `pitch` |
 | Linear FM | The frequency, in Hz | No input of its own (see below) |
@@ -39,7 +39,7 @@ So phase modulation by m is linear FM by m′, the rate of change of m. Two thin
 - **The average pitch stays fc for any m that comes back to the value it started from,** such as a sine or any other modulator that moves smoothly, without whole-cycle jumps. Its rate of change averages to zero.
 - **A phase ramp is the exception.** A ramp from 0 to 1 that wraps never comes back down: its wrap is a whole cycle, which the wave cannot tell from no jump at all. So it adds its own speed. A phase at twice the carrier, patched into `phase_mod`, reads the wave at three times the carrier's pitch.
 
-Linear FM gives the same sounds as PM: modulate the frequency by a cosine and the phase moves by a sine. PM runs through zero by itself: when m′ is more negative than fc, the phase runs backward for a moment. So LoomDSP has a phase modulation input and no linear FM input with a depth in Hz ([ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)). J. O. Smith's *Spectral Audio Signal Processing*, in its page "Frequency Modulation (FM) Synthesis", takes the same view: FM can also be regarded as phase modulation.
+Linear FM gives the same sounds as PM: modulate the frequency by a cosine and the phase moves by a sine. PM runs through zero by itself: when m′ is more negative than fc, the phase runs backward for a moment. So Kudelma has a phase modulation input and no linear FM input with a depth in Hz ([ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md)). J. O. Smith's *Spectral Audio Signal Processing*, in its page "Frequency Modulation (FM) Synthesis", takes the same view: FM can also be regarded as phase modulation.
 
 ## The FM voice is phase modulation
 
@@ -51,7 +51,7 @@ The modulator, `I·sin βt`, sits inside the sine, added to the carrier's phase.
 
 ## Depth: the index, in cycles and in radians
 
-In LoomDSP, `phase_mod` is in cycles, like every phase: 1 is one whole cycle. A sine modulator of peak A moves the read position up to A cycles each way.
+In Kudelma, `phase_mod` is in cycles, like every phase: 1 is one whole cycle. A sine modulator of peak A moves the read position up to A cycles each way.
 
 The **modulation index** β is the same swing in radians, the unit of Chowning's formula: β = 2π·A. A full-scale sine, from -1 to 1, gives β = 2π ≈ 6.3, which is very deep. There is no depth knob on the oscillator, so scale the modulator first with Scale, or with an Amplifier that an envelope drives.
 
@@ -106,13 +106,13 @@ One case can click once. A Phase output wraps from 1 back to 0, which is no jump
 
 **Feedback.** Patch a Sine's output through a Scale into its own `phase_mod`. The compiler puts a one-sample delay in the loop ([feedback loops](feedback-loops.md)). The tone grows brighter as the depth rises, and rough at high depth, but it stays far tamer than feedback through `pitch` ([feedback FM](feedback-fm.md)).
 
-## In LoomDSP
+## In Kudelma
 
 | Piece | What it does |
 |---|---|
-| `phase_mod` on `loom.osc.sine`, `saw`, `pulse`, `triangle` | Adds to the phase the wave reads, in cycles, after the own phase or a phase cable is chosen. |
+| `phase_mod` on `core.osc.sine`, `saw`, `pulse`, `triangle` | Adds to the phase the wave reads, in cycles, after the own phase or a phase cable is chosen. |
 | `own_phase::shift` | The sum: `wrap(wrap(phase) + knob + wrap(phase_mod))`. A phase that is not finite gives 0, and a `phase_mod` that is not finite adds 0. |
-| `loom.phase.shift` (Phase Shift) | The same sum as a module of its own, for any phase. |
+| `core.phase.shift` (Phase Shift) | The same sum as a module of its own, for any phase. |
 | `own_phase::PM_PORT` | The input's description, shared by the four oscillators. |
 
 ## Further reading

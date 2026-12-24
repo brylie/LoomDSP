@@ -1,19 +1,19 @@
 # Module Catalogue
 
-The module catalogue lists every kind of module LoomDSP plans to have, in our own words. It is the plan for the module library: what to build, in which phase, and for which requirement. It also lists the shared **traits** that many modules use, and the **roles** that let parts of an abstraction be swapped.
+The module catalogue lists every kind of module Kudelma plans to have, in our own words. It is the plan for the module library: what to build, in which phase, and for which requirement. It also lists the shared **traits** that many modules use, and the **roles** that let parts of an abstraction be swapped.
 
 Status: **Draft** (2026-10-17). Open for discussion.
 
 - **Decision behind it:** [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) (primitives, traits, and open abstractions).
 - **How it was written:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean-room development).
-- **The theory the modules share:** the [theory catalogue](theory-catalogue.md), held in `loom-theory` ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)).
+- **The theory the modules share:** the [theory catalogue](theory-catalogue.md), held in `kudelma-theory` ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)).
 - **Evidence it rests on:** the [prior-art survey](../research/2026-10-prior-art-survey.md), a dated snapshot of 15 other environments. The [VCV collections survey](../research/2026-11-vcv-collections-survey.md) of 2026-11-28 checked the catalogue against eleven more collections. The sentences marked "Proposed" and the entries with the status Idea come from that survey's gap list, from a check against other environments' kinds of module, and from the [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 
 ## How to read it
 
-Each entry is a **module type**, not a module ID. A type says what a module does. A built module has an ID such as `loom.osc.sine`. IDs never change after the first release (AGENTS.md, hard rule 5); before it, a rename that improves the design is allowed.
+Each entry is a **module type**, not a module ID. A type says what a module does. A built module has an ID such as `core.osc.sine`. IDs never change after the first release (AGENTS.md, hard rule 5); before it, a rename that improves the design is allowed.
 
-- One type can be built as more than one module. For example, the Oscillator type is built today as `loom.osc.sine`, `loom.osc.saw`, `loom.osc.pulse`, and `loom.osc.triangle`. A cheap special-purpose module is often worth keeping next to a general one.
+- One type can be built as more than one module. For example, the Oscillator type is built today as `core.osc.sine`, `core.osc.saw`, `core.osc.pulse`, and `core.osc.triangle`. A cheap special-purpose module is often worth keeping next to a general one.
 - **A built module's ID prefix is its category's slug,** from the table in [Module IDs and categories](../design/port-and-parameter-text.md#module-ids-and-categories). A job becomes a category once this catalogue holds three entries for it, so a new module finds its prefix there (ADR-0075).
 - **Catalogue IDs** look like `MT-FILTER-02` (MT for "module type"). They are stable, like requirement IDs: if an entry is dropped, mark it **Withdrawn** instead of reusing the ID. Issues say "Implements MT-FILTER-02", so the link survives renames.
 - **Primitive** entries are modules with one job. **Abstraction** entries are open patches made from primitives (FR-LIB-24): they work as one module, and you can open and change them.
@@ -104,17 +104,17 @@ Shared parts seen in several of the ideas above. A proposed trait has no ID. It 
 
 ## Roles
 
-A role is a contract: a set of port names and core parameter names that a module or sub-patch promises to have (ADR-0017). A slot in an abstraction accepts anything that fills its role, so the user can swap it and keep the cables and the main settings. Role names and versions are settled (OQ-20, [sub-patches](../design/sub-patches.md#roles)): a role is `loom.role.<name>@<version>`, and each port and parameter is required or optional. A part fits a role when it has every required port and parameter, of the role's kind. Optional ones carry across when both parts have them.
+A role is a contract: a set of port names and core parameter names that a module or sub-patch promises to have (ADR-0017). A slot in an abstraction accepts anything that fills its role, so the user can swap it and keep the cables and the main settings. Role names and versions are settled (OQ-20, [sub-patches](../design/sub-patches.md#roles)): a role is `core.role.<name>@<version>`, and each port and parameter is required or optional. A part fits a role when it has every required port and parameter, of the role's kind. Optional ones carry across when both parts have them.
 
 | Role | Inputs | Outputs | Core parameters | Declared on |
 |---|---|---|---|---|
-| Sound source `loom.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `phase_mod` (modulation, optional) | `out` (audio) | `tune` (st, optional), `octave` (oct, whole, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
-| Filter `loom.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
-| Shaper `loom.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
-| Envelope `loom.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. The Segment envelope and the Function generator do not take it: they have no `attack` and `release` |
-| Modulator `loom.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO, Curve |
-| Effect `loom.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |
-| Voice `loom.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
+| Sound source `core.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `phase_mod` (modulation, optional) | `out` (audio) | `tune` (st, optional), `octave` (oct, whole, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
+| Filter `core.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
+| Shaper `core.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
+| Envelope `core.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. The Segment envelope and the Function generator do not take it: they have no `attack` and `release` |
+| Modulator `core.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO, Curve |
+| Effect `core.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |
+| Voice `core.role.voice` | `pitch` (pitch), `gate` (gate), `velocity` (modulation, optional) | `out` (audio) | `level` (optional) | User sub-patches. Later: Synth voice, Drum voice, Sampler |
 
 Sound source takes a pitch, a phase that replaces the source's own, and a `phase_mod` that moves where the wave is read: an oscillator plays at its pitch with no phase cable, any phase can drive it, and `phase_mod` adds to whichever phase it reads ([oscillators](../design/oscillators.md)). All three are optional, because Noise has none of them. Voice takes the per-voice signals of ADR-0038 in place of a "note in". Most core parameters are optional because the built-in modules do not all have them, and every one has a built-in part behind it. Modulator has no inputs, so only a module that moves with nothing patched fills it: Random, which moves on a trigger, does not ([sub-patches](../design/sub-patches.md#roles)).
 

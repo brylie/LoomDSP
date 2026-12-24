@@ -5,7 +5,7 @@ Why the engine fades out before audio stops, why the host then waits for silent 
 - **Kind:** explainer.
 - **Used by:** [output safety specification](../design/output-safety.md) (rule 14), [device changes](../design/device-changes.md).
 - **Related:** [Output safety](output-safety.md), [Real-time safety](real-time-safety.md).
-- **Code:** `Controller::fade_out`, `RunningAudio::stop`, `stop_limit`, `settle_rate`, `resume_after_switch` in `crates/loom-host-desktop/src/lib.rs`.
+- **Code:** `Controller::fade_out`, `RunningAudio::stop`, `stop_limit`, `settle_rate`, `resume_after_switch` in `crates/kudelma-host-desktop/src/lib.rs`.
 
 ## A stop is a step
 

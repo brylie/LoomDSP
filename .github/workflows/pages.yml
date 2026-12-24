@@ -1,7 +1,7 @@
 name: Pages
 
 # Builds the website in site/ with Astro and publishes it to GitHub Pages
-# (site/README.md). First `loom library build` checks the patch library and
+# (site/README.md). First `kudelma library build` checks the patch library and
 # writes its data (docs/design/patch-library.md, The published site); then
 # Astro writes the pages from it. The walkthrough uses docs/images/.
 # The app renders the individual module panels on each build.
@@ -12,7 +12,7 @@ name: Pages
 # A picture also depends on each module's name, controls, and size, and the
 # web player on every crate that makes the sound. So a
 # push to main that changes one of those crates, or a dependency, publishes
-# too. A new crate under loom-web (`cargo tree -p loom-web`) belongs here.
+# too. A new crate under kudelma-web (`cargo tree -p kudelma-web`) belongs here.
 # The pull request paths leave those out, so most pull requests do not build
 # the site.
 #
@@ -29,25 +29,25 @@ on:
       - "docs/images/**"
       - "docs/modules/**"
       - "patch-library/**"
-      - "crates/loom-cli/src/library.rs"
-      - "crates/loom-cli/src/picture.rs"
-      - "crates/loom-cli/src/svg.rs"
-      - "crates/loom-picture/src/**"
-      - "crates/loom-style/src/**"
-      - "crates/loom-web/**"
-      - "crates/loom-core/src/**"
-      - "crates/loom-modules/src/**"
-      - "crates/loom-app/**"
-      - "crates/loom-canvas/**"
-      - "crates/loom-ui/**"
-      - "crates/loom-ui-core/**"
-      - "crates/loom-patch/src/**"
-      - "crates/loom-dsp/src/**"
-      - "crates/loom-midi/src/**"
-      - "crates/loom-rt/src/**"
-      - "crates/loom-theory/src/**"
-      - "crates/loom-cli/src/render.rs"
-      - "crates/loom-analysis/src/write.rs"
+      - "crates/kudelma-cli/src/library.rs"
+      - "crates/kudelma-cli/src/picture.rs"
+      - "crates/kudelma-cli/src/svg.rs"
+      - "crates/kudelma-picture/src/**"
+      - "crates/kudelma-style/src/**"
+      - "crates/kudelma-web/**"
+      - "crates/kudelma-core/src/**"
+      - "crates/kudelma-modules/src/**"
+      - "crates/kudelma-app/**"
+      - "crates/kudelma-canvas/**"
+      - "crates/kudelma-ui/**"
+      - "crates/kudelma-ui-core/**"
+      - "crates/kudelma-patch/src/**"
+      - "crates/kudelma-dsp/src/**"
+      - "crates/kudelma-midi/src/**"
+      - "crates/kudelma-rt/src/**"
+      - "crates/kudelma-theory/src/**"
+      - "crates/kudelma-cli/src/render.rs"
+      - "crates/kudelma-analysis/src/write.rs"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/pages.yml"
@@ -56,13 +56,13 @@ on:
       - "site/**"
       - "docs/modules/**"
       - "patch-library/**"
-      - "crates/loom-cli/src/library.rs"
-      - "crates/loom-cli/src/picture.rs"
-      - "crates/loom-cli/src/svg.rs"
-      - "crates/loom-picture/src/**"
-      - "crates/loom-style/src/**"
-      - "crates/loom-web/**"
-      - "crates/loom-patch/src/metadata.rs"
+      - "crates/kudelma-cli/src/library.rs"
+      - "crates/kudelma-cli/src/picture.rs"
+      - "crates/kudelma-cli/src/svg.rs"
+      - "crates/kudelma-picture/src/**"
+      - "crates/kudelma-style/src/**"
+      - "crates/kudelma-web/**"
+      - "crates/kudelma-patch/src/metadata.rs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
   # Wait for the upload and checksums. The publication event is too early.
@@ -110,7 +110,7 @@ jobs:
         # The commit's time, so the same commit always gives the same files.
         run: |
           built=$(TZ=UTC git log -1 --date=iso-strict-local --format=%cd)
-          cargo run --release -p loom-cli -- library build patch-library/patches -o site/public/library --built "$built"
+          cargo run --release -p kudelma-cli -- library build patch-library/patches -o site/public/library --built "$built"
       - name: Copy the screenshots
         run: |
           mkdir -p site/public/images
@@ -122,15 +122,15 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - name: Draw module panels and example patches
         run: |
-          cargo build --release -p loom-app
+          cargo build --release -p kudelma-app
           cd site
-          node scripts/panels.mjs ../target/release/loom-app
-          node scripts/examples.mjs ../target/release/loom
+          node scripts/panels.mjs ../target/release/kudelma-app
+          node scripts/examples.mjs ../target/release/kudelma
       - name: Build the web player
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo build --profile web --target wasm32-unknown-unknown -p loom-web
-          cp target/wasm32-unknown-unknown/web/loom_web.wasm site/public/player/
+          cargo build --profile web --target wasm32-unknown-unknown -p kudelma-web
+          cp target/wasm32-unknown-unknown/web/kudelma_web.wasm site/public/player/
       - name: Read published downloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -139,7 +139,7 @@ jobs:
           # Only this step gets a token. The snapshot stays outside the public directory.
           if gh api --paginate --slurp 'repos/brylie/LoomDSP/releases?per_page=100' |
               jq 'add | map(select(.draft == false))' > "$RUNNER_TEMP/releases.json"; then
-            echo "LOOM_RELEASES_FILE=$RUNNER_TEMP/releases.json" >> "$GITHUB_ENV"
+            echo "KUDELMA_RELEASES_FILE=$RUNNER_TEMP/releases.json" >> "$GITHUB_ENV"
           else
             echo "::warning::Could not list downloads. Linking to GitHub Releases."
           fi

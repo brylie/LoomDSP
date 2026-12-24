@@ -1,12 +1,12 @@
 {
   "about": "Port and parameter keys, and saved values, renamed and converted by scripts/rename_keys.py (ADR-0076). Values convert only on a module below `version`.",
   "modules": {
-    "loom.io.midi-note": {
+    "core.io.midi-note": {
       "params": {
         "bend-range": "bend_range"
       }
     },
-    "loom.clock.transport": {
+    "core.clock.transport": {
       "outputs": {
         "bar-phase": "bar_phase",
         "beat-phase": "beat_phase",
@@ -18,7 +18,7 @@
         "denominator": "beat_unit"
       }
     },
-    "loom.clock.divide": {
+    "core.clock.divide": {
       "params": {
         "n": "division"
       },
@@ -26,27 +26,27 @@
         "trigger": "clock"
       }
     },
-    "loom.clock.counter": {
+    "core.clock.counter": {
       "inputs": {
         "trigger": "clock"
       }
     },
-    "loom.route.selector": {
+    "core.route.selector": {
       "inputs": {
         "step": "clock"
       }
     },
-    "loom.pitch.scale": {
+    "core.pitch.scale": {
       "inputs": {
         "next": "clock"
       }
     },
-    "loom.logic.logic": {
+    "core.logic.logic": {
       "params": {
         "op": "mode"
       }
     },
-    "loom.display.xy": {
+    "core.display.xy": {
       "outputs": {
         "x_out": "x",
         "y_out": "y"
@@ -55,60 +55,60 @@
         "time": "window"
       }
     },
-    "loom.display.scope": {
+    "core.display.scope": {
       "params": {
         "level": "threshold",
         "slope": "edge"
       }
     },
-    "loom.display.spectrum": {
+    "core.display.spectrum": {
       "params": {
         "hold": "peak_hold"
       }
     },
-    "loom.mod.random": {
+    "core.mod.random": {
       "params": {
         "step": "walk_size",
         "shape": "distribution"
       }
     },
-    "loom.filter.all-pass": {
+    "core.filter.all-pass": {
       "params": {
         "gain": "feedback"
       }
     },
-    "loom.voice.merge": {
+    "core.voice.merge": {
       "params": {
         "handoff": "hand_off"
       }
     },
-    "loom.osc.sine": {
+    "core.osc.sine": {
       "inputs": {
         "pm": "phase_mod"
       }
     },
-    "loom.osc.saw": {
+    "core.osc.saw": {
       "inputs": {
         "pm": "phase_mod"
       }
     },
-    "loom.osc.pulse": {
+    "core.osc.pulse": {
       "inputs": {
         "pm": "phase_mod"
       }
     },
-    "loom.osc.triangle": {
+    "core.osc.triangle": {
       "inputs": {
         "pm": "phase_mod"
       }
     },
-    "loom.filter.one-pole": {
+    "core.filter.one-pole": {
       "outputs": {
         "lowpass": "low_pass",
         "highpass": "high_pass"
       }
     },
-    "loom.filter.multimode": {
+    "core.filter.multimode": {
       "version": 2,
       "outputs": {
         "lowpass": "low_pass",
@@ -122,7 +122,7 @@
         }
       }
     },
-    "loom.clock.clock": {
+    "core.clock.clock": {
       "version": 2,
       "params": {
         "rate": "note"
@@ -145,7 +145,7 @@
         }
       }
     },
-    "loom.gate.shaper": {
+    "core.gate.shaper": {
       "version": 2,
       "params": {
         "length_note": "note"
@@ -156,7 +156,7 @@
         }
       }
     },
-    "loom.fx.delay": {
+    "core.fx.delay": {
       "version": 2,
       "params": {
         "time_note": "note"
@@ -183,7 +183,7 @@
         }
       }
     },
-    "loom.fx.reverb": {
+    "core.fx.reverb": {
       "version": 2,
       "params": {
         "predelay": "pre_delay"
@@ -210,7 +210,7 @@
         }
       }
     },
-    "loom.fx.dynamics": {
+    "core.fx.dynamics": {
       "version": 2,
       "outputs": {
         "gain": "factor"
@@ -222,7 +222,7 @@
         }
       }
     },
-    "loom.distort.drive": {
+    "core.distort.drive": {
       "version": 2,
       "params": {
         "lowcut": "low_cut"
@@ -234,7 +234,7 @@
         }
       }
     },
-    "loom.distort.shaper": {
+    "core.distort.shaper": {
       "version": 2,
       "values": {
         "output": {
@@ -243,7 +243,7 @@
         }
       }
     },
-    "loom.distort.reducer": {
+    "core.distort.reducer": {
       "version": 2,
       "values": {
         "jitter": {
@@ -255,7 +255,7 @@
         }
       }
     },
-    "loom.role.source": {
+    "core.role.source": {
       "inputs": {
         "pm": "phase_mod"
       }

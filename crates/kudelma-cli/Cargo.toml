@@ -1,0 +1,48 @@
+[package]
+name = "kudelma-cli"
+description = "Kudelma command-line tool: play, render, check, and stress-test patches."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "synthesizer", "modular", "midi", "dsp"]
+categories = ["multimedia::audio", "command-line-utilities"]
+# The test targets are listed below: the files in `tests/` are modules
+# of `tests/main.rs`, not binaries of their own.
+autotests = false
+
+[[bin]]
+name = "kudelma"
+path = "src/main.rs"
+
+[dependencies]
+kudelma-core.workspace = true
+kudelma-modules.workspace = true
+kudelma-patch.workspace = true
+kudelma-picture.workspace = true
+kudelma-style.workspace = true
+kudelma-ui-core.workspace = true
+kudelma-host-desktop.workspace = true
+kudelma-rt.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+jiff.workspace = true
+kudelma-analysis.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+kudelma-modules = { workspace = true, features = ["test-modules"] }
+hound.workspace = true
+kudelma-codecs.workspace = true
+kudelma-test.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[lints]
+workspace = true

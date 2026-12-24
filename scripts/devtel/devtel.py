@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local development telemetry for LoomDSP (devtel).
+"""Local development telemetry for Kudelma (devtel).
 
 Records what happens while people and agents work on the repository, as
 OpenTelemetry spans in plain files, with no daemon. See docs/dev/devtel.md
@@ -44,7 +44,7 @@ import reuse  # noqa: E402 - the module next to this one
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SQL_DIR = os.path.join(HERE, "sql")
-SCOPE = {"name": "loomdsp.devtel", "version": "1"}
+SCOPE = {"name": "kudelma.devtel", "version": "1"}
 # The longest command line kept on a span. Long heredocs say little more.
 MAX_COMMAND = 2000
 TRACEPARENT_RE = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
@@ -56,8 +56,8 @@ TRACEPARENT_RE = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
 
 
 def enabled():
-    """Whether recording is on: off when LOOM_DEVTEL=0, and in CI unless LOOM_DEVTEL=1."""
-    flag = os.environ.get("LOOM_DEVTEL", "")
+    """Whether recording is on: off when KUDELMA_DEVTEL=0, and in CI unless KUDELMA_DEVTEL=1."""
+    flag = os.environ.get("KUDELMA_DEVTEL", "")
     if flag == "0":
         return False
     if os.environ.get("CI") and flag != "1":
@@ -67,10 +67,10 @@ def enabled():
 
 def store_dir():
     """The folder that holds the spool and the archive, shared by every worktree."""
-    if os.environ.get("LOOM_DEVTEL_DIR"):
-        return os.path.expanduser(os.environ["LOOM_DEVTEL_DIR"])
+    if os.environ.get("KUDELMA_DEVTEL_DIR"):
+        return os.path.expanduser(os.environ["KUDELMA_DEVTEL_DIR"])
     base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, "loomdsp", "devtel")
+    return os.path.join(base, "kudelma", "devtel")
 
 
 def archive_path():
@@ -80,13 +80,13 @@ def archive_path():
 
 def duckdb_cmd():
     """The command that runs the DuckDB CLI pinned in mise.toml."""
-    tool = os.environ.get("LOOM_DEVTEL_DUCKDB", "github:duckdb/duckdb@2.0.1")
+    tool = os.environ.get("KUDELMA_DEVTEL_DUCKDB", "github:duckdb/duckdb@2.0.1")
     return ["mise", "exec", tool, "--", "duckdb", "-no-agent"]
 
 
 def viewer_cmd():
     """The command that runs otel-desktop-viewer, pinned in mise.toml."""
-    tool = os.environ.get("LOOM_DEVTEL_VIEWER", "github:CtrlSpice/otel-desktop-viewer@0.8.0")
+    tool = os.environ.get("KUDELMA_DEVTEL_VIEWER", "github:CtrlSpice/otel-desktop-viewer@0.8.0")
     return ["mise", "exec", tool, "--", "otel-desktop-viewer"]
 
 
@@ -213,7 +213,7 @@ def emit(source, service, spans_list, resource=None):
         base.update(resource or {})
         write_spool(source, traces_line(service, base, spans_list))
     except Exception as error:  # noqa: BLE001 - fail open, but say why
-        if os.environ.get("LOOM_DEVTEL_DEBUG"):
+        if os.environ.get("KUDELMA_DEVTEL_DEBUG"):
             print("devtel: %s" % error, file=sys.stderr)
 
 
@@ -238,7 +238,7 @@ def common_resource():
     top = git("rev-parse", "--show-toplevel")
     return {
         "host.name": socket.gethostname(),
-        "vcs.repository.name": "LoomDSP",
+        "vcs.repository.name": "Kudelma",
         "loom.devtel.worktree": os.path.basename(top) if top else "",
     }
 
@@ -282,7 +282,7 @@ def tree_hash(cwd=None):
 
 def agent_attributes():
     """The Claude Code session a command runs in, from the SessionStart hook's variables."""
-    return {"gen_ai.conversation.id": os.environ.get("LOOM_DEVTEL_SESSION", "")}
+    return {"gen_ai.conversation.id": os.environ.get("KUDELMA_DEVTEL_SESSION", "")}
 
 
 def parent_context():
@@ -385,10 +385,10 @@ def run_step(name, command):
     try:
         if recording:
             trace_id, parent_id, attributes = hook_context()
-        # LOOM_DEVTEL_TREE=0 skips the tree hash, and with it reuse: for a
+        # KUDELMA_DEVTEL_TREE=0 skips the tree hash, and with it reuse: for a
         # step so small that hashing the tree would cost more than the step,
         # such as the agent's check after each edit (quality-harness.md).
-        if os.environ.get("LOOM_DEVTEL_TREE") != "0":
+        if os.environ.get("KUDELMA_DEVTEL_TREE") != "0":
             tree = tree_hash()
         attributes.update({
             "cicd.pipeline.task.name": name,
@@ -508,7 +508,7 @@ def git_event(stage):
     trace_id, parent_id, attributes = hook_context()
     # The trace context needs git still running; the rest does not, so the
     # hook returns now and git does not wait for it.
-    if hasattr(os, "fork") and not os.environ.get("LOOM_DEVTEL_NO_FORK"):
+    if hasattr(os, "fork") and not os.environ.get("KUDELMA_DEVTEL_NO_FORK"):
         if os.fork():
             return 0
         os.setsid()
@@ -568,7 +568,7 @@ def record_git_event(stage, now, trace_id, parent_id, attributes):
 def claude_hook(event):
     """Handle a Claude Code hook event, given its JSON on stdin.
 
-    SessionStart writes TRACEPARENT and LOOM_DEVTEL_SESSION into
+    SessionStart writes TRACEPARENT and KUDELMA_DEVTEL_SESSION into
     CLAUDE_ENV_FILE, so every Bash command of the session runs inside the
     session's trace, then starts an import in the background so
     transcripts reach the archive before Claude Code's cleanup removes
@@ -588,7 +588,7 @@ def claude_hook(event):
         if env_file:
             with open(env_file, "a", encoding="utf-8") as handle:
                 handle.write("export TRACEPARENT=%s\n" % traceparent(trace_id, root))
-                handle.write("export LOOM_DEVTEL_SESSION=%s\n" % session_id)
+                handle.write("export KUDELMA_DEVTEL_SESSION=%s\n" % session_id)
         now = time.time_ns()
         attributes = {
             "gen_ai.conversation.id": session_id,
@@ -637,7 +637,7 @@ def claude_project_prefix(root):
 
 def claude_files():
     """Every transcript and subagent metadata file of this repository's sessions."""
-    base = os.environ.get("LOOM_DEVTEL_CLAUDE_PROJECTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
+    base = os.environ.get("KUDELMA_DEVTEL_CLAUDE_PROJECTS") or os.path.join(os.path.expanduser("~"), ".claude", "projects")
     prefix = claude_project_prefix(repo_root())
     found = []
     if not os.path.isdir(base):
@@ -828,8 +828,8 @@ MBX_COUNTERS = ("hits", "misses", "unconsulted", "bypasses", "incremental")
 
 
 def mbx_program():
-    """The mbx program: LOOM_MBX names it, or is 0 for none; else PATH, then mise."""
-    named = os.environ.get("LOOM_MBX", "")
+    """The mbx program: KUDELMA_MBX names it, or is 0 for none; else PATH, then mise."""
+    named = os.environ.get("KUDELMA_MBX", "")
     if named == "0":
         return None
     if named:
@@ -880,7 +880,7 @@ def record_mbx_stats():
         now = time.time_ns()
         emit("mbx", "builds", [span(new_trace_id(), new_span_id(), None, "mbx stats", now, now, attributes)])
     except Exception as error:  # noqa: BLE001 - fail open, but say why
-        if os.environ.get("LOOM_DEVTEL_DEBUG"):
+        if os.environ.get("KUDELMA_DEVTEL_DEBUG"):
             print("devtel: mbx stats: %s" % error, file=sys.stderr)
 
 
@@ -958,7 +958,7 @@ def export_otlp(path, days, with_ci=True):
                         bool(row["error"]),
                     )
                 )
-            handle.write(traces_line(service, {"vcs.repository.name": "LoomDSP"}, spans_list) + "\n")
+            handle.write(traces_line(service, {"vcs.repository.name": "Kudelma"}, spans_list) + "\n")
     return len(rows)
 
 

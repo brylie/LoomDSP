@@ -6,7 +6,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 - **Requirements:** FR-LIB-03 (filters), FR-LIB-15 (comb, all-pass, and resonator filters). The Low-Pass Gate, Formant, the Hilbert Pair, and the Biquad are new catalogue entries.
 - **Background:** [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md). [Poles, zeros, and the biquad](../learn/poles-and-zeros.md). [Formants](../learn/formants.md).
 - **Prior art:** analogue synthesizer filters, the low-pass gates of West Coast synthesis, vocoders' filter banks, and frequency shifters, and the formant filters of speech synthesis, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
-- **Code:** the algorithms are in `loom_dsp::filter` (`crates/loom-dsp/src/filter/`): `butterworth.rs` (the Slope Filter's sections), `comb.rs`, `hilbert.rs`, and `biquad.rs`. Formant's peaks are `loom_dsp::filter::eq`'s matched bell, the EQ's own section. The all-pass outputs are methods on the existing `svf::Outputs` and `one_pole::Outputs`. The modules are in `crates/loom-modules/src/filter/`, one file each. The fade between two settings that several modules share is `crates/loom-modules/src/fade.rs`.
+- **Code:** the algorithms are in `kudelma_dsp::filter` (`crates/kudelma-dsp/src/filter/`): `butterworth.rs` (the Slope Filter's sections), `comb.rs`, `hilbert.rs`, and `biquad.rs`. Formant's peaks are `kudelma_dsp::filter::eq`'s matched bell, the EQ's own section. The all-pass outputs are methods on the existing `svf::Outputs` and `one_pole::Outputs`. The modules are in `crates/kudelma-modules/src/filter/`, one file each. The fade between two settings that several modules share is `crates/kudelma-modules/src/fade.rs`.
 
 ## Goal
 
@@ -18,16 +18,16 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 2. **Frequencies are clamped to 5 Hz and to `0.45 × f_s`**, as Ladder and Crossover are, and a NaN frequency reads 1 kHz for that frame, as the SVF does. *Why 0.45:* above it the warped prototype climbs steeply and a small cutoff change moves the response a lot ([Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)).
 3. **A frequency's jack adds pitch, 0.1 per octave**, so `f = knob × 2^(10 × jack)`, as the SVF's `cutoff` input does.
 4. **Mono code, stereo by copies.** Audio inputs are `Channels::PerChannel`, and every other input is `Channels::Downmix`. Each copy has its own state.
-5. **Non-finite input is replaced by 0 for that frame,** and a non-finite value that reaches a filter's state clears that state, as `tests/non_finite.rs` asks. The Hilbert Pair and the Filter Bank (and the All-Pass, [delay, rule 12](delay.md#rules)) extend the shared input guard (`loom_dsp::guard`, which holds a finite input at 300 dB) for their long-ringing linear filters: they hold their audio input to ±1000 (+60 dB), far above any real signal. The hold is inside the module, so the cable is untouched and is never clipped (ADR-0007), as for the overflow rule ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). *Why:* their lowest poles and resonant bands ring for seconds, so a peak at 300 dB would still be huge long after the input returns to normal. Below the limit they are exactly linear. The Hilbert Pair's ring at +60 dB still outlasts the huge-input check's settling time, so that check names it as an exception that stays bounded (`tests/extreme.rs`).
+5. **Non-finite input is replaced by 0 for that frame,** and a non-finite value that reaches a filter's state clears that state, as `tests/non_finite.rs` asks. The Hilbert Pair and the Filter Bank (and the All-Pass, [delay, rule 12](delay.md#rules)) extend the shared input guard (`kudelma_dsp::guard`, which holds a finite input at 300 dB) for their long-ringing linear filters: they hold their audio input to ±1000 (+60 dB), far above any real signal. The hold is inside the module, so the cable is untouched and is never clipped (ADR-0007), as for the overflow rule ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). *Why:* their lowest poles and resonant bands ring for seconds, so a peak at 300 dB would still be huge long after the input returns to normal. Below the limit they are exactly linear. The Hilbert Pair's ring at +60 dB still outlasts the huge-input check's settling time, so that check names it as an exception that stays bounded (`tests/extreme.rs`).
 6. **Silence in, silence out:** zeros in give exact zeros out from `new` and from `reset`, for every module. After the input stops, a filter's ring decays, and a state below 1e-20 is set to 0, so it reaches exact zeros and never runs on subnormal numbers. The ring decays once the filter's settings hold still. A Biquad whose Back jacks keep swapping coefficients that grow its sums (rule 47) is driven, not silent: from a zero state it stays at 0, but a ringing state grows to the state limit and stays there until the swapping stops, and the output safety stage (ADR-0019) handles that level. The SVF and one-pole sections do this with their `flush` method, called once per sample after `tick`; an SVF's two values are cleared together, once both are below 1e-20, because clearing one alone leaves the other to fall far more slowly.
-7. **A change of a choice parameter** (a response, a slope, a tuning, a form, an order) crossfades over 10 ms between the old and the new filter, with both running, through the shared `fade.rs`, as the Shaper and Drive do. The incoming filter starts from rest, except in the Low-Pass Gate, whose one filter runs in every mode (rule 21). The Comb Filter and the Low-Pass Gate use `loom_dsp::blend::MemberFade` directly, because a comb's line is not `Copy` and the gate fades between outputs, not between filters. *Why:* a cascade's sections and its state change shape, so a jump would click.
-8. **Continuous parameters are smoothed** with `loom_rt::Smoothed` over 10 ms and report their glide in `Module::param_glide`. Frequencies are smoothed in octaves, so a sweep sounds even.
+7. **A change of a choice parameter** (a response, a slope, a tuning, a form, an order) crossfades over 10 ms between the old and the new filter, with both running, through the shared `fade.rs`, as the Shaper and Drive do. The incoming filter starts from rest, except in the Low-Pass Gate, whose one filter runs in every mode (rule 21). The Comb Filter and the Low-Pass Gate use `kudelma_dsp::blend::MemberFade` directly, because a comb's line is not `Copy` and the gate fades between outputs, not between filters. *Why:* a cascade's sections and its state change shape, so a jump would click.
+8. **Continuous parameters are smoothed** with `kudelma_rt::Smoothed` over 10 ms and report their glide in `Module::param_glide`. Frequencies are smoothed in octaves, so a sweep sounds even.
 9. **State is handed over on a swap** with `Module::copy_state_from` (ADR-0022), and block size never changes the output.
 10. **Help text, value text, and the panel** follow [port and parameter text](port-and-parameter-text.md). The parameter names, saved units, and jack rules follow the naming decision of the module audit (PR B).
 
 ## Slope Filter (MT-FILTER-04)
 
-`loom.filter.slope`, name "Slope Filter", category Filter. Description: "A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak." Fills the [Filter role](../modules/loom.role.filter.md).
+`core.filter.slope`, name "Slope Filter", category Filter. Description: "A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak." Fills the [Filter role](../modules/core.role.filter.md).
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -50,7 +50,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Comb Filter (MT-FILTER-05)
 
-`loom.filter.comb`, name "Comb Filter", category Filter. Description: "A short tuned delay that boosts or cuts a series of harmonics. With feedback near 1 it rings like a string."
+`core.filter.comb`, name "Comb Filter", category Filter. Description: "A short tuned delay that boosts or cuts a series of harmonics. With feedback near 1 it rings like a string."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -77,7 +77,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Low-Pass Gate (MT-FILTER-06)
 
-`loom.filter.low-pass-gate`, name "Low-Pass Gate", category Filter. Description: "Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck." Trait Character.
+`core.filter.low-pass-gate`, name "Low-Pass Gate", category Filter. Description: "Closes a low-pass filter and an amplifier together with one control, so a sound gets darker as it gets quieter. Strike it with a trigger for a pluck." Trait Character.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -98,14 +98,14 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
     - Both uses both; Filter only keeps the amplifier at 1; Amplifier only keeps the filter open (bypassed, not at 20 kHz).
     - The filter runs in every mode, so a change of mode crossfades (rule 7) between outputs of one running filter, and none starts from rest.
 22. **The response** is a one-pole follower with a rise time constant of 1 ms and a fall time constant of 30 ms. *Why:* the slow fall is the soft, natural close of an optically coupled gate (a lamp and a light-dependent resistor), and the fast rise keeps a strike's attack. It is also what keeps a stepped control from clicking. The rise and fall are fixed, and Decay sets the strike's own fall.
-23. **A strike** is a rising edge on `trigger`, found by `loom_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -30 dB (`10^-1.5`) over Decay. The amplifier squares the control, so the output falls to -60 dB over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
+23. **A strike** is a rising edge on `trigger`, found by `kudelma_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -30 dB (`10^-1.5`) over Decay. The amplifier squares the control, so the output falls to -60 dB over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
     - The follower's fixed rise and fall act on the strike too. Below a Decay of about 0.3 s a strike lasts longer than Decay (about 1.2 times at 0.2 s, 1.5 times at 0.1 s), and at the shortest decays the 30 ms close sets the length. The 1 ms rise cannot catch a strike that falls so fast, so a short strike opens the gate only part way, and darker.
 24. **Silence and closing:** in Both and Amplifier only, `c` of 0 settled gives exact zeros. A closed gate passes nothing.
 25. **Face:** none yet; it takes the Time trace, with the control under the audio. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
 
 ## All-Pass Stage (MT-FILTER-12)
 
-`loom.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser." It is not the All-Pass (`loom.filter.all-pass`), which is a delay with feedback for reverbs; the help pages of both link each other.
+`core.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser." It is not the All-Pass (`core.filter.all-pass`), which is a delay with feedback for reverbs; the help pages of both link each other.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -124,7 +124,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Filter Bank (MT-FILTER-09)
 
-`loom.filter.bank`, name "Filter Bank", category Filter. Description: "Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on the notes of the patch scale. With high resonance it rings as a bank of resonators."
+`core.filter.bank`, name "Filter Bank", category Filter. Description: "Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on the notes of the patch scale. With high resonance it rings as a bank of resonators."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -148,7 +148,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Formant (MT-FILTER-08)
 
-`loom.filter.formant`, name "Formant", category Filter. Description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave."
+`core.filter.formant`, name "Formant", category Filter. Description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -168,7 +168,7 @@ The defaults put three peaks at 780 Hz, 1.4 kHz, and 2.5 kHz, close to the first
 ### Formant rules
 
 51. **Peak `i`** (from 0) of `n` is at `center × 2^((i − m) × spacing)`, where `m = (n − 1) / 2`, so the peaks sit evenly in octaves around Center, which is the middle peak for an odd count and halfway between the two middle peaks for an even one. Frequencies are clamped to 5 Hz and `0.45 × f_s` (rule 2), and a NaN Center reads the default. Center itself, after its input, is held within 8 octaves past those two limits, so an extreme center input keeps it finite and above 0. No peak is more than 8 octaves from Center, so at that point every peak is already at its limit and the hold moves none.
-52. **Each peak is a bell,** the matched peaking section of the EQ (`loom_dsp::filter::eq::Shape::Bell`, after Vicanek), with gain Depth and Q from Resonance. The peaks run in series. *Departure:* the formant filters of speech synthesis use all-pole resonators, whose skirts fall away and so tilt the sound. Bells pass the rest of the spectrum at 0 dB, so Depth 0 is an exact bypass and the module colours any sound without darkening it.
+52. **Each peak is a bell,** the matched peaking section of the EQ (`kudelma_dsp::filter::eq::Shape::Bell`, after Vicanek), with gain Depth and Q from Resonance. The peaks run in series. *Departure:* the formant filters of speech synthesis use all-pole resonators, whose skirts fall away and so tilt the sound. Bells pass the rest of the spectrum at 0 dB, so Depth 0 is an exact bypass and the module colours any sound without darkening it.
 53. **The level is trimmed** so the top of the summed response is 0 dB: the output is multiplied by the inverse of the highest point of the analogue response of the peaks that sound. The top is found near each peak and each midpoint between neighbours, by one parabola step through three points an eighth of the gap each side (at least 0.01 oct). The search misses the true top by under 0.08 dB over every count, spacing, depth, and Q. So the loudest frequency comes out no louder than it went in, and Depth shapes the sound without making it louder. *Why:* close peaks add up (five peaks at 24 dB a quarter octave apart reach about +92 dB at Resonance 0), and a trim keeps the module safe to sweep.
 54. **The trim follows the gliding values.** It is computed again when the place relative to Center of a peak that sounds, a peak's gain, or Q changes, and is cached otherwise. A peak at gain 0 adds nothing to the sum, so its place does not count. A peak inside the range uses its ideal offset in octaves, so a moving Center or a center input does not recompute the trim; a sounding peak held at 5 Hz or `0.45 × f_s` uses its real place. The trim needs no smoothing of its own, because every value it reads already glides (rule 8). The trim is 1 exactly when every gain is 0.
 55. **Peaks changes count without a step.** The offset `m` glides over 10 ms to its new value, so the peaks that stay slide to their new places, and a peak that comes or goes fades its gain in or out over 10 ms. A section whose fade reaches 0 is reset at that frame, so a peak that comes back starts from rest, and the output does not depend on the block size.
@@ -180,7 +180,7 @@ The defaults put three peaks at 780 Hz, 1.4 kHz, and 2.5 kHz, close to the first
 
 ## Hilbert Pair (MT-FILTER-10)
 
-`loom.filter.hilbert`, name "Hilbert Pair", category Filter. Description: "Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple." Trait Quality.
+`core.filter.hilbert`, name "Hilbert Pair", category Filter. Description: "Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple." Trait Quality.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -201,7 +201,7 @@ No parameters.
 
 ## Biquad (MT-FILTER-11)
 
-`loom.filter.biquad`, name "Biquad", category Filter. Description: "A general two-pole, two-zero filter set by its five coefficients, for filters you design yourself or read from a book."
+`core.filter.biquad`, name "Biquad", category Filter. Description: "A general two-pole, two-zero filter set by its five coefficients, for filters you design yourself or read from a book."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -272,7 +272,7 @@ The navigator's rulings on the review questions, 2026-12-08.
 
 ## Acceptance criteria
 
-- [x] Slope Filter: each slope is 3.01 dB down at the cutoff within 0.01 dB, and matches `butterworth::magnitude_db` (the analogue Butterworth `1 / sqrt(1 + w^(2N))` at the warped frequency `w`) within 0.05 dB from 20 Hz to `0.45 f_s`, at 44.1 and 48 kHz and cutoffs from 100 Hz to 5 kHz. The all-pass is flat within 0.01 dB, and its phase at the cutoff is `-N × 90°` within 0.5 degree. (unit test, loom-dsp)
+- [x] Slope Filter: each slope is 3.01 dB down at the cutoff within 0.01 dB, and matches `butterworth::magnitude_db` (the analogue Butterworth `1 / sqrt(1 + w^(2N))` at the warped frequency `w`) within 0.05 dB from 20 Hz to `0.45 f_s`, at 44.1 and 48 kHz and cutoffs from 100 Hz to 5 kHz. The all-pass is flat within 0.01 dB, and its phase at the cutoff is `-N × 90°` within 0.5 degree. (unit test, kudelma-dsp)
 - [x] Comb Filter: in Peaks with positive Feedback, from 55 Hz to 2 kHz, the lowest peak is at `f` within 1 cent with Damping 0 and 0.5, and the harmonics below `0.25 f_s` are within 1 cent of `h f` with Damping 0, and the largest peak is 0 dB within 0.1 dB; in Notches at Depth 1, the notches are at the odd harmonics of `f / 2` and reach -60 dB or less. (unit test)
 - [x] Low-Pass Gate: Open 0 settles to exact zeros in Both and Amplifier only; a strike rises within 5 ms; in Amplifier only with a DC input of 1, a strike's output falls to -60 dB at Decay within 10% for Decay of 0.4 s and more; an impulse in Filter only at Open 0 rings down to exact zeros; at Open 0.5 settled, the level is -12 dB within 0.1 dB in Amplifier only. (unit test)
 - [x] All-Pass Stage: flat within 0.01 dB; phase at Frequency is -90 and -180 degrees within 0.5 degree. (unit test)

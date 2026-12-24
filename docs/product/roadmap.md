@@ -21,7 +21,7 @@ Why this order:
 
 1. The engine and its real-time rules are the hardest part to change later, so they come first.
 2. Live performance is the main purpose of the app. MIDI controller support starts in M1, not after export.
-3. Living systems (M3) are what LoomDSP is for: patches that play, evolve, and arrange themselves on stage.
+3. Living systems (M3) are what Kudelma is for: patches that play, evolve, and arrange themselves on stage.
 4. Sharing comes next (M4), following VCV Rack: people swap patches and modules, and the ecosystem grows around the core. Higher-order tools come in M4 too, because they stand on the single-purpose modules that M3 finishes ([product principle 17](vision.md#product-principles)).
 5. **Scope is kept tight on purpose.** Generative live performance and plugin export pull in different directions: plugins bring host integration, parameter automation, many formats, and per-platform builds and signing. Doing both at once risks doing neither well. So plugin and standalone export, and the web target, come later ("Later"). They are first class and will ship (Brylie's decision, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)): after M3 the roadmap sets when, not whether.
 6. The engine core stays portable and WASM-compatible (NFR-PORT-01, NFR-PORT-02), and ADR-0004 records how export would work, so the option stays open at low cost.
@@ -35,7 +35,7 @@ Why this order:
 **Goal:** prove the core architecture with no UI.
 
 Scope:
-- Cargo workspace layout, for example `loom-core` (engine), `loom-modules`, `loom-patch` (RON format), `loom-rt` (real-time queues, a candidate for its own crate), `loom-host-desktop` (audio and MIDI I/O), `loom-cli`.
+- Cargo workspace layout, for example `kudelma-core` (engine), `kudelma-modules`, `kudelma-patch` (RON format), `kudelma-rt` (real-time queues, a candidate for its own crate), `kudelma-host-desktop` (audio and MIDI I/O), `kudelma-cli`.
 - Module trait with block and per-sample entry points (FR-SDK-01).
 - Runtime graph with atomic schedule swap (FR-GRAPH-01, 02, NFR-RT-05).
 - Feedback regions run per sample (ADR-0002), with benchmarks (NFR-PERF-08).
@@ -43,14 +43,14 @@ Scope:
 - Patch format v0 in RON, with version field (FR-FILE-01, 02, 04).
 - About 10 modules: phase generator, sine, saw, SVF, ADSR, add, multiply, one-sample delay, MIDI note in, audio out.
 - Offline renderer (FR-GRAPH-06).
-- CLI: `loom play patch.ron`, `loom render patch.ron out.wav`.
+- CLI: `kudelma play patch.ron`, `kudelma render patch.ron out.wav`.
 - CI: tests, `assert_no_alloc`, WASM build check, `cargo-deny` licence check.
 - UI spike (OQ-02): GUI toolkits with node-editor crates, 100 nodes, cables, pan and zoom, a live scope. (Done without the scope, which needs the M1 telemetry path.)
 - Repository basics: `CONTRIBUTING.md`, AI contribution policy, agent context file, issue templates.
 
 Exit criteria:
-- [x] A patch file plays through the default audio device with live MIDI input. (`loom play`.)
-- [x] Adding and removing modules from a test script while audio plays causes zero dropouts over 10 minutes. (`loom stress --seconds 600`: 11,026 edits, 0 overruns, max load 4.1%. See [p0-engine.md](../benchmarks/p0-engine.md).)
+- [x] A patch file plays through the default audio device with live MIDI input. (`kudelma play`.)
+- [x] Adding and removing modules from a test script while audio plays causes zero dropouts over 10 minutes. (`kudelma stress --seconds 600`: 11,026 edits, 0 overruns, max load 4.1%. See [p0-engine.md](../benchmarks/p0-engine.md).)
 - [x] Feedback benchmark results recorded. ADR-0002 confirmed ([p0-engine.md](../benchmarks/p0-engine.md)).
 - [x] Offline renders are bit-identical across runs, and across host buffer sizes.
 - [x] UI spike results recorded. ADR-0009 decided the app's first GUI toolkit; both node-editor crates rejected for the canvas, which becomes our own widget (ADR-0010).
@@ -77,7 +77,7 @@ Scope:
 Progress:
 Issues for this phase are in the [M1 milestone](https://github.com/brylie/LoomDSP/milestone/1).
 
-- [x] Canvas prototype: `loom-canvas` and `loom-app`, with tiles, typed ports, cables, level of detail, inspector, live audio, every MIDI input connected, and a stats bar. 120 fps (the display maximum) with 300 modules and the camera moving on the reference laptop ([p1-canvas.md](../benchmarks/p1-canvas.md)). The zoomed-in and idle measurements are still open ([#4](https://github.com/brylie/LoomDSP/issues/4)).
+- [x] Canvas prototype: `kudelma-canvas` and `kudelma-app`, with tiles, typed ports, cables, level of detail, inspector, live audio, every MIDI input connected, and a stats bar. 120 fps (the display maximum) with 300 modules and the camera moving on the reference laptop ([p1-canvas.md](../benchmarks/p1-canvas.md)). The zoomed-in and idle measurements are still open ([#4](https://github.com/brylie/LoomDSP/issues/4)).
 - [x] Engine-to-UI telemetry ([#6](https://github.com/brylie/LoomDSP/issues/6)).
 - [x] Module panels on tiles and the scope module (ADR-0013) ([#6](https://github.com/brylie/LoomDSP/issues/6) to [#10](https://github.com/brylie/LoomDSP/issues/10)).
 - [x] Module browser, undo/redo, copy and paste, open and save ([#11](https://github.com/brylie/LoomDSP/issues/11) to [#15](https://github.com/brylie/LoomDSP/issues/15)).
@@ -95,7 +95,7 @@ Exit criteria:
 
 **Goal:** complex instruments stay manageable.
 
-M2 ends with what is built (Brylie's decision, 2026-11-27). The work that makes LoomDSP ready for the stage (front panels, performance mode, presets, and set lists) moved to the top of M3, with the exit criteria that need it. Performance mode, presets, and set lists moved on to M3.5 on 2026-12-24. Every scope line below is built.
+M2 ends with what is built (Brylie's decision, 2026-11-27). The work that makes Kudelma ready for the stage (front panels, performance mode, presets, and set lists) moved to the top of M3, with the exit criteria that need it. Performance mode, presets, and set lists moved on to M3.5 on 2026-12-24. Every scope line below is built.
 
 Scope:
 - Sub-patches, nesting, exposed parameters, and a user library with linked and copied items (FR-ENCAP-01 to 07, [specification](../design/sub-patches.md)).
@@ -105,7 +105,7 @@ Scope:
 - Panel widgets on tiles: fader, number, select list, XY pad, range, readout, level history, spectrum, and XY scope (part of FR-PANEL-02, and FR-PANEL-04).
 - Cable styles for stereo, polyphony, and inserted delays (FR-CANVAS-12), and a patch map (FR-CANVAS-13).
 - How notes travel on cables (OQ-16): decided as per-voice signals in [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), so M3 builds note effects on a settled model. No spike was needed.
-- The catalogue's built M2 module types, among them Dynamics, EQ, Crossover, Euclidean rhythm, Random, Chance, Selector, and the voice modules, with their algorithms in `loom-dsp` ([ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)).
+- The catalogue's built M2 module types, among them Dynamics, EQ, Crossover, Euclidean rhythm, Random, Chance, Selector, and the voice modules, with their algorithms in `kudelma-dsp` ([ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)).
 - Patch authors, tags, and licence, and a browser for the user's own patches that filters by them (FR-FILE-08 to 10, FR-SHARE-06, ADR-0023, [specification](../design/patch-metadata.md)).
 - Our own UI layer on winit, wgpu, and AccessKit ([ADR-0041](../adr/0041-own-ui-layer.md), [#683](https://github.com/brylie/LoomDSP/issues/683)). The app runs on it alone; the final checks (P8) closed #683.
 
@@ -147,7 +147,7 @@ Exit criteria:
 
 ## M3. Living systems
 
-**Goal:** patches that play, evolve, and arrange themselves. Arrangement happens inside the grid, through loopers, groups, logic, and scenes, not on an arranger of clips or tracks (ADR-0011). The module baseline comes first, so people can try LoomDSP and build example patches. The stage work follows.
+**Goal:** patches that play, evolve, and arrange themselves. Arrangement happens inside the grid, through loopers, groups, logic, and scenes, not on an arranger of clips or tracks (ADR-0011). The module baseline comes first, so people can try Kudelma and build example patches. The stage work follows.
 
 Scope:
 - **Ready for the stage** (moved from M2, 2026-11-27). The stage exit criteria below need it.
@@ -181,7 +181,7 @@ Exit criteria:
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
 - [x] The 8-voice polysynth from M2 has a 6-knob front panel (Detune, Cutoff, Resonance, LFO rate, LFO depth, Release) ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget is the [#643](https://github.com/brylie/LoomDSP/issues/643) box above). Moved from M2.
 - [ ] One-hour live soak test with edits during playback: zero dropouts, no memory growth. Moved from M2.
-- [ ] First real live performance with LoomDSP. Moved from M2.
+- [ ] First real live performance with Kudelma. Moved from M2.
 - [ ] A patch plays group A round robin, each loop twice; after two rounds it plays group B the same way, then returns to A, with no manual action (the [worked example](../design/arrangement.md#worked-example)).
 - [ ] A polymetric step sequencer with lanes of different lengths drives notes and modulation in the same patch.
 - [ ] A 30-minute self-arranging set runs live with zero dropouts.
@@ -193,7 +193,7 @@ Exit criteria:
 A short phase, added on 2026-12-04, so M3 can stay on its module baseline. Issues are in the [M3.5 milestone](https://github.com/brylie/LoomDSP/milestone/7).
 
 Scope:
-- **Ready for the stage, part two** (moved from M3, 2026-12-24). Players can use LoomDSP live before the sharing work of M4 starts.
+- **Ready for the stage, part two** (moved from M3, 2026-12-24). Players can use Kudelma live before the sharing work of M4 starts.
   - Performance mode (FR-PERF-01, [#492](https://github.com/brylie/LoomDSP/issues/492)).
   - Presets, set lists, and layers (FR-PERF-02, 06, 07, [#667](https://github.com/brylie/LoomDSP/issues/667)).
 - **Studio modules** (moved from M3; FR-LIB-10, part of FR-LIB-15):
@@ -212,7 +212,7 @@ Scope:
   - Patch description and notes on the canvas that survive a save ([#512](https://github.com/brylie/LoomDSP/issues/512)), and an image export of the patch or the selection ([#514](https://github.com/brylie/LoomDSP/issues/514)).
   - Limiter activity in the stats bar ([#590](https://github.com/brylie/LoomDSP/issues/590)).
   - Control channel fixes: a named target for a knob's range ring ([#396](https://github.com/brylie/LoomDSP/issues/396)), and a true answer to a `key` command ([#585](https://github.com/brylie/LoomDSP/issues/585)).
-  - Loudness measurement in `loom analyze` and a meter ([#539](https://github.com/brylie/LoomDSP/issues/539)), and `loom render --input` on an audio file ([#540](https://github.com/brylie/LoomDSP/issues/540)).
+  - Loudness measurement in `kudelma analyze` and a meter ([#539](https://github.com/brylie/LoomDSP/issues/539)), and `kudelma render --input` on an audio file ([#540](https://github.com/brylie/LoomDSP/issues/540)).
 
 Exit criteria:
 - [ ] A 30-minute test set with 4 patches, preset changes, and external MIDI clock runs with zero dropouts. Moved from M2 to M3, then here with presets.
@@ -221,7 +221,7 @@ Exit criteria:
 
 ## M4. Sharing and ecosystem
 
-**Goal:** people share living systems and extend LoomDSP, as with VCV Rack, and LoomDSP gains higher-order tools: instruments and processors that join many capabilities behind one designed panel.
+**Goal:** people share living systems and extend Kudelma, as with VCV Rack, and Kudelma gains higher-order tools: instruments and processors that join many capabilities behind one designed panel.
 
 **Principle: everyone's modular environment.** Every tool is free for everyone. Higher-order tools are built on the single-purpose modules, and a player can often open one to see how it works. We learn what a kind of tool does by trying it and describing its purpose in plain terms, then design our own from that and from published theory, never from another tool's code, text, layout, or presets ([product principle 17](vision.md#product-principles), ADR-0018).
 
@@ -254,15 +254,15 @@ The [Later milestone](https://github.com/brylie/LoomDSP/milestone/5) also holds 
 
 ### Plugin and standalone export
 
-**Goal:** patches leave LoomDSP as plugins and standalone apps. Not scheduled. See ADR-0004 for the planned approach.
+**Goal:** patches leave Kudelma as plugins and standalone apps. Not scheduled. See ADR-0004 for the planned approach.
 
 Scope:
 - Prebuilt runtime that loads embedded patch data (ADR-0004).
 - CLAP export on top of `clack` (FR-NATIVE-01).
 - Our own VST3 adapter on top of the MIT-licensed SDK bindings, as a separate crate (FR-NATIVE-02, FR-SDK-06).
-- Plugin GUI embedding: a `loom-ui` driver on the host's window (OQ-13).
+- Plugin GUI embedding: a `kudelma-ui` driver on the host's window (OQ-13).
 - Standalone app export (FR-NATIVE-08).
-- LoomDSP host plugin (FR-NATIVE-06).
+- Kudelma host plugin (FR-NATIVE-06).
 - Latency reporting, licence notices (FR-GRAPH-08, FR-NATIVE-09).
 - macOS code signing and notarisation guidance.
 
@@ -276,7 +276,7 @@ Exit criteria:
 **Goal:** run in the browser, only if it can match the desktop experience. The main driver is education: students open a link and start patching with no install (Sanna, the educator).
 
 Go/no-go check before starting:
-- Does our UI layer (`loom-ui` on wgpu/WebGPU, with a web driver) run the canvas at 60 fps in current browsers?
+- Does our UI layer (`kudelma-ui` on wgpu/WebGPU, with a web driver) run the canvas at 60 fps in current browsers?
 - Is the WASM engine fast enough for the reference patch inside an AudioWorklet? The [web player](../design/web-player.md) on the website plays one patch this way ([ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md)), which answers it for a patch of 36 modules and not yet for the reference patch.
 - Does someone in the community want to own this work?
 

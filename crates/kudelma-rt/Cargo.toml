@@ -1,0 +1,15 @@
+[package]
+name = "kudelma-rt"
+description = "Real-time audio helpers for Kudelma: denormal handling and parameter smoothing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "dsp", "realtime", "denormal", "smoothing"]
+categories = ["multimedia::audio"]
+
+[lints]
+workspace = true

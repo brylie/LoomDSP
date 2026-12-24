@@ -10,7 +10,7 @@ that merges main reruns one script.
 
 The mapping is `scripts/rename-keys.json`, keyed by module ID:
 
-    "loom.fx.delay": {
+    "core.fx.delay": {
         "version": 2,                      # the new version; values convert only at an older one
         "params":  {"time_note": "note"},  # old key -> new key
         "inputs":  {...}, "outputs": {...},
@@ -40,12 +40,12 @@ What it reads: every tracked `.ron` file, and every raw string in a tracked
     - assignments (`source` an output, `target` a parameter) and MIDI mappings;
     - `Exposed` items (`param`, `input`, `output`).
 A slot module's ports are its role's, so a cable end on a slot is renamed by
-the role's entry (`loom.role.source`), not the slot's.
+the role's entry (`core.role.source`), not the slot's.
 Values convert only on a module at an older version than the mapping's, and
 its kind is set to the new version in the same edit, so a rerun after a merge
 converts only what the merge brought, and never twice. A patch at the old
 version on another branch then opens the module as unknown and fails
-`loom check`, instead of loading an old number with a new meaning.
+`kudelma check`, instead of loading an old number with a new meaning.
 
 It does not convert, and lists for a hand fix: an assignment, a MIDI mapping,
 or a sub-patch spread on a converted parameter, and slot values. It also lists
@@ -587,7 +587,7 @@ def rewrite_file(path, text, mapping):
 
 def bump_versions(text, mapping):
     """Sets the version of every kind left outside patch text, such as a Rust
-    string `"loom.fx.delay@1"`. Its values are not converted: `hand_hits` lists
+    string `"core.fx.delay@1"`. Its values are not converted: `hand_hits` lists
     each numeric set of a converted parameter for a hand fix."""
     for base, entry in mapping.items():
         version = entry.get("version")

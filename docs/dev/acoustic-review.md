@@ -33,18 +33,18 @@ first. The optional download script below fetches recordings only when asked.
 Follow [Build and test](../../CONTRIBUTING.md#build-and-test) first, and
 run from the root of the checkout. The review is Rust code with no other
 tools: the measurements and the page are in
-[loom-analysis](../../crates/loom-analysis/src/review.rs), `loom review`
-plays the engine, and `loom-lab` runs the study of one instrument alone.
+[kudelma-analysis](../../crates/kudelma-analysis/src/review.rs), `kudelma review`
+plays the engine, and `kudelma-lab` runs the study of one instrument alone.
 The two functions give the commands short names for the rest of this guide.
 The first run builds both in release mode.
 
 ```sh
 scratch=$(mktemp -d)
 review() {
-    cargo run --release -q -p loom-cli -- review "$@"
+    cargo run --release -q -p kudelma-cli -- review "$@"
 }
 lab() {
-    cargo run --release -q -p loom-lab -- "$@"
+    cargo run --release -q -p kudelma-lab -- "$@"
 }
 review demo -o "$scratch/demo"
 review compare "$scratch/demo/E5-Steady.wav" "$scratch/demo/E5-Moving.wav" --hz 659.255 -o "$scratch/pair"
@@ -190,24 +190,24 @@ review tour -o "$scratch/before"
 lab drive -o "$scratch/stroke"
 ```
 
-Run the next command in the root of another revision that has `loom
+Run the next command in the root of another revision that has `kudelma
 review`, in the same shell. Keep the earlier directory intact.
 
 ```sh
 review tour --against "$scratch/before" -o "$scratch/after"
 ```
 
-The [tour](../../crates/loom-cli/src/review/tour.rs) renders the 36 choices in
+The [tour](../../crates/kudelma-cli/src/review/tour.rs) renders the 36 choices in
 the review and the current library patches that name acoustic modules.
 Choose **Dry** or **Library** to hear Current and Previous at linked gain.
 Each matching prior WAV is checked against its hash in `tour.json`.
 Compare the recorded patch and events if the inputs changed. A change to
 library music may obscure a model improvement. Other sets are fresh
-diagnostics of the current build. On a revision without `loom review`, use
+diagnostics of the current build. On a revision without `kudelma review`, use
 `compare` with separately rendered WAVs. The tour reads the library from
 `patch-library/patches`; give `--library DIR` to read another folder.
 It reads the recordings of [the shared folder](#the-shared-folder-of-recordings)
-when `LOOM_REFERENCES` or `--references DIR` names it, and runs the same
+when `KUDELMA_REFERENCES` or `--references DIR` names it, and runs the same
 without one.
 
 | Set | What to listen for | Where to check |
@@ -229,7 +229,7 @@ fields are time in ms, controller and value. Drums and shakers omit pitch.
 Dry tests use normal output safety except for turn telemetry and the bar
 subtraction tests, and the control tests, which compare the engine's own
 numbers. Safety Off still has the engine's final clip. The
-library uses the stereo render of `loom render`. Inspect the unscaled `audio/` files
+library uses the stereo render of `kudelma render`. Inspect the unscaled `audio/` files
 and `tour.json` for the event history. Browser cue boundaries are approximate.
 
 ## Compare at the recorded pitch
@@ -301,7 +301,7 @@ prove which string the player used, or recover the player's gesture.
 
 `lab drive` plays one violin E5 with the body filter mixed in at 0%, at the
 stock 80%, and at 100%. Body 0% still has a cut filter. The
-[probe](../../crates/loom-lab/src/study/drive.rs) plays the bowed string
+[probe](../../crates/kudelma-lab/src/study/drive.rs) plays the bowed string
 directly, with the lab's seed and a gate from frame 4800 to 58800. It stops
 if its stock stroke is not the lab's own render of the note, sample for
 sample. Review the gesture and the defaults if it stops.
@@ -321,11 +321,11 @@ give.
 ## Test one setting across pitches
 
 This optional study needs the fifteen original AIFF files listed in the
-[Iowa manifest](../../crates/loom-analysis/src/review/iowa.json). Check the
+[Iowa manifest](../../crates/kudelma-analysis/src/review/iowa.json). Check the
 [collection terms](https://theremin.music.uiowa.edu/mis.html), credits and
 instrument pages before obtaining the files yourself. Save each `source`
 under its exact `file` name in one private folder outside every checkout,
-and name that folder once in `LOOM_REFERENCES`, in your shell's own
+and name that folder once in `KUDELMA_REFERENCES`, in your shell's own
 settings. Every branch and worktree then reads the same files. Each file has to match the
 listed SHA-256 and 44.1 kHz stereo 24-bit format. Investigate any
 mismatch. Do not silently substitute another take.
@@ -357,7 +357,7 @@ Set the folder once, for example in `~/.zshrc` or `~/.bashrc`. The path
 is your own choice. Nothing in the repository names it.
 
 ```sh
-export LOOM_REFERENCES="$HOME/loom-references"
+export KUDELMA_REFERENCES="$HOME/kudelma-references"
 ```
 
 Fetch the listed Iowa recordings into this folder. The script checks
@@ -408,9 +408,9 @@ missing  Violin.arco.ff.sulA.E5.stereo.aif  (University of Iowa Electronic Music
 variable, and the tour reads no recording and says so in its header. A
 folder that is named and is not there stops the tour. A
 recording of the list that is a WAV file is read as one; the Iowa AIFF
-files have their own reader. The lists are the [Iowa manifest](../../crates/loom-analysis/src/review/iowa.json),
-the [additional Iowa strings](../../crates/loom-analysis/src/review/iowa-strings.json),
-and the [curated VCSL manifest](../../crates/loom-analysis/src/review/vcsl.json).
+files have their own reader. The lists are the [Iowa manifest](../../crates/kudelma-analysis/src/review/iowa.json),
+the [additional Iowa strings](../../crates/kudelma-analysis/src/review/iowa-strings.json),
+and the [curated VCSL manifest](../../crates/kudelma-analysis/src/review/vcsl.json).
 VCSL files retain their paths under `vcsl/audio`. Missing files are skipped
 in the tour and reported. A different hash stops the comparison.
 The fixed `fit` and `map` retain their Iowa notes and splits. The fit checks the listed Iowa files and uses nine in its search.
@@ -520,7 +520,7 @@ used.
 Omit `--gesture` to skip the E5 probe. The study plays the lab's own
 instruments in the same program, and writes the hash of that program in
 each `*-lock.json`.
-Read the [search](../../crates/loom-lab/src/study.rs) and the saved
+Read the [search](../../crates/kudelma-lab/src/study.rs) and the saved
 `.scene` files for the exact candidates. This is a fixed experiment that
 the [instrument lab](../design/instrument-lab.md#the-command) runs. It
 writes no setting into an instrument.
@@ -612,7 +612,7 @@ For marimba, high-band shares often hit that floor. The table keeps them
 visible. The map uses RMS level in the attack (0 to 40 ms) and tail
 (450 to 600 ms), each in dB relative to the body (40 to 200 ms).
 
-[Map generation](../../crates/loom-lab/src/study/sound_map.rs) reads the
+[Map generation](../../crates/kudelma-lab/src/study/sound_map.rs) reads the
 study metadata, saved locks, scenes and WAVs. It checks hashes and control
 identities. Supply a complete local run you trust. Missing, mismatched,
 silent or too-short material can stop the run. `map.json` identifies the
@@ -634,7 +634,7 @@ discusses a future creative interface.
   alone. Common attenuation caps previews at 0.78 peak before 16-bit
   encoding. The 10 ms RMS plot and spectral plots precede playback gain.
   Each spectrum has its own peak. Compare levels separately.
-- For a stable pitch the [motion test](../../crates/loom-analysis/src/review/signals.rs)
+- For a stable pitch the [motion test](../../crates/kudelma-analysis/src/review/signals.rs)
   uses eleven 80 ms windows starting 120 through 520 ms after onset, 40 ms
   apart. It shows the 10th to 90th percentile span of unwindowed RMS in dB
   and each harmonic level relative to H1. A Hann FFT finds the fundamental
@@ -642,7 +642,7 @@ discusses a future creative interface.
   of that multiple. A short note, drift, noise or a missing fundamental
   can invalidate the comparison. Dashes mean unavailable. Do not interpret
   the test on chords, inharmonic bars or a change of note.
-- The [texture table](../../crates/loom-analysis/src/review/texture.rs)
+- The [texture table](../../crates/kudelma-analysis/src/review/texture.rs)
   reads each track from its onset. **Attack ms** is the rise of the 1 ms
   level from a tenth to nine tenths of its highest in the first 300 ms.
   **Bright** is the mean frequency from 80 Hz to 12 kHz weighted by power,
@@ -674,7 +674,7 @@ gain affects that reading. **Shape** sets each smooth peak to zero,
 so a difference of +3 dB means the first track retains 3 dB more of
 its own peak at this instant.
 
-The [curves](../../crates/loom-analysis/src/review/curves.rs) use
+The [curves](../../crates/kudelma-analysis/src/review/curves.rs) use
 the same mono channel as the spectra. In `curves.csv` each pair occurs
 once, in track order. Each row gives the start of a 5 ms RMS window
 and the centre of a 60 ms Hann average of power. The smooth readings
@@ -692,7 +692,7 @@ confirmed 10 dB falls and stops at the first gap. The dotted lines show
 the slow bend over the selected stretch. A held sound can have several
 swells. One attack or a late reflection can mimic part of a cycle.
 
-The [wave fit](../../crates/loom-analysis/src/review/curves/waves.rs)
+The [wave fit](../../crates/kudelma-analysis/src/review/curves/waves.rs)
 removes a quadratic bend from the readings and from each sine and
 cosine. It fits those two waves together by least squares. See
 [Lomb (1976)](https://bayes.wustl.edu/Manual/LeastSquaresLomb.pdf)
@@ -710,9 +710,9 @@ The tests use made-up tones only, and run with the other tests of their
 crates.
 
 ```sh
-cargo test -p loom-analysis review
-cargo test -p loom-cli review
-cargo test -p loom-lab study
+cargo test -p kudelma-analysis review
+cargo test -p kudelma-cli review
+cargo test -p kudelma-lab study
 ```
 
 For a browser check, disconnect the network, open the demo and change

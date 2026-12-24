@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Download local reference recordings for LoomDSP analysis."""
+"""Download local reference recordings for Kudelma analysis."""
 
 import argparse
 import datetime
@@ -13,7 +13,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = ROOT / "crates/loom-analysis/src/review/iowa.json"
+MANIFEST = ROOT / "crates/kudelma-analysis/src/review/iowa.json"
 VCSL = "https://www.dropbox.com/s/t9i75ur4i0x0n1j/VCSL-1.2.2-RC.zip?dl=1"
 TERMS = "https://versilian-studios.com/vcsl/"
 
@@ -40,7 +40,7 @@ def download(url, target, expected=None):
             return
         raise ValueError(f"file already exists or differs: {target}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix=".loom-download-", dir=target.parent)
+    fd, name = tempfile.mkstemp(prefix=".kudelma-download-", dir=target.parent)
     temp = Path(name)
     try:
         with os.fdopen(fd, "wb") as out:
@@ -106,7 +106,7 @@ def vcsl(folder, archive=None):
             ):
                 raise ValueError(f"symlink in destination: {target}")
             target.parent.mkdir(parents=True, exist_ok=True)
-            fd, name = tempfile.mkstemp(prefix=".loom-extract-", dir=target.parent)
+            fd, name = tempfile.mkstemp(prefix=".kudelma-extract-", dir=target.parent)
             temp = Path(name)
             try:
                 with z.open(item) as source, os.fdopen(fd, "wb") as out:
@@ -151,14 +151,14 @@ def main():
     parser.add_argument(
         "--folder",
         type=Path,
-        default=os.environ.get("LOOM_REFERENCES"),
-        help="outside Git, defaults to LOOM_REFERENCES",
+        default=os.environ.get("KUDELMA_REFERENCES"),
+        help="outside Git, defaults to KUDELMA_REFERENCES",
     )
     parser.add_argument("--archive", type=Path, help="existing VCSL ZIP")
     args = parser.parse_args()
     try:
         if not args.folder:
-            raise ValueError("give --folder or set LOOM_REFERENCES")
+            raise ValueError("give --folder or set KUDELMA_REFERENCES")
         folder = outside_repo(Path(args.folder))
         folder.mkdir(parents=True, exist_ok=True)
         if args.collection == "iowa":

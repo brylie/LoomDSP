@@ -4,7 +4,7 @@ set -eu
 
 # Usage: scripts/test-check-adr-citations.sh [CHECK_SCRIPT]
 script=$(cd "$(dirname "${1:-$0}")" && pwd -P)/$(basename "${1:-check-adr-citations.sh}")
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-test-adr-citations.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-test-adr-citations.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
 # Writes one case: three ADRs (0002 superseded by 0003), then the files from

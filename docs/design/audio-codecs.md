@@ -1,6 +1,6 @@
 # Audio Codecs Specification
 
-How `loom-codecs` reads and writes audio file formats: what it takes, what it refuses, and what it promises about a bad file.
+How `kudelma-codecs` reads and writes audio file formats: what it takes, what it refuses, and what it promises about a bad file.
 
 - **Kind:** living specification.
 - **Status:** Implemented
@@ -8,7 +8,7 @@ How `loom-codecs` reads and writes audio file formats: what it takes, what it re
 - **Requirements:** FR-FILE-06, NFR-SEC-02, NFR-PORT-02, FR-SDK-06.
 - **Background:** [How FLAC works](../learn/how-flac-works.md).
 - **Issues:** [#50](https://github.com/brylie/LoomDSP/issues/50)
-- **Code:** `crates/loom-codecs`.
+- **Code:** `crates/kudelma-codecs`.
 
 A number in round brackets with no other name, such as (9.2.7), is a section of [RFC 9639](https://www.rfc-editor.org/rfc/rfc9639).
 
@@ -24,7 +24,7 @@ A number in round brackets with no other name, such as (9.2.7), is a section of 
 
 | Item | Rule | Section | Test |
 |---|---|---|---|
-| Channels | 1 or 2. *Why:* LoomDSP's cables carry mono and stereo. | ours | `stereo_with_32_bits`, `Fault::Channels` |
+| Channels | 1 or 2. *Why:* Kudelma's cables carry mono and stereo. | ours | `stereo_with_32_bits`, `Fault::Channels` |
 | Bits | 4 to 32 | 8.2 | `every_depth` |
 | Sample rate | 1 to 1,048,575 Hz. The caller decides what it can play. | 8.2, 9.1.2, 9.1.7 | `every_rate` |
 | Block size | 1 to 65,535, all of one size or each with its own | 8.2, 9.1.1, 9.1.6 | `every_block_size`, `variable_blocks` |
@@ -106,7 +106,7 @@ The standard lets a decoder stop at data that is not valid (5), and at a frame t
 5. **At most 2 MB, whatever a stream claims.** A number in a stream never asks for more than one block's worth: lists grow as samples come, or take room for the one block that is being read, and a block ends at 65,535 samples in each of two channels. They are 8 bytes each while they are worked out, and 4 bytes each as they are given. A comment is checked against its block before it is read. *Checked by:* `reading_needs_little_memory`, which counts what is allocated.
 6. **The work is in line with the bytes read and the samples given.** Bits are taken from a stream at most once for each bit it has and each sample it gives. Each sample is then worked out from at most 32 before it, and passed over a fixed number of times. *Checked by:* `work_is_bounded`, which counts how often bits are taken, not time. The second part has no test: the loops go over a block once. *Also checked by:* `changed_streams_take_bounded_work`, on 20,000 changed streams.
 7. **A source that gives nothing ends.** "Interrupted" is tried again, at most 99 times in a row. "Would block" is given to the caller. *Checked by:* `sources_of_every_kind`.
-8. **No bytes cause a panic.** The test changes good streams by a seed, 2,000 times in an ordinary run. More than half of the changed frames get right checksums again, to reach the code behind them, and the test counts that it was reached. Every changed stream that still reads to its end is also read by claxon, and when claxon reads it too, the samples are equal. It refuses 32 bits and escaped partitions, which other tests cover. `LOOM_CODECS_MUTATIONS=1000000 cargo test -p loom-codecs --test integration mutations` makes a long run, before each release. *Checked by:* `changed_streams_never_panic`, `random_bytes_never_panic`.
+8. **No bytes cause a panic.** The test changes good streams by a seed, 2,000 times in an ordinary run. More than half of the changed frames get right checksums again, to reach the code behind them, and the test counts that it was reached. Every changed stream that still reads to its end is also read by claxon, and when claxon reads it too, the samples are equal. It refuses 32 bits and escaped partitions, which other tests cover. `KUDELMA_CODECS_MUTATIONS=1000000 cargo test -p kudelma-codecs --test integration mutations` makes a long run, before each release. *Checked by:* `changed_streams_never_panic`, `random_bytes_never_panic`.
 9. **A small file can hold hours.** A block of silence takes about 15 bytes, so the caller decides how much it keeps. *Checked by:* `a_constant_makes_many_samples`.
 
 ## FLAC: what the writer makes
@@ -118,8 +118,8 @@ The standard lets a decoder stop at data that is not valid (5), and at a frame t
 5. **The streamable subset** (7), but for one case: a rate that has no place in a frame header is stated in streaminfo alone. *Checked by:* `every_rate_comes_back`.
 6. **The same samples give the same bytes** on every system, however they are cut into pieces. The predictor uses plus, minus, times, division, and rounding of `f64` only, which IEEE 754 fixes to the last bit, and no sine or logarithm. Its method is Makhoul's (1975) with Welch's window. *Checked by:* `pieces_give_the_same_bytes`, and `streams_are_the_same_everywhere`, which CI runs on Linux, macOS, and Windows.
 7. **At most 5% larger than the `flac` tool at level 5.** *Checked by:* `streams_are_as_small_as_level_5`, on ten made-up sounds. What it does not show: recordings.
-8. **At least 100 times real time** for ten seconds of 24-bit stereo at 48 kHz, in both directions, on the reference machine. *Checked by hand:* `cargo bench -p loom-codecs`.
-9. **The vendor text is `LoomDSP`, with no comments,** and streaminfo states the sizes of the smallest and the largest frame. *Checked by:* `the_stream_describes_itself`.
+8. **At least 100 times real time** for ten seconds of 24-bit stereo at 48 kHz, in both directions, on the reference machine. *Checked by hand:* `cargo bench -p kudelma-codecs`.
+9. **The vendor text is `Kudelma`, with no comments,** and streaminfo states the sizes of the smallest and the largest frame. *Checked by:* `the_stream_describes_itself`.
 
 ## WAV
 

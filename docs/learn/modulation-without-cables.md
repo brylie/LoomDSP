@@ -5,7 +5,7 @@ Why a modulation depth is a share of a knob's range and not of its units, how po
 - **Kind:** explainer.
 - **Used by:** [ADR-0014](../adr/0014-modulation-without-cables.md), [modulation specification](../design/modulation.md) (rules 2, 4, 8, and the engine section), [panel widgets, Read-only shape preview](../design/panel-widgets.md#read-only-shape-preview) (Two lines in one picture).
 - **Related:** [Pitch at 0.1 per octave](pitch.md), [Feedback loops and the unit delay](feedback-loops.md), [Block-size invariance](block-size-invariance.md).
-- **Code:** `loom_core::module::Param`, `ParamSpec::normalize`, `ParamSpec::denormalize`, `crates/loom-core/src/compile.rs` (fills planned in `compile/inputs.rs`), `crates/loom-app/src/scene/live_shape.rs`.
+- **Code:** `kudelma_core::module::Param`, `ParamSpec::normalize`, `ParamSpec::denormalize`, `crates/kudelma-core/src/compile.rs` (fills planned in `compile/inputs.rs`), `crates/kudelma-app/src/scene/live_shape.rs`.
 
 ## What an assignment is
 
@@ -113,6 +113,6 @@ Two more details from the spec:
 ## In other systems
 
 - **Cable-only systems (Bitwig Grid, VCV Rack, Eurorack):** modulation is a cable, often with an attenuator for depth. The wiring is explicit, and a busy patch becomes a web of cables.
-- **Soft synths with a modulation matrix:** a table of sources, targets, and depths, which is the idea behind LoomDSP's assignments and its planned matrix.
+- **Soft synths with a modulation matrix:** a table of sources, targets, and depths, which is the idea behind Kudelma's assignments and its planned matrix.
 
-LoomDSP gives you the assignment for the quick job and keeps the cable for anything that needs one.
+Kudelma gives you the assignment for the quick job and keeps the cable for anything that needs one.

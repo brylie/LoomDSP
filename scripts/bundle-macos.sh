@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds loom-app in release mode and wraps it in a minimal LoomDSP.app, so
+# Builds kudelma-app in release mode and wraps it in a minimal Kudelma.app, so
 # macOS desktop automation tools (which find apps by bundle) can see and
 # drive the window. They also read its accessibility tree, so they can find
 # a control by name, read its value, and act on it, as VoiceOver does. The
@@ -10,10 +10,10 @@
 # from packaging/macos/AppIcon.iconset, made into AppIcon.icns. The
 # release workflow (docs/design/releases.md) uses it too, with these
 # optional variables:
-#   LOOM_TARGET=x86_64-apple-darwin   build for another target triple
-#   LOOM_SKIP_BUILD=1                 use the binary that is already built
-#   LOOM_BUNDLE_ID=io.github.brylie.loomdsp   the bundle identifier
-#   LOOM_VERSION=0.1.0                the version shown by macOS
+#   KUDELMA_TARGET=x86_64-apple-darwin   build for another target triple
+#   KUDELMA_SKIP_BUILD=1                 use the binary that is already built
+#   KUDELMA_BUNDLE_ID=io.github.brylie.kudelma   the bundle identifier
+#   KUDELMA_VERSION=0.1.0                the version shown by macOS
 #
 # Usage:
 #   scripts/bundle-macos.sh
@@ -22,7 +22,7 @@
 #
 # `open` starts the app in `/`, so give it absolute paths. You can also run
 # the binary inside the bundle directly, with relative paths:
-#   "$app/Contents/MacOS/loom-app" patch-library/patches/fm-feedback.ron
+#   "$app/Contents/MacOS/kudelma-app" patch-library/patches/fm-feedback.ron
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -32,12 +32,12 @@ if [ "$(uname -s)" != Darwin ]; then
     exit 1
 fi
 
-triple="${LOOM_TARGET:-}"
-if [ -z "${LOOM_SKIP_BUILD:-}" ]; then
+triple="${KUDELMA_TARGET:-}"
+if [ -z "${KUDELMA_SKIP_BUILD:-}" ]; then
     if [ -n "$triple" ]; then
-        cargo build --release -p loom-app --target "$triple"
+        cargo build --release -p kudelma-app --target "$triple"
     else
-        cargo build --release -p loom-app
+        cargo build --release -p kudelma-app
     fi
 fi
 
@@ -50,14 +50,14 @@ if [ -n "$triple" ]; then
     target="$target/$triple"
 fi
 target="$target/release"
-app="$target/LoomDSP.app"
-version="${LOOM_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)}"
-bundle_id="${LOOM_BUNDLE_ID:-io.github.brylie.loomdsp.dev}"
+app="$target/Kudelma.app"
+version="${KUDELMA_VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)}"
+bundle_id="${KUDELMA_BUNDLE_ID:-io.github.brylie.kudelma.dev}"
 
 # Start from an empty bundle, so nothing from an older build is left in it.
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$target/loom-app" "$app/Contents/MacOS/loom-app"
+cp "$target/kudelma-app" "$app/Contents/MacOS/kudelma-app"
 # The app icon. iconutil ships with macOS. The small sizes in the iconset
 # are drawn by hand (packaging/macos/source), because the master scaled
 # down below 64 pixels turns to mush.
@@ -75,11 +75,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>$bundle_id</string>
     <key>CFBundleName</key>
-    <string>LoomDSP</string>
+    <string>Kudelma</string>
     <key>CFBundleDisplayName</key>
-    <string>LoomDSP</string>
+    <string>Kudelma</string>
     <key>CFBundleExecutable</key>
-    <string>loom-app</string>
+    <string>kudelma-app</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
@@ -93,7 +93,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>LoomDSP uses audio input so patches can process live sound.</string>
+    <string>Kudelma uses audio input so patches can process live sound.</string>
 </dict>
 </plist>
 PLIST

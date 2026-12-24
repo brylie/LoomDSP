@@ -5,7 +5,7 @@ How separate rhythms fall into step when each one nudges the others, and how to 
 - **Kind:** explainer.
 - **Used by:** [living systems](../design/living-systems.md) (Coupled Phases).
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Triggers and gates](triggers-and-gates.md).
-- **Code:** `PulseCoupled` in `crates/loom-dsp/src/systems/pulse_coupled.rs`.
+- **Code:** `PulseCoupled` in `crates/kudelma-dsp/src/systems/pulse_coupled.rs`.
 
 ## Things that fall into step
 

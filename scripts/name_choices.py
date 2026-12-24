@@ -30,7 +30,7 @@ from rename_keys import ROOT, Edits, Reader, RonError, slot_role, tracked_files,
 
 TABLE = os.path.join(ROOT, "scripts", "name-choices.json")
 NUMBER = r"-?\d[\d_]*(?:\.\d*)?"
-MODULE = re.compile(r'kind: (\\?")(loom\.[\w.-]+@\d+)\1')
+MODULE = re.compile(r'kind: (\\?")(core\.[\w.-]+@\d+)\1')
 
 
 def name_of(table, key, text):

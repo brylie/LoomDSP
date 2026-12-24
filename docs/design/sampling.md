@@ -10,7 +10,7 @@ How a player cuts a recording into slices and plays one slice at a time.
 - **Background:** [Playing recorded audio](../learn/playing-recorded-audio.md).
 - **Prior art:** samplers split a recording into equal slices and play one slice per key or per step. We take that idea, not any product's design, names, or panel.
 - **Issues:** [#1001](https://github.com/brylie/LoomDSP/issues/1001) (Slice Map).
-- **Code:** `SLICES` in [`crates/loom-modules/src/sample/slices.rs`](../../crates/loom-modules/src/sample/slices.rs), registered with the test modules. Its tests are in `src/sample/slices/tests.rs` and `crates/loom-modules/tests/slice_map.rs`; the shared walks reach it through `WAITING` in `tests/common/mod.rs`.
+- **Code:** `SLICES` in [`crates/kudelma-modules/src/sample/slices.rs`](../../crates/kudelma-modules/src/sample/slices.rs), registered with the test modules. Its tests are in `src/sample/slices/tests.rs` and `crates/kudelma-modules/tests/slice_map.rs`; the shared walks reach it through `WAITING` in `tests/common/mod.rs`.
 
 ## Goal
 
@@ -18,7 +18,7 @@ How a player cuts a recording into slices and plays one slice at a time.
 
 ## Slice Map
 
-`loom.math.slices` ("Slice Map", MT-SAMPLE-04). Turns a choice of slice into the start and the end of that slice, as shares of a recording. Assigned to a Buffer Reader's Start and End, it makes the reader play only that slice.
+`core.math.slices` ("Slice Map", MT-SAMPLE-04). Turns a choice of slice into the start and the end of that slice, as shares of a recording. Assigned to a Buffer Reader's Start and End, it makes the reader play only that slice.
 
 | | Name | Label | Signal | With no cable | What it does |
 |---|---|---|---|---|---|
@@ -54,7 +54,7 @@ Assign the Slice Map's `start` to the reader's Start and its `end` to the reader
 - [x] With a Buffer Reader from the test modules, a recording that is a ramp, and the assignments of "Using it with a Buffer Reader", a trigger plays exactly the samples of slice $k$.
 - [x] Never allocates in `process`.
 - [x] The module has a module sheet and its catalogue status.
-- [ ] The module has a help page from `loom modules --markdown`. Waits for the rights of each audio file, with the reader's.
+- [ ] The module has a help page from `kudelma modules --markdown`. Waits for the rights of each audio file, with the reader's.
 
 ## Out of scope
 

@@ -9,7 +9,7 @@ Modules that change notes on their way to a synth, and modules a player plays or
 - **Background:** [Voices and polyphony](../learn/voices-and-polyphony.md), [Notes and chords](../learn/notes-and-chords.md), [Pitch](../learn/pitch.md), [Repeatable randomness](../learn/repeatable-randomness.md).
 - **Prior art:** none needed. Transposing by scale steps and random humanising are common ideas in music software; the rules and names here are our own.
 - **Issues:** [#997](https://github.com/brylie/LoomDSP/issues/997) (note effects), [#1003](https://github.com/brylie/LoomDSP/issues/1003) (players and monitors).
-- **Code:** `crates/loom-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`, `hold.rs`, `strum.rs`, `arpeggiator.rs`, `repeat.rs`), `crates/loom-modules/src/pitch/math.rs`, and `loom_theory::snap::steps_from` (`crates/loom-theory/src/snap.rs`). Tests are in `crates/loom-modules/tests/pitch_math.rs`, `note_filter.rs`, `note_variation.rs`, `note_hold.rs`, `strum.rs`, `arpeggiator.rs`, and `note_repeat.rs`, with reference renders in `tests/reference/`.
+- **Code:** `crates/kudelma-modules/src/note/` (`stream.rs`: the input and output halves every note source shares; `variation.rs`, `filter.rs`, `hold.rs`, `strum.rs`, `arpeggiator.rs`, `repeat.rs`), `crates/kudelma-modules/src/pitch/math.rs`, and `kudelma_theory::snap::steps_from` (`crates/kudelma-theory/src/snap.rs`). Tests are in `crates/kudelma-modules/tests/pitch_math.rs`, `note_filter.rs`, `note_variation.rs`, `note_hold.rs`, `strum.rs`, `arpeggiator.rs`, and `note_repeat.rs`, with reference renders in `tests/reference/`.
 
 ## Goal
 
@@ -40,7 +40,7 @@ These hold for every module in this specification, unless its own section says o
 
 ### Moving a pitch by scale steps
 
-Pitch math and Note variation move a pitch by `n` scale steps with one shared function, `loom_theory::snap::steps_from`:
+Pitch math and Note variation move a pitch by `n` scale steps with one shared function, `kudelma_theory::snap::steps_from`:
 
 1. The pitch's **anchor** is the scale note at or below it (in cents, with the tuning's classes and period). A scale note up to 0.01 cent above the pitch also counts as at it, when it is nearer than the scale note at or below, so a scale note always anchors on itself, even in a tuning with two classes closer than 0.01 cent. A pitch carried as an `f32` can land a hair under its own note (F5 reads about 0.00001 cent low), and without this slack it would anchor on the note below.
 2. The anchor moves `n` notes along the scale: up for positive `n`, down for negative, on into the next or the last period.
@@ -50,7 +50,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 ## Pitch math (MT-PITCH-01)
 
-`loom.pitch.math`: moves a pitch by scale steps, octaves, semitones, and a frequency ratio, adds a second pitch, and gives a pair spread around the result. Per voice.
+`core.pitch.math`: moves a pitch by scale steps, octaves, semitones, and a frequency ratio, adds a second pitch, and gives a pair spread around the result. Per voice.
 
 | | |
 |---|---|
@@ -72,7 +72,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 ## Note filter (MT-NOTE-07)
 
-`loom.note.filter`, named Note Filter: passes the notes inside a pitch and velocity range on one gate, and the rest on another. Per voice.
+`core.note.filter`, named Note Filter: passes the notes inside a pitch and velocity range on one gate, and the rest on another. Per voice.
 
 | | |
 |---|---|
@@ -91,7 +91,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 ## Note variation (MT-NOTE-05)
 
-`loom.note.variation`: small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch in scale steps. Per voice, seeded.
+`core.note.variation`: small random changes to each note: whether it plays, how late it starts, its velocity, and its pitch in scale steps. Per voice, seeded.
 
 | | |
 |---|---|
@@ -128,7 +128,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Note hold (MT-NOTE-06)
 
-`loom.note.hold`: sets or scales how long notes last, or keeps them sounding after the keys are released. A source.
+`core.note.hold`: sets or scales how long notes last, or keeps them sounding after the keys are released. A source.
 
 | | |
 |---|---|
@@ -151,7 +151,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Strum (MT-NOTE-03)
 
-`loom.note.strum`: spreads the notes of a chord in time, from low to high or high to low. A source.
+`core.note.strum`: spreads the notes of a chord in time, from low to high or high to low. A source.
 
 | | |
 |---|---|
@@ -171,7 +171,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Arpeggiator (MT-NOTE-01)
 
-`loom.note.arpeggiator`: plays the held notes one at a time, in a pattern, at a rate. A source.
+`core.note.arpeggiator`: plays the held notes one at a time, in a pattern, at a rate. A source.
 
 | | |
 |---|---|
@@ -197,7 +197,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## Note repeat (MT-NOTE-04)
 
-`loom.note.repeat`: repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. A source.
+`core.note.repeat`: repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. A source.
 
 | | |
 |---|---|
@@ -220,7 +220,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 ## The shared halves of a note source
 
-Every source that reads a note bundle shares two pieces of `crates/loom-modules/src/note/stream.rs` with Voice assigner, so the sources agree on what a note is:
+Every source that reads a note bundle shares two pieces of `crates/kudelma-modules/src/note/stream.rs` with Voice assigner, so the sources agree on what a note is:
 
 - **The input half (`NoteReader`)** reads the note inputs of every input voice up to the widest of them, with one gate reader per input voice, and gives each frame's rises, falls, and latest finite values. On the first frame of a call, input voices past a narrower cable are released. This is Voice assigner's input, moved and named, with no change in behaviour.
 - **The output half (`NoteWriter`)** holds the allocator, begins its frame with the `level` input when it has a cable, and writes the five outputs, with a voice that never had a note writing Note input's unused pitch.
@@ -233,7 +233,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## XY pad (MT-UI-03)
 
-`loom.control.xy-pad`, named XY Pad: a point on a square. Its X and Y, and four corner levels that blend at a steady loudness.
+`core.control.xy-pad`, named XY Pad: a point on a square. Its X and Y, and four corner levels that blend at a steady loudness.
 
 | | |
 |---|---|
@@ -252,7 +252,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## Key state (MT-IO-08)
 
-`loom.io.key-state`, named Key State: whether one key is held on the MIDI input, whether any is, and how many are.
+`core.io.key-state`, named Key State: whether one key is held on the MIDI input, whether any is, and how many are.
 
 | | |
 |---|---|
@@ -273,7 +273,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## Note monitor (MT-VIEW-04)
 
-`loom.display.note-monitor`, named Note Monitor: the last note and the last controller the MIDI input sent, to check a setup.
+`core.display.note-monitor`, named Note Monitor: the last note and the last controller the MIDI input sent, to check a setup.
 
 | | |
 |---|---|
@@ -292,7 +292,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 ## Keyboard (MT-UI-04)
 
-`loom.control.keyboard`, named Keyboard: a piano keyboard on the tile. Pressing keys plays notes on its own voices. A source ([rules for sources](#rules-for-sources)).
+`core.control.keyboard`, named Keyboard: a piano keyboard on the tile. Pressing keys plays notes on its own voices. A source ([rules for sources](#rules-for-sources)).
 
 | | |
 |---|---|
@@ -315,7 +315,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 ## Acceptance criteria
 
 - [x] Pitch math: 2 scale steps in C major move E4 to G4, and E4 bent 20 cents up to G4 plus 20 cents. 0 steps leaves any pitch unchanged to the last bit (`two_scale_steps_move_e_to_g_and_keep_a_bend`, `no_moves_leave_the_pitch_unchanged_to_the_bit`).
-- [x] Moving by scale steps: a scale note anchors on itself even beside a class of the tuning less than 0.01 cent above it, and a pitch a hair under a note anchors on that note (`a_scale_note_anchors_on_itself_beside_a_close_class` in `crates/loom-theory/src/snap/tests.rs`).
+- [x] Moving by scale steps: a scale note anchors on itself even beside a class of the tuning less than 0.01 cent above it, and a pitch a hair under a note anchors on that note (`a_scale_note_anchors_on_itself_beside_a_close_class` in `crates/kudelma-theory/src/snap/tests.rs`).
 - [x] Pitch math: ratio 3 over 2 adds log2(1.5) / 10; `spread` 100 gives `low` and `high` 100 cents apart around `pitch` (`a_ratio_of_three_over_two_adds_a_just_fifth`, `spread_sets_low_and_high_apart_around_the_pitch`).
 - [x] Pitch math and Note variation: a patch scale switch reaches both on its sample; with `scale` Own, the slot's scale is used and the patch scale is not (`a_key_change_reaches_pitch_math_on_its_sample`, `a_key_change_reaches_note_variation_on_its_sample`, and `own_uses_the_slot_and_not_the_patch_scale` in each module's tests).
 - [x] Note filter: a note decided in range stays on `gate` while its pitch glides out of range; the next note goes to `rest` (`a_note_keeps_its_output_while_it_glides`).

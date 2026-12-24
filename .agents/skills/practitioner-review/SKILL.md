@@ -1,6 +1,6 @@
 ---
 name: practitioner-review
-description: Run a practitioner review of LoomDSP on a lens card a person has agreed. Builds the card's challenge patches as LoomDSP RON patches, checks, renders, and measures them with the command-line tool, answers every card question yes, no, or "yes, but" with evidence, keeps a stuck log sorted into the card's six kinds, drives the first build live in the app one voice at a time, and checks whether the help pages, explainers, and example patches teach the practice. Writes a dated research snapshot per challenge, and lands small fixes in the same pull request. Use whenever the user runs /practitioner-review, or asks to "run the lens card", "build the challenge patches", "do a practitioner review", "can someone who makes X make it in LoomDSP", "test the modules against a real practice", or to repeat the generative pilot for another practice, even if they don't say "practitioner". Accepts a lens card path and the steps to run. Not for writing the practitioner snapshot or the lens card (a person does that, with references/making-a-lens.md), for one module's design (review-modules), or for the app's look and feel on its own (ux-review).
+description: Run a practitioner review of Kudelma on a lens card a person has agreed. Builds the card's challenge patches as Kudelma RON patches, checks, renders, and measures them with the command-line tool, answers every card question yes, no, or "yes, but" with evidence, keeps a stuck log sorted into the card's six kinds, drives the first build live in the app one voice at a time, and checks whether the help pages, explainers, and example patches teach the practice. Writes a dated research snapshot per challenge, and lands small fixes in the same pull request. Use whenever the user runs /practitioner-review, or asks to "run the lens card", "build the challenge patches", "do a practitioner review", "can someone who makes X make it in Kudelma", "test the modules against a real practice", or to repeat the generative pilot for another practice, even if they don't say "practitioner". Accepts a lens card path and the steps to run. Not for writing the practitioner snapshot or the lens card (a person does that, with references/making-a-lens.md), for one module's design (review-modules), or for the app's look and feel on its own (ux-review).
 argument-hint: "LENS_CARD [--steps patches,live,teach]"
 ---
 
@@ -19,7 +19,7 @@ Module reviews ask whether each module is right. A practitioner review asks whet
 A review has five steps. A person does the first two; this skill runs steps 3 to 5.
 
 1. **The snapshot.** A dated research snapshot of one practice, from public sources, in our own words.
-2. **The lens card.** The practice turned into questions in LoomDSP's words, with no names.
+2. **The lens card.** The practice turned into questions in Kudelma's words, with no names.
 3. **Challenge patches.** Two or three patches built from the card's techniques, each measured and each with a stuck log.
 4. **The live run.** The first challenge built in the running app, one voice at a time.
 5. **The teaching check.** Whether our help pages, explainers, and example patches carry the practice's ideas.
@@ -42,7 +42,7 @@ $ARGUMENTS
 
 - **Clean room (ADR-0018).** Work from the card, never from the practitioner's material. Do not open the snapshot's sources, and do not copy a recipe, a patch layout, or a module list from them. A challenge patch starts from the card's techniques, never from one video or one piece. Never describe anything as "in the style of" a person.
 - **Never role-play the practitioner.** No reviewer speaks as them, guesses what they would say, or judges by what they would like. A lens is a way of looking, not a person.
-- **Names stay in the snapshot.** The practitioner's name, and the names of products and third-party modules, appear only in the snapshot. Patches, reports, commits, issues, and this skill's output use LoomDSP's words and describe the technique ("a slowly drifting generative bed").
+- **Names stay in the snapshot.** The practitioner's name, and the names of products and third-party modules, appear only in the snapshot. Patches, reports, commits, issues, and this skill's output use Kudelma's words and describe the technique ("a slowly drifting generative bed").
 - **Evidence for every answer.** A patch line, a step count, a render with its command, or a measured number. "Yes" with no evidence is not an answer.
 - **This skill writes.** Unlike review-modules and ux-review, it builds things: challenge patches, their reference renders and test entries, the report, and small fixes. Everything goes on one branch and into one pull request.
 - **Sub-agents only review.** You may give each step, or each challenge, to a read-only reviewer sub-agent in parallel. The coordinating session makes every edit, runs every render it cites, and writes every report.
@@ -57,18 +57,18 @@ The card lists two or three challenges, each with the questions it answers. Buil
 ### Build
 
 1. Read the card's techniques for this challenge, and the questions it answers. Write down, before building, which module you expect to use for each technique. That list is what the stuck log is measured against.
-2. Write the patch as RON in `patch-library/patches/<challenge-name>.ron`, with LoomDSP modules only. The name describes the technique, never a person. Start the file with comments that say, row by row, what each voice is and why, and end them with tasks for the learner, as the pilot patch does. The patch is a teaching example, not only a test.
+2. Write the patch as RON in `patch-library/patches/<challenge-name>.ron`, with Kudelma modules only. The name describes the technique, never a person. Start the file with comments that say, row by row, what each voice is and why, and end them with tasks for the learner, as the pilot patch does. The patch is a teaching example, not only a test.
 3. Lay tiles out by rows, one voice a row. Tile positions are in pixels and tile sizes in grid units plus a frame, so hand-written positions overlap easily. Open the patch with `--screenshot` to see it.
-4. Check it: `loom check patch-library/patches/<name>.ron`. A warning counts. An old module version loads with only a warning and then makes no sound in a render.
+4. Check it: `kudelma check patch-library/patches/<name>.ron`. A warning counts. An old module version loads with only a warning and then makes no sound in a render.
 
-Build the release `loom` first, in the background: `nice -n 10 cargo build --release -p loom-cli`. [The command list](../../../docs/dev/commands.md#the-command-line-tool) has the forms used below.
+Build the release `kudelma` first, in the background: `nice -n 10 cargo build --release -p kudelma-cli`. [The command list](../../../docs/dev/commands.md#the-command-line-tool) has the forms used below.
 
 ### Measure
 
-- **Render** the patch: `loom render PATCH -o OUT.wav --seconds N`, into your scratchpad, never the repository.
-- **Analyze** it: `loom analyze OUT.wav --max-peak 0.8913 --max-dc 0.001`, plus any check the card names. Read `loom analyze --help` first. The card may ask for a long run (the pilot asked for an hour). Do that render in the background. A check for silence is `--max-silence SECONDS --silence-below DBFS`, which fails when every channel stays below the level for longer than that.
+- **Render** the patch: `kudelma render PATCH -o OUT.wav --seconds N`, into your scratchpad, never the repository.
+- **Analyze** it: `kudelma analyze OUT.wav --max-peak 0.8913 --max-dc 0.001`, plus any check the card names. Read `kudelma analyze --help` first. The card may ask for a long run (the pilot asked for an hour). Do that render in the background. A check for silence is `--max-silence SECONDS --silence-below DBFS`, which fails when every channel stays below the level for longer than that.
 - **Read a control signal** by copying the patch to the scratchpad, routing that signal to the output, and rendering it at a low sample rate (`--sample-rate 1000`). That is how the pilot read chord changes and rest gates.
-- **A measure the command-line tool lacks** (a stuck set of pitches, for example) is itself a finding, for the command-line tool. Measure it once in the patch itself (route the signal to the output in a copy, add a probe, or write a test), say how, and log the gap. Do not add the check to `loom analyze` in the review's pull request unless Brylie asks.
+- **A measure the command-line tool lacks** (a stuck set of pitches, for example) is itself a finding, for the command-line tool. Measure it once in the patch itself (route the signal to the output in a copy, add a probe, or write a test), say how, and log the gap. Do not add the check to `kudelma analyze` in the review's pull request unless Brylie asks.
 - **Give every number its command,** and the seeds saved in the patch, so the next run can repeat it. Same patch, same seeds, same output (hard rule 3).
 
 ### Answer the card
@@ -106,7 +106,7 @@ For each item give: a number, a short title, the question it blocks, the kind, w
 
 ### Keep the patch
 
-A working challenge patch stays in `patch-library/patches` as a teaching example, with its reference render. Register it in `crates/loom-modules/tests/patches.rs` with a short render length and a comment that says what the short render holds and where the long run was checked. Then write its reference with `LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::` (see [the command list](../../../docs/dev/commands.md)), and check that only the new reference changed.
+A working challenge patch stays in `patch-library/patches` as a teaching example, with its reference render. Register it in `crates/kudelma-modules/tests/patches.rs` with a short render length and a comment that says what the short render holds and where the long run was checked. Then write its reference with `KUDELMA_UPDATE_REFERENCES=1 cargo test -p kudelma-modules --test integration patches::` (see [the command list](../../../docs/dev/commands.md)), and check that only the new reference changed.
 
 ## 4. The live run
 
@@ -117,7 +117,7 @@ Use ux-review's "Drive the app yourself" section for how to drive the app over t
 - **Start from the card's prepared start,** or say there is none and what you started from instead.
 - **Add one voice at a time.** After each voice, wait, then note the time, so the recording can be cut at each change.
 - **Count the user's steps, not the script's.** `add` places a module the way no person does, and `ok:true` means a command arrived, not that it worked. Count what a person would do: open the browser, find the module, place it, each cable, each setting. Use the browser path (Add module, or A, then `type`) for at least one voice, so the count is real.
-- **Catch clicks:** after the run, measure a quiet stretch before each change (`loom analyze OUT.wav --from A --to B`) for the music's own largest step, then the stretch around the change with `--max-step` set just above it. A step past that, at a change, is a click. Give the time and the size.
+- **Catch clicks:** after the run, measure a quiet stretch before each change (`kudelma analyze OUT.wav --from A --to B`) for the music's own largest step, then the stretch around the change with `--max-step` set just above it. A step past that, at a change, is a click. Give the time and the size.
 - **Canvas questions** (can a listener find which module makes which part) are answered from screenshots, with ux-review's lenses as the method and the card as its persona. Never answer them from the patch file.
 
 If the checkout cannot open a window, or the run fails, say so under Limits and answer the L questions "not checked".

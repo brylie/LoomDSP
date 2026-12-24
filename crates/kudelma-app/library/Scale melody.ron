@@ -1,0 +1,64 @@
+// Scale melody (MT-SEQ-04), built into Kudelma: a new random note in the
+// patch scale on each clock (docs/design/generators.md, Scale melody).
+// A Clock locked to the transport triggers Random, whose value from 0 to 1
+// is scaled by Span and raised by Lowest, both Pitch Constants in
+// semitones from middle C, and Pitch Quantise snaps it to the patch scale.
+// Walk mode moves a little from the last note instead of jumping. Reset
+// restarts the line from the seed, so a phrase clock repeats it.
+// patch-library/patches/scale-melody.ron holds the same definition; a test
+// keeps the two equal.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Scale melody",
+        description: "A new random note in the patch scale on each clock, jumping or walking within a range. The seed makes it repeatable.",
+        authors: ["Kudelma contributors"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("reset"), position: Some((0.0, 380.0))),
+        PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1/8"}, position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "core.mod.random@1", label: Some("Notes"), position: Some((380.0, 0.0))),
+        PatchModule(id: 8, kind: "core.pitch.constant@1", label: Some("Span"), params: {"semitones": 24.0}, position: Some((380.0, 380.0))),
+        PatchModule(id: 9, kind: "core.math.multiply@1", label: Some("Spread"), position: Some((720.0, 0.0))),
+        PatchModule(id: 10, kind: "core.pitch.constant@1", label: Some("Lowest"), params: {"semitones": 0.0}, position: Some((720.0, 320.0))),
+        PatchModule(id: 11, kind: "core.math.add@1", label: Some("Raise"), position: Some((1020.0, 0.0))),
+        PatchModule(id: 4, kind: "core.pitch.quantise@1", position: Some((1340.0, 0.0))),
+        PatchModule(id: 5, kind: "core.struct.output@1", label: Some("pitch"), position: Some((1720.0, 0.0))),
+        PatchModule(id: 6, kind: "core.struct.output@1", label: Some("gate"), position: Some((1720.0, 180.0))),
+        PatchModule(id: 7, kind: "core.struct.output@1", label: Some("trigger"), position: Some((1720.0, 320.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "trigger"), to: (3, "trigger")),
+        PatchCable(from: (1, "out"), to: (3, "reset")),
+        PatchCable(from: (3, "out"), to: (9, "a")),
+        PatchCable(from: (8, "out"), to: (9, "b")),
+        PatchCable(from: (9, "out"), to: (11, "a")),
+        PatchCable(from: (10, "out"), to: (11, "b")),
+        PatchCable(from: (11, "out"), to: (4, "in")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (2, "gate"), to: (6, "in")),
+        PatchCable(from: (2, "trigger"), to: (7, "in")),
+    ],
+    exposed: [
+        Exposed(name: "note", module: 2, param: "note"),
+        Exposed(name: "lowest", module: 10, param: "semitones", range: Some((-36.0, 36.0))),
+        Exposed(name: "span", module: 8, param: "semitones", range: Some((1.0, 48.0))),
+        Exposed(name: "mode", module: 3, param: "mode"),
+        Exposed(name: "walk size", module: 3, param: "walk_size"),
+        Exposed(name: "seed", module: 3, param: "seed"),
+        Exposed(name: "fired", module: 2, display: "fired"),
+    ],
+    panel: Some(Panel(
+        size: (17, 6),
+        widgets: [
+            Widget(kind: Knob, at: (1, 0), bind: "note", caption: Some("Note")),
+            Widget(kind: Light, at: (5, 0), bind: "fired", caption: Some("Step")),
+            Widget(kind: Select, at: (9, 0), bind: "mode", caption: Some("Move")),
+            Widget(kind: Knob, at: (0, 3), bind: "lowest", caption: Some("Lowest")),
+            Widget(kind: Knob, at: (4, 3), bind: "span", caption: Some("Span")),
+            Widget(kind: Knob, at: (8, 3), bind: "walk size", caption: Some("Walk")),
+            Widget(kind: Number, at: (12, 3), bind: "seed", caption: Some("Seed")),
+        ],
+    )),
+)

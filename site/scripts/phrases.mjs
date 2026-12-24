@@ -24,11 +24,11 @@ const contours = new Set([
 /** Extend only the listed flat examples. Check their connection points here.
  * The CLI loads and validates the whole result before drawing its map. */
 export function phrase(id, ron) {
-  const name = id.slice("loom.".length);
+  const name = id.slice("core.".length);
   const melody = melodies.has(name);
   if (!melody && !contours.has(name)) return ron;
 
-  const modules = [...ron.matchAll(/PatchModule\(id: (\d+), kind: "loom\.([^@]+)@/g)];
+  const modules = [...ron.matchAll(/PatchModule\(id: (\d+), kind: "core\.([^@]+)@/g)];
   const find = (kind) => modules.find(([, , type]) => type === kind)?.[1];
   const out = find("io.audio-out");
   const midi = find("io.midi-note");
@@ -48,10 +48,10 @@ export function phrase(id, ron) {
   const extra = [];
   const cables = [];
   if (!midi) {
-    extra.push(`PatchModule(id: ${clock}, kind: "loom.gate.euclidean@1", params: {"hits": 3}),`);
+    extra.push(`PatchModule(id: ${clock}, kind: "core.gate.euclidean@1", params: {"hits": 3}),`);
   }
   if (melody) {
-    extra.push(`PatchModule(id: ${notes}, kind: "loom.seq.markov@1", params: {"source": "Clock", "style": "Song", "lowest": -12, "span": 17, "seed": ${clock}}),`);
+    extra.push(`PatchModule(id: ${notes}, kind: "core.seq.markov@1", params: {"source": "Clock", "style": "Song", "lowest": -12, "span": 17, "seed": ${clock}}),`);
     cables.push(`PatchCable(from: (${clock}, "trigger"), to: (${notes}, "clock")),`);
     for (const [, number] of sources) {
       cables.push(`PatchCable(from: (${notes}, "pitch"), to: (${number}, "pitch")),`);
@@ -60,8 +60,8 @@ export function phrase(id, ron) {
   }
   const gate = midi ?? clock;
   extra.push(
-    `PatchModule(id: ${envelope}, kind: "loom.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48}),`,
-    `PatchModule(id: ${amp}, kind: "loom.level.amplifier@1", params: {"gain": 0.38}),`,
+    `PatchModule(id: ${envelope}, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48}),`,
+    `PatchModule(id: ${amp}, kind: "core.level.amplifier@1", params: {"gain": 0.38}),`,
   );
   cables.push(
     `PatchCable(from: (${gate}, "gate"), to: (${envelope}, "gate")),`,

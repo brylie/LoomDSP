@@ -1,0 +1,20 @@
+// The merged velocity controls the volume of a sine wave.
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Average two velocities"),
+    modules: [
+        PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"voices": 2}),
+        PatchModule(id: 2, kind: "core.voice.merge@1", params: {"mode": "Average"}),
+        PatchModule(id: 3, kind: "core.display.meter@1"),
+        PatchModule(id: 4, kind: "core.osc.sine@1"),
+        PatchModule(id: 5, kind: "core.level.amplifier@1"),
+        PatchModule(id: 6, kind: "core.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "velocity"), to: (2, "in")),
+        PatchCable(from: (2, "out"), to: (3, "in")),
+        PatchCable(from: (2, "out"), to: (5, "level")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)

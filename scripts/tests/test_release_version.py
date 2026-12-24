@@ -128,7 +128,7 @@ class SigningNames(unittest.TestCase):
         """The local secrets are the two names scripts/sign-macos.sh reads."""
         with open(os.path.join(ROOT, "fnox.toml"), "rb") as f:
             local = set(tomllib.load(f)["secrets"])
-        self.assertEqual(local, {"LOOM_SIGN_IDENTITY", "LOOM_NOTARY_PROFILE"})
+        self.assertEqual(local, {"KUDELMA_SIGN_IDENTITY", "KUDELMA_NOTARY_PROFILE"})
 
 
 if __name__ == "__main__":

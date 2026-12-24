@@ -1,5 +1,5 @@
 #!/bin/sh
-# Signs LoomDSP.app with a Developer ID and the hardened runtime, then
+# Signs Kudelma.app with a Developer ID and the hardened runtime, then
 # notarises it with Apple and staples the ticket, so a downloaded copy opens
 # with no Open Anyway step. Given a disk image, it signs, notarises, and
 # staples the image the same way. scripts/package-release.sh runs it on the
@@ -7,21 +7,21 @@
 # certificate and the notary profile are in docs/dev/macos-signing.md.
 #
 # Usage:
-#   scripts/sign-macos.sh path/to/LoomDSP.app
-#   scripts/sign-macos.sh path/to/LoomDSP.dmg
+#   scripts/sign-macos.sh path/to/Kudelma.app
+#   scripts/sign-macos.sh path/to/Kudelma.dmg
 #
 # Settings, from the environment. Both are names, not secrets: the private
 # key and the notary password stay in the keychain, and this script never
 # reads or prints them.
-#   LOOM_SIGN_IDENTITY   the certificate's name, as
+#   KUDELMA_SIGN_IDENTITY   the certificate's name, as
 #                        `security find-identity -v -p codesigning` shows it:
 #                        "Developer ID Application: Name (TEAMID)".
 #                        Unset: the app keeps its ad hoc signature, and the
 #                        script says so and exits 0.
-#   LOOM_NOTARY_PROFILE  the notarytool keychain profile, made once with
+#   KUDELMA_NOTARY_PROFILE  the notarytool keychain profile, made once with
 #                        `xcrun notarytool store-credentials`.
 #                        Unset: the app is signed but not notarised.
-#   LOOM_NOTARY_KEYCHAIN optional: the keychain that holds the profile, for
+#   KUDELMA_NOTARY_KEYCHAIN optional: the keychain that holds the profile, for
 #                        a build machine that keeps it outside the login
 #                        keychain.
 #
@@ -31,7 +31,7 @@
 set -eu
 
 if [ "$#" -ne 1 ]; then
-    echo "usage: sign-macos.sh path/to/LoomDSP.app|path/to/LoomDSP.dmg" >&2
+    echo "usage: sign-macos.sh path/to/Kudelma.app|path/to/Kudelma.dmg" >&2
     exit 2
 fi
 app="$1"
@@ -55,15 +55,15 @@ esac
 here=$(cd "$(dirname "$0")" && pwd -P)
 entitlements="$here/macos-entitlements.plist"
 
-identity="${LOOM_SIGN_IDENTITY:-}"
-profile="${LOOM_NOTARY_PROFILE:-}"
-keychain="${LOOM_NOTARY_KEYCHAIN:-}"
+identity="${KUDELMA_SIGN_IDENTITY:-}"
+profile="${KUDELMA_NOTARY_PROFILE:-}"
+keychain="${KUDELMA_NOTARY_KEYCHAIN:-}"
 
 if [ -z "$identity" ]; then
     if [ "$kind" = dmg ]; then
-        echo "sign-macos.sh: LOOM_SIGN_IDENTITY is not set, so $app is left unsigned." >&2
+        echo "sign-macos.sh: KUDELMA_SIGN_IDENTITY is not set, so $app is left unsigned." >&2
     else
-        echo "sign-macos.sh: LOOM_SIGN_IDENTITY is not set, so $app keeps its ad hoc signature." >&2
+        echo "sign-macos.sh: KUDELMA_SIGN_IDENTITY is not set, so $app keeps its ad hoc signature." >&2
     fi
     echo "sign-macos.sh: players must pass the first-launch check with Open Anyway. See docs/dev/macos-signing.md." >&2
     exit 0
@@ -86,7 +86,7 @@ else
 fi
 
 if [ -z "$profile" ]; then
-    echo "sign-macos.sh: LOOM_NOTARY_PROFILE is not set, so $app is signed but not notarised." >&2
+    echo "sign-macos.sh: KUDELMA_NOTARY_PROFILE is not set, so $app is signed but not notarised." >&2
     echo "sign-macos.sh: macOS still refuses a downloaded copy until it is notarised." >&2
     exit 0
 fi
@@ -95,13 +95,13 @@ fi
 # For an app, the zip is only for Apple: the ticket is stapled to the app
 # itself, and package-release.sh puts the stapled app in the disk image
 # afterwards. A disk image goes to Apple as it is.
-work=$(mktemp -d "${TMPDIR:-/tmp}/loom-notary.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-notary.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 if [ "$kind" = dmg ]; then
     upload="$app"
 else
-    upload="$work/LoomDSP.zip"
+    upload="$work/Kudelma.zip"
     ditto -c -k --keepParent "$app" "$upload"
 fi
 

@@ -1,6 +1,6 @@
 # How a bow sticks and slips
 
-Why a bow that moves steadily makes a string swing hundreds of times a second, and why the same bow can also growl. [Bowed String](../modules/loom.acoustic.bowed-string.md) and [String Section](../modules/loom.acoustic.string-section.md) are built on it.
+Why a bow that moves steadily makes a string swing hundreds of times a second, and why the same bow can also growl. [Bowed String](../modules/core.acoustic.bowed-string.md) and [String Section](../modules/core.acoustic.string-section.md) are built on it.
 
 ## Friction that lets go
 
@@ -20,7 +20,7 @@ The trip takes as long as one swing of the note. So the length of the string kee
 - **Right.** One slip for each trip.
 - **Too heavy.** The corner can no longer knock the string loose each time. The trips lose their rhythm, and the note breaks into a growl.
 
-How much weight is too much depends on the speed and the place of the bow. A faster bow may press harder, and one nearer the bridge may too. So in LoomDSP **Weight** is a share of the most that the string bears right now, and one setting stays right while the bow moves. The note holds from about 10% to 60%. Above that it goes flat, because a heavy bow holds the string a little too long in each trip. Past 100% it growls.
+How much weight is too much depends on the speed and the place of the bow. A faster bow may press harder, and one nearer the bridge may too. So in Kudelma **Weight** is a share of the most that the string bears right now, and one setting stays right while the bow moves. The note holds from about 10% to 60%. Above that it goes flat, because a heavy bow holds the string a little too long in each trip. Past 100% it growls.
 
 On a real string, a bow that presses much too hard leaves only noise. Here the string never gets the whole of such a weight, so the trips keep some of their rhythm, and the note is still heard in the growl.
 

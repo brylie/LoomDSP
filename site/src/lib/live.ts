@@ -57,13 +57,13 @@ export async function open(
   example = false,
 ): Promise<Live> {
   const [engine, patch] = await Promise.all([
-    bytes(`${base}player/loom_web.wasm`, signal),
+    bytes(`${base}player/kudelma_web.wasm`, signal),
     bytes(`${base}${example ? "examples" : "library/patches"}/${stem}.ron`, signal),
     context.audioWorklet.addModule(`${base}player/worklet.js`),
   ]);
   signal.throwIfAborted();
   const encoder = new TextEncoder();
-  const node = new AudioWorkletNode(context, "loom-patch", {
+  const node = new AudioWorkletNode(context, "kudelma-patch", {
     numberOfInputs: 0,
     outputChannelCount: [2],
     processorOptions: {

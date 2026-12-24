@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { readRelease, releasesUrl, selectRelease } from "../src/lib/releases.js";
 
-const marker = "<!-- loomdsp-downloads: written by the release workflow -->";
+const marker = "<!-- kudelma-downloads: written by the release workflow -->";
 
 /** A release and its own files in the shape returned by the GitHub API. */
 function release(version, mac = "zip") {
   const tag = "v" + version;
-  const names = [`LoomDSP-${version}-macos-arm64.${mac}`, `LoomDSP-${version}-linux-x86_64.tar.gz`, "SHA256SUMS.txt"];
+  const names = [`Kudelma-${version}-macos-arm64.${mac}`, `Kudelma-${version}-linux-x86_64.tar.gz`, "SHA256SUMS.txt"];
   return {
     tag_name: tag, published_at: "2026-12-20T13:11:34Z", draft: false, prerelease: version.includes("-"),
     assets: names.map((name) => ({
@@ -72,7 +72,7 @@ test("only workflow notes supply signing status", () => {
 });
 
 /** Check the static HTML that Pages serves, including the offline build. */
-test("Get LoomDSP offers the published files or the releases page", () => {
+test("Get Kudelma offers the published files or the releases page", () => {
   const html = readFileSync("dist/index.html", "utf8");
   const section = html.split('id="get"')[1].split("</section>")[0];
   const current = readRelease();

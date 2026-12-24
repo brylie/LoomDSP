@@ -1,6 +1,6 @@
 # Instrument Lab Specification
 
-A developer tool to play, see, and measure a sound algorithm on its own, without the LoomDSP app.
+A developer tool to play, see, and measure a sound algorithm on its own, without the Kudelma app.
 
 - **Kind:** living specification.
 - **Status:** Implemented, developer tooling. Agreed by Brylie on 2026-12-15, who then asked for playing it like an instrument, and for files an agent can read. Rule 2 (sketches) was added while building, because no algorithm crate held a whole instrument yet.
@@ -8,7 +8,7 @@ A developer tool to play, see, and measure a sound algorithm on its own, without
 - **Evidence:** [Physical modelling of acoustic instruments](../research/2026-12-15-physical-modelling.md). A [prototype](../research/2026-12-15-physical-modelling-lab/README.md) came first.
 - **Related:** [DSP algorithms](dsp-algorithms.md), [module test harness](module-test-harness.md) (tests a finished module), [audio QA](audio-qa.md) (measures what the app plays).
 
-- **Code:** `crates/loom-lab`, and the measurements in `crates/loom-analysis/src/tone.rs`. Commands: [commands](../dev/commands.md#the-instrument-lab).
+- **Code:** `crates/kudelma-lab`, and the measurements in `crates/kudelma-analysis/src/tone.rs`. Commands: [commands](../dev/commands.md#the-instrument-lab).
 
 ## Goal
 
@@ -71,7 +71,7 @@ It also prints a summary of about ten lines, which is enough for most questions.
 
 ### The command
 
-`loom-lab` renders scenes, measures them and recordings, and serves the page.
+`kudelma-lab` renders scenes, measures them and recordings, and serves the page.
 
 A **scene** is a small text file: one or more instruments, each with its settings, an LFO, a random source, and its notes. Notes that overlap play on separate voices. Each instrument has up to 16. Each line is a name, `=`, and a value, and a line that starts with `#` is a comment:
 
@@ -101,7 +101,7 @@ The report measures each instrument, and `measure` and `render` measure one soun
 
 It can save a report, compare a run with a saved one, and say what changed. `render` and `sweep` take a `--rate` from 44,100 to 192,000. *Why not lower:* a period of the highest notes has too few samples to play them in tune.
 
-`fit`, `map`, and `drive` are one fixed listening study, described in the [acoustic review guide](../dev/acoustic-review.md). `fit` plays the violin and the marimba at 13 pairs of settings against recordings that the developer has fetched, nine of the fifteen listed, picks one pair on two notes, and reports it on the notes it never saw. `map` shows every sound of a finished `fit` as a point to hear. `drive` plays one violin note through three body settings. Each writes a private listening page with audio into a new folder outside any Git checkout, and none writes a setting into an instrument. The recordings stay in one folder outside every checkout, named once in `LOOM_REFERENCES`, so every branch reads the same files. `references` lists which of them that folder holds, by hash, and where a missing one comes from ([the shared folder](../dev/acoustic-review.md#the-shared-folder-of-recordings)). No lab command fetches a file. The listening tour also uses a separate curated set of VCSL recordings when they are present. Room, microphone and processing are not established for each VCSL take.
+`fit`, `map`, and `drive` are one fixed listening study, described in the [acoustic review guide](../dev/acoustic-review.md). `fit` plays the violin and the marimba at 13 pairs of settings against recordings that the developer has fetched, nine of the fifteen listed, picks one pair on two notes, and reports it on the notes it never saw. `map` shows every sound of a finished `fit` as a point to hear. `drive` plays one violin note through three body settings. Each writes a private listening page with audio into a new folder outside any Git checkout, and none writes a setting into an instrument. The recordings stay in one folder outside every checkout, named once in `KUDELMA_REFERENCES`, so every branch reads the same files. `references` lists which of them that folder holds, by hash, and where a missing one comes from ([the shared folder](../dev/acoustic-review.md#the-shared-folder-of-recordings)). No lab command fetches a file. The listening tour also uses a separate curated set of VCSL recordings when they are present. Room, microphone and processing are not established for each VCSL take.
 
 An instrument has as many controls as it needs, at least one, and is measured at notes over its own normal range. A bell or a drum repeats at no pitch, so its tuning is that of the one partial that carries its pitch. A drum struck hard starts sharp and comes down, so each drum says when its pitch has settled, and it is read there.
 
@@ -291,7 +291,7 @@ instrument in a player's patch.
 1. **The lab runs the real algorithm crates,** never a copy. *Why:* a sound tuned in the lab must be the sound in the app.
 2. **An instrument that no algorithm crate holds yet is a sketch.** Its code lives in the lab, the page and the report mark it as a sketch, and it names its method, source, and year like any algorithm ([ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md)). When the instrument gets its specification and its place in an algorithm crate, the sketch is deleted and the lab runs the real one. *Why:* a new instrument must be tried before it can be specified, and nobody should take a sketch for a finished algorithm.
 3. **It starts no app, graph, or engine.** *Why:* that is the point of it. How an algorithm behaves as a module is the module test harness's job.
-4. **The measurements live in `loom-analysis`,** and the lab calls them. *Why:* tests, the command, and the page then agree, and other work can use them.
+4. **The measurements live in `kudelma-analysis`,** and the lab calls them. *Why:* tests, the command, and the page then agree, and other work can use them.
 5. **The lab is its own crate, and no shipped crate depends on it.** *Why:* tooling must not reach users or the engine.
 6. **Quiet to start.** The page opens silent, at a low volume, with a limiter before the speakers. *Why:* an algorithm under work can jump to full level. The lab also holds every sample within 1.0, and counts the ones it held.
 7. **A recording stays on the developer's computer.** The page uploads nothing. Audio goes into the repository only if its licence allows that, with its credit beside it. *Why:* respect for the people who made it.

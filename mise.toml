@@ -1,4 +1,4 @@
-# Development tools and checks for LoomDSP.
+# Development tools and checks for Kudelma.
 #
 # Setup, once per clone (see CONTRIBUTING.md):
 #   mise trust            # let mise read this file
@@ -83,16 +83,16 @@ fnox = "latest"
 # Minimum line coverage, in percent. It must match the "Restrict code
 # coverage" rule of the main branch ruleset on GitHub, so the local check
 # fails exactly when the pull request would be blocked.
-LOOM_COVERAGE_MIN = "80"
+KUDELMA_COVERAGE_MIN = "80"
 # The module sweeps: the tests that run every module through bad, huge, reset,
 # and copied input. One list, so CI's Module sweeps job runs exactly the tests
 # its Coverage tests shards leave out, and no test falls between them.
-LOOM_SWEEPS = "binary_id(loom-modules::integration) & test(/^(copy_state|extreme|non_finite|reset)::/)"
+KUDELMA_SWEEPS = "binary_id(kudelma-modules::integration) & test(/^(copy_state|extreme|non_finite|reset)::/)"
 # Local development telemetry (docs/dev/devtel.md). The tools it runs with
 # `mise exec`. DuckDB comes from GitHub releases, because the aqua registry
 # entry in older mise versions does not match DuckDB 2's file names.
-LOOM_DEVTEL_DUCKDB = "github:duckdb/duckdb@2.0.1"
-LOOM_DEVTEL_VIEWER = "github:CtrlSpice/otel-desktop-viewer@0.8.0"
+KUDELMA_DEVTEL_DUCKDB = "github:duckdb/duckdb@2.0.1"
+KUDELMA_DEVTEL_VIEWER = "github:CtrlSpice/otel-desktop-viewer@0.8.0"
 # mr-boxington (the rust tool's `mr_boxington` option) defers to a Cargo
 # rustc-wrapper. scripts/setup-worktree-target.sh sets one, to refuse a
 # worktree that borrows another checkout's config, so mbx runs inside it
@@ -110,7 +110,7 @@ run = "cargo clippy --workspace --all-targets -- -D warnings"
 [tasks.test]
 description = "Run every test (debug build, so the no-allocation test is active)"
 # Ubuntu 26.04's Vulkan loader can crash when concurrent offscreen tests
-# use separate GPU devices in the same process (LoomDSP #827).
+# use separate GPU devices in the same process (Kudelma #827).
 # https://github.com/KhronosGroup/Vulkan-Loader/issues/1863
 # Nextest gives each test a process of its own. Cargo runs the doc tests.
 # The nextest run waits in the machine-wide test queue (docs/dev/test-runs.md);
@@ -119,13 +119,13 @@ description = "Run every test (debug build, so the no-allocation test is active)
 run = ["python scripts/test_run.py --all", "mise run doctest"]
 
 [tasks.coverage]
-description = "Run every test with line coverage, and fail under LOOM_COVERAGE_MIN"
+description = "Run every test with line coverage, and fail under KUDELMA_COVERAGE_MIN"
 # Two steps, so CI can still write the report when a test fails (the Coverage
 # jobs in ci.yml): Codecov waits for it (`after_n_builds` in codecov.yml), and
 # without it posts no status. Here a failed test stops the task, as any failed
 # command does. An ordered `run`, not `depends`, because the report reads what
 # the tests left. CI runs the same tasks in shards: each shard runs
-# coverage-tests with LOOM_COVERAGE_PARTITION and coverage-lcov, and one job
+# coverage-tests with KUDELMA_COVERAGE_PARTITION and coverage-lcov, and one job
 # merges their reports with coverage-merge.
 run = ["mise run coverage-tests", "mise run coverage-report"]
 
@@ -139,27 +139,27 @@ description = "Run every test with line coverage, and write no report (coverage-
 # reused target folder, and counts their code as unrun, so files a change
 # never touched can fall to near 0%. `clean --workspace` is not enough
 # there: it keeps binaries of tests the current tree no longer has.
-# CI sets LOOM_COVERAGE_CLEAN=workspace, and then only the workspace's own
+# CI sets KUDELMA_COVERAGE_CLEAN=workspace, and then only the workspace's own
 # builds and profiles go. CI's target folder comes from rust-cache, which
 # saves dependency builds only and never a workspace crate, so it holds no
 # old test binaries, and a full clean would only throw away the dependency
 # builds it just restored (about 2 minutes to build again). Doc tests are not
 # measured; the `doctest` task runs them.
-# LOOM_COVERAGE_PARTITION runs one part of the tests, as nextest's
+# KUDELMA_COVERAGE_PARTITION runs one part of the tests, as nextest's
 # `--partition` takes it (`slice:2/4` is the second of four parts). CI sets it
 # for each coverage shard. Unset, every test runs.
-# LOOM_COVERAGE_PACKAGES says which crates to build and test, as cargo's own
-# arguments (`-p loom-modules`). CI sets it for each coverage shard. Unset, it
+# KUDELMA_COVERAGE_PACKAGES says which crates to build and test, as cargo's own
+# arguments (`-p kudelma-modules`). CI sets it for each coverage shard. Unset, it
 # is the whole workspace.
-# LOOM_COVERAGE_SKIP_SWEEPS=1 leaves out the module sweeps (LOOM_SWEEPS). CI
+# KUDELMA_COVERAGE_SKIP_SWEEPS=1 leaves out the module sweeps (KUDELMA_SWEEPS). CI
 # sets it, and runs them without coverage in a job of their own.
 run = [
   # A mise template, not a shell `if`, so the line runs in any shell,
   # including cmd on Windows.
-  '''cargo llvm-cov clean{% if get_env(name="LOOM_COVERAGE_CLEAN", default="all") == "workspace" %} --workspace{% endif %}''',
+  '''cargo llvm-cov clean{% if get_env(name="KUDELMA_COVERAGE_CLEAN", default="all") == "workspace" %} --workspace{% endif %}''',
   # The test run waits in the machine-wide test queue (docs/dev/test-runs.md),
   # build included, since llvm-cov builds and runs in one command. Off in CI.
-  """python scripts/test_run.py queue -- cargo llvm-cov nextest {{ get_env(name="LOOM_COVERAGE_PACKAGES", default="--workspace") }} --profile ci --no-report{% if get_env(name="LOOM_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="LOOM_COVERAGE_PARTITION") }}{% endif %}{% if get_env(name="LOOM_COVERAGE_SKIP_SWEEPS", default="") == "1" %} -E "not ({{ env.LOOM_SWEEPS }})"{% endif %}""",
+  """python scripts/test_run.py queue -- cargo llvm-cov nextest {{ get_env(name="KUDELMA_COVERAGE_PACKAGES", default="--workspace") }} --profile ci --no-report{% if get_env(name="KUDELMA_COVERAGE_PARTITION", default="") != "" %} --partition {{ get_env(name="KUDELMA_COVERAGE_PARTITION") }}{% endif %}{% if get_env(name="KUDELMA_COVERAGE_SKIP_SWEEPS", default="") == "1" %} -E "not ({{ env.KUDELMA_SWEEPS }})"{% endif %}""",
 ]
 
 [tasks.sweeps]
@@ -167,10 +167,10 @@ description = "Run the module sweeps alone, with no coverage (CI's Module sweeps
 # The sweeps render audio one frame at a time. Counting every line makes that
 # several times slower, and the other tests already reach nearly the same
 # lines. Debug assertions stay on, as in every test build.
-run = """python scripts/test_run.py queue -- cargo nextest run -p loom-modules --test integration --profile ci -E "{{ env.LOOM_SWEEPS }}\""""
+run = """python scripts/test_run.py queue -- cargo nextest run -p kudelma-modules --test integration --profile ci -E "{{ env.KUDELMA_SWEEPS }}\""""
 
 [tasks.coverage-report]
-description = "Report the line coverage of the last coverage-tests run, and fail under LOOM_COVERAGE_MIN"
+description = "Report the line coverage of the last coverage-tests run, and fail under KUDELMA_COVERAGE_MIN"
 # The lcov report of the run, then the merged reports from it, as CI's merge
 # job writes them from its shards.
 run = ["mise run coverage-lcov", "mise run coverage-merge target/lcov.info"]
@@ -182,16 +182,16 @@ description = "Write the lcov report of the last coverage-tests run to target/lc
 run = '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --lcov --output-path target/lcov.info'''
 
 [tasks.coverage-merge]
-description = "Merge lcov reports into target/coverage (lcov, Cobertura, a per-file table), and fail under LOOM_COVERAGE_MIN"
+description = "Merge lcov reports into target/coverage (lcov, Cobertura, a per-file table), and fail under KUDELMA_COVERAGE_MIN"
 # scripts/coverage_merge.py says how it merges and counts. It fails if the
 # reports of one group of shards list different files or lines, so a partial
-# shard cannot lower the total quietly. LOOM_COVERAGE_SHARDS, when set, is the number of
+# shard cannot lower the total quietly. KUDELMA_COVERAGE_SHARDS, when set, is the number of
 # reports it must get. The lcov file goes to Codecov, the Cobertura file to
 # GitHub's code coverage.
 # The lcov files are the task's arguments (`mise run coverage-merge A B`):
 # mise appends them to the command itself, so the line works in any shell,
 # cmd on Windows included.
-run = """python scripts/coverage_merge.py --min {{env.LOOM_COVERAGE_MIN}} --out target/coverage{% if get_env(name="LOOM_COVERAGE_SHARDS", default="") != "" %} --shards {{ get_env(name="LOOM_COVERAGE_SHARDS") }}{% endif %}"""
+run = """python scripts/coverage_merge.py --min {{env.KUDELMA_COVERAGE_MIN}} --out target/coverage{% if get_env(name="KUDELMA_COVERAGE_SHARDS", default="") != "" %} --shards {{ get_env(name="KUDELMA_COVERAGE_SHARDS") }}{% endif %}"""
 
 [tasks.doctest]
 description = "Run the examples in the API docs (coverage does not run them)"
@@ -204,11 +204,11 @@ run = "cargo llvm-cov --workspace --html --open"
 [tasks.docs]
 description = "Build the API docs, with warnings as errors"
 env = { RUSTDOCFLAGS = "-D warnings" }
-# loom-app's items are private to the crate. The second command checks their
+# kudelma-app's items are private to the crate. The second command checks their
 # doc links, which a library's public docs would not reach.
 run = [
   "cargo doc --workspace --no-deps",
-  "cargo doc -p loom-app --no-deps --document-private-items",
+  "cargo doc -p kudelma-app --no-deps --document-private-items",
 ]
 
 [tasks.wasm]
@@ -216,7 +216,7 @@ description = "Build the engine crates, the audio codecs, music theory, the styl
 # Warnings as errors, as in CI. This target is built only here, so the flag
 # does not cause rebuilds of the native build.
 env = { RUSTFLAGS = "-D warnings" }
-run = "cargo build --target wasm32-unknown-unknown -p loom-rt -p loom-dsp -p loom-theory -p loom-midi -p loom-codecs -p loom-core -p loom-modules -p loom-patch -p loom-style -p loom-picture -p loom-analysis -p loom-lab -p loom-web --lib"
+run = "cargo build --target wasm32-unknown-unknown -p kudelma-rt -p kudelma-dsp -p kudelma-theory -p kudelma-midi -p kudelma-codecs -p kudelma-core -p kudelma-modules -p kudelma-patch -p kudelma-style -p kudelma-picture -p kudelma-analysis -p kudelma-lab -p kudelma-web --lib"
 
 [tasks.same-bits]
 description = "Run the golden bits of the exact functions, the decibel conversions, the pitch conversions, and the parameter mappings under WebAssembly, so they are the same bits there as on a native target (dsp-algorithms.md)"
@@ -225,11 +225,11 @@ description = "Run the golden bits of the exact functions, the decibel conversio
 # this; `check` does not, because a cold build for wasm32-wasip1 in every
 # worktree costs too much on a shared machine.
 env = { RUSTFLAGS = "-D warnings", CARGO_TARGET_WASM32_WASIP1_RUNNER = "wasmtime" }
-run = "cargo test --target wasm32-wasip1 -p loom-dsp -p loom-core --test integration same_bits::"
+run = "cargo test --target wasm32-wasip1 -p kudelma-dsp -p kudelma-core --test integration same_bits::"
 
 [tasks.lab]
 description = "Serve the instrument lab: play, see, and measure a sound algorithm in the browser; it builds again when the source changes (docs/design/instrument-lab.md)"
-run = "cargo run --release -p loom-lab -- serve"
+run = "cargo run --release -p kudelma-lab -- serve"
 
 [tasks.msrv]
 description = "Check that the workspace still builds with the minimum Rust version"
@@ -315,8 +315,8 @@ description = "Draw each gallery view with the real fonts as PNG files in four c
 # For people, never compared: the gate is the gallery's own tests
 # (docs/design/visual-system.md, Token export and gallery). CI does not
 # run it.
-env = { LOOM_GALLERY_CAPTURE = "1" }
-run = "cargo test -p loom-app --lib gallery_tests::capture"
+env = { KUDELMA_GALLERY_CAPTURE = "1" }
+run = "cargo test -p kudelma-app --lib gallery_tests::capture"
 
 [tasks.portable]
 description = "Check that the portable crates use no files, processes, threads, or clocks (hard rule 6)"
@@ -325,11 +325,11 @@ description = "Check that the portable crates use no files, processes, threads, 
 run = ["sh scripts/test-check-portable.sh", "sh scripts/check-portable.sh"]
 
 [tasks.ui-no-toolkit]
-description = "Build and test loom-ui without its window shell, to prove the runtime needs no toolkit"
-# The shell is a default feature. Without it, loom-ui must still build, pass
+description = "Build and test kudelma-ui without its window shell, to prove the runtime needs no toolkit"
+# The shell is a default feature. Without it, kudelma-ui must still build, pass
 # its tests, and pass its purity test (docs/design/ui-layer.md, section 2,
 # rule 9; plan step 2.2).
-run = "cargo test -p loom-ui --no-default-features"
+run = "cargo test -p kudelma-ui --no-default-features"
 
 [tasks.worktree-targets]
 description = "Test worktree target ownership, orphan pruning, and the sweep of stale build output"
@@ -343,10 +343,10 @@ run = "actionlint .github/workflows/release.yml"
 
 [tasks.package-macos-signed]
 description = "Build, sign, notarise, and pack the macOS download on the maintainer's Mac, with the names from fnox.toml (docs/dev/releasing.md)"
-# fnox reads LOOM_SIGN_IDENTITY and LOOM_NOTARY_PROFILE from the keychain and
+# fnox reads KUDELMA_SIGN_IDENTITY and KUDELMA_NOTARY_PROFILE from the keychain and
 # runs the packaging script with them set. It stops if either is missing.
 run = [
-  "cargo build --release -p loom-app -p loom-cli",
+  "cargo build --release -p kudelma-app -p kudelma-cli",
   "fnox exec --if-missing error -- sh scripts/package-release.sh macos arm64",
 ]
 
@@ -374,29 +374,29 @@ run = "python3 .agents/skills/review-tests/scripts/measure_tests.py"
 description = "Flatten the module help pages into one table for a module design audit: names, units, choices, ports, words, and patch use across every module"
 # The module audit skill (.agents/skills/review-modules) reads this report.
 # It reads docs/modules and the patches and builds nothing. Extra arguments
-# go to the script (`mise run module-table -- --loom PATH --full`); with
-# `--loom` it also checks that the pages are current and runs `loom check`
+# go to the script (`mise run module-table -- --kudelma PATH --full`); with
+# `--kudelma` it also checks that the pages are current and runs `kudelma check`
 # on every patch. Informational only: no check or CI job runs it.
 run = "python3 .agents/skills/review-modules/scripts/module_table.py"
 
 [tasks.help-pages]
 description = "Regenerate the module help pages in docs/modules from the descriptors"
-# A test (`committed_pages_are_current` in loom-cli) fails while they are
+# A test (`committed_pages_are_current` in kudelma-cli) fails while they are
 # out of date. Notes below each page's marker line are kept.
-run = "cargo run -p loom-cli -- modules --markdown docs/modules"
+run = "cargo run -p kudelma-cli -- modules --markdown docs/modules"
 
 [tasks.all-modules-patch]
 description = "Write examples/dev/all-modules.ron from the registry: every built-in module, one row per set"
 # Git ignores the file, so it never conflicts: write it again after adding
 # a module. Tests build the same patch in memory.
-run = "cargo test -p loom-app write_all_modules_patch"
-env = { LOOM_WRITE_ALL_MODULES = "1" }
+run = "cargo test -p kudelma-app write_all_modules_patch"
+env = { KUDELMA_WRITE_ALL_MODULES = "1" }
 
 [tasks.module-sheets]
 description = "Draw every module's states as one PNG file each, in target/module-sheets (needs a GPU)"
 # For people, never compared (docs/design/visual-system.md, One module at a
 # time). The app does not know its commit, so this gives it to the header.
-run = 'LOOM_SHEET_COMMIT="$(git describe --always --dirty --exclude=*)" cargo run --release -p loom-app -- --module all --module-sheet target/module-sheets'
+run = 'KUDELMA_SHEET_COMMIT="$(git describe --always --dirty --exclude=*)" cargo run --release -p kudelma-app -- --module all --module-sheet target/module-sheets'
 
 [tasks.check]
 description = "The local check: the quick checks through prek (fmt, clippy, typos, the file rules), and the tests the change can reach, with no coverage build"
@@ -408,11 +408,11 @@ description = "The local check: the quick checks through prek (fmt, clippy, typo
 # test run, and CI measures coverage on every pull request, so CI is the
 # coverage gate. `check-full` runs everything CI runs, coverage included.
 # The test step is scripts/test_run.py (docs/dev/test-runs.md): it runs
-# only the crates the change can reach (LOOM_TEST_ALL=1 or `-- --all` runs
+# only the crates the change can reach (KUDELMA_TEST_ALL=1 or `-- --all` runs
 # every test), builds them, then waits for the machine-wide test queue, so
 # one test run at a time uses every core instead of several fighting.
-# With the queue off (LOOM_TEST_QUEUE=0) it uses half the cores, rounded
-# up (LOOM_TEST_THREADS overrides it). `devtel-test` and `test-run-test` run here
+# With the queue off (KUDELMA_TEST_QUEUE=0) it uses half the cores, rounded
+# up (KUDELMA_TEST_THREADS overrides it). `devtel-test` and `test-run-test` run here
 # only: they test local development tooling (docs/dev/devtel.md), and CI
 # never runs this task.
 depends = ["quick-checks", "portable", "policy", "devtel-test", "test-run-test"]

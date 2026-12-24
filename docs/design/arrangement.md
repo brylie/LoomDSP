@@ -1,6 +1,6 @@
 # Arrangement Specification
 
-How LoomDSP builds arrangements inside the grid: loops that rotate, parts that follow each other, and songs that play themselves, all from ordinary modules.
+How Kudelma builds arrangements inside the grid: loops that rotate, parts that follow each other, and songs that play themselves, all from ordinary modules.
 
 - **Kind:** living specification. It changes as modules are built and tested.
 - **Decision behind it:** [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) (arrangement from phase-driven primitives). Builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals) and [ADR-0011](../adr/0011-everything-is-a-module.md) (everything is a module).
@@ -12,7 +12,7 @@ How LoomDSP builds arrangements inside the grid: loops that rotate, parts that f
 
 > Play the loops of group A round robin, each loop twice. When group A has done this twice, play group B the same way. Then return to A, or go somewhere else.
 
-A fixed clip launcher cannot express this. In LoomDSP it is ordinary patching, and any other rule can be patched the same way: a random part, part B only every third time, a MIDI pad that forces the next part.
+A fixed clip launcher cannot express this. In Kudelma it is ordinary patching, and any other rule can be patched the same way: a random part, part B only every third time, a MIDI pad that forces the next part.
 
 ## Primitives
 
@@ -32,17 +32,17 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
 ### Counter details
 
-**Status:** Implemented ([#175](https://github.com/brylie/LoomDSP/issues/175)). Code: `loom.clock.counter` in `loom-modules/src/logic/counter.rs`.
+**Status:** Implemented ([#175](https://github.com/brylie/LoomDSP/issues/175)). Code: `core.clock.counter` in `kudelma-modules/src/logic/counter.rs`.
 
 | | |
 |---|---|
-| ID | `loom.clock.counter` (MT-LOGIC-04) |
+| ID | `core.clock.counter` (MT-LOGIC-04) |
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
 | Parameters | `steps`, 1 to 64, default 4 |
 | Panel | The bar face across the top ([module faces](module-faces.md#counting-steps)), then a number for `steps` under it, and a lamp beside Wrap ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |
 
-- **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
+- **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`kudelma_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **The first trigger plays step 1.** The first trigger after the start or a reset stays on the first step, and the one after it moves. *Why:* it is the rule of every module a clock moves one step at a time ([clock](clock.md#clock-divide-details)): after a reset, the first clock plays the first step, so a clock on the beat plays step 1 on the downbeat. A patch whose triggers mean "this one is done", such as the ends of loops, makes its start the first clock too (rule 4).
 - **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. The first wrap comes on trigger N + 1, because the first trigger only plays the first step. After that, it comes every N triggers. *Why:* a wrap means every step has had its turn, which is what "after N times" counts.
 - **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it, and the count is 0. With one step, the count stays 0 and `wrap` does not fire. It is the rule of [Clock Divide](clock.md#clock-divide-details), which fires on that trigger.
@@ -61,11 +61,11 @@ Acceptance criteria:
 
 ### Step Select details
 
-**Status:** Implemented ([#49](https://github.com/brylie/LoomDSP/issues/49)). Code: `loom.gate.step-select` in `loom-modules/src/logic/step_select.rs`.
+**Status:** Implemented ([#49](https://github.com/brylie/LoomDSP/issues/49)). Code: `core.gate.step-select` in `kudelma-modules/src/logic/step_select.rs`.
 
 | | |
 |---|---|
-| ID | `loom.gate.step-select` (MT-LOGIC-05) |
+| ID | `core.gate.step-select` (MT-LOGIC-05) |
 | Inputs | `phase` (default bar phase), `enable` (gate, default high) |
 | Outputs | `gate1` to `gate8` (gates) |
 | Parameters | `steps`, 2 to 8, default 4 |
@@ -156,7 +156,7 @@ The automated version of this example is the M3 exit test ([#55](https://github.
 
 ## Built-in abstractions
 
-Working with only primitives is powerful but slow, as Pure Data shows. LoomDSP keeps three layers, all made of the same stuff:
+Working with only primitives is powerful but slow, as Pure Data shows. Kudelma keeps three layers, all made of the same stuff:
 
 1. **Primitives:** the modules above, plus logic. For people who want their own rules.
 2. **Built-in abstractions,** shipped as patches made from primitives (FR-LIB-24). They work as one module, show a small view of what is playing, and open up to learn from or change.
@@ -172,20 +172,20 @@ Rule options for Looper Group: round robin, random, or chosen by an input. Users
 
 ### Fade (MT-ARR-06)
 
-**Status:** Implemented. Agreed with Brylie on 2026-12-13, as a built-in sub-patch with its own panel. Code: `crates/loom-app/library/Fade.ron`; behaviour tests in `crates/loom-modules/tests/fade_builtin.rs`.
+**Status:** Implemented. Agreed with Brylie on 2026-12-13, as a built-in sub-patch with its own panel. Code: `crates/kudelma-app/library/Fade.ron`; behaviour tests in `crates/kudelma-modules/tests/fade_builtin.rs`.
 
 A built-in abstraction that fades a signal, usually the whole patch before Audio Out, in and out.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Fade button | `loom.control.button` | Momentary | gate into Cue or press `in2` |
-| Cue or press | `loom.logic.logic` | Or | Patch input `cue` into `in1`; out into Faded out `a` |
-| Faded out | `loom.logic.memory` | Toggle | out into Faded in `in1` |
-| Faded in | `loom.logic.logic` | Or, Invert on | out into Fade level `gate` |
-| Fade level | `loom.mod.envelope` | AR, attack 4 s, release 8 s | into Fader `level` and Sounding `a` |
-| Fader | `loom.level.amplifier` | Exponential | Patch input `in` into `in`; out into Patch output `out` |
-| Silence | `loom.math.constant` | 0.0001 | into Sounding `b` |
-| Sounding | `loom.logic.compare` | Above | into Patch output `recording` |
+| Fade button | `core.control.button` | Momentary | gate into Cue or press `in2` |
+| Cue or press | `core.logic.logic` | Or | Patch input `cue` into `in1`; out into Faded out `a` |
+| Faded out | `core.logic.memory` | Toggle | out into Faded in `in1` |
+| Faded in | `core.logic.logic` | Or, Invert on | out into Fade level `gate` |
+| Fade level | `core.mod.envelope` | AR, attack 4 s, release 8 s | into Fader `level` and Sounding `a` |
+| Fader | `core.level.amplifier` | Exponential | Patch input `in` into `in`; out into Patch output `out` |
+| Silence | `core.math.constant` | 0.0001 | into Sounding `b` |
+| Sounding | `core.logic.compare` | Above | into Patch output `recording` |
 
 - **Ports:** inputs `in` (mono or stereo, as every cable is) and `cue`; outputs `out` and `recording`.
 - **Surface, in order:** `fade in` (In, 0.01 to 10 s, default 4 s), `fade out` (Out, 0.01 to 10 s, default 8 s), `fade` (the Fade button), the `faded out` light, and a meter on the sound. In and Out are numbers, so the panel shows their times. *Why two times:* a set often opens with a short fade in and closes with a long fade out.

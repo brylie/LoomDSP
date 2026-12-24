@@ -17,18 +17,18 @@ Patch(
     metadata: Metadata(
         name: "Harp, lute, and guitar",
         description: "A harp breaks the chords, a guitar strums them, and a lute sings over both. Every string is calculated as it is plucked.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "harp", "guitar", "lute", "chords"],
         license: "CC0-1.0",
         self_playing: true,
         featured: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 84.0}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"root1": 7.0}, data: {
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 84.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 7.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 520.0))),
-        PatchModule(id: 3, kind: "loom.note.chord@1", label: Some("Four chords"), params: {"octave": -1.0, "voices": 4.0}, data: {
+        PatchModule(id: 3, kind: "core.note.chord@1", label: Some("Four chords"), params: {"octave": -1.0, "voices": 4.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3"),
@@ -36,8 +36,8 @@ Patch(
                 3: Chord(root: Degree(5), shape: "scale3"),
             })]),
         }, position: Some((520.0, 680.0))),
-        PatchModule(id: 4, kind: "loom.clock.clock@2", label: Some("Strum on each half"), params: {"note": "1/2", "width": 0.9}, position: Some((0.0, 1020.0))),
-        PatchModule(id: 5, kind: "loom.note.chord@1", label: Some("The same, struck again"), params: {"octave": -1.0, "voices": 4.0}, data: {
+        PatchModule(id: 4, kind: "core.clock.clock@2", label: Some("Strum on each half"), params: {"note": "1/2", "width": 0.9}, position: Some((0.0, 1020.0))),
+        PatchModule(id: 5, kind: "core.note.chord@1", label: Some("The same, struck again"), params: {"octave": -1.0, "voices": 4.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3"),
@@ -45,18 +45,18 @@ Patch(
                 3: Chord(root: Degree(5), shape: "scale3"),
             })]),
         }, position: Some((520.0, 0.0))),
-        PatchModule(id: 6, kind: "loom.note.arpeggiator@1", params: {"octaves": 3.0, "pattern": "Up and down", "division": 16.0, "voices": 8.0, "mode": "Oldest"}, position: Some((980.0, 440.0))),
-        PatchModule(id: 7, kind: "loom.note.strum@1", params: {"time": 0.028, "direction": "Alternate", "voices": 4.0}, position: Some((980.0, 0.0))),
-        PatchModule(id: 8, kind: "loom.seq.markov@1", label: Some("Lute line"), params: {"style": "Song", "steps": 4.0, "lowest": 2.0, "span": 17.0, "seed": 12.0}, position: Some((1440.0, 960.0))),
-        PatchModule(id: 9, kind: "loom.mod.lfo@1", label: Some("Harp hand"), params: {"rate": 0.07}, position: Some((980.0, 960.0))),
-        PatchModule(id: 10, kind: "loom.acoustic.plucked-string@1", label: Some("Harp"), params: {"instrument": "Harp"}, position: Some((1440.0, 500.0))),
-        PatchModule(id: 11, kind: "loom.acoustic.plucked-string@1", label: Some("Steel guitar"), params: {"instrument": "Steel guitar", "damp": 0.15}, position: Some((1440.0, 0.0))),
-        PatchModule(id: 12, kind: "loom.acoustic.plucked-string@1", label: Some("Lute"), params: {"instrument": "Lute"}, position: Some((1860.0, 480.0))),
-        PatchModule(id: 13, kind: "loom.voice.merge@1", label: Some("Harp strings"), position: Some((1860.0, 240.0))),
-        PatchModule(id: 14, kind: "loom.voice.merge@1", label: Some("Guitar strings"), position: Some((1860.0, 0.0))),
-        PatchModule(id: 15, kind: "loom.mix.stereo@1", params: {"pan1": -0.5, "pan2": 0.5, "pan3": 0.0, "level1": 0.6, "level2": 0.75, "level3": 1.2}, position: Some((2300.0, 0.0))),
-        PatchModule(id: 16, kind: "loom.fx.reverb@2", params: {"output": 1.0, "mode": "Room", "decay": 1.6, "mix": 0.25}, position: Some((2640.0, 0.0))),
-        PatchModule(id: 17, kind: "loom.io.audio-out@1", position: Some((3120.0, 0.0))),
+        PatchModule(id: 6, kind: "core.note.arpeggiator@1", params: {"octaves": 3.0, "pattern": "Up and down", "division": 16.0, "voices": 8.0, "mode": "Oldest"}, position: Some((980.0, 440.0))),
+        PatchModule(id: 7, kind: "core.note.strum@1", params: {"time": 0.028, "direction": "Alternate", "voices": 4.0}, position: Some((980.0, 0.0))),
+        PatchModule(id: 8, kind: "core.seq.markov@1", label: Some("Lute line"), params: {"style": "Song", "steps": 4.0, "lowest": 2.0, "span": 17.0, "seed": 12.0}, position: Some((1440.0, 960.0))),
+        PatchModule(id: 9, kind: "core.mod.lfo@1", label: Some("Harp hand"), params: {"rate": 0.07}, position: Some((980.0, 960.0))),
+        PatchModule(id: 10, kind: "core.acoustic.plucked-string@1", label: Some("Harp"), params: {"instrument": "Harp"}, position: Some((1440.0, 500.0))),
+        PatchModule(id: 11, kind: "core.acoustic.plucked-string@1", label: Some("Steel guitar"), params: {"instrument": "Steel guitar", "damp": 0.15}, position: Some((1440.0, 0.0))),
+        PatchModule(id: 12, kind: "core.acoustic.plucked-string@1", label: Some("Lute"), params: {"instrument": "Lute"}, position: Some((1860.0, 480.0))),
+        PatchModule(id: 13, kind: "core.voice.merge@1", label: Some("Harp strings"), position: Some((1860.0, 240.0))),
+        PatchModule(id: 14, kind: "core.voice.merge@1", label: Some("Guitar strings"), position: Some((1860.0, 0.0))),
+        PatchModule(id: 15, kind: "core.mix.stereo@1", params: {"pan1": -0.5, "pan2": 0.5, "pan3": 0.0, "level1": 0.6, "level2": 0.75, "level3": 1.2}, position: Some((2300.0, 0.0))),
+        PatchModule(id: 16, kind: "core.fx.reverb@2", params: {"output": 1.0, "mode": "Room", "decay": 1.6, "mix": 0.25}, position: Some((2640.0, 0.0))),
+        PatchModule(id: 17, kind: "core.io.audio-out@1", position: Some((3120.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (10, "out"), to: (13, "in")),

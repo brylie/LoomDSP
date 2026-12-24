@@ -4,7 +4,7 @@ A sub-patch can run its inside more than once. Run it as several copies and mix 
 
 - **Specification:** [sub-patches](../design/sub-patches.md), the section "Modes".
 - **Decision:** [ADR-0040](../adr/0040-stack-copies-and-mode-modules-are-implied.md), with [ADR-0031](../adr/0031-sub-patches-stored-as-definitions-and-flattened.md) and [ADR-0039](../adr/0039-editor-keeps-the-hierarchy-as-an-overlay.md).
-- **Code:** `crates/loom-dsp/src/blend.rs` (the gain laws and the member fade), `crates/loom-modules/src/structure/modes.rs` (the hidden Sum, Stereo spread sum, Member, and Select), `crates/loom-patch/src/flatten.rs` (copies and members flattened), `crates/loom-patch/src/hierarchy/modes.rs` (the editor's view of them).
+- **Code:** `crates/kudelma-dsp/src/blend.rs` (the gain laws and the member fade), `crates/kudelma-modules/src/structure/modes.rs` (the hidden Sum, Stereo spread sum, Member, and Select), `crates/kudelma-patch/src/flatten.rs` (copies and members flattened), `crates/kudelma-patch/src/hierarchy/modes.rs` (the editor's view of them).
 
 ## Four modes
 

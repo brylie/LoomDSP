@@ -1,6 +1,6 @@
 # Designer Brief
 
-What a UI designer needs on day one with LoomDSP: where the tokens are, which decisions bind a design, how we measure accessibility, and what the renderer can and cannot do. This page only links. The documents it links are the source, so when one changes, this page needs no edit.
+What a UI designer needs on day one with Kudelma: where the tokens are, which decisions bind a design, how we measure accessibility, and what the renderer can and cannot do. This page only links. The documents it links are the source, so when one changes, this page needs no edit.
 
 - **Kind:** living guide.
 - **Status:** Agreed, 2026-11-27. The M2.5 homes of the tokens, the floors, and the zoom and motion lines are Agreed at the M2.5 plan sign-off (2026-11-30).
@@ -12,11 +12,11 @@ Propose a change as a token diff, by name, not as new values in a mockup. A toke
 
 | What | Where today | With M2.5 ([#942](https://github.com/brylie/LoomDSP/issues/942), Agreed at the plan sign-off) |
 |---|---|---|
-| Canvas colours: tile, text, value orange, modulation pink, lights, focus, warning, the 16 swatches | `crates/loom-style`: the `surfaces`, `roles`, `canvas`, and `swatches` groups, values under `src/dark/` | Done with #942 |
-| App colours, text sizes, button roles | `crates/loom-style`: the `chrome`, `type_scale`, and `buttons` groups; `crates/loom-app/src/style.rs` keeps names for them and holds no number of its own | Colours and text sizes done with #942; the chrome's sizes with [#948](https://github.com/brylie/LoomDSP/issues/948) (2026-11-30) |
-| Signal colours | `roles` in `crates/loom-style`, by role name; the app maps a signal type to its role (`signal_role`, [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md)) | Done with #942 |
-| Port shapes | `signal_shape` in `crates/loom-app/src/scene.rs` | The same, with each shape's size a token under `canvas.jack` ([#943](https://github.com/brylie/LoomDSP/issues/943)) |
-| Family icons | The nine family icons and the two triangles, drawn by `loom-ui`'s vector icon | `icons` in `crates/loom-style` ([#944](https://github.com/brylie/LoomDSP/issues/944)) |
+| Canvas colours: tile, text, value orange, modulation pink, lights, focus, warning, the 16 swatches | `crates/kudelma-style`: the `surfaces`, `roles`, `canvas`, and `swatches` groups, values under `src/dark/` | Done with #942 |
+| App colours, text sizes, button roles | `crates/kudelma-style`: the `chrome`, `type_scale`, and `buttons` groups; `crates/kudelma-app/src/style.rs` keeps names for them and holds no number of its own | Colours and text sizes done with #942; the chrome's sizes with [#948](https://github.com/brylie/LoomDSP/issues/948) (2026-11-30) |
+| Signal colours | `roles` in `crates/kudelma-style`, by role name; the app maps a signal type to its role (`signal_role`, [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md)) | Done with #942 |
+| Port shapes | `signal_shape` in `crates/kudelma-app/src/scene.rs` | The same, with each shape's size a token under `canvas.jack` ([#943](https://github.com/brylie/LoomDSP/issues/943)) |
+| Family icons | The nine family icons and the two triangles, drawn by `kudelma-ui`'s vector icon | `icons` in `crates/kudelma-style` ([#944](https://github.com/brylie/LoomDSP/issues/944)) |
 | The rules for all of them, with measured contrast | [Visual system](visual-system.md): type scale, button roles, role tokens, palette tokens, [the style definition](visual-system.md#the-style-definition) and its floors, [signal colours and shapes](visual-system.md#signal-colours-and-shapes), [module anatomy](visual-system.md#module-anatomy) | The same page |
 | Module faces | [Module faces](module-faces.md) | The same page |
 
@@ -56,7 +56,7 @@ The [module catalogue](../product/module-catalogue.md) lists every planned modul
 - [ADR-0043](../adr/0043-unpatched-means-normalled.md): an unpatched input reads its default; an empty slot passes through.
 - [ADR-0052](../adr/0052-signal-colour-and-shape.md): colour for signals and state, not families; jack shapes.
 - [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md): one module anatomy and twelve face archetypes.
-- [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md): one style definition in its own crate, `loom-style`; a signal type's colour is a role there.
+- [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md): one style definition in its own crate, `kudelma-style`; a signal type's colour is a role there.
 - [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md): a face handle answers the arrow keys as its knob twin does, Shift finer.
 
 ## Keys

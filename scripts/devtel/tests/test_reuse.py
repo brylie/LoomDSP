@@ -51,15 +51,15 @@ class ReuseTestCase(unittest.TestCase):
         self.env = mock.patch.dict(
             os.environ,
             {
-                "LOOM_DEVTEL_DIR": os.path.join(self.dir, "store"),
-                "LOOM_DEVTEL": "1",
-                "LOOM_CHECK_REUSE": "",
+                "KUDELMA_DEVTEL_DIR": os.path.join(self.dir, "store"),
+                "KUDELMA_DEVTEL": "1",
+                "KUDELMA_CHECK_REUSE": "",
                 "CI": "",
                 "CARGO_HOME": self.cargo_home,
             },
         )
         self.env.start()
-        for name in reuse.ENV_KEYS + ("TRACEPARENT", "LOOM_DEVTEL_SESSION", "PRE_COMMIT"):
+        for name in reuse.ENV_KEYS + ("TRACEPARENT", "KUDELMA_DEVTEL_SESSION", "PRE_COMMIT"):
             os.environ.pop(name, None)
         self.versions = mock.patch.object(reuse, "tool_versions", return_value='{"rust": ["1.100.0"]}')
         self.versions.start()
@@ -129,7 +129,7 @@ class ReuseTests(ReuseTestCase):
         code, out = self.check()
         self.assertEqual((code, self.runs()), (0, 1))
         self.assertIn("reused: passed on this tree", out)
-        self.assertIn("LOOM_CHECK_REUSE=0", out)
+        self.assertIn("KUDELMA_CHECK_REUSE=0", out)
 
     def test_reuse_is_recorded_on_the_span(self):
         """The reused run's span says it was reused and how long the pass took."""
@@ -197,18 +197,18 @@ class ReuseTests(ReuseTestCase):
         self.assertEqual(self.records(), [])
 
     def test_switch_off_and_ci_always_run(self):
-        """LOOM_CHECK_REUSE=0 and CI both run the check, even with a record."""
+        """KUDELMA_CHECK_REUSE=0 and CI both run the check, even with a record."""
         self.check()
-        os.environ["LOOM_CHECK_REUSE"] = "0"
+        os.environ["KUDELMA_CHECK_REUSE"] = "0"
         self.check()
-        os.environ["LOOM_CHECK_REUSE"] = "1"
+        os.environ["KUDELMA_CHECK_REUSE"] = "1"
         os.environ["CI"] = "true"
         self.check()
         self.assertEqual(self.runs(), 3)
 
     def test_reuse_works_with_telemetry_off(self):
-        """LOOM_DEVTEL=0 stops the spans, not the reuse."""
-        os.environ["LOOM_DEVTEL"] = "0"
+        """KUDELMA_DEVTEL=0 stops the spans, not the reuse."""
+        os.environ["KUDELMA_DEVTEL"] = "0"
         self.check()
         self.check()
         self.assertEqual((self.runs(), self.check_spans()), (1, []))
@@ -251,7 +251,7 @@ class ReuseTests(ReuseTestCase):
     def test_skip_line_names_the_age_and_the_switch(self):
         """The line gives the age of the pass, how long it took, and how to force a run."""
         line = reuse.skip_line({"passed_at": 1000.0, "duration_ms": 31200}, now=1240.0)
-        self.assertEqual(line, "reused: passed on this tree 4 min ago (31.2 s); LOOM_CHECK_REUSE=0 runs it")
+        self.assertEqual(line, "reused: passed on this tree 4 min ago (31.2 s); KUDELMA_CHECK_REUSE=0 runs it")
         self.assertEqual([reuse.ago(s) for s in (5, 3600, 200000)], ["5 s", "1 h", "2 days"])
 
 
@@ -266,14 +266,14 @@ class RunShTests(ReuseTestCase):
     def test_ci_runs_directly(self):
         """In CI, run.sh never reuses, even when telemetry is asked for."""
         self.run_sh(CI="true")
-        self.run_sh(CI="true", LOOM_DEVTEL="1")
+        self.run_sh(CI="true", KUDELMA_DEVTEL="1")
         self.assertEqual((self.runs(), self.records()), (2, []))
 
     @unittest.skipUnless(shutil.which("mise"), "needs mise for the tool versions")
     def test_reuses_with_telemetry_off(self):
-        """With only LOOM_DEVTEL=0, run.sh still goes through the reuse."""
-        self.run_sh(LOOM_DEVTEL="0")
-        second = self.run_sh(LOOM_DEVTEL="0")
+        """With only KUDELMA_DEVTEL=0, run.sh still goes through the reuse."""
+        self.run_sh(KUDELMA_DEVTEL="0")
+        second = self.run_sh(KUDELMA_DEVTEL="0")
         self.assertEqual(self.runs(), 1)
         self.assertIn("reused:", second.stdout)
 

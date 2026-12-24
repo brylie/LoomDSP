@@ -1,11 +1,11 @@
 # Triggers and gates
 
-What a gate and a trigger are, why an input switches at two thresholds, why a LoomDSP trigger lasts exactly one sample, why inputs count rising edges, and why a 1 ms pulse was rejected. For musicians and developers who wire events between modules.
+What a gate and a trigger are, why an input switches at two thresholds, why a Kudelma trigger lasts exactly one sample, why inputs count rising edges, and why a 1 ms pulse was rejected. For musicians and developers who wire events between modules.
 
 - **Kind:** explainer.
 - **Used by:** [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers) (signal model), [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (the two thresholds), [port ranges](../design/port-ranges.md), [clock and transport specification](../design/clock.md), [arrangement specification](../design/arrangement.md).
 - **Related:** [Phase and cycles](phase-and-cycles.md), which makes triggers from wraps.
-- **Code:** `loom_core::signal::trigger`, `loom_core::signal::EdgeDetector`, `loom_core::signal::GateReader`.
+- **Code:** `kudelma_core::signal::trigger`, `kudelma_core::signal::EdgeDetector`, `kudelma_core::signal::GateReader`.
 
 ## Gates and triggers
 
@@ -40,7 +40,7 @@ A trigger output is 1.0 for exactly one sample and 0.0 on every other sample:
 Eurorack modules usually send triggers as short pulses of a few milliseconds, and a pulse that long is easy to see on a scope. A fixed pulse looks friendly, but it fails in two ways.
 
 - **Close triggers merge.** At 48 kHz, 1 ms is 48 samples. Two triggers 20 samples apart would each start a 48-sample pulse, and the second starts while the first is still high. The input sees one long high, and so one trigger. A counter that counts bars would lose a bar. The arrangement features ([ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md)) count triggers, so a lost trigger is a wrong bar count.
-- **The length changes with the sample rate.** 1 ms is 48 samples at 48 kHz and 44.1 samples at 44.1 kHz. A fraction of a sample cannot be sent, so the pulse would differ by device. LoomDSP promises the same output for the same patch ([determinism](../../AGENTS.md#hard-rules)).
+- **The length changes with the sample rate.** 1 ms is 48 samples at 48 kHz and 44.1 samples at 44.1 kHz. A fraction of a sample cannot be sent, so the pulse would differ by device. Kudelma promises the same output for the same patch ([determinism](../../AGENTS.md#hard-rules)).
 
 The price of one sample is that it is invisible on a scope. That is a display problem, so the display solves it: scopes and cable activity stretch a trigger so people can see it. The signal on the cable stays one sample long.
 
@@ -70,7 +70,7 @@ Two things to know when you stretch a pulse:
 
 ## The first sample
 
-When a module starts, there is no sample before it. LoomDSP counts the one before the first as **low**. An input that is high from the very first sample fires once, on sample 0. *Why:* the transport's bar trigger fires on the first sample of bar 1. If the first sample did not count, a patch that starts at the beginning of a bar would miss bar 1. After `Module::reset` the input counts as low again.
+When a module starts, there is no sample before it. Kudelma counts the one before the first as **low**. An input that is high from the very first sample fires once, on sample 0. *Why:* the transport's bar trigger fires on the first sample of bar 1. If the first sample did not count, a patch that starts at the beginning of a bar would miss bar 1. After `Module::reset` the input counts as low again.
 
 ## Why two thresholds
 
@@ -97,7 +97,7 @@ A gate input asks one question: is this signal high? Compare asks the same quest
 
 The first sample matters here too. A Compare that starts while A is already above B has seen no crossing, so it fires nothing. That is the one place it differs from an edge detector, which fires when its input is high on its first sample: an edge detector reads a gate that may have been raised to start something, while a comparison that happens to be true has not crossed anything.
 
-## In LoomDSP
+## In Kudelma
 
 | Piece | What it does |
 |---|---|

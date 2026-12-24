@@ -8,7 +8,7 @@ Modules that make melodies and rhythms from a rule and a seed, so a living patch
 - **Requirements:** FR-LIB-28, NFR-SND-04. Catalogue entries MT-SEQ-04, MT-SEQ-08, MT-SEQ-09, and MT-SEQ-10.
 - **Background:** [Cellular automata](../learn/cellular-automata.md), [Markov chains](../learn/markov-chains.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
 - **Issues:** [#998](https://github.com/brylie/LoomDSP/issues/998).
-- **Code:** `loom_dsp::automaton` and `loom_dsp::markov`; `loom.seq.automaton` and `loom.seq.markov` in `loom-modules/src/gate/`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/loom-app/library/`, listed in `crates/loom-app/src/builtin.rs`, with their behaviour tests in `crates/loom-modules/tests/melody_builtins.rs`.
+- **Code:** `kudelma_dsp::automaton` and `kudelma_dsp::markov`; `core.seq.automaton` and `core.seq.markov` in `kudelma-modules/src/gate/`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/kudelma-app/library/`, listed in `crates/kudelma-app/src/builtin.rs`, with their behaviour tests in `crates/kudelma-modules/tests/melody_builtins.rs`.
 
 ## Goal
 
@@ -26,7 +26,7 @@ Each generator is one primitive with one job. Where a familiar device is a few e
 
 **Status:** Implemented. Agreed with the navigator on the plan for [#998](https://github.com/brylie/LoomDSP/issues/998) (2026-12-12). Brylie agreed the default rule (30) and the rule for a row that dies out (2026-12-13).
 
-`loom.seq.automaton`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
+`core.seq.automaton`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
 
 The module is in the gate set in the code, beside Euclidean rhythm, whose step follower and gate length it shares.
 
@@ -55,12 +55,12 @@ Theory: an elementary cellular automaton (S. Wolfram, "Statistical Mechanics of 
 - **Each voice and each side has its own row and stream** ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27).
 - **A state copy keeps the row, the step, and the gate.** Only the stream starts again from the seed, for the copy's own voice and side, as on Shift Register.
 - **No latency.** The outputs change on the frame the step does.
-- **The algorithm lives in `loom-dsp`** (`loom_dsp::automaton`), as a function from a row and a rule to the next row. A row is a bit mask of up to 32 cells, so a growth is shifts and a table lookup and allocates nothing. It is tested against the theory ([dsp algorithms](dsp-algorithms.md)).
+- **The algorithm lives in `kudelma-dsp`** (`kudelma_dsp::automaton`), as a function from a row and a rule to the next row. A row is a bit mask of up to 32 cells, so a growth is shifts and a table lookup and allocates nothing. It is tested against the theory ([dsp algorithms](dsp-algorithms.md)).
 - [Cellular automata](../learn/cellular-automata.md) explains the rule number, the four kinds of behaviour Wolfram describes, and a few rules to try: 30 and 45 never settle, 90 grows a nested triangle, 110 grows moving structures, 184 moves its live cells along like traffic, and 204 copies the row unchanged.
 
 Acceptance criteria:
 
-- [x] The step function matches the theory, on a ring wide enough that nothing wraps round in the rows tested: rule 90 from one cell gives Pascal's triangle mod 2, rule 30's centre column from one cell starts 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1 (OEIS A051023), rule 184 keeps the number of live cells, rule 204 keeps the row, and rule 0 kills it (test, in `loom-dsp`).
+- [x] The step function matches the theory, on a ring wide enough that nothing wraps round in the rows tested: rule 90 from one cell gives Pascal's triangle mod 2, rule 30's centre column from one cell starts 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1 (OEIS A051023), rule 184 keeps the number of live cells, rule 204 keeps the row, and rule 0 kills it (test, in `kudelma-dsp`).
 - [x] On a 16-cell ring, rule 90 from one cell matches a row worked by hand after the pattern has wrapped round the ring (test).
 - [x] Each of the 256 rules, applied to each of the eight three-cell rings with one cell set by case, gives the bit of the rule for that case (test).
 - [x] With nothing patched, one row plays per bar, a new row grows on each bar wrap with `grown`, and the first bar plays the start row (test).
@@ -79,7 +79,7 @@ Acceptance criteria:
 
 **Status:** Agreed with the navigator on 2026-12-13, from Brylie's direction ("start it on Western tonal music theory") and the [practitioner review](../research/2026-12-13-practitioner-review-markov-degrees.md): a chain over the patch scale's notes that starts from a style, and that learning adds to. Saving what it learns waits for a module that writes into its own data ([#311](https://github.com/brylie/LoomDSP/issues/311)). Its face reads a [module read-out](telemetry.md#module-read-outs).
 
-`loom.seq.markov`: plays a line in the patch scale, one note per step, each picked from chances that depend on the note before. The chances come from a style: published statistics of how melodies move. While Learn is on, each note played into it adds to them.
+`core.seq.markov`: plays a line in the patch scale, one note per step, each picked from chances that depend on the note before. The chances come from a style: published statistics of how melodies move. While Learn is on, each note played into it adds to them.
 
 The module is in the gate set in the code, beside Automaton, whose step follower and gate length it shares.
 
@@ -96,7 +96,7 @@ Theory: a first-order Markov chain over the notes of a register. A style weighs 
 | Read-out | For the face ([telemetry](telemetry.md#module-read-outs)): the register's notes in cents, the chance of each move out of the note now in thousandths, as the pick weighed them at the step, the learned count of every move while the learned moves apply, the note now, the note heard while learning, and whether Learn is on. |
 
 - **The register.** The notes it plays are the scale's notes from `lowest` up to `lowest + span`, ends included, over the patch tuning, at most 32 of them: past 32, the lowest 32. The scale is the patch's active scale, or the module's own (`scale`), as on Pitch Quantise. A scale with no notes in the register plays nothing until it has one. *Why a register and not degrees alone:* a degree does not say which way a line moves (is 7 to 1 a step up or a seventh down?), and a chain over seven degrees with no register drifts across 20 semitones in 48 notes where folk melodies span 13.6 ([review](../research/2026-12-13-practitioner-review-markov-degrees.md)).
-- **The style** weighs each move by three things, from `loom_theory::melody` ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)):
+- **The style** weighs each move by three things, from `kudelma_theory::melody` ([ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md)):
   - how well the note fits the key: the major profile when the scale has a note within 50 cents of a major third above its root, and the minor profile otherwise, read at the note's nearest semitone above the root;
   - the size of the move in cents, on a normal curve;
   - the note's distance from the middle of the register, on a normal curve.
@@ -121,14 +121,14 @@ Theory: a first-order Markov chain over the notes of a register. A style weighs 
 - **Each voice and each side is its own copy** ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27): `pitch` and `played` are per channel, so a polyphonic cable runs one copy per voice, and each copy learns its own voice. Learning chords is out of scope.
 - **A state copy keeps the learned moves, the note, and the stream.** A copy that runs on another channel starts that channel's stream when it first runs.
 - **No latency.** The outputs change on the frame the step does. A note learned on the frame of a step is in the table for that step's pick.
-- **The table lives in `loom-dsp`** (`loom_dsp::markov::Chain`): fixed counts over at most 32 notes, and a pick that adds a prior row to a row of counts, so learning and picking allocate nothing.
+- **The table lives in `kudelma-dsp`** (`kudelma_dsp::markov::Chain`): fixed counts over at most 32 notes, and a pick that adds a prior row to a row of counts, so learning and picking allocate nothing.
 - The example `patch-library/patches/markov-learner.ron` plays Folk at once and learns from the built-in Changing melody.
 - [Markov chains](../learn/markov-chains.md) explains the table, the styles, and why the line sounds like a melody.
 
 Acceptance criteria:
 
-- [x] A blended pick follows the prior's shares, the prior counts as `weight` moves, and a state past the prior row is never picked (test, in `loom-dsp`).
-- [x] The styles carry the published profiles and variances, a step outweighs a leap, and the range pulls toward the middle (test, in `loom-theory`).
+- [x] A blended pick follows the prior's shares, the prior counts as `weight` moves, and a state past the prior row is never picked (test, in `kudelma-dsp`).
+- [x] The styles carry the published profiles and variances, a step outweighs a leap, and the range pulls toward the middle (test, in `kudelma-theory`).
 - [x] With nothing patched, it plays the root nearest the middle on its first step, and every note is in the scale and the register (`gate/markov/tests.rs`: `it_plays_the_style_at_once_in_the_scale_and_register`); a register with no scale note plays nothing (`an_empty_register_plays_nothing`).
 - [x] Over 4,000 steps of Folk in C major, more than half the moves are 2 semitones or less; Even gives fewer (`folk_moves_mostly_by_step`).
 - [x] A key change moves the line at the next step, into the new scale (`a_key_change_moves_the_line`).
@@ -162,13 +162,13 @@ A new random note on each clock.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `loom.clock.clock` | note 1/8 | trigger into Notes `trigger` and Patch output `trigger`; gate into Patch output `gate` |
-| Notes | `loom.mod.random` | low 0, high 1, Jump | Patch input `reset` into `reset`; out into Spread `a` |
-| Span | `loom.pitch.constant` | 24 st | into Spread `b` |
-| Spread | `loom.math.multiply` | | into Raise `a` |
-| Lowest | `loom.pitch.constant` | 0 st | into Raise `b` |
-| Raise | `loom.math.add` | | into Pitch Quantiser `in` |
-| Pitch Quantiser | `loom.pitch.quantise` | Continuous, Patch scale | into Patch output `pitch` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Notes `trigger` and Patch output `trigger`; gate into Patch output `gate` |
+| Notes | `core.mod.random` | low 0, high 1, Jump | Patch input `reset` into `reset`; out into Spread `a` |
+| Span | `core.pitch.constant` | 24 st | into Spread `b` |
+| Spread | `core.math.multiply` | | into Raise `a` |
+| Lowest | `core.pitch.constant` | 0 st | into Raise `b` |
+| Raise | `core.math.add` | | into Pitch Quantiser `in` |
+| Pitch Quantiser | `core.pitch.quantise` | Continuous, Patch scale | into Patch output `pitch` |
 
 - **Surface, in order:** `note`, `lowest`, `span`, `mode` (Move: Jump or Walk), `walk size` (Walk: the largest move, as a share of the span), `seed`.
 - **Jump** picks any note in the range each time. **Walk** moves at most Walk from the last note, which gives a line that wanders, as a random walk does.
@@ -179,8 +179,8 @@ A loop of notes that slowly changes as it goes round.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `loom.clock.clock` | note 1/8 | trigger into Loop `clock` and Patch output `trigger`; gate into Patch output `gate` |
-| Loop | `loom.logic.shift-register` | Values, Loop, length 8, change 10% | Patch input `reset` into `reset`; Out 1 into Spread `a` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Loop `clock` and Patch output `trigger`; gate into Patch output `gate` |
+| Loop | `core.logic.shift-register` | Values, Loop, length 8, change 10% | Patch input `reset` into `reset`; Out 1 into Spread `a` |
 | Span, Spread, Lowest, Raise, Pitch Quantiser | as in Scale melody | | |
 
 - **Surface, in order:** `note`, `length` (1 to 16 notes), `change` (the chance that the note coming round is replaced), `lowest`, `span`, `seed`.
@@ -188,7 +188,7 @@ A loop of notes that slowly changes as it goes round.
 
 ### Acceptance criteria
 
-- [x] Both read, flatten, credit LoomDSP contributors under CC0-1.0, hold no link, and equal their example patches (`builtin/tests.rs`: `every_builtin_reads_flattens_and_has_no_links`).
+- [x] Both read, flatten, credit Kudelma contributors under CC0-1.0, hold no link, and equal their example patches (`builtin/tests.rs`: `every_builtin_reads_flattens_and_has_no_links`).
 - [x] Inside and on the canvas, no tile overlaps another, and no caption on the panel is cut (`builtins_have_no_overlap_and_no_cut_caption`).
 - [x] Scale melody plays a whole semitone within its range on each eighth, the same at buffer sizes 77 and 512, and another line from another seed (`melody_builtins.rs`: `scale_melody_plays_semitones_in_its_range`).
 - [x] Lowest and Span set the range, and a walk moves at most Walk of the span (`scale_melody_follows_lowest_and_span_and_walks`).

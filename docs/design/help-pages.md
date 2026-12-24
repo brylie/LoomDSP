@@ -3,11 +3,11 @@
 Every built-in module has a Markdown help page, generated from its descriptor, so learners can read what a module does, what each port and parameter means, and how to use it.
 
 - **Kind:** living specification.
-- **Status:** Agreed and Implemented, M1. The command (`loom modules --markdown DIR` and `--check`), the folder `docs/modules/`, the marker line, and the stale-page test were agreed in review of [#385](https://github.com/brylie/LoomDSP/pull/385). The family icon in the help overlay is Agreed at the M2.5 plan sign-off and Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) (2026-11-30).
+- **Status:** Agreed and Implemented, M1. The command (`kudelma modules --markdown DIR` and `--check`), the folder `docs/modules/`, the marker line, and the stale-page test were agreed in review of [#385](https://github.com/brylie/LoomDSP/pull/385). The family icon in the help overlay is Agreed at the M2.5 plan sign-off and Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) (2026-11-30).
 - **Decision behind it:** none of its own. Builds on [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (ports and parameters carry their own text) and [ADR-0018](../adr/0018-clean-room-module-development.md) (our own words).
 - **Use case and requirements:** FR-LIB-11.
 - **Issues:** [#43](https://github.com/brylie/LoomDSP/issues/43), [#388](https://github.com/brylie/LoomDSP/issues/388), [#451](https://github.com/brylie/LoomDSP/issues/451).
-- **Code:** `crates/loom-cli/src/help_pages.rs`, `crates/loom-core/src/descriptor/reference.rs` (the shared model and the example's finder), the `--markdown` option of `loom modules` in `crates/loom-cli/src/main.rs`. Pages: [`docs/modules/`](../modules/README.md).
+- **Code:** `crates/kudelma-cli/src/help_pages.rs`, `crates/kudelma-core/src/descriptor/reference.rs` (the shared model and the example's finder), the `--markdown` option of `kudelma modules` in `crates/kudelma-cli/src/main.rs`. Pages: [`docs/modules/`](../modules/README.md).
 
 ## Goal
 
@@ -17,7 +17,7 @@ The descriptor already holds this: each port and parameter has a label, a one-se
 
 ## Behaviour
 
-`loom modules --markdown DIR` writes one page per registered module into `DIR`, named after the module's ID (`loom.filter.multimode.md`), and an index, `README.md`. The repository's pages live in `docs/modules/`. `mise run help-pages` regenerates them. With `--check`, the command writes nothing and exits with an error if any page is out of date, for scripts.
+`kudelma modules --markdown DIR` writes one page per registered module into `DIR`, named after the module's ID (`core.filter.multimode.md`), and an index, `README.md`. The repository's pages live in `docs/modules/`. `mise run help-pages` regenerates them. With `--check`, the command writes nothing and exits with an error if any page is out of date, for scripts.
 
 The same command writes one page per registered slot role from its role descriptor. It lists the required and optional ports and parameters, and links to the registered modules that fill the role. Each module page links to any roles its descriptor declares. The index lists the roles after the module families.
 
@@ -31,7 +31,7 @@ A page has two parts:
 The marker line is:
 
 ```markdown
-<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+<!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 ```
 
 The index lists every module by family, in the module browser's order ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), with its name, ID, and description, and links to its page. It is all generated.
@@ -53,11 +53,11 @@ The index lists every module by family, in the module browser's order ([ADR-0029
    ```
    ````
 
-   It lives in the hand-written notes, below the marker line, so the person who writes a module's notes writes it, and `loom modules --markdown` keeps it as it keeps the rest of the notes. Markdown viewers read the first word, `ron`, so the block still shows as RON. A page has at most one example block. Other `ron` blocks are shown as code and never opened. A test fails, naming the page, when a page's notes have a `ron` block but no `ron example` block, two example blocks, or an example that does not parse, hold the module, and load with the registry (`help_pages.rs` tests; the app's `bundled_help_examples_load`). Fences are backtick fences at the start of a line. *Why:* a first-block rule would open a snippet written above the example, and nothing would fail.
+   It lives in the hand-written notes, below the marker line, so the person who writes a module's notes writes it, and `kudelma modules --markdown` keeps it as it keeps the rest of the notes. Markdown viewers read the first word, `ron`, so the block still shows as RON. A page has at most one example block. Other `ron` blocks are shown as code and never opened. A test fails, naming the page, when a page's notes have a `ron` block but no `ron example` block, two example blocks, or an example that does not parse, hold the module, and load with the registry (`help_pages.rs` tests; the app's `bundled_help_examples_load`). Fences are backtick fences at the start of a line. *Why:* a first-block rule would open a snippet written above the example, and nothing would fail.
 
 ## Acceptance criteria
 
-- [x] `loom modules --markdown DIR` writes one page per module and an index. `loom modules --help` describes the option.
+- [x] `kudelma modules --markdown DIR` writes one page per module and an index. `kudelma modules --help` describes the option.
 - [x] Each page lists ports with label, name, signal type, and unconnected default (outputs: polarity), and parameters with label, name, range, unit, and default.
 - [x] Text below the marker survives regeneration, and a second run writes nothing (`regenerating_keeps_notes`).
 - [x] A page without the marker and a page of an unknown module are kept and reported (`unmarked_and_unknown_pages_are_kept`).
@@ -80,13 +80,13 @@ The overlay has a fixed title row with **Close**, and one scrolling body in read
 
 **With M2.5** ([#944](https://github.com/brylie/LoomDSP/issues/944)): the family line starts with the family's icon, 12 px, before the family word, as in a module browser row ([visual system, Family icons](visual-system.md#family-icons)). The icon has no node of its own; the family word is the text a screen reader reads. The generated pages in `docs/modules/` name the family in words, as they do now, and draw no icon (navigator, 2026-11-30). *Why:* a Markdown page would need an image file for each icon, a second copy of the drawing that can drift from the style definition, and the word already says the family.
 
-The view builds its description, port and parameter information from the module descriptor through the same plain-data model the generated page uses (`ModuleDescriptor::reference`, in `loom-core`), so both show the same labels, descriptions, signal types, unconnected values, polarities, ranges, units, choices, and defaults; each lays them out in its own way (#451). It shows the hand-written notes as Markdown, split around the reference sections as above. Notes and example patches are bundled at compile time, so help works without the repository or a network connection. It does not add a separate link to the GitHub page.
+The view builds its description, port and parameter information from the module descriptor through the same plain-data model the generated page uses (`ModuleDescriptor::reference`, in `kudelma-core`), so both show the same labels, descriptions, signal types, unconnected values, polarities, ranges, units, choices, and defaults; each lays them out in its own way (#451). It shows the hand-written notes as Markdown, split around the reference sections as above. Notes and example patches are bundled at compile time, so help works without the repository or a network connection. It does not add a separate link to the GitHub page.
 
 When a module has an example, **Open example** opens it as a new patch. It uses the usual unsaved-changes prompt before replacing the current patch. A module without an example has no Open example action. The view has a plain-data model exposed through `App::ui_snapshot()` and `--dump-ui`. Use `--select ID --show-help` with `--dump-ui` or `--screenshot-window` to inspect it without a window. Links to other module pages open their bundled help; links to other documents report that they are not bundled.
 
 ### Keys, links, and focus
 
-**Status:** Agreed and built (2026-11-21): help is a panel of `loom-ui` (`help/panel.rs`).
+**Status:** Agreed and built (2026-11-21): help is a panel of `kudelma-ui` (`help/panel.rs`).
 
 Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)).
 

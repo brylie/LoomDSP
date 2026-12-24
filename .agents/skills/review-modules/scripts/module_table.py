@@ -2,7 +2,7 @@
 """Flatten the module help pages into one table, and print views of it.
 
 The module audit skill (.agents/skills/review-modules) reads this report. It
-reads `docs/modules/*.md` (the part `loom modules --markdown` generates), the
+reads `docs/modules/*.md` (the part `kudelma modules --markdown` generates), the
 example and library patches, and the patches inside the help pages. It builds
 nothing and writes nothing in the repository.
 
@@ -25,7 +25,7 @@ import sys
 
 MARKER = "<!-- Hand-written"
 PAGES = "docs/modules"
-PATCH_FOLDERS = ["examples/patches", "crates/loom-app/library"]
+PATCH_FOLDERS = ["examples/patches", "crates/kudelma-app/library"]
 ROW = re.compile(r"^\| \*\*(.+?)\*\* \(`(.+?)`\) \| (.*?) \| (.*?) \| (.*) \|$")
 ROLE_ROW = re.compile(r"^\| (.+?) \(`(.+?)`\) \| (.*) \|$")
 RANGE = re.compile(r"^(−∞|[-+]?[\d.]+) to ([-+]?[\d.]+)\s*([^,.\d][^,.]*)?")
@@ -63,12 +63,12 @@ def parse_range(text):
 def read_pages(folder):
     """Every module and role page under `folder`, as plain records."""
     modules, roles = [], []
-    for path in sorted(glob.glob(os.path.join(folder, "loom.*.md"))):
+    for path in sorted(glob.glob(os.path.join(folder, "core.*.md"))):
         text = open(path, encoding="utf-8").read()
         generated, _, notes = text.partition(MARKER)
         ident = os.path.basename(path)[:-3]
         label = generated.split("\n", 1)[0].lstrip("# ").strip()
-        if ident.startswith("loom.role."):
+        if ident.startswith("core.role."):
             role = {"id": ident, "label": label, "rows": [], "fillers": []}
             section = None
             for line in generated.split("\n"):
@@ -133,8 +133,8 @@ def table(head, rows, limit=None):
 
 
 def short(ident):
-    """A module ID without its `loom.` prefix."""
-    return ident.removeprefix("loom.")
+    """A module ID without its `core.` prefix."""
+    return ident.removeprefix("core.")
 
 
 FULL = False
@@ -172,26 +172,26 @@ def report(modules, roles, args):
         f"{group(short(m['id']) for m in modules if not m['has_notes']) or 'none'}.\n")
 
     say("## Checks run\n")
-    if args.loom:
-        check = subprocess.run([args.loom, "modules", "--markdown", PAGES, "--check"],
+    if args.kudelma:
+        check = subprocess.run([args.kudelma, "modules", "--markdown", PAGES, "--check"],
                                capture_output=True, text=True)
         last = subprocess.run(["git", "log", "-1", "--format=%ct", "--", "crates", "Cargo.lock"],
                               capture_output=True, text=True).stdout.strip()
-        stale = last.isdigit() and os.path.getmtime(args.loom) < int(last)
-        say(f"- Tool: `{args.loom}`, " + ("built BEFORE the last commit that changed `crates`: rebuild it "
+        stale = last.isdigit() and os.path.getmtime(args.kudelma) < int(last)
+        say(f"- Tool: `{args.kudelma}`, " + ("built BEFORE the last commit that changed `crates`: rebuild it "
             "before trusting a check or a render." if stale else "built after the last commit that changed `crates`."))
-        say(f"- `loom modules --markdown {PAGES} --check`: exit {check.returncode}. "
+        say(f"- `kudelma modules --markdown {PAGES} --check`: exit {check.returncode}. "
             f"{(check.stdout + check.stderr).strip().splitlines()[-1] if (check.stdout + check.stderr).strip() else ''}")
         failed = []
         patches = [p for f in PATCH_FOLDERS for p in sorted(glob.glob(os.path.join(f, "*.ron")))]
         for patch in patches:
-            if subprocess.run([args.loom, "check", patch], capture_output=True).returncode != 0:
+            if subprocess.run([args.kudelma, "check", patch], capture_output=True).returncode != 0:
                 failed.append(patch)
-        say(f"- `loom check` on {len(patches)} patches: {len(failed)} failed. {group(failed)}\n")
+        say(f"- `kudelma check` on {len(patches)} patches: {len(failed)} failed. {group(failed)}\n")
     else:
-        say("- Not run: whether the pages match the descriptors, and `loom check` on the patches. "
-            "No release `loom` was found in this worktree's target folder: build it "
-            "(`cargo build --release -p loom-cli`) or pass `--loom PATH`. Until then the table is "
+        say("- Not run: whether the pages match the descriptors, and `kudelma check` on the patches. "
+            "No release `kudelma` was found in this worktree's target folder: build it "
+            "(`cargo build --release -p kudelma-cli`) or pass `--kudelma PATH`. Until then the table is "
             "what the pages say, which may be older than the code.\n")
 
     say("## Families and categories\n")
@@ -396,13 +396,13 @@ def report(modules, roles, args):
     return "\n".join(out)
 
 
-def built_loom():
-    """The release `loom` in this worktree's own target folder, if it is built."""
+def built_kudelma():
+    """The release `kudelma` in this worktree's own target folder, if it is built."""
     found = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1"], capture_output=True, text=True)
     if found.returncode != 0:
         return None
     target = re.search(r'"target_directory":"(.*?)"', found.stdout)
-    path = os.path.join(target.group(1), "release", "loom") if target else ""
+    path = os.path.join(target.group(1), "release", "kudelma") if target else ""
     return path if os.path.isfile(path) else None
 
 
@@ -423,14 +423,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pages", default=PAGES, help="the folder of help pages (default docs/modules)")
     parser.add_argument("--tsv", help="also write the flat table here, one line per port, parameter, and widget")
-    parser.add_argument("--loom", help="a `loom` binary built at this commit, to check the pages are current and run "
-                                       "`loom check` on every patch (default: the release build in this worktree's target folder)")
+    parser.add_argument("--kudelma", help="a `kudelma` binary built at this commit, to check the pages are current and run "
+                                       "`kudelma check` on every patch (default: the release build in this worktree's target folder)")
     parser.add_argument("--full", action="store_true", help="print every row of the long tables")
     args = parser.parse_args()
     global FULL
     FULL = args.full
-    if args.loom is None:
-        args.loom = built_loom()
+    if args.kudelma is None:
+        args.kudelma = built_kudelma()
     modules, roles = read_pages(args.pages)
     if args.tsv:
         write_tsv(modules, args.tsv)

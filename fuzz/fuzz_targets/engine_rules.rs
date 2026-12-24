@@ -21,7 +21,7 @@ use std::sync::{Arc, LazyLock};
 static ALLOCATOR: AllocDisabler = AllocDisabler;
 
 /// Every built-in module, built once.
-static REGISTRY: LazyLock<Arc<loom_core::Registry>> = LazyLock::new(loom_modules::registry);
+static REGISTRY: LazyLock<Arc<kudelma_core::Registry>> = LazyLock::new(kudelma_modules::registry);
 
 fuzz_target!(|session: graph::Session| {
     let whole = graph::play(&REGISTRY, &session, 1024);

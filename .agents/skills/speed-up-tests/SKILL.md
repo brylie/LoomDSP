@@ -1,6 +1,6 @@
 ---
 name: speed-up-tests
-description: Make the slowest LoomDSP tests fast without weakening what they prove, and deliver one pull request with a before and after table. Finds the slow tests from CI's per-test times (the Coverage job most of all) and a local run, measures each one alone with the load beside it, profiles the slowest, fixes the cause (a slow harness, a quadratic in the code under test, a render longer than the theory needs, a real sleep, an unoptimised dependency), splits what is left into parts that nextest runs side by side, checks that each test still fails a mutant, updates any spec line that names the test's numbers, and measures again. Use whenever the user runs /speed-up-tests, or asks to "make the tests faster", "fix the slow tests", "shorten this test", "cut the coverage job's time", "split this test", or names a test that takes too long, even if they don't say "speed up". Accepts test names, a crate, a CI run, or nothing for the slowest in the latest CI run. Not for a report without fixes (that is review-tests).
+description: Make the slowest Kudelma tests fast without weakening what they prove, and deliver one pull request with a before and after table. Finds the slow tests from CI's per-test times (the Coverage job most of all) and a local run, measures each one alone with the load beside it, profiles the slowest, fixes the cause (a slow harness, a quadratic in the code under test, a render longer than the theory needs, a real sleep, an unoptimised dependency), splits what is left into parts that nextest runs side by side, checks that each test still fails a mutant, updates any spec line that names the test's numbers, and measures again. Use whenever the user runs /speed-up-tests, or asks to "make the tests faster", "fix the slow tests", "shorten this test", "cut the coverage job's time", "split this test", or names a test that takes too long, even if they don't say "speed up". Accepts test names, a crate, a CI run, or nothing for the slowest in the latest CI run. Not for a report without fixes (that is review-tests).
 argument-hint: "[test names, a crate, a CI run ID, or nothing]"
 ---
 
@@ -49,7 +49,7 @@ On macOS, run the test binary alone and sample it (`$BIN NAME --exact --test-thr
 
 | Cause | Sign in the profile | Fix |
 |---|---|---|
-| **Harness overhead** | `malloc`, `free`, `memmove`, setup per block, outside the module's `process` | Reuse buffers and tables across blocks; walk sorted changes by index (`loom_core::testing::Runner`, `loom-test`'s `run_span`) |
+| **Harness overhead** | `malloc`, `free`, `memmove`, setup per block, outside the module's `process` | Reuse buffers and tables across blocks; walk sorted changes by index (`kudelma_core::testing::Runner`, `kudelma-test`'s `run_span`) |
 | **Quadratic in the code under test** | A scan per item: `iter().any`, `find` over all, `contains_key` inside a loop over all | Fix the production code. Use the one-pass helper if one exists. Add a test that compares the new code with the plain scan on random inputs, and check that a mutant fails it |
 | **Unoptimised dependency** | Time in a third-party crate's bounds or precondition checks | Third-party crates build at level 2 in tests. For one that is still hot, `[profile.dev.package.NAME] opt-level = 3` in the root `Cargo.toml`, as `rtrb`, `ron`, `serde_core`, and `spdx` have |
 | **Real sleep or timeout** | Wall time with no CPU | Inject the limit or the clock (as `Clipboard::with_read_limit` does) |
@@ -60,7 +60,7 @@ On macOS, run the test binary alone and sample it (`$BIN NAME --exact --test-thr
 
 nextest runs each test in its own process, side by side, so a sweep split into parts finishes in the time of its slowest part.
 
-- Turn the test into a module with the old name, holding `part_1` to `part_N`, each running the items whose index leaves `part` over when divided by N. `tests/common/mod.rs` in `loom-modules` has `in_part` and the `in_parts!` macro. Elsewhere, write the parts by hand with a `const _: () = assert!(PARTS == N)`.
+- Turn the test into a module with the old name, holding `part_1` to `part_N`, each running the items whose index leaves `part` over when divided by N. `tests/common/mod.rs` in `kudelma-modules` has `in_part` and the `in_parts!` macro. Elsewhere, write the parts by hand with a `const _: () = assert!(PARTS == N)`.
 - Give each part its own seed from the item (for example the item's index), so its cases do not depend on how the items are split.
 - An assertion over the whole sweep, such as "every kind was seen", becomes a test of its own that stops as soon as it has seen everything.
 - If one item dominates, spread that item's cases over the parts instead (as the inspector test does with the large example patch).

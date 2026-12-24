@@ -1,10 +1,10 @@
 # Pitch at 0.1 per octave
 
-How LoomDSP writes pitch as a number on a cable, how that relates to 1 volt per octave, why the scale keeps 20 octaves between -1 and 1, and how to convert to hertz and MIDI notes. For musicians and developers who patch pitch.
+How Kudelma writes pitch as a number on a cable, how that relates to 1 volt per octave, why the scale keeps 20 octaves between -1 and 1, and how to convert to hertz and MIDI notes. For musicians and developers who patch pitch.
 
 - **Kind:** explainer.
 - **Used by:** [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signal model), [Feedback FM](feedback-fm.md).
-- **Code:** `loom_core::signal::pitch` (`to_hz`, `from_hz`, `from_midi_note`, `to_midi_note`).
+- **Code:** `kudelma_core::signal::pitch` (`to_hz`, `from_hz`, `from_midi_note`, `to_midi_note`).
 
 ## Why pitch is exponential
 
@@ -14,7 +14,7 @@ So a pitch cable carries the **octave count**. Adding 1 octave to any note gives
 
 ## The scale
 
-LoomDSP uses **0.1 per octave**, with **0.0 = middle C** (MIDI note 60, 261.63 Hz).
+Kudelma uses **0.1 per octave**, with **0.0 = middle C** (MIDI note 60, 261.63 Hz).
 
 | Pitch value | Octaves from middle C | Note | Frequency |
 |---|---|---|---|
@@ -28,7 +28,7 @@ One semitone is 0.1 / 12, about 0.00833.
 
 ### Why 0.1 and not 1
 
-Every cable in LoomDSP lives in a range around -1 to 1 (an LFO swings that far, an envelope goes 0 to 1). With the "1.0 = 10 V" model of [ADR-0007](../adr/0007-polymorphic-signal-model.md), 0.1 is exactly **1 V per octave**. A Eurorack player's intuition carries over.
+Every cable in Kudelma lives in a range around -1 to 1 (an LFO swings that far, an envelope goes 0 to 1). With the "1.0 = 10 V" model of [ADR-0007](../adr/0007-polymorphic-signal-model.md), 0.1 is exactly **1 V per octave**. A Eurorack player's intuition carries over.
 
 And 0.1 per octave means the full range of -1 to 1 covers **20 octaves**: 10 up and 10 down from middle C. That is about 0.26 Hz to 268 kHz, wider than hearing (about 20 Hz to 20 kHz, ten octaves). So pitch fits in the same range as every other signal. An LFO into a pitch input needs no scaling module, and a pitch can modulate a filter or a level. At 1 per octave, a normal signal of -1 to 1 would only reach one octave and 20 octaves would not fit. The cost is the opposite surprise: a full-range LFO into pitch swings **10 octaves** each way. That is why the modulation depth exists ([modulation](modulation-without-cables.md)), and why a feedback depth of 1 is far from gentle ([Feedback FM](feedback-fm.md)).
 

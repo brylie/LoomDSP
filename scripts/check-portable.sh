@@ -30,7 +30,7 @@
 set -eu
 
 if [ "$#" -eq 0 ]; then
-    set -- crates/loom-core crates/loom-midi crates/loom-codecs crates/loom-dsp crates/loom-theory crates/loom-modules crates/loom-patch crates/loom-picture crates/loom-rt crates/loom-web
+    set -- crates/kudelma-core crates/kudelma-midi crates/kudelma-codecs crates/kudelma-dsp crates/kudelma-theory crates/kudelma-modules crates/kudelma-patch crates/kudelma-picture crates/kudelma-rt crates/kudelma-web
 fi
 
 word='([^A-Za-z0-9_]|$)'
@@ -78,6 +78,6 @@ found=$(printf '%s' "$matches" | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*//' || tr
 if [ -n "$found" ]; then
     echo "$found"
     echo "A portable crate uses files, processes, threads, or a clock (AGENTS.md, hard rule 6)." >&2
-    echo "Move the code to a desktop crate, such as loom-app, and pass the result in." >&2
+    echo "Move the code to a desktop crate, such as kudelma-app, and pass the result in." >&2
     exit 1
 fi

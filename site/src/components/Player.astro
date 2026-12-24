@@ -1,5 +1,5 @@
 ---
-// Plays a patch with the LoomDSP engine in the page (docs/design/web-player.md).
+// Plays a patch with the Kudelma engine in the page (docs/design/web-player.md).
 // Nothing is downloaded until Start. Without JavaScript, the panel says so.
 import Cover from "./Cover.astro";
 import { preview } from "../lib/preview.js";
@@ -101,10 +101,10 @@ const settings = preview(path, controls, example);
     };
 
     const fail = (reason: string) => {
-      console.error(`LoomDSP player: ${reason}`);
+      console.error(`Kudelma player: ${reason}`);
       close();
       set(false);
-      status.textContent = "Live playback failed. You can open this patch in LoomDSP.";
+      status.textContent = "Live playback failed. You can open this patch in Kudelma.";
     };
 
     /** Loads everything and resolves when the patch is ready to sound. An
@@ -141,7 +141,7 @@ const settings = preview(path, controls, example);
 
     button.addEventListener("click", async () => {
       if (loading || playing) return stop();
-      document.dispatchEvent(new CustomEvent("loom:sound"));
+      document.dispatchEvent(new CustomEvent("kudelma:sound"));
       button.setAttribute("aria-busy", "true");
       const attempt = new AbortController();
       try {
@@ -167,6 +167,6 @@ const settings = preview(path, controls, example);
     sliders.forEach((slider, index) =>
       slider.addEventListener("input", () => node?.port.postMessage({ index, position: slider.valueAsNumber })),
     );
-    document.addEventListener("loom:sound", stop);
+    document.addEventListener("kudelma:sound", stop);
   }
 </script>

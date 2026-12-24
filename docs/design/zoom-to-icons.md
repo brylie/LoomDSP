@@ -8,7 +8,7 @@ Zoom out, and each module becomes its icon while the player's own layout closes 
 - **Use case and requirements:** FR-CANVAS-11, FR-CANVAS-13, NFR-UX-07. With this spec, the farthest step of FR-CANVAS-11 changes.
 - **Prior art:** semantic zoom, from information visualisation research: zooming out changes what is drawn, and not only its size. Online maps do it. The order-keeping layout is the one-dimensional compaction used in graph drawing and circuit layout, one axis at a time.
 - **Issues:** None.
-- **Code:** the tightened layout is `tight.rs` in `loom-picture`, and `Drawing::placed` draws it with the library picture's lines. The canvas side is `icons.rs` and its folder in `loom-canvas`: the view, its camera, its keys, and its geometry. `loom-app`'s `canvas/icons.rs` builds the map from the level on screen.
+- **Code:** the tightened layout is `tight.rs` in `kudelma-picture`, and `Drawing::placed` draws it with the library picture's lines. The canvas side is `icons.rs` and its folder in `kudelma-canvas`: the view, its camera, its keys, and its geometry. `kudelma-app`'s `canvas/icons.rs` builds the map from the level on screen.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -126,7 +126,7 @@ The rules above, run on the top level of all library patches, with the real tile
 | Patches that fit whole on a canvas of 1,280 by 720 px | 41 of 80 | 75 of 80 |
 | Lines that go behind an icon | | 30 of 953 |
 
-The numbers come from `library_patches_fit_in_icons_view` in `loom-app`, which prints them.
+The numbers come from `library_patches_fit_in_icons_view` in `kudelma-app`, which prints them.
 
 ## Acceptance criteria
 

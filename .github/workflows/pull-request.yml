@@ -58,7 +58,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Title and size
         env:
-          LOOM_HARNESS_BASE: HEAD^1
+          KUDELMA_HARNESS_BASE: HEAD^1
         run: sh scripts/harness.sh pr
       - name: Label from the title
         if: ${{ !cancelled() }}

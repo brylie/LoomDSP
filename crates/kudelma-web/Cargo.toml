@@ -1,0 +1,27 @@
+[package]
+name = "kudelma-web"
+description = "Plays a Kudelma patch in a web page: the engine in one WebAssembly file, for one audio worklet."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "modular", "synthesizer", "webassembly"]
+categories = ["multimedia::audio", "wasm"]
+publish = false
+
+# `cdylib` is the WebAssembly file the page loads. `rlib` is the same code for
+# the tests.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# The engine, the modules, and the patch file. Nothing from the desktop.
+[dependencies]
+kudelma-core.workspace = true
+kudelma-modules.workspace = true
+kudelma-patch.workspace = true
+
+[lints]
+workspace = true

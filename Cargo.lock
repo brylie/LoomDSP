@@ -1977,6 +1977,269 @@ dependencies = [
 ]
 
 [[package]]
+name = "kudelma-analysis"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "kudelma-core",
+ "kudelma-dsp",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "kudelma-app"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "accesskit_consumer",
+ "clap",
+ "criterion",
+ "etcetera",
+ "jiff",
+ "known-folders",
+ "kudelma-analysis",
+ "kudelma-app",
+ "kudelma-canvas",
+ "kudelma-codecs",
+ "kudelma-core",
+ "kudelma-dsp",
+ "kudelma-host-desktop",
+ "kudelma-modules",
+ "kudelma-patch",
+ "kudelma-picture",
+ "kudelma-style",
+ "kudelma-test",
+ "kudelma-theory",
+ "kudelma-ui",
+ "kudelma-ui-core",
+ "libc",
+ "png",
+ "pollster",
+ "pulldown-cmark",
+ "rfd",
+ "ron",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "wgpu",
+ "windows-sys 0.61.2",
+ "winit",
+]
+
+[[package]]
+name = "kudelma-canvas"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "kudelma-style",
+ "kudelma-ui",
+ "kudelma-ui-core",
+ "naga",
+ "wgpu",
+]
+
+[[package]]
+name = "kudelma-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "ctrlc",
+ "hound",
+ "jiff",
+ "kudelma-analysis",
+ "kudelma-codecs",
+ "kudelma-core",
+ "kudelma-host-desktop",
+ "kudelma-modules",
+ "kudelma-patch",
+ "kudelma-picture",
+ "kudelma-rt",
+ "kudelma-style",
+ "kudelma-test",
+ "kudelma-ui-core",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "kudelma-codecs"
+version = "0.1.0"
+dependencies = [
+ "claxon",
+ "criterion",
+]
+
+[[package]]
+name = "kudelma-core"
+version = "0.1.0"
+dependencies = [
+ "assert_no_alloc",
+ "kudelma-dsp",
+ "kudelma-midi",
+ "kudelma-rt",
+ "kudelma-theory",
+ "rtrb",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "kudelma-dsp"
+version = "0.1.0"
+dependencies = [
+ "assert_no_alloc",
+]
+
+[[package]]
+name = "kudelma-host-desktop"
+version = "0.1.0"
+dependencies = [
+ "block2 0.6.2",
+ "cpal",
+ "kudelma-analysis",
+ "kudelma-codecs",
+ "kudelma-core",
+ "kudelma-modules",
+ "kudelma-patch",
+ "kudelma-rt",
+ "kudelma-test",
+ "kudelma-theory",
+ "libc",
+ "midir",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "rtrb",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "kudelma-lab"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "kudelma-analysis",
+ "kudelma-dsp",
+ "png",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "kudelma-midi"
+version = "0.1.0"
+
+[[package]]
+name = "kudelma-modules"
+version = "0.1.0"
+dependencies = [
+ "assert_no_alloc",
+ "criterion",
+ "kudelma-analysis",
+ "kudelma-core",
+ "kudelma-dsp",
+ "kudelma-modules",
+ "kudelma-patch",
+ "kudelma-rt",
+ "kudelma-test",
+ "kudelma-theory",
+]
+
+[[package]]
+name = "kudelma-patch"
+version = "0.1.0"
+dependencies = [
+ "kudelma-core",
+ "kudelma-dsp",
+ "kudelma-modules",
+ "ron",
+ "serde",
+ "spdx",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "kudelma-picture"
+version = "0.1.0"
+dependencies = [
+ "kudelma-core",
+ "kudelma-modules",
+ "kudelma-patch",
+ "kudelma-style",
+ "kudelma-ui-core",
+]
+
+[[package]]
+name = "kudelma-rt"
+version = "0.1.0"
+
+[[package]]
+name = "kudelma-style"
+version = "0.1.0"
+dependencies = [
+ "kudelma-ui-core",
+ "serde_json",
+]
+
+[[package]]
+name = "kudelma-test"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "kudelma-analysis",
+ "kudelma-core",
+ "tempfile",
+]
+
+[[package]]
+name = "kudelma-theory"
+version = "0.1.0"
+dependencies = [
+ "assert_no_alloc",
+]
+
+[[package]]
+name = "kudelma-ui"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "accesskit_winit",
+ "arboard",
+ "bytemuck",
+ "etagere",
+ "fontique",
+ "kudelma-ui-core",
+ "naga",
+ "objc2-app-kit 0.3.2",
+ "parley",
+ "png",
+ "pollster",
+ "rustix 1.1.6",
+ "swash",
+ "taffy",
+ "wgpu",
+ "windows-sys 0.52.0",
+ "winit",
+ "wl-clipboard-rs",
+ "zbus",
+]
+
+[[package]]
+name = "kudelma-ui-core"
+version = "0.1.0"
+
+[[package]]
+name = "kudelma-web"
+version = "0.1.0"
+dependencies = [
+ "kudelma-core",
+ "kudelma-modules",
+ "kudelma-patch",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.190"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2064,269 +2327,6 @@ name = "log"
 version = "0.4.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
-
-[[package]]
-name = "loom-analysis"
-version = "0.1.0"
-dependencies = [
- "hound",
- "loom-core",
- "loom-dsp",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
-]
-
-[[package]]
-name = "loom-app"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "accesskit_consumer",
- "clap",
- "criterion",
- "etcetera",
- "jiff",
- "known-folders",
- "libc",
- "loom-analysis",
- "loom-app",
- "loom-canvas",
- "loom-codecs",
- "loom-core",
- "loom-dsp",
- "loom-host-desktop",
- "loom-modules",
- "loom-patch",
- "loom-picture",
- "loom-style",
- "loom-test",
- "loom-theory",
- "loom-ui",
- "loom-ui-core",
- "png",
- "pollster",
- "pulldown-cmark",
- "rfd",
- "ron",
- "rustfft",
- "serde",
- "serde_json",
- "wgpu",
- "windows-sys 0.61.2",
- "winit",
-]
-
-[[package]]
-name = "loom-canvas"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "loom-style",
- "loom-ui",
- "loom-ui-core",
- "naga",
- "wgpu",
-]
-
-[[package]]
-name = "loom-cli"
-version = "0.1.0"
-dependencies = [
- "clap",
- "ctrlc",
- "hound",
- "jiff",
- "loom-analysis",
- "loom-codecs",
- "loom-core",
- "loom-host-desktop",
- "loom-modules",
- "loom-patch",
- "loom-picture",
- "loom-rt",
- "loom-style",
- "loom-test",
- "loom-ui-core",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "loom-codecs"
-version = "0.1.0"
-dependencies = [
- "claxon",
- "criterion",
-]
-
-[[package]]
-name = "loom-core"
-version = "0.1.0"
-dependencies = [
- "assert_no_alloc",
- "loom-dsp",
- "loom-midi",
- "loom-rt",
- "loom-theory",
- "rtrb",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "loom-dsp"
-version = "0.1.0"
-dependencies = [
- "assert_no_alloc",
-]
-
-[[package]]
-name = "loom-host-desktop"
-version = "0.1.0"
-dependencies = [
- "block2 0.6.2",
- "cpal",
- "libc",
- "loom-analysis",
- "loom-codecs",
- "loom-core",
- "loom-modules",
- "loom-patch",
- "loom-rt",
- "loom-test",
- "loom-theory",
- "midir",
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "rtrb",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "loom-lab"
-version = "0.1.0"
-dependencies = [
- "clap",
- "loom-analysis",
- "loom-dsp",
- "png",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "loom-midi"
-version = "0.1.0"
-
-[[package]]
-name = "loom-modules"
-version = "0.1.0"
-dependencies = [
- "assert_no_alloc",
- "criterion",
- "loom-analysis",
- "loom-core",
- "loom-dsp",
- "loom-modules",
- "loom-patch",
- "loom-rt",
- "loom-test",
- "loom-theory",
-]
-
-[[package]]
-name = "loom-patch"
-version = "0.1.0"
-dependencies = [
- "loom-core",
- "loom-dsp",
- "loom-modules",
- "ron",
- "serde",
- "spdx",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "loom-picture"
-version = "0.1.0"
-dependencies = [
- "loom-core",
- "loom-modules",
- "loom-patch",
- "loom-style",
- "loom-ui-core",
-]
-
-[[package]]
-name = "loom-rt"
-version = "0.1.0"
-
-[[package]]
-name = "loom-style"
-version = "0.1.0"
-dependencies = [
- "loom-ui-core",
- "serde_json",
-]
-
-[[package]]
-name = "loom-test"
-version = "0.1.0"
-dependencies = [
- "hound",
- "loom-analysis",
- "loom-core",
- "tempfile",
-]
-
-[[package]]
-name = "loom-theory"
-version = "0.1.0"
-dependencies = [
- "assert_no_alloc",
-]
-
-[[package]]
-name = "loom-ui"
-version = "0.1.0"
-dependencies = [
- "accesskit",
- "accesskit_winit",
- "arboard",
- "bytemuck",
- "etagere",
- "fontique",
- "loom-ui-core",
- "naga",
- "objc2-app-kit 0.3.2",
- "parley",
- "png",
- "pollster",
- "rustix 1.1.6",
- "swash",
- "taffy",
- "wgpu",
- "windows-sys 0.52.0",
- "winit",
- "wl-clipboard-rs",
- "zbus",
-]
-
-[[package]]
-name = "loom-ui-core"
-version = "0.1.0"
-
-[[package]]
-name = "loom-web"
-version = "0.1.0"
-dependencies = [
- "loom-core",
- "loom-modules",
- "loom-patch",
-]
 
 [[package]]
 name = "mach2"

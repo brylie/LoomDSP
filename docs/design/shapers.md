@@ -4,12 +4,12 @@ Four modules that add harmonics and grit: the Shaper (`MT-SHAPE-01`), the Bit Re
 
 - **Kind:** living specification.
 - **Status:** Agreed, M3. Every question raised in review is settled under [Decisions](#decisions).
-- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals and switched inputs), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (what an unplugged input says), [ADR-0078](../adr/0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) (the Ring Modulator's Frequency says it).
+- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `kudelma-dsp`), [ADR-0043](../adr/0043-unpatched-means-normalled.md) (normals and switched inputs), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (what an unplugged input says), [ADR-0078](../adr/0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) (the Ring Modulator's Frequency says it).
 - **Use case and requirements:** [FR-LIB-09](../product/requirements.md#5-module-library-lib), [NFR-RT-01](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-SND-04](../product/non-functional-requirements.md#sound-quality-and-determinism-snd). Catalogue: MT-SHAPE-01, MT-SHAPE-02, MT-SHAPE-03, MT-FX-14; traits Character, Quality, Mix and output.
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md) and [Ring and amplitude modulation](../learn/ring-modulation.md). The figures come from the research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script.
 - **Prior art:** guitar pedals, tape machines, early digital samplers, and ring modulators, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Issues:** [#991](https://github.com/brylie/LoomDSP/issues/991). Related: [#767](https://github.com/brylie/LoomDSP/issues/767) (empty Shaper slots), [#281](https://github.com/brylie/LoomDSP/issues/281) (curve editor), [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#951](https://github.com/brylie/LoomDSP/issues/951) (faces).
-- **Code:** the curves, their antiderivatives, and the method are `loom_dsp::shaper` (`crates/loom-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `loom_dsp::shaper::match_table` (`crates/loom-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `loom_dsp::filter::tone`. The Shaper is `crates/loom-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `loom_dsp::reduce` (`crates/loom-dsp/src/reduce.rs`), and the Bit Reducer is `crates/loom-modules/src/distort/reducer.rs`. Drive is `crates/loom-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `crates/loom-modules/src/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `loom-core` ([rule 41](#drive-rules)). The Ring Modulator is `crates/loom-modules/src/fx/ring.rs`, as IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
+- **Code:** the curves, their antiderivatives, and the method are `kudelma_dsp::shaper` (`crates/kudelma-dsp/src/shaper.rs`), which the Delay's Tape mode also uses. The match table and Drive's mode settings are `kudelma_dsp::shaper::match_table` (`crates/kudelma-dsp/src/shaper/match_table.rs`, with the generated rows in `match_table/rows.rs`). Tone is `kudelma_dsp::filter::tone`. The Shaper is `crates/kudelma-modules/src/distort/shaper.rs`. The hold, the rounding, and the dither are `kudelma_dsp::reduce` (`crates/kudelma-dsp/src/reduce.rs`), and the Bit Reducer is `crates/kudelma-modules/src/distort/reducer.rs`. Drive is `crates/kudelma-modules/src/distort/drive.rs`, and the fade between two settings that the Shaper and Drive share is `crates/kudelma-modules/src/fade.rs`. A span in dB that follows another parameter is `DbSpan` in `kudelma-core` ([rule 41](#drive-rules)). The Ring Modulator is `crates/kudelma-modules/src/fx/ring.rs`, as IDs follow their categories ([port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories)). A module's source file need not sit in a folder named for its slug (ADR-0075).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -23,11 +23,11 @@ Four modules that add harmonics and grit: the Shaper (`MT-SHAPE-01`), the Bit Re
 The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 1. **No lookahead and no delay line.** None of the four reads ahead or keeps a buffer of past input to play later, as [Dynamics, rule 1](dynamics-eq-crossover.md#rules-for-all-three) means. Their filters, the Bit Reducer's hold, and the antiderivative method's half sample ([rule 7](#aliasing)) still shift the signal a little, as any filter does. *Why:* [#538](https://github.com/brylie/LoomDSP/issues/538) is not built, so a branch with a delay line would comb-filter against a parallel one.
-2. **Algorithms live in `loom-dsp`,** following [DSP algorithms](dsp-algorithms.md), each with a row there. The modules reuse what exists: `filter::DcBlocker`, `filter::eq::Section`, `filter::svf`, `phase::Phasor`, `oscillator::sine`, `blend::MemberFade`, the random stream, and `loom_rt::Smoothed`. The shape preview calls the same curve function as the audio. *Why:* one copy of each algorithm, tested once, and a preview that shares the math cannot disagree with the sound.
+2. **Algorithms live in `kudelma-dsp`,** following [DSP algorithms](dsp-algorithms.md), each with a row there. The modules reuse what exists: `filter::DcBlocker`, `filter::eq::Section`, `filter::svf`, `phase::Phasor`, `oscillator::sine`, `blend::MemberFade`, the random stream, and `kudelma_rt::Smoothed`. The shape preview calls the same curve function as the audio. *Why:* one copy of each algorithm, tested once, and a preview that shares the math cannot disagree with the sound.
 3. **A bad input is 0 for that frame, and a finite input past 1e15 is held there,** as Dynamics does ([rule 3](dynamics-eq-crossover.md#rules-for-all-three)). *Why:* cables are never clipped, so huge values arrive, and a curve's antiderivative must stay finite.
 4. **Every parameter can be modulated at audio rate.** Continuous parameters are smoothed over 10 ms, as on the Delay and the Reverb. A choice switches at once, softened as each module's rules say. Every smoother steps once per frame, so each module is block-size invariant.
 5. **`audio` ports run per channel** ([stereo, rule 4](stereo.md#rules)). A stereo cable makes two copies, and a voice bundle one copy per voice. *Why:* a Shaper is a part of a voice ([Drum voice](../product/module-catalogue.md), MT-SRC-09). A `Stereo` port would make every voice after it stereo.
-6. **Tone is shared.** The Shaper and Drive use the Delay's Tone ([delay, rule 18](delay-effect.md#tone)): below 0 a low-pass from 20 kHz down to 1 kHz, above 0 a high-pass from 20 Hz up to 1 kHz, exact at 0, with the value text "Dark 40%", "Flat", and "Thin 40%" on the knob. It lives in `loom-dsp` (`filter::tone`), and the Delay uses the same code. *Why:* three modules with one control should mean one thing. Tone never boosts treble: positive Tone thins the bass.
+6. **Tone is shared.** The Shaper and Drive use the Delay's Tone ([delay, rule 18](delay-effect.md#tone)): below 0 a low-pass from 20 kHz down to 1 kHz, above 0 a high-pass from 20 Hz up to 1 kHz, exact at 0, with the value text "Dark 40%", "Flat", and "Thin 40%" on the knob. It lives in `kudelma-dsp` (`filter::tone`), and the Delay uses the same code. *Why:* three modules with one control should mean one thing. Tone never boosts treble: positive Tone thins the bass.
 
 ### Aliasing
 
@@ -41,13 +41,13 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ## Shaper (MT-SHAPE-01)
 
-`loom.distort.shaper`, name "Shaper", category Distortion, family Filters and effects. Description: "Bends a signal through a curve to add harmonics."
+`core.distort.shaper`, name "Shaper", category Distortion, family Filters and effects. Description: "Bends a signal through a curve to add harmonics."
 
 | | |
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input" |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.shaper`: `in`, `out`, `drive`, and `mix` by name. |
+| Roles | Fills `core.role.shaper`: `in`, `out`, `drive`, and `mix` by name. |
 | Data | None. Drawn's `drawn` curve slot is not built yet: it waits for #281 ([rule 14](#shaper-rules)). |
 | Panel | See [Shaper panel](#shaper-panel) |
 
@@ -112,8 +112,8 @@ For each sample:
     - A change back to the curve fading out turns the fade around from where it is. A change to a third value during a fade waits until the fade ends, and then a new fade starts toward the latest value. That is how `MemberFade` behaves.
 12. **Match is static: a gain read from a table, not measured from the signal.**
     - **The gain:** `m = R(x) / R(f(g x + bias) - f(bias) - mean)`, where `x` is a sine at amplitude 0.5 (-6 dBFS) and `R` is its RMS level over one cycle. So a -6 dBFS sine keeps its level as the drive and the curve change.
-    - **The table** holds `m` for each curve and each `harmonic` at bias 0, at 257 even steps of `drive`, each from 4,096 points of one cycle. The audio reads it with a straight line between steps drawn in dB, then turns the result into a gain once per frame. It is generated once and checked in as a Rust table, a `static` beside `crates/loom-dsp/src/shaper/match_table.rs` (`match_table/rows.rs`), in dB rounded to 1e-6 dB, with Drive's rows ([rule 38](#drive-rules)) beside the Shaper's. Drive's mode settings, the curve, bias, most drive, and the gain of Low cut and the filter before that its rows need, are plain `const` data in the same file, and `distort.rs` reads them. `match_table::build_row` builds a row and allocates nothing, so a control thread can build Drawn's. The writer lives in `loom-dsp`'s test code: `LOOM_UPDATE_MATCH=1` writes the table, as the style-token export is written. A test builds it again and compares the numbers within 1e-5 dB, because the platform's maths differ in the last bits. Nothing is computed in `new`. `m` is limited to ±24 dB, as Dynamics' Match is.
-    - **Turning Match on or off** moves one weight `s` from 0 to 1 or back with `loom_rt::Smoothed`, as Dynamics does, over 10 ms here (Dynamics uses 5 ms). Each side of a fade uses it: `m_side = 1 + s × (m_row - 1)`, where `m_row` is that side's gain from the table. So the gain has one meaning during a fade too.
+    - **The table** holds `m` for each curve and each `harmonic` at bias 0, at 257 even steps of `drive`, each from 4,096 points of one cycle. The audio reads it with a straight line between steps drawn in dB, then turns the result into a gain once per frame. It is generated once and checked in as a Rust table, a `static` beside `crates/kudelma-dsp/src/shaper/match_table.rs` (`match_table/rows.rs`), in dB rounded to 1e-6 dB, with Drive's rows ([rule 38](#drive-rules)) beside the Shaper's. Drive's mode settings, the curve, bias, most drive, and the gain of Low cut and the filter before that its rows need, are plain `const` data in the same file, and `distort.rs` reads them. `match_table::build_row` builds a row and allocates nothing, so a control thread can build Drawn's. The writer lives in `kudelma-dsp`'s test code: `KUDELMA_UPDATE_MATCH=1` writes the table, as the style-token export is written. A test builds it again and compares the numbers within 1e-5 dB, because the platform's maths differ in the last bits. Nothing is computed in `new`. `m` is limited to ±24 dB, as Dynamics' Match is.
+    - **Turning Match on or off** moves one weight `s` from 0 to 1 or back with `kudelma_rt::Smoothed`, as Dynamics does, over 10 ms here (Dynamics uses 5 ms). Each side of a fade uses it: `m_side = 1 + s × (m_row - 1)`, where `m_row` is that side's gain from the table. So the gain has one meaning during a fade too.
     - **What it holds** (the research snapshot, findings 5 and 6, and the build's own test). Near 100 Hz, a -6 dBFS sine keeps its level within 0.5 dB over the whole drive range for Saturate, Soft clip, Hard clip, Fold, Rectify, and Half rectify, and within 2.6 dB for every Harmonic. Near 1 kHz it holds within 0.5 dB for Saturate, Soft clip, Hard clip, and Half rectify. When a tone's period is a whole number of samples, such as 100 Hz at 48 kHz, the folded parts land on the true harmonics and add together, so the even Harmonics at full drive come out up to 2.5 dB quieter: Harmonic 8 by 2.50 dB and Harmonic 6 by 2.16 dB. At 99.6 Hz, whose period is not, the most is 1.73 dB. The level holds for a low tone. On a bright curve at high drive a high tone comes out quieter, because the method removes what would fold back: at 1 kHz, up to 6.2 dB, and up to 8.2 dB when the period is a whole number of samples, for Fold, Rectify, and the even Harmonics.
     - **At other input levels** it does not hold. With match on, through the plain curve:
 
@@ -140,7 +140,7 @@ For each sample:
 
 ### Shaper panel
 
-**Sibling: Dynamics** (`loom.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row of choices, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
+**Sibling: Dynamics** (`core.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row of choices, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
 Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **15 × 12**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
 
@@ -169,13 +169,13 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Bit Reducer (MT-SHAPE-02)
 
-`loom.distort.reducer`, name "Bit Reducer", category Distortion, family Filters and effects. Description: "Lowers the bit depth and the sample rate for digital grit, like a bit crusher."
+`core.distort.reducer`, name "Bit Reducer", category Distortion, family Filters and effects. Description: "Lowers the bit depth and the sample rate for digital grit, like a bit crusher."
 
 | | |
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input" |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.effect`: `in`, `out`, and `mix`. |
+| Roles | Fills `core.role.effect`: `in`, `out`, and `mix`. |
 | Panel | See [Bit Reducer panel](#bit-reducer-panel) |
 
 | Parameter | Label | Range | Default | Mapping and notes |
@@ -190,7 +190,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ### Bit Reducer rules
 
-17. **Rate comes first, then bits**, as in a converter: a sample is taken, then rounded. It is rounded once, at the take, with that frame's `bits`, and the rounded value is held, so a turn of Bits acts at the next take and a hold stays flat. The hold, the rounding, and the dither are `loom-dsp` algorithms, each with a row in [DSP algorithms](dsp-algorithms.md).
+17. **Rate comes first, then bits**, as in a converter: a sample is taken, then rounded. It is rounded once, at the take, with that frame's `bits`, and the rounded value is held, so a turn of Bits acts at the next take and a hold stays flat. The hold, the rounding, and the dither are `kudelma-dsp` algorithms, each with a row in [DSP algorithms](dsp-algorithms.md).
 18. **Rate holds a sample.** A phase `p`, in `f64`, decides when. Each frame, first the check: when `p ≥ 1 - 10⁻⁹`, `p` loses 1, and the module takes the input of that frame and holds it. Then `p` grows by the step `s`. *Why this order:* with `reset` setting `p` to 1, the first frame is taken and every hold, the first included, has the same length: at a 1 kHz rate and 48 kHz, every hold is 48 frames. *Why `f64`:* in `f32` the holds drift between 48 and 49 frames. *Why the tolerance:* a sum of steps such as six of 1/6 lands a hair below 1 even in `f64`, and the hold would then be one frame too long.
     - **The step** is `s = 1` when the nominal step `rate / f_s` is 1 or more, and `s = min(1, rate / f_s × k)` below that, recomputed each frame from the current rate, so a rate change acts on the next frame and a long hold at 20 Hz does not wait to hear it. `k` is the jitter factor of [rule 20](#bit-reducer-rules), 1 with jitter at 0. *Why at most 1:* a larger step would leave `p` above 1 after losing 1, so it would grow without end. With `s` at 1, every frame is taken once the phase reaches 1: after a long hold at a slow rate, a jump to the sample rate first finishes the phase, so the takes start one frame later. *Why 1 before `k`:* at or above the sample rate, jitter cannot stretch a hold.
     - *Why a phase:* the rate is in hertz, so it sounds the same at 44.1 and 96 kHz, and any rate works, not only whole divisions of the sample rate.
@@ -223,18 +223,18 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Ring Modulator (MT-SHAPE-03)
 
-`loom.fx.ring`, name "Ring Modulator", category Effect, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
+`core.fx.ring`, name "Ring Modulator", category Effect, family Filters and effects. Description: "Multiplies the input by a second signal, from tremolo to metallic ring tones."
 
 | | |
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input". `modulator` (audio, `PerChannel`, switched: its own sine when nothing reaches it), label "Modulator" (the key spells its label's word out, [ADR-0076, Names in the file](../adr/0076-level-names-saved-values-and-parameter-jacks.md#names-in-the-file)), description "Multiplies the input. With nothing patched, the module's own sine at Frequency." |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.effect`: `in`, `out`, and `mix`. |
+| Roles | Fills `core.role.effect`: `in`, `out`, and `mix`. |
 | Panel | See [Ring Modulator panel](#ring-modulator-panel) |
 
 | Parameter | Label | Range | Default | Mapping and notes |
 |---|---|---|---|---|
-| `mix` | Mix | 0 to 1 | 1 | Linear. 0 is the input alone, 0.5 amplitude modulation, 1 ring modulation. Value text: "Dry" at 0, "AM" from 0.48 to 0.52, "Ring" at 1, and "70% ring" between, in whole percents from 1% to 99% (`MixWords` in `loom-core`). A player may type a number, a word, or a share: "0.7", "AM", "70% ring", "70 ring", or "70%". A double-click resets it to 1 |
+| `mix` | Mix | 0 to 1 | 1 | Linear. 0 is the input alone, 0.5 amplitude modulation, 1 ring modulation. Value text: "Dry" at 0, "AM" from 0.48 to 0.52, "Ring" at 1, and "70% ring" between, in whole percents from 1% to 99% (`MixWords` in `kudelma-core`). A player may type a number, a word, or a share: "0.7", "AM", "70% ring", "70 ring", or "70%". A double-click resets it to 1 |
 | `frequency` | Frequency | 0.1 Hz to 20 kHz | 100 Hz | Logarithmic, and glides in pitch, as the Bit Reducer's Rate does. The own sine's frequency. Description: "The frequency of the module's own sine." Shown always ([rule 31](#ring-modulator-rules)) |
 
 ### Ring Modulator rules
@@ -259,7 +259,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ### Ring Modulator panel
 
-**Sibling: Multiply** (`loom.math.multiply`), whose job it shares, and SVF, for two knobs on one row. The panel is **11 × 8**: the [time trace](module-faces.md#the-time-trace) across the top, the two knobs centred under it.
+**Sibling: Multiply** (`core.math.multiply`), whose job it shares, and SVF, for two knobs on one row. The panel is **11 × 8**: the [time trace](module-faces.md#the-time-trace) across the top, the two knobs centred under it.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
@@ -272,15 +272,15 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 
 ## Drive (MT-FX-14)
 
-`loom.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it."
+`core.distort.drive`, name "Drive", category Distortion, family Filters and effects. Description: "Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it."
 
-A filter before, a curve, filters after, and level match, set by one Mode list. It is a module of its own that reuses the Shaper's curves, method, and DC blocker from `loom-dsp`. Its structure, low-order filters around a static curve, is the usual one for a drive (Yeh, Abel, and Smith 2007, sections 1 and 6).
+A filter before, a curve, filters after, and level match, set by one Mode list. It is a module of its own that reuses the Shaper's curves, method, and DC blocker from `kudelma-dsp`. Its structure, low-order filters around a static curve, is the usual one for a drive (Yeh, Abel, and Smith 2007, sections 1 and 6).
 
 | | |
 |---|---|
 | Inputs | `in` (audio, `PerChannel`, default 0), label "Input" |
 | Outputs | `out` (audio, `PerChannel`), label "Output" |
-| Roles | Fills `loom.role.shaper` (`in`, `out`, `drive`, `mix`) and `loom.role.effect` (`in`, `out`, `mix`). |
+| Roles | Fills `core.role.shaper` (`in`, `out`, `drive`, `mix`) and `core.role.effect` (`in`, `out`, `mix`). |
 | Panel | See [Drive panel](#drive-panel) |
 
 | Parameter | Label | Range | Default | Mapping and notes |
@@ -392,7 +392,7 @@ The questions raised while this spec was drafted, and what was decided.
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
 | Ring Modulator | `modulator` is switched, with its own fade and words; the control is `mix`, filling the Effect role; no `phase` input. |
 | The words for `modulator` | Frequency says them, with `ParamSpec::sets_unplugged`, not a new field on `PortSpec` (ADR-0078). |
-| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `loom.distort.shaper`, `loom.distort.reducer`, `loom.distort.drive`, and `loom.fx.ring`. |
+| Names and category | The names of this spec; a new category, Distortion, for the Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `core.distort.shaper`, `core.distort.reducer`, `core.distort.drive`, and `core.fx.ring`. |
 | Drive's modes | Six modes, gentle to harsh, as starting values to be tuned by listening. |
 | Drive's value text | One span in dB per mode, resolved from the saved Mode wherever the value is shown ([rule 41](#drive-rules)). |
 | The fade between settings | One linear fade, shared by the Shaper and Drive. |
@@ -412,7 +412,7 @@ The questions raised while this spec was drafted, and what was decided.
 - [x] One reference render per curve and per mode, and one for each of the Bit Reducer and the Ring Modulator, identical at block sizes 1, 77, and 512. (test)
 - [x] `tests/no_alloc.rs`: every module, while every parameter changes, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for each module. (test)
-- [x] The Delay's reference renders are bit-identical after Tone and the curves move into `loom-dsp`, or the rewritten ones are listed in the pull request. (test)
+- [x] The Delay's reference renders are bit-identical after Tone and the curves move into `kudelma-dsp`, or the rewritten ones are listed in the pull request. (test)
 - [x] Silence: zeros in give exact zeros out from the Shaper for every curve at every bias, including a bias swept, or assigned to a 1 kHz sine, and the first frame after `reset`; from Drive in every mode, the first frame after `reset` included; from the Bit Reducer with dither off; and from the Ring Modulator. (unit test)
 - [ ] For each build pull request, the module's sheet and its sibling's sheet are drawn at the head sent for review and judged in the picture review ([module view](../dev/module-view.md)). (check)
 - [x] A help page for each, the catalogue status, and the example patches. (checks)
@@ -428,7 +428,7 @@ The questions raised while this spec was drafted, and what was decided.
 
 **Shaper and Drive**
 
-- [x] Curve changes, at 48 kHz, with Match on and measured at `out`, Tone 0, under a 1 kHz sine at -6 dBFS: `harmonic` stepped every 10 ms, and every 64 frames; `curve` and `mode` changed; and among the cases Saturate to Rectify at drive 1, and Harmonic 3 to 4 at drive 1. Every output stays within the bounds, and no step is larger than the larger step of the two curves alone, each with its own match, plus 1/480 of the largest difference between the two curves' `m × w`, before the DC blocker, computed from the `loom-dsp` curve and its table row. The test notes the margins: the closest cases reach 0.99995 of the bound (the Shaper, Saturate to Hard clip) and 0.996 (Drive, Tube to Distortion at drive 1; Overdrive to Fuzz reaches 0.994). (unit test)
+- [x] Curve changes, at 48 kHz, with Match on and measured at `out`, Tone 0, under a 1 kHz sine at -6 dBFS: `harmonic` stepped every 10 ms, and every 64 frames; `curve` and `mode` changed; and among the cases Saturate to Rectify at drive 1, and Harmonic 3 to 4 at drive 1. Every output stays within the bounds, and no step is larger than the larger step of the two curves alone, each with its own match, plus 1/480 of the largest difference between the two curves' `m × w`, before the DC blocker, computed from the `kudelma-dsp` curve and its table row. The test notes the margins: the closest cases reach 0.99995 of the bound (the Shaper, Saturate to Hard clip) and 0.996 (Drive, Tube to Distortion at drive 1; Overdrive to Fuzz reaches 0.994). (unit test)
 - [x] Match: with `match` on, a sine at -6 dBFS, measured after 1 s, keeps its RMS level over the whole drive range, at 99.6 Hz and at exactly 100 Hz within 0.5 dB for Saturate, Soft clip, Hard clip, Fold, Rectify, and Half rectify and within 2.6 dB for every Harmonic, and at 999 Hz and at exactly 1 kHz within 0.5 dB for Saturate, Soft clip, Hard clip, and Half rectify. For Drive at the defaults (Low cut 30 Hz, Tone 0), a 1 kHz sine at -6 dBFS keeps it within 1 dB in every mode. (unit test)
 - [x] The match table is current: generating it again gives the checked-in data within 1e-5 dB. (test)
 - [x] Turning Match on or off while a sine plays, at 48 kHz, moves the weight `s`, and so each side's gain, by at most 1/90 of the change in any frame: `Smoothed` over 10 ms first moves `1 - e^(-5/480)`, about 1/96, of it. (unit test)
@@ -463,11 +463,11 @@ The questions raised while this spec was drafted, and what was decided.
 
 ## Sources
 
-1. J. D. Parker, V. Zavalishin, and E. Le Bivic, "Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution", *Proc. 19th Int. Conf. Digital Audio Effects (DAFx-16)*, Brno, 2016. Eq. 9 (first-order antiderivative anti-aliasing), eq. 10 and section 2.3 (nearly equal samples), section 4 (half a sample of delay), eq. 20 (`ln cosh`). Read for `loom_dsp::shaper::Waveshaper` ([DSP algorithms](dsp-algorithms.md)).
+1. J. D. Parker, V. Zavalishin, and E. Le Bivic, "Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution", *Proc. 19th Int. Conf. Digital Audio Effects (DAFx-16)*, Brno, 2016. Eq. 9 (first-order antiderivative anti-aliasing), eq. 10 and section 2.3 (nearly equal samples), section 4 (half a sample of delay), eq. 20 (`ln cosh`). Read for `kudelma_dsp::shaper::Waveshaper` ([DSP algorithms](dsp-algorithms.md)).
 2. D. T. Yeh, J. S. Abel, and J. O. Smith, "Simplified, Physically-Informed Models of Distortion and Overdrive Guitar Effects Pedals", *Proc. 10th Int. Conf. Digital Audio Effects (DAFx-07)*, Bordeaux, 2007. Read: section 1, the opening of section 4, and section 6. Section 1: digital drives put filters before and after a saturating curve, the circuits use low-order filters, and a static curve in place of the circuit's equations is justified on perceptual grounds. Section 4: an overdrive's high-pass filters before its clipper and its low-pass tone filter after. Section 6: oversampling, low-order filters, and a tabulated curve as the usual structure. Drive follows that structure without the oversampling, which waits for #538.
 3. S. Bilbao, F. Esqueda, J. D. Parker, and V. Välimäki, "Antiderivative Antialiasing for Memoryless Nonlinearities", *IEEE Signal Processing Letters*, vol. 24, no. 7, 2017. Not read: no open copy was found. The clamp of rule 7 rests on first principles: the method's result is the mean of `f` over the line between two inputs, so it lies within the range of `f` there.
 4. F. Esqueda, H. Pöntynen, J. D. Parker, and S. Bilbao, "Virtual Analog Models of the Lockhart and Serge Wavefolders", *Applied Sciences*, vol. 7, no. 12, 2017. Not read: no copy could be opened. Fold rests on first principles: a reflection at ±1, whose periodic antiderivative is integrated by hand in rule 9.
 5. M. Le Brun, "Digital Waveshaping Synthesis", *J. Audio Eng. Soc.*, vol. 27, no. 4, 1979. Not read. Harmonic rests on first principles: `T_n(cos θ) = cos(nθ)` is the definition of the Chebyshev polynomials, and the antiderivative follows from their standard integral.
 6. S. P. Lipshitz, R. A. Wannamaker, and J. Vanderkooy, "Quantization and Dither: A Theoretical Survey", *J. Audio Eng. Soc.*, vol. 40, no. 5, 1992. Not read. Dither rests on first principles: the sum of two uniform values one step wide has a triangular density two steps wide, whose first two moments of the rounding error do not depend on the signal.
-7. J. F. Kaiser, "Nonrecursive Digital Filter Design Using the I0-sinh Window Function", *Proc. IEEE ISCAS*, 1974. The length estimate for the latency figure, as `loom_dsp::resample` uses it.
+7. J. F. Kaiser, "Nonrecursive Digital Filter Design Using the I0-sinh Window Function", *Proc. IEEE ISCAS*, 1974. The length estimate for the latency figure, as `kudelma_dsp::resample` uses it.
 8. The research snapshot [Shapers: aliasing, level, and match figures](../research/2026-12-06-shaper-aliasing-and-match.md), with its script: every aliasing, level, and match figure here.

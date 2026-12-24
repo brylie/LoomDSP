@@ -3,10 +3,10 @@
 What inversion and spread do to a chord, why a chord change keeps the notes it shares with the chord before, why a stolen note stays silent, and how a Rest differs from an empty step. For musicians who write a progression in the Chord module, and developers who work on it.
 
 - **Kind:** explainer.
-- **Decision:** [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory lives in `loom-theory`).
+- **Decision:** [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory lives in `kudelma-theory`).
 - **Used by:** [P2 modules](../design/p2-modules.md#chord-mt-note-02) (Chord and the Chord sequencer), [polyphony](../design/polyphony.md#a-chord-sequencer-into-the-same-synth-m3).
 - **Related:** [Notes and chords in a patch](notes-and-chords.md), [Voices and polyphony](voices-and-polyphony.md), [Equal divisions and just intonation](equal-divisions-and-just-intonation.md).
-- **Code:** `crates/loom-theory/src/chord.rs` (from a symbol to pitches), `crates/loom-modules/src/note/chord.rs` (the module), `crates/loom-modules/src/steps.rs` (which step plays).
+- **Code:** `crates/kudelma-theory/src/chord.rs` (from a symbol to pitches), `crates/kudelma-modules/src/note/chord.rs` (the module), `crates/kudelma-modules/src/steps.rs` (which step plays).
 
 ## A chord and its voicing
 
@@ -59,4 +59,4 @@ Write a chord only where the harmony changes. Pick a root first: the new chord t
 - E. Aldwell, C. Schachter, A. Cadwallader, *Harmony and Voice Leading*, 5th edition, Cengage, 2019. Triad and seventh-chord qualities, inversion, close and open position, and keeping common tones.
 - S. Kostka, D. Payne, B. Almén, *Tonal Harmony*, 8th edition, McGraw-Hill, 2018. Chapter 3, "Introduction to Triads and Seventh Chords": inversions and chord symbols.
 
-The spread formula, the snap to the nearest note in a tuning without 12 notes, the count from the scale note below a root that is not in the scale, the fold into the pitch range, and the merge of notes that land on one pitch are LoomDSP's own; the [spec](../design/p2-modules.md#resolving-a-chord) gives them.
+The spread formula, the snap to the nearest note in a tuning without 12 notes, the count from the scale note below a root that is not in the scale, the fold into the pitch range, and the merge of notes that land on one pitch are Kudelma's own; the [spec](../design/p2-modules.md#resolving-a-chord) gives them.

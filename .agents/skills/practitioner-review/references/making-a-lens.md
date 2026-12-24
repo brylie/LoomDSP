@@ -6,7 +6,7 @@ The pilot is the model: the practitioner snapshot dated 2026-12-12 in `docs/rese
 
 ## Choosing a practice
 
-- Choose a practice that a LoomDSP use case or persona needs (`docs/product/personas-and-use-cases.md`). Say which in the snapshot's header.
+- Choose a practice that a Kudelma use case or persona needs (`docs/product/personas-and-use-cases.md`). Say which in the snapshot's header.
 - Choose a practice with public, substantial sources: interviews, the practitioner's own pages, long videos with chapter lists. A practice known only from short clips gives a card of guesses.
 - One practitioner per snapshot. Two practices that look alike still differ in what they rest on.
 
@@ -16,7 +16,7 @@ File: `docs/research/YYYY-MM-DD-practitioner-<name>.md`. It is a research snapsh
 
 ### Names
 
-The practitioner is named only here, in the snapshot: in its title, and as a fact in its text. Only research snapshots may name people, products, and third-party modules (ADR-0018). The lens card, the challenge patches, the reports, commit messages, issues, and pull request titles use LoomDSP's words and describe the technique.
+The practitioner is named only here, in the snapshot: in its title, and as a fact in its text. Only research snapshots may name people, products, and third-party modules (ADR-0018). The lens card, the challenge patches, the reports, commit messages, issues, and pull request titles use Kudelma's words and describe the technique.
 
 Refer to the practitioner as "they", or as "the teacher" or "the musician". Use they/them for the practitioner and for anyone else the snapshot mentions, whatever name they have. A name does not tell you someone's pronouns.
 
@@ -50,7 +50,7 @@ Transcripts are evidence only:
 In this order, as the pilot does:
 
 1. **Header.** Kind (Research snapshot. Non-normative.), Date with the last merged pull request, Used by (the lens card), and Persona and use cases.
-2. **Why this practice.** One paragraph: what the practice is, and which LoomDSP use case it tests.
+2. **Why this practice.** One paragraph: what the practice is, and which Kudelma use case it tests.
 3. **How to use this document.** That it names people and products as facts; that it records techniques and habits, never a recipe; and the three source marks.
 4. **Method.** What was read, how much of each, and how claims were sorted.
 5. **Limits.** What could not be read, what is only [O] or †, sources left out and why, and what no source covers (often live performance).
@@ -59,7 +59,7 @@ In this order, as the pilot does:
 8. **How a piece grows over a session.** The order of work: what comes first, when a voice counts as done, when variation is added.
 9. **How they teach.** The teaching habits: how ideas are sequenced, what is explained when, what the learner is left to do.
 10. **Tools.** What they use, as facts.
-11. **What this means for LoomDSP.** Pointers for the lens card, not findings: which catalogue families the practice rests on, and which of our decisions it will test.
+11. **What this means for Kudelma.** Pointers for the lens card, not findings: which catalogue families the practice rests on, and which of our decisions it will test.
 12. **Sources.** Tagged [S1], [V1], with the title, the date, the link, and whether the transcript was read. Say the date the sources were read.
 
 ### Clean room

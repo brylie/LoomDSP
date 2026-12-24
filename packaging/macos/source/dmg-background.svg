@@ -6,5 +6,5 @@
 <path d="M234 200 C286 246 346 204 392 200" fill="none" stroke="#f5a623" stroke-width="6" stroke-linecap="round"/>
 <circle cx="234" cy="200" r="7" fill="#1c1e23" stroke="#f5a623" stroke-width="3.5"/>
 <path d="M391 189 L409 200 L391 211 Z" fill="#f5a623" stroke="#f5a623" stroke-width="3" stroke-linejoin="round"/>
-<text x="320" y="352" text-anchor="middle" font-family="Inter Variable, Inter, -apple-system, Helvetica, sans-serif" font-size="14" fill="#9aa0ad">Drag LoomDSP to Applications</text>
+<text x="320" y="352" text-anchor="middle" font-family="Inter Variable, Inter, -apple-system, Helvetica, sans-serif" font-size="14" fill="#9aa0ad">Drag Kudelma to Applications</text>
 </svg>

@@ -16,18 +16,18 @@ Patch(
     metadata: Metadata(
         name: "Pizzicato and bow",
         description: "Violas hold long chords, cellos pluck below them, one violin sings with vibrato, and soft high harmonics come and go on top.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "strings", "pizzicato", "violin", "chords"],
         license: "CC0-1.0",
         self_playing: true,
         featured: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 76.0}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"root1": 2.0}, data: {
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 76.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 3, 5, 7, 8, 10])]),
         }, position: Some((0.0, 560.0))),
-        PatchModule(id: 4, kind: "loom.note.chord@1", label: Some("Viola chords"), params: {"octave": -1.0, "voices": 3.0}, data: {
+        PatchModule(id: 4, kind: "core.note.chord@1", label: Some("Viola chords"), params: {"octave": -1.0, "voices": 3.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3", inversion: 1),
@@ -35,37 +35,37 @@ Patch(
                 3: Chord(root: Degree(7), shape: "scale3", inversion: 1),
             })]),
         }, position: Some((1520.0, 560.0))),
-        PatchModule(id: 5, kind: "loom.seq.lanes@1", label: Some("Cello line"), params: {"type1": "Pitch", "division": 8.0, "steps1": 8.0}, data: {
+        PatchModule(id: 5, kind: "core.seq.lanes@1", label: Some("Cello line"), params: {"type1": "Pitch", "division": 8.0, "steps1": 8.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 3, 4, 6], values: [0.0, 0.0, 0.0, 0.2917, 0.5, 0.0, 0.2917]),
                 Steps(on: [0], values: [0.0]),
                 Steps(on: [0], values: [0.0]),
             ]),
         }, position: Some((1520.0, 1880.0))),
-        PatchModule(id: 6, kind: "loom.seq.lanes@1", label: Some("Roots"), params: {"division": 1.0, "type1": "Value", "steps1": 4.0, "length": 1.0}, data: {
+        PatchModule(id: 6, kind: "core.seq.lanes@1", label: Some("Roots"), params: {"division": 1.0, "type1": "Value", "steps1": 4.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3], values: [0, 0.3333333333333333, 0.125, 0.4166666666666667]),
             ]),
         }, position: Some((520.0, 520.0))),
-        PatchModule(id: 7, kind: "loom.level.factor-offset@1", label: Some("Root as pitch"), params: {"factor": 0.2}, position: Some((1520.0, 280.0))),
-        PatchModule(id: 8, kind: "loom.pitch.math@1", label: Some("Cello pitch"), params: {"octave": -2.0}, position: Some((2560.0, 920.0))),
-        PatchModule(id: 9, kind: "loom.seq.markov@1", label: Some("Violin line"), params: {"style": "Song", "steps": 4.0, "lowest": 9.0, "span": 17.0, "seed": 4.0, "length": 0.95}, position: Some((1520.0, 1240.0))),
-        PatchModule(id: 10, kind: "loom.mod.lfo@1", label: Some("Vibrato"), params: {"rate": 5.6}, position: Some((520.0, 0.0))),
-        PatchModule(id: 11, kind: "loom.level.factor-offset@1", label: Some("Vibrato depth"), params: {"factor": 0.002}, ranges: {"factor": (-0.01, 0.01)}, position: Some((1520.0, 0.0))),
-        PatchModule(id: 12, kind: "loom.pitch.math@1", label: Some("Violin pitch"), position: Some((2560.0, 580.0))),
-        PatchModule(id: 13, kind: "loom.seq.lanes@1", label: Some("High line"), params: {"division": 1.0, "type1": "Pitch", "steps1": 8.0, "length": 1.0}, data: {
+        PatchModule(id: 7, kind: "core.level.factor-offset@1", label: Some("Root as pitch"), params: {"factor": 0.2}, position: Some((1520.0, 280.0))),
+        PatchModule(id: 8, kind: "core.pitch.math@1", label: Some("Cello pitch"), params: {"octave": -2.0}, position: Some((2560.0, 920.0))),
+        PatchModule(id: 9, kind: "core.seq.markov@1", label: Some("Violin line"), params: {"style": "Song", "steps": 4.0, "lowest": 9.0, "span": 17.0, "seed": 4.0, "length": 0.95}, position: Some((1520.0, 1240.0))),
+        PatchModule(id: 10, kind: "core.mod.lfo@1", label: Some("Vibrato"), params: {"rate": 5.6}, position: Some((520.0, 0.0))),
+        PatchModule(id: 11, kind: "core.level.factor-offset@1", label: Some("Vibrato depth"), params: {"factor": 0.002}, ranges: {"factor": (-0.01, 0.01)}, position: Some((1520.0, 0.0))),
+        PatchModule(id: 12, kind: "core.pitch.math@1", label: Some("Violin pitch"), position: Some((2560.0, 580.0))),
+        PatchModule(id: 13, kind: "core.seq.lanes@1", label: Some("High line"), params: {"division": 1.0, "type1": "Pitch", "steps1": 8.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 2, 5], values: [0.0, 0.0, 0.2917, 0.2917, 0.2917, 0.125]),
             ]),
         }, position: Some((2560.0, 1260.0))),
-        PatchModule(id: 14, kind: "loom.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "3", "mute": 0.2}, position: Some((2560.0, 0.0))),
-        PatchModule(id: 15, kind: "loom.acoustic.string-section@1", label: Some("Cellos"), params: {"instrument": "Cello", "technique": "Pizzicato", "players": "4"}, position: Some((3620.0, 1280.0))),
-        PatchModule(id: 16, kind: "loom.acoustic.bowed-string@1", label: Some("Violin"), params: {"instrument": "Violin"}, position: Some((3620.0, 240.0))),
-        PatchModule(id: 17, kind: "loom.acoustic.string-section@1", label: Some("High harmonics"), params: {"instrument": "Violin", "technique": "High harmonic", "players": "2", "speed": 0.12}, position: Some((3620.0, 720.0))),
-        PatchModule(id: 18, kind: "loom.voice.merge@1", label: Some("Viola voices"), position: Some((3620.0, 0.0))),
-        PatchModule(id: 19, kind: "loom.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.5, "pan3": 0.1, "pan4": -0.6, "level1": 0.9, "level2": 1.5, "level3": 1.1, "level4": 1.8}, position: Some((4160.0, 0.0))),
-        PatchModule(id: 20, kind: "loom.fx.reverb@2", params: {"output": 1.6, "decay": 2.6, "mix": 0.3}, position: Some((4500.0, 0.0))),
-        PatchModule(id: 21, kind: "loom.io.audio-out@1", position: Some((4980.0, 0.0))),
+        PatchModule(id: 14, kind: "core.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "3", "mute": 0.2}, position: Some((2560.0, 0.0))),
+        PatchModule(id: 15, kind: "core.acoustic.string-section@1", label: Some("Cellos"), params: {"instrument": "Cello", "technique": "Pizzicato", "players": "4"}, position: Some((3620.0, 1280.0))),
+        PatchModule(id: 16, kind: "core.acoustic.bowed-string@1", label: Some("Violin"), params: {"instrument": "Violin"}, position: Some((3620.0, 240.0))),
+        PatchModule(id: 17, kind: "core.acoustic.string-section@1", label: Some("High harmonics"), params: {"instrument": "Violin", "technique": "High harmonic", "players": "2", "speed": 0.12}, position: Some((3620.0, 720.0))),
+        PatchModule(id: 18, kind: "core.voice.merge@1", label: Some("Viola voices"), position: Some((3620.0, 0.0))),
+        PatchModule(id: 19, kind: "core.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.5, "pan3": 0.1, "pan4": -0.6, "level1": 0.9, "level2": 1.5, "level3": 1.1, "level4": 1.8}, position: Some((4160.0, 0.0))),
+        PatchModule(id: 20, kind: "core.fx.reverb@2", params: {"output": 1.6, "decay": 2.6, "mix": 0.3}, position: Some((4500.0, 0.0))),
+        PatchModule(id: 21, kind: "core.io.audio-out@1", position: Some((4980.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (14, "out"), to: (18, "in")),

@@ -2,7 +2,7 @@
 
 **Status: Agreed** (2026-11-26, with Brylie's answers to the open questions: one slot, `check`, `test`, and `coverage` queue, the folder next to devtel's store, and the build runs before the queue). Decisions: [ADR-0050](../adr/0050-a-machine-wide-queue-for-test-runs.md) (the queue) and [ADR-0051](../adr/0051-the-local-check-tests-only-what-a-change-can-reach.md) (test selection). Code: [`scripts/test_run.py`](../../scripts/test_run.py).
 
-Most changes to LoomDSP are made by agents working in parallel worktrees on one machine. Each one runs `mise run check` before it asks for a review, and the last step of that check runs about 4400 tests. Nobody knows when another session starts its tests. On 2026-11-26 two runs at once pushed the load average of a 10-core Mac to 41: each loom-app UI test took about 19 s, and one check ran for over 40 minutes. Two runs at once take longer than the same two runs one after the other, because they fight for the cores, the memory, and the GPU.
+Most changes to Kudelma are made by agents working in parallel worktrees on one machine. Each one runs `mise run check` before it asks for a review, and the last step of that check runs about 4400 tests. Nobody knows when another session starts its tests. On 2026-11-26 two runs at once pushed the load average of a 10-core Mac to 41: each kudelma-app UI test took about 19 s, and one check ran for over 40 minutes. Two runs at once take longer than the same two runs one after the other, because they fight for the cores, the memory, and the GPU.
 
 Two changes fix this, and each works without the other:
 
@@ -33,12 +33,12 @@ The build and the run both pass `--workspace`, as CI does, so cargo resolves fea
 
 | Variable | Default | Effect |
 |---|---|---|
-| `LOOM_TEST_QUEUE` | on | `0` turns the queue off. Off in CI (`CI` set) unless `LOOM_TEST_QUEUE=1`. |
-| `LOOM_TEST_SLOTS` | `1` | How many test runs may run at once on the machine. |
-| `LOOM_TEST_QUEUE_DIR` | `$XDG_DATA_HOME/loomdsp/test-queue`, else `~/.local/share/loomdsp/test-queue` | The shared folder for the lock files. |
-| `LOOM_TEST_THREADS` | every core with a slot, half without, nextest's own in CI | nextest's `--test-threads`. |
-| `LOOM_TEST_ALL` | off | `1` runs every test, with no selection. The same as `mise run check -- --all`. |
-| `LOOM_TEST_BASE` | `origin/main` | The branch the change is compared with. |
+| `KUDELMA_TEST_QUEUE` | on | `0` turns the queue off. Off in CI (`CI` set) unless `KUDELMA_TEST_QUEUE=1`. |
+| `KUDELMA_TEST_SLOTS` | `1` | How many test runs may run at once on the machine. |
+| `KUDELMA_TEST_QUEUE_DIR` | `$XDG_DATA_HOME/kudelma/test-queue`, else `~/.local/share/kudelma/test-queue` | The shared folder for the lock files. |
+| `KUDELMA_TEST_THREADS` | every core with a slot, half without, nextest's own in CI | nextest's `--test-threads`. |
+| `KUDELMA_TEST_ALL` | off | `1` runs every test, with no selection. The same as `mise run check -- --all`. |
+| `KUDELMA_TEST_BASE` | `origin/main` | The branch the change is compared with. |
 
 ## The queue
 
@@ -59,20 +59,20 @@ A waiting run prints, once at the start and then every 60 seconds:
 ```text
 test queue: waiting for a test slot (1 of 1 in use)
   slot 0: gifted-khorana-ee8ad6 on claude/gifted-khorana-ee8ad6, the tests of 4 crates, since 14:02:11 (3m 40s)
-  LOOM_TEST_QUEUE=0 skips the queue.
+  KUDELMA_TEST_QUEUE=0 skips the queue.
 ```
 
 When it gets the slot, it prints how long it waited.
 
 ### Nested runs
 
-While the script holds a slot, it sets `LOOM_TEST_SLOT_HELD=1` for its children. A run started inside a run that holds a slot does not queue again, so a task that calls another task never waits for itself.
+While the script holds a slot, it sets `KUDELMA_TEST_SLOT_HELD=1` for its children. A run started inside a run that holds a slot does not queue again, so a task that calls another task never waits for itself.
 
 ### Which tasks queue
 
 - `mise run check`: its test step, as above.
 - `mise run test`: its nextest run, through `python scripts/test_run.py --all` (`python`, because on Windows mise's Python may have no `python3` command). It builds first and selects nothing, so it runs every test, with every core while it holds the slot. Its doc tests (`mise run doctest`) run after it, outside the queue, because they are few and light.
-- `mise run coverage`: the `cargo llvm-cov nextest` line of its first half, `mise run coverage-tests`, through `python scripts/test_run.py queue -- COMMAND`. The instrumented build cannot be split from the run there, so this one waits before it builds. Agents do not run coverage locally (CI is the coverage gate), so this costs little. The second half, `mise run coverage-report`, only reads what the tests left, so it does not queue. `LOOM_COVERAGE_PACKAGES` and `LOOM_COVERAGE_PARTITION` run one part of the tests, as CI's Coverage shards do.
+- `mise run coverage`: the `cargo llvm-cov nextest` line of its first half, `mise run coverage-tests`, through `python scripts/test_run.py queue -- COMMAND`. The instrumented build cannot be split from the run there, so this one waits before it builds. Agents do not run coverage locally (CI is the coverage gate), so this costs little. The second half, `mise run coverage-report`, only reads what the tests left, so it does not queue. `KUDELMA_COVERAGE_PACKAGES` and `KUDELMA_COVERAGE_PARTITION` run one part of the tests, as CI's Coverage shards do.
 - `mise run sweeps`: the module sweeps alone, with no coverage, through the same `queue -- COMMAND`. It exists for CI, where the queue is off.
 - `mise run check-full` runs `coverage`, so it queues through it.
 
@@ -82,7 +82,7 @@ While the script holds a slot, it sets `LOOM_TEST_SLOT_HELD=1` for its children.
 
 ### What changed
 
-The changed files are every file that differs between the working tree and the merge base of `HEAD` with `LOOM_TEST_BASE` (`origin/main`): committed, staged, unstaged, and untracked but not ignored, with both the old and the new path of a rename. Agents run the check before they commit, so uncommitted files count.
+The changed files are every file that differs between the working tree and the merge base of `HEAD` with `KUDELMA_TEST_BASE` (`origin/main`): committed, staged, unstaged, and untracked but not ignored, with both the old and the new path of a rename. Agents run the check before they commit, so uncommitted files count.
 
 If the base branch is missing or has no merge base with `HEAD`, every test runs.
 
@@ -90,15 +90,15 @@ If the base branch is missing or has no merge base with `HEAD`, every test runs.
 
 Each changed file falls in one of four classes. The first rule that matches wins.
 
-1. **Everything.** Files that many crates' builds or tests read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `patch-library/`, and `crates/loom-app/library/`. `RUN_ALL` in the script is the full list. These run every test.
+1. **Everything.** Files that many crates' builds or tests read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `patch-library/`, and `crates/kudelma-app/library/`. `RUN_ALL` in the script is the full list. These run every test.
 2. **Some crates.** Files outside the crates that only some crates read. Each selects the crates that read it and every crate that depends on them. `READ_BY` in the script is the full list, with the readers:
-   - `docs/modules/`, the module help pages: loom-app (its build embeds them), loom-cli (checks they are current), and loom-modules (two tests read their own page).
-   - `docs/design/style-tokens.json`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/module.yml`: loom-style.
-   - `docs/design/audio-codecs.md`: loom-codecs. `docs/design/port-and-parameter-text.md`: loom-core. `docs/dev/commands.md`: loom-app. `site/src/lib/featured.json`: loom-web.
+   - `docs/modules/`, the module help pages: kudelma-app (its build embeds them), kudelma-cli (checks they are current), and kudelma-modules (two tests read their own page).
+   - `docs/design/style-tokens.json`, `CONTRIBUTING.md`, and `.github/ISSUE_TEMPLATE/module.yml`: kudelma-style.
+   - `docs/design/audio-codecs.md`: kudelma-codecs. `docs/design/port-and-parameter-text.md`: kudelma-core. `docs/dev/commands.md`: kudelma-app. `site/src/lib/featured.json`: kudelma-web.
 3. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
 4. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what classes 1 and 2 name), `.claude/`, `.agents/`, `fuzz/`, the Markdown files at the root (but not `CONTRIBUTING.md`), `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
 
-Class 2 exists because a module change also changes its help page, and a style change the token export. In class 1 they would run every test for most changes (in the week to 2026-12-19, `docs/modules/README.md` alone was the reason for 145 full runs, and the token export for 125). As class 2, a help page runs 7 of 20 crates and the token export 5, and neither runs loom-lab, whose tests are among the slowest.
+Class 2 exists because a module change also changes its help page, and a style change the token export. In class 1 they would run every test for most changes (in the week to 2026-12-19, `docs/modules/README.md` alone was the reason for 145 full runs, and the token export for 125). As class 2, a help page runs 7 of 20 crates and the token export 5, and neither runs kudelma-lab, whose tests are among the slowest.
 
 Any other file runs everything. The list of files that select nothing is an allow list on purpose: a new kind of file outside `crates/` is tested in full until someone checks that no test reads it and adds it here.
 
@@ -118,9 +118,9 @@ Before the build, the script prints what it chose and why:
 
 ```text
 test selection: 4 of 14 crates (changed since the merge base with origin/main)
-  run:  loom-dsp (changed), loom-modules, loom-patch, loom-cli (depend on it)
-  skip: loom-app, loom-canvas, loom-ui, loom-ui-core, ... (no changed crate reaches them)
-  LOOM_TEST_ALL=1 or `mise run check -- --all` runs every test.
+  run:  kudelma-dsp (changed), kudelma-modules, kudelma-patch, kudelma-cli (depend on it)
+  skip: kudelma-app, kudelma-canvas, kudelma-ui, kudelma-ui-core, ... (no changed crate reaches them)
+  KUDELMA_TEST_ALL=1 or `mise run check -- --all` runs every test.
 ```
 
 For a full run it names the first file that caused it (`patch-library/patches/sine.ron changed`), and for an empty one it says that only files no Rust test reads changed.
@@ -151,6 +151,6 @@ When devtel is on ([devtel](devtel.md)), the script records these spans as child
 - The reverse closure follows dev and build dependencies.
 - The changed set from a temporary git repository: committed, staged, untracked, renamed, and a missing base.
 - Two processes and one slot: the second waits and prints the holder; it gets the slot when the first exits, and at once when the first is killed with SIGKILL, though its child still runs.
-- `LOOM_TEST_SLOT_HELD`, `LOOM_TEST_QUEUE=0`, and `CI` skip the queue.
+- `KUDELMA_TEST_SLOT_HELD`, `KUDELMA_TEST_QUEUE=0`, and `CI` skip the queue.
 - An unwritable folder runs without the queue.
 - The devtel spans, written to a temporary store.

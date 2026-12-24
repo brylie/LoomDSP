@@ -8,9 +8,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import reference_report
 
 OUTPUT = (
-    "    loom-reference | same | /a/tests/reference/ok.wav\n"
-    "\x1b[32mloom-reference | differs | /a/tests/reference/small.wav | 3 | 10 | 5.96e-8\x1b[0m\n"
-    "loom-reference | differs | /a/tests/reference/patches/big.wav | 1 | 10 | 1e-3\n"
+    "    kudelma-reference | same | /a/tests/reference/ok.wav\n"
+    "\x1b[32mkudelma-reference | differs | /a/tests/reference/small.wav | 3 | 10 | 5.96e-8\x1b[0m\n"
+    "kudelma-reference | differs | /a/tests/reference/patches/big.wav | 1 | 10 | 1e-3\n"
     "some other output\n"
 )
 
@@ -26,7 +26,7 @@ class Report(unittest.TestCase):
         self.assertEqual(len(lines), 3)
 
     def test_a_file_compared_twice_keeps_its_largest_difference(self):
-        line = "loom-reference | differs | /a/tests/reference/twice.wav | {} | 10 | {}\n"
+        line = "kudelma-reference | differs | /a/tests/reference/twice.wav | {} | 10 | {}\n"
         for order in (("1", "1e-3"), ("2", "1e-6")), (("2", "1e-6"), ("1", "1e-3")):
             text, checked = reference_report.report("".join(line.format(*each) for each in order))
             self.assertEqual(checked, 1)
@@ -36,9 +36,9 @@ class Report(unittest.TestCase):
         self.assertEqual(reference_report.report("nothing here\n")[1], 0)
 
     def test_the_run_never_writes_a_reference(self):
-        env = reference_report.environment({"LOOM_UPDATE_REFERENCES": "1", "PATH": "/bin"})
-        self.assertNotEqual(env["LOOM_UPDATE_REFERENCES"], "1")
-        self.assertEqual((env["LOOM_REPORT_REFERENCES"], env["PATH"]), ("1", "/bin"))
+        env = reference_report.environment({"KUDELMA_UPDATE_REFERENCES": "1", "PATH": "/bin"})
+        self.assertNotEqual(env["KUDELMA_UPDATE_REFERENCES"], "1")
+        self.assertEqual((env["KUDELMA_REPORT_REFERENCES"], env["PATH"]), ("1", "/bin"))
 
 
 if __name__ == "__main__":

@@ -4,12 +4,12 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 
 - **Kind:** living specification.
 - **Status:** Implemented
-- **Decision behind it:** none of its own yet. Builds on [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (all edits go through `Controller`). A short ADR is needed only if the `loom-core` change under [Engine support](#engine-support) turns out larger than a few small methods (see [Open points](#open-points)).
+- **Decision behind it:** none of its own yet. Builds on [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (all edits go through `Controller`). A short ADR is needed only if the `kudelma-core` change under [Engine support](#engine-support) turns out larger than a few small methods (see [Open points](#open-points)).
 - **Use case and requirements:** FR-CANVAS-04. Related: FR-LIB-19 (module data is covered by undo).
 - **Background:** none.
 - **Prior art:** every editor has undo. The only conventions we use are the common shortcuts and "one drag is one step".
 - **Issues:** [#12](https://github.com/brylie/LoomDSP/issues/12). Rules this spec collects from elsewhere: [modulation undo](modulation.md#undo), [MIDI learn](midi-learn.md) (out of scope list), [removing an item](panels.md#removing-an-item).
-- **Code:** `crates/loom-app/src/undo.rs` (snapshots, steps, history; tests in `undo/tests.rs`), `undo/audio.rs` (the audio a step holds, and its limit; tests in `audio_data/tests/undo.rs`), `edits.rs` (the edit and gesture being recorded, and recording off after a failed commit; tests in `edits/tests.rs`), and the edit wiring in `editing.rs`. `Controller::restore_assignment` and `Controller::free_module_slots` in `loom-core`. `CanvasEvent::GestureStart` and `GestureEnd` in `loom-canvas`.
+- **Code:** `crates/kudelma-app/src/undo.rs` (snapshots, steps, history; tests in `undo/tests.rs`), `undo/audio.rs` (the audio a step holds, and its limit; tests in `audio_data/tests/undo.rs`), `edits.rs` (the edit and gesture being recorded, and recording off after a failed commit; tests in `edits/tests.rs`), and the edit wiring in `editing.rs`. `Controller::restore_assignment` and `Controller::free_module_slots` in `kudelma-core`. `CanvasEvent::GestureStart` and `GestureEnd` in `kudelma-canvas`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -42,7 +42,7 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 | Press Undo or Redo during a drag or while holding an arrow key | The gesture must finish before the command can run. A drag or a held arrow in the Panel pane's Edit is finished by the command itself ([panels](panels.md#moving-and-resizing)). |
 | Open a patch, or start a new one | The history is cleared. |
 
-The shortcuts work anywhere in the window, except while a text field or text box has keyboard focus: then they undo and redo the typing inside that field, which keeps its own steps, and never reach the patch ([UI layer](ui-layer.md), section 8, rule 3; `loom-ui`'s `field.rs`). *Why:* undoing a canvas edit behind the field would surprise the user. *Why not only when the canvas has focus:* the user expects undo to work wherever they last clicked, and the patch is one document whichever panel shows it.
+The shortcuts work anywhere in the window, except while a text field or text box has keyboard focus: then they undo and redo the typing inside that field, which keeps its own steps, and never reach the patch ([UI layer](ui-layer.md), section 8, rule 3; `kudelma-ui`'s `field.rs`). *Why:* undoing a canvas edit behind the field would surprise the user. *Why not only when the canvas has focus:* the user expects undo to work wherever they last clicked, and the patch is one document whichever panel shows it.
 
 ### After an undo or redo
 
@@ -138,7 +138,7 @@ An inspector slider sends no start, and letting go of it sends a slider-release 
 
 A control that changes without a drag (a click on a toggle, a pick in a select list, a double-click reset) sends a start and an end around its single change. A press on a step grid's cell is a step of its own that the app keeps open after a click for the double-click window (400 ms): a second press on the same cell inside it resets the cell in the same step, so a double-click is one step, though the flip and the reset are both heard. A press anywhere else, another edit, Undo, or Redo ends the step first. A step grid's step also stays open while its pattern waits for room in the audio engine's queue, until the pattern is sent or given up ([step grid](panel-widgets.md#step-grid)). While the engine is busy, a chord edit joins the edit waiting on the same grid, and undo takes both back: a Delete and then a pick in a chord list, made while the first waits, are one step ([Chord, the chord picker](p2-modules.md#the-chord-picker)). With room in the queue they are two steps, as always. While the pointer is still down, Undo and Redo are disabled, as during a knob's drag; once it is up, Undo ends the step and takes it back. An arrow key groups differently, because a quick tap, tap should be one edit. The first step opens a group. Repeats while the key is held, and presses within 500 ms of the release, join it. The group closes 500 ms after the last release. It closes sooner if the pointer presses on the canvas, keys leave the canvas, or the window loses focus. After the release, it also closes sooner if another key is pressed (a modifier such as Shift alone does not count, since it may come before the next arrow), the inspector edits, or Undo or Redo runs. While the key is still held, those leave the group open, and Undo and Redo are disabled: the held key may step again, and a step cannot be undone halfway. *Why:* holding a key for a second would otherwise make dozens of steps and push the user's real edits out of the history.
 
-The app owns the arrow group and the step it makes (`ArrowGroup` in `crates/loom-app/src/edits.rs`). The canvas only reports what it sees: each arrow step, each arrow key-up, an arrow press while the group is released, and the things that end it. It reads the group back through its view (`EditGroupView`), to wake at the deadline and to know when a key or press matters. The view says only that an edit group is open and when it ends, so the app can show it another group that waits the same way, as it does for a screen reader's edits ([UI layer spec](ui-layer.md), section 7, rule 6). The group lives with the patch, so a new patch starts with none, and toolbar Undo works while a group is released.
+The app owns the arrow group and the step it makes (`ArrowGroup` in `crates/kudelma-app/src/edits.rs`). The canvas only reports what it sees: each arrow step, each arrow key-up, an arrow press while the group is released, and the things that end it. It reads the group back through its view (`EditGroupView`), to wake at the deadline and to know when a key or press matters. The view says only that an edit group is open and when it ends, so the app can show it another group that waits the same way, as it does for a screen reader's edits ([UI layer spec](ui-layer.md), section 7, rule 6). The group lives with the patch, so a new patch starts with none, and toolbar Undo works while a group is released.
 
 If a gesture is cut off (the pointer is released outside the window, the window loses focus, the patch is closed), the end is still sent. The existing rule for button holds ending applies here too.
 
@@ -200,7 +200,7 @@ What was missing, and is now built:
 - **Free module slots.** The check in rule 10 uses `Controller::free_module_slots`. Built.
 - Learning needed no further change: undo sets the stored value with `set_params`.
 
-The edit log itself lives in `loom-app` and knows nothing about the audio thread.
+The edit log itself lives in `kudelma-app` and knows nothing about the audio thread.
 
 ## Acceptance criteria
 
@@ -246,4 +246,4 @@ The edit log itself lives in `loom-app` and knows nothing about the audio thread
 
 1. **Unsaved-changes marker.** Should undo back to the saved state clear the "unsaved" mark? Done: the history remembers its position at save ([files](files.md#what-counts-as-an-unsaved-change)).
 2. **History limit.** 200 is a guess. *Leaning:* keep it a constant and revisit with real use.
-3. **ADR.** The two small `Controller` methods do not need one. If the work grows into a general edit-command layer in `loom-core`, write an ADR first.
+3. **ADR.** The two small `Controller` methods do not need one. If the work grows into a general edit-command layer in `kudelma-core`, write an ADR first.

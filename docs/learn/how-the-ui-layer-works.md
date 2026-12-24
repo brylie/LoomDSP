@@ -1,10 +1,10 @@
 # How the UI layer works
 
-Why LoomDSP's window is driven by one loop that calls the app once per message, why the app asks for things instead of doing them, why nothing reads the clock, how a panel decides it must be built again, how the patch canvas fits in, how keyboard focus moves, and why a screen reader hears a meter at most four times a second.
+Why Kudelma's window is driven by one loop that calls the app once per message, why the app asks for things instead of doing them, why nothing reads the clock, how a panel decides it must be built again, how the patch canvas fits in, how keyboard focus moves, and why a screen reader hears a meter at most four times a second.
 
 - **Spec:** [UI layer](../design/ui-layer.md). This explainer teaches the ideas; the spec has the exact rules, and each section below links the part it explains.
 - **Decision:** [ADR-0041](../adr/0041-own-ui-layer.md), our own UI layer on `winit`, `wgpu`, and AccessKit.
-- **Code:** `crates/loom-ui-core` (plain types), `crates/loom-ui` (the runtime, layout, focus, the accessibility tree, painting, and the window shell), and `crates/loom-app` (the app on top). The example programs in `crates/loom-ui/examples` use no LoomDSP code: `countdown.rs` (a driver with no window), `layout.rs`, `focus.rs`, `field.rs`, `custom.rs`, `xy_pad`, and `window.rs`.
+- **Code:** `crates/kudelma-ui-core` (plain types), `crates/kudelma-ui` (the runtime, layout, focus, the accessibility tree, painting, and the window shell), and `crates/kudelma-app` (the app on top). The example programs in `crates/kudelma-ui/examples` use no Kudelma code: `countdown.rs` (a driver with no window), `layout.rs`, `focus.rs`, `field.rs`, `custom.rs`, `xy_pad`, and `window.rs`.
 
 ## Start from one key press
 
@@ -12,7 +12,7 @@ A musician has the filter's Cutoff knob focused on a tile and presses the Up arr
 
 | Step | Who | What happens |
 |---|---|---|
-| 1 | The window shell | `winit` reports the key. The shell turns it into a `loom-ui-core` `KeyEvent` and hands the runtime a `DriverEvent`, with the moment it arrived. |
+| 1 | The window shell | `winit` reports the key. The shell turns it into a `kudelma-ui-core` `KeyEvent` and hands the runtime a `DriverEvent`, with the moment it arrived. |
 | 2 | The runtime | It routes the key: Panic first, then an open question, then the focused element. The canvas holds the focus, so the canvas hears it. |
 | 3 | The canvas | It works out the knob's next value and sends a message: "set Cutoff to 820 Hz". |
 | 4 | The runtime | It calls the app's `update` once with that message. |
@@ -41,7 +41,7 @@ A future, or an async task, would hide all of this: the test would have to poll 
 
 ## The runtime never reads the clock
 
-Every event comes with the moment it happened, given by the driver, and `update` reads the time from its context ([spec, section 2, rule 11](../design/ui-layer.md#rules)). Outside its window shell, which reads the clock to pass the moment in, no code in `loom-ui` calls `Instant::now`, and `tests/purity.rs` checks it. The canvas's input code follows the same rule.
+Every event comes with the moment it happened, given by the driver, and `update` reads the time from its context ([spec, section 2, rule 11](../design/ui-layer.md#rules)). Outside its window shell, which reads the clock to pass the moment in, no code in `kudelma-ui` calls `Instant::now`, and `tests/purity.rs` checks it. The canvas's input code follows the same rule.
 
 *Why:* time is an input. A double-click is two clicks less than a set time apart, and a held-key repeat or an undo group that closes after 500 ms depends on time too. When the runtime reads the clock itself, a test of those is slow and fails when the machine is busy. When time is passed in, a test says "now it is 400 ms later" and runs in no time. The app's test harness keeps a clock of its own for this.
 
@@ -59,7 +59,7 @@ The window is a set of **panels**: the toolbar, the canvas, the inspector, the s
 
 After each turn the runtime compares every panel's model with the one it had. Only a panel whose model changed is built again ([spec, section 3](../design/ui-layer.md#3-change-and-cost-model)). The comparison is plain equality: the model types derive `PartialEq`.
 
-*Why compare models and not track every read:* some UI systems record which values each part read, and rebuild exactly the parts that read a changed value. That is precise but adds a layer of machinery everywhere. At LoomDSP's size, a turn compares a few dozen models, which is cheap beside building and drawing them, and the code stays plain structs and plain functions ([research](../research/2026-11-ui-change-propagation.md)).
+*Why compare models and not track every read:* some UI systems record which values each part read, and rebuild exactly the parts that read a changed value. That is precise but adds a layer of machinery everywhere. At Kudelma's size, a turn compares a few dozen models, which is cheap beside building and drawing them, and the code stays plain structs and plain functions ([research](../research/2026-11-ui-change-propagation.md)).
 
 What an element remembers between builds, such as whether the pointer is over it, a field's caret, or a list's scroll offset, is **widget state**. The runtime keeps it by the element's **UI ID**, never by its position in the tree ([spec, section 4](../design/ui-layer.md#4-identity)). A UI ID is a path of keys taken from what the element shows: the inspector's Cutoff row is `inspector/4/param/cutoff`, module 4's parameter named `cutoff`.
 
@@ -103,7 +103,7 @@ Every key binding the app adds must work on a laptop without function keys, so a
 
 ## The accessibility tree
 
-A screen reader does not see pixels. It reads a tree of **nodes**, each with a role (button, slider, text field), a name, a value, and the actions it accepts. LoomDSP builds that tree with AccessKit, which hands it to VoiceOver, Narrator, or Orca ([spec, section 7](../design/ui-layer.md#7-the-accessibility-tree)).
+A screen reader does not see pixels. It reads a tree of **nodes**, each with a role (button, slider, text field), a name, a value, and the actions it accepts. Kudelma builds that tree with AccessKit, which hands it to VoiceOver, Narrator, or Orca ([spec, section 7](../design/ui-layer.md#7-the-accessibility-tree)).
 
 The runtime builds the whole tree (`access_tree.rs`). Each element says what it is through its `Access`; each custom element gives nodes for its parts, as the canvas does for tiles, knobs, and ports. The runtime places them in drawing order under the window's node, and hides what lies under an open dialog. A screen reader's action, such as "increment" on a slider, becomes the same message a key or a click would send. So undo, autosave, and MIDI feedback need nothing extra.
 
@@ -121,7 +121,7 @@ For a screen reader, a live value is sent at most every 250 ms across the whole 
 
 ## Testing it without a window
 
-The app's `Ui` harness (`crates/loom-app/src/ui_test.rs`) runs the app in the same runtime the window uses, with a driver of its own on `loom_ui::headless` ([spec, section 10](../design/ui-layer.md#10-test-harness-and-control-channel)). It sends real pointer and key events, and finds ports, controls, and text by name, not by pixel. Effects run in memory: the clipboard is a string, background work runs inline and in order, and a dialog the test did not answer panics, naming it.
+The app's `Ui` harness (`crates/kudelma-app/src/ui_test.rs`) runs the app in the same runtime the window uses, with a driver of its own on `kudelma_ui::headless` ([spec, section 10](../design/ui-layer.md#10-test-harness-and-control-channel)). It sends real pointer and key events, and finds ports, controls, and text by name, not by pixel. Effects run in memory: the clipboard is a string, background work runs inline and in order, and a dialog the test did not answer panics, naming it.
 
 *Why the same runtime:* a test harness with its own event handling would test itself. Routing, focus, the key order, and the canvas's capture are exactly where bugs hide, so the test goes through them.
 
@@ -129,7 +129,7 @@ The control channel (`--control`) does the same for an agent or a script driving
 
 ## Where this came from
 
-Why LoomDSP has a UI layer of its own is in [ADR-0041](../adr/0041-own-ui-layer.md).
+Why Kudelma has a UI layer of its own is in [ADR-0041](../adr/0041-own-ui-layer.md).
 
 ## Further reading
 

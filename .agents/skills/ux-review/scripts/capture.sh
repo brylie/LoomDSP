@@ -15,9 +15,9 @@ out=$(cd "$1" && pwd)
 patch=${2:-patch-library/patches/subtractive.ron}
 module=${3:-4}
 
-cargo build --release -q -p loom-app
+cargo build --release -q -p kudelma-app
 app() {
-    cargo run --release -q -p loom-app -- "$@"
+    cargo run --release -q -p kudelma-app -- "$@"
 }
 
 # The all-modules patch is not committed: write it from the registry first.
@@ -34,11 +34,11 @@ python3 "$here/measure.py" dump "$out/gallery.json" "$out/patch.json" >"$out/mea
 
 # The preferences file keeps the tour away from the user's real settings, and
 # --no-recovery keeps it out of their autosave copies.
-LOOM_UX_OUT="$out" LOOM_UX_MODULE="$module" app "$patch" --fake-audio --no-recovery \
+KUDELMA_UX_OUT="$out" KUDELMA_UX_MODULE="$module" app "$patch" --fake-audio --no-recovery \
     --preferences "$out/preferences.ron" --control-script "$here/tour.jsonl" >"$out/tour.log"
 
 # With no patch, the app opens as a new user first meets it.
-LOOM_UX_OUT="$out" app --fake-audio --no-recovery \
+KUDELMA_UX_OUT="$out" app --fake-audio --no-recovery \
     --preferences "$out/preferences.ron" --control-script "$here/first-launch.jsonl" >"$out/first-launch.log"
 
 if grep -q '"ok":false' "$out/tour.log" "$out/first-launch.log"; then

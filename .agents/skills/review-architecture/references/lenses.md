@@ -1,4 +1,4 @@
-# Lenses for an architecture review of LoomDSP
+# Lenses for an architecture review of Kudelma
 
 Each lens says what to look for, where it has bitten this workspace before, and what to check before calling something a finding. The examples are from the review of November 2026 on `main` at a671e30, filed as issues #614 to #630, and from the workspace review of December 2026 at 003f13d64 ([snapshot](../../../../docs/research/2026-12-workspace-architecture-review.md)), filed as #1096 to #1105. Line numbers there have moved since; use them to find the pattern, not the line.
 
@@ -24,12 +24,12 @@ The examples are that review's conclusions. They are a map of where to look, and
 
 When a feature needs the same five or six manual edits in every module, some module has missed one. Look for a convention that is enforced by habit and ask which implementations break it.
 
-- **Smoothed parameters and `param_glide`.** A module that smooths a parameter itself must implement `Module::param_glide` so the engine can take over the glide when the first modulation assignment arrives (`crates/loom-core/src/compile/schedule.rs`, `take_smooth_state_from`). Three built-in modules had the parameters and not the hook. The script lists candidates; read each, because one named case (Mixer mutes) turned out harmless when traced.
+- **Smoothed parameters and `param_glide`.** A module that smooths a parameter itself must implement `Module::param_glide` so the engine can take over the glide when the first modulation assignment arrives (`crates/kudelma-core/src/compile/schedule.rs`, `take_smooth_state_from`). Three built-in modules had the parameters and not the hook. The script lists candidates; read each, because one named case (Mixer mutes) turned out harmless when traced.
 - **Linear and logarithmic glides.** A `.logarithmic()` parameter should glide in log space, as the engine's fill does. Check that each module's own smoother for such a parameter runs in pitch or normalised space, not in Hz or Q.
 - **Named indices.** Every parameter and port index is a named constant looked up from the descriptor (#468). A bare number in `set_param` or `io.split` is a finding.
 - **Reset and state copy.** A module with state needs `reset()` and `copy_state_from`. Check new modules for both.
 
-For each pattern: find one correct implementation, grep for the others, and read the ones that differ. Then propose the test that makes the next omission fail the build, usually a loop over `loom_modules::registry()`.
+For each pattern: find one correct implementation, grep for the others, and read the ones that differ. Then propose the test that makes the next omission fail the build, usually a loop over `kudelma_modules::registry()`.
 
 ## 2. Real-time safety
 
@@ -38,13 +38,13 @@ Nothing reachable from `Engine::process` or `Module::process` may allocate, free
 - Grep the engine and modules for `Mutex`, `RwLock`, `println!`, `eprintln!`, `log::`, `std::fs`, `Instant::now`, and `format!` reachable from `process`.
 - Look at what happens when a bounded queue is full: telemetry must drop, never wait.
 - Check that every `unsafe` block has a `// SAFETY:` comment that states the invariant and where it is guaranteed, and whether a `debug_assert!` could check it in tests. Raw-pointer aliasing in `PortIo` is guaranteed by the compiler's buffer layout; a `debug_assert_ne!` on the pointers is cheap insurance.
-- Ask whether raw pointers could be private to the module that creates them. In `loom-core`, `Schedule`'s pointers were read by `Engine::run_block`; moving the loop onto `Schedule` would keep them in one file.
+- Ask whether raw pointers could be private to the module that creates them. In `kudelma-core`, `Schedule`'s pointers were read by `Engine::run_block`; moving the loop onto `Schedule` would keep them in one file.
 
 ## 3. Rules the tests cannot see
 
 AGENTS.md states rules that CI only partly enforces. For each, ask what would break it without a test failing.
 
-- **Portability (rule 6).** The wasm task only builds the five portable crates. Rust's `std` compiles `std::fs` and `std::process` as stubs on `wasm32-unknown-unknown`: the filesystem calls return an "unsupported" error, and `std::process::id` panics, because that target has no process ids. So a filesystem call in `loom-patch` builds, and fails only at runtime. The script lists such calls; check each is gated or belongs elsewhere. To confirm what a stub does, read the `unsupported` platform module in `std`'s source, which comes with `rustup component add rust-src` under the toolchain's `lib/rustlib/src`; say in Limits if you stated it without reading it.
+- **Portability (rule 6).** The wasm task only builds the five portable crates. Rust's `std` compiles `std::fs` and `std::process` as stubs on `wasm32-unknown-unknown`: the filesystem calls return an "unsupported" error, and `std::process::id` panics, because that target has no process ids. So a filesystem call in `kudelma-patch` builds, and fails only at runtime. The script lists such calls; check each is gated or belongs elsewhere. To confirm what a stub does, read the `unsupported` platform module in `std`'s source, which comes with `rustup component add rust-src` under the toolchain's `lib/rustlib/src`; say in Limits if you stated it without reading it.
 - **Determinism.** Random sources are seeded. Look for `HashMap` iteration that reaches output order, `Instant`, or thread timing on the audio path.
 - **Licences.** `cargo deny` covers crates. It does not cover code pasted from elsewhere; the clean-room rule is a review question, not a tool.
 - **Block-size invariance.** Reference tests run block sizes 1, 77, and 512. A module that keeps a per-block value across `process` calls can pass them and still differ at another size. Read for state updated once per call rather than once per sample.
@@ -52,11 +52,11 @@ AGENTS.md states rules that CI only partly enforces. For each, ask what would br
 
 ## 4. Boundaries and layering
 
-- **Crate coupling.** For each dependency between workspace crates, ask what it is used for. One constant, one type, or one function is a smell: `loom-analysis` depended on all of `loom-core` for `safety::CEILING`. The script prints the graph; `grep -rn 'loom_core::' crates/X/src | sort | uniq -c` shows how deep a dependency goes.
-- **Engine crates stay UI-free.** `loom-core`, `loom-dsp`, `loom-codecs`, `loom-modules`, `loom-patch`, and `loom-rt` never depend on Iced, cpal, or the app. Check `Cargo.toml` and `use` lines.
+- **Crate coupling.** For each dependency between workspace crates, ask what it is used for. One constant, one type, or one function is a smell: `kudelma-analysis` depended on all of `kudelma-core` for `safety::CEILING`. The script prints the graph; `grep -rn 'kudelma_core::' crates/X/src | sort | uniq -c` shows how deep a dependency goes.
+- **Engine crates stay UI-free.** `kudelma-core`, `kudelma-dsp`, `kudelma-codecs`, `kudelma-modules`, `kudelma-patch`, and `kudelma-rt` never depend on Iced, cpal, or the app. Check `Cargo.toml` and `use` lines.
 - **Model and view (ADR-0021).** A view draws from a plain-data model that `ui_snapshot` reports. A view that queries `&Graph` or `&Controller` while building widgets is a finding, because a headless test cannot see what it shows.
 - **Persistence and layout.** Whether two parameters form a pair is a parameter fact; which widget shows them is a panel fact. Look for model rules inferred from the UI description, and judge whether the inference is a shortcut or the design (see section 10).
-- **Desktop concerns in the app.** Device enumeration, hot-plug, and recovery are host concerns. If `loom-cli` and `loom-app` both need them, they belong in `loom-host-desktop`.
+- **Desktop concerns in the app.** Device enumeration, hot-plug, and recovery are host concerns. If `kudelma-cli` and `kudelma-app` both need them, they belong in `kudelma-host-desktop`.
 
 ## 5. Shape: oversized and god objects
 
@@ -88,7 +88,7 @@ The direction is usually the same: a typed value across the seam, prose formatte
 
 The script finds the mechanical cases: WAV readers and writers, `thread::spawn` loops, temp-directory helpers in tests, offline render loops. Beyond those:
 
-- The same formula in several modules (dB conversions, meter floors). The home is `loom-dsp`, pure and inlined.
+- The same formula in several modules (dB conversions, meter floors). The home is `kudelma-dsp`, pure and inlined.
 - The same lookup in several app files (`MODULE:NAME` targets, resize clamps, snap). Route them through one helper.
 - The same state machine in two crates (a typed-value draft in the inspector and in the canvas). One model, two views.
 - Mirrored enums across a crate boundary. Before calling it duplication, check why the boundary exists (section 10).
@@ -111,7 +111,7 @@ Only the audio thread and the render loop matter here, and only with a number.
 - **GPU rebuilds per frame.** ADR-0010: tiles, ports, and cables rebuild only when the scene generation changes. A new overlay that rebuilds every frame is a finding.
 - **Thread churn.** A subscription whose hash includes a list that changes on pan or zoom restarts its thread on every pan or zoom.
 
-Report with a benchmark where one exists (`cargo bench -p loom-modules`, `docs/benchmarks/`), or say that the cost is unmeasured and propose the bench. A per-sample scan is a finding on its own; its size is not.
+Report with a benchmark where one exists (`cargo bench -p kudelma-modules`, `docs/benchmarks/`), or say that the cost is unmeasured and propose the bench. A per-sample scan is a finding on its own; its size is not.
 
 ## 10. Choices that look like debt and are not
 
@@ -119,7 +119,7 @@ Each of these was flagged by a review and is a decision. A review may still say 
 
 | Looks like | Is |
 |---|---|
-| `WidgetKind` in `loom-core` mirrored as `WidgetViewKind` in `loom-canvas` | `loom-canvas` has no dependency on `loom-core` by design (ADR-0010), so the canvas stays a plain widget crate. The mirror is the price of that boundary. |
+| `WidgetKind` in `kudelma-core` mirrored as `WidgetViewKind` in `kudelma-canvas` | `kudelma-canvas` has no dependency on `kudelma-core` by design (ADR-0010), so the canvas stays a plain widget crate. The mirror is the price of that boundary. |
 | Nine overlay `Option`s on `App` read in several places | Since commit d13ece9 one function, `input_owner()`, reads them. The `Option`s as source are still a hazard (#624), but the divergent guards are gone. The issue that asked for this, #569, may still be open; cite the commit, and say the issue looks done. |
 | `test.*` modules compiled into the app | Decided in #469: the feature is on so that `--test-modules` works; registration is gated by the flag, so users never see them. |
 | Range pairing found by scanning the panel for a `Range` widget | The widget must declare the pair anyway; declaring it twice would be the duplication. |
@@ -131,7 +131,7 @@ Each of these was flagged by a review and is a decision. A review may still say 
 | `apply_canvas_event` (489 lines) and `run_command` (381 lines) | Flat dispatchers with short arms. Name only the arms that have grown bodies. |
 | `Role` with 31 variants | A mirror of the ARIA roles. |
 | `echo::nearest_prime` and `reverb::PrimeTable::nearest` | Twins on purpose, cross-referenced in their docs. |
-| `loom-rt::Smoothed` and `loom-dsp::Slew` | Different algorithms: exponential and constant rate. |
+| `kudelma-rt::Smoothed` and `kudelma-dsp::Slew` | Different algorithms: exponential and constant rate. |
 
 Add to this table when a review finds another, because the next reviewer will trip on the same one.
 
@@ -146,6 +146,6 @@ Add to this table when a review finds another, because the next reviewer will tr
 - **Backlog overlap.** About a third of a review's recommendations already had open issues. Search before "not filed", and search closed issues before "nobody decided".
 - **A review that was filed before.** Issues that cite a review's date or commit mean someone already did this. Search for that first, and report it rather than filing twice.
 - **The script's `SAFETY` window.** It looks six lines above an `unsafe` block. A long comment can start further up: `engine.rs:1402` had its comment at `:1395`. Read before calling it a rule break.
-- **The script's crate table.** In December 2026 it listed `loom-ui` as only a dev dependency of `loom-canvas`, which also has it as a normal dependency with `features` (#1105). Read the crate's `Cargo.toml` before building a finding on a missing dependency, and before calling a copy "the price of a boundary".
+- **The script's crate table.** In December 2026 it listed `kudelma-ui` as only a dev dependency of `kudelma-canvas`, which also has it as a normal dependency with `features` (#1105). Read the crate's `Cargo.toml` before building a finding on a missing dependency, and before calling a copy "the price of a boundary".
 - **Reviewer reads that nobody checked.** When subagents read the crates, re-read at least the line each consequence rests on, and say in Method which findings rest on a reviewer's read alone.
 - **An open issue the code already meets.** A commit can do an issue's work without closing it. Say "looks done, still open" and name the commit; do not close it, because the user checks the "Done when" list.

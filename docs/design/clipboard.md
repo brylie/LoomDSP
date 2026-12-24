@@ -9,7 +9,7 @@ How a user copies modules with their cables and modulation, pastes them into the
 - **Background:** none.
 - **Prior art:** every editor has copy, paste, and duplicate. The only conventions we use are the common shortcuts, and "paste lands at the pointer".
 - **Issues:** [#13](https://github.com/brylie/LoomDSP/issues/13), [#840](https://github.com/brylie/LoomDSP/issues/840) (a write that fails).
-- **Code:** `crates/loom-app/src/clipboard.rs` (`Group`; tests in `clipboard/tests.rs` and, with sub-patch tiles, `library_tests.rs`), which reads and writes modules with `loom-patch`'s `resolve.rs` (`ResolvedModule`, as a patch loads) and inserts sub-patch tiles through `Hierarchy::insert`, the commands in `editing.rs`, the wait for the clipboard's answer in `clipboard_write.rs` (tests in `clipboard_write/tests.rs`), and `CanvasEvent::Paste` in `loom-canvas`. `clipboard/audio.rs` keeps the audio of the last copy.
+- **Code:** `crates/kudelma-app/src/clipboard.rs` (`Group`; tests in `clipboard/tests.rs` and, with sub-patch tiles, `library_tests.rs`), which reads and writes modules with `kudelma-patch`'s `resolve.rs` (`ResolvedModule`, as a patch loads) and inserts sub-patch tiles through `Hierarchy::insert`, the commands in `editing.rs`, the wait for the clipboard's answer in `clipboard_write.rs` (tests in `clipboard_write/tests.rs`), and `CanvasEvent::Paste` in `kudelma-canvas`. `clipboard/audio.rs` keeps the audio of the last copy.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -90,15 +90,15 @@ A pasted module with no position (text written by hand) goes in a row starting a
 
 ### The clipboard text
 
-Copy writes a whole patch in the [patch format](../../crates/loom-patch/src/lib.rs), with `version` and an empty `name`. It holds the selected modules with their positions and non-default parameters, the inside cables, and the inside assignments in their order. It holds no MIDI mappings. A selected sub-patch tile is written as its instance module, with its exposed values, and its definition goes in the `subpatches` table with every definition nested in it, so the text is a patch that loads on its own ([sub-patches](sub-patches.md#patch-file)). An assignment onto a parameter inside the tile is written onto its exposed name, and a cable into the tile onto its port. An assignment with both ends inside the tile is the definition's, and is not written again outside, so a paste adds it once. A slot is written with its current part and the definitions of its current and held sub-patch parts. Cables and assignments on the slot use the role's names. A placeholder for a patch-wide module this build does not have is left out as the module itself would be.
+Copy writes a whole patch in the [patch format](../../crates/kudelma-patch/src/lib.rs), with `version` and an empty `name`. It holds the selected modules with their positions and non-default parameters, the inside cables, and the inside assignments in their order. It holds no MIDI mappings. A selected sub-patch tile is written as its instance module, with its exposed values, and its definition goes in the `subpatches` table with every definition nested in it, so the text is a patch that loads on its own ([sub-patches](sub-patches.md#patch-file)). An assignment onto a parameter inside the tile is written onto its exposed name, and a cable into the tile onto its port. An assignment with both ends inside the tile is the definition's, and is not written again outside, so a paste adds it once. A slot is written with its current part and the definitions of its current and held sub-patch parts. Cables and assignments on the slot use the role's names. A placeholder for a patch-wide module this build does not have is left out as the module itself would be.
 
 ```ron
 Patch(
     version: 1,
     metadata: Metadata(name: ""),
     modules: [
-        (id: 4, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}, position: (240.0, 96.0)),
-        (id: 7, kind: "loom.mod.envelope@1", position: (240.0, 0.0)),
+        (id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}, position: (240.0, 96.0)),
+        (id: 7, kind: "core.mod.envelope@1", position: (240.0, 0.0)),
     ],
     cables: [],
     modulation: [
@@ -135,7 +135,7 @@ Nothing is added, no undo step is made, and the status bar says why, in these ca
 
 | Case | Status bar |
 |---|---|
-| The clipboard holds no text, or text that is not a patch | **The clipboard holds no LoomDSP modules** |
+| The clipboard holds no text, or text that is not a patch | **The clipboard holds no Kudelma modules** |
 | The patch format version is newer than this build | The same message as Open gives |
 | A parameter, port, module id, or sub-patch definition that the text refers to does not exist | **Cannot paste:** and the reason |
 | Only patch-wide modules were copied | **Cannot paste: the copy held only the Transport. A patch has one, at the top level.** With both: **Cannot paste: the copy held only the Transport and the Scale and Tuning module. A patch has one of each, at the top level.** |
@@ -184,9 +184,9 @@ A write to the system clipboard can fail: another app may hold it, or there may 
 - [x] After a paste or duplicate, the new modules are selected and nothing else is.
 - [x] Undo removes the whole paste, redo brings it back with the same ids. The same for duplicate and cut.
 - [x] Cut copies, then deletes, as one undo step.
-- [x] A cut the clipboard refused keeps the modules and the selection, adds no undo step, and says why; a cut it took deletes exactly the group it copied, as one step; copy says it copied only after the clipboard took the text (`crates/loom-app/src/clipboard_write/tests.rs`).
+- [x] A cut the clipboard refused keeps the modules and the selection, adds no undo step, and says why; a cut it took deletes exactly the group it copied, as one step; copy says it copied only after the clipboard took the text (`crates/kudelma-app/src/clipboard_write/tests.rs`).
 - [x] An answer that comes after the selection changed deletes the group that was cut, not the new selection; one that comes after the patch changed, or after New, deletes nothing; a copy still pastes into another patch (`clipboard_write/tests.rs`).
-- [x] A module with audio is copied, cut, pasted, and duplicated with it in the same app, and shares it, also inside a sub-patch and in a slot's parts. A paste in another app has none, and says so. A paste past the limits is refused. A paste takes no audio file's name (`crates/loom-app/src/audio_data/tests/clipboard.rs`).
+- [x] A module with audio is copied, cut, pasted, and duplicated with it in the same app, and shares it, also inside a sub-patch and in a slot's parts. A paste in another app has none, and says so. A paste past the limits is refused. A paste takes no audio file's name (`crates/kudelma-app/src/audio_data/tests/clipboard.rs`).
 - [x] Paste of a whole patch file adds its modules and cables and ignores its MIDI mappings.
 - [x] Paste of hand-edited text with a changed parameter value uses the new value.
 - [x] Paste of text that is not a patch, of an unknown parameter on a known module, or of too many modules adds nothing, adds no undo step, and says why in the status bar.
@@ -196,8 +196,8 @@ A write to the system clipboard can fail: another app may hold it, or there may 
 - [ ] Copy, paste, and duplicate work while a panel control has focus. (manual)
 - [x] Paste and duplicate do not allocate or lock on the audio thread (`tests/no_alloc.rs` still passes).
 - [x] A known module's label, including one that is only spaces, survives copy and paste, duplicate, save and open, and undo of a delete (rule 9; clipboard, patch, and undo tests).
-- [x] Copy of a sub-patch tile writes its definition, its exposed values, and its link into the text; paste gives the tile a definition of its own, with its inside, and editing inside the copy leaves the original (tests: `crates/loom-app/src/clipboard/tests.rs`, `a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole`; `crates/loom-app/src/library_tests.rs`, `pasting_a_sub_patch_tile_and_editing_inside_the_copy_leaves_the_original`).
-- [x] Duplicate of a sub-patch tile keeps the cable into it, cut takes it out whole, and a pasted text with a Transport leaves it out with a note (test: `crates/loom-app/src/library_tests.rs`, `duplicate_and_cut_carry_a_sub_patch_tile_and_paste_leaves_the_transport_out`).
+- [x] Copy of a sub-patch tile writes its definition, its exposed values, and its link into the text; paste gives the tile a definition of its own, with its inside, and editing inside the copy leaves the original (tests: `crates/kudelma-app/src/clipboard/tests.rs`, `a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole`; `crates/kudelma-app/src/library_tests.rs`, `pasting_a_sub_patch_tile_and_editing_inside_the_copy_leaves_the_original`).
+- [x] Duplicate of a sub-patch tile keeps the cable into it, cut takes it out whole, and a pasted text with a Transport leaves it out with a note (test: `crates/kudelma-app/src/library_tests.rs`, `duplicate_and_cut_carry_a_sub_patch_tile_and_paste_leaves_the_transport_out`).
 
 ## Out of scope
 

@@ -134,7 +134,7 @@ The feedback is subtracted, not added, as in Parker's drawing of the structure. 
 
 ## Shimmer: a reverb that feeds its own tail back, moved
 
-The Reverb's Shimmer mode takes a share of the hall's tail, moves it by the interval with the same pitch shifters as the Delay's Shimmer ([above](#moving-the-pitch-with-two-heads), and the [Delay page](../modules/loom.fx.delay.md)), and adds it back into the hall's lines. The moved sound rings in the hall, and part of it is moved again, so a held chord grows a glow an octave above itself, then another above that, each fainter.
+The Reverb's Shimmer mode takes a share of the hall's tail, moves it by the interval with the same pitch shifters as the Delay's Shimmer ([above](#moving-the-pitch-with-two-heads), and the [Delay page](../modules/core.fx.delay.md)), and adds it back into the hall's lines. The moved sound rings in the hall, and part of it is moved again, so a held chord grows a glow an octave above itself, then another above that, each fainter.
 
 Moving the tail back into the hall adds energy, so the tail lasts longer than the decay. How much it adds depends on the decay too. A hall with a long decay holds each sound for many trips, so the same share of the tail is a larger signal. The path's gain shrinks as the decay grows, by the square root of the decay, so the path puts back about the same share of the tail at every decay. Then the tail falls 60 dB within about twice the decay. At the shortest decays it can still last up to half a second: the moved tail needs several trips round the loop to die away, and each trip takes the lines' length plus the shifters' delay, about 30 ms on average.
 

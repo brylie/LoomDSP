@@ -9,7 +9,7 @@ The ports, parameters, ranges, defaults, and behaviour of the M1 modules that br
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [How a ladder filter sings](../learn/ladder-filter.md), [Stereo cables, Pan and balance](../learn/stereo-cables.md#pan-and-balance).
 - **Prior art:** none named. Every module is designed from its purpose and from published theory (textbooks and papers), cited where it matters.
 - **Issues:** [#303](https://github.com/brylie/LoomDSP/issues/303) (Constant), [#173](https://github.com/brylie/LoomDSP/issues/173) (Phase wrap and fold), [#39](https://github.com/brylie/LoomDSP/issues/39) (Compare, Logic, Memory), [#38](https://github.com/brylie/LoomDSP/issues/38) (Mixer, Crossfade, Clamp, Scale), [#1027](https://github.com/brylie/LoomDSP/issues/1027) (Compare's other modes, Remap), [#37](https://github.com/brylie/LoomDSP/issues/37) (Sample and hold, Slew), [#36](https://github.com/brylie/LoomDSP/issues/36) (LFO), [#35](https://github.com/brylie/LoomDSP/issues/35) (Envelope AD), [#34](https://github.com/brylie/LoomDSP/issues/34) (Ladder low-pass), [#33](https://github.com/brylie/LoomDSP/issues/33) (One-pole), [#30](https://github.com/brylie/LoomDSP/issues/30) (Controller input).
-- **Code:** `crates/loom-modules/src`.
+- **Code:** `crates/kudelma-modules/src`.
 
 Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](clock.md#modules).
 
@@ -19,7 +19,7 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 
 ## Rules for all modules here
 
-1. **Names follow the catalogue, IDs follow the category.** A module ID is `loom.<slug>.<name>`, where the slug is the category's from the table in [port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories) (ADR-0075).
+1. **Names follow the catalogue, IDs follow the category.** A module ID is `core.<slug>.<name>`, where the slug is the category's from the table in [port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories) (ADR-0075).
 2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in sentence case unless noted.
 3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Scale` do the same).
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
@@ -33,19 +33,19 @@ The catalogue type is built as three modules, one per unit. *Why not one module 
 
 | Module | Output | Parameter | Range | Default |
 |---|---|---|---|---|
-| `loom.math.constant` (exists) | The value, a plain number | `value` | Offers the [control ranges](control-ranges.md) | 0 |
-| `loom.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB | 0 dB |
-| `loom.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave | `semitones` | -48 to 48 | 0 |
+| `core.math.constant` (exists) | The value, a plain number | `value` | Offers the [control ranges](control-ranges.md) | 0 |
+| `core.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB | 0 dB |
+| `core.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave | `semitones` | -48 to 48 | 0 |
 
 - Level output is `10^(dB/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
 - Both smooth over 5 ms and ignore `value` modulation rules beyond the ordinary [parameter mapping](modulation.md#parameter-mapping).
-- **Level Constant stores its value in dB with the linear mapping,** so a drag on its value is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: its level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence. The ranges for `loom.math.constant` come with [control ranges](control-ranges.md).
-- **Ratio is dropped from MT-LEVEL-01.** Nothing says what a ratio outputs, and a ratio is `semitones / 12` through [Convert](https://github.com/brylie/LoomDSP/blob/main/crates/loom-modules/src/math.rs) when needed. The catalogue entry changes to match.
-- Existing patches that use `loom.math.constant` load and sound the same.
+- **Level Constant stores its value in dB with the linear mapping,** so a drag on its value is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: its level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence. The ranges for `core.math.constant` come with [control ranges](control-ranges.md).
+- **Ratio is dropped from MT-LEVEL-01.** Nothing says what a ratio outputs, and a ratio is `semitones / 12` through [Convert](https://github.com/brylie/LoomDSP/blob/main/crates/kudelma-modules/src/math.rs) when needed. The catalogue entry changes to match.
+- Existing patches that use `core.math.constant` load and sound the same.
 
 ## Phase Wrap and Fold (MT-PHASE-08)
 
-One module, `loom.phase.wrap`, with a `mode`. *Why one:* both bring any number into 0 to 1, differ only in what happens past the edges, and share a tile ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
+One module, `core.phase.wrap`, with a `mode`. *Why one:* both bring any number into 0 to 1, differ only in what happens past the edges, and share a tile ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
 
 | | |
 |---|---|
@@ -63,7 +63,7 @@ One module, `loom.phase.wrap`, with a `mode`. *Why one:* both bring any number i
 
 Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). Outputs are exactly 0.0 or 1.0.
 
-### Compare `loom.logic.compare`
+### Compare `core.logic.compare`
 
 | | |
 |---|---|
@@ -91,7 +91,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 - Out of scope: a soft threshold that a signal below it sometimes passes. It is an idea in the [catalogue](../product/module-catalogue.md), not part of this module.
 - Background: [triggers and gates](../learn/triggers-and-gates.md#windows-and-crossings). Source: P. Horowitz and W. Hill, *The Art of Electronics*, 3rd ed., Cambridge University Press, 2015, the chapter on comparators (hysteresis and the window comparator).
 
-### Logic `loom.logic.logic`
+### Logic `core.logic.logic`
 
 | | |
 |---|---|
@@ -105,7 +105,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 - Xor of more than two inputs is true when an odd number are high.
 - **Not** is one connected input with `invert` on, in Or. Nand, Nor, and Xnor are the three ops with `invert` on.
 
-### Memory `loom.logic.memory`
+### Memory `core.logic.memory`
 
 | | |
 |---|---|
@@ -134,10 +134,10 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 | Module | `out` | `b` with no cable |
 |---|---|---|
-| Add `loom.math.add` | `a + b` | 0 |
-| Subtract `loom.math.subtract` | `a − b` | 0 |
-| Multiply `loom.math.multiply` | `a × b` | 1 |
-| Divide `loom.math.divide` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
+| Add `core.math.add` | `a + b` | 0 |
+| Subtract `core.math.subtract` | `a − b` | 0 |
+| Multiply `core.math.multiply` | `a × b` | 1 |
+| Divide `core.math.divide` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
 
 - **Each does its arithmetic and nothing else.** A fixed scale or offset is Scale, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module would be a second copy of each of these, and it leads patches to use Multiply for loudness.
 - `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
@@ -147,7 +147,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Mixing and shaping (MT-MIX-01, MT-MIX-02, MT-LEVEL-02, MT-LEVEL-03, MT-LEVEL-05)
 
-### Amplifier `loom.level.amplifier`
+### Amplifier `core.level.amplifier`
 
 | | |
 |---|---|
@@ -161,7 +161,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **Above 1 both responses are linear:** the curve is the level, so a level of 2 doubles the signal. *Why:* an envelope plus velocity, or plus an LFO, passes 1 in ordinary patches. The exponential formula would go on rising 6 dB for each 0.1 there, up to 60 dB at level 2. Linear above 1 meets both curves at 1 with no step, and the output limiter is not the only guard.
 - A result of a finite input that overflows holds at the largest finite value (rule 7).
 
-### Mixer `loom.mix.mixer`
+### Mixer `core.mix.mixer`
 
 | | |
 |---|---|
@@ -172,10 +172,10 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 - `out = sum(in_n × level_n × heard_n)`. Level and the heard state are smoothed together over 5 ms, so a mute or a solo fades. *Why:* a hard mute clicks on stage.
 - **Solo** (Brylie, 2026-12-18: "quick solo as well as mute"). While any strip is soloed, only soloed strips are heard. Mute wins over solo: a strip both soloed and muted is silent, and still counts as a solo, so the other strips stay silent too. So `heard_n = !mute_n && (solo_n || no strip is soloed)` (`mix::strip_heard`, which the face uses too, so a dark slot never disagrees with the sound). This is the usual rule of a mixing desk's solo-in-place, applied to the strip's sum only: there is no separate listen bus. A modulated solo counts from 0.5 up, as a mute does, and NaN counts as off.
-- Four inputs, as the tile stays small. A bigger mix is two mixers in a row. For pan, use the [Stereo Mixer](#stereo-mixer-loommixstereo); the two share their strips (level, mute, the open state, and the sum) in code.
+- Four inputs, as the tile stays small. A bigger mix is two mixers in a row. For pan, use the [Stereo Mixer](#stereo-mixer-coremixstereo); the two share their strips (level, mute, the open state, and the sum) in code.
 - Inputs keep their channel count ([stereo](stereo.md)): each is summed per channel.
 
-### Stereo Mixer `loom.mix.stereo`
+### Stereo Mixer `core.mix.stereo`
 
 | | |
 |---|---|
@@ -185,12 +185,12 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Panel | The Mixer's strips with a pan bar on top, a horizontal fader 3 units wide with no caption, so a strip reads top to bottom: pan, fader, number, M, S. The output's meter shows both sides. M and S have no caption; a screen reader names each control with its strip, "Pan 1", "Mute 1", and "Solo 1". 15 × 14 |
 
 - **The Mixer with a pan on each strip.** Level, mute, and solo work as on the Mixer, with the same sum (rule 7). A search for "mixer" in the browser shows both, and each description points to the other. *Why a second module:* a pan needs a stereo output, and a `Stereo` port is never copied ([stereo](stereo.md), rule 5). A stereo output on the Mixer would make everything after every Mixer run twice, in every patch that has one. Every port here is `Stereo`, so nothing is copied, and a mono cable into a `Stereo` input costs nothing (rule 12). It runs per voice, as any module does ([polyphony](polyphony.md), rule 4).
-- **A mono cable is panned** with the constant-power law: `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996; U. Zölzer (ed.), *DAFX*, 2nd ed., Wiley, 2011; `loom_dsp::blend::pan`). At the centre each side is −3 dB, so a centred mono source is 3 dB quieter than through the Mixer. *Why constant power:* a sound panned across keeps its loudness, where a linear law dips 3 dB at the centre. In a mono downmix, the mean of the two sides ([stereo](stereo.md), rule 11), a centred source then sits 3 dB above a hard-panned one.
-- **A stereo cable is balanced.** At the centre both sides pass at unity. Turned right, the left side falls by `cos(pan·π/2)` and the right stays at unity; turned left is the mirror (`loom_dsp::blend::balance`, from first principles). *Why it differs from the pan* ([Pan and balance](../learn/stereo-cables.md#pan-and-balance)): a stereo source already has its image, and the pan law would take 3 dB off both sides of a centred stereo return. The pan knob's hover text says so: "Pan for a mono cable, balance for a stereo cable."
+- **A mono cable is panned** with the constant-power law: `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996; U. Zölzer (ed.), *DAFX*, 2nd ed., Wiley, 2011; `kudelma_dsp::blend::pan`). At the centre each side is −3 dB, so a centred mono source is 3 dB quieter than through the Mixer. *Why constant power:* a sound panned across keeps its loudness, where a linear law dips 3 dB at the centre. In a mono downmix, the mean of the two sides ([stereo](stereo.md), rule 11), a centred source then sits 3 dB above a hard-panned one.
+- **A stereo cable is balanced.** At the centre both sides pass at unity. Turned right, the left side falls by `cos(pan·π/2)` and the right stays at unity; turned left is the mirror (`kudelma_dsp::blend::balance`, from first principles). *Why it differs from the pan* ([Pan and balance](../learn/stereo-cables.md#pan-and-balance)): a stereo source already has its image, and the pan law would take 3 dB off both sides of a centred stereo return. The pan knob's hover text says so: "Pan for a mono cable, balance for a stereo cable."
 - **Telling the widths apart.** The module asks `PortIo::is_stereo_input` ([stereo](stereo.md), rule 18). When a cable's width changes, each side's gain glides from one law to the other with the input's 5 ms cable fade, with the same one-pole smoothing as the levels, so it is 99.3% of the way at the fade's end. A patch that opens with a stereo cable starts as a balance, with no glide.
 - **The pan glides as a position** over 5 ms, and the gains are taken from it, so a pan sweep keeps the law at every step. The pans and the levels report their glide (`param_glide`).
 
-### Crossfade `loom.mix.crossfade`
+### Crossfade `core.mix.crossfade`
 
 | | |
 |---|---|
@@ -203,7 +203,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **Equal power:** `out = a × cos(mix × π/2) + b × sin(mix × π/2)`. **Linear:** `a × (1 - mix) + b × mix`.
 - *Why equal power by default:* audio from two sources adds in power, so a linear blend dips by 3 dB in the middle. Linear is exact for control signals, which is why it is offered.
 
-### Clamp `loom.level.clamp`
+### Clamp `core.level.clamp`
 
 | | |
 |---|---|
@@ -215,7 +215,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **If `low` is above `high`, the limits swap.** *Why:* silence or a stuck value would be a bad surprise, and a modulated limit can cross the other.
 - NaN becomes 0 before clamping. *Why:* Clamp is the tool for making a signal safe.
 
-### Scale `loom.level.factor-offset`
+### Scale `core.level.factor-offset`
 
 | | |
 |---|---|
@@ -231,7 +231,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - A result of a finite input that overflows holds at the largest finite value (rule 7). A non-finite input follows IEEE rules.
 - Mapping one range onto another is Remap, below. Scale's description says so, and the module browser searches descriptions, so "range" and "map" find Remap.
 
-### Remap `loom.level.remap`
+### Remap `core.level.remap`
 
 | | |
 |---|---|
@@ -249,7 +249,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Sample and Hold, and Slew (MT-RAND-02, MT-LEVEL-04)
 
-### Sample and Hold `loom.mod.sample-hold`
+### Sample and Hold `core.mod.sample-hold`
 
 | | |
 |---|---|
@@ -263,7 +263,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - `out` starts at 0. The held value is the same at block sizes 1, 77, and 512.
 - With a noise source on `in`, this is the classic stepped random signal.
 
-### Slew `loom.level.slew`
+### Slew `core.level.slew`
 
 | | |
 |---|---|
@@ -277,7 +277,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## LFO (MT-MOD-01)
 
-`loom.mod.lfo`: a slow periodic signal, free-running or locked to the transport.
+`core.mod.lfo`: a slow periodic signal, free-running or locked to the transport.
 
 | | |
 |---|---|
@@ -297,7 +297,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - `out90`, `out180`, and `out270` are the same shape at `fract(p + 0.25)`, `fract(p + 0.5)`, and `fract(p + 0.75)`. A sine on `out` and `out90` into an XY scope draws a circle. The four quarters drive a quadrature pan or a four-voice chorus. With `skew` at 0, for the sine, the triangle, and the square, `out180` is `out` inverted; for the ramps, or with a skew, it is not, so it is an output of its own. *Why quarters only:* any other offset is Phase Shift between a phase and the LFO's `phase` input, so the LFO has no phase offset control; its `offset` moves the level, not the phase ([Phase and cycles](../learn/phase-and-cycles.md#restarting-and-spreading-a-cycle)).
 - **Amount and Offset** set the level of the four wave outputs: each is `amount × wave + offset`. A negative `amount` turns the wave upside down, and 0 leaves a flat line at `offset`. The main use is a 0 to 1 LFO: `amount` 0.5 and `offset` 0.5, with no other module after it. Labels "Amount" and "Offset". The `phase` output does not change: it stays the 0 to 1 phase being used. *Why not the phase:* the phase drives other modules' cycles, and a scaled phase would no longer wrap at 1.
 - **Skew** (Brylie's decision, 2026-12-18) moves where the peak falls in the cycle. 0% is even. Below 0 the wave rises faster and falls slower, above 0 the reverse. Label "Skew", read as a percent.
-  - **One rule for every shape.** The phase is bent in two straight lines (`loom_dsp::phase::warp::skew_at_corner`, the bend the Clock's swing uses), in a cycle that starts where the shape begins to rise from its lowest point: the trough at phase 0.75 for the sine and the triangle, the rising edge at phase 0 for the square, the jump at phase 0.5 for the ramps, and the frame's phase 0 for the Wavetable shape. That cycle's half-way point moves to `0.5 + 0.5 × skew`, and the shape is read through the bent phase (`SlowWave::skewed`). So the sine's and the triangle's peak moves while the trough stays put, a triangle at +100% becomes a rising ramp and at −100% a falling one, a square becomes a pulse high for `0.5 + 0.5 × skew` of the cycle, and a ramp rises in two slopes. *Why from the lowest point:* bent from phase 0, a sine and a triangle would only trade the widths of their two halves, and the peak would not move.
+  - **One rule for every shape.** The phase is bent in two straight lines (`kudelma_dsp::phase::warp::skew_at_corner`, the bend the Clock's swing uses), in a cycle that starts where the shape begins to rise from its lowest point: the trough at phase 0.75 for the sine and the triangle, the rising edge at phase 0 for the square, the jump at phase 0.5 for the ramps, and the frame's phase 0 for the Wavetable shape. That cycle's half-way point moves to `0.5 + 0.5 × skew`, and the shape is read through the bent phase (`SlowWave::skewed`). So the sine's and the triangle's peak moves while the trough stays put, a triangle at +100% becomes a rising ramp and at −100% a falling one, a square becomes a pulse high for `0.5 + 0.5 × skew` of the cycle, and a ramp rises in two slopes. *Why from the lowest point:* bent from phase 0, a sine and a triangle would only trade the widths of their two halves, and the peak would not move.
   - `out90`, `out180`, and `out270` read the same bent wave at their quarters, so they stay copies of `out`. The `phase` output is not bent.
   - **The limit.** The shorter part of the bent cycle never lasts less than 0.5 ms, its length at 95% and the top rate, 50 Hz. In Free mode with no phase cable the largest skew is `1 − rate / 1000 Hz`: 95% at 50 Hz, 99.9% at 1 Hz. While a phase drives the LFO, in Synced mode or by a cable, it knows no rate, so the limit is 95%. *Why:* an edge of one sample clicks; a slope of 0.5 ms does not, and at slow rates ±100% is a real ramp.
   - It holds no state, gives the same output at every block size, glides over 5 ms as `amount` does, and reports its glide (ADR-0022). At exactly 0 the wave is read unbent, bit for bit, so a patch saved before Skew loads at 0% and plays as it did.
@@ -312,19 +312,19 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 
 ## Envelope (MT-ENV-01)
 
-The Envelope, `loom.mod.envelope`, has its own specification: [Envelope](envelope.md). It covers its three modes (ADSR, AD, and AR), its six stages with delay and hold, its loop, its curve, and what happens when the mode changes while it plays.
+The Envelope, `core.mod.envelope`, has its own specification: [Envelope](envelope.md). It covers its three modes (ADSR, AD, and AR), its six stages with delay and hold, its loop, its curve, and what happens when the mode changes while it plays.
 
 ## Filters (MT-FILTER-02, MT-FILTER-03)
 
-Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
+Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
-### SVF resonance `loom.filter.multimode`
+### SVF resonance `core.filter.multimode`
 
 - **Resonance steps the Q evenly in its logarithm.** The damping is `k = 2 × 100^(−resonance)` and `Q = 1/k`, so Q runs from 0.5 at 0 to 50 at 1, and each tenth of the knob multiplies Q by the same amount (about 1.58). *Why:* a straight line in `k` packed most of the audible change into the last tenth of the knob (module audit, A-19).
 - **The default 0.2 gives a small peak:** Q ≈ 1.26, so the low-pass is 1.98 dB up at the cutoff and peaks 2.73 dB up just below it.
 - The Multimode is at version 2 for this change. An old patch's resonance converts as `r_new = log10(2 / (2 − 1.98 r_old)) / 2`, which keeps its Q ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)).
 
-### One-Pole `loom.filter.one-pole`
+### One-Pole `core.filter.one-pole`
 
 | | |
 |---|---|
@@ -336,7 +336,7 @@ Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 - **The cutoff is smoothed like the SVF, and the coefficient follows the smoothed value each sample.** *Why:* one rule for every filter. A cable into `cutoff` is applied per sample.
 - At the cutoff frequency both outputs are 3 dB down (the −3 dB test, at 100 Hz, 1 kHz, and 10 kHz).
 
-### Ladder low-pass `loom.filter.ladder`
+### Ladder low-pass `core.filter.ladder`
 
 | | |
 |---|---|
@@ -345,7 +345,7 @@ Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 | Parameters | `cutoff`: 20 to 20000 Hz, logarithmic, default 1000. `resonance`: 0 to 1, default 0.2. `drive`: 0 to 1, default 0. `slope`: a choice, 0 12 dB, 1 18 dB, 2 24 dB (default) |
 | Panel | A response curve face, a select list for `slope`, knobs for the rest |
 
-- **One module with a slope setting, not several modules.** The slope picks how many one-pole stages sit in the loop: 2, 3, or 4. *Why:* a player who wants a gentler filter should not have to swap modules, and the stages are the same code. The 6 dB slope is the [one-pole filter](#one-pole-loomfilteronepole), which has no resonance.
+- **One module with a slope setting, not several modules.** The slope picks how many one-pole stages sit in the loop: 2, 3, or 4. *Why:* a player who wants a gentler filter should not have to swap modules, and the stages are the same code. The 6 dB slope is the [one-pole filter](#one-pole-corefilteronepole), which has no resonance.
 - Cascaded one-pole low-pass stages with feedback from the last stage of the chosen length back to the input. `out` is that last stage.
 - **Resonance scales the feedback gain `k`.** `k = resonance × k_max`, with `k_max` 4.2 at 24 dB, 8.4 at 18 dB, and 8 at 12 dB. *Why:* for N identical stages, the loop reaches self-oscillation when `(1 + s)^N = -k` has a root on the imaginary axis. That is `k = 4` for N = 4 (at the cutoff) and `k = 8` for N = 3 (at 1.7 times the cutoff). The 24 and 18 dB values are 5% above those limits, so at `resonance` 1 those slopes do self-oscillate: at the limit itself the loop only keeps an oscillation that is already there, and the tanh pulls it below, so it dies away. Two stages never reach it: at `k = 8` the 12 dB slope has a peak of about +4 dB, which is a strong resonance but not a whistle.
 - **No gain compensation.** The low end thins as resonance rises, as on a classic ladder. *Why:* it is part of the character the catalogue entry describes. A player who wants the level kept raises `drive` or follows the filter with an amplifier.
@@ -358,7 +358,7 @@ Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 
 ## Controller input (MT-IO-04)
 
-`loom.io.midi-controller`: one module for the type, with a `source` setting. *Why one module:* the ports are the same kind and the tile is similar ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
+`core.io.midi-controller`: one module for the type, with a `source` setting. *Why one module:* the ports are the same kind and the tile is similar ([merge rule](../adr/0017-primitives-traits-and-abstractions.md)).
 
 | | |
 |---|---|
@@ -384,7 +384,7 @@ Both follow `loom.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 
 Every module also needs the checklist items in rule 6 above. The module-specific checks:
 
-- [ ] Level Constant at 0 dB outputs 1.0 and at −6 dB outputs 0.5012; Pitch Constant at 12 semitones outputs 0.1. Existing `loom.math.constant` patches sound the same.
+- [ ] Level Constant at 0 dB outputs 1.0 and at −6 dB outputs 0.5012; Pitch Constant at 12 semitones outputs 0.1. Existing `core.math.constant` patches sound the same.
 - [ ] Phase Wrap and Fold give the values in the rules for −0.25, 0, 0.25, 1, 1.25, and 2, and 0 for NaN and infinity.
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
 - [x] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7. Tests: `compare_follows_a_modulated_mode_to_equal`, `..._to_window`, `..._to_rises_and_falls`, `rises_and_falls_fire_once_per_noisy_crossing_at_b`, `a_mode_switch_with_steady_inputs_fires_nothing`, `the_first_frame_after_a_reset_fires_nothing`, `equal_holds_a_counters_step_equal_to_a_typed_value`; references `compare_window`, `compare_rises`, `compare_falls` at block sizes 1, 77, and 512.

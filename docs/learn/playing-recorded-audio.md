@@ -5,7 +5,7 @@ How a module plays a recording from a phase, why a loop that follows the clock c
 - **Kind:** explainer.
 - **Used by:** the Buffer Reader's specification ([#836](https://github.com/brylie/LoomDSP/issues/836)).
 - **Related:** [Audio in a patch](audio-in-patches.md), [Phase and cycles](phase-and-cycles.md), [Delays and interpolation](delays-and-interpolation.md), [Wavetables](wavetables.md), [Hot patching](hot-patching.md).
-- **Code:** the read, the seam, and the fades are `SampleRead`, in `sample_read.rs` in `loom-dsp`. Its interpolation is the one the delay line uses, `interpolate::catmull_rom`. The module is not built yet.
+- **Code:** the read, the seam, and the fades are `SampleRead`, in `sample_read.rs` in `kudelma-dsp`. Its interpolation is the one the delay line uses, `interpolate::catmull_rom`. The module is not built yet.
 
 ## For musicians
 
@@ -37,7 +37,7 @@ where $v$ is the pitch at 0.1 per octave ([pitch](pitch.md)), 0 being the record
 
 A read place $p$ is rarely a whole number. At the audio's own speed it is, when the loop starts on a whole sample, which is why the Buffer Reader puts its markers on whole samples. A pitch of a few cents moves it by a fraction each sample. Reading the nearest sample instead steps the wave in small jumps, which sounds like a fine grit. Drawing a straight line between the two neighbours dulls the highs, more at some fractions than others, so a slow sweep of pitch sounds like a slow wobble of tone.
 
-LoomDSP reads between samples with the same 4-point cubic that the delay line uses: a curve through the two neighbours that also follows the slope on each side. [Delays and interpolation](delays-and-interpolation.md) explains it. It needs one sample before the read place and two after, so a reader near the ends of the audio reads past them. Past the ends of the recording those samples are silence. Inside a loop with a crossfade, each of the two reads takes its own real neighbours, as the fade covers the seam. In a loop with no crossfade, the neighbours come from the other side of the seam, so the loop reads as one cycle.
+Kudelma reads between samples with the same 4-point cubic that the delay line uses: a curve through the two neighbours that also follows the slope on each side. [Delays and interpolation](delays-and-interpolation.md) explains it. It needs one sample before the read place and two after, so a reader near the ends of the audio reads past them. Past the ends of the recording those samples are silence. Inside a loop with a crossfade, each of the two reads takes its own real neighbours, as the fade covers the seam. In a loop with no crossfade, the neighbours come from the other side of the seam, so the loop reads as one cycle.
 
 A phase cable carries 32-bit numbers, which place a read only to within about one part in 16 million of the loop. In a minute of audio at 48 kHz, that is about a sixth of a sample, and at 192 kHz about two thirds. The reader's own phase uses 64-bit numbers and has no such limit. A long recording driven by a cable can carry a faint grain of noise from it, most easily heard on a pure tone.
 

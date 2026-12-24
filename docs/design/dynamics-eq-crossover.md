@@ -4,12 +4,12 @@ Three processors that finish a sound and shape a live vocal or instrument chain,
 
 - **Kind:** living specification.
 - **Status:** Implemented, M2 (2026-11-03).
-- **Decision behind it:** [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports).
+- **Decision behind it:** [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `kudelma-dsp`), [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports).
 - **Use case and requirements:** FR-LIB-09, FR-LIB-15, FR-PANEL-02.
 - **Background:** [How a dynamics processor hears a level](../learn/dynamics-detection.md), [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md).
 - **Prior art:** none named. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Issues:** [#541](https://github.com/brylie/LoomDSP/issues/541), [#557](https://github.com/brylie/LoomDSP/issues/557) (make-up gain), [#560](https://github.com/brylie/LoomDSP/issues/560) (the matched bell). Related: [#538](https://github.com/brylie/LoomDSP/issues/538) (latency), [#282](https://github.com/brylie/LoomDSP/issues/282) (read-only curve).
-- **Code:** `crates/loom-dsp/src/dynamics.rs`, `loudness.rs`, `filter/eq.rs`, `filter/eq/matched.rs`, `filter/crossover.rs`, and `crates/loom-modules/src/dynamics.rs`, `eq.rs`, `filter.rs`. Tests: `crates/loom-modules/tests/dynamics_eq_crossover.rs`.
+- **Code:** `crates/kudelma-dsp/src/dynamics.rs`, `loudness.rs`, `filter/eq.rs`, `filter/eq/matched.rs`, `filter/crossover.rs`, and `crates/kudelma-modules/src/dynamics.rs`, `eq.rs`, `filter.rs`. Tests: `crates/kudelma-modules/tests/dynamics_eq_crossover.rs`.
 
 ## Goal
 
@@ -20,13 +20,13 @@ Three processors that finish a sound and shape a live vocal or instrument chain,
 The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 1. **Zero latency.** None of the three delays its signal. *Why:* [#538](https://github.com/brylie/LoomDSP/issues/538) is not built, so a delayed branch would comb-filter against a parallel one.
-2. **Algorithms live in `loom-dsp`,** following [DSP algorithms](dsp-algorithms.md). The curve on a panel calls the same function as the audio. *Why:* a preview that shares the math cannot disagree with the sound.
+2. **Algorithms live in `kudelma-dsp`,** following [DSP algorithms](dsp-algorithms.md). The curve on a panel calls the same function as the audio. *Why:* a preview that shares the math cannot disagree with the sound.
 3. **A bad input is 0 for that frame,** a finite input past 1e15 (300 dB) is held there, and bad state cannot stay. The wrapper guards, as `dsp-algorithms.md` says. *Why the limit:* filters in series can overflow on a huge sample that is itself finite, and infinity then stays in the next filter's memory.
 4. **Every parameter can be modulated at audio rate** and stays stable. *Why:* every cable is a signal (ADR-0007), and the trapezoidal filter keeps its stability when its cutoff moves.
 
 ## Dynamics (MT-DYN-01)
 
-`loom.fx.dynamics`, category Effect, family Filters and effects.
+`core.fx.dynamics`, category Effect, family Filters and effects.
 
 | | |
 |---|---|
@@ -101,7 +101,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ## EQ (MT-EQ-01)
 
-`loom.filter.eq`, category Filter, family Filters and effects.
+`core.filter.eq`, category Filter, family Filters and effects.
 
 | | |
 |---|---|
@@ -132,7 +132,7 @@ The signal passes through five sections in this order.
 
 ## Crossover (MT-FILTER-07)
 
-`loom.filter.crossover`, category Filter, family Filters and effects.
+`core.filter.crossover`, category Filter, family Filters and effects.
 
 | | |
 |---|---|
@@ -161,19 +161,19 @@ The signal passes through five sections in this order.
 - [x] Given a cable on `sidechain`, the gain follows it and not `in`.
 - [x] The curve's function and the audio agree: the settled gain equals the curve within 0.1 dB, across the modes.
 - [x] With `make_up` at Match, a compressed steady signal settles within 0.5 dB of the input's weighted loudness, and the filter matches the BS.1770 response.
-- [x] Given Compress, Auto make-up, and a steady input of 1.0, the settled output is 1.0 within 0.1 dB for several thresholds, ratios, and knees, in Peak and RMS, at block sizes 1, 77, and 512. Where the cap holds, it is short by the part over +24 dB (`auto_makeup_restores_a_full_scale_input`). The gain equals `-curve(0 dB)`, capped (`makeup_is_the_reduction_at_zero_db` in `loom-dsp`).
+- [x] Given Compress, Auto make-up, and a steady input of 1.0, the settled output is 1.0 within 0.1 dB for several thresholds, ratios, and knees, in Peak and RMS, at block sizes 1, 77, and 512. Where the cap holds, it is short by the part over +24 dB (`auto_makeup_restores_a_full_scale_input`). The gain equals `-curve(0 dB)`, capped (`makeup_is_the_reduction_at_zero_db` in `kudelma-dsp`).
 - [x] Outside Compress, Auto make-up leaves the output bit for bit as Manual does (`auto_makeup_is_compress_only`, `only_compress_makes_up_gain`).
 - [x] Auto make-up leaves the `factor` output unchanged (`auto_makeup_leaves_the_factor_alone`), and the meter reads the detector's gain only.
 - [x] Switching `make_up` from Manual to Auto make-up while a tone plays does not step (`switching_to_auto_makeup_does_not_step`).
 - [x] Given EQ with every gain at 0 and both cuts Off, the output equals the input bit for bit.
 - [x] Each EQ section's measured response matches its analogue response within 0.1 dB, away from the top of the range where warping applies.
-- [x] The bell is within 0.9 dB of the analogue bell from 20 Hz to 20 kHz, for boosts and cuts at 16 kHz at 44.1, 48, and 96 kHz, and at 40 Hz at 96 and 192 kHz (`the_bell_keeps_its_analogue_shape` in `loom-dsp`).
+- [x] The bell is within 0.9 dB of the analogue bell from 20 Hz to 20 kHz, for boosts and cuts at 16 kHz at 44.1, 48, and 96 kHz, and at 40 Hz at 96 and 192 kHz (`the_bell_keeps_its_analogue_shape` in `kudelma-dsp`).
 - [x] Every bell setting from 1 Hz to 0.49 of the rate, at 8 to 192 kHz, ±48 dB, and Q 0.1 to 10, has a positive gain and damping, and a bell with every knob swept at audio rate stays bounded (`every_setting_keeps_a_positive_g_and_k`, `a_bell_swept_at_audio_rate_stays_bounded`).
 - [x] A cut undoes the boost of the same size, within rounding (`a_cut_undoes_the_same_boost`).
 - [x] The Crossover's sum is flat within 0.01 dB from 20 Hz to 20 kHz, with two and with three bands.
 - [x] Each Crossover band falls at 24 dB per octave well past its split.
 - [x] Huge finite samples leave no bad state in any of the three: the output stays finite and comes back to normal.
-- [x] Outside Limit, a key above +24 dB acts exactly as a key at +24 dB, in Peak and RMS. Limit holds its ceiling on a huge key and releases from where a +24 dB key leaves it (`a_key_above_the_ceiling_reads_as_the_ceiling`, `a_limiter_holds_a_huge_key_and_releases_from_the_ceiling` in `loom-dsp`). After a spike held at 300 dB, Compress and Limit at their defaults are back within 1 dB of a clean render in under 0.45 s (`tests/spike_recovery.rs`).
+- [x] Outside Limit, a key above +24 dB acts exactly as a key at +24 dB, in Peak and RMS. Limit holds its ceiling on a huge key and releases from where a +24 dB key leaves it (`a_key_above_the_ceiling_reads_as_the_ceiling`, `a_limiter_holds_a_huge_key_and_releases_from_the_ceiling` in `kudelma-dsp`). After a spike held at 300 dB, Compress and Limit at their defaults are back within 1 dB of a clean render in under 0.45 s (`tests/spike_recovery.rs`).
 - [x] Given a bell at 16 kHz at 44.1, 48, and 96 kHz, the EQ's curve agrees with the measured sound within 0.2 dB, at 8, 16, and 20 kHz. The bell's curve agrees within 0.05 dB at every probe (`the_curve_is_the_sound`).
 - [x] Given Gate with `hold` at 20 ms or 250 ms, the gate stays open for that time after the level falls, within 2 ms.
 - [x] `docs/learn/` has an explainer on dynamics detection.

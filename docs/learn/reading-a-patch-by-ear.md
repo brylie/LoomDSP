@@ -1,6 +1,6 @@
 # Reading a Patch by Ear
 
-How a person who cannot see the canvas can still get the overview a glance gives, and why LoomDSP's outline lists modules in signal-flow order, says little per line, and handles its own keys. For musicians who use a screen reader, and for developers who build the accessibility tree.
+How a person who cannot see the canvas can still get the overview a glance gives, and why Kudelma's outline lists modules in signal-flow order, says little per line, and handles its own keys. For musicians who use a screen reader, and for developers who build the accessibility tree.
 
 - **Kind:** explainer.
 - **Used by:** [canvas accessibility specification](../design/canvas-accessibility.md).
@@ -15,7 +15,7 @@ A screen reader speaks one thing at a time. If every knob is a node and the only
 
 Research on accessible charts and diagrams gives the same answer again and again: give the overview first, let the user choose where to go, and only then the details. Ben Shneiderman put it as "overview first, zoom and filter, then details on demand" for visual displays, and later work on screen reader access to charts (Olli, Data Navigator, and others in the research snapshot) built the same idea as a tree of descriptions: a summary at the top, coarse groups under it, single values at the bottom.
 
-So LoomDSP's outline has four levels: a one-line summary, one line per module, one line per connection, and the controls, which stay on the canvas.
+So Kudelma's outline has four levels: a one-line summary, one line per module, one line per connection, and the controls, which stay on the canvas.
 
 ## Why signal-flow order
 
@@ -31,7 +31,7 @@ A feedback loop breaks the rule: in a loop from the filter through a delay and b
 
 ### Modulation has no cable
 
-In LoomDSP, modulation is an assignment, not a cable ([Modulation without cables](modulation-without-cables.md)). Following cables would never find that an LFO moves the filter's cutoff. The outline counts an assignment as a connection for its order, and names it on the rows of both ends.
+In Kudelma, modulation is an assignment, not a cable ([Modulation without cables](modulation-without-cables.md)). Following cables would never find that an LFO moves the filter's cutoff. The outline counts an assignment as a connection for its order, and names it on the rows of both ends.
 
 ## Why each line is short
 
@@ -43,7 +43,7 @@ Platforms give every node two texts for this: a **name**, read at once, and a **
 
 Accessibility APIs have a role for this kind of outline, a **tree**, and relations between nodes, such as "this flows to that". It would be neat to give the platform the tree and the cables as relations, and let the screen reader do the rest.
 
-In practice, each platform's adapter supports a different part of it. In the AccessKit versions LoomDSP uses, only one relation, `controls`, reaches the screen reader on macOS, Windows, and Linux alike. The relation meant for reading order, "flows to", reaches none of them. Only Windows reports whether a tree row is expanded and how deep it sits (the research snapshot has the details).
+In practice, each platform's adapter supports a different part of it. In the AccessKit versions Kudelma uses, only one relation, `controls`, reaches the screen reader on macOS, Windows, and Linux alike. The relation meant for reading order, "flows to", reaches none of them. Only Windows reports whether a tree row is expanded and how deep it sits (the research snapshot has the details).
 
 So the outline handles its own keys: Up and Down to move, Right and Left to open and close, Enter to go. These are the keys of the common tree pattern, so they feel familiar, and they work the same everywhere, for keyboard users with no screen reader too. The `controls` relation is added from each output port to the inputs it feeds, as an extra path for users who know their screen reader's "jump to linked item" command.
 
@@ -51,7 +51,7 @@ So the outline handles its own keys: Up and Down to move, Right and Left to open
 
 A sighted user with a large patch has a similar problem: the canvas shows only part of it. A small map of the whole level, with names and connections but no controls, answers "where am I, and what is over there".
 
-The map and the outline say the same thing: which modules there are, and what connects to what. LoomDSP builds both from one model, so they cannot disagree. For the accessibility tree, the drawn map is a single image, and the outline is its text alternative, as WCAG asks for any complex image.
+The map and the outline say the same thing: which modules there are, and what connects to what. Kudelma builds both from one model, so they cannot disagree. For the accessibility tree, the drawn map is a single image, and the outline is its text alternative, as WCAG asks for any complex image.
 
 ## Further reading
 

@@ -5,7 +5,7 @@
 
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
-use loom_codecs::flac::{Format, Reader, Writer};
+use kudelma_codecs::flac::{Format, Reader, Writer};
 use std::io::Cursor;
 
 /// What is written.

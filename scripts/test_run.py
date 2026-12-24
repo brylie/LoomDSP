@@ -4,7 +4,7 @@
 See docs/dev/test-runs.md (ADR-0050, ADR-0051).
 
   test_run.py              the test step of `mise run check`: select, build, queue, run
-  test_run.py --all        the same with every test (`mise run test`, or LOOM_TEST_ALL=1)
+  test_run.py --all        the same with every test (`mise run test`, or KUDELMA_TEST_ALL=1)
   test_run.py --explain    print what the test step would run and why
   test_run.py queue -- CMD take a slot, run CMD with it held, free it (`mise run coverage`)
 
@@ -53,8 +53,8 @@ RUN_ALL = (
     ".cargo/",
     "examples/",
     "patch-library/",
-    # A loom-modules test plays one of the app's library patches.
-    "crates/loom-app/library/",
+    # A kudelma-modules test plays one of the app's library patches.
+    "crates/kudelma-app/library/",
 )
 
 # Files outside the crates that only some crates read, with the crates that
@@ -67,21 +67,21 @@ RUN_ALL = (
 # under that crate.
 READ_BY = (
     # The new-module checklist's tests compare it with these.
-    (".github/ISSUE_TEMPLATE/module.yml", ("loom-style",)),
-    ("CONTRIBUTING.md", ("loom-style",)),
+    (".github/ISSUE_TEMPLATE/module.yml", ("kudelma-style",)),
+    ("CONTRIBUTING.md", ("kudelma-style",)),
     # The table of what the FLAC reader refuses.
-    ("docs/design/audio-codecs.md", ("loom-codecs",)),
+    ("docs/design/audio-codecs.md", ("kudelma-codecs",)),
     # The specification of the port categories.
-    ("docs/design/port-and-parameter-text.md", ("loom-core",)),
+    ("docs/design/port-and-parameter-text.md", ("kudelma-core",)),
     # The token export's current-check.
-    ("docs/design/style-tokens.json", ("loom-style",)),
+    ("docs/design/style-tokens.json", ("kudelma-style",)),
     # The commands the app's recorded sessions are checked against.
-    ("docs/dev/commands.md", ("loom-app",)),
-    # The module help pages: the app embeds them (build.rs), loom-cli checks
+    ("docs/dev/commands.md", ("kudelma-app",)),
+    # The module help pages: the app embeds them (build.rs), kudelma-cli checks
     # they are current, and module and web player tests read the examples.
-    ("docs/modules/", ("loom-app", "loom-cli", "loom-modules", "loom-web")),
+    ("docs/modules/", ("kudelma-app", "kudelma-cli", "kudelma-modules", "kudelma-web")),
     # The patches the website plays, which a test checks.
-    ("site/src/lib/featured.json", ("loom-web",)),
+    ("site/src/lib/featured.json", ("kudelma-web",)),
 )
 
 # Files no Rust test reads. An allow list: a path in neither list runs
@@ -266,7 +266,7 @@ class Selection:
 
     def describe(self):
         """The lines printed before the build."""
-        hint = "  LOOM_TEST_ALL=1 or `mise run check -- --all` runs every test."
+        hint = "  KUDELMA_TEST_ALL=1 or `mise run check -- --all` runs every test."
         if self.kind == "all":
             return ["test selection: every test (%s)" % self.reason]
         if self.kind == "none":
@@ -336,20 +336,20 @@ def selection_from_repository(base):
 
 def queue_dir():
     """The shared folder for the lock files, next to devtel's store."""
-    if os.environ.get("LOOM_TEST_QUEUE_DIR"):
-        return os.path.expanduser(os.environ["LOOM_TEST_QUEUE_DIR"])
+    if os.environ.get("KUDELMA_TEST_QUEUE_DIR"):
+        return os.path.expanduser(os.environ["KUDELMA_TEST_QUEUE_DIR"])
     base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, "loomdsp", "test-queue")
+    return os.path.join(base, "kudelma", "test-queue")
 
 
 def queue_off_reason():
     """Why the queue is off, or None when it is on."""
-    flag = os.environ.get("LOOM_TEST_QUEUE", "")
+    flag = os.environ.get("KUDELMA_TEST_QUEUE", "")
     if flag == "0":
-        return "LOOM_TEST_QUEUE=0"
+        return "KUDELMA_TEST_QUEUE=0"
     if os.environ.get("CI") and flag != "1":
         return "CI"
-    if os.environ.get("LOOM_TEST_SLOT_HELD") == "1":
+    if os.environ.get("KUDELMA_TEST_SLOT_HELD") == "1":
         return "held"
     if fcntl is None:
         return "no flock on this system"
@@ -357,9 +357,9 @@ def queue_off_reason():
 
 
 def slot_count():
-    """How many runs may run at once (LOOM_TEST_SLOTS, at least 1)."""
+    """How many runs may run at once (KUDELMA_TEST_SLOTS, at least 1)."""
     try:
-        return max(1, int(os.environ.get("LOOM_TEST_SLOTS", "1")))
+        return max(1, int(os.environ.get("KUDELMA_TEST_SLOTS", "1")))
     except ValueError:
         return 1
 
@@ -445,7 +445,7 @@ def acquire(folder, slots, what, out=sys.stdout, clock=time.time):
             print("test queue: waiting for a test slot (%d of %d in use)" % (slots, slots), file=out)
             for index in range(slots):
                 print("  slot %d: %s" % (index, describe_holder(read_holder(folder, index), now)), file=out)
-            print("  LOOM_TEST_QUEUE=0 skips the queue.", file=out, flush=True)
+            print("  KUDELMA_TEST_QUEUE=0 skips the queue.", file=out, flush=True)
             next_report = now + REPORT_SECONDS
         time.sleep(POLL_SECONDS)
         slot = try_slots(folder, slots)
@@ -556,7 +556,7 @@ def queued(command, what, spans, threads_flag=None, extra_attributes=None):
                     "loom.test.holder": os.path.basename((holder or {}).get("worktree", "")),
                 },
             )
-            env["LOOM_TEST_SLOT_HELD"] = "1"
+            env["KUDELMA_TEST_SLOT_HELD"] = "1"
     if off == "no flock on this system":
         print("test queue: off (no flock on this system)", flush=True)
     held = slot is not None or off == "held"
@@ -605,8 +605,8 @@ def thread_setting(arguments):
 
 def nextest_threads(held, ci):
     """--test-threads: every core with a slot, half without, nextest's own in CI."""
-    if os.environ.get("LOOM_TEST_THREADS"):
-        return ["--test-threads", os.environ["LOOM_TEST_THREADS"]]
+    if os.environ.get("KUDELMA_TEST_THREADS"):
+        return ["--test-threads", os.environ["KUDELMA_TEST_THREADS"]]
     if ci:
         return []
     cores = os.cpu_count() or 2
@@ -642,8 +642,8 @@ def build_arguments(arguments):
 def run_tests(run_all, nextest_args):
     """The test step: select, build outside the queue, then run in it."""
     spans = Spans()
-    base = os.environ.get("LOOM_TEST_BASE", "origin/main")
-    if run_all or os.environ.get("LOOM_TEST_ALL") == "1":
+    base = os.environ.get("KUDELMA_TEST_BASE", "origin/main")
+    if run_all or os.environ.get("KUDELMA_TEST_ALL") == "1":
         selection = Selection("all", "asked for every test")
     else:
         selection = selection_from_repository(base)
@@ -700,11 +700,11 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     if args.ci_jobs:
-        paths = changed_files(os.environ.get("LOOM_TEST_BASE", "origin/main"))
+        paths = changed_files(os.environ.get("KUDELMA_TEST_BASE", "origin/main"))
         print("rust=%s" % ("true" if needs_rust_jobs(paths) else "false"))
         return 0
     if args.explain:
-        for line in selection_from_repository(os.environ.get("LOOM_TEST_BASE", "origin/main")).describe():
+        for line in selection_from_repository(os.environ.get("KUDELMA_TEST_BASE", "origin/main")).describe():
             print(line)
         return 0
     return run_tests(args.all, extra)

@@ -7,7 +7,7 @@ tools in the [acoustic review guide](../dev/acoustic-review.md) as they are
 at this date. The first two results measure LoomDSP's own output alone.
 The third measures nine recordings of the University of Iowa Musical
 Instrument Samples, named in the
-[list](../../crates/loom-analysis/src/review/iowa.json) with their
+[list](../../crates/kudelma-analysis/src/review/iowa.json) with their
 credits and terms. No recording, and no part of one, is in the
 repository.
 

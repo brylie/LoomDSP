@@ -1,4 +1,4 @@
-# Lenses for a module design audit of LoomDSP
+# Lenses for a module design audit of Kudelma
 
 Each lens says what to compare, where to find it in the table, and what to check before calling something a finding. The examples are from the audit of December 2026 on `main` at f0f8e509f (`docs/research/2026-12-06-module-audit.md`). Module code, names, and line numbers have moved since; use an example to find the pattern, not the place.
 
@@ -71,7 +71,7 @@ Before reporting: read section 11 on modulation depth. Storage units do not alwa
 ## 5. Ports
 
 - **Declared against real.** An output declared unipolar that goes negative, or declared a trigger and held high. `docs/design/port-ranges.md` says what a declaration means. Noise shaped by a filter can exceed 1; measure the peak.
-- **Unpatched means normalled** (the ADR on normalled inputs; `ls docs/adr | grep -i -E 'normal|gate|signal'` finds it and its neighbours, and `crates/loom-modules/tests/normals.rs`). Search for `is_connected` and `uses_default`; each use must be one of the switched inputs the ADR lists. A module must not make its own default in code. Then check the other side: does an unpatched module behave like its patched siblings? In 2026-12 two modules that follow the bar with no cable ignored the transport's stop and reset, because their `process` never read the transport.
+- **Unpatched means normalled** (the ADR on normalled inputs; `ls docs/adr | grep -i -E 'normal|gate|signal'` finds it and its neighbours, and `crates/kudelma-modules/tests/normals.rs`). Search for `is_connected` and `uses_default`; each use must be one of the switched inputs the ADR lists. A module must not make its own default in code. Then check the other side: does an unpatched module behave like its patched siblings? In 2026-12 two modules that follow the bar with no cable ignored the transport's stop and reset, because their `process` never read the transport.
 - **A jack that shares a parameter's name.** The script lists them. What does a cable add, and in which unit: pitch on a cutoff, seconds on a time? One answer per unit across the collection.
 - **Stereo and voices.** `docs/design/stereo.md`: an input that only steers may fold to mono; an input that carries audio should run per channel. A math module that suits audio and folds a stereo cable loses a channel silently. Render a left-only signal through it.
 - **Gates and triggers.** The gate threshold and its hysteresis are in an ADR; find the current one. A trigger output is one sample; a trigger input counts rising edges through the shared edge detector.

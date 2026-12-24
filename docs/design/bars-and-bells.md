@@ -19,10 +19,10 @@ A keyboard plays a marimba, and it sounds even from the lowest bar to the highes
 | What | Value |
 |---|---|
 | Name | Bars and Bells |
-| ID | `loom.acoustic.bars-and-bells` |
+| ID | `core.acoustic.bars-and-bells` |
 | Category | Acoustic, a new one, in the Sources family |
 
-`loom.acoustic.*` is the prefix of every calculated instrument. *Why:* `phys` already means moving bodies such as springs. *Why this name:* it says what rings. "Mallets" names the tool, and a kalimba has none.
+`core.acoustic.*` is the prefix of every calculated instrument. *Why:* `phys` already means moving bodies such as springs. *Why this name:* it says what rings. "Mallets" names the tool, and a kalimba has none.
 
 ## Behaviour
 
@@ -139,7 +139,7 @@ ring from 180 to 550 ms and later. The recording can include room sound.
 
 ## Acceptance criteria
 
-- [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `loom-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-struck-bars-and-bells.md).
+- [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `kudelma-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-struck-bars-and-bells.md).
 - [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness_and_brightness`).
 - [x] An LFO from 1 to 10 Hz on any control that acts at once makes no click. A jump, which is faster, makes none (`a_jump_makes_no_click`).
 - [x] A choice of Instrument moves no other control, and waits for the strike (`some_controls_wait_for_the_strike`).

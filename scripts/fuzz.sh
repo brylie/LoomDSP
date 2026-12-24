@@ -37,7 +37,7 @@ if [ ! -d "$corpus" ]; then
     case $target in
         patch_loader)
             cp "$root"/patch-library/patches/*.ron "$seeds"/
-            cp "$root"/crates/loom-patch/tests/malformed/* "$seeds"/
+            cp "$root"/crates/kudelma-patch/tests/malformed/* "$seeds"/
             # No example links a library item, so make linked copies of those
             # with sub-patches: the library of the target serves any path.
             for patch in "$root"/patch-library/patches/*.ron; do
@@ -48,7 +48,7 @@ if [ ! -d "$corpus" ]; then
             done
             ;;
         flac_read)
-            cp "$root"/crates/loom-codecs/tests/files/*.flac "$seeds"/
+            cp "$root"/crates/kudelma-codecs/tests/files/*.flac "$seeds"/
             ;;
         wav_read)
             python3 "$root/scripts/fuzz_wav_seeds.py" "$seeds"

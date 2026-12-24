@@ -4,7 +4,7 @@
 set -eu
 
 scripts_dir=$(cd "$(dirname "$0")" && pwd -P)
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-sweep-targets.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-sweep-targets.XXXXXX")
 scratch=$(cd "$scratch" && pwd -P)
 holder=""
 cleanup() {
@@ -60,7 +60,7 @@ put "$debug/.fingerprint/foo-aaaaaaaaaaaaaaaa/lib"
 put "$old_session/s-1-abc/query-cache.bin"
 put "$old_session/s-1-abc.lock"
 put "$fresh_session/s-2-def/query-cache.bin"
-put "$debug/loom-app"
+put "$debug/kudelma-app"
 # A profile still on the layout before Cargo 1.100 keeps that layout, since
 # an older Cargo would read it. Its incremental state is swept all the same.
 release="$target/release"
@@ -150,7 +150,7 @@ put "$targets/$orphan_key/debug/.cargo-lock"
 put "$orphan_unit/fingerprint/lib"
 common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)
 common=$(cd "$common" && pwd -P)
-printf 'LoomDSP worktree target v1\n%s\n%s\n' "$scratch/removed worktree" "$common" > "$targets/$orphan_key/.loomdsp-worktree-target"
+printf 'Kudelma worktree target v1\n%s\n%s\n' "$scratch/removed worktree" "$common" > "$targets/$orphan_key/.kudelma-worktree-target"
 unknown_unit="$targets/unmarked legacy/debug/build/foo/aaaaaaaaaaaaaaaa"
 put "$targets/unmarked legacy/debug/.cargo-lock"
 put "$unknown_unit/fingerprint/lib"
@@ -201,7 +201,7 @@ $elsewhere_out/elsewhere-6666666666666666.a.rcgu.o"
 kept="$fresh_unit
 $touched_unit
 $fresh_session
-$debug/loom-app
+$debug/kudelma-app
 $release/deps
 $release/build/baz-ffffffffffffffff
 $orphan_unit
@@ -296,7 +296,7 @@ all_exist "$object_outs"
 [ ! -e "$debug/build/gone" ] || fail 'left an empty crate folder'
 [ -d "$debug/build/foo" ] || fail 'removed a crate folder that still has units'
 [ -L "$debug/build/linked" ] || fail 'removed a symlink'
-[ -f "$target/.loomdsp-worktree-target" ] || fail 'removed the ownership marker'
+[ -f "$target/.kudelma-worktree-target" ] || fail 'removed the ownership marker'
 for lock in .cargo-lock .cargo-build-lock .cargo-artifact-lock; do
     [ -f "$debug/$lock" ] || fail "removed $lock"
 done
@@ -334,7 +334,7 @@ empty_worktree="$scratch/empty worktree"
 git -C "$repo" worktree add -q -b empty-worktree "$empty_worktree"
 "$scripts_dir/setup-worktree-target.sh" "$targets" "$empty_worktree" >/dev/null
 empty_target="$targets/$(printf '%s' "$empty_worktree" | git hash-object --stdin | cut -c 1-16)"
-touch -t 202001010000 "$empty_target" "$empty_target/.loomdsp-worktree-target"
+touch -t 202001010000 "$empty_target" "$empty_target/.kudelma-worktree-target"
 
 # Without --idle-days nothing is cleaned; the target is only swept.
 "$scripts_dir/worktree-targets.sh" "$targets" --sweep > "$scratch/no-idle.txt"
@@ -376,9 +376,9 @@ holder=""
 
 "$scripts_dir/worktree-targets.sh" "$targets" --sweep --idle-days 30 --delete > "$scratch/idle-delete.txt"
 grep -q "^cleaned	[^	]*	$idle_target\$" "$scratch/idle-delete.txt" || fail 'the idle target was not cleaned'
-[ "$(ls -A "$idle_target")" = .loomdsp-worktree-target ] || fail "the clean left: $(ls -A "$idle_target")"
+[ "$(ls -A "$idle_target")" = .kudelma-worktree-target ] || fail "the clean left: $(ls -A "$idle_target")"
 [ -f "$idle_worktree/src/keep.rs" ] || fail 'the clean touched the worktree'
-[ -f "$empty_target/.loomdsp-worktree-target" ] || fail 'removed the empty target marker'
+[ -f "$empty_target/.kudelma-worktree-target" ] || fail 'removed the empty target marker'
 all_exist "$kept"
 # The cleaned target is still this repository's, and live.
 "$scripts_dir/worktree-targets.sh" "$targets" > "$scratch/after-clean.txt"

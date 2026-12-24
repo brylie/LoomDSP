@@ -1,6 +1,6 @@
 // The subtractive example as three levels of sub-patch: the top patch holds
 // a Voice, the Voice holds a Filter. It renders bit-identically to
-// patch-library/patches/subtractive.ron (crates/loom-modules/tests/subpatches.rs).
+// patch-library/patches/subtractive.ron (crates/kudelma-modules/tests/subpatches.rs).
 // The Filter stores a cutoff of 1000 Hz; the Voice exposes it without a
 // value, and only the top-level instance sets it to 300 Hz, so the two
 // renders match only when exposed values reach the inner parameter.
@@ -10,7 +10,7 @@ Patch(
     metadata: Metadata(
         name: "Nested subtractive",
         description: "The subtractive voice as three levels of sub-patch, a Voice holding a Filter.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["sub-patch", "subtractive", "basics"],
         license: "CC0-1.0",
     ),
@@ -18,13 +18,13 @@ Patch(
         "filter": SubPatch(
             metadata: Metadata(name: "Filter"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-                PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("gate")),
-                PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"cutoff": 1000.0, "resonance": 0.195737}),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 2, kind: "core.struct.input@1", label: Some("gate")),
+                PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 1000.0, "resonance": 0.195737}),
                 // Filter envelope, scaled to +3 octaves (pitch units: 0.1 per octave).
-                PatchModule(id: 4, kind: "loom.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}),
-                PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.3}),
-                PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}),
+                PatchModule(id: 5, kind: "core.level.factor-offset@1", params: {"factor": 0.3}),
+                PatchModule(id: 6, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "in")),
@@ -38,15 +38,15 @@ Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("gate")),
-                PatchModule(id: 4, kind: "loom.osc.saw@1"),
-                PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("filter")),
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+                PatchModule(id: 2, kind: "core.struct.input@1", label: Some("gate")),
+                PatchModule(id: 4, kind: "core.osc.saw@1"),
+                PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("filter")),
                 // Amplitude envelope and an Amplifier as the VCA.
-                PatchModule(id: 6, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "release": 0.4}),
-                PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
-                PatchModule(id: 8, kind: "loom.struct.output@1", label: Some("out")),
-                PatchModule(id: 9, kind: "loom.struct.output@1", label: Some("filter")),
+                PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.005, "release": 0.4}),
+                PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
+                PatchModule(id: 8, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 9, kind: "core.struct.output@1", label: Some("filter")),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (4, "pitch")),
@@ -63,13 +63,13 @@ Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 300.0}),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 300.0}),
+        PatchModule(id: 9, kind: "core.io.audio-out@1"),
         // The patch transport: 120 BPM, 4/4, running.
-        PatchModule(id: 10, kind: "loom.clock.transport@1"),
+        PatchModule(id: 10, kind: "core.clock.transport@1"),
         // A scope on the filter's output, two levels down.
-        PatchModule(id: 11, kind: "loom.display.scope@1", params: {"window": 0.005}),
+        PatchModule(id: 11, kind: "core.display.scope@1", params: {"window": 0.005}),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

@@ -8,7 +8,7 @@ Thin metal plates that are struck, calculated as they are played. The first is t
 - **Evidence:** [Kit drums](../research/2026-12-21-kit-drums.md).
 - **Background:** [How struck things ring](../learn/how-struck-things-ring.md).
 - **Related:** [drum](drum.md), [physical instruments](physical-instruments.md), [module faces](module-faces.md).
-- **Code:** `crates/loom-modules/src/acoustic/cymbal.rs`; the algorithm in `crates/loom-dsp/src/cymbals.rs`.
+- **Code:** `crates/kudelma-modules/src/acoustic/cymbal.rs`; the algorithm in `crates/kudelma-dsp/src/cymbals.rs`.
 
 ## Goal
 
@@ -16,7 +16,7 @@ A gate plays a closed hi-hat. A pedal opens it into a long wash, and closing the
 
 ## Name and ID
 
-Cymbal, `loom.acoustic.cymbal`, in the category Acoustic.
+Cymbal, `core.acoustic.cymbal`, in the category Acoustic.
 
 ## Behaviour
 

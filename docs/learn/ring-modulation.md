@@ -5,7 +5,7 @@ What happens when one signal multiplies another: why two sines make two new pitc
 - **Kind:** explainer.
 - **Used by:** [Shapers and Drive specification](../design/shapers.md#ring-modulator-mt-shape-03), the example patch `patch-library/patches/ring-pad.ron`.
 - **Related:** [Reading a spectrum](reading-a-spectrum.md), [Distortion and aliasing](distortion-and-aliasing.md) (why a frequency past half the sample rate folds back), [Normals](normals.md#inputs-that-switch) (the own sine on an unplugged input).
-- **Code:** `loom.fx.ring` (`crates/loom-modules/src/fx/ring.rs`).
+- **Code:** `core.fx.ring` (`crates/kudelma-modules/src/fx/ring.rs`).
 
 ## 1. Multiplying two sines
 
@@ -71,7 +71,7 @@ With nothing in its Modulator input, the Ring Modulator plays its own sine at Fr
 
 ## 6. When a sideband folds back
 
-The sum `a + b` is higher than either input. If it passes half the sample rate, it folds back to a lower frequency, as any frequency does ([Distortion and aliasing](distortion-and-aliasing.md)). With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds, so this rarely matters. Two bright signals multiplied together fold more. LoomDSP does not oversample the Ring Modulator yet; that waits for [#538](https://github.com/brylie/LoomDSP/issues/538).
+The sum `a + b` is higher than either input. If it passes half the sample rate, it folds back to a lower frequency, as any frequency does ([Distortion and aliasing](distortion-and-aliasing.md)). With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds, so this rarely matters. Two bright signals multiplied together fold more. Kudelma does not oversample the Ring Modulator yet; that waits for [#538](https://github.com/brylie/LoomDSP/issues/538).
 
 ## Sources
 

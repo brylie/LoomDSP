@@ -4,7 +4,7 @@ What a wavetable is, why reading one fast makes tones that are not in the wave, 
 
 - **Kind:** explainer.
 - **Used by:** [wavetables specification](../design/wavetables.md), [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md).
-- **Code:** the levels, the built-in tables, and the reader are in `loom-dsp`, in its `wavetable` module.
+- **Code:** the levels, the built-in tables, and the reader are in `kudelma-dsp`, in its `wavetable` module.
 
 ## For musicians
 
@@ -63,7 +63,7 @@ How far up the dip starts depends on how far apart the levels are:
 | Half an octave | 19 | 0.264 of the sample rate (12.7 kHz at 48 kHz) |
 | A third of an octave | about 28 | 0.327 of the sample rate (15.7 kHz at 48 kHz) |
 
-With levels an octave apart, the dip is 6 dB from 8.5 kHz at 48 kHz. A saw at middle C would lose that much in its top octave, and the loss would move as you play: a tone control nobody asked for. Closer levels cost more memory. [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) says which spacing LoomDSP uses, and why.
+With levels an octave apart, the dip is 6 dB from 8.5 kHz at 48 kHz. A saw at middle C would lose that much in its top octave, and the loss would move as you play: a tone control nobody asked for. Closer levels cost more memory. [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) says which spacing Kudelma uses, and why.
 
 ## Reading between samples
 
@@ -82,7 +82,7 @@ A cubic still dulls a harmonic that has few samples per cycle. In a row of 2,048
 
 ## The frame length
 
-A file is only a row of samples. Nothing in it says where one frame ends and the next begins. Some tools write that in a marker, but the marker has no published specification, so LoomDSP does not read it. You choose the frame length when you load a file.
+A file is only a row of samples. Nothing in it says where one frame ends and the next begins. Some tools write that in a marker, but the marker has no published specification, so Kudelma does not read it. You choose the frame length when you load a file.
 
 Choosing wrong does not fail. It plays wrong. Say the frames are 1,024 samples long and you read them as 2,048. Then each frame holds two cycles, and the table plays an octave up. Where the two cycles differ, you also hear a rough sub-octave. Position then reaches only every other frame. Change the frame length, and the table plays as it should.
 

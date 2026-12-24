@@ -9,20 +9,20 @@ A growing set of patches, kept in this repository and published on the project s
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
 - **Prior art:** package registries publish a small static index that clients download and search locally, and fetch each package's details only when asked. Academic citation separates who wrote a work from whose work it builds on. We use both ideas in our own words. The picture's layout follows the steps of layered graph drawing (Sugiyama and others, 1981). The site is built with [Astro](https://astro.build) (MIT).
 - **Issues:** [#240](https://github.com/brylie/LoomDSP/issues/240) (learning library), [#247](https://github.com/brylie/LoomDSP/issues/247) (library filters).
-- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/loom-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and the link check are in `crates/loom-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. Patch info's cards are `crates/loom-app/src/patch_info/credits.rs`. `loom library build` is `crates/loom-cli/src/library.rs`, tested in `library/tests.rs`. The picture is the crate `crates/loom-picture`, which `loom picture` (`crates/loom-cli/src/picture.rs`) and the library build use. The site is the Astro project in `site/` (`site/README.md`), built and deployed by `.github/workflows/pages.yml`. The rest is not built yet.
+- **Code:** the library patches are in `patch-library/patches`; `library_patches_carry_the_library_metadata` in `crates/kudelma-patch/src/tests.rs` checks their metadata. The credit field, its sentence, and the link check are in `crates/kudelma-patch/src/metadata.rs` (`Credit`), tested in `metadata/tests.rs`. Patch info's cards are `crates/kudelma-app/src/patch_info/credits.rs`. `kudelma library build` is `crates/kudelma-cli/src/library.rs`, tested in `library/tests.rs`. The picture is the crate `crates/kudelma-picture`, which `kudelma picture` (`crates/kudelma-cli/src/picture.rs`) and the library build use. The site is the Astro project in `site/` (`site/README.md`), built and deployed by `.github/workflows/pages.yml`. The rest is not built yet.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
 
 ## Goal
 
-"I watched a tutorial about a self-playing patch and want to try the idea in LoomDSP. In the app I open the patch library, search for *drone*, and see a picture of how a patch is wired and whose tutorial inspired it. I open it, play it, and save my own copy."
+"I watched a tutorial about a self-playing patch and want to try the idea in Kudelma. In the app I open the patch library, search for *drone*, and see a picture of how a patch is wired and whose tutorial inspired it. I open it, play it, and save my own copy."
 
-And for the project: "We build a patch after a tutorial, to test that LoomDSP can do what that patch maker does. The patch joins the library the day it merges, with credit to the person whose idea it was, and without saying they made it."
+And for the project: "We build a patch after a tutorial, to test that Kudelma can do what that patch maker does. The patch joins the library the day it merges, with credit to the person whose idea it was, and without saying they made it."
 
 ## Terms
 
-- **Patch library:** the `patch-library/` folder of this repository, and its published copy on the project site. The app calls it the patch library. *Why the longer name:* in the app, "library" already means the player's own folder of patches and sub-patches (`LoomDSP/Library`, "Your library" in the [module browser](module-browser.md)), and `crates/loom-app/library/` holds the built-in sub-patches.
+- **Patch library:** the `patch-library/` folder of this repository, and its published copy on the project site. The app calls it the patch library. *Why the longer name:* in the app, "library" already means the player's own folder of patches and sub-patches (`Kudelma/Library`, "Your library" in the [module browser](module-browser.md)), and `crates/kudelma-app/library/` holds the built-in sub-patches.
 - **Library patch:** a patch file in `patch-library/patches/`.
 - **Credit:** an entry in a patch's `credit_to` list. It names a real person or group the idea came from, and where it came from. It is not authorship.
 - **Index:** one small file that lists every library patch with just enough to search and filter it.
@@ -46,7 +46,7 @@ patch-library/
 A library patch is a normal patch file. Its metadata follows these rules:
 
 - `name`, `description`, `tags`, and `license` are filled in. The licence is `CC0-1.0`, as the examples have today (ADR-0023).
-- `authors` is `["LoomDSP contributors"]`.
+- `authors` is `["Kudelma contributors"]`.
 - `credit_to` is filled in when the idea came from someone's published work, and left out otherwise.
 
 The library's patches are in `patch-library/patches`. `examples/dev` holds test fixtures, not library patches.
@@ -59,7 +59,7 @@ A new field of `Metadata`, next to `authors`. It is a list, left out of the file
 metadata: Metadata(
     name: "Drifting drone",
     description: "Three slow oscillators that tune each other, so the chord never settles.",
-    authors: ["LoomDSP contributors"],
+    authors: ["Kudelma contributors"],
     credit_to: [
         Credit(
             name: "Ada Example",
@@ -78,11 +78,11 @@ metadata: Metadata(
 | `work` | The title of the published work the idea came from, as its maker titled it. Optional. |
 | `url` | A link to that work, on a channel its maker runs. Optional. |
 
-The credit is in the patch itself, so it survives when the file travels. It is plain credit for an idea: nobody is asked or told first, since a LoomDSP patch is a new work built with its own modules, not a copy of theirs.
+The credit is in the patch itself, so it survives when the file travels. It is plain credit for an idea: nobody is asked or told first, since a Kudelma patch is a new work built with its own modules, not a copy of theirs.
 
 Wherever a credit is shown, it reads the same way:
 
-> Idea from *Patches that tune themselves* by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP.
+> Idea from *Patches that tune themselves* by Ada Example. Ada Example did not make this patch and does not endorse Kudelma.
 
 With no `work`, the first sentence reads "Idea from Ada Example." and the second stays. With a `url`, the work's title (or the name, when there is no title) is the link. The app shows the link's address as text until it can open `http` and `https` pages. Patch info shows the credits under the authors, under the heading **Credit to**, one card per credit, and edits them there ([patch metadata](patch-metadata.md#credit-to)).
 
@@ -119,7 +119,7 @@ The patch file and the picture are separate files, fetched only when needed.
       "stem": "drifting-drone",
       "name": "Drifting drone",
       "tags": ["drone", "generative"],
-      "authors": ["LoomDSP contributors"],
+      "authors": ["Kudelma contributors"],
       "credit_to": ["Ada Example"],
       "license": "CC0-1.0"
     }
@@ -137,14 +137,14 @@ The patch file and the picture are separate files, fetched only when needed.
   "stem": "drifting-drone",
   "name": "Drifting drone",
   "description": "Three slow oscillators that tune each other, so the chord never settles.",
-  "authors": ["LoomDSP contributors"],
-  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123", "sentence": "Idea from Patches that tune themselves by Ada Example. Ada Example did not make this patch and does not endorse LoomDSP."}],
+  "authors": ["Kudelma contributors"],
+  "credit_to": [{"name": "Ada Example", "work": "Patches that tune themselves", "url": "https://video.example/watch/abc123", "sentence": "Idea from Patches that tune themselves by Ada Example. Ada Example did not make this patch and does not endorse Kudelma."}],
   "tags": ["drone", "generative"],
   "license": "CC0-1.0",
   "license_terms": {"summary": "…", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "lets_me_change": true, "allows_commercial_use": true},
   "self_playing": true,
   "featured": true,
-  "modules": ["loom.io.audio-out@1", "loom.osc.sine@1"],
+  "modules": ["core.io.audio-out@1", "core.osc.sine@1"],
   "file": "../patches/drifting-drone.ron",
   "bytes": 2310,
   "sha256": "…",
@@ -153,15 +153,15 @@ The patch file and the picture are separate files, fetched only when needed.
 }
 ```
 
-`picture_description` says in words what the picture shows ([The picture](#the-picture)). Each credit carries its `sentence` (rule 3), so the site shows the same words as the app. `license_terms` gives the licence's line in plain words, its page, and its answers to the two licence filters, by [rule 9 of patch metadata](patch-metadata.md#rules). `loom` writes them, so the site filters as the app does without reading licence expressions itself.
+`picture_description` says in words what the picture shows ([The picture](#the-picture)). Each credit carries its `sentence` (rule 3), so the site shows the same words as the app. `license_terms` gives the licence's line in plain words, its page, and its answers to the two licence filters, by [rule 9 of patch metadata](patch-metadata.md#rules). `kudelma` writes them, so the site filters as the app does without reading licence expressions itself.
 
 A detail file stands on its own: with it alone, a patch can be checked and opened, without the index. Paths are relative to the file that names them, so the library can move to another host unchanged.
 
 ### The published site
 
-The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/LoomDSP/`. The Pages workflow first runs `loom library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/LoomDSP/`. The Pages workflow first runs `kudelma library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
 
-`loom library build` stops, naming the file, when:
+`kudelma library build` stops, naming the file, when:
 
 - a file name is not lower-case letters and digits joined by single hyphens, or is `creators`, `details`, `index`, `patches`, or `pictures`, which the site uses for its own paths;
 - a file is not a patch, does not load, or uses a module this build does not have;
@@ -173,10 +173,10 @@ The same folder always gives the same files: patches are sorted by file name, JS
 
 | Path | What it holds | Written by |
 |---|---|---|
-| `/library/index.json` | The index. | `loom` |
-| `/library/details/<stem>.json` | Each patch's detail file. | `loom` |
-| `/library/patches/<stem>.ron` | Each patch file, unchanged. | `loom` |
-| `/library/pictures/<stem>.svg` | Each patch's picture. | `loom` |
+| `/library/index.json` | The index. | `kudelma` |
+| `/library/details/<stem>.json` | Each patch's detail file. | `kudelma` |
+| `/library/patches/<stem>.ron` | Each patch file, unchanged. | `kudelma` |
+| `/library/pictures/<stem>.svg` | Each patch's picture. | `kudelma` |
 | `/library/<stem>/` | A page for each patch: its name, picture, description, tags, licence, the modules it uses, its credits, and a download link. A featured patch has a [Play button](web-player.md#in-the-library). | Astro |
 | `/library/` | A page listing every patch, with its picture, name, description, tags, licence and credits, and the same search and filters as the app's library browser. The filters are folded away, and their heading says how many are on. Featured patches come first, each with its Play button. | Astro |
 
@@ -184,7 +184,7 @@ Module names on a patch page link to [module help](help-pages.md#help-on-the-web
 
 ### The picture
 
-`loom picture <patch> -o <file.svg>` draws the top level of a patch as a small map: each module is a square with its icon, under its name, and each cable is a line from square to square. It draws no knobs, jacks, or faces. A sub-patch is one square.
+`kudelma picture <patch> -o <file.svg>` draws the top level of a patch as a small map: each module is a square with its icon, under its name, and each cable is a line from square to square. It draws no knobs, jacks, or faces. A sub-patch is one square.
 
 The picture has a layout of its own. It does not use the places and sizes the modules have on the canvas, and it never changes them. *Why:* a tile on the canvas is as large as its controls need. With the controls gone that room is empty, and the names are too small to read.
 
@@ -254,7 +254,7 @@ File > Browse patch library opens the library browser. It looks and works like [
 - **Loading:** opening the browser downloads the index, off the UI thread. The status line says "Reading the patch library" until it arrives. Rows show the name, tags, licence, and the credited names.
 - **Search** matches the name, tags, and credited names, ignoring case. It does not match the description, which is not in the index. The author, tag, and licence filters work as in your patches browser.
 - **The highlighted patch** has a detail area beside the list: its description, its credits as above, the modules it uses, and its picture. The app fetches the detail file and then the patch file for the picture when a row has stayed highlighted for a moment (about 300 ms), so moving through the list with the keys does not fetch every row. Until they arrive the area says "Loading". A screen reader reads the detail area as the highlighted row's description.
-- **A patch this app cannot open** (its detail file names a module this build does not have) shows "Needs a newer LoomDSP" and the missing modules in the detail area, and Open does nothing but say so. The row itself cannot show this, since the index does not list modules.
+- **A patch this app cannot open** (its detail file names a module this build does not have) shows "Needs a newer Kudelma" and the missing modules in the detail area, and Open does nothing but say so. The row itself cannot show this, since the index does not list modules.
 - **Opening a patch** (Enter or a double-click) downloads the patch file if it is not already here, checks its hash against the detail file, and opens it as Open does, asking first about unsaved changes. It opens as a new, unsaved patch with no file, named "<name> (library)" in the title, so Save asks where to keep it, starting in the library folder of your patches.
 - **No network:** the browser shows the last index it cached, and says when it was read. A patch whose files are cached shows and opens from the cache. A patch not yet downloaded shows "Not downloaded" and does not open. With no cache at all, the browser says "The patch library could not be reached" and offers **Try again**.
 - **The library address** is a preference, **Patch library address**, in [preferences](preferences.md). By default it is the project site's `/library/`. It may name another `https://` address, so a fork or a school can host its own copy, or a folder on this computer, which tests and library authors use. The browser reads `index.json` from there, and the paths in the files from there on. A changed address starts a new cache.
@@ -263,15 +263,15 @@ File > Browse patch library opens the library browser. It looks and works like [
 ## Rules
 
 1. **The library is tested with the code.** CI loads every library patch and fails when one does not load or uses a module the build lacks. *Why:* a module rename in the alpha must not break the library unseen.
-2. **Authors are who made the LoomDSP patch.** A person the idea came from is never listed in `authors` for a patch they did not make. *Why:* listing them would say they made it, which is false (ADR-0085).
-3. **Every credit says the person did not make the patch and does not endorse LoomDSP.** The same sentence everywhere the site and the app show it. *Why:* a credit must never read as authorship or endorsement.
+2. **Authors are who made the Kudelma patch.** A person the idea came from is never listed in `authors` for a patch they did not make. *Why:* listing them would say they made it, which is false (ADR-0085).
+3. **Every credit says the person did not make the patch and does not endorse Kudelma.** The same sentence everywhere the site and the app show it. *Why:* a credit must never read as authorship or endorsement.
 4. **A credit links only to the work, and copies nothing of it but the title.** No photos, logos, artwork, video stills, or text from their work, and the description is in our own words. *Why:* credit points to their work; it does not copy it (ADR-0018).
 5. **Role-played reviews stay internal.** A review written in the voice of a real person is a working note. It is never published or quoted as their opinion. *Why:* putting words in a real person's mouth misleads readers and can harm them.
 6. **A person who asks not to be named is removed in one change**, from every credit. *Why:* credit is for their benefit; they decide whether they want it.
 7. **The app reads the library only when asked.** No request goes out until the player opens the library browser. The requests carry no data about the player. *Why:* the app is used offline and on stage, and it collects nothing about the player.
 8. **A downloaded patch is checked against the hash in its detail file** and parsed like any other untrusted file. *Why:* a file that changed in transit or in a cache must not open as if it were the library's.
 9. **The library is read-only from the app.** Nothing in the app uploads or saves to the library. *Why:* the library is changed by pull requests, where CI tests it and people review it.
-10. **The index and detail files are versioned.** `format` starts at 1. An app that reads a higher format says "This patch library needs a newer LoomDSP". *Why:* the files can grow without breaking older apps in silence.
+10. **The index and detail files are versioned.** `format` starts at 1. An app that reads a higher format says "This patch library needs a newer Kudelma". *Why:* the files can grow without breaking older apps in silence.
 11. **The index stays small.** It holds only what search and the filters need. Anything shown for one patch at a time goes in its detail file. *Why:* the whole index is downloaded every time the browser opens, so it must stay cheap as the library grows.
 12. **The app bundles no library patches.** The built-in sub-patches stay in the app, because the module browser lists them as building blocks. *Why:* the library grows every week; the bundle should not grow with it, and one place for each patch means no copies to keep in step.
 
@@ -279,17 +279,17 @@ File > Browse patch library opens the library browser. It looks and works like [
 
 - [x] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field (`credits_survive_load_and_save_exactly`, `a_patch_without_metadata_writes_no_new_fields`).
 - [x] The play flags survive load and save, and a patch without them saves neither (`the_play_flags_survive_load_and_save`, `a_patch_without_metadata_writes_no_new_fields`). Every featured library patch is self-playing (`library_patches_carry_the_library_metadata`).
-- [x] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per card (`crates/loom-app/src/patch_info/credits/tests.rs`).
+- [x] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per card (`crates/kudelma-app/src/patch_info/credits/tests.rs`).
 - [x] A sub-patch keeps its credits through insert, load, and save, and patch info shows them in full (`inserting_a_file_as_a_copy_makes_a_tile_with_its_ports`, `the_credits_of_parts_are_shown_and_kept`).
-- [x] CI fails when a library patch does not load (`crates/loom-modules/tests/patches.rs`, `crates/loom-patch/tests/malformed.rs`), or lacks the library metadata (`crates/loom-patch/src/tests.rs`).
-- [x] `loom picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without (`picture_writes_a_titled_svg` in `loom-cli`, `a_picture_needs_no_positions_and_is_stable` in `loom-picture`).
-- [x] The picture has the same modules as the canvas and joins the same pairs, for every library patch (`the_picture_has_the_modules_of_the_canvas` in `loom-app`).
+- [x] CI fails when a library patch does not load (`crates/kudelma-modules/tests/patches.rs`, `crates/kudelma-patch/tests/malformed.rs`), or lacks the library metadata (`crates/kudelma-patch/src/tests.rs`).
+- [x] `kudelma picture` writes an SVG with the patch name as its title and a description in words, for a patch with saved positions and one without (`picture_writes_a_titled_svg` in `kudelma-cli`, `a_picture_needs_no_positions_and_is_stable` in `kudelma-picture`).
+- [x] The picture has the same modules as the canvas and joins the same pairs, for every library patch (`the_picture_has_the_modules_of_the_canvas` in `kudelma-app`).
 - [x] For every library patch: no two squares overlap, no line runs behind a square (a patch of more than 60 modules may have up to six that do), no cable or modulation runs from right to left unless it closes a loop, every square is on whole pixels, and Audio Out is in the last column (`every_library_picture_is_clear`; `a_tangled_level_is_clear` checks that no squares overlap, and that at most 10 of 100 lines run behind one, on levels made at random).
 - [x] No line has a corner or more than one point between its ends, and each leaves and arrives level (the same two tests). At least 90 of 100 forward lines in the library have no point between their ends, none goes more than one row above or below them, and none turns abruptly at its middle point (`lines_are_calm`). A cable that skips a module goes closely round it, and one that turns back stays close under the modules (`a_line_goes_round_by_as_little_as_it_can`) in an even loop (`a_long_return_line_is_an_even_loop`), apart from other loops (`two_return_lines_stay_apart`).
 - [x] Every name is in the picture, at 11 px, without its number, and no two names overlap, for every library patch, and none of them is cut (`every_library_picture_is_clear`, `the_picture_leaves_out_the_numbers_and_the_words_keep_them`).
 - [x] A picture is wider than 928 px only when it does not fit at the least column gap (`the_gap_shrinks_to_fit`, `every_library_picture_is_clear`).
 - [x] A loop that can be opened at a modulation or at a cable is opened at the modulation (`a_loop_opens_at_its_modulation`).
-- [x] `loom library build` writes the index, and a detail file, patch file, and picture per patch (`the_library_build_writes_each_picture`); the Astro build writes a page per patch and the list page (the Pages workflow).
+- [x] `kudelma library build` writes the index, and a detail file, patch file, and picture per patch (`the_library_build_writes_each_picture`); the Astro build writes a page per patch and the list page (the Pages workflow).
 - [ ] The index holds only the fields listed above, and every detail file opens its patch with no index.
 - [ ] Every credit on the site and in the app shows the fixed sentence of rule 3.
 - [ ] The library browser lists the index, searches and filters it as described, and opens a patch as a new unsaved patch.
@@ -303,10 +303,10 @@ File > Browse patch library opens the library browser. It looks and works like [
 ## Out of scope
 
 - **Saving or uploading to the library from the app** (rule 10).
-- **Community submissions** from outside the project, and review of them. The library holds patches made by LoomDSP contributors for now.
+- **Community submissions** from outside the project, and review of them. The library holds patches made by Kudelma contributors for now.
 - **Patches with embedded audio** (FR-SHARE-01). They join when self-contained files exist.
 - **Lessons and guided steps** for the learning library (#240). This spec gives the shelf; #240 decides what a lesson adds to a patch.
 - **Rendered audio previews** on the site.
 - **Pictures of sub-patch insides.** The picture draws the top level only.
-- **An Open in LoomDSP link** (`loomdsp://`) that starts the desktop app on a patch from the site. It needs a URL handler on each platform. The site's patch page offers a download instead.
+- **An Open in Kudelma link** (`kudelma://`) that starts the desktop app on a patch from the site. It needs a URL handler on each platform. The site's patch page offers a download instead.
 - **Pages for each credited person.** A credit links to the work itself.

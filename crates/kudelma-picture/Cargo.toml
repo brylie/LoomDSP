@@ -1,0 +1,27 @@
+[package]
+name = "kudelma-picture"
+description = "Draws a Kudelma patch as a still picture: its modules, cables and modulation as placed shapes, and in words."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "modular", "synthesizer"]
+categories = ["multimedia::audio", "visualization"]
+
+# The patch's structure and the style's tokens, and nothing that draws: no
+# GPU, window, or file. So the command-line tool, the app, and a WebAssembly
+# build can all use it (patch-library.md, The picture).
+[dependencies]
+kudelma-core.workspace = true
+kudelma-patch.workspace = true
+kudelma-style.workspace = true
+kudelma-ui-core.workspace = true
+
+[dev-dependencies]
+kudelma-modules.workspace = true
+
+[lints]
+workspace = true

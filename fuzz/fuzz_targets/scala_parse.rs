@@ -1,11 +1,11 @@
-//! Fuzzes the Scala file reader (`loom_theory::scala`): any bytes must give
+//! Fuzzes the Scala file reader (`kudelma_theory::scala`): any bytes must give
 //! an error or a tuning, never a panic, and every tuning it gives must be
 //! one a patch can hold again from its own pitches.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use loom_theory::scala;
+use kudelma_theory::scala;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(text) = scala::decode(data) else {

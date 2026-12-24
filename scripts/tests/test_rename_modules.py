@@ -17,9 +17,9 @@ MAPPING = {
         {"name": "Route", "slug": "route", "family": "LevelAndRouting"},
     ],
     "ids": {
-        "loom.time.delay": "loom.fx.delay-line",
-        "loom.time.delay1": "loom.route.delay1",
-        "loom.eq.eq": "loom.filter.eq",
+        "core.time.delay": "core.fx.delay-line",
+        "core.time.delay1": "core.route.delay1",
+        "core.eq.eq": "core.filter.eq",
     },
     "allowed_prefixes": {"role": ""},
     "text_extensions": ["rs", "ron", "md"],
@@ -40,41 +40,41 @@ class Mapping(unittest.TestCase):
         self.assertEqual(rename_modules.check_mapping(rename_modules.load_mapping()), [])
 
     def test_a_chain_is_refused(self):
-        bad = dict(MAPPING, ids={"loom.a.x": "loom.fx.y", "loom.fx.y": "loom.fx.z"})
+        bad = dict(MAPPING, ids={"core.a.x": "core.fx.y", "core.fx.y": "core.fx.z"})
         self.assertTrue(any("chain" in p for p in rename_modules.check_mapping(bad)))
 
     def test_two_old_ids_may_share_a_new_one(self):
-        both = dict(MAPPING, ids={"loom.time.delay": "loom.fx.delay-line", "loom.fx.delayline": "loom.fx.delay-line"})
+        both = dict(MAPPING, ids={"core.time.delay": "core.fx.delay-line", "core.fx.delayline": "core.fx.delay-line"})
         self.assertEqual(rename_modules.check_mapping(both), [])
 
     def test_a_prefix_outside_the_table_is_refused(self):
-        bad = dict(MAPPING, ids={"loom.a.x": "loom.nope.x"})
+        bad = dict(MAPPING, ids={"core.a.x": "core.nope.x"})
         self.assertTrue(any("not a category slug" in p for p in rename_modules.check_mapping(bad)))
 
     def test_an_underscore_in_a_new_id_is_refused(self):
-        bad = dict(MAPPING, ids={"loom.a.x": "loom.fx.two_words"})
+        bad = dict(MAPPING, ids={"core.a.x": "core.fx.two_words"})
         self.assertTrue(any("hyphens" in p for p in rename_modules.check_mapping(bad)))
 
 
 class Replace(unittest.TestCase):
     def test_whole_ids_only(self):
-        text = 'kind: "loom.time.delay@1", "loom.time.delay1@1", loom.time.delayed, [x](loom.eq.eq.md)'
+        text = 'kind: "core.time.delay@1", "core.time.delay1@1", core.time.delayed, [x](core.eq.eq.md)'
         new, n = rename_modules.replace_ids(text, MAPPING["ids"])
         self.assertEqual(
             new,
-            'kind: "loom.fx.delay-line@1", "loom.route.delay1@1", loom.time.delayed, [x](loom.filter.eq.md)',
+            'kind: "core.fx.delay-line@1", "core.route.delay1@1", core.time.delayed, [x](core.filter.eq.md)',
         )
         self.assertEqual(n, 3)
 
     def test_a_second_run_changes_nothing(self):
-        once, _ = rename_modules.replace_ids("loom.time.delay loom.eq.eq", MAPPING["ids"])
+        once, _ = rename_modules.replace_ids("core.time.delay core.eq.eq", MAPPING["ids"])
         twice, n = rename_modules.replace_ids(once, MAPPING["ids"])
         self.assertEqual((twice, n), (once, 0))
 
 
 class Categories(unittest.TestCase):
     def test_a_descriptor_takes_its_slugs_category(self):
-        text = 'id: "loom.fx.delay-line",\n    version: 1,\n    name: "Delay Line",\n    category: "Time",\n'
+        text = 'id: "core.fx.delay-line",\n    version: 1,\n    name: "Delay Line",\n    category: "Time",\n'
         new, n = rename_modules.set_categories(text, MAPPING)
         self.assertIn('category: "Effect",', new)
         self.assertEqual(n, 1)
@@ -86,14 +86,14 @@ class Categories(unittest.TestCase):
 
 class Guard(unittest.TestCase):
     def test_an_unknown_prefix_is_reported_outside_tests(self):
-        text = "see loom.cycle.notes and loom.role.filter and loom.fx.delay"
+        text = "see core.cycle.notes and core.role.filter and core.fx.delay"
         self.assertEqual(
             rename_modules.unknown_prefixes(text, "docs/design/x.md", MAPPING),
-            ["docs/design/x.md:1: loom.cycle.notes"],
+            ["docs/design/x.md:1: core.cycle.notes"],
         )
 
     def test_fake_ids_in_tests_are_allowed(self):
-        self.assertEqual(rename_modules.unknown_prefixes("loom.none.such", "crates/a/tests/b.rs", MAPPING), [])
+        self.assertEqual(rename_modules.unknown_prefixes("core.none.such", "crates/a/tests/b.rs", MAPPING), [])
 
 
 class Run(unittest.TestCase):
@@ -115,66 +115,66 @@ class Run(unittest.TestCase):
     def test_apply_moves_pages_rewrites_text_and_skips_frozen_files(self):
         root = self.make_repo(
             {
-                "docs/modules/loom.eq.eq.md": "# EQ\nSee [Delay Line](loom.time.delay.md).\n",
-                "docs/adr/0001-x.md": "loom.eq.eq stays\n",
-                "AGENTS.md": "loom.eq.eq waits\n",
-                "examples/a.ron": 'kind: "loom.eq.eq@1"\n',
+                "docs/modules/core.eq.eq.md": "# EQ\nSee [Delay Line](core.time.delay.md).\n",
+                "docs/adr/0001-x.md": "core.eq.eq stays\n",
+                "AGENTS.md": "core.eq.eq waits\n",
+                "examples/a.ron": 'kind: "core.eq.eq@1"\n',
             }
         )
         out = io.StringIO()
         self.assertEqual(rename_modules.run(True, MAPPING, root, out), 0, out.getvalue())
         read = lambda p: read_file(os.path.join(root, p))
-        self.assertFalse(os.path.exists(os.path.join(root, "docs/modules/loom.eq.eq.md")))
-        self.assertIn("(loom.fx.delay-line.md)", read("docs/modules/loom.filter.eq.md"))
-        self.assertEqual(read("docs/adr/0001-x.md"), "loom.eq.eq stays\n")
-        self.assertEqual(read("AGENTS.md"), "loom.eq.eq waits\n")
-        self.assertEqual(read("examples/a.ron"), 'kind: "loom.filter.eq@1"\n')
+        self.assertFalse(os.path.exists(os.path.join(root, "docs/modules/core.eq.eq.md")))
+        self.assertIn("(core.fx.delay-line.md)", read("docs/modules/core.filter.eq.md"))
+        self.assertEqual(read("docs/adr/0001-x.md"), "core.eq.eq stays\n")
+        self.assertEqual(read("AGENTS.md"), "core.eq.eq waits\n")
+        self.assertEqual(read("examples/a.ron"), 'kind: "core.filter.eq@1"\n')
         self.assertIn("needs approval, not written: AGENTS.md", out.getvalue())
         again = io.StringIO()
         self.assertEqual(rename_modules.run(True, MAPPING, root, again), 0)
         self.assertIn("0 help pages to move, 0 IDs and 0 categories", again.getvalue())
 
     def test_a_dry_run_writes_nothing_and_fails_on_an_unknown_prefix(self):
-        root = self.make_repo({"docs/a.md": "loom.eq.eq and loom.cycle.notes\n"})
+        root = self.make_repo({"docs/a.md": "core.eq.eq and core.cycle.notes\n"})
         out = io.StringIO()
         self.assertEqual(rename_modules.run(False, MAPPING, root, out), 1)
-        self.assertEqual(read_file(os.path.join(root, "docs/a.md")), "loom.eq.eq and loom.cycle.notes\n")
-        self.assertIn("unknown prefix: docs/a.md:1: loom.cycle.notes", out.getvalue())
+        self.assertEqual(read_file(os.path.join(root, "docs/a.md")), "core.eq.eq and core.cycle.notes\n")
+        self.assertIn("unknown prefix: docs/a.md:1: core.cycle.notes", out.getvalue())
 
 
     def test_an_old_id_in_a_file_the_replace_does_not_read_fails_the_guard(self):
-        root = self.make_repo({"site/a.html": "<a href=loom.eq.eq.html>EQ</a>\n"})
+        root = self.make_repo({"site/a.html": "<a href=core.eq.eq.html>EQ</a>\n"})
         out = io.StringIO()
         self.assertEqual(rename_modules.run(True, MAPPING, root, out), 1)
-        self.assertIn("old ID left: site/a.html:1: loom.eq.eq", out.getvalue())
+        self.assertIn("old ID left: site/a.html:1: core.eq.eq", out.getvalue())
 
     def test_a_help_page_whose_new_name_is_taken_is_left_and_reported(self):
         root = self.make_repo(
             {
-                "docs/modules/loom.eq.eq.md": "# old\n",
-                "docs/modules/loom.filter.eq.md": "# new\n",
+                "docs/modules/core.eq.eq.md": "# old\n",
+                "docs/modules/core.filter.eq.md": "# new\n",
             }
         )
         out = io.StringIO()
         self.assertEqual(rename_modules.run(True, MAPPING, root, out), 1)
-        self.assertEqual(read_file(os.path.join(root, "docs/modules/loom.eq.eq.md")), "# old\n")
-        self.assertIn("help page not moved: docs/modules/loom.eq.eq.md", out.getvalue())
+        self.assertEqual(read_file(os.path.join(root, "docs/modules/core.eq.eq.md")), "# old\n")
+        self.assertIn("help page not moved: docs/modules/core.eq.eq.md", out.getvalue())
 
     def test_a_run_during_a_conflict_stops_before_moving_anything(self):
-        root = self.make_repo({"docs/modules/loom.eq.eq.md": "# EQ\n", "docs/a.md": "x\n"})
+        root = self.make_repo({"docs/modules/core.eq.eq.md": "# EQ\n", "docs/a.md": "x\n"})
         blob = subprocess.check_output(["git", "hash-object", "-w", "docs/a.md"], cwd=root, text=True).strip()
         entries = "".join(f"100644 {blob} {stage}\tdocs/a.md\n" for stage in (1, 2, 3))
         subprocess.run(["git", "update-index", "--index-info"], cwd=root, input=entries, text=True, check=True)
         out = io.StringIO()
         self.assertEqual(rename_modules.run(True, MAPPING, root, out), 1)
         self.assertIn("unmerged paths", out.getvalue())
-        self.assertTrue(os.path.exists(os.path.join(root, "docs/modules/loom.eq.eq.md")))
+        self.assertTrue(os.path.exists(os.path.join(root, "docs/modules/core.eq.eq.md")))
 
 
 class CategoryTable(unittest.TestCase):
-    """The script reads its categories from loom-core's `CATEGORIES`, the one table."""
+    """The script reads its categories from kudelma-core's `CATEGORIES`, the one table."""
 
-    def test_the_shipped_mapping_takes_categories_from_loom_core(self):
+    def test_the_shipped_mapping_takes_categories_from_kudelma_core(self):
         rows = rename_modules.categories_in_rust(read_file(rename_modules.CATEGORY_SOURCE))
         self.assertGreater(len(rows), 0)
         got = [(c["name"], c["slug"], c["family"]) for c in rename_modules.load_mapping()["categories"]]

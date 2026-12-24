@@ -4,7 +4,7 @@ Instruments made of many small hits: maracas, shaker, tambourine, and sleigh bel
 
 - **Kind:** living specification.
 - **Status:** Implemented. Agreed by Brylie, 2026-12-16.
-- **Code:** `crates/loom-modules/src/acoustic/shaker.rs`; the algorithm in `crates/loom-dsp/src/shaken.rs`, and its loose parts in `crates/loom-dsp/src/shaken/loose.rs`.
+- **Code:** `crates/kudelma-modules/src/acoustic/shaker.rs`; the algorithm in `crates/kudelma-dsp/src/shaken.rs`, and its loose parts in `crates/kudelma-dsp/src/shaken/loose.rs`.
 - **Catalogue entry:** MT-ACOUS-08. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Shaken and scraped instruments](../research/2026-12-15-shaken-and-scraped.md), [thought again from the parts](../research/2026-12-18-shaken-rethought.md), and [the loose parts in the engine](../research/2026-12-19-shaken-loose-parts-in-the-engine.md).
 - **Advice taken:** the module designer's, 2026-12-15.
@@ -17,7 +17,7 @@ An LFO is a hand that shakes a maraca. Make it faster, and the maraca is louder.
 
 ## Name and ID
 
-Shaker, `loom.acoustic.shaker`, in the category Acoustic.
+Shaker, `core.acoustic.shaker`, in the category Acoustic.
 
 ## Behaviour
 

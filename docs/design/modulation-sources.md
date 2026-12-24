@@ -4,12 +4,12 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 - **Kind:** living specification.
 - **Status:** Implemented, M3 (agreed by the navigator on plan round 1 for [#994](https://github.com/brylie/LoomDSP/issues/994), 2026-12-08). Curve: Implemented, M3 (agreed by the navigator for [#952](https://github.com/brylie/LoomDSP/issues/952), 2026-12-13).
-- **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes as per-voice signals), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory in `loom-theory`), and [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds).
+- **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `kudelma-dsp`), [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) (notes as per-voice signals), [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory in `kudelma-theory`), and [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) (gate thresholds).
 - **Use case and requirements:** FR-LIB-12. Catalogue entries [MT-ENV-02, MT-ENV-03, MT-ENV-04, MT-MOD-02, MT-MOD-03, and MT-MOD-04](../product/module-catalogue.md).
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md), section [Following a level](../learn/dynamics-detection.md#following-a-level), for the follower. [Envelopes](../learn/envelopes.md) for the stages and the curve. [Triggers and gates](../learn/triggers-and-gates.md). [Pitch](../learn/pitch.md) for pitch units.
 - **Prior art:** envelope followers, slope or function generators, and key tracking are common in hardware and software synthesizers. We use the ideas and our own names, not any product's design.
 - **Issues:** [#994](https://github.com/brylie/LoomDSP/issues/994), [#952](https://github.com/brylie/LoomDSP/issues/952).
-- **Code:** `crates/loom-dsp/src/dynamics/follower.rs`; the modules in `crates/loom-modules/src/env/follower.rs`, `crates/loom-modules/src/env/function.rs`, `crates/loom-modules/src/env/segment.rs`, and `crates/loom-modules/src/note/values.rs`; the pitch class in `crates/loom-theory/src/pitch.rs`; the Vibrato in `crates/loom-app/library/Vibrato.ron` and its twin `patch-library/patches/vibrato.ron`.
+- **Code:** `crates/kudelma-dsp/src/dynamics/follower.rs`; the modules in `crates/kudelma-modules/src/env/follower.rs`, `crates/kudelma-modules/src/env/function.rs`, `crates/kudelma-modules/src/env/segment.rs`, and `crates/kudelma-modules/src/note/values.rs`; the pitch class in `crates/kudelma-theory/src/pitch.rs`; the Vibrato in `crates/kudelma-app/library/Vibrato.ron` and its twin `patch-library/patches/vibrato.ron`.
 
 ## Goal
 
@@ -17,7 +17,7 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 ## Envelope follower (MT-ENV-04)
 
-`loom.mod.envelope-follower`, category Modulation source.
+`core.mod.envelope-follower`, category Modulation source.
 
 | | |
 |---|---|
@@ -38,9 +38,9 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 ### Rules
 
 1. **The signal path:** `in` times `gain`, then the filter, then the detector, then the smoother. *Why gain first:* it sets how hard a quiet source drives the output and the gate, as a trim before a meter does.
-2. **The filter** is the state variable filter (`loom_dsp::filter::svf`) at a Q of 0.707, the output named by `filter`. Off skips it. *Why:* a bass drum's level opens a filter better with the highs cut away, and a hi-hat's with the lows cut away.
+2. **The filter** is the state variable filter (`kudelma_dsp::filter::svf`) at a Q of 0.707, the output named by `filter`. Off skips it. *Why:* a bass drum's level opens a filter better with the highs cut away, and a hi-hat's with the lows cut away.
 3. **The detector.** Peak reads `|x|`. RMS reads `x²`, smooths that, and takes the square root after the smoother. *Why the root after:* the smoother then averages power, so RMS reads the level that sets loudness, and a full-scale sine reads 1/√2.
-4. **The smoother branches.** Each frame, `y = a·y + (1 − a)·x`, where `a` is the attack's share while the detected value is above `y`, and the release's otherwise. The share is `exp(−1 / (time × rate))`, Dynamics' own function (`loom_dsp::dynamics::pole`). *Why:* a step reaches 63% of its height in one attack time and falls to 37% in one release time, the same meaning the times have on Dynamics ([what an attack time measures](../learn/dynamics-detection.md#what-an-attack-time-measures)). The state is an `f64`, as in Dynamics, so a slow release does not stall. In RMS the times apply to the power, which is smoothed before the root. A change of `detect` converts the state, squared going to RMS and rooted going to Peak, so a steady level reads the same after the switch.
+4. **The smoother branches.** Each frame, `y = a·y + (1 − a)·x`, where `a` is the attack's share while the detected value is above `y`, and the release's otherwise. The share is `exp(−1 / (time × rate))`, Dynamics' own function (`kudelma_dsp::dynamics::pole`). *Why:* a step reaches 63% of its height in one attack time and falls to 37% in one release time, the same meaning the times have on Dynamics ([what an attack time measures](../learn/dynamics-detection.md#what-an-attack-time-measures)). The state is an `f64`, as in Dynamics, so a slow release does not stall. In RMS the times apply to the power, which is smoothed before the root. A change of `detect` converts the state, squared going to RMS and rooted going to Peak, so a steady level reads the same after the switch.
 5. **The two sides.** A stereo cable is detected side by side, each side with its own detector and smoother, and the level is the larger of the two levels. *Why:* the mean of an out-of-phase pair is silent, so a downmix would miss a loud signal ([one gain for both sides](../learn/dynamics-detection.md#one-gain-for-both-sides)).
 6. **`out` is linear,** so a full-scale sine reads 1 in Peak. The gate compares the level in dB, floored at −120 dB, as Dynamics' detector does.
 7. **`gate` has two thresholds,** as a gate input does (ADR-0068): it goes high when the level rises above `threshold` and low when it falls below `threshold − 6 dB`. *Why:* a level that hovers near one threshold would make the gate chatter.
@@ -55,7 +55,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 
 ## Function generator (MT-ENV-03)
 
-`loom.mod.function-generator`, category Modulation source.
+`core.mod.function-generator`, category Modulation source.
 
 | | |
 |---|---|
@@ -82,7 +82,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 4. **A retrigger starts a rise from the present level,** during a rise, a fall, or the slew. In Hold, a trigger at the top therefore starts nothing new: the rise ends at once and the level holds. *Why:* a jump down to 0 would click on an amplitude path, and Envelope retriggers the same way (navigator, plan round 1, ruling 6).
 5. **The fall's target moves with `in`.** Each frame it is `in`'s value then, so a fall towards a moving input still ends on it.
 6. **A fall that reaches its target fires `end`** for one frame. With `loop` on, a new rise starts whenever nothing runs: on the frame a fall ends, and on the first frame after Loop turns on. So the module cycles between `in` and 1 with no trigger: an LFO whose up and down times differ. With `after` set to Hold, a loop rises once and holds.
-7. **While nothing runs, `out` follows `in`, smoothed by a slew,** linear, rising by 1 per rise time and falling by 1 per fall time (`loom_dsp::slew::Slew`). `curve` does not apply. *Why:* a curve needs a start and an end, and a moving input has neither.
+7. **While nothing runs, `out` follows `in`, smoothed by a slew,** linear, rising by 1 per rise time and falling by 1 per fall time (`kudelma_dsp::slew::Slew`). `curve` does not apply. *Why:* a curve needs a start and an end, and a moving input has neither.
 8. **The curve** bends the rise and the fall with Envelope's rule ([envelope, curve](envelope.md#curve)): `k = 2^(3·curve)`, a fast start with a slow tail above 0, the mirror below 0, straight at 0.
 9. **Times.** In Seconds, a stage reads its time on every frame, as Envelope does. In Notes, a stage time is the note length in seconds at the transport's tempo, read every frame, so it follows a tempo change and holds its length while the transport is stopped, as Delay's Notes does ([delay, time](delay-effect.md#time)).
 10. **Each timed stage takes its time from where it starts,** as on Envelope: progress runs from 0 to 1 at one step per frame of the stage time.
@@ -96,7 +96,7 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 **Status:** Agreed with the navigator on Brylie's handover, 2026-12-13. Implemented, except editing the curve, which comes with the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)); until then the curve shows as a picture and the module plays its default shape or one from a patch file.
 
-`loom.mod.segment-envelope`, category Modulation source. An envelope drawn as a curve of up to 64 points ([the curve data kind](panel-widgets.md#curve)), with a hold point, or a loop between two points, that a gate reads.
+`core.mod.segment-envelope`, category Modulation source. An envelope drawn as a curve of up to 64 points ([the curve data kind](panel-widgets.md#curve)), with a hold point, or a loop between two points, that a gate reads.
 
 | | |
 |---|---|
@@ -138,7 +138,7 @@ The curve's reading and bend come from the curve data kind ([panel widgets, Curv
 
 ## Note values (MT-MOD-03)
 
-`loom.mod.note-values`, category Modulation source. It reads the whole chord: how many keys are held, and which note names they are on.
+`core.mod.note-values`, category Modulation source. It reads the whole chord: how many keys are held, and which note names they are on.
 
 | | |
 |---|---|
@@ -150,9 +150,9 @@ The curve's reading and bend come from the curve data kind ([panel widgets, Curv
 
 1. **The module reads every voice.** Its inputs are `Channels::Voices`, so it is not copied per voice ([polyphony](polyphony.md#rules), rules 3 and 4). The wider of the two cables sets how many voices there are. A mono cable feeds every voice, so three pitches under one mono gate are three held notes, and a voice past a narrower cable reads its port's normal (ADR-0043), so a voice with no gate is low ([polyphony](polyphony.md#rules), rule 6). Every output is one value for the whole chord.
 2. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
-3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `floor(pitch × 120 + 0.5) mod 12`, with 0 at C (`loom_theory::pitch::class_12`). A pitch half way between two names takes the upper one, as a note name on a knob does from C-1 up. In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
+3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `floor(pitch × 120 + 0.5) mod 12`, with 0 at C (`kudelma_theory::pitch::class_12`). A pitch half way between two names takes the upper one, as a note name on a knob does from C-1 up. In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
 4. **A non-finite pitch** reads as 0, so it lights C.
-5. **Keytracking is not this module's job.** Keytracking runs once per voice, and this module reads all voices at once. For keytracking, patch the pitch through Factor and Offset (`loom.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C. The help page says so. *Why no `key` output:* a per-voice output needs a structural voice count ([polyphony](polyphony.md#rules)), and Factor and Offset already does the job in each voice.
+5. **Keytracking is not this module's job.** Keytracking runs once per voice, and this module reads all voices at once. For keytracking, patch the pitch through Factor and Offset (`core.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C. The help page says so. *Why no `key` output:* a per-voice output needs a structural voice count ([polyphony](polyphony.md#rules)), and Factor and Offset already does the job in each voice.
 
 ### Panel
 
@@ -167,13 +167,13 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Delay and fade | `loom.mod.envelope` | mode AR, delay 0.3 s, attack 0.5 s, release 0.05 s | Patch input `gate` into `gate`; out to Fade `level` |
-| LFO | `loom.mod.lfo` | rate 5.5 Hz, sine | out to Fade `in` |
-| Fade | `loom.level.amplifier` | gain 1 | out to Depth `in` |
-| Depth | `loom.level.amplifier` | gain 1 | Patch input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
-| Span | `loom.pitch.constant` | 1 semitone (1/120 in pitch units) | out to Amount `in` |
-| Amount | `loom.level.factor-offset` | factor 0.25 | out to Width `b` |
-| Width | `loom.math.multiply` | | out to Patch output `out` |
+| Delay and fade | `core.mod.envelope` | mode AR, delay 0.3 s, attack 0.5 s, release 0.05 s | Patch input `gate` into `gate`; out to Fade `level` |
+| LFO | `core.mod.lfo` | rate 5.5 Hz, sine | out to Fade `in` |
+| Fade | `core.level.amplifier` | gain 1 | out to Depth `in` |
+| Depth | `core.level.amplifier` | gain 1 | Patch input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
+| Span | `core.pitch.constant` | 1 semitone (1/120 in pitch units) | out to Amount `in` |
+| Amount | `core.level.factor-offset` | factor 0.25 | out to Width `b` |
+| Width | `core.math.multiply` | | out to Patch output `out` |
 
 - **Surface, in order:** `rate` (range 2 to 10 Hz), `amount` (range 0 to 1, a share of one semitone each way), `delay` (0 to 2 s), `fade in` (0.001 to 3 s).
 - **Defaults and why:** a sung or bowed vibrato moves at about 5 to 7 cycles a second, so the rate is 5.5 Hz, and its width ranges from about a tenth of a semitone on a string instrument to about a semitone in opera singing, so the default swings a quarter of a semitone each way (J. Sundberg, *The Science of the Singing Voice*, 1987, ch. 8; E. Prame, "Measurements of the vibrato rate of ten singers", JASA 96(4), 1994). A player adds vibrato to a note that is already sounding, so it waits 0.3 s and fades in over 0.5 s. A short release lets the wobble stop with the note.
@@ -182,7 +182,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 
 ## Curve (MT-MOD-02)
 
-`loom.mod.curve`, category Modulation source. It reads one drawn curve by a phase: a drawn LFO shape, or a rise and fall over a bar or a section. One curve and one output; more curves are more Curve modules ([ADR-0081](../adr/0081-a-module-does-its-job-once.md), decided by Brylie on 2026-12-13).
+`core.mod.curve`, category Modulation source. It reads one drawn curve by a phase: a drawn LFO shape, or a rise and fall over a bar or a section. One curve and one output; more curves are more Curve modules ([ADR-0081](../adr/0081-a-module-does-its-job-once.md), decided by Brylie on 2026-12-13).
 
 | | |
 |---|---|
@@ -195,7 +195,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 ### Rules
 
 1. **`x` is the phase,** wrapped to 0 to 1, so the curve repeats once a cycle. `out` is `Curve::value_at(x)` (read with `value_from` and a hint, which gives the same bits), so a jump takes the right point's value ([the curve data kind](panel-widgets.md#curve)). Unpatched, the phase is the bar's, so the curve runs once a bar in time with the transport. A slower phase, such as Span's, stretches it over many bars; an LFO's `phase` output makes it a drawn LFO.
-2. **A restart is another module's job,** so Curve has no reset input: it is phase in, curve out (decided by the navigator for #952, 2026-12-14). To start the curve again on a trigger, patch the phase through Phase Reset (`loom.phase.reset`), for example the Transport's bar phase through Phase Reset into Curve. An offset or a scale on `out` is Factor and Offset's. *Why:* a module does its job once ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)), and each of these is one cable away. The help page says so.
+2. **A restart is another module's job,** so Curve has no reset input: it is phase in, curve out (decided by the navigator for #952, 2026-12-14). To start the curve again on a trigger, patch the phase through Phase Reset (`core.phase.reset`), for example the Transport's bar phase through Phase Reset into Curve. An offset or a scale on `out` is Factor and Offset's. *Why:* a module does its job once ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)), and each of these is one cable away. The help page says so.
 3. **Each voice reads its own phase.** `phase` is per channel, so a polyphonic phase gives one copy of the module, and one `out`, per voice ([polyphony](polyphony.md#rules)).
 4. **No wrap.** The curve's ends are free, so a section curve may end high and fall back as the next bar starts. A player who wants a smooth loop draws the ends at one height. *Why not wrap:* wrap ties the two ends together, which a drawn LFO wants and a section curve does not, and the module cannot tell which the player means.
 5. **A non-finite phase reads as 0,** and the module keeps nothing from it.
@@ -207,13 +207,13 @@ The curve widget, 17 by 9 units, editable on the tile, with its live position fr
 
 ## Acceptance criteria
 
-- [x] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`a_step_reaches_its_time_constant_after_one_attack_time`, `a_stopped_step_falls_to_its_time_constant_after_one_release_time` in `loom-dsp`).
+- [x] Follower: a step reaches 1 − 1/e of its height one attack time after it starts, and falls to 1/e one release time after it stops, within one frame (`a_step_reaches_its_time_constant_after_one_attack_time`, `a_stopped_step_falls_to_its_time_constant_after_one_release_time` in `kudelma-dsp`).
 - [x] Follower: in RMS, a full-scale sine settles at 1/√2; in Peak, at 1 (`a_sine_reads_its_rms_and_its_peak`, `a_sine_reads_one_in_peak_and_its_rms_in_rms`).
 - [x] Follower: the gate rises above the threshold, stays high 5.5 dB below it, and falls 6.5 dB below it (`the_gate_closes_six_db_below_the_threshold`).
 - [x] Follower: an out-of-phase stereo pair reads as loud as one side (`an_out_of_phase_pair_reads_as_loud_as_one_side`).
 - [x] Follower: in RMS, a sine on the left and a cosine on the right read 1/√2, and a sound on the right alone reads as on the left alone (`rms_follows_each_side_on_its_own`, `the_right_side_reads_as_the_left`).
 - [x] Follower: a filter turned on after it was off starts at rest, so silence reads exactly 0 (`the_filter_starts_at_rest_when_it_turns_on`).
-- [x] Follower: switching Detect at a steady level moves `out` by less than 0.001 (`switching_detect_keeps_the_level`, `switching_the_detection_keeps_the_level` in `loom-dsp`).
+- [x] Follower: switching Detect at a steady level moves `out` by less than 0.001 (`switching_detect_keeps_the_level`, `switching_the_detection_keeps_the_level` in `kudelma-dsp`).
 - [x] Follower: the filter at High-pass 1 kHz lowers a 100 Hz tone's level by at least 30 dB at steady state (`the_high_pass_filter_hides_a_low_tone`).
 - [x] Function generator: a rise from 0 reaches 1 on frame `round(rise × rate)` after the trigger, within one frame (`a_trigger_rises_then_falls_to_the_input`).
 - [x] Function generator: the level holds 1 while the trigger is high, then falls to `in` (`a_held_trigger_holds_the_top`).
@@ -229,15 +229,15 @@ The curve widget, 17 by 9 units, editable on the tile, with its live position fr
 - [x] Segment envelope: a retrigger and an early release start from the present level, with no jump, and a hold on the first point or a loop to the last point behaves (`a_retrigger_starts_from_the_present_level`, `an_early_release_starts_at_the_hold_point_from_the_present_level`, `a_hold_on_the_first_point_holds_its_value`, `a_loop_ending_on_the_last_point_releases_without_a_jump`).
 - [x] Segment envelope: a loop cycles while the gate is high, wins over a hold, fires `end` only after the release, and a lone or backward loop is not read (`a_loop_cycles_until_the_gate_falls`, `a_loop_wins_over_a_hold`, `a_lone_or_backward_loop_is_not_read`).
 - [x] Segment envelope: the output is the same at block sizes 1, 7, and 512, and Notes sets the length at the tempo (`block_size_changes_nothing`, `notes_set_the_length_at_the_tempo`).
-- [x] Segment envelope: a default with markers sets them, and the registry refuses markers the slot does not declare (`loom-core`: `a_marked_default_sets_its_markers`, `curve_slots_need_sensible_limits`).
+- [x] Segment envelope: a default with markers sets them, and the registry refuses markers the slot does not declare (`kudelma-core`: `a_marked_default_sets_its_markers`, `curve_slots_need_sensible_limits`).
 - [x] Segment envelope: editing the curve on the panel (`the_segment_envelope_s_panel_curve_is_editable`).
 - [x] Note values: a held C major triad gives a count of 3 and lights C, E, and G only (`a_c_major_triad_counts_three_and_lights_c_e_g`).
 - [x] Note values: the spoken line names no notes, one note, and all 12 with sharps (`the_words_name_the_notes`); the count readout says "12 notes", "1 note", and "No notes" (`the_names_and_count_read_as_text`).
 - [x] Note values: a note in 19-note equal temperament lights the nearest name (`a_note_in_another_tuning_lights_the_nearest_name`).
-- [x] Note values: a quarter tone names the same as a knob's note name in every octave (`a_quarter_tone_takes_the_upper_name_in_every_octave` in `loom-theory`).
+- [x] Note values: a quarter tone names the same as a knob's note name in every octave (`a_quarter_tone_takes_the_upper_name_in_every_octave` in `kudelma-theory`).
 - [x] Vibrato: nothing moves for the delay, then the wobble fades in to a quarter of a semitone each way at the defaults (`the_vibrato_waits_then_fades_in`).
 - [x] Vibrato: Amount sets the width, and a depth input of 0 stops it (`amount_and_depth_set_the_width`).
-- [x] Vibrato: the built-in file and the example's sub-patch are the same (`loom-app` built-in tests).
+- [x] Vibrato: the built-in file and the example's sub-patch are the same (`kudelma-app` built-in tests).
 - [x] Curve: at block sizes 1, 77, and 512, `out` follows the drawn curve read by the phase, and a jump takes the right point's value (`reference::env_set::curve`, `a_curve_reads_its_points_by_phase`).
 - [x] Curve: unpatched, it reads the bar's phase, and a phase past 1 or below 0 wraps (`an_unpatched_curve_follows_the_bar`, `a_phase_outside_one_cycle_wraps`).
 - [x] Curve: a non-finite phase reads as 0 (`a_non_finite_phase_reads_as_zero`, and `tests/non_finite.rs` over every module).

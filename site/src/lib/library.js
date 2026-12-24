@@ -1,11 +1,11 @@
-// Reads the patch library's data, which `loom library build` writes into
+// Reads the patch library's data, which `kudelma library build` writes into
 // public/library before Astro runs (docs/design/patch-library.md, The
 // published site). The pages show what the files say and add no wording of
 // their own: a credit's sentence comes from the detail file.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** The folder `loom library build -o` wrote: public/library in this project. */
+/** The folder `kudelma library build -o` wrote: public/library in this project. */
 const folder = join(process.cwd(), "public", "library");
 
 /** The highest index and detail format these pages read. */
@@ -19,7 +19,7 @@ function read(relative) {
     data = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
     throw new Error(
-      `${path}: ${error.message}. Run \`loom library build patch-library/patches -o site/public/library\` first (site/README.md).`,
+      `${path}: ${error.message}. Run \`kudelma library build patch-library/patches -o site/public/library\` first (site/README.md).`,
     );
   }
   if (data.format > FORMAT) {

@@ -30,7 +30,7 @@ limits:
     # Left out: code a program writes. A file whose first lines say
     # "Generated" or "@generated" is left out too.
     exclude:
-      - crates/loom-dsp/src/shaper/match_table/rows.rs
+      - crates/kudelma-dsp/src/shaper/match_table/rows.rs
 
   # Pull request size (policy/footprint.rego). Code lines are lines added
   # plus lines deleted, and files are files changed, both without the paths
@@ -49,10 +49,10 @@ limits:
     exclude:
       - "**.md"
       - Cargo.lock
-      - crates/loom-app/gallery/**
-      - crates/loom-modules/tests/reference/**
+      - crates/kudelma-app/gallery/**
+      - crates/kudelma-modules/tests/reference/**
       - .config/harness/*-baseline.json
-      - crates/loom-dsp/src/shaper/match_table/rows.rs
+      - crates/kudelma-dsp/src/shaper/match_table/rows.rs
 
   # Pull request titles (policy/title.rego): Conventional Commits 1.0.0.
   # `labels` maps a type to the label CI gives the pull request, which

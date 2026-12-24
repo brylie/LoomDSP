@@ -9,7 +9,7 @@ How a performer links a hardware knob or fader to any parameter in a few seconds
 - **Background:** [parameter mapping](modulation.md#parameter-mapping) (value to position and back), [hardware controls and decibel faders](../learn/hardware-controls.md) (why pickup and encoders work as they do).
 - **Prior art:** most DAWs and software modular tools have a "learn" gesture: arm a control, move a hardware control, and the two are linked. We use the idea, in our own words.
 - **Issues:** [#24](https://github.com/brylie/LoomDSP/issues/24), [#166](https://github.com/brylie/LoomDSP/issues/166) (device mappings).
-- **Code:** `crates/loom-core/src/midi_map.rs` (mappings and feedback), `Engine::apply_midi_maps`, the `Controller` MIDI methods, the `midi` list in `loom-patch`, `crates/loom-app/src/learn.rs` (learn mode), and `LearnView` in `loom-canvas`. Tests: `crates/loom-modules/tests/midi_learn.rs`, and the learn mode tests in `loom-canvas`'s `widget/tests.rs`.
+- **Code:** `crates/kudelma-core/src/midi_map.rs` (mappings and feedback), `Engine::apply_midi_maps`, the `Controller` MIDI methods, the `midi` list in `kudelma-patch`, `crates/kudelma-app/src/learn.rs` (learn mode), and `LearnView` in `kudelma-canvas`. Tests: `crates/kudelma-modules/tests/midi_learn.rs`, and the learn mode tests in `kudelma-canvas`'s `widget/tests.rs`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -68,7 +68,7 @@ The user touches the control on screen, then moves the hardware control. Learn m
 
 ## Rules
 
-1. **Mappings run in the engine.** The controller compiles the patch's mappings into a table and sends it to the audio thread with the schedule. The engine reads each incoming control change, looks it up, and sets the base value. *Why:* the same patch must respond to the same controller in the desktop app, in `loom play`, and in an exported plugin (ADR-0004), none of which can rely on the app's UI thread. Live input adds at most the grid delay stated in rule 4 after the callback receives it.
+1. **Mappings run in the engine.** The controller compiles the patch's mappings into a table and sends it to the audio thread with the schedule. The engine reads each incoming control change, looks it up, and sets the base value. *Why:* the same patch must respond to the same controller in the desktop app, in `kudelma play`, and in an exported plugin (ADR-0004), none of which can rely on the app's UI thread. Live input adds at most the grid delay stated in rule 4 after the callback receives it.
 2. **The engine reports values back to the controller.** When a mapped control change arrives, the engine writes it into a latest-value table: one entry per control (16 channels × 128 controller numbers), holding the mapping's id, a sequence number, the 7-bit value, and whether a [pickup](#mapping-modes-fr-midi-09) is waiting. A second table holds the exact parameter value the control change set. The engine stores the value first, then the entry, so a reader never sees a new sequence with an old value. The controller copies that value into its graph and maps nothing itself. *Why:* an encoder's byte is a step, so the value cannot be worked out again from the byte. A waiting entry only moves the ghost mark: it set nothing, so the controller and the engine never apply it. Three ordering rules keep the graph and the engine in step:
    - The controller reads the table before it compiles, because compiled base values come from the graph.
    - A screen edit on a mapped parameter carries a token. When the engine applies it, it stores the token with a sequence number that it shares with control changes. Until then, the controller ignores control changes for that parameter, and after it, applies only those the engine applied later. So an older control change never overwrites a newer edit, and a newer one always wins.
@@ -105,14 +105,14 @@ midi: [
 - [x] A control change on another channel or controller number does not move the parameter.
 - [x] Learning a mapped parameter replaces its mapping. Learning a hardware control that is already mapped moves the mapping to the new parameter, and the status bar names the old one.
 - [x] Clicking an armed control disarms it. Escape or a second press of **MIDI learn** ends learn mode with no change.
-- [x] New and Open end learn mode. A cancelled New or Open, and an Open that fails, keep it on with the same parameter armed (tests in `loom-app`).
+- [x] New and Open end learn mode. A cancelled New or Open, and an Open that fails, keep it on with the same parameter armed (tests in `kudelma-app`).
 - [x] The status bar shows `Learning` for as long as learn mode is on, whatever the status message says (`App::ui_snapshot()` test).
 - [x] In learn mode, every mapped control in view shows its `CC` label.
-- [x] The tile knob and the inspector show the value set by the hardware at the first redraw after the watcher's next poll: at most one audio buffer, plus 15 ms, plus one frame. The watcher also wakes when a mapping publishes a value in a later callback (`loom-app/src/tests.rs`). *Why not one frame:* a faster poll buys nothing a player would notice on a knob.
+- [x] The tile knob and the inspector show the value set by the hardware at the first redraw after the watcher's next poll: at most one audio buffer, plus 15 ms, plus one frame. The watcher also wakes when a mapping publishes a value in a later callback (`kudelma-app/src/tests.rs`). *Why not one frame:* a faster poll buys nothing a player would notice on a knob.
 - [x] A mapped control change still reaches a MIDI input module.
 - [x] A patch with mappings saves and loads with the same mappings. A patch without a `midi` list loads with none. A patch with two mappings on one parameter, or on one channel and controller number, fails to load with a clear error.
 - [x] Removing a mapping in the inspector stops the control from moving the parameter. Deleting a module removes its mappings.
-- [x] `loom play` with a patch that has mappings responds to the controller with no UI (the CLI test gives the live MIDI input path a fake connection and sends a change to the running engine).
+- [x] `kudelma play` with a patch that has mappings responds to the controller with no UI (the CLI test gives the live MIDI input path a fake connection and sends a change to the running engine).
 - [x] Frame-stamped changes render identically at block sizes 1, 77, and 512. Two changes on the same grid line keep their order, even across callbacks (`midi_learn.rs`).
 - [x] Processing a mapped control change does not allocate (`tests/no_alloc.rs`).
 
@@ -185,7 +185,7 @@ Controller(
 ### Engine
 
 - The controller resolves device mappings to parameters through the slots, and compiles them with the patch mappings into the one table the engine already reads (rule 1). An entry from a device mapping also carries its input index. *Why:* the engine path, the feedback table, and the real-time rules (rules 2 and 9) stay as they are.
-- `loom play` and plugin export do not read device files. *Why:* `loom play` runs one patch on any rig, and a plugin gets its controls from the host's automation. Patch mappings still work in both.
+- `kudelma play` and plugin export do not read device files. *Why:* `kudelma play` runs one patch on any rig, and a plugin gets its controls from the host's automation. Patch mappings still work in both.
 
 ### Acceptance criteria: device mappings
 

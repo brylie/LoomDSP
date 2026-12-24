@@ -9,7 +9,7 @@ A skin that is struck, calculated as it is played: timpani, tom, bass drum, snar
 - **Advice taken:** the module designer's, 2026-12-15.
 - **Background:** [How struck things ring](../learn/how-struck-things-ring.md).
 - **Related:** [physical instruments](physical-instruments.md), [module faces](module-faces.md), [modulation](modulation.md).
-- **Code:** `crates/loom-modules/src/acoustic/drum.rs`; the algorithm in `crates/loom-dsp/src/skins.rs`.
+- **Code:** `crates/kudelma-modules/src/acoustic/drum.rs`; the algorithm in `crates/kudelma-dsp/src/skins.rs`.
 
 ## Goal
 
@@ -17,7 +17,7 @@ A trigger plays a tom, and a hard one makes it fall in pitch. A random source mo
 
 ## Name and ID
 
-Drum, `loom.acoustic.drum`, in the category Acoustic.
+Drum, `core.acoustic.drum`, in the category Acoustic.
 
 ## Behaviour
 

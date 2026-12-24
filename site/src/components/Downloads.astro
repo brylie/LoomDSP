@@ -20,7 +20,7 @@ if (release?.linux) {
 ---
 <section id="get" class="wrap" aria-labelledby="download-title">
   {release && <p class="version">{release.label} · {release.version}</p>}
-  <h2 id="download-title">Get LoomDSP</h2>
+  <h2 id="download-title">Get Kudelma</h2>
   <p class="lead">Build your own instruments on desktop. Free and open source, with no account or subscription.</p>
   {release ? (
     <>
@@ -39,7 +39,7 @@ if (release?.linux) {
         {release.prerelease
           ? "This is a pre-release. Patches you make with it may stop opening in later versions."
           : release.beta
-            ? "LoomDSP is in beta. If a patch needs changes in a later version, the release notes explain how to update it."
+            ? "Kudelma is in beta. If a patch needs changes in a later version, the release notes explain how to update it."
             : "Patches saved with this release open in every later release."}
       </p>
     </>

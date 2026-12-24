@@ -59,7 +59,7 @@ jobs:
       - id: reach
         env:
           EVENT: ${{ github.event_name }}
-          LOOM_TEST_BASE: HEAD^1
+          KUDELMA_TEST_BASE: HEAD^1
         run: |
           if [ "$EVENT" = pull_request ]; then
             python3 scripts/test_run.py --ci-jobs | tee -a "$GITHUB_OUTPUT"
@@ -124,7 +124,7 @@ jobs:
       - name: Quality harness
         if: ${{ !cancelled() }}
         env:
-          LOOM_HARNESS_BASE: HEAD^1
+          KUDELMA_HARNESS_BASE: HEAD^1
         run: mise run policy
       # The scripts that prune and sweep worktree targets delete build
       # output, so their tests run here too, on Linux, with stand-ins for
@@ -243,11 +243,11 @@ jobs:
         # number (strategy.job-total) beside its report, and the Coverage job
         # checks that it got that many reports.
         include:
-          - { group: modules, part: 1, parts: 2, packages: "-p loom-modules" }
-          - { group: modules, part: 2, parts: 2, packages: "-p loom-modules" }
-          - { group: app, part: 1, parts: 2, packages: "-p loom-app -p loom-canvas -p loom-ui" }
-          - { group: app, part: 2, parts: 2, packages: "-p loom-app -p loom-canvas -p loom-ui" }
-          - { group: rest, part: 1, parts: 1, packages: "--workspace --exclude loom-modules --exclude loom-app --exclude loom-canvas --exclude loom-ui" }
+          - { group: modules, part: 1, parts: 2, packages: "-p kudelma-modules" }
+          - { group: modules, part: 2, parts: 2, packages: "-p kudelma-modules" }
+          - { group: app, part: 1, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui" }
+          - { group: app, part: 2, parts: 2, packages: "-p kudelma-app -p kudelma-canvas -p kudelma-ui" }
+          - { group: rest, part: 1, parts: 1, packages: "--workspace --exclude kudelma-modules --exclude kudelma-app --exclude kudelma-canvas --exclude kudelma-ui" }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -287,18 +287,18 @@ jobs:
       - name: Tests with line coverage
         run: mise run coverage-tests
         env:
-          LOOM_COVERAGE_PACKAGES: ${{ matrix.packages }}
-          LOOM_COVERAGE_PARTITION: slice:${{ matrix.part }}/${{ matrix.parts }}
+          KUDELMA_COVERAGE_PACKAGES: ${{ matrix.packages }}
+          KUDELMA_COVERAGE_PARTITION: slice:${{ matrix.part }}/${{ matrix.parts }}
           # The Module sweeps job runs the sweeps, without coverage.
-          LOOM_COVERAGE_SKIP_SWEEPS: "1"
-          # The drawing tests (crates/loom-app/tests/screenshot.rs, the
+          KUDELMA_COVERAGE_SKIP_SWEEPS: "1"
+          # The drawing tests (crates/kudelma-app/tests/screenshot.rs, the
           # harness's captures, and the layout comparison) must draw and
           # compile canvas.wgsl, and fail, naming the cause, if no adapter is
           # found.
-          LOOM_REQUIRE_GPU: "1"
+          KUDELMA_REQUIRE_GPU: "1"
           # Keep the dependency builds rust-cache restored; clean only the
           # workspace's own (the coverage-tests task in mise.toml says why).
-          LOOM_COVERAGE_CLEAN: workspace
+          KUDELMA_COVERAGE_CLEAN: workspace
       # A separate step, so the report is written even when a test failed:
       # Codecov waits for the merged report (`after_n_builds` in
       # codecov.yml), and without it posts no status. The step above still
@@ -325,7 +325,7 @@ jobs:
   # The tests the shards leave out: every module through bad, huge, reset,
   # and copied input, with no coverage. They render audio one frame at a
   # time, where counting every line costs the most, and they were about half
-  # of the shards' test time. `LOOM_SWEEPS` in mise.toml is the one list of
+  # of the shards' test time. `KUDELMA_SWEEPS` in mise.toml is the one list of
   # them, so every test runs in exactly one of the two jobs. The crate needs
   # no system packages.
   sweeps:
@@ -357,7 +357,7 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
-  # Merges the shards' reports and fails under LOOM_COVERAGE_MIN percent
+  # Merges the shards' reports and fails under KUDELMA_COVERAGE_MIN percent
   # (mise.toml), the same minimum as the "Restrict code coverage" rule of the
   # main branch ruleset, and is part of "CI success", which the ruleset
   # requires. Reports go to Codecov (coverage and test results) and to GitHub
@@ -391,7 +391,7 @@ jobs:
           pattern: "{coverage-shard-*,module-sweeps}"
           path: shards
       # Writes target/coverage/lcov.info, cobertura.xml, and coverage.txt,
-      # and fails under LOOM_COVERAGE_MIN, or if a shard's report is missing
+      # and fails under KUDELMA_COVERAGE_MIN, or if a shard's report is missing
       # or lists other files or lines than another shard of its group.
       - name: Merge the shards
         id: merge
@@ -410,14 +410,14 @@ jobs:
             name="${name#coverage-shard-}"
             reports+=("${name%-*}=$report")
           done
-          LOOM_COVERAGE_SHARDS="$total" mise run coverage-merge "${reports[@]}"
+          KUDELMA_COVERAGE_SHARDS="$total" mise run coverage-merge "${reports[@]}"
       - name: Coverage summary
         if: ${{ !cancelled() && hashFiles('target/coverage/coverage.txt') != '' }}
         run: |
           {
             echo '## Test coverage'
             echo
-            echo "Minimum line coverage: ${LOOM_COVERAGE_MIN}%"
+            echo "Minimum line coverage: ${KUDELMA_COVERAGE_MIN}%"
             echo
             echo '```'
             # A backtick in a file name would end the code block early.
@@ -534,7 +534,7 @@ jobs:
       # Runs after a doc test failure too, so one push shows every failure.
       - name: Benchmarks compile
         if: ${{ !cancelled() }}
-        run: cargo bench -p loom-modules -p loom-codecs --no-run
+        run: cargo bench -p kudelma-modules -p kudelma-codecs --no-run
 
   loopback:
     name: Loopback capture (audio QA, device capture)
@@ -571,13 +571,13 @@ jobs:
         run: |
           systemctl --user start pipewire pipewire-pulse wireplumber
           sleep 2
-          pactl load-module module-null-sink sink_name=loom_null
-          pactl set-default-sink loom_null
-          pactl set-default-source loom_null.monitor
+          pactl load-module module-null-sink sink_name=kudelma_null
+          pactl set-default-sink kudelma_null
+          pactl set-default-source kudelma_null.monitor
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@cargo-llvm-cov
       - uses: taiki-e/install-action@nextest
-      # The stop that must fade out, `loom capture`, and the Audio In
+      # The stop that must fade out, `kudelma capture`, and the Audio In
       # stream and app device adapter. The
       # partner of the stop test, which checks that a fixed 100 ms stop
       # limit shows as a cut, cannot fail here: the PipeWire ALSA plugin
@@ -587,11 +587,11 @@ jobs:
       # as in the Coverage job (`mise run coverage`).
       - name: Loopback tests, with coverage
         run: >-
-          cargo llvm-cov nextest -p loom-host-desktop -p loom-cli -p loom-app --run-ignored only --test-threads 1
+          cargo llvm-cov nextest -p kudelma-host-desktop -p kudelma-cli -p kudelma-app --run-ignored only --test-threads 1
           -E 'test(=device_tests::a_stop_with_large_buffers_fades_out_on_the_device) | test(=captures_a_loopback_device) | test(=device_tests::audio_input_receives_sound_from_a_loopback_device) | test(=devices::tests::system_input_adapter_uses_loopback_device)'
           --no-report
         env:
-          LOOM_LOOPBACK: pipewire
+          KUDELMA_LOOPBACK: pipewire
       # A separate step, so the report is written even when a test failed.
       # Codecov waits for this report and the Coverage job's
       # (`after_n_builds` in codecov.yml); without it, no status is posted.

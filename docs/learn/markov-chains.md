@@ -4,7 +4,7 @@ How a table of "what followed what" can play a melody that sounds like the one i
 
 - **Kind:** explainer.
 - **Used by:** [Generators specification](../design/generators.md#markov-mt-seq-10).
-- **Code:** the styles in `loom_theory::melody` ([`crates/loom-theory/src/melody.rs`](../../crates/loom-theory/src/melody.rs)), the module `loom.seq.markov` in [`crates/loom-modules/src/gate/markov.rs`](../../crates/loom-modules/src/gate/markov.rs), and the table `loom_dsp::markov::Chain` in [`crates/loom-dsp/src/markov.rs`](../../crates/loom-dsp/src/markov.rs).
+- **Code:** the styles in `kudelma_theory::melody` ([`crates/kudelma-theory/src/melody.rs`](../../crates/kudelma-theory/src/melody.rs)), the module `core.seq.markov` in [`crates/kudelma-modules/src/gate/markov.rs`](../../crates/kudelma-modules/src/gate/markov.rs), and the table `kudelma_dsp::markov::Chain` in [`crates/kudelma-dsp/src/markov.rs`](../../crates/kudelma-dsp/src/markov.rs).
 
 ## The idea
 
@@ -56,7 +56,7 @@ When Markov learns, each move you play adds one count on top of the style. **Wei
 - **It has no memory past one note.** A phrase that rises for four notes and then falls can turn round after any note, because each move only knows the note before it. Longer phrases need a higher order, which looks at two or more notes back. Its table grows fast.
 - **Its notes are the register's.** Markov plays the scale's notes between Lowest and Lowest plus Span. A note you play outside the range is moved by octaves into it, and a note between scale notes is learned as the nearest one.
 
-## In LoomDSP
+## In Kudelma
 
 The module **Markov** plays its style from the first step, in the patch scale, and follows a key change at its next step. While **Learn** is on, each note on its `played` gate adds one move from the note before. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on. Open the example `markov-learner.ron` to hear Folk, with moves learned from the built-in Changing melody on top.
 

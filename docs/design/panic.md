@@ -9,7 +9,7 @@ One key, one button, and one MIDI trigger that silence everything and clear stuc
 - **Background:** [Output safety](../learn/output-safety.md).
 - **Prior art:** "all notes off" and "panic" buttons on hardware and software synthesizers. Named only to explain the expectation.
 - **Issues:** [#25](https://github.com/brylie/LoomDSP/issues/25).
-- **Code:** the panic request flag and `Command::SetPanicTrigger` in `crates/loom-core/src/engine.rs`, `crates/loom-core/src/panic.rs`, the panic fade in `safety.rs`, `Controller::panic` and `Controller::set_panic_trigger`, and `crates/loom-app/src/panic.rs` (key, button, Preferences section).
+- **Code:** the panic request flag and `Command::SetPanicTrigger` in `crates/kudelma-core/src/engine.rs`, `crates/kudelma-core/src/panic.rs`, the panic fade in `safety.rs`, `Controller::panic` and `Controller::set_panic_trigger`, and `crates/kudelma-app/src/panic.rs` (key, button, Preferences section).
 
 ## Goal
 

@@ -76,9 +76,9 @@ Turning a lint off is written `#[expect(lint, reason = "...")]`, never `#[allow(
 
 Hard rule 1 says the audio path must not allocate, lock, wait, print, or do I/O. Three checks hold it:
 
-- **Lints.** `loom-core`, `loom-modules`, `loom-rt`, and `loom-midi` deny `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!`, printing, and `dbg!` outside tests, as `loom-dsp`, `loom-theory`, and `loom-codecs` already did. Control-thread code and checks that run when the crate builds opt out with `#[expect]` and a reason. On the audio thread, a broken invariant falls back to silence or skips the event instead.
+- **Lints.** `kudelma-core`, `kudelma-modules`, `kudelma-rt`, and `kudelma-midi` deny `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!`, printing, and `dbg!` outside tests, as `kudelma-dsp`, `kudelma-theory`, and `kudelma-codecs` already did. Control-thread code and checks that run when the crate builds opt out with `#[expect]` and a reason. On the audio thread, a broken invariant falls back to silence or skips the event instead.
 - **The `realtime-blocking` ast-grep rule** bans `Mutex`, `RwLock`, `Condvar`, `Barrier`, `std::fs`, `std::net`, `std::process`, `std::thread`, and the console streams in the engine crates' sources. A lock-free queue (`rtrb`) or an atomic passes data between threads instead.
-- **At run time,** the no-allocation tests in `crates/loom-modules/tests/no_alloc.rs` run every audio-thread region under both `assert_no_alloc` and `loom_test::assert_no_blocking`. The second reads the thread's counters in Linux's `/proc/thread-self`: read and write system calls, and the times the thread gave up the processor. So a file read, a console write, a sleep, or a wait on a lock another thread holds fails the test. A page fault that had to read the disk also makes the thread wait, so a region with one (`majflt` in `stat`) is judged on its reads and writes only. It checks on Linux, where CI runs; elsewhere, or where `/proc` cannot be read, it only runs the region, and its own tests fail on a Linux that cannot be checked.
+- **At run time,** the no-allocation tests in `crates/kudelma-modules/tests/no_alloc.rs` run every audio-thread region under both `assert_no_alloc` and `kudelma_test::assert_no_blocking`. The second reads the thread's counters in Linux's `/proc/thread-self`: read and write system calls, and the times the thread gave up the processor. So a file read, a console write, a sleep, or a wait on a lock another thread holds fails the test. A page fault that had to read the disk also makes the thread wait, so a region with one (`majflt` in `stat`) is judged on its reads and writes only. It checks on Linux, where CI runs; elsewhere, or where `/proc` cannot be read, it only runs the region, and its own tests fail on a Linux that cannot be checked.
 
 A lock that nobody else holds makes no system call, so no runtime check can see it. The ast-grep rule covers that case.
 
@@ -95,7 +95,7 @@ What they cost, measured on 2026-12-19 with a load average between 100 and 200 o
 
 | Hook | Before | After |
 |---|---|---|
-| After an edit | none | about 0.5 s of CPU and 0.5 s of wall time, for `loom-core` too |
+| After an edit | none | about 0.5 s of CPU and 0.5 s of wall time, for `kudelma-core` too |
 | When the agent stops | none | about 7 s of CPU on a branch with about 190 changed files (6 s of wall time at a load of 5, 19 s at a load of 156); 0.3 s when the tree has not changed since the last pass |
 
 The hooks fail open: with no mise, an untrusted `mise.toml`, or a missing tool, they let the agent go on. The commit hook and CI check again.

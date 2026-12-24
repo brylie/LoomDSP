@@ -1,6 +1,6 @@
 # Draft issue for AccessKit: macOS adapter has no spoken value beside a numeric value
 
-**Status: draft, not filed.** Filing needs the LoomDSP maintainer's approval, and the VoiceOver behaviour below must first be confirmed by a listening check with the reproduction.
+**Status: draft, not filed.** Filing needs the Kudelma maintainer's approval, and the VoiceOver behaviour below must first be confirmed by a listening check with the reproduction.
 
 ---
 

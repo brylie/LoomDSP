@@ -1,7 +1,7 @@
 // Feedback FM: the sine output modulates its own pitch.
 // This is a cycle with no explicit delay, so the engine inserts a
 // one-sample delay automatically and runs the loop one sample at a time.
-// Run `loom check` on this file to see where the delay goes.
+// Run `kudelma check` on this file to see where the delay goes.
 // Turn the Scale's factor up and the tone turns to noise. Why: docs/learn/feedback-fm.md
 // The knob stops at 0.1. Widen its range in the inspector, up to 10, to reach noise.
 Patch(
@@ -9,22 +9,22 @@ Patch(
     metadata: Metadata(
         name: "FM feedback",
         description: "A sine that modulates its own pitch. Turn up the feedback and the tone turns to noise.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["fm", "feedback", "basics"],
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1"),
-        PatchModule(id: 2, kind: "loom.math.add@1"),
-        PatchModule(id: 4, kind: "loom.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.io.midi-note@1"),
+        PatchModule(id: 2, kind: "core.math.add@1"),
+        PatchModule(id: 4, kind: "core.osc.sine@1"),
         // Feedback amount, in pitch units.
-        PatchModule(id: 5, kind: "loom.level.factor-offset@1", params: {"factor": 0.08}, ranges: {"factor": (-0.1, 0.1)}),
-        PatchModule(id: 6, kind: "loom.mod.envelope@1"),
+        PatchModule(id: 5, kind: "core.level.factor-offset@1", params: {"factor": 0.08}, ranges: {"factor": (-0.1, 0.1)}),
+        PatchModule(id: 6, kind: "core.mod.envelope@1"),
         // The VCA: an Amplifier at a gain of 0.3, about -10.5 dB.
-        PatchModule(id: 7, kind: "loom.level.amplifier@1", params: {"gain": 0.3}),
-        PatchModule(id: 8, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
+        PatchModule(id: 8, kind: "core.io.audio-out@1"),
         // The patch transport: 120 BPM, 4/4, running.
-        PatchModule(id: 9, kind: "loom.clock.transport@1"),
+        PatchModule(id: 9, kind: "core.clock.transport@1"),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "a")),

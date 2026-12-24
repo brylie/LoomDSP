@@ -15,19 +15,19 @@ Patch(
     metadata: Metadata(
         name: "Vibraphone motor",
         description: "A calculated vibraphone plays a melody of its own, with an LFO as the motor that opens and shuts its tubes.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "vibraphone", "modulation", "generative"],
         license: "CC0-1.0",
         self_playing: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96.0}, position: Some((0.0, 620.0))),
-        PatchModule(id: 2, kind: "loom.seq.markov@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "loom.mod.lfo@1", label: Some("Motor"), params: {"rate": 5.0}, position: Some((440.0, 440.0))),
-        PatchModule(id: 4, kind: "loom.mod.lfo@1", label: Some("Mallet"), params: {"rate": 0.1}, position: Some((900.0, 440.0))),
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 96.0}, position: Some((0.0, 620.0))),
+        PatchModule(id: 2, kind: "core.seq.markov@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "core.mod.lfo@1", label: Some("Motor"), params: {"rate": 5.0}, position: Some((440.0, 440.0))),
+        PatchModule(id: 4, kind: "core.mod.lfo@1", label: Some("Mallet"), params: {"rate": 0.1}, position: Some((900.0, 440.0))),
         // Instrument 2 is Vibraphone.
-        PatchModule(id: 5, kind: "loom.acoustic.bars-and-bells@1", params: {"instrument": "Vibraphone", "resonator": 0.5}, position: Some((440.0, 0.0))),
-        PatchModule(id: 6, kind: "loom.io.audio-out@1", position: Some((900.0, 0.0))),
+        PatchModule(id: 5, kind: "core.acoustic.bars-and-bells@1", params: {"instrument": "Vibraphone", "resonator": 0.5}, position: Some((440.0, 0.0))),
+        PatchModule(id: 6, kind: "core.io.audio-out@1", position: Some((900.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (2, "pitch"), to: (5, "pitch")),

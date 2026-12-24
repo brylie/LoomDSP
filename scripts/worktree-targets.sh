@@ -119,12 +119,12 @@ is_live() {
 owned_target() {
     entry=$1
     [ -d "$entry" ] && [ ! -L "$entry" ] || return 1
-    marker="$entry/.loomdsp-worktree-target"
+    marker="$entry/.kudelma-worktree-target"
     [ -f "$marker" ] && [ ! -L "$marker" ] || return 1
     magic=$(sed -n '1p' "$marker")
     worktree=$(sed -n '2p' "$marker")
     owner=$(sed -n '3p' "$marker")
-    [ "$magic" = 'LoomDSP worktree target v1' ] &&
+    [ "$magic" = 'Kudelma worktree target v1' ] &&
         [ "$owner" = "$common" ] &&
         [ -n "$worktree" ] &&
         [ "$(printf '%s' "$worktree" | git hash-object --stdin | cut -c 1-16)" = "${entry##*/}" ] &&
@@ -170,7 +170,7 @@ cargo_locks() {
 # target that holds only its marker has nothing to clean.
 idle() {
     [ -n "$idle_days" ] &&
-        [ -n "$(find "$1" -mindepth 1 -maxdepth 1 ! -name .loomdsp-worktree-target -print | head -n 1)" ] &&
+        [ -n "$(find "$1" -mindepth 1 -maxdepth 1 ! -name .kudelma-worktree-target -print | head -n 1)" ] &&
         [ -z "$(find "$1" -type f -mtime "-$idle_days" -print 2>/dev/null | head -n 1)" ]
 }
 
@@ -183,7 +183,7 @@ clean_idle() {
     status=0
     if [ "$delete" = 1 ]; then
         with_cargo_locks "$(cargo_locks "$entry")" \
-            find "$entry" -mindepth 1 -maxdepth 1 ! -name .loomdsp-worktree-target \
+            find "$entry" -mindepth 1 -maxdepth 1 ! -name .kudelma-worktree-target \
             -exec rm -rf {} + || status=$?
         verb=cleaned
     else

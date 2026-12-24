@@ -17,10 +17,10 @@
 # of the file's first five lines says "Generated" or "@generated".
 set -eu
 
-# LOOM_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
-root=${LOOM_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
+# KUDELMA_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
+root=${KUDELMA_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$root"
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-sizes.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-sizes.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
 if [ "$#" -gt 0 ]; then

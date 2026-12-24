@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Entitlements for LoomDSP.app when scripts/sign-macos.sh signs it with a
+  Entitlements for Kudelma.app when scripts/sign-macos.sh signs it with a
   Developer ID and the hardened runtime. Notarisation needs the hardened
   runtime, and the hardened runtime blocks some things unless the app asks
   for them here. Ask for as little as possible: each entry widens what the

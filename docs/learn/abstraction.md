@@ -1,10 +1,10 @@
 # Abstraction: roles, slots, and swapping a part while it plays
 
-A patch that works as one instrument is usually a chain: something makes a sound, something shapes it, something gives it a level over time. Most of what makes two synthesisers different is which module sits in each place. This explainer shows how LoomDSP lets you change one place in the chain without touching the rest, why that needs a contract between modules, and how the change can happen on stage without a click.
+A patch that works as one instrument is usually a chain: something makes a sound, something shapes it, something gives it a level over time. Most of what makes two synthesisers different is which module sits in each place. This explainer shows how Kudelma lets you change one place in the chain without touching the rest, why that needs a contract between modules, and how the change can happen on stage without a click.
 
 - **Specification:** [sub-patches](../design/sub-patches.md), the sections "Roles", "Slots", and "How a swap crossfades".
 - **Decision:** [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md).
-- **Code:** `crates/loom-core/src/role.rs` (roles and declarations), `crates/loom-patch/src/slot.rs` and `hierarchy/slots.rs` (the slot in the file and in the editor), `crates/loom-modules/src/structure.rs` (the swap fade).
+- **Code:** `crates/kudelma-core/src/role.rs` (roles and declarations), `crates/kudelma-patch/src/slot.rs` and `hierarchy/slots.rs` (the slot in the file and in the editor), `crates/kudelma-modules/src/structure.rs` (the swap fade).
 
 ## Start from a real chain
 
@@ -35,11 +35,11 @@ Two things would break a swap silently without them.
 
 The first is units. If one filter's cutoff were in Hz and another's in pitch, the value 300 would carry across as 300 and mean something quite different. The role fixes the unit, so a carried value keeps its meaning. The minimum and maximum may still differ between parts; the value is clamped, which is what a knob turned past its end does too.
 
-The second is a parameter that only some parts have. The catalogue's first draft listed `level` on every sound source, but no LoomDSP oscillator has one: an oscillator's level is set by the amplifier after it. Making every listed parameter required would have left the role with no part that fits. Making a parameter optional says: carry it when both parts have it, show it when the part has it, and never refuse a part for lacking it.
+The second is a parameter that only some parts have. The catalogue's first draft listed `level` on every sound source, but no Kudelma oscillator has one: an oscillator's level is set by the amplifier after it. Making every listed parameter required would have left the role with no part that fits. Making a parameter optional says: carry it when both parts have it, show it when the part has it, and never refuse a part for lacking it.
 
 ### Why a sound source takes a pitch and a phase
 
-Every LoomDSP oscillator is driven by a **phase**, a ramp from 0 to 1 ([Phase and cycles](phase-and-cycles.md)). But it makes that phase itself from its `pitch` input, so a note cabled into an oscillator plays, as on any synthesizer. A cable into its `phase` input takes over, so one phase can drive several shapes in lock, or a bent phase can make a new wave ([oscillators](../design/oscillators.md)). The role has both inputs, and both are optional, because noise has neither. Its `tune` and `octave` knobs are optional role parameters, so a Saw swapped for a Pulse keeps its tuning.
+Every Kudelma oscillator is driven by a **phase**, a ramp from 0 to 1 ([Phase and cycles](phase-and-cycles.md)). But it makes that phase itself from its `pitch` input, so a note cabled into an oscillator plays, as on any synthesizer. A cable into its `phase` input takes over, so one phase can drive several shapes in lock, or a bent phase can make a new wave ([oscillators](../design/oscillators.md)). The role has both inputs, and both are optional, because noise has neither. Its `tune` and `octave` knobs are optional role parameters, so a Saw swapped for a Pulse keeps its tuning.
 
 ## What a slot is, and what it is not
 
@@ -59,7 +59,7 @@ So for 10 ms the old part and the new part both run. A small fade module between
 
 A straight line, `a · (1 − t) + b · t`, feels like the obvious fade. It is right when `a` and `b` are the same signal, because then the output is just `a`. Two different filters do not give the same signal. Their outputs are not correlated sample by sample, and uncorrelated signals add in **power**, not in amplitude. Halfway through a linear fade each has a gain of 0.5, which is a quarter of the power each, half the power in total: a dip of 3 dB in the middle of the swap. On the quarter circle each gain is 0.707 at the middle, half the power each, and the total holds at 1. The ear hears a steady level while the colour changes.
 
-Sample values at 48 kHz, with `a` a constant 1 and `b` a constant −0.5, so the law is easy to read off (`crates/loom-modules/src/structure/tests.rs`):
+Sample values at 48 kHz, with `a` a constant 1 and `b` a constant −0.5, so the law is easy to read off (`crates/kudelma-modules/src/structure/tests.rs`):
 
 | Frame | θ | Output |
 |---|---|---|
@@ -83,7 +83,7 @@ The removal is silent for a plain reason: once the fade is done, its output is `
 
 ## How other systems do it
 
-Bitwig Studio's hybrid devices, such as Polymer, let the player swap one section of a device for another Grid module, and were the prompt for this design. VCV Rack has no slots: a module is a module, and changing one means re-patching by hand, which is also what Eurorack asks of you. Max abstractions and Reaktor macros are reusable boxes, but the contract between a box and what it can be replaced with is left to the person doing the replacing. LoomDSP writes the contract down, so the computer can check it and the swap can be one gesture.
+Bitwig Studio's hybrid devices, such as Polymer, let the player swap one section of a device for another Grid module, and were the prompt for this design. VCV Rack has no slots: a module is a module, and changing one means re-patching by hand, which is also what Eurorack asks of you. Max abstractions and Reaktor macros are reusable boxes, but the contract between a box and what it can be replaced with is left to the person doing the replacing. Kudelma writes the contract down, so the computer can check it and the swap can be one gesture.
 
 ## Swapping control signals: a straight line
 
@@ -95,7 +95,7 @@ A slot can be empty. The module browser lists one empty slot per role a part fil
 
 A swap into or out of an empty thru slot crossfades between the dry signal and the signal through the part, in a straight line, because those two are nearly the same signal and equal power would swell. Inside a stack every copy does this with its own dry signal, so the swap sounds the same inside a stack and outside one. A swap into or out of any other empty slot is a plain cable change, which live-patching rule 9 ramps over 5 ms ([#21](https://github.com/brylie/LoomDSP/issues/21)), and so is a removal from a thru slot when the fades would not fit the module limit.
 
-Two abstractions come with LoomDSP. The **Synth voice** holds two oscillators, a filter, and two envelopes, each in a slot. Its tile's menu offers `Swap Filter to Ladder`, because its cutoff and resonance controls are bound to the Filter slot. The **Effect chain** holds three effect slots, each followed by its own mix. That mix is a straight line too: a dry signal and its EQ'd or compressed version are strongly correlated, and the straight blend is the usual dry and wet practice. Insert either one and open it to see how it is built.
+Two abstractions come with Kudelma. The **Synth voice** holds two oscillators, a filter, and two envelopes, each in a slot. Its tile's menu offers `Swap Filter to Ladder`, because its cutoff and resonance controls are bound to the Filter slot. The **Effect chain** holds three effect slots, each followed by its own mix. That mix is a straight line too: a dry signal and its EQ'd or compressed version are strongly correlated, and the straight blend is the usual dry and wet practice. Insert either one and open it to see how it is built.
 
 ## What is still open
 

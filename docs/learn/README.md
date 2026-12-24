@@ -1,8 +1,8 @@
 # Learn
 
-Explainers: the theory behind how LoomDSP works. Each one teaches an idea from modular sound design, such as phase or triggers, and shows how LoomDSP uses it.
+Explainers: the theory behind how Kudelma works. Each one teaches an idea from modular sound design, such as phase or triggers, and shows how Kudelma uses it.
 
-LoomDSP is also a way to learn modular sound design, for musicians and for the people who build it ([product principle 11](../product/vision.md#product-principles)). A specification says *what* a feature does. An explainer says *why it has to work that way*: what the signal really is, why the obvious approach fails, and how Eurorack, VCV Rack, and Bitwig Grid handle the same problem.
+Kudelma is also a way to learn modular sound design, for musicians and for the people who build it ([product principle 11](../product/vision.md#product-principles)). A specification says *what* a feature does. An explainer says *why it has to work that way*: what the signal really is, why the obvious approach fails, and how Eurorack, VCV Rack, and Bitwig Grid handle the same problem.
 
 ## Index
 
@@ -29,7 +29,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Equal divisions and just intonation](equal-divisions-and-just-intonation.md) | What a tuning is, how cents measure an interval, why 12 equal steps are a compromise, and why 19 or 31 equal steps still sound in key. |
 | [Block-size invariance](block-size-invariance.md) | Why a module must sound the same at any block size, what breaks it, and how the harness checks it. |
 | [Hardware controls and decibel faders](hardware-controls.md) | Why a mapped knob jumps and how pickup stops it, why an endless encoder sends steps and has three encodings, why a level control has a floor, and why a time that reaches 0 has one too. |
-| [Real-time safety](real-time-safety.md) | Why the audio thread must not allocate, lock, or wait, and how LoomDSP keeps to that. |
+| [Real-time safety](real-time-safety.md) | Why the audio thread must not allocate, lock, or wait, and how Kudelma keeps to that. |
 | [Modulation without cables](modulation-without-cables.md) | Why depth is a share of the knob, how polarity remaps a source, the stored-value trap, and why assignments are delayed before cables. |
 | [Stopping a stream without a click](stopping-a-stream.md) | Why the engine fades out, why the host waits for silent buffers, and why a new sample rate paused a stream on macOS. |
 | [How a dynamics processor hears a level](dynamics-detection.md) | Peak and RMS, why the curve is in decibels, why smoothing goes after it, why a gate needs two thresholds, how to compare levels fairly, and why a limiter's ceiling is not a safety feature. |

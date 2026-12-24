@@ -9,7 +9,7 @@ How the Modulated delay sweeps a short delay and mixes its copies with the dry s
 - **Background:** [Chorus and flanging](../learn/chorus-and-flanging.md). [Phase and cycles](../learn/phase-and-cycles.md). [The Delay](delay-effect.md), whose line and soft limit it shares.
 - **Prior art:** chorus, flanger, and vibrato units are common as pedals and in studio effects. We use the ideas, from their theory, and our own names.
 - **Issues:** [#999](https://github.com/brylie/LoomDSP/issues/999).
-- **Code:** `crates/loom-modules/src/fx/modulated_delay.rs`. It uses `loom_dsp::delay::DelayLine`, `loom_dsp::echo::soft_limit`, and `loom_dsp::gradient_noise`.
+- **Code:** `crates/kudelma-modules/src/fx/modulated_delay.rs`. It uses `kudelma_dsp::delay::DelayLine`, `kudelma_dsp::echo::soft_limit`, and `kudelma_dsp::gradient_noise`.
 
 ## Goal
 
@@ -17,7 +17,7 @@ How the Modulated delay sweeps a short delay and mixes its copies with the dry s
 
 ## Modulated delay (MT-DELAY-05)
 
-`loom.fx.modulated-delay` (Modulated Delay), category Effect, family Filters and effects. Traits: Spread, Mix and output. It fills the Effect role.
+`core.fx.modulated-delay` (Modulated Delay), category Effect, family Filters and effects. Traits: Spread, Mix and output. It fills the Effect role.
 
 | | |
 |---|---|
@@ -94,5 +94,5 @@ Select lists for Mode, Rate mode, and Note length (shown in Notes) in the first 
 
 - J. Dattorro, "Effect Design, Part 2: Delay-Line Modulation and Chorus", *J. Audio Eng. Soc.* 45(10), 1997: the moving read, chorus and flanging as a swept delay mixed with the dry sound, and the typical delay ranges.
 - U. Zölzer (ed.), *DAFX: Digital Audio Effects*, 2nd ed., Wiley, 2011, chapter 2, "Filters and delays": vibrato, flanger, chorus, and the doubling effect as delay lines with a moving read.
-- K. Perlin, "Improving Noise", SIGGRAPH 2002: the gradient noise of the Doubler's drift, through `loom_dsp::gradient_noise`.
+- K. Perlin, "Improving Noise", SIGGRAPH 2002: the gradient noise of the Doubler's drift, through `kudelma_dsp::gradient_noise`.
 - The `1 / √n` sum of uncorrelated copies, and the through-zero dry path, from first principles.

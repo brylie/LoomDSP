@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the shape of the LoomDSP workspace for an architecture review.
+"""Measure the shape of the Kudelma workspace for an architecture review.
 
 Prints Markdown (or JSON with --json) with sizes, shapes, churn, rule
 checks, duplication seams, and the crate graph. The numbers are a map of
@@ -28,7 +28,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-PORTABLE_CRATES = ("loom-rt", "loom-dsp", "loom-codecs", "loom-core", "loom-modules", "loom-patch", "loom-theory")
+PORTABLE_CRATES = ("kudelma-rt", "kudelma-dsp", "kudelma-codecs", "kudelma-core", "kudelma-modules", "kudelma-patch", "kudelma-theory")
 PORTABLE_CALLS = re.compile(
     r"\bstd::(fs|process|thread|net|env)\b|\bstd::time::(Instant|SystemTime)\b|\bInstant::now\b"
 )
@@ -152,7 +152,7 @@ def complexity(paths: list[str]) -> dict:
     command = metrics_command()
     if command is None:
         return {"available": False, "functions": []}
-    out_dir = tempfile.mkdtemp(prefix="loom-metrics-")
+    out_dir = tempfile.mkdtemp(prefix="kudelma-metrics-")
     try:
         # The tool takes one path per `-p`.
         path_args = [arg for path in paths for arg in ("-p", path)]
@@ -244,7 +244,7 @@ def rules(files: list[Path]) -> dict:
                     unsafe_without_safety.append(f"{rel}:{i + 1}")
             if crate in PORTABLE_CRATES and not is_test_file(path) and PORTABLE_CALLS.search(code):
                 portable_calls.append(f"{rel}:{i + 1}: {line.strip()[:90]}")
-        if crate == "loom-modules" and not is_test_file(path) and ".smooth(" in text:
+        if crate == "kudelma-modules" and not is_test_file(path) and ".smooth(" in text:
             smoothed: set[str] = set()
             for i, line in enumerate(lines):
                 m = DESCRIPTOR_RE.match(line)
@@ -277,7 +277,7 @@ SEAMS = {
     "Thread spawns": re.compile(r"\bthread::spawn\b|\bthread::Builder\b"),
     "Temp-directory helpers in tests (`process::id()`)": re.compile(r"process::id\(\)"),
     "Message text matched by substring (`.contains(\"...\")`)": re.compile(r"\.contains\(\"[^\"]*[a-z ]{6,}"),
-    "Transport found by id string": re.compile(r"\bTRANSPORT_MODULE\b|\"loom\.clock\.transport\""),
+    "Transport found by id string": re.compile(r"\bTRANSPORT_MODULE\b|\"core\.clock\.transport\""),
     "`Box::from_raw`": re.compile(r"Box::from_raw"),
 }
 

@@ -1,14 +1,14 @@
-# Agent Guide for LoomDSP
+# Agent Guide for Kudelma
 
 Rules for AI coding agents (and new human contributors), with links to the docs that hold the details. Read this before changing code.
 
 ## What this project is
 
-LoomDSP is an open-source modular audio environment in Rust, built for live performance. Users connect DSP modules in a graph, play it with MIDI controllers, and later export it as a plugin. Read [docs/product/vision.md](docs/product/vision.md) for goals and [docs/product/roadmap.md](docs/product/roadmap.md) for the current phase.
+Kudelma is an open-source modular audio environment in Rust, built for live performance. Users connect DSP modules in a graph, play it with MIDI controllers, and later export it as a plugin. Read [docs/product/vision.md](docs/product/vision.md) for goals and [docs/product/roadmap.md](docs/product/roadmap.md) for the current phase.
 
 ## Project stage: before 1.0
 
-LoomDSP is in its 0.x releases, a beta (ADR-0097). Players try it and give feedback, and big refactors may still happen. Module IDs, port and parameter names, the Rust API, and the patch format can still change before 1.0.0. Prefer the clean design over a compatibility shim or a deprecated alias.
+Kudelma is in its 0.x releases, a beta (ADR-0097). Players try it and give feedback, and big refactors may still happen. Module IDs, port and parameter names, the Rust API, and the patch format can still change before 1.0.0. Prefer the clean design over a compatibility shim or a deprecated alias.
 
 - We try to keep patches opening in later 0.x releases. Write a migration (FR-FILE-02, ADR-0008) when it is cheap. When it is not, list the break in the pull request description, with how to move a patch by hand, so it reaches the release notes.
 - When a change breaks something, update every example patch, test, and reference render in the same pull request.
@@ -20,7 +20,7 @@ Why: the design is still being found, and feedback from 0.x players shapes it. F
 
 ```sh
 mise run check                         # the local check, before you ask for review
-cargo run --release -p loom-app -- patch-library/patches/fm-feedback.ron   # desktop app
+cargo run --release -p kudelma-app -- patch-library/patches/fm-feedback.ron   # desktop app
 ```
 
 Every other command (tests, reference files, help pages, reports, the command-line tool, and driving the app) is in [docs/dev/commands.md](docs/dev/commands.md). Setup, the hooks, and what CI checks are in [CONTRIBUTING.md](CONTRIBUTING.md#build-and-test).
@@ -52,7 +52,7 @@ A change that breaks one of these often still builds. Each link gives the detail
 - A module with an own phase runs it through the shared code, and a module that follows the scale reads it from the context ([Adding a module](CONTRIBUTING.md#adding-a-module), steps 5 and 7).
 - A module that smooths a parameter reports its glide, and a module with state hands it over on a swap (ADR-0022, [Adding a module](CONTRIBUTING.md#adding-a-module), step 9).
 - Test each module with the module test harness against a reference render ([spec](docs/design/module-test-harness.md), [Adding a module](CONTRIBUTING.md#adding-a-module), step 9).
-- An algorithm useful outside a patch goes in `loom-dsp`, with tests against its theory and cited sources ([dsp algorithms](docs/design/dsp-algorithms.md)).
+- An algorithm useful outside a patch goes in `kudelma-dsp`, with tests against its theory and cited sources ([dsp algorithms](docs/design/dsp-algorithms.md)).
 - Read the transport's position per frame, never by adding a step yourself ([clock](docs/design/clock.md#position)).
 - Never write a colour or a size inline in the UI crates: use a style token ([the literal rule](docs/design/visual-system.md#the-literal-rule)). Every button has a role ([button roles](docs/design/visual-system.md#button-roles)).
 - The engine crates never depend on the UI crates ([Crates](docs/dev/architecture.md#crates)).
@@ -82,7 +82,7 @@ Read code in stages, so you keep only what you need in context: find the files, 
 3. **Determinism.** Same patch and input give bit-identical output. Random sources must be seeded.
 4. **Licences.** Only permissive dependencies (ADR-0006). Never add GPL, LGPL, or AGPL code or crates. Check `deny.toml`.
 5. **Stable IDs.** Never rename a released module ID, port name, or parameter name. Patch files depend on them. Before 1.0.0 a rename that improves the design is allowed; update every patch and test that uses the name in the same change, and list it as a break (see Project stage).
-6. **Engine core stays portable.** The engine crates must build for WebAssembly: no threads, files, clocks, or audio APIs. `loom-dsp` and `loom-codecs` have stricter rules still ([portable crates](docs/dev/architecture.md#portable-crates), [Crates](docs/dev/architecture.md#crates)).
+6. **Engine core stays portable.** The engine crates must build for WebAssembly: no threads, files, clocks, or audio APIs. `kudelma-dsp` and `kudelma-codecs` have stricter rules still ([portable crates](docs/dev/architecture.md#portable-crates), [Crates](docs/dev/architecture.md#crates)).
 7. **`unsafe` needs a `// SAFETY:` comment** that explains why it is sound.
 8. **Clean room** (ADR-0018). Design modules from first principles and published theory (textbooks, papers, standards). Do not read the source code of other audio projects, whatever their licence, except dependencies accepted under ADR-0006. Do not copy or closely paraphrase other products' manuals, panel layouts, control names, parameter sets, or presets. If you are asked to make a module "like" another product's, build it from its purpose and the theory. Cite your references in the pull request ([Adding a module](CONTRIBUTING.md#adding-a-module)).
 
@@ -102,13 +102,13 @@ Why: a gap in the spec gets filled with a guess, and a well-built guess is costl
 
 ## Prior art
 
-Other tools (Bitwig Grid, VCV Rack, Eurorack modules, Reaktor) inspire LoomDSP, but we do not copy them.
+Other tools (Bitwig Grid, VCV Rack, Eurorack modules, Reaktor) inspire Kudelma, but we do not copy them.
 
 - Design from our own use cases, requirements, and module catalogue, not from another product's module list.
 - Use our own words and names. Never copy text, module lists, parameter sets, or UI from another product or its documentation.
 - Name another tool only to explain an idea or a convention, for example "like a range switch on a Eurorack module" or "1 V per octave".
 
-Why: working through another product's catalogue makes it the outline of our design, and its selection, names, and wording slip in even by accident. LoomDSP should be original, both legally and in what it offers.
+Why: working through another product's catalogue makes it the outline of our design, and its selection, names, and wording slip in even by accident. Kudelma should be original, both legally and in what it offers.
 
 ## Where documentation goes
 

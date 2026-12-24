@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 export const releasesUrl = "https://github.com/brylie/LoomDSP/releases";
-const marker = "<!-- loomdsp-downloads: written by the release workflow -->";
+const marker = "<!-- kudelma-downloads: written by the release workflow -->";
 const stages = ["alpha", "beta", "rc"];
 const labels = ["Alpha", "Beta pre-release", "Release candidate"];
 
@@ -21,7 +21,7 @@ function candidate(release) {
   const checksums = asset("SHA256SUMS.txt");
   if (!checksums) return;
 
-  const prefix = `LoomDSP-${version}-`;
+  const prefix = `Kudelma-${version}-`;
   const mac = asset(prefix + "macos-arm64.dmg") ?? asset(prefix + "macos-arm64.zip");
   const linux = asset(prefix + "linux-x86_64.tar.gz");
   if (!mac && !linux) return;
@@ -56,7 +56,7 @@ export function selectRelease(releases) {
 }
 
 /** Local builds can work offline. Pages supplies a snapshot outside the public directory. */
-export function readRelease(path = process.env.LOOM_RELEASES_FILE) {
+export function readRelease(path = process.env.KUDELMA_RELEASES_FILE) {
   if (!path) return;
   try {
     return selectRelease(JSON.parse(readFileSync(path, "utf8")));

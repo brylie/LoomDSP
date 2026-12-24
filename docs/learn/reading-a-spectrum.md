@@ -4,13 +4,13 @@ What a spectrum display shows, why it needs a window, and why it does not flicke
 
 - **Kind:** explainer.
 - **Used by:** [panel widgets specification](../design/panel-widgets.md#spectrum), [M2 modules specification](../design/p2-modules.md#spectrum-mt-view-03).
-- **Code:** `loom.display.spectrum` in `crates/loom-modules/src/display.rs`, `SpectrumAnalyser` in `crates/loom-app/src/spectrum.rs`.
+- **Code:** `core.display.spectrum` in `crates/kudelma-modules/src/display.rs`, `SpectrumAnalyser` in `crates/kudelma-app/src/spectrum.rs`.
 
 ## From samples to frequencies
 
 A cable carries one number per sample. That says how the signal moves over time. It does not say which pitches are in it. A Fourier transform turns a run of samples into a list of frequencies, each with a level. A fast Fourier transform (FFT) is a quick way to compute it.
 
-LoomDSP takes 4096 samples at a time. The result has one value, a **bin**, for every multiple of the sample rate divided by 4096. At 48 kHz that is about 11.7 Hz per bin: 0 Hz, 11.7 Hz, 23.4 Hz, and so on, up to 24 kHz.
+Kudelma takes 4096 samples at a time. The result has one value, a **bin**, for every multiple of the sample rate divided by 4096. At 48 kHz that is about 11.7 Hz per bin: 0 Hz, 11.7 Hz, 23.4 Hz, and so on, up to 24 kHz.
 
 | Choice | At 48 kHz | Cost |
 |---|---|---|
@@ -24,7 +24,7 @@ More samples tell frequencies apart better but react more slowly. No choice avoi
 
 An FFT treats its samples as one cycle of a loop. If a sine does not fit a whole number of times, the end of the run does not meet the start, and that jump looks like many other frequencies. A clean tone then spreads across the whole display. This is called leakage.
 
-A **window** fades the run in and out, so the ends meet at zero. LoomDSP uses a Hann window, `0.5 - 0.5 cos(2πn / N)`. Its skirts fall away fast, so a tone stays a narrow peak.
+A **window** fades the run in and out, so the ends meet at zero. Kudelma uses a Hann window, `0.5 - 0.5 cos(2πn / N)`. Its skirts fall away fast, so a tone stays a narrow peak.
 
 The window costs two things, and each has a fix.
 
@@ -54,7 +54,7 @@ A typical full mix has less energy as frequency rises. On a flat display it look
 
 ## How other systems do it
 
-Most analysers, in hardware and software, use the same parts: an FFT, a window, overlap, a logarithmic axis, and a slow fall. They differ in size, in window, and in the speed of the fall. In LoomDSP the spectrum is a module on a tile, like the [scope](../design/panels.md#scope-module), so it saves with the patch and can sit in the signal path without changing the sound.
+Most analysers, in hardware and software, use the same parts: an FFT, a window, overlap, a logarithmic axis, and a slow fall. They differ in size, in window, and in the speed of the fall. In Kudelma the spectrum is a module on a tile, like the [scope](../design/panels.md#scope-module), so it saves with the patch and can sit in the signal path without changing the sound.
 
 ## Further reading
 

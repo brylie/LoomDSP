@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(SCRIPTS), ".agents", "skills", "
 import coverage_merge
 import measure_tests
 
-ROOT = "/work/loom"
+ROOT = "/work/kudelma"
 
 # Two shards of the same build: the same files and lines, different hits.
 # The LF and LH records are llvm's own line summary, which the script does

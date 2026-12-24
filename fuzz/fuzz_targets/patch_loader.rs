@@ -11,12 +11,12 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use loom_core::EngineConfig;
-use loom_patch::{Library, LibraryError, Metadata, Patch};
+use kudelma_core::EngineConfig;
+use kudelma_patch::{Library, LibraryError, Metadata, Patch};
 use std::sync::{Arc, LazyLock};
 
 /// Every built-in module, built once.
-static REGISTRY: LazyLock<Arc<loom_core::Registry>> = LazyLock::new(loom_modules::registry);
+static REGISTRY: LazyLock<Arc<kudelma_core::Registry>> = LazyLock::new(kudelma_modules::registry);
 
 /// A library in which every path holds the input itself, so a linked
 /// sub-patch can link to itself, and to a file that does not parse.

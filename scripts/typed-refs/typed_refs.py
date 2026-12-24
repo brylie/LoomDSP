@@ -4,14 +4,14 @@
 Usage:
     python3 scripts/typed-refs/typed_refs.py            # dry run: count what would change, list what cannot
     python3 scripts/typed-refs/typed_refs.py --apply    # rewrite the files
-    python3 scripts/typed-refs/typed_refs.py --apply crates/loom-modules/tests/svf.rs   # some files only
+    python3 scripts/typed-refs/typed_refs.py --apply crates/kudelma-modules/tests/svf.rs   # some files only
 
 It is safe to run again: a call that is already typed does not match, so a
 second run changes nothing. A branch that merges main runs it again to type
 the calls that main brought.
 
 What it rewrites, in Rust files under `crates/`:
-- `c.add_module("loom.osc.sine")` -> `c.add_module(&loom_modules::osc::SINE)`, and
+- `c.add_module("core.osc.sine")` -> `c.add_module(&kudelma_modules::osc::SINE)`, and
   the same for `add_module_with_id(id, "…")`, `new_module("…")`, and
   `add_module(SINE.id)`.
 - `c.connect_named(a, "out", b, "in")` -> `c.connect_ports(a, output!(A, "out"), b, input!(B, "in"))`.
@@ -45,7 +45,7 @@ import json
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HINTS = pathlib.Path(__file__).with_name("hints.json")
-MODULES_SRC = ROOT / "crates/loom-modules/src"
+MODULES_SRC = ROOT / "crates/kudelma-modules/src"
 
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 KEY_TYPES = {"input": "InputKey", "output": "OutputKey", "param": "ParamKey", "data": "DataKey", "display": "DisplayKey"}
@@ -231,7 +231,7 @@ STATIC = re.compile(r"\b(static|const)\s+([A-Z][A-Z_0-9]*)\s*:\s*(?:[\w:]*::)?Mo
 
 
 def id_consts() -> dict[str, str]:
-    """`const NAME: &str = "loom.…"` in the engine crates, by name."""
+    """`const NAME: &str = "core.…"` in the engine crates, by name."""
     out = {}
     for f in (ROOT / "crates").glob("*/src/**/*.rs"):
         for m in re.finditer(r"\bconst\s+([A-Z][A-Z_0-9]*)\s*:\s*&(?:'static\s+)?str\s*=\s*\"([^\"]+)\"", f.read_text()):
@@ -299,7 +299,7 @@ COMMON_FAKES = common_fakes()
 
 
 def built_in_map() -> dict[str, str]:
-    """Module ID -> path inside `loom_modules`, from its `ALL` lists."""
+    """Module ID -> path inside `kudelma_modules`, from its `ALL` lists."""
     statics: dict[str, list[tuple[pathlib.Path, str]]] = collections.defaultdict(list)
     for f in MODULES_SRC.rglob("*.rs"):
         for name, id_, _ in static_ids(f.read_text()):
@@ -310,12 +310,12 @@ def built_in_map() -> dict[str, str]:
     lib = (MODULES_SRC / "lib.rs").read_text()
     sets = re.search(r"pub static MODULE_SETS: &\[&\[&ModuleDescriptor\]\] = &\[(.*?)\];", lib, re.S)
     if sets is None:
-        sys.exit("typed_refs: cannot find MODULE_SETS in loom-modules/src/lib.rs")
+        sys.exit("typed_refs: cannot find MODULE_SETS in kudelma-modules/src/lib.rs")
     lists = []
     for fam in re.findall(r"(\w+)::MODULES", sets.group(1)):
         f = MODULES_SRC / f"{fam}.rs"
         f = f if f.exists() else MODULES_SRC / fam / "mod.rs"
-        lists.append((f, f"{fam}::", r"static MODULES: &\[&(?:loom_core::)?ModuleDescriptor\] = &\[(.*?)\];"))
+        lists.append((f, f"{fam}::", r"static MODULES: &\[&(?:kudelma_core::)?ModuleDescriptor\] = &\[(.*?)\];"))
     lists.append((MODULES_SRC / "test_modules.rs", "test_modules::", r"pub static ALL: &\[&ModuleDescriptor\] = &\[(.*?)\];"))
     for f, prefix, pattern in lists:
         text = f.read_text()
@@ -370,10 +370,10 @@ class File:
         self.fns = self._fns()
         self.helpers = {} if helpers is None else helpers.get(crate_of(path), {})
         self.local = {id_: name for name, id_, _ in static_ids(self.text)}
-        if self.crate == "loom-core" and is_src(path):
+        if self.crate == "kudelma-core" and is_src(path):
             self.macro = "crate::"
         else:
-            self.macro = "loom_core::"
+            self.macro = "kudelma_core::"
 
     # -- structure
 
@@ -458,9 +458,9 @@ class File:
             return name if re.search(glob, self.text) else "::".join(mods + [name])
         if id_ in self.builtins:
             p = self.builtins[id_]
-            if self.crate == "loom-modules" and is_src(self.path):
+            if self.crate == "kudelma-modules" and is_src(self.path):
                 return "crate::" + p
-            return "loom_modules::" + p
+            return "kudelma_modules::" + p
         raise Unresolved(f"no descriptor for `{id_}`")
 
     # -- what module an expression is
@@ -590,7 +590,7 @@ class File:
             raise Unresolved(f"cannot follow `{' '.join(expr_t.split())}`")
         if want == "module" and (name == "transport" or ".transport_module()" in expr_m):
             # a patch has exactly one Transport
-            return self.path_of_id("loom.clock.transport")
+            return self.path_of_id("core.clock.transport")
         if name in ("self",):
             raise Unresolved(f"cannot follow `{' '.join(expr_t.split())}`")
         # the latest `let name = …;` before `a` in the same function
@@ -901,7 +901,7 @@ class File:
             out.append((im.start(), end, new))
             report.typed(self, f"{im.group(2)}_index")
 
-        # A module ID literal anywhere else: `"loom.osc.sine"` -> `SINE.id`,
+        # A module ID literal anywhere else: `"core.osc.sine"` -> `SINE.id`,
         # the same `&'static str`, now named through the descriptor.
         if can_name_modules(self.path):
             for lm in ID_LITERAL.finditer(self.text):
@@ -924,7 +924,7 @@ class File:
 
         # ALL.iter().find(|d| d.id == SINE.id).expect("..") -> &SINE
         for fm in re.finditer(
-            r"(?<![\w:])(?:loom_modules::)?ALL\s*\.\s*iter\(\s*\)\s*\.\s*find\(\s*\|(\w+)\|\s*\1\.id\s*==\s*"
+            r"(?<![\w:])(?:kudelma_modules::)?ALL\s*\.\s*iter\(\s*\)\s*\.\s*find\(\s*\|(\w+)\|\s*\1\.id\s*==\s*"
             r"([\w:]*[A-Z][A-Z_0-9]*)\.id\s*\)\s*\.\s*(unwrap\(\s*\)|expect\(|unwrap_or_else\()",
             self.m,
         ):
@@ -1197,11 +1197,11 @@ class Helper:
         return out
 
 
-ID_LITERAL = re.compile(r'"(loom\.[a-z0-9_-]+\.[a-z0-9_-]+)"')
-# Crates that may name loom-modules' statics: in all their code, or in their
-# tests only (a dev-dependency). loom-core cannot: loom-modules depends on it.
-MODULES_DEP = {"loom-app", "loom-cli", "loom-modules"}
-MODULES_DEV_DEP = {"loom-host-desktop", "loom-patch"}
+ID_LITERAL = re.compile(r'"(core\.[a-z0-9_-]+\.[a-z0-9_-]+)"')
+# Crates that may name kudelma-modules' statics: in all their code, or in their
+# tests only (a dev-dependency). kudelma-core cannot: kudelma-modules depends on it.
+MODULES_DEP = {"kudelma-app", "kudelma-cli", "kudelma-modules"}
+MODULES_DEV_DEP = {"kudelma-host-desktop", "kudelma-patch"}
 
 
 def can_name_modules(path: pathlib.Path) -> bool:

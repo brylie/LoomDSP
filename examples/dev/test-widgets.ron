@@ -2,7 +2,7 @@
 // checking the canvas and inspector by hand. It uses the `test.` modules,
 // so it loads only with --test-modules:
 //
-//   cargo run --release -p loom-app -- examples/dev/test-widgets.ron --test-modules
+//   cargo run --release -p kudelma-app -- examples/dev/test-widgets.ron --test-modules
 //
 // Module 1 is the source: its `uni` (unipolar) and `bi` (bipolar) outputs
 // both send its `level`. Module 2 is the target, with one assignment on
@@ -14,12 +14,12 @@ Patch(
         PatchModule(id: 1, kind: "test.panel@1", params: {"level": 1.0, "on": 1.0}),
         PatchModule(id: 2, kind: "test.panel@1", params: {"level": 0.25, "cutoff": 200.0, "steps": 3.0}),
         // The patch transport: 120 BPM, 4/4, running.
-        PatchModule(id: 3, kind: "loom.clock.transport@1", position: Some((560.0, 0.0))),
+        PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((560.0, 0.0))),
         // A readout of each format, and a meter on a value around zero.
         PatchModule(id: 4, kind: "test.readout@1", position: Some((1000.0, 0.0))),
         // A Clock on the transport: its Fired light flashes every beat, a
         // live value that moves while the patch plays.
-        PatchModule(id: 5, kind: "loom.clock.clock@2", position: Some((1440.0, 0.0))),
+        PatchModule(id: 5, kind: "core.clock.clock@2", position: Some((1440.0, 0.0))),
     ],
     modulation: [
         // Knobs: a range arc on a linear, a logarithmic, and a whole-number one.

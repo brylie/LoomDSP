@@ -3,7 +3,7 @@
 One musical goal, a piece whose chords change, built at three levels: a fixed order, then chance, then the patch's own memory. Each level keeps the same Chord module and changes only what tells it which step to play. For musicians who build pieces that play themselves.
 
 - **Kind:** explainer.
-- **Used by:** [Chord](../modules/loom.note.chord.md), [Counter](../modules/loom.clock.counter.md), [Compare](../modules/loom.logic.compare.md).
+- **Used by:** [Chord](../modules/core.note.chord.md), [Counter](../modules/core.clock.counter.md), [Compare](../modules/core.logic.compare.md).
 - **Related:** [Chords and voicings](chords-and-voicings.md), [Repeatable randomness](repeatable-randomness.md), [Triggers and gates](triggers-and-gates.md).
 - **Examples:** [Chord sequencer](../../patch-library/patches/chord-sequencer.ron), [Drifting Bed](../../patch-library/patches/drifting-bed.ron), [Listening Voices](../../patch-library/patches/listening-voices.ron).
 
@@ -19,18 +19,18 @@ This is a progression, as a song has. It is easy to hear and easy to change: mov
 
 ## Level 2: chance decides
 
-Source **Select** plays the step that the **Select** input points at: 0 is the first step and 1 the last. Put a [Random](../modules/loom.mod.random.md) on Select, and each trigger into Random picks a chord.
+Source **Select** plays the step that the **Select** input points at: 0 is the first step and 1 the last. Put a [Random](../modules/core.mod.random.md) on Select, and each trigger into Random picks a chord.
 
 Two more modules make it musical:
 
-- A [Counter](../modules/loom.clock.counter.md) on a slow pulse fires **Wrap** every 4 pulses, so a change can only come on a phrase, never in the middle of one.
-- A [Chance](../modules/loom.gate.chance.md) between the Counter and Random lets some of those moments pass. At 0.7, about three phrases in ten keep their chord, so a chord sometimes stays for a long time.
+- A [Counter](../modules/core.clock.counter.md) on a slow pulse fires **Wrap** every 4 pulses, so a change can only come on a phrase, never in the middle of one.
+- A [Chance](../modules/core.gate.chance.md) between the Counter and Random lets some of those moments pass. At 0.7, about three phrases in ten keep their chord, so a chord sometimes stays for a long time.
 
 Drifting Bed does exactly this. The chords are still the ones you wrote, so it stays in your harmony, but the order is new. The same seeds give the same order every time the patch opens: change a Seed to hear another ([Repeatable randomness](repeatable-randomness.md)).
 
 ## Level 3: the patch remembers
 
-Chance forgets. Each pick is new, so a pattern you liked never comes back. A [Shift Register](../modules/loom.logic.shift-register.md) remembers. In Gates mode with Source set to Loop, it holds a loop of high and low stages, and its **Stepped** output reads the first eight as one number from 0 to 1. Clock it on each phrase and put Stepped on Chord's Select: the chords now follow a loop that repeats.
+Chance forgets. Each pick is new, so a pattern you liked never comes back. A [Shift Register](../modules/core.logic.shift-register.md) remembers. In Gates mode with Source set to Loop, it holds a loop of high and low stages, and its **Stepped** output reads the first eight as one number from 0 to 1. Clock it on each phrase and put Stepped on Chord's Select: the chords now follow a loop that repeats.
 
 Turn **Change** up a little, and now and then a stage flips on its way round the loop. The progression repeats long enough to learn, then shifts a little, then repeats the new version. That is close to how a player varies a part.
 

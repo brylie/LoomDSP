@@ -139,7 +139,7 @@ No outside performances served as comparison sounds. The review reels,
 temporary probes and experimental settings are local listening aids. Only
 the named library patches are part of the project.
 
-**Dry keyboard recipe.** In a fresh patch use one [MIDI Note](../modules/loom.io.midi-note.md)
+**Dry keyboard recipe.** In a fresh patch use one [MIDI Note](../modules/core.io.midi-note.md)
 voice in Legato, Gate and Velocity into the instrument, Pitch too except for
 drums and shakers. Use its default settings apart from Instrument, then
 Audio Out. Play channel 1, equal temperament, A4 at 440 Hz, C4 at MIDI 60.
@@ -217,15 +217,15 @@ range. The largest adjacent step is 0.0281 compared with 0.0280 in the
 preceding 200 ms. The offline result points to an amplitude collapse.
 There is no sign here of a device underrun, hard reset or new discontinuity.
 
-Follow [velocity into Speed](../../crates/loom-modules/src/acoustic/bowing.rs),
-[the arm's travel](../../crates/loom-dsp/src/bowed/arm.rs) and
-[the string and friction](../../crates/loom-dsp/src/bowed.rs) around
+Follow [velocity into Speed](../../crates/kudelma-modules/src/acoustic/bowing.rs),
+[the arm's travel](../../crates/kudelma-dsp/src/bowed/arm.rs) and
+[the string and friction](../../crates/kudelma-dsp/src/bowed.rs) around
 `under_bow` and the call to `arm.tick`. The arm slows under acceleration
 limits. The larger of requested and actual speed still informs force.
 Contact remains down, grip reaches one, level stays at 0.07122 and the
 string's retention factor at 0.98445. The hair holds the string close to
 still. A slow push survives while the periodic bridge motion nearly
-vanishes. Both paths through [the body](../../crates/loom-dsp/src/bowed/wood.rs)
+vanishes. Both paths through [the body](../../crates/kudelma-dsp/src/bowed/wood.rs)
 cut the slow component. The filter keeps running.
 
 **Temporary trial.** On an automatic travel reversal with contact down,
@@ -297,7 +297,7 @@ trial acts on this start because it follows the direction target. Separate
 that case from a real speed crossing in the next experiment.
 
 The author recalls removing rebowing from the default section because of
-these cutouts. The current [section](../../crates/loom-dsp/src/bowed/section.rs)
+these cutouts. The current [section](../../crates/kudelma-dsp/src/bowed/section.rs)
 uses individual players. Its module still offers Turns. Hold eight violas
 on C4 at 110 from 0.1 to 8.9 s. With Turns a group of little catches
 interrupts the movement around 3.7–4.5 s. The quietest 25 ms RMS from
@@ -406,11 +406,11 @@ isolates allocation from any MIDI voice-stealing policy.
   dB below the first alone in the table window, close to half amplitude.
   First-only renders with 190 and 950 ms gates matched. With independent
   voices the low note continues plainly under the high one.
-- [The module](../../crates/loom-modules/src/acoustic/bars.rs) latches pitch
-  on a rising edge. [Solid's turn_to](../../crates/loom-dsp/src/solids.rs)
-  stops the old modal bank on pitch change. [Parting](../../crates/loom-dsp/src/share.rs)
+- [The module](../../crates/kudelma-modules/src/acoustic/bars.rs) latches pitch
+  on a rising edge. [Solid's turn_to](../../crates/kudelma-dsp/src/solids.rs)
+  stops the old modal bank on pitch change. [Parting](../../crates/kudelma-dsp/src/share.rs)
   fades the last sample with a 1 ms time constant. That prevents a step but
-  carries no oscillation. The [mallet](../../crates/loom-dsp/src/ring.rs)
+  carries no oscillation. The [mallet](../../crates/kudelma-dsp/src/ring.rs)
   takes energy from a restruck bar. These are different operations.
 
 Vibraphone Motor sends one Markov Pitch and Gate to one instrument.
@@ -438,7 +438,7 @@ the violin. The radiating sound can feel thin even with many resonances.
 **Bows.** The string has travelling waves and losses. The nut and bridge
 terminate waves. The body is a one-way cascade after the string. No
 independent moving neck or bridge returns that body's response to the
-string. The violin in [wood.rs](../../crates/loom-dsp/src/bowed/wood.rs)
+string. The violin in [wood.rs](../../crates/kudelma-dsp/src/bowed/wood.rs)
 has cuts at 150 and 5500 Hz. Even the direct path has the low cut. Its
 peaks and dip are below. Higher Q means a narrower band. The source
 distinguishes observed frequencies from chosen widths, gains and cuts.
@@ -472,7 +472,7 @@ widths, decay and a persistent, lightly driven body against the current
 cascade. Compare adjacent notes through a resonance and the sound just
 after the hand stops.
 
-**Plucks.** [Plucked String](../../crates/loom-dsp/src/plucks.rs) places a
+**Plucks.** [Plucked String](../../crates/kudelma-dsp/src/plucks.rs) places a
 24-mode body in the excitation before two directions of string motion.
 Nylon has six specified modes and seeded higher ones. The finger lands for
 2 ms and the bank stops at release into the new pluck. No common body
@@ -493,7 +493,7 @@ under the player's fingers.
 ### Is one nylon string too bright?
 
 The musician found nylon quite good and suspected particular strings.
-[The string choice](../../crates/loom-dsp/src/plucks.rs) in `Kind::string`
+[The string choice](../../crates/kudelma-dsp/src/plucks.rs) in `Kind::string`
 uses the highest open string at or below the note with a small tolerance,
 shortening it for stopped notes. A chromatic scale changes both pitch and
 string. To separate them, play each MIDI key 40–83 from rest at 45, 80 and
@@ -546,7 +546,7 @@ had a maximum absolute error below 0.00000004 on the left channel.
 and the high xylophone labelled Clave for much of the clink. The latter is
 a way of playing a rhythm with a bar, with no dedicated clave model.
 
-In [shaken.rs](../../crates/loom-dsp/src/shaken.rs) a gate moves the stick
+In [shaken.rs](../../crates/kudelma-dsp/src/shaken.rs) a gate moves the stick
 over 0.25 m. At steady speed 0.6 m/s with 5 mm spacing there are 120
 crossings per second. Varying hit strength leaves a very regular pulse.
 The maracas add 45% of the original throw at gate-off. A pair of strokes
@@ -577,7 +577,7 @@ made room but left the buzz.
 The musician likes the Tom and likened it to a medicine drum. That is a
 listening analogy. It makes no claim about origin, community or ceremony.
 Keep this open voice. A kit fill needs a more obvious stick and a short,
-falling head sound. The [skin model](../../crates/loom-dsp/src/skins.rs)
+falling head sound. The [skin model](../../crates/kudelma-dsp/src/skins.rs)
 already has short upper modes and a downward bend. Tom's Pitch drop scales
 the excursion. Its 75 ms fall constant stays fixed.
 
@@ -693,14 +693,14 @@ spacing. This is the strongest reason to distinguish a named instrument
 from the family of algorithms it uses.
 
 The [module browser](../design/module-browser.md) and its
-[implementation](../../crates/loom-app/src/browser.rs) search module names,
+[implementation](../../crates/kudelma-app/src/browser.rs) search module names,
 IDs, categories, families and descriptions. Individual selector values do
-not get their own rows. The [descriptor](../../crates/loom-core/src/descriptor.rs)
+not get their own rows. The [descriptor](../../crates/kudelma-core/src/descriptor.rs)
 has static ports, parameters and a panel. There is already useful
 [conditional visibility](../adr/0030-panels-hide-controls-a-mode-does-not-use.md).
-The [scraper](../../crates/loom-modules/src/acoustic/shaker.rs) can show
+The [scraper](../../crates/kudelma-modules/src/acoustic/shaker.rs) can show
 Notches and Stroke where the shaker shows Beads and Settling. The
-[drum](../../crates/loom-modules/src/acoustic/drum.rs) reserves wire controls
+[drum](../../crates/kudelma-modules/src/acoustic/drum.rs) reserves wire controls
 for Snare. Relative controls can already mean a different physical contact
 at the same knob position.
 
@@ -886,12 +886,12 @@ to pick a matching acoustic gesture for each test.
 
 | What changes | Who uses it today | Likely reach and limit | Play before and after |
 |---|---|---|---|
-| Bow contact and travel | [Solo](../../crates/loom-modules/src/acoustic/bowed.rs) and each [section player](../../crates/loom-dsp/src/bowed/section.rs) own a [Bowed](../../crates/loom-dsp/src/bowed.rs) with its own string and bow history. | Relief at a finite travel limit can reach every player using Turns. The section starts on Endless. Neither a slow bass start without a turn nor a shared vowel follows from the reversal alone. | Compare the second stroke, sustained C4 and low bass entry. Check staggered and coordinated turns on a held chord. Preserve the section's motion and deliberate separation. |
-| Pitch and ringing state | Each [Bars and Bells copy](../../crates/loom-modules/src/acoustic/bars.rs) owns one [Solid](../../crates/loom-dsp/src/solids.rs). Across all eight choices, `turn_to` keeps the same pitch and instrument but stops the old ringing modes on a new pitch. | Routing different bars to independent copies tests the benefit first. A bounded instrument could retain separate bars, re-strike the same object and obey damping. Extending Ring on one copy cannot preserve the old pitch. | Use the [two-strike test](#where-the-first-bar-goes), then lift the pedal. Protect short rubber contact on marimba and all eight clean colours in the mix. |
-| Finger release and body | Each [Plucked String](../../crates/loom-modules/src/acoustic/plucked.rs) owns one [Plucked](../../crates/loom-dsp/src/plucks.rs). A new release clears its body modes. The body shapes the push into two string paths. [Bowed wood](../../crates/loom-dsp/src/bowed/wood.rs) colours the output. | A better landing or release can reach six plucks. String choice and losses still vary. Neither path supplies a common vibrating neck, two-way bridge or a set of sympathetic strings for separate copies. | Compare one pitch on two strings, a repeated pluck, a free neighbour and an intentional mute. Keep nylon and steel in the mix and the colour change in Moving hand. |
-| Modes and short impacts | [Ring and Mallet](../../crates/loom-dsp/src/ring.rs) serve solids and [skins](../../crates/loom-dsp/src/skins.rs). Plucked bodies and [shaken objects](../../crates/loom-dsp/src/shaken.rs) also use Ring. The tambourine uses Mallet for the palm hit. [Modal Bank](../../crates/loom-dsp/src/modal.rs) uses a separate calculation. | Numerical changes to Ring travel widely. Its users own separate modes. Stick hardness, wire movement and scraper ridges belong to different mechanisms. | Sweep soft to hard impacts on a low drum and high bar. Check tuning and decay, then a soft guitar release and a tambourine shake without a palm hit. |
-| Hands and instrument-specific contact | Each [drum](../../crates/loom-modules/src/acoustic/drum.rs) drives a Skin. Snare wires respond above a tension-dependent threshold. The [shaker module](../../crates/loom-modules/src/acoustic/shaker.rs) drives a Shaken. Its scraper counts notch crossings while the other choices throw beads. | A beater change may move the snare threshold crossing indirectly. A change to the güiro stroke can stay within the scraper. The pattern and balance belong to the patch. | Test soft and strong snare, open Tom and concert bass. Compare gate and Motion scrapes, then restore the unchanged Shaken groove. Protect the crisp snare, long Tom and swing. |
-| Control mapping and measurement | The [module player](../../crates/loom-modules/src/acoustic/bowing.rs) scales bow speed with velocity. The [lab bow](../../crates/loom-lab/src/bowed.rs) receives a full stroke with level handled by the [lab player](../../crates/loom-lab/src/player.rs). [Signal checks](../../crates/loom-analysis/src/lib.rs) and [lab measurements](../../crates/loom-lab/src/sound.rs) observe the result. | Analysis can serve every family. Equal knob labels or MIDI values need not produce equal physical inputs. A better lab result still needs a playable test. | Match actual speed, weight, pitch, mode and gate history, then play the unmodified first gate and wheel. Keep the improvement in both dry sound and Pocket orchestra. |
+| Bow contact and travel | [Solo](../../crates/kudelma-modules/src/acoustic/bowed.rs) and each [section player](../../crates/kudelma-dsp/src/bowed/section.rs) own a [Bowed](../../crates/kudelma-dsp/src/bowed.rs) with its own string and bow history. | Relief at a finite travel limit can reach every player using Turns. The section starts on Endless. Neither a slow bass start without a turn nor a shared vowel follows from the reversal alone. | Compare the second stroke, sustained C4 and low bass entry. Check staggered and coordinated turns on a held chord. Preserve the section's motion and deliberate separation. |
+| Pitch and ringing state | Each [Bars and Bells copy](../../crates/kudelma-modules/src/acoustic/bars.rs) owns one [Solid](../../crates/kudelma-dsp/src/solids.rs). Across all eight choices, `turn_to` keeps the same pitch and instrument but stops the old ringing modes on a new pitch. | Routing different bars to independent copies tests the benefit first. A bounded instrument could retain separate bars, re-strike the same object and obey damping. Extending Ring on one copy cannot preserve the old pitch. | Use the [two-strike test](#where-the-first-bar-goes), then lift the pedal. Protect short rubber contact on marimba and all eight clean colours in the mix. |
+| Finger release and body | Each [Plucked String](../../crates/kudelma-modules/src/acoustic/plucked.rs) owns one [Plucked](../../crates/kudelma-dsp/src/plucks.rs). A new release clears its body modes. The body shapes the push into two string paths. [Bowed wood](../../crates/kudelma-dsp/src/bowed/wood.rs) colours the output. | A better landing or release can reach six plucks. String choice and losses still vary. Neither path supplies a common vibrating neck, two-way bridge or a set of sympathetic strings for separate copies. | Compare one pitch on two strings, a repeated pluck, a free neighbour and an intentional mute. Keep nylon and steel in the mix and the colour change in Moving hand. |
+| Modes and short impacts | [Ring and Mallet](../../crates/kudelma-dsp/src/ring.rs) serve solids and [skins](../../crates/kudelma-dsp/src/skins.rs). Plucked bodies and [shaken objects](../../crates/kudelma-dsp/src/shaken.rs) also use Ring. The tambourine uses Mallet for the palm hit. [Modal Bank](../../crates/kudelma-dsp/src/modal.rs) uses a separate calculation. | Numerical changes to Ring travel widely. Its users own separate modes. Stick hardness, wire movement and scraper ridges belong to different mechanisms. | Sweep soft to hard impacts on a low drum and high bar. Check tuning and decay, then a soft guitar release and a tambourine shake without a palm hit. |
+| Hands and instrument-specific contact | Each [drum](../../crates/kudelma-modules/src/acoustic/drum.rs) drives a Skin. Snare wires respond above a tension-dependent threshold. The [shaker module](../../crates/kudelma-modules/src/acoustic/shaker.rs) drives a Shaken. Its scraper counts notch crossings while the other choices throw beads. | A beater change may move the snare threshold crossing indirectly. A change to the güiro stroke can stay within the scraper. The pattern and balance belong to the patch. | Test soft and strong snare, open Tom and concert bass. Compare gate and Motion scrapes, then restore the unchanged Shaken groove. Protect the crisp snare, long Tom and swing. |
+| Control mapping and measurement | The [module player](../../crates/kudelma-modules/src/acoustic/bowing.rs) scales bow speed with velocity. The [lab bow](../../crates/kudelma-lab/src/bowed.rs) receives a full stroke with level handled by the [lab player](../../crates/kudelma-lab/src/player.rs). [Signal checks](../../crates/kudelma-analysis/src/lib.rs) and [lab measurements](../../crates/kudelma-lab/src/sound.rs) observe the result. | Analysis can serve every family. Equal knob labels or MIDI values need not produce equal physical inputs. A better lab result still needs a playable test. | Match actual speed, weight, pitch, mode and gate history, then play the unmodified first gate and wheel. Keep the improvement in both dry sound and Pocket orchestra. |
 
 ### Decide where to change the sound
 
@@ -937,12 +937,12 @@ loom analyze lab-test/viola.wav --from 3.8 --to 4.0 --json
 Listen through 3.9 s. Inspect `viola.csv` in the same folder. At 3.910 s
 the reported level was −54.9 dB. Yet the longest continuous interval
 below −60 dBFS was just 2.48 ms. A quiet-run check misses most of the
-perceived interruption. The [lab level](../../crates/loom-lab/src/sound.rs)
+perceived interruption. The [lab level](../../crates/kudelma-lab/src/sound.rs)
 here is the RMS of 256 samples starting at each row times the square root
 of two, expressed in dB. The 5 ms step is a hop. Pitch and spectrum use
 different windows. Compare with the centred RMS in the turn test.
 
-[The lab bow](../../crates/loom-lab/src/bowed.rs) starts a full stroke
+[The lab bow](../../crates/kudelma-lab/src/bowed.rs) starts a full stroke
 and the lab handles velocity separately. The scene explicitly sets speed
 to 0.2 × 110/127 and enables finite travel. This reproduces the symptom
 without claiming sample identity to MIDI or the same seed. For a second
@@ -951,10 +951,10 @@ holds E4 and varies physical place. It cannot force another string.
 
 ### What can already be reused
 
-- [CLI render](../../crates/loom-cli/src/render.rs) renders a real patch to
+- [CLI render](../../crates/kudelma-cli/src/render.rs) renders a real patch to
   stereo float WAV, with rate, block and output safety options. Repeated
   `--note` uses velocity 100 and a gate covering 90% of each equal slot.
-  [Analyze](../../crates/loom-cli/src/analyze.rs) reports levels, clipping,
+  [Analyze](../../crates/kudelma-cli/src/analyze.rs) reports levels, clipping,
   steps, DC and quiet intervals, accepts time ranges and JSON, and can fail
   checks. The low-pass DC check needs more than a second.
 - [Instrument lab](../design/instrument-lab.md) scenes already have timed
@@ -962,8 +962,8 @@ holds E4 and varies physical place. It cannot force another string.
   produces WAV, PNG, CSV and JSON. Sweep varies one control. Report can
   save and compare tuning, attack, level, stress and cost. Measure reads
   the first channel of a recording. Reuse
-  [loom-analysis](../../crates/loom-analysis/src/lib.rs) and its
-  [tone measurements](../../crates/loom-analysis/src/tone.rs) for pitch
+  [loom-analysis](../../crates/kudelma-analysis/src/lib.rs) and its
+  [tone measurements](../../crates/kudelma-analysis/src/tone.rs) for pitch
   clarity, spectra, octave bands, partials, harmonic envelopes and decay.
 - The [app control channel](../design/control-channel.md) supports note
   velocity and CC commands. Scripts with fake audio and recording exercise
@@ -977,7 +977,7 @@ These are proposed capabilities. They need design before they become CLI
 options or file formats.
 
 1. **Play the same performance in the engine and lab.** Extend render
-   around [offline playback](../../crates/loom-core/src/offline.rs). Read
+   around [offline playback](../../crates/kudelma-core/src/offline.rs). Read
    ordered note-on, note-off, CC, pitch bend, pressure and control points
    with channel, voice target where applicable and integer sample index.
    State how seconds round, how ramps interpolate and how ties are ordered.
@@ -1022,8 +1022,8 @@ options or file formats.
    and octave, a nylon boundary and a muted scraper. Test the measurement
    code on known sines, gaps, decays, weak pitch and overlapping tones.
    Compare results with versioned baselines across blocks and rates. Link
-   failures to short clips. Keep [module references](../../crates/loom-modules/tests/reference.rs)
-   and [patch checks](../../crates/loom-modules/tests/patches.rs) as separate
+   failures to short clips. Keep [module references](../../crates/kudelma-modules/tests/reference.rs)
+   and [patch checks](../../crates/kudelma-modules/tests/patches.rs) as separate
    tests of reproducibility. Never regenerate references to settle a
    musical disagreement.
 
@@ -1148,7 +1148,7 @@ a new examination of every original paper.
 |---|---|
 | [Bars](../design/bars-and-bells.md) and [drums](../design/drum.md) | Hertz (1882) for contact, Adrien (1991) for modes, Fletcher and Bassett (1978) and Dahl (1997) for drum behaviour |
 | [Plucks](../design/plucked-string.md) | Karplus and Strong and Jaffe and Smith (1983) for strings, Smith (1993) for commuted synthesis, Woodhouse (2004) for guitar data |
-| [Bow](../../crates/loom-lab/src/bowed.rs) | McIntyre, Schumacher and Woodhouse (1983) for stick and slip, Guettler (2002) for the start |
+| [Bow](../../crates/kudelma-lab/src/bowed.rs) | McIntyre, Schumacher and Woodhouse (1983) for stick and slip, Guettler (2002) for the start |
 | [Shakers and scraper](../design/shaker.md) | Cook and Lakatos (2003) for impacts, van den Doel, Kry and Pai (2001) for scraping |
 
 Separate evidence about acoustic behaviour from a method chosen to

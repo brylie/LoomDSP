@@ -18,39 +18,39 @@ Patch(
     metadata: Metadata(
         name: "A drum draws the bow",
         description: "A hand drum's loudness moves the bow of a cello, and each time the bow turns, a singing bowl is struck. No player could do it.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["acoustic", "hybrid", "strings", "drums", "modulation"],
         license: "CC0-1.0",
         self_playing: true,
         featured: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 90.0}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"root1": 2.0}, data: {
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 90.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 3, 5, 7, 8, 10])]),
         }, position: Some((0.0, 480.0))),
-        PatchModule(id: 3, kind: "loom.seq.lanes@1", label: Some("Drum hands"), data: {
+        PatchModule(id: 3, kind: "core.seq.lanes@1", label: Some("Drum hands"), data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 3, 6, 8, 11, 13, 14], values: [1, 0, 0, 0.6, 0, 0, 0.85, 0, 0.9, 0, 0, 0.5, 0, 0.4, 0.7]),
                 Steps(on: [0], values: [0]),
                 Steps(on: [0, 3, 6, 8, 11, 13, 14], values: [0.9, 0, 0, 0.2, 0, 0, 0.7, 0, 0.9, 0, 0, 0.1, 0, 0.1, 0.5]),
             ]),
         }, position: Some((0.0, 980.0))),
-        PatchModule(id: 4, kind: "loom.seq.lanes@1", label: Some("Cello notes"), params: {"division": 1.0, "type1": "Pitch", "steps1": 4.0, "length": 1.0}, data: {
+        PatchModule(id: 4, kind: "core.seq.lanes@1", label: Some("Cello notes"), params: {"division": 1.0, "type1": "Pitch", "steps1": 4.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3], values: [0.0, 0.125, 0.2917, 0.2083]),
             ]),
         }, position: Some((1080.0, 460.0))),
-        PatchModule(id: 6, kind: "loom.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1080.0, 0.0))),
-        PatchModule(id: 7, kind: "loom.mod.envelope-follower@1", label: Some("Listens to the drum"), params: {"attack": 0.02, "release": 0.3, "gain": 8.0}, position: Some((2100.0, 0.0))),
-        PatchModule(id: 8, kind: "loom.pitch.math@1", label: Some("Octave down"), params: {"octave": -2.0}, position: Some((2100.0, 300.0))),
-        PatchModule(id: 9, kind: "loom.math.constant@1", label: Some("Bow on the string"), params: {"value": 1.0}, position: Some((2100.0, 640.0))),
-        PatchModule(id: 10, kind: "loom.acoustic.bowed-string@1", label: Some("Cello"), params: {"instrument": "Cello", "speed": 0.3, "hair": 0.0}, position: Some((2620.0, 340.0))),
-        PatchModule(id: 11, kind: "loom.pitch.math@1", label: Some("Two octaves up"), params: {"octave": 2.0}, position: Some((2620.0, 0.0))),
-        PatchModule(id: 12, kind: "loom.acoustic.bars-and-bells@1", label: Some("Singing bowl"), params: {"instrument": "Singing bowl"}, position: Some((3160.0, 0.0))),
-        PatchModule(id: 13, kind: "loom.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.1, "pan3": 0.5, "level1": 0.9, "level2": 1.0, "level3": 1.2}, position: Some((3580.0, 0.0))),
-        PatchModule(id: 14, kind: "loom.fx.reverb@2", params: {"output": 2.0, "decay": 4.0, "mix": 0.3}, position: Some((3920.0, 0.0))),
-        PatchModule(id: 15, kind: "loom.io.audio-out@1", position: Some((4400.0, 0.0))),
+        PatchModule(id: 6, kind: "core.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1080.0, 0.0))),
+        PatchModule(id: 7, kind: "core.mod.envelope-follower@1", label: Some("Listens to the drum"), params: {"attack": 0.02, "release": 0.3, "gain": 8.0}, position: Some((2100.0, 0.0))),
+        PatchModule(id: 8, kind: "core.pitch.math@1", label: Some("Octave down"), params: {"octave": -2.0}, position: Some((2100.0, 300.0))),
+        PatchModule(id: 9, kind: "core.math.constant@1", label: Some("Bow on the string"), params: {"value": 1.0}, position: Some((2100.0, 640.0))),
+        PatchModule(id: 10, kind: "core.acoustic.bowed-string@1", label: Some("Cello"), params: {"instrument": "Cello", "speed": 0.3, "hair": 0.0}, position: Some((2620.0, 340.0))),
+        PatchModule(id: 11, kind: "core.pitch.math@1", label: Some("Two octaves up"), params: {"octave": 2.0}, position: Some((2620.0, 0.0))),
+        PatchModule(id: 12, kind: "core.acoustic.bars-and-bells@1", label: Some("Singing bowl"), params: {"instrument": "Singing bowl"}, position: Some((3160.0, 0.0))),
+        PatchModule(id: 13, kind: "core.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.1, "pan3": 0.5, "level1": 0.9, "level2": 1.0, "level3": 1.2}, position: Some((3580.0, 0.0))),
+        PatchModule(id: 14, kind: "core.fx.reverb@2", params: {"output": 2.0, "decay": 4.0, "mix": 0.3}, position: Some((3920.0, 0.0))),
+        PatchModule(id: 15, kind: "core.io.audio-out@1", position: Some((4400.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (3, "gate1"), to: (6, "gate")),

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Read values out of a WAV file that `loom render` wrote.
+"""Read values out of a WAV file that `kudelma render` wrote.
 
-`loom analyze` gives a file's peak, DC, and RMS. A behaviour question often
+`kudelma analyze` gives a file's peak, DC, and RMS. A behaviour question often
 needs something else: the value of a phase or a count at a given time, or
 how many times a trigger fired before the transport started. This prints
 those, so a finding can quote a number and the command that gave it.
 
-Python's `wave` module refuses the extensible 32-bit float format `loom
+Python's `wave` module refuses the extensible 32-bit float format `kudelma
 render` writes, so this reads the chunks itself. Standard library only.
 
     wav_probe.py out.wav --at 0.3 0.6 2.4          # the left channel's value at each time

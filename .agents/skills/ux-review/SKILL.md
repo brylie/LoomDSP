@@ -1,6 +1,6 @@
 ---
 name: ux-review
-description: Review the LoomDSP desktop app as its users meet it, by running it and looking at it, and report findings on accessibility, usability, functionality, consistency, convention, gestalt, and aesthetics, with evidence and a direction for each. Use whenever the user runs /ux-review, or asks for a UX, UI, design, accessibility, or look-and-feel review or audit, asks "how does this look?", "is this usable?", "does this feel right?", or wants a new view, a changed panel, a module's look in all its states, or a UI pull request judged as a user would meet it, even if they don't say "UX". Accepts a view or feature, a persona, a branch or pull request, or the whole app. Not for correctness review of code (code-review) or for plans not yet built (review-plan).
+description: Review the Kudelma desktop app as its users meet it, by running it and looking at it, and report findings on accessibility, usability, functionality, consistency, convention, gestalt, and aesthetics, with evidence and a direction for each. Use whenever the user runs /ux-review, or asks for a UX, UI, design, accessibility, or look-and-feel review or audit, asks "how does this look?", "is this usable?", "does this feel right?", or wants a new view, a changed panel, a module's look in all its states, or a UI pull request judged as a user would meet it, even if they don't say "UX". Accepts a view or feature, a persona, a branch or pull request, or the whole app. Not for correctness review of code (code-review) or for plans not yet built (review-plan).
 argument-hint: "[view, feature, persona, PR, or \"whole app\"]"
 ---
 
@@ -19,7 +19,7 @@ Use the narrowest scope that fits:
 - **A view, feature, or persona named above:** review that, and the path a user takes to reach it.
 - **A module, or a pull request that adds a module or changes how one looks:** review its look in all its states, as [Review one module's look](#review-one-modules-look) says. A module review may also be given a folder of pictures the driver drew. Review those pictures and draw no new ones, because your checkout may not be at the pull request's commit.
 - **A branch or pull request:** review what its UI changes do to a user, and compare with `main` where the change is visual. Check how the new thing fits beside its neighbours, because a change can be fine alone and still break consistency.
-- **Nothing named:** the current branch if it changes `crates/loom-app`, `crates/loom-canvas`, or a panel in a descriptor. Otherwise the whole app.
+- **Nothing named:** the current branch if it changes `crates/kudelma-app`, `crates/kudelma-canvas`, or a panel in a descriptor. Otherwise the whole app.
 
 ## Ground rules
 
@@ -63,7 +63,7 @@ It defaults to `patch-library/patches/subtractive.ron` and module 4. `MODULE` is
 When the review is about a module's look, also draw its sheet, for each module in scope. Use a folder outside the repository, as above:
 
 ```sh
-cargo run --release -p loom-app -- --module loom.filter.multimode --module-sheet OUT_DIR/loom.filter.multimode.png
+cargo run --release -p kudelma-app -- --module core.filter.multimode --module-sheet OUT_DIR/core.filter.multimode.png
 ```
 
 One picture shows the module close up, at each zoom, with focus and hover text, at its lowest and highest values, modulated, with test signals, with reduced motion, and in three kinds of colour vision. It needs a GPU and opens no window. [Looking at one module](../../../docs/dev/module-view.md) says what to look for, and what only the live app shows. A sheet is large, so crop a cell to judge its text.

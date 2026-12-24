@@ -19,11 +19,11 @@ LOG = "\n".join([
     "2026-12-16T10:00:00.1000000Z Model name:                              Test CPU 9000",
     "2026-12-16T10:01:30.5000000Z \x1b[32m    Finished\x1b[0m `test` profile [unoptimized + debuginfo] target(s) in 1m 20s",
     "2026-12-16T10:01:31.0000000Z     Starting 3 tests across 2 binaries (5 tests skipped)",
-    "2026-12-16T10:01:32.0000000Z         PASS [   0.500s] (1/3) loom-core quick",
-    "2026-12-16T10:01:50.0000000Z         \x1b[32mPASS\x1b[0m [  12.000s] (2/3) loom-lab::integration slow::one",
-    "2026-12-16T10:01:52.0000000Z         FAIL [  15.000s] (3/3) loom-lab bad",
+    "2026-12-16T10:01:32.0000000Z         PASS [   0.500s] (1/3) kudelma-core quick",
+    "2026-12-16T10:01:50.0000000Z         \x1b[32mPASS\x1b[0m [  12.000s] (2/3) kudelma-lab::integration slow::one",
+    "2026-12-16T10:01:52.0000000Z         FAIL [  15.000s] (3/3) kudelma-lab bad",
     "2026-12-16T10:01:52.0000000Z      Summary [  21.000s] 3 tests run: 2 passed, 1 failed, 5 skipped",
-    "2026-12-16T10:01:52.1000000Z         FAIL [  15.000s] (3/3) loom-lab bad",
+    "2026-12-16T10:01:52.1000000Z         FAIL [  15.000s] (3/3) kudelma-lab bad",
 ])
 
 
@@ -208,7 +208,7 @@ class ArchiveTests(StoreTestCase):
     def setUp(self):
         """Put two attempts of one run in the spool, and no transcripts."""
         super().setUp()
-        os.environ["LOOM_DEVTEL_CLAUDE_PROJECTS"] = os.path.join(self.dir, "none")
+        os.environ["KUDELMA_DEVTEL_CLAUDE_PROJECTS"] = os.path.join(self.dir, "none")
         self.write()
 
     def write(self):

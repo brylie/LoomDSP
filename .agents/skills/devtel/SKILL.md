@@ -1,6 +1,6 @@
 ---
 name: devtel
-description: Measure LoomDSP's development process with devtel, the local development telemetry, instead of guessing. Says when to reach for it (before claiming something is slow or fast, when weighing a process change, when adding a check, hook, or CI step, and in a retro), which command or view answers which question (where a session's time went, checks run again on an unchanged tree, test queue waits, CI time per branch, tool calls and tokens), and gives tested DuckDB queries for the common ones. Keeps everything local and writes reports with key numbers first. Use whenever someone says "this is slow", "how long does CI take", "where did the time go", "is this hook worth it", "did that change help", "how many tokens", asks for a retro with numbers, or adds or removes a check, hook, or CI step, even if they don't say "devtel". Not for the test suite's health (review-tests) or the CI jobs themselves (review-ci), though both read devtel.
+description: Measure Kudelma's development process with devtel, the local development telemetry, instead of guessing. Says when to reach for it (before claiming something is slow or fast, when weighing a process change, when adding a check, hook, or CI step, and in a retro), which command or view answers which question (where a session's time went, checks run again on an unchanged tree, test queue waits, CI time per branch, tool calls and tokens), and gives tested DuckDB queries for the common ones. Keeps everything local and writes reports with key numbers first. Use whenever someone says "this is slow", "how long does CI take", "where did the time go", "is this hook worth it", "did that change help", "how many tokens", asks for a retro with numbers, or adds or removes a check, hook, or CI step, even if they don't say "devtel". Not for the test suite's health (review-tests) or the CI jobs themselves (review-ci), though both read devtel.
 argument-hint: "[a question about time, cost, re-runs, or CI]"
 ---
 
@@ -34,10 +34,10 @@ Counters for build cache hits and misses are coming in a separate change. Until 
 
 ## Queries
 
-Open the store read-only. DuckDB allows many readers or one writer. While the shell is open, an import skips its run, so close the shell before you import. If an import holds the store, opening the shell fails with a lock error: wait for the import to finish and try again. The first two lines find the store the way devtel does, from `LOOM_DEVTEL_DIR` (with a leading `~` expanded), then `XDG_DATA_HOME`:
+Open the store read-only. DuckDB allows many readers or one writer. While the shell is open, an import skips its run, so close the shell before you import. If an import holds the store, opening the shell fails with a lock error: wait for the import to finish and try again. The first two lines find the store the way devtel does, from `KUDELMA_DEVTEL_DIR` (with a leading `~` expanded), then `XDG_DATA_HOME`:
 
 ```sh
-STORE="${LOOM_DEVTEL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/loomdsp/devtel}/devtel.duckdb"
+STORE="${KUDELMA_DEVTEL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/kudelma/devtel}/devtel.duckdb"
 case $STORE in "~/"*) STORE="$HOME/${STORE#\~/}" ;; esac
 mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly "$STORE"
 ```
@@ -128,4 +128,4 @@ Follow the devtel dashboard style: key numbers first, then actions, each with wh
 
 ## In Claude Code
 
-The SessionStart hook in `.claude/settings.json` sets `LOOM_DEVTEL_SESSION` to the session's UUID in every Bash command, so `echo $LOOM_DEVTEL_SESSION` in the shell gives the current session's UUID to put in query 1 in place of `SESSION`. Inside DuckDB, `'$LOOM_DEVTEL_SESSION'` is only text. To run query 1 for the current session in one step, let the shell fill it in: with `STORE` set as above, `mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly "$STORE" -c "select category, count(*) as calls, round(sum(date_diff('millisecond', start_ts, end_ts)) / 60000, 1) as minutes from devtel_tools where session_id = '$LOOM_DEVTEL_SESSION' group by category order by minutes desc"`. Other agents are not recorded as sessions yet; their git hooks and checks are.
+The SessionStart hook in `.claude/settings.json` sets `KUDELMA_DEVTEL_SESSION` to the session's UUID in every Bash command, so `echo $KUDELMA_DEVTEL_SESSION` in the shell gives the current session's UUID to put in query 1 in place of `SESSION`. Inside DuckDB, `'$KUDELMA_DEVTEL_SESSION'` is only text. To run query 1 for the current session in one step, let the shell fill it in: with `STORE` set as above, `mise exec github:duckdb/duckdb@2.0.1 -- duckdb -readonly "$STORE" -c "select category, count(*) as calls, round(sum(date_diff('millisecond', start_ts, end_ts)) / 60000, 1) as minutes from devtel_tools where session_id = '$KUDELMA_DEVTEL_SESSION' group by category order by minutes desc"`. Other agents are not recorded as sessions yet; their git hooks and checks are.

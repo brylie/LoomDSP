@@ -1,0 +1,191 @@
+use super::*;
+use core::f64::consts::TAU;
+use kudelma_core::testing::run;
+
+const RATE: f32 = 48_000.0;
+
+/// A Modulated delay at `RATE` with `changes` set, after `reset`.
+fn module(changes: &[(usize, f32)]) -> ModulatedDelay {
+    let mut module = ModulatedDelay::new(&ModuleConfig {
+        sample_rate: RATE,
+        max_block: 512,
+    });
+    for &(index, value) in changes {
+        module.set_param(index, value);
+    }
+    module.reset();
+    module
+}
+
+/// `frames` of a sine at `hz`, amplitude 0.5.
+fn sine_wave(hz: f64, frames: usize) -> Vec<f32> {
+    (0..frames)
+        .map(|n| (0.5 * (TAU * hz * n as f64 / f64::from(RATE)).sin()) as f32)
+        .collect()
+}
+
+/// An impulse of 1 at frame 0, then `frames - 1` zeros.
+fn impulse(frames: usize) -> Vec<f32> {
+    let mut x = vec![0.0; frames];
+    x[0] = 1.0;
+    x
+}
+
+/// Runs `module` over `input`, with nothing in `phase`.
+fn render(module: &mut ModulatedDelay, input: &[f32]) -> Vec<f32> {
+    let zeros = vec![0.0; input.len()];
+    let mut out = vec![0.0; input.len()];
+    run(module, RATE, &[input, &zeros], &[true, false], &mut [&mut out], &[]);
+    out
+}
+
+/// Runs `module` over `input` in blocks of `block` frames.
+fn render_in_blocks(module: &mut ModulatedDelay, input: &[f32], block: usize) -> Vec<f32> {
+    let mut out = Vec::with_capacity(input.len());
+    for chunk in input.chunks(block) {
+        out.extend(render(module, chunk));
+    }
+    out
+}
+
+/// The frame of the largest sample of `x`.
+fn loudest(x: &[f32]) -> usize {
+    (0..x.len()).max_by(|&a, &b| x[a].abs().total_cmp(&x[b].abs())).unwrap()
+}
+
+/// Mix 0 is the dry sound times Output, bit for bit, in Chorus.
+#[test]
+fn mix_zero_is_the_dry_sound() {
+    let input = sine_wave(440.0, 4_800);
+    let out = render(&mut module(&[(ModulatedDelay::MIX, 0.0)]), &input);
+    assert_eq!(out, input);
+}
+
+/// Vibrato is the copy alone. With the sweep still at its start, where the
+/// sine is 0, an impulse comes out Delay late (rules 1 and 2).
+#[test]
+fn vibrato_at_a_still_sweep_is_delay_late() {
+    let changes = [
+        (ModulatedDelay::MODE, 4.0),
+        (ModulatedDelay::RATE, 0.01),
+        (ModulatedDelay::DELAY, 0.005),
+    ];
+    let out = render(&mut module(&changes), &impulse(960));
+    assert_eq!(loudest(&out), 240);
+    assert!(out[..230].iter().all(|v| *v == 0.0), "nothing before the copy");
+}
+
+/// At depth 1 and the shortest delay the copy reads no nearer than the
+/// line's floor, so nothing comes out before the impulse goes in, and every
+/// sample stays finite (rule 1).
+#[test]
+fn the_read_never_passes_the_write() {
+    let changes = [
+        (ModulatedDelay::MODE, 4.0),
+        (ModulatedDelay::RATE, 10.0),
+        (ModulatedDelay::DELAY, SHORTEST),
+        (ModulatedDelay::DEPTH, 1.0),
+    ];
+    let mut input = vec![0.0; 4_800];
+    input[1_000] = 1.0;
+    let out = render(&mut module(&changes), &input);
+    assert!(out[..1_001].iter().all(|v| *v == 0.0));
+    assert!(out.iter().all(|v| v.is_finite()));
+}
+
+/// Through-zero delays the dry sound by Delay too: at mix 0 an impulse
+/// comes out exactly Delay late (rule 2).
+#[test]
+fn through_zero_delays_the_dry_sound() {
+    let changes = [
+        (ModulatedDelay::MODE, 3.0),
+        (ModulatedDelay::MIX, 0.0),
+        (ModulatedDelay::DELAY, 0.002),
+    ];
+    let out = render(&mut module(&changes), &impulse(480));
+    assert_eq!(loudest(&out), 96);
+    assert!((out[96] - 1.0).abs() < 1e-6, "{}", out[96]);
+}
+
+/// In Ensemble each side sums its copies at `1/√copies`: a steady 0.5 at
+/// mix 1 settles at `0.5 × √copies` (rule 3).
+#[test]
+fn ensemble_sums_its_copies_at_one_over_root_n() {
+    for copies in [2.0_f32, 4.0, 6.0] {
+        let changes = [
+            (ModulatedDelay::MODE, 1.0),
+            (ModulatedDelay::MIX, 1.0),
+            (ModulatedDelay::COPIES, copies),
+        ];
+        let out = render(&mut module(&changes), &vec![0.5; 9_600]);
+        let settled = out[9_599];
+        assert!((settled - 0.5 * copies.sqrt()).abs() < 1e-4, "{copies}: {settled}");
+    }
+}
+
+/// The Doubler's drift comes from its seed: the same seed gives the same
+/// bits at block sizes 1 and 512, and another seed another sound (rule 4).
+#[test]
+fn the_doubler_follows_its_seed_at_any_block_size() {
+    let input = sine_wave(330.0, 24_000);
+    let doubler = |seed: f32| module(&[(ModulatedDelay::MODE, 5.0), (ModulatedDelay::SEED, seed)]);
+    let one = render_in_blocks(&mut doubler(7.0), &input, 1);
+    let whole = render_in_blocks(&mut doubler(7.0), &input, 512);
+    assert_eq!(one, whole);
+    let other = render_in_blocks(&mut doubler(8.0), &input, 512);
+    assert_ne!(whole, other);
+}
+
+/// Flanger feedback at its most, either sign, on a full-scale square stays
+/// bounded: the soft limit on the write holds the loop (rule 5).
+#[test]
+fn feedback_at_its_most_stays_bounded() {
+    let square: Vec<f32> = (0..48_000)
+        .map(|n| if (n / 120) % 2 == 0 { 1.0 } else { -1.0 })
+        .collect();
+    for feedback in [MOST_FEEDBACK, -MOST_FEEDBACK] {
+        let changes = [
+            (ModulatedDelay::MODE, 2.0),
+            (ModulatedDelay::DELAY, 0.001),
+            (ModulatedDelay::FEEDBACK, feedback),
+        ];
+        let out = render(&mut module(&changes), &square);
+        let peak = out.iter().fold(0.0_f32, |peak, v| peak.max(v.abs()));
+        assert!(peak.is_finite() && peak < 2.5, "{feedback}: {peak}");
+    }
+}
+
+/// Feedback does nothing in Chorus: it is shown only in Flanger and
+/// Through-zero, and only they feed the copy back (rule 5).
+#[test]
+fn feedback_does_nothing_in_chorus() {
+    let input = sine_wave(440.0, 4_800);
+    let plain = render(&mut module(&[]), &input);
+    let fed = render(&mut module(&[(ModulatedDelay::FEEDBACK, 0.9)]), &input);
+    assert_eq!(plain, fed);
+}
+
+/// A change of mode fades over 30 ms: no step between two samples is much
+/// larger than the tone's own (rule 7).
+#[test]
+fn a_mode_change_fades() {
+    let input = sine_wave(220.0, 9_600);
+    let mut m = module(&[]);
+    let mut out = render(&mut m, &input[..4_800]);
+    m.set_param(ModulatedDelay::MODE, 4.0);
+    out.extend(render(&mut m, &input[4_800..]));
+    let own = (TAU * 220.0 / f64::from(RATE) * 0.5) as f32;
+    let step = out.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0_f32, f32::max);
+    assert!(step < 3.0 * own, "largest step {step}, a tone's own {own}");
+}
+
+/// A Mode value past the ends is held to the nearest mode, and NaN is
+/// Chorus.
+#[test]
+fn mode_values_are_held() {
+    assert_eq!(mode_index(-3.0), 0);
+    assert_eq!(mode_index(99.0), 5);
+    assert_eq!(mode_index(f32::NAN), 0);
+    assert_eq!(copy_count(f32::NAN), 3);
+    assert_eq!(copy_count(9.0), MOST_COPIES);
+}

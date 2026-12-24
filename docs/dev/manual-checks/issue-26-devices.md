@@ -4,16 +4,16 @@ A script for the two manual checks in [preferences.md](../../design/preferences.
 
 The automated tests already cover the logic with a fake host. This script checks what only real hardware shows: clicks, thumps, device names, and the real preferences file.
 
-`--record` saves what the engine rendered, before the device, so it cannot show a stream cut before the device played its fade. Where a click or thump at a stop is the question, the script also plays into a loopback device and records what reached it with `loom capture` ([audio QA, Device capture](../../design/audio-qa.md#device-capture)). Your ears still check the real interface and the built-in output.
+`--record` saves what the engine rendered, before the device, so it cannot show a stream cut before the device played its fade. Where a click or thump at a stop is the question, the script also plays into a loopback device and records what reached it with `kudelma capture` ([audio QA, Device capture](../../design/audio-qa.md#device-capture)). Your ears still check the real interface and the built-in output.
 
 ## What you need
 
 - The repository at the commit you are checking, with Rust installed.
 - Headphones or monitors. **Keep the volume low.** Part 1 plays noise far over full scale.
 - A USB audio interface that offers 96 kHz.
-- Two MIDI inputs. Call them **Keys** (the one you keep on) and **Pad** (the one you turn off). On macOS and Linux, the MIDI inputs part makes them as virtual controllers with `loom midi-port`, so no hardware is needed. On Linux this needs the ALSA sequencer: `/dev/snd/seq` must exist (`sudo modprobe snd-seq` if not). On Windows, use two MIDI controllers.
+- Two MIDI inputs. Call them **Keys** (the one you keep on) and **Pad** (the one you turn off). On macOS and Linux, the MIDI inputs part makes them as virtual controllers with `kudelma midi-port`, so no hardware is needed. On Linux this needs the ALSA sequencer: `/dev/snd/seq` must exist (`sudo modprobe snd-seq` if not). On Windows, use two MIDI controllers.
 - The built-in output of the computer (speakers or headphone jack).
-- A loopback device: BlackHole 2ch on macOS, or a PipeWire or PulseAudio null sink on Linux (`pactl load-module module-null-sink sink_name=loom-loop`, captured from its monitor). On Windows, skip the steps marked **(loopback)**.
+- A loopback device: BlackHole 2ch on macOS, or a PipeWire or PulseAudio null sink on Linux (`pactl load-module module-null-sink sink_name=kudelma-loop`, captured from its monitor). On Windows, skip the steps marked **(loopback)**.
 
 [Test devices](../test-devices.md) lists what to install on each system and the environment variables the tests and scripts read. A hardware test whose device is missing prints `skipped:`: write down each skip in Notes, because a skipped test checked nothing.
 
@@ -72,13 +72,13 @@ Notes (anything odd, with the step's name):
 **`build`: Build once.** All commands run from the repository root.
 
 ```sh
-cargo build --release -p loom-app -p loom-cli
+cargo build --release -p kudelma-app -p kudelma-cli
 ```
 
 **`list-devices`: List the devices.** Plug in the interface first, and on Windows both controllers.
 
 ```sh
-cargo run --release -p loom-cli -- devices
+cargo run --release -p kudelma-cli -- devices
 ```
 
 Write down the exact names of the built-in output, the interface, and the loopback device, and on Windows both controllers. The loopback is listed under both Audio outputs and Audio inputs.
@@ -87,32 +87,32 @@ Write down the exact names of the built-in output, the interface, and the loopba
 
 | System | File |
 |---|---|
-| macOS | `~/Library/Application Support/LoomDSP/preferences.ron` |
-| Windows | `%LOCALAPPDATA%\LoomDSP\preferences.ron` |
-| Linux | `$XDG_CONFIG_HOME/loomdsp/preferences.ron`, or `~/.config/loomdsp/preferences.ron` |
+| macOS | `~/Library/Application Support/Kudelma/preferences.ron` |
+| Windows | `%LOCALAPPDATA%\Kudelma\preferences.ron` |
+| Linux | `$XDG_CONFIG_HOME/kudelma/preferences.ron`, or `~/.config/kudelma/preferences.ron` |
 
 If the file exists, rename it to `preferences.ron.before-check`. Put it back at the end.
 
 **`device-tests`: Run the device tests.** One plays silent streams at 44.1, 48, 96, and 44.1 kHz on the interface and checks that each one runs. On macOS a stream at a new rate used to stop at once, so the app went silent after a sample rate change.
 
-The other two **(loopback)** play a DC offset into the loopback device with 4096-frame buffers, stop it, and capture what reached the device. One checks that the stop faded out. The other stops at a fixed 100 ms limit, as before the fix in #26, and checks that the capture shows the cut, so the first check is known to be able to fail. They are skipped when `LOOM_LOOPBACK` is not set.
+The other two **(loopback)** play a DC offset into the loopback device with 4096-frame buffers, stop it, and capture what reached the device. One checks that the stop faded out. The other stops at a fixed 100 ms limit, as before the fix in #26, and checks that the capture shows the cut, so the first check is known to be able to fail. They are skipped when `KUDELMA_LOOPBACK` is not set.
 
 Set the loopback's output volume to full first (on macOS: Audio MIDI Setup, BlackHole 2ch, Output, volume 1.0), so later steps can use fixed limits. The tests measure relative to the level, so they do not need it.
 
 ```sh
-LOOM_DEVICE="<part of the interface name>" LOOM_LOOPBACK="<part of the loopback name>" cargo test -p loom-host-desktop -- --ignored --test-threads=1
+KUDELMA_DEVICE="<part of the interface name>" KUDELMA_LOOPBACK="<part of the loopback name>" cargo test -p kudelma-host-desktop -- --ignored --test-threads=1
 ```
 
 On a PipeWire null sink, the cut check cannot pass: PipeWire plays out what it was handed after a stream closes, so a stop never cuts there ([audio QA, Device capture](../../design/audio-qa.md#device-capture)). Skip it there, and write "cut check skipped (PipeWire)" in Notes:
 
 ```sh
-LOOM_DEVICE="<part of the interface name>" LOOM_LOOPBACK=pipewire cargo test -p loom-host-desktop -- --ignored --test-threads=1 --skip a_fixed_100_ms_stop_limit_shows_as_a_cut
+KUDELMA_DEVICE="<part of the interface name>" KUDELMA_LOOPBACK=pipewire cargo test -p kudelma-host-desktop -- --ignored --test-threads=1 --skip a_fixed_100_ms_stop_limit_shows_as_a_cut
 ```
 
 On Windows, in PowerShell (there is no loopback on Windows yet, so the loopback tests skip):
 
 ```powershell
-$env:LOOM_DEVICE = "<part of the interface name>"; cargo test -p loom-host-desktop -- --ignored --test-threads=1
+$env:KUDELMA_DEVICE = "<part of the interface name>"; cargo test -p kudelma-host-desktop -- --ignored --test-threads=1
 ```
 
 On macOS, the first capture asks for microphone access for the terminal. Allow it: without it, input devices deliver silence, and the loopback tests fail with "the loopback delivered sound".
@@ -124,7 +124,7 @@ On macOS, the first capture asks for microphone access for the terminal. Allow i
 **`safety-window`: Open the window.**
 
 ```sh
-cargo run --release -p loom-app -- examples/dev/check-loud-noise.ron
+cargo run --release -p kudelma-app -- examples/dev/check-loud-noise.ron
 ```
 
 Press **Cmd+,** (macOS) or **Ctrl+,** (Windows, Linux).
@@ -151,7 +151,7 @@ Choose Low latency again before you go on, so the rest of the script runs in the
 **`drone-record`: Start the drone and record what the engine plays.**
 
 ```sh
-cargo run --release -p loom-app -- examples/dev/check-drone.ron --record target/check-device.wav
+cargo run --release -p kudelma-app -- examples/dev/check-drone.ron --record target/check-device.wav
 ```
 
 - Listen: a quiet steady tone (middle C) on the built-in output.
@@ -166,7 +166,7 @@ cargo run --release -p loom-app -- examples/dev/check-drone.ron --record target/
 If the interface's default rate is the same as the built-in output's, the recording keeps going. Quit the app now, then check the recording:
 
 ```sh
-cargo run --release -p loom-cli -- analyze target/check-device.wav --max-step 0.01
+cargo run --release -p kudelma-cli -- analyze target/check-device.wav --max-step 0.01
 ```
 
 - It passes (exit status 0) if the engine faded out and faded in. A failure names the time of the largest step. The recording holds what the engine plays, so it does not show the gap itself or a click added by the device. Your ears check those.
@@ -191,37 +191,37 @@ Either way, start the app again with the drone (`drone-record`, without `--recor
 
 | Variable | Set it to |
 |---|---|
-| `LOOM_DEVICE` | Part of your interface's name, as `loom devices` lists it |
-| `LOOM_RATE` | `96000`, or the highest rate the interface offers |
-| `LOOM_BUFFER` | The smallest buffer size the Buffer size list offers for the interface at that rate |
+| `KUDELMA_DEVICE` | Part of your interface's name, as `kudelma devices` lists it |
+| `KUDELMA_RATE` | `96000`, or the highest rate the interface offers |
+| `KUDELMA_BUFFER` | The smallest buffer size the Buffer size list offers for the interface at that rate |
 
 If one is not set, the script stops at the first line that needs it, names the variable, and the app exits with status 2. A rate or size the device does not offer gets an error that lists what it offers.
 
 ```sh
-LOOM_DEVICE="<part of the interface name>" LOOM_RATE=96000 LOOM_BUFFER=<smallest size> \
-  cargo run --release -p loom-app -- examples/dev/check-drone.ron --preferences target/check-prefs.ron --control-script examples/dev/check-devices-part-2.jsonl | jq -c 'if .snapshot then {id, audio} else . end'
+KUDELMA_DEVICE="<part of the interface name>" KUDELMA_RATE=96000 KUDELMA_BUFFER=<smallest size> \
+  cargo run --release -p kudelma-app -- examples/dev/check-drone.ron --preferences target/check-prefs.ron --control-script examples/dev/check-devices-part-2.jsonl | jq -c 'if .snapshot then {id, audio} else . end'
 ```
 
-On Windows, in PowerShell, set each variable first, for example `$env:LOOM_DEVICE = "<part of the name>"`.
+On Windows, in PowerShell, set each variable first, for example `$env:KUDELMA_DEVICE = "<part of the name>"`.
 
 `--preferences` keeps the real preferences file out of it. Each `audio` reply gives the "Playing on" line. Each `snapshot` gives `audio.callbacks` and `audio.advanced`. The step passes when every snapshot after a change has `advanced: true`, the right `rate` and `buffer`, and `stream_errors` that stays the same after the first second. If `advanced` is false, the device stopped calling back while the app said it played: the bug fixed in `settle_rate`.
 
 **`device-change-on-loopback`: (loopback) A device change, as the device played it.** Quit the app. Set the loopback to 48 kHz first (on macOS in Audio MIDI Setup). Both commands below use 48 kHz: `rate-96k` saved 96 kHz, and if the app switched the loopback's rate under the capture, the capture would end with an error. In one terminal, start a capture, then start the drone on the loopback:
 
 ```sh
-cargo run --release -p loom-cli -- capture --device "<loopback>" --sample-rate 48000 -o target/check-device-side.wav --seconds 30
+cargo run --release -p kudelma-cli -- capture --device "<loopback>" --sample-rate 48000 -o target/check-device-side.wav --seconds 30
 ```
 
 Wait for `Capturing "<loopback>" at <rate> Hz`, then in a second terminal:
 
 ```sh
-cargo run --release -p loom-app -- examples/dev/check-drone.ron --device "<loopback>" --sample-rate 48000 --buffer 4096
+cargo run --release -p kudelma-app -- examples/dev/check-drone.ron --device "<loopback>" --sample-rate 48000 --buffer 4096
 ```
 
 In Preferences, choose the interface, wait two seconds, choose the loopback again, wait two seconds, and quit, all within the 30 seconds. Wait for the capture in the first terminal to end. It must end with `Wrote <n> frames` and no `error:` line: a capture that dropped frames or saw a stream error proves nothing. Then:
 
 ```sh
-cargo run --release -p loom-cli -- analyze target/check-device-side.wav --max-step 0.01
+cargo run --release -p kudelma-cli -- analyze target/check-device-side.wav --max-step 0.01
 ```
 
 - It passes (exit status 0) if the old stream faded out on the loopback before it stopped, and the new one faded in. A device-side cut shows as a step near the drone's level.
@@ -236,7 +236,7 @@ This checks that the old engine fades out before it stops (output safety rule 14
 **`dc-safety-off`: Open a DC patch with output safety Off.** Quit the app, then:
 
 ```sh
-cargo run --release -p loom-app -- examples/dev/check-dc.ron --output-safety off --record target/check-dc.wav
+cargo run --release -p kudelma-app -- examples/dev/check-dc.ron --output-safety off --record target/check-dc.wav
 ```
 
 - Listen: almost nothing, maybe a soft thump at start on some devices. This is right: a constant is not a sound, only an offset that pushes the speaker cone out and holds it there. It plays on the interface at 96 kHz, as saved in Part 2.
@@ -251,7 +251,7 @@ The check patches are new on this branch, so another checkout of the repository 
 - Check the recording:
 
 ```sh
-cargo run --release -p loom-cli -- analyze target/check-dc.wav --max-step 0.01
+cargo run --release -p kudelma-cli -- analyze target/check-dc.wav --max-step 0.01
 ```
 
 It passes if every stop faded out. A hard stop from 0.5 would be a step of 0.5. A fade over 10 ms takes steps of about 0.001, and the drone's own largest step is under 0.008.
@@ -273,21 +273,21 @@ It passes if every stop faded out. A hard stop from 0.5 would be a step of 0.5. 
 Quit the app. Start the capture in one terminal:
 
 ```sh
-cargo run --release -p loom-cli -- capture --device "<loopback>" --sample-rate 48000 -o target/check-dc-device.wav --seconds 10
+cargo run --release -p kudelma-cli -- capture --device "<loopback>" --sample-rate 48000 -o target/check-dc-device.wav --seconds 10
 ```
 
 The capture runs at the loopback's current rate. The app's `--sample-rate 48000` switches the loopback to 48 kHz when it starts, so set the loopback to 48 kHz first (on macOS in Audio MIDI Setup), or the capture ends with an error. At 48 kHz a 4096-frame buffer is 85 ms long, as when Open clicked in #26. At 96 kHz the same buffer is short enough to hide the bug.
 
-Wait for `Capturing`, then in a second terminal. `loom capture` prints it once the loopback's first frames have arrived, so the first stop is in the file:
+Wait for `Capturing`, then in a second terminal. `kudelma capture` prints it once the loopback's first frames have arrived, so the first stop is in the file:
 
 ```sh
-cargo run --release -p loom-app -- examples/dev/check-dc.ron --output-safety off --device "<loopback>" --sample-rate 48000 --buffer 4096 --control-script target/check-stops.jsonl
+cargo run --release -p kudelma-app -- examples/dev/check-dc.ron --output-safety off --device "<loopback>" --sample-rate 48000 --buffer 4096 --control-script target/check-stops.jsonl
 ```
 
 When the capture has ended, with `Wrote <n> frames` and no `error:` line:
 
 ```sh
-cargo run --release -p loom-cli -- analyze target/check-dc-device.wav --max-step 0.01
+cargo run --release -p kudelma-cli -- analyze target/check-dc-device.wav --max-step 0.01
 ```
 
 - It passes if every stop faded out on the device: at the Open of the drone, at the Open of the DC patch, and at quit. A cut from the DC offset is a step of 0.5.
@@ -299,7 +299,7 @@ cargo run --release -p loom-cli -- analyze target/check-dc-device.wav --max-step
 **`choice-remembered`: Start again with the interface plugged in.**
 
 ```sh
-cargo run --release -p loom-app -- examples/dev/check-drone.ron
+cargo run --release -p kudelma-app -- examples/dev/check-drone.ron
 ```
 
 - Listen: the tone plays on the interface.
@@ -320,27 +320,27 @@ Quit, and plug the interface back in.
 **`make-keys-and-pad`: Make Keys and Pad.** On macOS and Linux, open two more terminals and start a virtual controller in each. Leave both running until the end of this part: the app finds MIDI inputs only when it starts, and on Linux a new port can get a new number.
 
 ```sh
-cargo run --release -p loom-cli -- midi-port "Loom Keys"
+cargo run --release -p kudelma-cli -- midi-port "Kudelma Keys"
 ```
 
 ```sh
-cargo run --release -p loom-cli -- midi-port "Loom Pad"
+cargo run --release -p kudelma-cli -- midi-port "Kudelma Pad"
 ```
 
-Each prints `MIDI input: <name>`. That is the name the app shows: `Loom Keys` on macOS, and something like `LoomDSP virtual:Loom Keys 128:0` on Linux. To play, type a line and press Enter: `on 60` holds middle C, `off 60` lets it go. A key stays held until you type its `off` line. Any controllers you have plugged in show in the app too. Leave them alone.
+Each prints `MIDI input: <name>`. That is the name the app shows: `Kudelma Keys` on macOS, and something like `Kudelma virtual:Kudelma Keys 128:0` on Linux. To play, type a line and press Enter: `on 60` holds middle C, `off 60` lets it go. A key stays held until you type its `off` line. Any controllers you have plugged in show in the app too. Leave them alone.
 
 On Windows, use the two hardware controllers. Where a step says "type `on 60` in Pad", hold middle C on Pad instead.
 
 **`virtual-midi-tests`: Run the virtual MIDI tests.** The same checks also run as tests, through two virtual ports the test makes itself. On macOS and Linux, run them once. Skip this on Windows.
 
 ```sh
-cargo test -p loom-host-desktop -p loom-app -- --ignored real_input
+cargo test -p kudelma-host-desktop -p kudelma-app -- --ignored real_input
 ```
 
 **`both-inputs`: Both inputs play.**
 
 ```sh
-cargo run --release -p loom-app -- patch-library/patches/subtractive.ron
+cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron
 ```
 
 - Type `on 60` in Keys, then `off 60`. Then the same in Pad. Both play the patch.
@@ -370,7 +370,7 @@ Quit the app. Press Ctrl+D in the Keys and Pad terminals to end them.
 
 ## When a step fails
 
-Write the step's name, what you heard or saw, and what you expected in Notes. Copy the status bar text exactly. For a click, record it again with `--record`, and capture it on the loopback if you can, and attach both `loom analyze` outputs. A click in the capture but not in the recording happened after the engine: in the stop, the stream, or the device. A failure the fake host cannot show, such as a device that opens and then refuses to start, is a new issue linked to #26.
+Write the step's name, what you heard or saw, and what you expected in Notes. Copy the status bar text exactly. For a click, record it again with `--record`, and capture it on the loopback if you can, and attach both `kudelma analyze` outputs. A click in the capture but not in the recording happened after the engine: in the stop, the stream, or the device. A failure the fake host cannot show, such as a device that opens and then refuses to start, is a new issue linked to #26.
 
 ## Control scripts for Parts 1, 3, 4, and 5
 
@@ -387,13 +387,13 @@ JSON replies show their results. Listening and unplugging still need a person.
   after the Part 2 script, so the recording uses the saved interface and rate.
   Check that the `open-drone` reply has `"ok": true` and that the recording
   contains the drone tone after the DC segment and before silence. Run
-  `loom analyze target/check-dc.wav --max-step 0.01` after the app exits.
+  `kudelma analyze target/check-dc.wav --max-step 0.01` after the app exits.
   All three checks must pass.
 - **`choice-remembered`:** Start `examples/dev/check-drone.ron` with
   `--preferences target/check-prefs.ron --control-script examples/dev/check-devices-part-4.jsonl`
   after the Part 2 script. Check the top-level `audio` field for the device, rate, buffer,
   and callback progress.
-- **`pad-stays-off`:** Start both MIDI controllers and set `LOOM_MIDI_PAD`
+- **`pad-stays-off`:** Start both MIDI controllers and set `KUDELMA_MIDI_PAD`
   to the full name of Pad. Start `patch-library/patches/subtractive.ron` with
   `--preferences target/check-midi.ron --control-script examples/dev/check-devices-part-5.jsonl`.
   Check each reply's `inputs` for the ports' open state. Restart the same patch
@@ -404,5 +404,5 @@ JSON replies show their results. Listening and unplugging still need a person.
 
 For `rate-96k` and `smallest-buffer`, record one run at each sample rate.
 A mid-run rate change ends `--record` as the audio QA spec says. To check
-the device-side fade, capture each rate separately with `loom capture` at
+the device-side fade, capture each rate separately with `kudelma capture` at
 the matching rate and apply the loopback check above.

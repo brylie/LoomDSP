@@ -4,7 +4,7 @@ Why a digital filter changes shape near the top of the range, why the EQ's bell 
 
 - **Kind:** explainer.
 - **Used by:** [Dynamics, EQ, and Crossover specification](../design/dynamics-eq-crossover.md).
-- **Code:** `Shape::gain_db` in `crates/loom-dsp/src/filter/eq.rs`, the matched bell in `crates/loom-dsp/src/filter/eq/matched.rs`, and EQ's response curve face (`response_db` in `crates/loom-modules/src/eq.rs`).
+- **Code:** `Shape::gain_db` in `crates/kudelma-dsp/src/filter/eq.rs`, the matched bell in `crates/kudelma-dsp/src/filter/eq/matched.rs`, and EQ's response curve face (`response_db` in `crates/kudelma-modules/src/eq.rs`).
 - **Sources:** R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020. M. Vicanek, ["Matched Second Order Digital Filters"](https://www.vicanek.de/articles/BiquadFits.pdf), 2016, which gives the matched bell and describes Orfanidis's design. K. J. Werner and R. McClellan, "Time-Varying Filter Stability and State Matrix Products", Proc. DAFx20in22, 2022.
 
 ## The top of the range is squeezed

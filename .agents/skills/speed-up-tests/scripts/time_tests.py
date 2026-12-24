@@ -8,7 +8,7 @@ Before a change:
 
 TESTS.txt holds one test per line: the nextest binary id, a space, and the
 test's name, as `cargo nextest list --workspace` gives them, for example
-`loom-modules::integration reverb::the_mix_is_equal_power`.
+`kudelma-modules::integration reverb::the_mix_is_equal_power`.
 
 After the change:
 

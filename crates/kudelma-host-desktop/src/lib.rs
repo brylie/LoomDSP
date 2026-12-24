@@ -1,0 +1,1489 @@
+//! Desktop audio and MIDI host for the Kudelma engine.
+//!
+//! This crate connects an [`Engine`] to a real audio device (through `cpal`)
+//! and MIDI input (through `midir`). It is the only place in the desktop app
+//! that knows about audio APIs, so it can be replaced per platform later
+//! without touching the engine (NFR-PORT-02, OQ-11).
+//!
+//! Phase 0 limits:
+//! - [`AudioInput`] feeds a separate input stream to the engine through a
+//!   bounded ring. [`Capture`] records an input device to a file for checks.
+//! - 32-bit float devices only. This covers CoreAudio, WASAPI shared mode,
+//!   and PipeWire/PulseAudio defaults.
+//! - MIDI ports are chosen at start, or opened and closed by name. Hot-plugging
+//!   comes in M1 (FR-MIDI-08).
+//!
+//! For development and tests, [`AudioOutput::clock`] plays the engine from
+//! a timer thread instead of a device, [`AudioOutput::stepped`] plays it only
+//! when a test asks and keeps every sample on a [`Tape`], and
+//! [`AudioOutput::record`] saves what the engine plays to a WAV file through
+//! a [`Recorder`] that can outlive many streams. A [`VirtualController`]
+//! plays MIDI into the app through a virtual port, on macOS and Linux.
+
+#![warn(missing_docs)]
+
+pub mod audio_file;
+pub mod audio_folder;
+mod capture;
+pub mod durable;
+mod midi_clock;
+mod midi_inputs;
+pub use midi_inputs::InputRegistry;
+pub mod opening;
+pub mod patch_file;
+mod record;
+pub mod scala_file;
+mod stepped;
+mod virtual_midi;
+pub use midi_clock::{ClockPorts, midi_clock_outputs};
+
+mod input;
+pub use input::AudioInput;
+pub use input::{InputError, microphone_access_denied};
+
+pub use capture::{Capture, CaptureReport};
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use kudelma_core::{Engine, MidiEvent, MidiSender};
+use kudelma_rt::ScopedFlushDenormals;
+pub use record::Recorder;
+use record::Tap;
+use std::fmt;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+pub use stepped::Tape;
+pub use virtual_midi::VirtualController;
+
+/// Errors from the desktop host.
+#[derive(Debug, thiserror::Error)]
+pub enum HostError {
+    /// No audio input device matched.
+    #[error("no audio input device found{}", .0.as_deref().map(|n| format!(" matching `{n}`")).unwrap_or_default())]
+    NoInputDevice(Option<String>),
+    /// The input device has no 32-bit float configuration.
+    #[error("audio device `{0}` does not support 32-bit float input")]
+    UnsupportedInputFormat(String),
+    /// No audio output device matched.
+    #[error("no audio output device found{}", .0.as_deref().map(|n| format!(" matching `{n}`")).unwrap_or_default())]
+    NoOutputDevice(Option<String>),
+    /// The device has no 32-bit float configuration.
+    #[error("audio device `{0}` does not support 32-bit float output, which Phase 0 requires")]
+    UnsupportedFormat(String),
+    /// The requested sample rate is not supported.
+    #[error("audio device `{device}` does not support {rate} Hz")]
+    UnsupportedSampleRate {
+        /// Device name.
+        device: String,
+        /// Requested rate.
+        rate: u32,
+    },
+    /// An error from the audio backend.
+    #[error("audio error: {0}")]
+    Audio(String),
+    /// An audio input stream could not open.
+    #[error(transparent)]
+    Input(#[from] InputError),
+    /// No MIDI input port matched.
+    #[error("no MIDI input port found{}", .0.as_deref().map(|n| format!(" matching `{n}`")).unwrap_or_default())]
+    NoMidiPort(Option<String>),
+    /// An error from the MIDI backend.
+    #[error("MIDI error: {0}")]
+    Midi(String),
+    /// The system cannot make virtual MIDI ports: Windows, or Linux
+    /// without the ALSA sequencer (`/dev/snd/seq`).
+    #[error("no MIDI service for virtual ports: {0}")]
+    NoMidiService(String),
+    /// The recording file could not be created or written.
+    #[error("recording: {0}")]
+    Record(String),
+}
+
+/// An error that prevented an audio stream from starting, returning the
+/// [`AudioOutput`] and [`Engine`] that could not be started.
+pub struct StartError {
+    /// The output device that could not start.
+    pub output: AudioOutput,
+    /// The engine that was to be played on `output`.
+    pub engine: Engine,
+    /// The error that stopped the stream from starting.
+    pub error: HostError,
+}
+
+impl fmt::Debug for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StartError")
+            .field("output", &self.output.name())
+            .field("error", &self.error)
+            .finish()
+    }
+}
+
+impl fmt::Display for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.error.fmt(f)
+    }
+}
+
+impl std::error::Error for StartError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
+}
+
+impl From<StartError> for HostError {
+    fn from(e: StartError) -> Self {
+        e.error
+    }
+}
+
+impl From<Box<StartError>> for HostError {
+    fn from(e: Box<StartError>) -> Self {
+        e.error
+    }
+}
+
+impl HostError {
+    /// True when the error means the hardware is not on this machine: no
+    /// device or port matched, or the system has none at all. Tests that
+    /// need hardware skip on these errors and fail on any other, so a
+    /// broken device still fails its test.
+    pub fn is_missing_hardware(&self) -> bool {
+        // A device that is here but cannot do what a test asks, such as a
+        // sample rate it does not offer, fails the test: the test should
+        // ask for what the device offers.
+        matches!(
+            self,
+            Self::NoOutputDevice(_)
+                | Self::NoInputDevice(_)
+                | Self::NoMidiPort(_)
+                | Self::NoMidiService(_)
+                | Self::Input(InputError::Unavailable { detail: None, .. })
+        )
+    }
+}
+
+fn audio_error(error: impl std::fmt::Display) -> HostError {
+    HostError::Audio(error.to_string())
+}
+
+/// How to choose and configure the audio output.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AudioOptions {
+    /// Case-insensitive part of the device name. `None` uses the default device.
+    pub device: Option<String>,
+    /// Match [`AudioOptions::device`] to the whole name, exactly, instead of
+    /// to a part of it. A choice saved from a list knows the full name.
+    pub exact: bool,
+    /// Requested sample rate. `None` uses the device default.
+    pub sample_rate: Option<u32>,
+    /// Requested buffer size in frames. `None` uses the device default.
+    pub buffer_size: Option<u32>,
+}
+
+/// Names of all audio output devices.
+pub fn output_device_names() -> Result<Vec<String>, HostError> {
+    let host = cpal::default_host();
+    let devices = host.output_devices().map_err(audio_error)?;
+    Ok(devices.map(|d| device_name(&d)).collect())
+}
+
+/// Names of all audio input devices.
+pub fn input_device_names() -> Result<Vec<String>, HostError> {
+    let host = cpal::default_host();
+    let devices = host.input_devices().map_err(audio_error)?;
+    Ok(devices.map(|d| device_name(&d)).collect())
+}
+
+/// The system default audio input's name, when one exists.
+pub fn default_input_device_name() -> Option<String> {
+    cpal::default_host()
+        .default_input_device()
+        .map(|device| device_name(&device))
+}
+
+/// The first of `devices` whose name contains `wanted`, ignoring case, or
+/// is exactly `wanted` if `exact`.
+fn find_device(mut devices: impl Iterator<Item = cpal::Device>, wanted: &str, exact: bool) -> Option<cpal::Device> {
+    if exact {
+        return devices.find(|d| device_name(d) == wanted);
+    }
+    let wanted = wanted.to_lowercase();
+    devices.find(|d| device_name(d).to_lowercase().contains(&wanted))
+}
+
+/// What an output device offers, for a settings window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputInfo {
+    /// Full device name.
+    pub name: String,
+    /// The rate the device uses when none is asked for, in Hz.
+    pub default_rate: u32,
+    /// Float configurations, each with the buffer sizes supported at its rates.
+    pub configs: Vec<OutputRange>,
+}
+
+/// Inclusive rates and buffer sizes from one backend configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputRange {
+    /// Lowest and highest sample rates in Hz.
+    pub rates: (u32, u32),
+    /// Lowest and highest frame counts, if the driver reports them.
+    pub buffer: Option<(u32, u32)>,
+}
+
+impl OutputRange {
+    /// The capabilities of one configuration reported by the driver.
+    fn from_backend(range: &cpal::SupportedStreamConfigRange) -> Self {
+        Self {
+            rates: (range.min_sample_rate(), range.max_sample_rate()),
+            buffer: buffer_bounds(range.buffer_size()),
+        }
+    }
+
+    /// Whether this configuration can run at the given sample rate.
+    pub fn offers_rate(&self, rate: u32) -> bool {
+        (self.rates.0..=self.rates.1).contains(&rate)
+    }
+}
+
+/// Inclusive buffer bounds when the backend reports them.
+fn buffer_bounds(size: &cpal::SupportedBufferSize) -> Option<(u32, u32)> {
+    match *size {
+        cpal::SupportedBufferSize::Range { min, max } => Some((min, max)),
+        cpal::SupportedBufferSize::Unknown => None,
+    }
+}
+
+/// The output devices, and the name of the system default.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Outputs {
+    /// Name of the system default output, if there is one.
+    pub default: Option<String>,
+    /// Every output device that works with 32-bit float.
+    pub devices: Vec<OutputInfo>,
+}
+
+/// Lists the output devices and what each offers. Asking can take a moment
+/// on some systems, so call it when a list is needed, not every frame.
+pub fn outputs() -> Result<Outputs, HostError> {
+    let host = cpal::default_host();
+    let default = host.default_output_device().map(|d| device_name(&d));
+    let mut devices = Vec::new();
+    for device in host.output_devices().map_err(audio_error)? {
+        // A device that cannot say what it offers cannot be chosen.
+        let (Ok(default_config), Ok(configs)) = (device.default_output_config(), device.supported_output_configs())
+        else {
+            continue;
+        };
+        let configs: Vec<_> = configs
+            .filter(|r| r.sample_format() == cpal::SampleFormat::F32)
+            .map(|r| OutputRange::from_backend(&r))
+            .collect();
+        if configs.is_empty() {
+            continue;
+        }
+        devices.push(OutputInfo {
+            name: device_name(&device),
+            default_rate: default_config.sample_rate(),
+            configs,
+        });
+    }
+    Ok(Outputs { default, devices })
+}
+
+/// One MIDI input as the app lists it (`docs/design/device-changes.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MidiInputInfo {
+    /// The system's name, made unique in the list: a second input with the
+    /// same name is `Pad (2)`, a third `Pad (3)`, by their order on the
+    /// system.
+    pub name: String,
+    /// The system's identity for the port, as an opaque text. A port that
+    /// comes back with a new identity is a new connection.
+    pub id: String,
+}
+
+/// Names made unique by order: the first `Pad` stays `Pad`, the second is
+/// `Pad (2)`, and so on. The system gives no better identity portably.
+pub fn unique_names(names: &[String]) -> Vec<String> {
+    let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    names
+        .iter()
+        .map(|name| {
+            let count = seen.entry(name.as_str()).or_insert(0);
+            *count += 1;
+            if *count == 1 {
+                name.clone()
+            } else {
+                format!("{name} ({count})")
+            }
+        })
+        .collect()
+}
+
+/// The inputs as listed: system names, in system order, made unique, each
+/// with its port identity. `ids` has one entry per name.
+pub fn input_infos(names: Vec<String>, ids: Vec<String>) -> Vec<MidiInputInfo> {
+    unique_names(&names)
+        .into_iter()
+        .zip(ids)
+        .map(|(name, id)| MidiInputInfo { name, id })
+        .collect()
+}
+
+/// Where the input listed as `name` is among `names`, the system names in
+/// system order. An error names the input when it is not there.
+pub fn find_input(names: &[String], name: &str) -> Result<usize, HostError> {
+    unique_names(names)
+        .iter()
+        .position(|n| n == name)
+        .ok_or_else(|| HostError::NoMidiPort(Some(name.to_string())))
+}
+
+/// The system names of a client's ports, in order.
+fn port_names(client: &midir::MidiInput, ports: &[midir::MidiInputPort]) -> Vec<String> {
+    ports
+        .iter()
+        .map(|port| client.port_name(port).unwrap_or_else(|_| "<unnamed port>".into()))
+        .collect()
+}
+
+/// The MIDI inputs now, with unique names and port identities.
+pub fn midi_inputs() -> Result<Vec<MidiInputInfo>, HostError> {
+    let client = midi_input()?;
+    let ports = client.ports();
+    Ok(input_infos(
+        port_names(&client, &ports),
+        ports.iter().map(|p| p.id()).collect(),
+    ))
+}
+
+/// Connects the MIDI input listed as `name` by [`midi_inputs`], with its
+/// events stamped as `input`, so the engine knows which notes it holds.
+pub fn connect_midi_input(
+    name: &str,
+    midi: SharedMidi,
+    input: kudelma_core::MidiInputId,
+) -> Result<MidiConnection, HostError> {
+    let client = midi_input()?;
+    let ports = client.ports();
+    let port = ports[find_input(&port_names(&client, &ports), name)?].clone();
+    let mut connection = open_port_as(client, &port, midi, input)?;
+    connection.port_name = name.to_string();
+    Ok(connection)
+}
+
+/// Names of all MIDI input ports.
+pub fn midi_input_names() -> Result<Vec<String>, HostError> {
+    Ok(midi_inputs()?.into_iter().map(|port| port.name).collect())
+}
+
+fn device_name(device: &cpal::Device) -> String {
+    device
+        .description()
+        .map(|d| d.name().to_string())
+        .unwrap_or_else(|_| "<unnamed device>".to_string())
+}
+
+/// Chooses a 32-bit float configuration for the device called `name`:
+/// its `default`, if that is float at the rate asked for, or else the first
+/// float range of `ranges` that holds the rate. `ranges` is only asked for
+/// when needed, because asking can take a moment. With no float range at
+/// the rate, the error is [`HostError::UnsupportedSampleRate`] if a rate
+/// was asked for, and `unsupported` of the name if not. A buffer size in
+/// `options` is fixed in the result.
+fn choose_config<I>(
+    name: &str,
+    default: cpal::SupportedStreamConfig,
+    ranges: impl FnOnce() -> Result<I, HostError>,
+    options: &AudioOptions,
+    unsupported: fn(String) -> HostError,
+) -> Result<cpal::StreamConfig, HostError>
+where
+    I: IntoIterator<Item = cpal::SupportedStreamConfigRange>,
+{
+    let rate = options.sample_rate.unwrap_or(default.sample_rate());
+    let accepts_buffer = |size: &cpal::SupportedBufferSize| {
+        options
+            .buffer_size
+            .zip(buffer_bounds(size))
+            .is_none_or(|(frames, (lo, hi))| (lo..=hi).contains(&frames))
+    };
+    let mut has_rate = default.sample_format() == cpal::SampleFormat::F32 && rate == default.sample_rate();
+    let supported = if has_rate && accepts_buffer(default.buffer_size()) {
+        default
+    } else {
+        ranges()?
+            .into_iter()
+            .find(|r| {
+                let matching_rate =
+                    r.sample_format() == cpal::SampleFormat::F32 && OutputRange::from_backend(r).offers_rate(rate);
+                has_rate |= matching_rate;
+                matching_rate && accepts_buffer(r.buffer_size())
+            })
+            .ok_or_else(|| {
+                if let Some(frames) = options.buffer_size.filter(|_| has_rate) {
+                    HostError::Audio(format!("{name} does not offer {frames} frames at {rate} Hz"))
+                } else if options.sample_rate.is_some() {
+                    HostError::UnsupportedSampleRate {
+                        device: name.to_string(),
+                        rate,
+                    }
+                } else {
+                    unsupported(name.to_string())
+                }
+            })?
+            .with_sample_rate(rate)
+    };
+    let mut config = supported.config();
+    if let Some(frames) = options.buffer_size {
+        config.buffer_size = cpal::BufferSize::Fixed(frames);
+    }
+    Ok(config)
+}
+
+/// A chosen audio output, not yet running.
+///
+/// Open the device first, so you know the sample rate to create the engine
+/// with. Then call [`AudioOutput::start`].
+pub struct AudioOutput {
+    kind: Kind,
+    name: String,
+    /// Where the stream sends what it plays, if it is recorded.
+    record: Option<Tap>,
+    midi_clock: Option<ClockPorts>,
+}
+
+/// What plays the engine.
+enum Kind {
+    Device {
+        device: cpal::Device,
+        config: cpal::StreamConfig,
+    },
+    /// A timer thread, with no device.
+    Clock { sample_rate: u32, block: u32 },
+    /// Played only when a test steps the tape, with no device.
+    Stepped { sample_rate: u32, block: u32, tape: Tape },
+}
+
+impl AudioOutput {
+    /// Chooses a device and a 32-bit float configuration.
+    pub fn open(options: &AudioOptions) -> Result<Self, HostError> {
+        let host = cpal::default_host();
+        let device = match &options.device {
+            None => host.default_output_device(),
+            Some(wanted) => find_device(host.output_devices().map_err(audio_error)?, wanted, options.exact),
+        }
+        .ok_or_else(|| HostError::NoOutputDevice(options.device.clone()))?;
+        let name = device_name(&device);
+
+        let default = device.default_output_config().map_err(audio_error)?;
+        let config = choose_config(
+            &name,
+            default,
+            || device.supported_output_configs().map_err(audio_error),
+            options,
+            HostError::UnsupportedFormat,
+        )?;
+        Ok(Self {
+            kind: Kind::Device { device, config },
+            name,
+            record: None,
+            midi_clock: None,
+        })
+    }
+
+    /// An output with no device: a timer thread plays the engine at
+    /// `sample_rate`, `block` frames at a time, and the sound goes nowhere.
+    /// For machines without audio, such as CI, and for agents: live values,
+    /// lights, and meters move as with a device.
+    pub fn clock(sample_rate: u32, block: u32) -> Self {
+        Self {
+            kind: Kind::Clock {
+                sample_rate: sample_rate.max(1),
+                block: block.max(1),
+            },
+            name: "no device (clock)".to_string(),
+            record: None,
+            midi_clock: None,
+        }
+    }
+
+    /// An output with no device that plays only when a test calls
+    /// [`Tape::step`], `block` frames at a time, and keeps every sample on
+    /// `tape`. Many streams can share one tape, one after another. Time is
+    /// counted in frames, never on the clock, so a test gives the same tape
+    /// on any machine (`docs/design/audio-qa.md`, Stepped test output).
+    pub fn stepped(sample_rate: u32, block: u32, tape: &Tape) -> Self {
+        Self {
+            kind: Kind::Stepped {
+                sample_rate: sample_rate.max(1),
+                block: block.max(1),
+                tape: tape.clone(),
+            },
+            name: "no device (stepped)".to_string(),
+            record: None,
+            midi_clock: None,
+        }
+    }
+
+    /// Gives the output another name, for an output with no device that
+    /// stands in for one in tests.
+    pub fn named(mut self, name: impl Into<String>) -> Self {
+        self.name = name.into();
+        self
+    }
+
+    /// Also sends what the engine plays to `recorder`, after what earlier
+    /// streams sent it. Refused when the recorder's sample rate is not this
+    /// output's: a WAV file has one rate.
+    pub fn record(&mut self, recorder: &Recorder) -> Result<(), HostError> {
+        let rate = self.sample_rate();
+        if recorder.sample_rate() != rate {
+            return Err(HostError::Record(format!(
+                "the recording is at {} Hz and the output at {rate} Hz",
+                recorder.sample_rate()
+            )));
+        }
+        self.record = Some(recorder.tap());
+        Ok(())
+    }
+
+    /// Device name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Sample rate in Hz. Create the engine with this rate.
+    pub fn sample_rate(&self) -> u32 {
+        match &self.kind {
+            Kind::Device { config, .. } => config.sample_rate,
+            Kind::Clock { sample_rate, .. } | Kind::Stepped { sample_rate, .. } => *sample_rate,
+        }
+    }
+
+    /// Number of output channels.
+    pub fn channels(&self) -> u16 {
+        match &self.kind {
+            Kind::Device { config, .. } => config.channels,
+            Kind::Clock { .. } | Kind::Stepped { .. } => 2,
+        }
+    }
+
+    /// Requested buffer size, if fixed.
+    pub fn buffer_size(&self) -> Option<u32> {
+        match &self.kind {
+            Kind::Device { config, .. } => match config.buffer_size {
+                cpal::BufferSize::Fixed(frames) => Some(frames),
+                cpal::BufferSize::Default => None,
+            },
+            Kind::Clock { block, .. } | Kind::Stepped { block, .. } => Some(*block),
+        }
+    }
+
+    /// Attaches the rig's clock outputs when this audio stream starts.
+    pub fn set_midi_clock(&mut self, ports: ClockPorts) {
+        self.midi_clock = Some(ports);
+    }
+
+    /// Starts audio. The engine moves to the audio thread. On failure,
+    /// [`StartError`] returns both the [`AudioOutput`] and the [`Engine`] so
+    /// the session can keep the engine and retry. It is boxed: the engine is
+    /// large, and every `Result` would otherwise carry its size.
+    pub fn start(mut self, engine: Engine) -> Result<RunningAudio, Box<StartError>> {
+        let stats = Arc::new(CallbackStats::default());
+        let sample_rate = self.sample_rate();
+        #[cfg(target_os = "macos")]
+        let (engine, mut restart_fade) = {
+            let mut engine = engine;
+            let sender = engine.restart_fade_sender();
+            (engine, sender)
+        };
+        let mut engine = engine;
+        let (clock_worker, clock_anchors) = self
+            .midi_clock
+            .clone()
+            .and_then(|ports| midi_clock::ClockWorker::spawn(&mut engine, ports))
+            .map_or((None, None), |(worker, anchors)| (Some(worker), Some(anchors)));
+        let mut render = Render::new(
+            engine,
+            usize::from(self.channels().max(1)),
+            sample_rate,
+            stats.clone(),
+            self.record.take(),
+        );
+        render.clock_anchors = clock_anchors;
+        // A late block on the clock cannot be heard: it is not a dropout.
+        render.count_overruns = matches!(self.kind, Kind::Device { .. });
+
+        let player = match self.kind {
+            Kind::Device { ref device, config } => {
+                let render_box = Box::new(render);
+                let render_ptr = Box::into_raw(render_box);
+                let ptr = RenderPtr(render_ptr);
+                let data_callback = move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+                    let stamp = info.timestamp();
+                    let latency = stamp.playback.duration_since(stamp.callback);
+                    // SAFETY: render_ptr is kept alive until StreamHandle drops.
+                    unsafe {
+                        ptr.render(data, latency);
+                    }
+                };
+                let error_stats = stats.clone();
+                let error_callback = move |error: cpal::Error| {
+                    // Printing here could block the audio thread on some backends.
+                    // Count it; the control thread reports it.
+                    error_stats.stream_error(error.kind());
+                };
+                #[cfg(target_os = "macos")]
+                let switched = settle_rate(device, &config);
+                #[cfg(target_os = "macos")]
+                stats.start_rate_switched.store(switched, Ordering::Relaxed);
+                let stream = match device.build_output_stream::<f32, _, _>(config, data_callback, error_callback, None)
+                {
+                    Ok(s) => s,
+                    Err(e) => {
+                        // SAFETY: stream was not created, callback will never run.
+                        let render = unsafe { *Box::from_raw(render_ptr) };
+                        let (engine, tap) = render.into_parts();
+                        self.record = tap;
+                        return Err(Box::new(StartError {
+                            output: self,
+                            engine,
+                            error: audio_error(e),
+                        }));
+                    }
+                };
+                if let Err(e) = stream.play() {
+                    drop(stream);
+                    // SAFETY: stream play failed, dropped stream; reclaiming Render box.
+                    let render = unsafe { *Box::from_raw(render_ptr) };
+                    let (engine, tap) = render.into_parts();
+                    self.record = tap;
+                    return Err(Box::new(StartError {
+                        output: self,
+                        engine,
+                        error: audio_error(e),
+                    }));
+                }
+                #[cfg(target_os = "macos")]
+                if switched && let Err(e) = resume_after_switch(&stream, &stats, &mut restart_fade) {
+                    drop(stream);
+                    // SAFETY: stream dropped; reclaiming Render box.
+                    let render = unsafe { *Box::from_raw(render_ptr) };
+                    let (engine, tap) = render.into_parts();
+                    self.record = tap;
+                    return Err(Box::new(StartError {
+                        output: self,
+                        engine,
+                        error: e,
+                    }));
+                }
+                Player::Device(StreamHandle {
+                    stream: Some(stream),
+                    render: render_ptr,
+                })
+            }
+            Kind::Clock { sample_rate, block } => match Clock::start(render, sample_rate, block) {
+                Ok(clock) => Player::Clock(clock),
+                Err(failed) => {
+                    let (render, e) = *failed;
+                    let (engine, tap) = render.into_parts();
+                    self.record = tap;
+                    return Err(Box::new(StartError {
+                        output: self,
+                        engine,
+                        error: e,
+                    }));
+                }
+            },
+            Kind::Stepped { block, tape, .. } => Player::Stepped(tape.attach(render, block as usize)),
+        };
+        Ok(RunningAudio {
+            player: Some(player),
+            _clock_worker: clock_worker,
+            stats,
+            name: self.name,
+            sample_rate,
+        })
+    }
+}
+
+/// How long [`settle_rate`] waits for the device to report its new rate.
+#[cfg(target_os = "macos")]
+const RATE_SETTLE_LIMIT: Duration = Duration::from_secs(1);
+
+/// How long [`resume_after_switch`] watches a new stream after a rate
+/// switch for the late notice of that switch.
+#[cfg(target_os = "macos")]
+const RATE_NOTICE_WINDOW: Duration = Duration::from_millis(500);
+
+/// Switches the device to the stream's sample rate before the stream is
+/// built, and waits until the device reports it. Does nothing when the
+/// device is at that rate already.
+///
+/// On macOS, building a stream at a new rate switches the device's rate,
+/// and the stream also listens for rate changes, which it treats as the
+/// device changing under it: it pauses. The notice of its own switch can
+/// arrive after it has started listening, so the new stream paused at once
+/// and the app went silent after a sample rate change. A short silent
+/// stream makes the switch first, so the real stream starts on a device
+/// that is already at its rate. Any error here is left for the real stream
+/// to report. Returns true if the rate was switched.
+///
+/// Some devices report the new rate before the notice is sent, so the
+/// notice can still pause the real stream: see [`resume_after_switch`].
+/// `docs/learn/stopping-a-stream.md` tells the story.
+#[cfg(target_os = "macos")]
+fn settle_rate(device: &cpal::Device, config: &cpal::StreamConfig) -> bool {
+    let current = || device.default_output_config().map(|c| c.sample_rate()).ok();
+    if current() == Some(config.sample_rate) {
+        return false;
+    }
+    let silence = |data: &mut [f32], _: &cpal::OutputCallbackInfo| data.fill(0.0);
+    if let Ok(stream) = device.build_output_stream::<f32, _, _>(*config, silence, |_| {}, None) {
+        drop(stream);
+    }
+    let started = Instant::now();
+    while current() != Some(config.sample_rate) && started.elapsed() < RATE_SETTLE_LIMIT {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    true
+}
+
+/// Queues the fade before the device can call back on a restarted stream.
+#[cfg(any(target_os = "macos", test))]
+fn restart_stream(
+    restart_fade: &mut kudelma_core::RestartFadeSender,
+    play: impl FnOnce() -> Result<(), HostError>,
+) -> Result<(), HostError> {
+    restart_fade.request();
+    play()
+}
+
+/// Starts the stream again each time it reports an error in the moments
+/// after a rate switch. A late notice of the switch pauses the stream (see
+/// [`settle_rate`]); starting it again is right, because this stream made
+/// the switch. A rate change from outside later on still pauses it.
+/// Fails if the stream cannot be started again, so the caller does not
+/// get a stream that stays silent.
+#[cfg(target_os = "macos")]
+fn resume_after_switch(
+    stream: &cpal::Stream,
+    stats: &CallbackStats,
+    restart_fade: &mut kudelma_core::RestartFadeSender,
+) -> Result<(), HostError> {
+    let started = Instant::now();
+    // From zero, not from the count now: the stats are this stream's own,
+    // so an error already counted came after its first `play` and paused it.
+    let mut errors = 0;
+    while started.elapsed() < RATE_NOTICE_WINDOW {
+        let now = stats.stream_errors.load(Ordering::Relaxed);
+        if now != errors {
+            errors = now;
+            restart_stream(restart_fade, || stream.play().map_err(audio_error))?;
+            stats.start_restarts.fetch_add(1, Ordering::Relaxed);
+            stats.clear_dead();
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    stats.clear_dead();
+    Ok(())
+}
+
+/// Renders the engine into interleaved output buffers, and records it if
+/// asked. Runs on the audio thread: it must not allocate (NFR-RT-01).
+pub(crate) struct Render {
+    engine: Engine,
+    left: Vec<f32>,
+    right: Vec<f32>,
+    channels: usize,
+    sample_rate: f64,
+    stats: Arc<CallbackStats>,
+    tap: Option<Tap>,
+    /// Count blocks that took longer than their duration as overruns.
+    count_overruns: bool,
+    clock_anchors: Option<rtrb::Producer<midi_clock::Anchor>>,
+}
+
+/// Frames the scratch buffers hold. Larger device buffers are rendered in
+/// parts.
+const SCRATCH: usize = 8192;
+
+impl Render {
+    fn new(engine: Engine, channels: usize, sample_rate: u32, stats: Arc<CallbackStats>, tap: Option<Tap>) -> Self {
+        // Pre-allocate scratch buffers before audio starts.
+        Self {
+            engine,
+            left: vec![0.0; SCRATCH],
+            right: vec![0.0; SCRATCH],
+            channels,
+            sample_rate: f64::from(sample_rate),
+            stats,
+            tap,
+            count_overruns: true,
+            clock_anchors: None,
+        }
+    }
+
+    pub(crate) fn render(&mut self, data: &mut [f32]) {
+        self.render_at(data, Duration::ZERO);
+    }
+
+    /// Renders with the device's reported output latency.
+    fn render_at(&mut self, data: &mut [f32], latency: Duration) {
+        let _ftz = ScopedFlushDenormals::new();
+        let started = Instant::now();
+        if let Some(anchors) = &mut self.clock_anchors {
+            let _ = anchors.push(midi_clock::Anchor {
+                frame: self.engine.rendered_frames(),
+                playback: started + latency,
+            });
+        }
+        let channels = self.channels;
+        let frames = data.len() / channels;
+        // A buffer that starts silent stays silent: the fade-out has ended.
+        if self.engine.is_silent() {
+            self.stats.silent_buffers.fetch_add(1, Ordering::Relaxed);
+        }
+
+        let mut done = 0;
+        while done < frames {
+            let n = (frames - done).min(SCRATCH);
+            let (left, right) = (&mut self.left[..n], &mut self.right[..n]);
+            self.engine.process(left, right);
+            if let Some(tap) = &mut self.tap {
+                tap.push(left, right);
+            }
+            let out = &mut data[done * channels..(done + n) * channels];
+            for (frame, (l, r)) in out.chunks_exact_mut(channels).zip(left.iter().zip(right.iter())) {
+                if channels == 1 {
+                    frame[0] = 0.5 * (l + r);
+                } else {
+                    frame[0] = *l;
+                    frame[1] = *r;
+                    frame[2..].fill(0.0);
+                }
+            }
+            done += n;
+        }
+
+        let budget = frames as f64 / self.sample_rate;
+        let load = started.elapsed().as_secs_f64() / budget.max(1e-9);
+        self.stats.record(frames, load, self.count_overruns);
+    }
+
+    /// Takes the engine and recording tap back, for returning them when an
+    /// audio output fails to start.
+    pub(crate) fn into_parts(self) -> (Engine, Option<Tap>) {
+        (self.engine, self.tap)
+    }
+}
+
+/// Wrapper for passing raw pointer to the audio callback closure or clock thread.
+struct RenderPtr(*mut Render);
+
+// SAFETY: Rendering access is exclusive to the audio callback or clock thread, respectively,
+// and stream teardown or thread joining completes before Render is reclaimed.
+unsafe impl Send for RenderPtr {}
+
+impl RenderPtr {
+    /// Calls render on the underlying Render pointer.
+    unsafe fn render(&self, data: &mut [f32], latency: Duration) {
+        // SAFETY: caller guarantees the pointee is valid and exclusively accessed.
+        unsafe {
+            (*self.0).render_at(data, latency);
+        }
+    }
+}
+
+/// Keeps a cpal stream and its render state alive until dropped.
+struct StreamHandle {
+    stream: Option<cpal::Stream>,
+    render: *mut Render,
+}
+
+impl Drop for StreamHandle {
+    fn drop(&mut self) {
+        drop(self.stream.take());
+        // SAFETY: the stream is dropped, stopping the audio callback, so no other thread accesses render.
+        unsafe {
+            drop(Box::from_raw(self.render));
+        }
+    }
+}
+
+/// What keeps audio playing. Never read: dropping it stops audio.
+#[expect(dead_code, reason = "kept alive until RunningAudio drops")]
+enum Player {
+    Device(StreamHandle),
+    Clock(Clock),
+    Stepped(stepped::Attached),
+}
+
+/// A timer thread that plays the engine in real time, with no device.
+struct Clock {
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+    render: *mut Render,
+}
+
+impl Clock {
+    /// On failure, hands the render back with the error, boxed because the
+    /// render holds the whole engine.
+    fn start(render: Render, sample_rate: u32, block: u32) -> Result<Self, Box<(Render, HostError)>> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
+        let mut buffer = vec![0.0f32; block as usize * 2];
+        let period = Duration::from_secs_f64(f64::from(block) / f64::from(sample_rate));
+        let render_box = Box::new(render);
+        let render_ptr = Box::into_raw(render_box);
+        let ptr = RenderPtr(render_ptr);
+        let thread = match std::thread::Builder::new()
+            .name("kudelma-audio-clock".to_string())
+            .spawn(move || {
+                let mut next = Instant::now();
+                while !thread_stop.load(Ordering::Relaxed) {
+                    // SAFETY: render_ptr stays valid until Clock drops.
+                    unsafe {
+                        ptr.render(&mut buffer, Duration::ZERO);
+                    }
+                    next += period;
+                    let now = Instant::now();
+                    if next > now {
+                        std::thread::sleep(next - now);
+                    } else if now - next > Duration::from_secs(1) {
+                        // The thread was held up (a debugger, a sleeping
+                        // laptop): carry on from now instead of catching up.
+                        next = now;
+                    }
+                }
+            }) {
+            Ok(thread) => thread,
+            Err(e) => {
+                // SAFETY: thread spawn failed, so the raw pointer was never used on another thread.
+                let render = unsafe { *Box::from_raw(render_ptr) };
+                return Err(Box::new((render, audio_error(e))));
+            }
+        };
+        Ok(Self {
+            stop,
+            thread: Some(thread),
+            render: render_ptr,
+        })
+    }
+}
+
+impl Drop for Clock {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+        // SAFETY: the clock thread has joined, so render is no longer accessed by any thread.
+        unsafe {
+            drop(Box::from_raw(self.render));
+        }
+    }
+}
+
+/// Buffers of silence the device must be handed after the engine reports
+/// silence, before the stream stops (output safety, rule 14). The engine
+/// renders ahead of what the device plays, so stopping at the report could
+/// drop the end of the fade.
+pub const SILENT_BUFFERS_BEFORE_STOP: u64 = 2;
+
+/// The shortest limit [`RunningAudio::stop`] waits for the fade-out. With
+/// large buffers it waits longer: see [`stop_limit`].
+pub const STOP_LIMIT: Duration = Duration::from_millis(100);
+
+/// Buffers a stop needs, on top of the fade itself: one while the fade-out
+/// request waits for the next callback, one that renders the fade, and the
+/// silent ones after it.
+const BUFFERS_PER_STOP: u64 = 2 + SILENT_BUFFERS_BEFORE_STOP;
+
+/// How long a stop may wait for the fade-out with buffers of `frames` at
+/// `sample_rate`: `minimum`, or the fade plus four buffers
+/// if that is longer (output safety, rule 14). A fixed limit cut streams
+/// with large buffers before the fade reached the device, which clicked.
+/// `docs/learn/stopping-a-stream.md` explains the count.
+pub fn stop_limit(minimum: Duration, frames: u64, sample_rate: u32) -> Duration {
+    let buffers = (BUFFERS_PER_STOP * frames) as f64 / f64::from(sample_rate.max(1));
+    let needed = Duration::from_secs_f64(f64::from(kudelma_core::safety::FADE_SECONDS) + buffers);
+    minimum.max(needed)
+}
+
+/// Audio that is playing. Audio stops when this is dropped. To stop
+/// without a click, ask the engine to fade out
+/// ([`kudelma_core::Controller::fade_out`]) and call [`RunningAudio::stop`].
+pub struct RunningAudio {
+    player: Option<Player>,
+    _clock_worker: Option<midi_clock::ClockWorker>,
+    stats: Arc<CallbackStats>,
+    name: String,
+    sample_rate: u32,
+}
+
+impl RunningAudio {
+    /// Stops audio once the engine has faded out: after it reported silence
+    /// and the device was handed [`SILENT_BUFFERS_BEFORE_STOP`] more
+    /// buffers, or at the limit, whichever comes first. The limit is
+    /// `limit`, or longer for large buffers ([`stop_limit`]). Returns true
+    /// if it stopped on the silence. Ask the engine to fade out first.
+    ///
+    /// A stepped output plays the blocks itself, and counts the limit in
+    /// frames at its sample rate instead of waiting on the clock.
+    pub fn stop(self, limit: Duration) -> bool {
+        let sample_rate = self.sample_rate;
+        self.stop_within(|frames| stop_limit(limit, frames, sample_rate))
+    }
+
+    /// [`RunningAudio::stop`], with the limit for buffers of a number of
+    /// frames given by `limit`.
+    fn stop_within(mut self, limit: impl Fn(u64) -> Duration) -> bool {
+        if let Some(Player::Stepped(attached)) = &self.player {
+            let limit = limit(attached.block() as u64);
+            let limit = (limit.as_secs_f64() * f64::from(self.sample_rate)).ceil() as usize;
+            let stats = self.stats.clone();
+            let silent = attached.play_until(limit, || {
+                stats.silent_buffers.load(Ordering::Relaxed) >= SILENT_BUFFERS_BEFORE_STOP
+            });
+            self.player = None;
+            return silent;
+        }
+        let started = Instant::now();
+        let silent = loop {
+            if self.stats.silent_buffers.load(Ordering::Relaxed) >= SILENT_BUFFERS_BEFORE_STOP {
+                break true;
+            }
+            // The largest buffer so far: the device may not have asked for
+            // one yet, or may ask for larger ones than at first.
+            let frames = self.stats.largest_buffer.load(Ordering::Relaxed);
+            if started.elapsed() >= limit(frames) {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        self.player = None;
+        silent
+    }
+
+    /// Callback timing counters.
+    pub fn stats(&self) -> &Arc<CallbackStats> {
+        &self.stats
+    }
+
+    /// Device name.
+    pub fn device_name(&self) -> &str {
+        &self.name
+    }
+
+    /// Sample rate in Hz.
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    /// True when the stream encountered an error that stopped it (e.g. device
+    /// was disconnected).
+    pub fn is_dead(&self) -> bool {
+        self.stats.is_dead()
+    }
+
+    /// Marks the stream as dead (e.g. when tests simulate device loss).
+    pub fn mark_dead(&self) {
+        self.stats.mark_dead();
+    }
+
+    /// Stops audio immediately without waiting for a fade-out. Used when the
+    /// device was lost or disconnected and no fade-out is possible (output
+    /// safety, rule 14).
+    pub fn stop_immediate(mut self) {
+        self.player = None;
+    }
+}
+
+/// Audio callback timing, updated by the audio thread.
+///
+/// "Load" is the time spent in the callback divided by the time the buffer
+/// represents. Above 100% the callback missed its deadline (an overrun),
+/// which is very likely an audible dropout.
+#[derive(Debug, Default)]
+pub struct CallbackStats {
+    callbacks: AtomicU64,
+    frames: AtomicU64,
+    overruns: AtomicU64,
+    stream_errors: AtomicU64,
+    /// Overload notices before the first callback.
+    start_overloads: AtomicU64,
+    /// Whether startup had to switch the device sample rate.
+    start_rate_switched: AtomicBool,
+    /// Restarts after a late rate-switch notice.
+    start_restarts: AtomicU64,
+    /// Highest load seen, in parts per thousand.
+    max_load_permille: AtomicU64,
+    /// Highest load since the watcher last took a reading.
+    peak_since_read_permille: AtomicU64,
+    /// Load of the latest callback, in parts per thousand.
+    last_load_permille: AtomicU64,
+    smallest_buffer: AtomicU64,
+    largest_buffer: AtomicU64,
+    /// Buffers rendered after the engine reported silence.
+    silent_buffers: AtomicU64,
+    /// True when the stream encountered a fatal error (e.g. device unplugged).
+    stream_dead: AtomicBool,
+}
+
+/// A copy of [`CallbackStats`] at one moment.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StatsSnapshot {
+    /// Callbacks so far.
+    pub callbacks: u64,
+    /// Frames rendered so far.
+    pub frames: u64,
+    /// Callbacks that took longer than their buffer duration.
+    pub overruns: u64,
+    /// Errors reported by the audio backend (for example xruns), except
+    /// the overload notices in `start_overloads`.
+    pub stream_errors: u64,
+    /// Overload notices (xruns) that arrived before the stream's first
+    /// callback. No audio was rendered yet, so none was dropped: they are
+    /// not dropouts. macOS sends one as a stream starts with a very small
+    /// buffer, while the device switches to it.
+    pub start_overloads: u64,
+    /// Whether startup had to switch the device sample rate.
+    pub start_rate_switched: bool,
+    /// Restarts after a late rate-switch notice during stream startup.
+    pub start_restarts: u64,
+    /// Highest load seen (1.0 = 100% of the time budget).
+    pub max_load: f64,
+    /// Load of the latest callback.
+    pub last_load: f64,
+    /// Smallest buffer the device asked for, in frames.
+    pub smallest_buffer: u64,
+    /// Largest buffer the device asked for, in frames.
+    pub largest_buffer: u64,
+    /// Buffers handed to the device after the engine faded out to silence.
+    pub silent_buffers: u64,
+    /// True if the stream encountered an error that stopped it.
+    pub is_dead: bool,
+}
+
+impl CallbackStats {
+    /// Counts an error the backend reported. An overload notice before the
+    /// first callback goes to `start_overloads`, not `stream_errors`: the
+    /// stream had rendered nothing, so nothing was lost (panels.md, Audio
+    /// load and dropouts). Every other error is a stream error, and non-xrun
+    /// errors mark the stream as dead.
+    fn stream_error(&self, kind: cpal::ErrorKind) {
+        if kind == cpal::ErrorKind::Xrun && self.callbacks.load(Ordering::Relaxed) == 0 {
+            self.start_overloads.fetch_add(1, Ordering::Relaxed);
+        } else {
+            self.stream_errors.fetch_add(1, Ordering::Relaxed);
+            if kind != cpal::ErrorKind::Xrun && kind != cpal::ErrorKind::DeviceChanged {
+                self.stream_dead.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// True if the stream encountered an error that stopped it.
+    pub fn is_dead(&self) -> bool {
+        self.stream_dead.load(Ordering::Relaxed)
+    }
+
+    /// Marks the stream as dead.
+    pub fn mark_dead(&self) {
+        self.stream_dead.store(true, Ordering::Relaxed);
+    }
+
+    /// Clears the dead flag (used when a stream successfully recovers,
+    /// such as after a sample rate switch).
+    pub fn clear_dead(&self) {
+        self.stream_dead.store(false, Ordering::Relaxed);
+    }
+
+    fn record(&self, frames: usize, load: f64, count_overrun: bool) {
+        let permille = (load * 1000.0) as u64;
+        self.callbacks.fetch_add(1, Ordering::Relaxed);
+        self.frames.fetch_add(frames as u64, Ordering::Relaxed);
+        self.last_load_permille.store(permille, Ordering::Relaxed);
+        self.max_load_permille.fetch_max(permille, Ordering::Relaxed);
+        self.peak_since_read_permille.fetch_max(permille, Ordering::Relaxed);
+        if count_overrun && load > 1.0 {
+            self.overruns.fetch_add(1, Ordering::Relaxed);
+        }
+        let frames = frames as u64;
+        self.largest_buffer.fetch_max(frames, Ordering::Relaxed);
+        let smallest = self.smallest_buffer.load(Ordering::Relaxed);
+        if smallest == 0 || frames < smallest {
+            self.smallest_buffer.store(frames, Ordering::Relaxed);
+        }
+    }
+
+    /// Takes the peak across every callback since the previous read.
+    pub fn take_peak_since_read(&self) -> f64 {
+        self.peak_since_read_permille.swap(0, Ordering::Relaxed) as f64 / 1000.0
+    }
+
+    /// Reads all counters.
+    pub fn snapshot(&self) -> StatsSnapshot {
+        StatsSnapshot {
+            callbacks: self.callbacks.load(Ordering::Relaxed),
+            frames: self.frames.load(Ordering::Relaxed),
+            overruns: self.overruns.load(Ordering::Relaxed),
+            stream_errors: self.stream_errors.load(Ordering::Relaxed),
+            start_overloads: self.start_overloads.load(Ordering::Relaxed),
+            start_rate_switched: self.start_rate_switched.load(Ordering::Relaxed),
+            start_restarts: self.start_restarts.load(Ordering::Relaxed),
+            max_load: self.max_load_permille.load(Ordering::Relaxed) as f64 / 1000.0,
+            last_load: self.last_load_permille.load(Ordering::Relaxed) as f64 / 1000.0,
+            smallest_buffer: self.smallest_buffer.load(Ordering::Relaxed),
+            largest_buffer: self.largest_buffer.load(Ordering::Relaxed),
+            silent_buffers: self.silent_buffers.load(Ordering::Relaxed),
+            is_dead: self.stream_dead.load(Ordering::Relaxed),
+        }
+    }
+}
+
+/// The engine's MIDI input, shared by every MIDI port and by the UI (for
+/// example an on-screen "hold note" button).
+///
+/// The engine's MIDI queue has a single producer, so senders take turns
+/// through a mutex. Only MIDI and UI threads lock it; the audio thread reads
+/// the queue without locks, so real-time rules are kept (NFR-RT-01).
+pub type SharedMidi = Arc<Mutex<MidiIngress>>;
+
+/// The current engine sender and physical inputs' retained MPE announcements.
+/// This state belongs to the rig, never the patch or the audio thread.
+pub struct MidiIngress {
+    sender: MidiSender,
+    config: kudelma_core::MidiConfigTable,
+}
+
+impl MidiIngress {
+    /// Replaces the engine and seeds it before another thread can send an event.
+    pub fn replace(&mut self, mut sender: MidiSender) {
+        // A fresh sender's snapshot queue is empty. Failure indicates host misuse.
+        assert!(
+            sender.seed_config(Box::new(self.config.clone())).is_ok(),
+            "new engine already seeded"
+        );
+        self.sender = sender;
+    }
+
+    /// Clears configuration when a physical input closes or starts a new connection.
+    pub fn clear_input(&mut self, input: kudelma_core::MidiInputId) {
+        self.config.clear(input.0);
+    }
+
+    /// Caches only events accepted by the engine's ingress queue.
+    pub fn send(&mut self, event: MidiEvent) -> bool {
+        let accepted = self.sender.send(event);
+        if accepted {
+            self.config.follow(&event);
+        }
+        accepted
+    }
+}
+
+/// Wraps a [`MidiSender`] so several threads can send through it.
+pub fn share_midi(sender: MidiSender) -> SharedMidi {
+    Arc::new(Mutex::new(MidiIngress {
+        sender,
+        config: kudelma_core::MidiConfigTable::default(),
+    }))
+}
+
+/// Sends one event through a shared sender. Returns false if the queue was
+/// full.
+pub fn send_midi(midi: &SharedMidi, event: MidiEvent) -> bool {
+    // A panic on another sending thread poisons the lock. The sender is only
+    // a queue producer with no state that a panic could leave half-changed,
+    // so keep using it instead of silently dropping all later MIDI.
+    midi.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .send(event)
+}
+
+/// Which notes are held, one bit per note on each of the 16 channels. A
+/// MIDI input and a virtual controller each keep one, so each can release
+/// exactly the notes it holds.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct HeldNotes([u128; 16]);
+
+impl HeldNotes {
+    /// Follows one MIDI message: a note on holds its note, and a note off
+    /// (or a note on with velocity 0) lets it go. Other messages change
+    /// nothing.
+    pub fn track(&mut self, bytes: &[u8]) {
+        if let [status, note, velocity] = *bytes
+            && note < 128
+        {
+            let bit = 1u128 << note;
+            let held = &mut self.0[usize::from(status & 0x0F)];
+            match status & 0xF0 {
+                0x90 if velocity > 0 => *held |= bit,
+                0x80 | 0x90 => *held &= !bit,
+                _ => {}
+            }
+        }
+    }
+
+    /// The held notes as `(channel, note)`, in order. The iterator owns a
+    /// copy, so the caller can send, and change what is held, while it walks.
+    pub fn notes(&self) -> impl Iterator<Item = (u8, u8)> + use<> {
+        let held = self.0;
+        (0..16u8).flat_map(move |channel| {
+            (0..128u8)
+                .filter(move |&note| held[usize::from(channel)] & (1u128 << note) != 0)
+                .map(move |note| (channel, note))
+        })
+    }
+
+    /// The held notes, as [`notes`](Self::notes) gives them. None is held
+    /// after.
+    pub fn take(&mut self) -> impl Iterator<Item = (u8, u8)> + use<> {
+        let notes = self.notes();
+        *self = Self::default();
+        notes
+    }
+
+    /// True if any note is held.
+    pub fn any(&self) -> bool {
+        self.0.iter().any(|&h| h != 0)
+    }
+}
+
+/// One MIDI input's path into the engine. It remembers which notes are held
+/// on that input, so closing the input can release them.
+pub struct MidiInputState {
+    midi: SharedMidi,
+    held: HeldNotes,
+    /// Stamped on every event, so the engine can tell inputs apart.
+    input: kudelma_core::MidiInputId,
+}
+
+impl MidiInputState {
+    /// A path into `midi` with no notes held, for a source the engine does
+    /// not track.
+    pub fn new(midi: SharedMidi) -> Self {
+        Self::for_input(midi, kudelma_core::MidiInputId(0))
+    }
+
+    /// A path into `midi` whose events are stamped as `input`. Open the
+    /// input on the engine first ([`kudelma_core::Controller::open_midi_input`]).
+    pub fn for_input(midi: SharedMidi, input: kudelma_core::MidiInputId) -> Self {
+        Self {
+            midi,
+            held: HeldNotes::default(),
+            input,
+        }
+    }
+
+    /// Sends one message from the input to the engine, applied at the start
+    /// of the next audio buffer. SysEx and longer messages are dropped.
+    pub fn receive(&mut self, bytes: &[u8]) {
+        self.receive_stamped(bytes, None);
+    }
+
+    /// Receives live MIDI with its backend-provided arrival time.
+    fn receive_stamped(&mut self, bytes: &[u8], arrival_micros: Option<u64>) {
+        let Some(&status) = bytes.first() else { return };
+        if status == 0xF0 || bytes.len() > 3 {
+            return;
+        }
+        // Frame 0: applied at the start of the next audio buffer
+        // (NFR-PERF-07). Sub-buffer timestamps come later.
+        let mut event = MidiEvent::from_bytes(0, bytes).from_input(self.input);
+        event.arrival_micros = arrival_micros;
+        if send_midi(&self.midi, event) {
+            self.held.track(bytes);
+        }
+    }
+
+    /// Sends a note off for every note held on this input.
+    pub fn release_all(&mut self) {
+        for (channel, note) in self.held.take() {
+            send_midi(&self.midi, MidiEvent::note_off(0, channel, note).from_input(self.input));
+        }
+    }
+
+    /// True if any note is held on this input.
+    pub fn holds_notes(&self) -> bool {
+        self.held.any()
+    }
+}
+
+/// An open MIDI input. MIDI stops when this is dropped. [`close`] it to
+/// also release the notes held on it.
+///
+/// [`close`]: MidiConnection::close
+pub struct MidiConnection {
+    connection: midir::MidiInputConnection<MidiInputState>,
+    port_name: String,
+    port_id: String,
+}
+
+impl MidiConnection {
+    /// Name of the connected port.
+    pub fn port_name(&self) -> &str {
+        &self.port_name
+    }
+
+    /// The system's identity for the port, as [`MidiInputInfo::id`].
+    pub fn port_id(&self) -> &str {
+        &self.port_id
+    }
+
+    /// Closes the input, then releases the notes that were held on it, so
+    /// none hangs.
+    pub fn close(self) {
+        let (_, mut state) = self.connection.close();
+        state.release_all();
+    }
+}
+
+fn midi_input() -> Result<midir::MidiInput, HostError> {
+    let mut input = midir::MidiInput::new("Kudelma").map_err(|e| HostError::Midi(e.to_string()))?;
+    // System messages such as clock are passed through; the engine ignores
+    // what it does not use. Only SysEx is filtered out.
+    input.ignore(midir::Ignore::Sysex);
+    Ok(input)
+}
+
+fn open_port_as(
+    input: midir::MidiInput,
+    port: &midir::MidiInputPort,
+    midi: SharedMidi,
+    id: kudelma_core::MidiInputId,
+) -> Result<MidiConnection, HostError> {
+    let port_name = input.port_name(port).unwrap_or_else(|_| "<unnamed port>".into());
+    let port_id = port.id();
+    let connection = input
+        .connect(
+            port,
+            "kudelma-in",
+            |timestamp, bytes, state: &mut MidiInputState| state.receive_stamped(bytes, Some(timestamp)),
+            MidiInputState::for_input(midi, id),
+        )
+        .map_err(|e| HostError::Midi(format!("{port_name}: {e}")))?;
+    Ok(MidiConnection {
+        connection,
+        port_name,
+        port_id,
+    })
+}
+
+#[cfg(test)]
+mod tests;
+
+/// Checks on a real audio device, ignored by default.
+#[cfg(test)]
+mod device_tests;
+
+/// Checks through virtual MIDI ports (`docs/design/audio-qa.md`, Virtual MIDI controllers).
+/// They need the operating system's MIDI service, so they are ignored by
+/// default: run them with `cargo test -p kudelma-host-desktop -- --ignored` on
+/// macOS, or on Linux with the ALSA sequencer.
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod virtual_midi_tests;

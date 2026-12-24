@@ -25,7 +25,7 @@ SCRIPT = os.path.join(HERE, "..", "test_run.py")
 sys.path.insert(0, os.path.join(HERE, ".."))
 import test_run  # noqa: E402
 
-MEMBERS = {"dsp": "loom-dsp", "core": "loom-core", "app": "loom-app", "test": "loom-test", "mods": "loom-modules"}
+MEMBERS = {"dsp": "kudelma-dsp", "core": "kudelma-core", "app": "kudelma-app", "test": "kudelma-test", "mods": "kudelma-modules"}
 
 
 def fake_metadata():
@@ -45,11 +45,11 @@ def fake_metadata():
         "packages": packages,
         "resolve": {
             "nodes": [
-                node("loom-dsp", ["serde"]),
-                node("loom-core", ["loom-dsp"]),
-                node("loom-test", ["loom-core"]),
-                node("loom-modules", ["loom-core", "loom-test"]),
-                node("loom-app", ["loom-modules"]),
+                node("kudelma-dsp", ["serde"]),
+                node("kudelma-core", ["kudelma-dsp"]),
+                node("kudelma-test", ["kudelma-core"]),
+                node("kudelma-modules", ["kudelma-core", "kudelma-test"]),
+                node("kudelma-app", ["kudelma-modules"]),
             ]
         },
     }
@@ -71,14 +71,14 @@ class CleanEnv(unittest.TestCase):
         """Clear the queue, CI, and devtel variables, and give the test a folder."""
         self.dir = tempfile.mkdtemp(prefix="test-run-test-")
         self.addCleanup(shutil.rmtree, self.dir, True)
-        names = [n for n in os.environ if n.startswith(("LOOM_TEST", "LOOM_DEVTEL")) or n in ("CI", "TRACEPARENT")]
+        names = [n for n in os.environ if n.startswith(("KUDELMA_TEST", "KUDELMA_DEVTEL")) or n in ("CI", "TRACEPARENT")]
         patcher = mock.patch.dict(os.environ, {}, clear=False)
         patcher.start()
         self.addCleanup(patcher.stop)
         for name in names:
             del os.environ[name]
-        os.environ["LOOM_DEVTEL"] = "0"
-        os.environ["LOOM_TEST_QUEUE_DIR"] = os.path.join(self.dir, "queue")
+        os.environ["KUDELMA_DEVTEL"] = "0"
+        os.environ["KUDELMA_TEST_QUEUE_DIR"] = os.path.join(self.dir, "queue")
 
 
 class ClassifyTests(unittest.TestCase):
@@ -94,25 +94,25 @@ class ClassifyTests(unittest.TestCase):
             ".config/nextest.toml",
             "patch-library/patches/sine.ron",
             "examples/dev/blank-info.ron",
-            "crates/loom-app/library/Synth voice.ron",
+            "crates/kudelma-app/library/Synth voice.ron",
         ]:
             self.assertEqual(test_run.classify(path, MEMBERS), ("all", None), path)
 
     def test_files_some_crates_read_select_those_crates(self):
         """Help pages, the token export, and the other files in READ_BY select their readers."""
         self.assertEqual(
-            test_run.classify("docs/modules/loom.osc.sine.md", MEMBERS),
-            ("crates", ("loom-app", "loom-cli", "loom-modules", "loom-web")),
+            test_run.classify("docs/modules/core.osc.sine.md", MEMBERS),
+            ("crates", ("kudelma-app", "kudelma-cli", "kudelma-modules", "kudelma-web")),
         )
         self.assertEqual(test_run.classify("docs/modules/README.md", MEMBERS)[0], "crates")
-        self.assertEqual(test_run.classify("docs/design/audio-codecs.md", MEMBERS), ("crates", ("loom-codecs",)))
-        self.assertEqual(test_run.classify("docs/design/style-tokens.json", MEMBERS), ("crates", ("loom-style",)))
-        self.assertEqual(test_run.classify("CONTRIBUTING.md", MEMBERS), ("crates", ("loom-style",)))
+        self.assertEqual(test_run.classify("docs/design/audio-codecs.md", MEMBERS), ("crates", ("kudelma-codecs",)))
+        self.assertEqual(test_run.classify("docs/design/style-tokens.json", MEMBERS), ("crates", ("kudelma-style",)))
+        self.assertEqual(test_run.classify("CONTRIBUTING.md", MEMBERS), ("crates", ("kudelma-style",)))
 
     def test_a_crate_file_selects_its_crate(self):
         """Any file under crates/NAME/ belongs to that member."""
-        self.assertEqual(test_run.classify("crates/dsp/src/lib.rs", MEMBERS), ("crate", "loom-dsp"))
-        self.assertEqual(test_run.classify("crates/app/tests/data/x.ron", MEMBERS), ("crate", "loom-app"))
+        self.assertEqual(test_run.classify("crates/dsp/src/lib.rs", MEMBERS), ("crate", "kudelma-dsp"))
+        self.assertEqual(test_run.classify("crates/app/tests/data/x.ron", MEMBERS), ("crate", "kudelma-app"))
 
     def test_a_crate_manifest_runs_everything(self):
         """A crate's Cargo.toml can change shared features, so it runs every test."""
@@ -158,8 +158,8 @@ class DocsOnlyTests(unittest.TestCase):
 
     def test_anything_else_runs_them(self):
         """Code, what the jobs themselves run, docs a test reads, and an unknown change."""
-        for path in ("crates/loom-core/README.md", "scripts/coverage_merge.py", ".github/workflows/ci.yml",
-                     "mise.toml", "docs/modules/loom.fx.delay.md", "CONTRIBUTING.md", "new-folder/x"):
+        for path in ("crates/kudelma-core/README.md", "scripts/coverage_merge.py", ".github/workflows/ci.yml",
+                     "mise.toml", "docs/modules/core.fx.delay.md", "CONTRIBUTING.md", "new-folder/x"):
             self.assertTrue(test_run.needs_rust_jobs(["docs/adr/0001-x.md", path]), path)
         self.assertTrue(test_run.needs_rust_jobs(None))
         self.assertTrue(test_run.needs_rust_jobs([]))
@@ -218,30 +218,30 @@ class SelectTests(unittest.TestCase):
     def test_workspace_keeps_only_members(self):
         """Folders map to names, and registry crates are left out of the graph."""
         self.assertEqual(self.members, MEMBERS)
-        self.assertEqual(self.deps["loom-dsp"], set())
+        self.assertEqual(self.deps["kudelma-dsp"], set())
         self.assertNotIn("serde", self.names)
 
     def test_closure_follows_dev_dependencies(self):
-        """A change to loom-test reaches loom-modules through a dev dependency, and loom-app beyond it."""
-        self.assertEqual(test_run.reverse_closure({"loom-test"}, self.deps), {"loom-test", "loom-modules", "loom-app"})
+        """A change to kudelma-test reaches kudelma-modules through a dev dependency, and kudelma-app beyond it."""
+        self.assertEqual(test_run.reverse_closure({"kudelma-test"}, self.deps), {"kudelma-test", "kudelma-modules", "kudelma-app"})
 
     def test_a_leaf_change_runs_only_itself(self):
         """A crate nothing depends on selects only itself."""
         sel = test_run.select(["crates/app/src/main.rs"], self.members, self.deps, self.names, "origin/main")
-        self.assertEqual((sel.kind, sel.run), ("some", ["loom-app"]))
-        self.assertEqual(sel.filterset(), "package(=loom-app)")
-        self.assertIn("loom-dsp", sel.skip)
+        self.assertEqual((sel.kind, sel.run), ("some", ["kudelma-app"]))
+        self.assertEqual(sel.filterset(), "package(=kudelma-app)")
+        self.assertIn("kudelma-dsp", sel.skip)
 
     def test_a_file_some_crates_read_selects_them_and_their_dependents(self):
         """A READ_BY file selects its readers and what depends on them, not every crate."""
-        with mock.patch.object(test_run, "READ_BY", (("docs/x.json", ("loom-core",)),)):
+        with mock.patch.object(test_run, "READ_BY", (("docs/x.json", ("kudelma-core",)),)):
             sel = test_run.select(["docs/x.json"], self.members, self.deps, self.names, "origin/main")
-        self.assertEqual((sel.kind, sel.run), ("some", ["loom-app", "loom-core", "loom-modules", "loom-test"]))
-        self.assertEqual(sel.skip, ["loom-dsp"])
+        self.assertEqual((sel.kind, sel.run), ("some", ["kudelma-app", "kudelma-core", "kudelma-modules", "kudelma-test"]))
+        self.assertEqual(sel.skip, ["kudelma-dsp"])
 
     def test_a_reader_that_is_no_member_runs_everything(self):
         """A READ_BY entry that names a crate the workspace lacks trusts nothing."""
-        with mock.patch.object(test_run, "READ_BY", (("docs/x.json", ("loom-gone",)),)):
+        with mock.patch.object(test_run, "READ_BY", (("docs/x.json", ("kudelma-gone",)),)):
             sel = test_run.select(["docs/x.json"], self.members, self.deps, self.names, "origin/main")
         self.assertEqual(sel.kind, "all")
 
@@ -250,9 +250,9 @@ class SelectTests(unittest.TestCase):
         sel = test_run.select(["crates/core/src/lib.rs", "docs/x.md"], self.members, self.deps, self.names, "origin/main")
         text = "\n".join(sel.describe())
         self.assertIn("4 of 5 crates", text)
-        self.assertIn("loom-core (changed)", text)
-        self.assertIn("skip: loom-dsp", text)
-        self.assertIn("LOOM_TEST_ALL=1", text)
+        self.assertIn("kudelma-core (changed)", text)
+        self.assertIn("skip: kudelma-dsp", text)
+        self.assertIn("KUDELMA_TEST_ALL=1", text)
 
     def test_one_run_everything_file_wins(self):
         """The first run-everything file is named as the reason."""
@@ -353,29 +353,29 @@ class QueueSettingsTests(CleanEnv):
             self.assertEqual(test_run.queue_off_reason(), "no flock on this system")
 
     def test_switches(self):
-        """LOOM_TEST_QUEUE=0, CI, and a held slot turn it off; LOOM_TEST_QUEUE=1 turns it on in CI."""
-        with mock.patch.dict(os.environ, {"LOOM_TEST_QUEUE": "0"}):
-            self.assertEqual(test_run.queue_off_reason(), "LOOM_TEST_QUEUE=0")
+        """KUDELMA_TEST_QUEUE=0, CI, and a held slot turn it off; KUDELMA_TEST_QUEUE=1 turns it on in CI."""
+        with mock.patch.dict(os.environ, {"KUDELMA_TEST_QUEUE": "0"}):
+            self.assertEqual(test_run.queue_off_reason(), "KUDELMA_TEST_QUEUE=0")
         with mock.patch.dict(os.environ, {"CI": "true"}):
             self.assertEqual(test_run.queue_off_reason(), "CI")
-        with mock.patch.dict(os.environ, {"CI": "true", "LOOM_TEST_QUEUE": "1"}):
+        with mock.patch.dict(os.environ, {"CI": "true", "KUDELMA_TEST_QUEUE": "1"}):
             self.assertIsNone(test_run.queue_off_reason())
-        with mock.patch.dict(os.environ, {"LOOM_TEST_SLOT_HELD": "1"}):
+        with mock.patch.dict(os.environ, {"KUDELMA_TEST_SLOT_HELD": "1"}):
             self.assertEqual(test_run.queue_off_reason(), "held")
 
     def test_folder_follows_xdg(self):
-        """Without LOOM_TEST_QUEUE_DIR, the folder sits next to devtel's store."""
-        del os.environ["LOOM_TEST_QUEUE_DIR"]
+        """Without KUDELMA_TEST_QUEUE_DIR, the folder sits next to devtel's store."""
+        del os.environ["KUDELMA_TEST_QUEUE_DIR"]
         with mock.patch.dict(os.environ, {"XDG_DATA_HOME": "/data"}):
-            self.assertEqual(test_run.queue_dir(), os.path.join("/data", "loomdsp", "test-queue"))
+            self.assertEqual(test_run.queue_dir(), os.path.join("/data", "kudelma", "test-queue"))
 
     def test_threads(self):
-        """Every core with a slot, half without, none passed in CI, LOOM_TEST_THREADS above all."""
+        """Every core with a slot, half without, none passed in CI, KUDELMA_TEST_THREADS above all."""
         with mock.patch("os.cpu_count", return_value=10):
             self.assertEqual(test_run.nextest_threads(True, False), ["--test-threads", "10"])
             self.assertEqual(test_run.nextest_threads(False, False), ["--test-threads", "5"])
             self.assertEqual(test_run.nextest_threads(False, True), [])
-            with mock.patch.dict(os.environ, {"LOOM_TEST_THREADS": "3"}):
+            with mock.patch.dict(os.environ, {"KUDELMA_TEST_THREADS": "3"}):
                 self.assertEqual(test_run.nextest_threads(True, True), ["--test-threads", "3"])
 
     def test_a_thread_count_on_the_command_line(self):
@@ -392,7 +392,7 @@ class QueueSettingsTests(CleanEnv):
 
     def test_a_given_thread_count_is_not_doubled(self):
         """A run that sets --test-threads gets no second one from the script."""
-        os.environ["LOOM_TEST_QUEUE"] = "0"
+        os.environ["KUDELMA_TEST_QUEUE"] = "0"
         seen = os.path.join(self.dir, "argv.json")
         record = "import json, sys; json.dump(sys.argv[1:], open(%r, 'w'))" % seen
         command = [sys.executable, "-c", record, "--test-threads", "2"]
@@ -401,9 +401,9 @@ class QueueSettingsTests(CleanEnv):
             self.assertEqual(json.load(handle), ["--test-threads", "2"])
 
     def test_slot_count(self):
-        """LOOM_TEST_SLOTS, at least 1, and 1 when it is not a number."""
+        """KUDELMA_TEST_SLOTS, at least 1, and 1 when it is not a number."""
         for value, expected in [("2", 2), ("0", 1), ("x", 1)]:
-            with mock.patch.dict(os.environ, {"LOOM_TEST_SLOTS": value}):
+            with mock.patch.dict(os.environ, {"KUDELMA_TEST_SLOTS": value}):
                 self.assertEqual(test_run.slot_count(), expected)
 
 
@@ -494,8 +494,8 @@ class QueueTests(CleanEnv):
         waiter.stdout.close()
 
     def test_two_slots_let_two_runs_go(self):
-        """With LOOM_TEST_SLOTS=2 a second run does not wait."""
-        os.environ["LOOM_TEST_SLOTS"] = "2"
+        """With KUDELMA_TEST_SLOTS=2 a second run does not wait."""
+        os.environ["KUDELMA_TEST_SLOTS"] = "2"
         self.start_holder()
         waiter = self.start_waiter()
         self.assertEqual(waiter.wait(timeout=20), 0)
@@ -505,7 +505,7 @@ class QueueTests(CleanEnv):
     def test_a_held_slot_is_not_taken_twice(self):
         """A run inside a run that holds the slot does not queue for it."""
         self.start_holder()
-        os.environ["LOOM_TEST_SLOT_HELD"] = "1"
+        os.environ["KUDELMA_TEST_SLOT_HELD"] = "1"
         waiter = self.start_waiter()
         self.assertEqual(waiter.wait(timeout=20), 0)
         waiter.stdout.close()
@@ -519,7 +519,7 @@ class QueueTests(CleanEnv):
         """The queue failing never blocks a run."""
         blocker = os.path.join(self.dir, "file")
         open(blocker, "w").close()
-        os.environ["LOOM_TEST_QUEUE_DIR"] = os.path.join(blocker, "queue")
+        os.environ["KUDELMA_TEST_QUEUE_DIR"] = os.path.join(blocker, "queue")
         out = io.StringIO()
         with mock.patch("sys.stdout", out):
             code = test_run.queued([sys.executable, "-c", "pass"], "t", test_run.Spans())
@@ -528,7 +528,7 @@ class QueueTests(CleanEnv):
 
     def test_a_lock_failure_that_is_not_contention_runs_without_the_queue(self):
         """ENOLCK is no busy slot: the run goes on without the queue, not waiting for good."""
-        os.environ["LOOM_TEST_QUEUE_DIR"] = self.dir
+        os.environ["KUDELMA_TEST_QUEUE_DIR"] = self.dir
         failure = OSError(errno.ENOLCK, "No locks available")
         out = io.StringIO()
         with mock.patch.object(test_run.fcntl, "flock", side_effect=failure), mock.patch("sys.stdout", out):
@@ -537,9 +537,9 @@ class QueueTests(CleanEnv):
         self.assertIn("test queue: off", out.getvalue())
 
     def test_a_word_for_the_thread_count_is_kept(self):
-        """LOOM_TEST_THREADS=num-cpus, which nextest takes, does not fail the run."""
-        os.environ["LOOM_TEST_QUEUE"] = "0"
-        os.environ["LOOM_TEST_THREADS"] = "num-cpus"
+        """KUDELMA_TEST_THREADS=num-cpus, which nextest takes, does not fail the run."""
+        os.environ["KUDELMA_TEST_QUEUE"] = "0"
+        os.environ["KUDELMA_TEST_THREADS"] = "num-cpus"
         code = test_run.queued([sys.executable, "-c", "pass"], "t", test_run.Spans(), test_run.nextest_threads)
         self.assertEqual(code, 0)
 
@@ -549,10 +549,10 @@ class SpanTests(CleanEnv):
 
     def test_wait_and_run_are_recorded(self):
         """A queued run writes a wait span and a run span, with service `tests`."""
-        os.environ["LOOM_DEVTEL"] = "1"
-        os.environ["LOOM_DEVTEL_DIR"] = os.path.join(self.dir, "devtel")
+        os.environ["KUDELMA_DEVTEL"] = "1"
+        os.environ["KUDELMA_DEVTEL_DIR"] = os.path.join(self.dir, "devtel")
         if test_run.fcntl is None:
-            os.environ["LOOM_TEST_QUEUE"] = "0"
+            os.environ["KUDELMA_TEST_QUEUE"] = "0"
         code = test_run.queued([sys.executable, "-c", "pass"], "t", test_run.Spans(), None, {"loom.test.selection": "all"})
         self.assertEqual(code, 0)
         lines = []
@@ -576,8 +576,8 @@ class SpanTests(CleanEnv):
     @unittest.skipIf(test_run.fcntl is None, "the build before the queue needs flock")
     def test_the_build_before_the_queue_is_recorded(self):
         """The build of the test binaries gets a `test build` span, an error when it fails."""
-        os.environ["LOOM_DEVTEL"] = "1"
-        os.environ["LOOM_DEVTEL_DIR"] = os.path.join(self.dir, "devtel")
+        os.environ["KUDELMA_DEVTEL"] = "1"
+        os.environ["KUDELMA_DEVTEL_DIR"] = os.path.join(self.dir, "devtel")
         for build_code in (0, 3):
             with mock.patch.object(test_run, "run_child", return_value=build_code), \
                     mock.patch.object(test_run, "queued", return_value=0):

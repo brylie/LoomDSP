@@ -1,6 +1,6 @@
 # Plucked strings
 
-How a short loop of delay turns a click of noise into a plucked string, and why higher notes die sooner. The [String model](../design/sound-source-built-ins.md#string-model-mt-src-10) is built this way, and so is the [Plucked String](../modules/loom.acoustic.plucked-string.md) module, which adds a real pluck and a body.
+How a short loop of delay turns a click of noise into a plucked string, and why higher notes die sooner. The [String model](../design/sound-source-built-ins.md#string-model-mt-src-10) is built this way, and so is the [Plucked String](../modules/core.acoustic.plucked-string.md) module, which adds a real pluck and a body.
 
 ## A string is a loop
 

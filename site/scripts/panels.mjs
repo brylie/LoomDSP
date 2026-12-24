@@ -1,10 +1,10 @@
-// Run from site/ with a built loom-app. The app draws the same panel it opens
+// Run from site/ with a built kudelma-app. The app draws the same panel it opens
 // in a new patch, at twice the resolution for high-density screens.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const app = process.argv[2] ?? "../target/debug/loom-app";
+const app = process.argv[2] ?? "../target/debug/kudelma-app";
 const output = "public/images/modules";
 mkdirSync(output, { recursive: true });
 
@@ -20,7 +20,7 @@ function render(id) {
 }
 
 for (const file of readdirSync("../docs/modules")) {
-  if (!file.startsWith("loom.") || !file.endsWith(".md") || file.startsWith("loom.role.")) continue;
+  if (!file.startsWith("core.") || !file.endsWith(".md") || file.startsWith("core.role.")) continue;
   const id = file.slice(0, -3);
   console.log(`Drawing ${id}`);
   render(id);

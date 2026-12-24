@@ -5,7 +5,7 @@
 {"id": "click-badge", "cmd": "press"}
 {"id": "click-badge", "cmd": "release"}
 {"id": "pinned", "cmd": "snapshot"}
-{"id": "pinned-shot", "cmd": "screenshot", "path": "${LOOM_OUT}/pinned-badge.png", "target": "5:badge:out", "margin": 40}
+{"id": "pinned-shot", "cmd": "screenshot", "path": "${KUDELMA_OUT}/pinned-badge.png", "target": "5:badge:out", "margin": 40}
 {"id": "unpin", "cmd": "key", "key": "escape"}
 {"id": "unpinned", "cmd": "snapshot"}
 {"id": "end", "cmd": "quit"}

@@ -17,8 +17,8 @@ sibling="${3:-}"
 mkdir -p "$out"
 
 # The sheet's header names the commit, so a reviewer knows what was drawn.
-LOOM_SHEET_COMMIT="$(git describe --always --dirty --exclude='*')"
-export LOOM_SHEET_COMMIT
+KUDELMA_SHEET_COMMIT="$(git describe --always --dirty --exclude='*')"
+export KUDELMA_SHEET_COMMIT
 
 # The test modules are always registered: a test module can have a shipped
 # ID (the Buffer Reader, buffer-reader.md rule 18), and the flag only adds
@@ -26,7 +26,7 @@ export LOOM_SHEET_COMMIT
 extra=(--test-modules)
 
 app() {
-    cargo run --quiet --release -p loom-app -- "$@"
+    cargo run --quiet --release -p kudelma-app -- "$@"
 }
 
 app --module "$module" "${extra[@]}" --module-sheet "$out/$module.png"

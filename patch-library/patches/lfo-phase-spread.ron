@@ -27,28 +27,28 @@ Patch(
     metadata: Metadata(
         name: "LFO Phase Spread",
         description: "Eight voices share one tremolo, each an eighth of a cycle apart, through Voice Spread and Phase Shift.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["polyphony", "midi", "lfo", "phase"],
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", position: Some((-800.0, 120.0))),
-        PatchModule(id: 2, kind: "loom.io.midi-note@1", params: {"mode": "Oldest", "voices": 8.0}, position: Some((-800.0, -480.0))),
+        PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((-800.0, 120.0))),
+        PatchModule(id: 2, kind: "core.io.midi-note@1", params: {"mode": "Oldest", "voices": 8.0}, position: Some((-800.0, -480.0))),
         // Series: voice k of 8 gets 0.875 x (k - 1) / 7, which is (k - 1) / 8.
-        PatchModule(id: 3, kind: "loom.voice.spread@1", params: {"amount": 0.875, "mode": "Series"}, ranges: {"amount": (-1.0, 1.0)}, position: Some((-360.0, -140.0))),
+        PatchModule(id: 3, kind: "core.voice.spread@1", params: {"amount": 0.875, "mode": "Series"}, ranges: {"amount": (-1.0, 1.0)}, position: Some((-360.0, -140.0))),
         // LFO A: the shared phase, free at 0.5 Hz.
-        PatchModule(id: 4, kind: "loom.mod.lfo@1", params: {"rate": 0.5}, position: Some((-360.0, 180.0))),
-        PatchModule(id: 5, kind: "loom.phase.shift@1", position: Some((40.0, 120.0))),
+        PatchModule(id: 4, kind: "core.mod.lfo@1", params: {"rate": 0.5}, position: Some((-360.0, 180.0))),
+        PatchModule(id: 5, kind: "core.phase.shift@1", position: Some((40.0, 120.0))),
         // LFO B: the tremolo, at each voice's own phase.
-        PatchModule(id: 6, kind: "loom.mod.lfo@1", position: Some((360.0, 120.0))),
+        PatchModule(id: 6, kind: "core.mod.lfo@1", position: Some((360.0, 120.0))),
         // -1 to 1 becomes 0.2 to 1.
-        PatchModule(id: 7, kind: "loom.level.factor-offset@1", params: {"factor": 0.4, "offset": 0.6}, position: Some((740.0, 120.0))),
-        PatchModule(id: 8, kind: "loom.osc.sine@1", position: Some((-360.0, -480.0))),
-        PatchModule(id: 9, kind: "loom.mod.envelope@1", params: {"attack": 0.02, "decay": 0.2, "sustain": 0.8, "release": 0.5}, position: Some((40.0, -260.0))),
-        PatchModule(id: 10, kind: "loom.level.amplifier@1", params: {"gain": 0.1}, position: Some((360.0, -480.0))),
-        PatchModule(id: 11, kind: "loom.level.amplifier@1", position: Some((740.0, -480.0))),
-        PatchModule(id: 12, kind: "loom.voice.merge@1", position: Some((1060.0, -260.0))),
-        PatchModule(id: 13, kind: "loom.io.audio-out@1", position: Some((1060.0, 120.0))),
+        PatchModule(id: 7, kind: "core.level.factor-offset@1", params: {"factor": 0.4, "offset": 0.6}, position: Some((740.0, 120.0))),
+        PatchModule(id: 8, kind: "core.osc.sine@1", position: Some((-360.0, -480.0))),
+        PatchModule(id: 9, kind: "core.mod.envelope@1", params: {"attack": 0.02, "decay": 0.2, "sustain": 0.8, "release": 0.5}, position: Some((40.0, -260.0))),
+        PatchModule(id: 10, kind: "core.level.amplifier@1", params: {"gain": 0.1}, position: Some((360.0, -480.0))),
+        PatchModule(id: 11, kind: "core.level.amplifier@1", position: Some((740.0, -480.0))),
+        PatchModule(id: 12, kind: "core.voice.merge@1", position: Some((1060.0, -260.0))),
+        PatchModule(id: 13, kind: "core.io.audio-out@1", position: Some((1060.0, 120.0))),
     ],
     cables: [
         PatchCable(from: (2, "pitch"), to: (8, "pitch")),

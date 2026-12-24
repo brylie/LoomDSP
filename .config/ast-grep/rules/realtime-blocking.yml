@@ -19,12 +19,12 @@ rule:
     - kind: scoped_use_list
       regex: '^std::\{[^}]*\b(fs|net|process|thread)\b'
 files:
-  - crates/loom-core/src/**/*.rs
-  - crates/loom-dsp/src/**/*.rs
-  - crates/loom-midi/src/**/*.rs
-  - crates/loom-modules/src/**/*.rs
-  - crates/loom-rt/src/**/*.rs
-  - crates/loom-theory/src/**/*.rs
+  - crates/kudelma-core/src/**/*.rs
+  - crates/kudelma-dsp/src/**/*.rs
+  - crates/kudelma-midi/src/**/*.rs
+  - crates/kudelma-modules/src/**/*.rs
+  - crates/kudelma-rt/src/**/*.rs
+  - crates/kudelma-theory/src/**/*.rs
 # Tests may block: they run outside the audio thread.
 ignores:
   - crates/**/tests.rs

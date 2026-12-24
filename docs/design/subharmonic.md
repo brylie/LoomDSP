@@ -6,7 +6,7 @@ The Subharmonic (`MT-SHAPE-04`): a module that follows the pitch of its input an
 - **Requirements:** a new catalogue entry, with no FR yet.
 - **Background:** [Distortion and aliasing](../learn/distortion-and-aliasing.md), for why the tone is a sine from a phase and not a divided square.
 - **Prior art:** octave dividers in bass effects and the sub-octaves of early synthesizers, named only to explain an idea. The design is our own derivation, from the period of a periodic signal and a phase that runs at a fraction of it.
-- **Code:** the tracker and the phase are `loom_dsp::subharmonic` (`crates/loom-dsp/src/subharmonic.rs`), and the module is `crates/loom-modules/src/fx/subharmonic.rs`.
+- **Code:** the tracker and the phase are `kudelma_dsp::subharmonic` (`crates/kudelma-dsp/src/subharmonic.rs`), and the module is `crates/kudelma-modules/src/fx/subharmonic.rs`.
 
 ## Goal
 
@@ -14,7 +14,7 @@ The Subharmonic (`MT-SHAPE-04`): a module that follows the pitch of its input an
 
 ## Module
 
-`loom.fx.subharmonic`, name "Subharmonic", category Effect, family Filters and effects. Description: "Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it." Fills the [Effect role](../modules/loom.role.effect.md) through `mix`.
+`core.fx.subharmonic`, name "Subharmonic", category Effect, family Filters and effects. Description: "Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it." Fills the [Effect role](../modules/core.role.effect.md) through `mix`.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -60,7 +60,7 @@ The navigator's rulings, 2026-12-08: a sine only (a band-limited square could co
 
 ## Acceptance criteria
 
-- [x] A 110 Hz sine in, Division 2 and Mix 1: the output's peak is at 55 Hz, every other component is at least 40 dB under it, once locked (three input cycles). Division 3: 36.7 Hz. (unit test, loom-dsp)
+- [x] A 110 Hz sine in, Division 2 and Mix 1: the output's peak is at 55 Hz, every other component is at least 40 dB under it, once locked (three input cycles). Division 3: 36.7 Hz. (unit test, kudelma-dsp)
 - [x] A 110 Hz saw in: the same, within 1 cent of `f / division`. (unit test)
 - [x] Lock: at every `division`-th upward crossing of a steady input, from 55 Hz to 1 kHz, the sub's phase is within 0.01 of 0. (unit test)
 - [x] A stop at 16 phases of the input, at 55, 110, and 440 Hz, abrupt and with a 10 ms release: no step larger than twice the sub tone's own largest slope, and two periods and 50 ms after the stop the level is at most `e^-1` of what it was. (unit test)

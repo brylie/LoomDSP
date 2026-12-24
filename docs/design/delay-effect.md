@@ -4,12 +4,12 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 
 - **Kind:** living specification.
 - **Status:** Agreed.
-- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`). No new ADR: the choices below are rules with their reasons.
+- **Decision behind it:** [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room), [ADR-0020](../adr/0020-inferred-channel-count.md) (stereo ports), [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md) (hidden controls), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `kudelma-dsp`). No new ADR: the choices below are rules with their reasons.
 - **Use case and requirements:** [FR-LIB-15](../product/requirements.md#5-module-library-lib), [FR-SIG-07](../product/requirements.md#1-signal-model-sig), [NFR-RT-01](../product/non-functional-requirements.md#real-time-safety-rt), [NFR-SND-02](../product/non-functional-requirements.md#sound-quality-and-determinism-snd). Catalogue: MT-DELAY-04, traits Timebase, Character, Mix and output.
 - **Background:** [Echoes and reverberation](../learn/echoes-and-reverberation.md), [Delays and interpolation](../learn/delays-and-interpolation.md).
 - **Prior art:** tape echoes, bucket-brigade echoes, and digital delays, named only to explain an idea. Each mode is designed from the sources under [Sources](#sources).
 - **Issues:** [#1026](https://github.com/brylie/LoomDSP/issues/1026).
-- **Code:** `crates/loom-dsp/src/echo.rs` (the soft limit, the heads, the wobble, Analog's roughness, Reverse's heads in `Reverser`), `crates/loom-dsp/src/pitch_shift.rs` (Shimmer's `PitchShifter`) and `pitch_shift/intervals.rs` (`Intervals`: Shimmer's low-passes and its three shifters), `crates/loom-dsp/src/delay.rs` (the buffer), `loom_dsp::filter::butterworth_dampings` (Analog's loop filter and Shimmer's low-passes), `loom_dsp::filter::tone` (Tone), `loom_dsp::shaper` (Tape's saturation), `crates/loom-modules/src/fx/delay.rs` (the module), with its colour stages in `fx/delay/colour.rs`, the 30 ms blend that mode and interval changes share in `fx/blend.rs`, and its words, readout, and preview in `fx/delay/text.rs`.
+- **Code:** `crates/kudelma-dsp/src/echo.rs` (the soft limit, the heads, the wobble, Analog's roughness, Reverse's heads in `Reverser`), `crates/kudelma-dsp/src/pitch_shift.rs` (Shimmer's `PitchShifter`) and `pitch_shift/intervals.rs` (`Intervals`: Shimmer's low-passes and its three shifters), `crates/kudelma-dsp/src/delay.rs` (the buffer), `kudelma_dsp::filter::butterworth_dampings` (Analog's loop filter and Shimmer's low-passes), `kudelma_dsp::filter::tone` (Tone), `kudelma_dsp::shaper` (Tape's saturation), `crates/kudelma-modules/src/fx/delay.rs` (the module), with its colour stages in `fx/delay/colour.rs`, the 30 ms blend that mode and interval changes share in `fx/blend.rs`, and its words, readout, and preview in `fx/delay/text.rs`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -18,11 +18,11 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 
 > I play a short pluck. I want its echoes on the dotted eighth, bouncing left and right, a little darker each time, and I want them to wobble like an old tape when I turn Wobble up. When I turn the time knob while it plays, I want to choose whether the echoes bend in pitch or fade to the new time.
 
-`loom.fx.delay-line` (Delay Line) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
+`core.fx.delay-line` (Delay Line) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
 
 ## Behaviour
 
-`loom.fx.delay`, name "Delay", category Effect, family Filters and effects.
+`core.fx.delay`, name "Delay", category Effect, family Filters and effects.
 
 | | |
 |---|---|
@@ -140,7 +140,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
       - **the pointer:** a double-click resets the knob to Flat, as on every one-number control ([panel widgets, shared rules](panel-widgets.md#shared-rules));
       - **the keyboard:** with the knob focused, typing 0 opens its value field holding 0, and Enter sets Flat ([panel widgets, typing a value](panel-widgets.md#typing-a-value)). The project has no separate reset key for a control; this is its keyboard path to a value.
     - A control that comes to rest at the middle's place also gives exactly 0, as every default does ([ui-layer, section 7, rule 5](ui-layer.md#7-the-accessibility-tree)).
-    - **Value text** reads "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4, the share of the way to each end. Only exactly 0 reads "Flat". Any other value reads at least 1%, so -0.004 reads "Dark 1%", because the filter already blends in (above) and the repeats no longer hold at 100%. A typed number still works: -0.4 gives Dark 40%. It is a value-text option in `loom-core`, a pair of words for a value that has a centre, and the help pages use it too.
+    - **Value text** reads "Dark 40%" at -0.4, "Flat" at 0, and "Thin 40%" at 0.4, the share of the way to each end. Only exactly 0 reads "Flat". Any other value reads at least 1%, so -0.004 reads "Dark 1%", because the filter already blends in (above) and the repeats no longer hold at 100%. A typed number still works: -0.4 gives Dark 40%. It is a value-text option in `kudelma-core`, a pair of words for a value that has a centre, and the help pages use it too.
 
 ### Diffuse
 
@@ -207,7 +207,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
     - **The low-passes and the shifters run in every mode,** on the main head's last tap, so they are settled when Shimmer starts. They are cleared only by `reset`.
     - *Why the high-pass:* Octave down hands each repeat's energy down an octave, so at high feedback it all passes below 20 Hz on its way out; the high-pass takes it out there.
     - *Limit:* the band just above the fold point, `0.5 × f_s / ratio`, is cut only a few dB, so a little folding remains in the top of a shifted repeat. The filter cuts it again on every pass. At 0.45 × f_s and Octave up it is more than 45 dB down. Octave down's 4-point read leaves images: with 0.4 f_s in, an image sits at 0.3 f_s, about 8 dB under the wanted tone.
-25. **The pitch shifter is a plain algorithm in `loom-dsp`:**
+25. **The pitch shifter is a plain algorithm in `kudelma-dsp`:**
     - It has its own small buffer of 60 ms, and two heads over a window W of that buffer's longest delay less 2 samples: 2878 samples at 48 kHz. Its ratio is fixed.
     - Each head's delay d moves by `(1 - ratio)` samples per sample (Dattorro 1997, Part 2, section 4.4.3) and wraps inside `[2, 2 + W)`. The second head stays W/2 from the first.
     - The first head's level is `sin²(π (d - 2) / W)`, and the second's is 1 minus that, its own `sin²` because it sits half a window away. So the levels sum to 1, and a head's level on the frame it wraps is at most `sin²(π |1 - r| / W)` within f32 rounding, about 10⁻⁶.
@@ -289,7 +289,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 
 ## Acceptance criteria
 
-- [x] Registers as `loom.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
+- [x] Registers as `core.fx.delay` in `ALL`, passes `panels_follow_the_spec`, `parameters_in_hz_and_seconds_are_logarithmic`, and the named-choice test, and builds for `wasm32-unknown-unknown`. (test)
 - [x] Clean, feedback 0, mix 1, a time of a whole number of samples: an impulse of 1, the soft limit's knee, comes out once, at exactly the time in samples, with value 1 after the loop's DC blocker: every sample of the echo equals the blocked impulse (rule 14). An impulse of 1.5 comes out as the soft limit of the blocked one (rule 15). (unit test)
 - [x] Clean, feedback 50%, Tone 0, spread 0, a whole-sample time, input below 0 dBFS: each output sample is exactly the blocked input one time ago plus 0.5 times the output one time ago. (unit test)
 - [x] Feedback 100%, Tone 0, Spread 0, whole-sample time: in Clean a burst at -7 dBFS, and in Diffuse a 10 ms burst at -40 dBFS, still has its level after 60 s, within 0.1 dB, and no buffer value passes 1. (unit test)
@@ -307,7 +307,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - [x] A mode change into or out of Diffuse gives no step in the output, with a loud input running, and nor does one that comes back within 30 ms. One that goes on to a third mode steps by no more than the dropped stage's share of the input. Every mode, with a change to the next mode, is identical at block sizes 1, 77, and 512. (unit test)
 - [x] Tape's saturation folds back at least 10 dB less than a plain `tanh` for a full-scale 10 kHz sine at 48 kHz. Tape's loss per pass, the average included, is 6 dB down at 6 kHz, within 0.1 dB, at 44.1 and 48 kHz. At 8 kHz it has no peak: from 200 Hz up it only falls, and never rises above 0 dB. (unit test)
 - [x] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0 only, "Dark 1%" at -0.004, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8.0 s" when held, in the one format for seconds, also on a sub-patch's surface. The face takes the shape preview's place, and the face's node holds the spoken line, at every zoom, also for a Delay in a slot, while the tile's description does not (`the_delays_face_says_its_line_and_its_tile_does_not`). The line changes only with a new reading of the display values. (unit test)
-- [x] One reference render per mode in `crates/loom-modules/tests/reference/`, identical at block sizes 1, 77, and 512. (test)
+- [x] One reference render per mode in `crates/kudelma-modules/tests/reference/`, identical at block sizes 1, 77, and 512. (test)
 - [x] `tests/no_alloc.rs`: every mode, while the mode, time, time mode, tempo, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
 - [x] Analog (B3): a longer time is darker. The loop's low-pass is at `f_clock / 3`, held between 1.5 kHz and the lower of 16 kHz and 0.45 f_s: one pass is 3 dB down at the cutoff, at 0.1 s and at 1 s, through the module. At 8 kHz it has no peak. The roughness rises over every input the stage can get, and a full-scale sine's first echo has 4% distortion. At 100% feedback no DC builds up. (unit test)

@@ -4,7 +4,7 @@ A sub-patch is a group of modules shown as one tile. The player sees a box with 
 
 - **Specification:** [sub-patches](../design/sub-patches.md), the section "Flattening".
 - **Decision:** [ADR-0031](../adr/0031-sub-patches-stored-as-definitions-and-flattened.md).
-- **Code:** `crates/loom-patch/src/flatten.rs`, and `hierarchy.rs` for the editor's side.
+- **Code:** `crates/kudelma-patch/src/flatten.rs`, and `hierarchy.rs` for the editor's side.
 
 ## Start from a real patch
 
@@ -17,9 +17,9 @@ subpatches: {
     "filter": SubPatch(
         metadata: Metadata(name: "Filter"),
         modules: [
-            PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("in")),
-            PatchModule(id: 3, kind: "loom.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
-            PatchModule(id: 6, kind: "loom.struct.output@1", label: Some("out")),
+            PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+            PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
+            PatchModule(id: 6, kind: "core.struct.output@1", label: Some("out")),
             // ...
         ],
         exposed: [Exposed(name: "cutoff", module: 3, param: "cutoff", range: Some((20.0, 20000.0)))],
@@ -27,7 +27,7 @@ subpatches: {
     // ...
 },
 modules: [
-    PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 300.0}),
+    PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), params: {"cutoff": 300.0}),
     // ...
 ],
 ```
@@ -36,7 +36,7 @@ Three things to notice. The Patch input and Patch output modules are ordinary en
 
 ## What the engine gets
 
-Before the patch is applied to the engine, `loom-patch` flattens it. The result is a plain graph of ten modules, the same ten as `patch-library/patches/subtractive.ron`:
+Before the patch is applied to the engine, `kudelma-patch` flattens it. The result is a plain graph of ten modules, the same ten as `patch-library/patches/subtractive.ron`:
 
 | Flat id | Path | Module |
 |---|---|---|
@@ -54,13 +54,13 @@ Before the patch is applied to the engine, `loom-patch` flattens it. The result 
 
 The **path** is where a module came from: the ids of the instances it is inside, then its own id. The ports are gone. The cable from the note's `pitch` to the Voice's `pitch` port, and the cable from the port to the saw inside, became one cable from module 1 to module 12. The cable out of the Filter's `out` port fans out to the VCA and, through the Voice's `filter` port, to the scope. The exposed cutoff was written into module 13 before it was resolved, clamped to the exposed range.
 
-A test renders this file and the flat one at host buffers of 1, 77, and 512 frames and asserts the output is bit-identical (`crates/loom-modules/tests/subpatches.rs`). That is what "encapsulation has no run-time cost" (FR-ENCAP-07) means: not "cheap", but "the same".
+A test renders this file and the flat one at host buffers of 1, 77, and 512 frames and asserts the output is bit-identical (`crates/kudelma-modules/tests/subpatches.rs`). That is what "encapsulation has no run-time cost" (FR-ENCAP-07) means: not "cheap", but "the same".
 
 ## Why the top level does not clamp at open
 
 Inside a sub-patch, an exposed parameter's value belongs to the instance. It is written through the surface when the file is read, so each level's range applies, as it did to the cutoff above.
 
-The top level has a surface too, the patch's front panel, but nothing is written through it. The value belongs to the module and is saved with it. Suppose a file has a cutoff of 5000 Hz, and a front panel that shows it from 100 to 1000 Hz. Clamping it at open would change how the patch sounds just because it has a panel. So the value stays, the control sits at the end of its travel, and an arrow says that the value is past it. The first change brings it inside. `loom render` and the app then play the same file the same.
+The top level has a surface too, the patch's front panel, but nothing is written through it. The value belongs to the module and is saved with it. Suppose a file has a cutoff of 5000 Hz, and a front panel that shows it from 100 to 1000 Hz. Clamping it at open would change how the patch sounds just because it has a panel. So the value stays, the control sits at the end of its travel, and an arrow says that the value is past it. The first change brings it inside. `kudelma render` and the app then play the same file the same.
 
 ## The wrong turn: a box that runs a box
 
@@ -90,7 +90,7 @@ A cable can run into a Patch input that feeds nothing, or out of a Patch output 
 
 A sub-patch's mode is flattened too: a stack's inside is flattened once per copy, under paths with a copy step, and a layer, select, or stack gets hidden mixing modules on paths with an added step. The editor never shows either, and rebuilds them from the flattener after every edit ([ADR-0040](../adr/0040-stack-copies-and-mode-modules-are-implied.md)). Why a stack sums at 1/√N and how a select fades is in [Unison](unison.md).
 
-The app shows one level at a time, and a player can collapse a selection into a sub-patch or dissolve one. The obvious way to build that is to make the nested file the editor's model and re-flatten after every edit. LoomDSP does the opposite ([ADR-0039](../adr/0039-editor-keeps-the-hierarchy-as-an-overlay.md)): the flat graph stays the editor's model too, and the hierarchy is a record kept beside it. The record says where each module sits (its path), what the definitions are, which tiles are instances and ports, and which cables run into or out of a port, in the ids of their level. Everything else, parameters included, is read from the graph.
+The app shows one level at a time, and a player can collapse a selection into a sub-patch or dissolve one. The obvious way to build that is to make the nested file the editor's model and re-flatten after every edit. Kudelma does the opposite ([ADR-0039](../adr/0039-editor-keeps-the-hierarchy-as-an-overlay.md)): the flat graph stays the editor's model too, and the hierarchy is a record kept beside it. The record says where each module sits (its path), what the definitions are, which tiles are instances and ports, and which cables run into or out of a port, in the ids of their level. Everything else, parameters included, is read from the graph.
 
 Two things follow. First, collapsing is free in the same sense as flattening: it moves paths in the record and turns the cables that crossed the new boundary into port records, and the graph does not change at all. The oscillator inside keeps its phase, because no module was rebuilt. Second, saving is the inverse of flattening. The file is written from the graph and the record together, and a test loads the nested example, writes it back, and checks the text is the same.
 
@@ -108,4 +108,4 @@ The editor settles this on its own side. After every change to the hierarchy, an
 
 ## How other tools do it
 
-Max has both private sub-patchers and shared abstractions in files, and runs them in one scheduler. Reaktor and Bitwig Grid nest containers and compile them into one program for the audio thread. The common thread is the same as here: the nesting is for the person, and the engine runs something flat. LoomDSP names the step, flattening, and keeps it in one portable crate so that the command-line renderer and a future browser build play sub-patches without the app.
+Max has both private sub-patchers and shared abstractions in files, and runs them in one scheduler. Reaktor and Bitwig Grid nest containers and compile them into one program for the audio thread. The common thread is the same as here: the nesting is for the person, and the engine runs something flat. Kudelma names the step, flattening, and keeps it in one portable crate so that the command-line renderer and a future browser build play sub-patches without the app.

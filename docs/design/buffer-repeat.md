@@ -9,7 +9,7 @@ How Buffer Repeat loops a slice of the sound while a gate is high, and slows the
 - **Background:** [Stutter and tape stop](../learn/stutter-and-tape-stop.md). [The Delay](delay-effect.md), whose line and note lengths it shares.
 - **Prior art:** stutter, beat-repeat, and tape-stop effects are common in live electronic sets. We use the ideas, from their theory, and our own names.
 - **Issues:** [#999](https://github.com/brylie/LoomDSP/issues/999).
-- **Code:** `crates/loom-modules/src/fx/buffer_repeat.rs`. It uses `loom_dsp::delay::DelayLine` and `loom_core::signal::GateReader`.
+- **Code:** `crates/kudelma-modules/src/fx/buffer_repeat.rs`. It uses `kudelma_dsp::delay::DelayLine` and `kudelma_core::signal::GateReader`.
 
 ## Goal
 
@@ -17,7 +17,7 @@ How Buffer Repeat loops a slice of the sound while a gate is high, and slows the
 
 ## Buffer Repeat (MT-FX-04)
 
-`loom.fx.buffer-repeat` (Buffer Repeat), category Effect, family Filters and effects. Traits: Timebase, Mix and output. It fills the Effect role.
+`core.fx.buffer-repeat` (Buffer Repeat), category Effect, family Filters and effects. Traits: Timebase, Mix and output. It fills the Effect role.
 
 | | |
 |---|---|

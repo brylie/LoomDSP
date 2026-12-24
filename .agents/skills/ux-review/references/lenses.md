@@ -13,15 +13,15 @@ Can a person with a disability, or in a hard setting such as a dark stage, do th
 - Can focus get stuck, or leave a dialog behind it? (2.1.2)
 - Does every drag have another way? (2.5.7) Cables are the hard case.
 - Do timed gestures have another way? A double-click within 400 ms and 4 px does not suit a tremor or a switch.
-- Are targets at least 24 by 24 px? (2.5.8) A smaller target still passes if a 24 px circle centred on it touches no other target, if another control on the same page does the same job at full size, if it sits inside a line of text, or if its small size is essential. So check the space around it before reporting a failure. `measures.txt` gives the port hit area. For a widget, the control channel's `locate` replies with a size in window pixels, and hit tests are in `crates/loom-canvas/src/controls.rs`. Stage use needs more: a trackpad in the dark is not a precise tool.
+- Are targets at least 24 by 24 px? (2.5.8) A smaller target still passes if a 24 px circle centred on it touches no other target, if another control on the same page does the same job at full size, if it sits inside a line of text, or if its small size is essential. So check the space around it before reporting a failure. `measures.txt` gives the port hit area. For a widget, the control channel's `locate` replies with a size in window pixels, and hit tests are in `crates/kudelma-canvas/src/controls.rs`. Stage use needs more: a trackpad in the dark is not a precise tool.
 - Can a stray key do something costly? Stopping the transport on stage is costly.
 
 **Vision**
 
 - Does text have 4.5:1 contrast, or 3:1 for large text, which starts at 24 px, or 18.66 px bold? (1.4.3) The largest app text token is 18 px, so all app text needs 4.5:1. Do controls, focus rings, and meaningful graphics have 3:1? (1.4.11) Measure with `measure.py contrast`. Disabled controls are exempt, but must still read as present.
-- Take colours from the style definition, `crates/loom-style` (the `DARK` groups under `src/dark/`), not by eye. A colour that is not there is a finding of its own; sample it from a capture with `measure.py pixel`. Text drawn over a fill needs a check against that fill.
+- Take colours from the style definition, `crates/kudelma-style` (the `DARK` groups under `src/dark/`), not by eye. A colour that is not there is a finding of its own; sample it from a capture with `measure.py pixel`. Text drawn over a fill needs a check against that fill.
 - Is colour ever the only signal? (1.4.1, NFR-UX-03) Ports, signal types, on and off, errors. Look at the image and ask what would remain in greyscale.
-- Do colour pairs survive colour blindness? The role colours and the swatches are tested in `loom-style` (`floors.rs`, `colours/tests.rs`). Anything else is not. The method is Machado 2009 with CIE76 ΔE, as in `visual-system.md`.
+- Do colour pairs survive colour blindness? The role colours and the swatches are tested in `kudelma-style` (`floors.rs`, `colours/tests.rs`). Anything else is not. The method is Machado 2009 with CIE76 ΔE, as in `visual-system.md`.
 - Can text grow? (1.4.4, #525) What breaks at a larger scale? Is text under 11 px in the app's own chrome? Tile text scales with zoom, so judge it at the zoom the patch opens at.
 - Does it hold up at low brightness? Faint text and thin lines are the first to go on a stage.
 
@@ -34,7 +34,7 @@ Can a person with a disability, or in a hard setting such as a dark stage, do th
 
 **Screen readers**
 
-- The app has an AccessKit tree, built from the view models (ADR-0041, `crates/loom-app/src/a11y.rs`). Check that what you looked at is in it, with a name, a value with its unit ("800 Hz", not "800"), and a state (NFR-UX-06). A part missing from the tree is a finding. `patch.json` shows the view models the tree reads.
+- The app has an AccessKit tree, built from the view models (ADR-0041, `crates/kudelma-app/src/a11y.rs`). Check that what you looked at is in it, with a name, a value with its unit ("800 Hz", not "800"), and a state (NFR-UX-06). A part missing from the tree is a finding. `patch.json` shows the view models the tree reads.
 
 ## Usability
 
@@ -54,7 +54,7 @@ Can a person who wants this reach their goal, without help? Judge with Nielsen's
 
 Does it work, from the user's side? This is not a code review, so only report what a person would meet.
 
-- Does each control do what its label says, and does the sound or display respond? Check with `sample`, `snapshot`, and `--record` with `loom analyze`.
+- Does each control do what its label says, and does the sound or display respond? Check with `sample`, `snapshot`, and `--record` with `kudelma analyze`.
 - Does the screen tell the truth? Do values, units, lights, and meters match the engine? Does the inspector match the tile?
 - Does the feature finish the job, or stop short? What does the user do next?
 - Is anything cut off, overlapping, or off the window? Check the `shown` fields, and the window at 1280 px wide.

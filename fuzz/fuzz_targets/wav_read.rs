@@ -1,4 +1,4 @@
-//! Fuzzes the WAV reader (`loom_codecs::wav::Reader`), which reads the
+//! Fuzzes the WAV reader (`kudelma_codecs::wav::Reader`), which reads the
 //! audio files a player chooses and that patches name. Any bytes must give
 //! an error or blocks as the header states them, never a panic, a hang,
 //! or a large allocation.
@@ -6,7 +6,7 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use loom_codecs::wav::{Channel, Reader};
+use kudelma_codecs::wav::{Channel, Reader};
 use std::io::Cursor;
 
 fuzz_target!(|data: &[u8]| {

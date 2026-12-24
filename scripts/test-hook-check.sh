@@ -5,14 +5,14 @@
 # Usage: scripts/test-hook-check.sh
 set -eu
 # CI sets the base for the real branch; the scratch repository has its own.
-unset LOOM_HARNESS_BASE
+unset KUDELMA_HARNESS_BASE
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 hook="$root/scripts/claude/hook-check.sh"
-crate="crates/loom-hook-test-$$"
-out=$(mktemp "${TMPDIR:-/tmp}/loom-hook.XXXXXX")
+crate="crates/kudelma-hook-test-$$"
+out=$(mktemp "${TMPDIR:-/tmp}/kudelma-hook.XXXXXX")
 trap 'rm -rf "$root/$crate" "$out"' EXIT HUP INT TERM
-export LOOM_DEVTEL=0 LOOM_CHECK_REUSE=0
+export KUDELMA_DEVTEL=0 KUDELMA_CHECK_REUSE=0
 
 # Runs the hook with an event; checks its exit code.
 run() {

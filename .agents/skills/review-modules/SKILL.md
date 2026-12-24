@@ -1,6 +1,6 @@
 ---
 name: review-modules
-description: Audit the design of LoomDSP's built-in modules as one collection, or one family of them, and report where separate reasonable choices have drifted apart. Covers a module doing another module's job, a name or word that means two things, a unit or a saved value that changes meaning between modules, one job with several port names, ID styles, categories, surprising defaults and ranges, ports whose declared type or unpatched value disagrees with the code, help text and specs that disagree with behaviour, panels of sibling modules, example and library patches that teach the wrong habit, and catalogue entries that are out of date. Starts from a table of every port and parameter built by a script, reads the descriptors and `process` code, settles behaviour questions by rendering small patches, and sorts each finding by whether fixing it later would break a saved patch. Every finding has a file and line at a named commit, is checked against the specs, open issues, and work in flight, and goes into a dated research snapshot that proposes rules for the module specs. Use whenever the user runs /review-modules, or asks for a module audit, a design audit, a consistency review of the modules, "are our modules consistent", "check the names and units across modules", "what should we fix before the release freezes names", "audit the module collection", "do the modules still fit together", or wants the module set looked at before a release or after a batch of new modules, even if they don't say "audit". Accepts a family, a category, a list of module IDs, a theme (names, units, ports, text, patches), or nothing for every module. Not for how one module looks on screen (ux-review), the structure of the module code (review-architecture), one pull request that adds a module (review-code), or a module's plan (review-plan).
+description: Audit the design of Kudelma's built-in modules as one collection, or one family of them, and report where separate reasonable choices have drifted apart. Covers a module doing another module's job, a name or word that means two things, a unit or a saved value that changes meaning between modules, one job with several port names, ID styles, categories, surprising defaults and ranges, ports whose declared type or unpatched value disagrees with the code, help text and specs that disagree with behaviour, panels of sibling modules, example and library patches that teach the wrong habit, and catalogue entries that are out of date. Starts from a table of every port and parameter built by a script, reads the descriptors and `process` code, settles behaviour questions by rendering small patches, and sorts each finding by whether fixing it later would break a saved patch. Every finding has a file and line at a named commit, is checked against the specs, open issues, and work in flight, and goes into a dated research snapshot that proposes rules for the module specs. Use whenever the user runs /review-modules, or asks for a module audit, a design audit, a consistency review of the modules, "are our modules consistent", "check the names and units across modules", "what should we fix before the release freezes names", "audit the module collection", "do the modules still fit together", or wants the module set looked at before a release or after a batch of new modules, even if they don't say "audit". Accepts a family, a category, a list of module IDs, a theme (names, units, ports, text, patches), or nothing for every module. Not for how one module looks on screen (ux-review), the structure of the module code (review-architecture), one pull request that adds a module (review-code), or a module's plan (review-plan).
 argument-hint: "[family, category, module IDs, theme, or nothing for every module]"
 ---
 
@@ -27,7 +27,7 @@ $ARGUMENTS
 
 ## Ground rules
 
-- **Read only.** Change no code, patch, spec, or help page. The one file you write in the repository is the report. Scratch patches and renders go in your scratchpad, never in the repository. Do not run `mise run help-pages` or anything with `LOOM_UPDATE_REFERENCES`: they rewrite files.
+- **Read only.** Change no code, patch, spec, or help page. The one file you write in the repository is the report. Scratch patches and renders go in your scratchpad, never in the repository. Do not run `mise run help-pages` or anything with `KUDELMA_UPDATE_REFERENCES`: they rewrite files.
 - **Clean room (ADR-0018).** Do not read other audio projects' source or other products' manuals, module lists, or panels. Name another tool only to explain a convention many tools share. Ground a proposal in a user's need, published theory, or such a convention. This applies to the report's wording too: use our own names.
 - **Evidence for every finding:** a file and line, a help page, or a patch, at the commit you audit. If you ran something, give the command and what it showed.
 - **No guessing about behaviour.** If text and code disagree, quote both. If you did not read the code path, say "not verified".
@@ -44,7 +44,7 @@ Name the commit first: `git fetch origin && git log -1 --format='%h %s' origin/m
 Build the command-line tool in the background, because the audit needs it for checks and renders:
 
 ```sh
-nice -n 10 cargo build --release -p loom-cli
+nice -n 10 cargo build --release -p kudelma-cli
 ```
 
 Then run the script from the repository root, writing into your scratchpad:
@@ -53,12 +53,12 @@ Then run the script from the repository root, writing into your scratchpad:
 mise run module-table -- --full --tsv SCRATCH/modules.tsv > SCRATCH/table.md
 ```
 
-`mise run module-table` runs `python3 .agents/skills/review-modules/scripts/module_table.py`. It finds the release `loom` in this worktree's target folder by itself (the folder is the `target_directory` that `cargo metadata --no-deps --format-version 1` reports, which on a shared machine is often not `./target`), and prints its path under "Checks run"; use that path for your own renders. `--loom PATH` names another one. `--full` prints every row and every name; without it long tables and lists are cut. It reads the generated part of every help page in `docs/modules`, and the patches, and prints Markdown:
+`mise run module-table` runs `python3 .agents/skills/review-modules/scripts/module_table.py`. It finds the release `kudelma` in this worktree's target folder by itself (the folder is the `target_directory` that `cargo metadata --no-deps --format-version 1` reports, which on a shared machine is often not `./target`), and prints its path under "Checks run"; use that path for your own renders. `--kudelma PATH` names another one. `--full` prints every row and every name; without it long tables and lists are cut. It reads the generated part of every help page in `docs/modules`, and the patches, and prints Markdown:
 
 | Section | Shows |
 |---|---|
 | Counts | Modules, roles, ports, parameters, distinct IDs. Take every count in the report from here, never by hand |
-| Checks run | Whether the help pages match the descriptors, and `loom check` on every patch (when a built `loom` is found) |
+| Checks run | Whether the help pages match the descriptors, and `kudelma check` on every patch (when a built `kudelma` is found) |
 | Families and categories | Modules, ports, and parameters per category, and the ID prefixes in each. Counts for a family scope come from here |
 | ID styles | Module, port, and parameter IDs by joining style, so the odd ones show |
 | One ID, several labels; one label, several IDs | The same, in two tables |
@@ -71,7 +71,7 @@ mise run module-table -- --full --tsv SCRATCH/modules.tsv > SCRATCH/table.md
 | Roles | What each slot role requires, and how many modules fill it |
 | Patches | How often each module is used in patches and help examples, and the modules no patch uses |
 
-If the pages are not current, stop and say so: the table would describe older code. The `--tsv` file is the flat table, with a header row: kind (M module, I input, O output, P parameter, W panel widget), module ID, label with the ID in brackets, then signal type for a port or range for a parameter, then the unpatched value, polarity, or default, then the description. Sort and grep it for questions the views do not answer ("every lone gate output", "every parameter with control ranges"). What the help pages do not show is not in it: whether an input runs per channel or folds to mono is in the descriptors (`grep -n 'Channels::' crates/loom-modules/src -r`).
+If the pages are not current, stop and say so: the table would describe older code. The `--tsv` file is the flat table, with a header row: kind (M module, I input, O output, P parameter, W panel widget), module ID, label with the ID in brackets, then signal type for a port or range for a parameter, then the unpatched value, polarity, or default, then the description. Sort and grep it for questions the views do not answer ("every lone gate output", "every parameter with control ranges"). What the help pages do not show is not in it: whether an input runs per channel or folds to mono is in the descriptors (`grep -n 'Channels::' crates/kudelma-modules/src -r`).
 
 **The views are a map, not findings.** `in` carries audio on a filter and a control signal on Slew, and that is right. Use the map to choose what to read.
 
@@ -101,7 +101,7 @@ A lens with nothing to say gets one line in "What looked right" or "Not checked"
 ## 4. Verify each candidate
 
 1. **Open the cited line yourself, at the audited commit.** This includes every line a reviewer cites. A reviewer's summary is a lead; the report is yours. Say in the report which findings rest on a reviewer's reading alone.
-2. **Settle behaviour by running it** when reading leaves doubt. Write a small patch in the scratchpad, then `loom check`, `loom render X.ron -o X.wav --seconds N`, and `loom analyze X.wav` for peak and level, or `python3 .agents/skills/review-modules/scripts/wav_probe.py X.wav --at T` for a value at a time and `--edges` for a trigger count. Keep a table of who ran what: your renders and a reviewer's renders are different evidence.
+2. **Settle behaviour by running it** when reading leaves doubt. Write a small patch in the scratchpad, then `kudelma check`, `kudelma render X.ron -o X.wav --seconds N`, and `kudelma analyze X.wav` for peak and level, or `python3 .agents/skills/review-modules/scripts/wav_probe.py X.wav --at T` for a value at a time and `--edges` for a trigger count. Keep a table of who ran what: your renders and a reviewer's renders are different evidence.
 3. **Check the claim against the spec's own rule.** Two parameters in different units are a finding only if the difference reaches the user or the saved patch. Read what the modulation spec says a depth is before you claim a unit changes what an assignment does.
 4. **Look for the twin.** Grep the pattern once one case is confirmed; the table usually shows the others.
 5. **Ask whether it is deliberate, known, or in flight** (section 2). Search for each finding by keyword before calling it new: `gh issue list --state all --search "WORDS"`. Before a sentence of the form "the spec does not say", grep the specs for the module's name; a spec may ask for the thing and mark it not built.

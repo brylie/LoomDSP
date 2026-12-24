@@ -1,0 +1,59 @@
+// Harmonic tremolo (MT-FX-03), built into Kudelma: a Crossover splits the
+// sound at 800 Hz, and the low and high bands swing in turn, one up while
+// the other is down (docs/design/effect-built-ins.md, Harmonic tremolo).
+// The LFO, at Amount 0.5 and Offset 0.5, swings from 0 to 1 into the low
+// band's Amplifier; Flip, a Scale at factor -1 and offset 1, gives 1 minus
+// it for the high band's. Depth is a Crossfade (Linear) from the dry
+// sound.
+// patch-library/patches/harmonic-tremolo.ron holds the same definition; a test keeps
+// the two equal.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Harmonic tremolo",
+        description: "The lows and the highs swing in turn, one up while the other is down: a softer, phasey tremolo.",
+        authors: ["Kudelma contributors"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "core.filter.crossover@1", label: Some("Split"), params: {"bands": "Two", "low_split": 800.0}, position: Some((300.0, 0.0))),
+        PatchModule(id: 4, kind: "core.mod.lfo@1", label: Some("Swing"), params: {"rate": 4.0, "amount": 0.5, "offset": 0.5}, position: Some((0.0, 500.0))),
+        PatchModule(id: 5, kind: "core.level.factor-offset@1", label: Some("Flip"), params: {"factor": -1.0, "offset": 1.0}, position: Some((440.0, 500.0))),
+        PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Low swing"), position: Some((700.0, 0.0))),
+        PatchModule(id: 7, kind: "core.level.amplifier@1", label: Some("High swing"), position: Some((700.0, 220.0))),
+        PatchModule(id: 8, kind: "core.mix.mixer@1", label: Some("Bands"), position: Some((1000.0, 0.0))),
+        PatchModule(id: 9, kind: "core.mix.crossfade@1", label: Some("Depth"), params: {"law": "Linear", "mix": 0.7}, position: Some((1340.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out"), position: Some((1660.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (3, "in")),
+        PatchCable(from: (3, "low"), to: (6, "in")),
+        PatchCable(from: (3, "high"), to: (7, "in")),
+        PatchCable(from: (4, "out"), to: (6, "level")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (5, "out"), to: (7, "level")),
+        PatchCable(from: (6, "out"), to: (8, "in1")),
+        PatchCable(from: (7, "out"), to: (8, "in2")),
+        PatchCable(from: (1, "out"), to: (9, "a")),
+        PatchCable(from: (8, "out"), to: (9, "b")),
+        PatchCable(from: (9, "out"), to: (2, "in")),
+    ],
+    exposed: [
+        Exposed(name: "rate", module: 4, param: "rate", range: Some((0.1, 20.0))),
+        Exposed(name: "sync", module: 4, param: "sync"),
+        Exposed(name: "cycles", module: 4, param: "cycles"),
+        Exposed(name: "shape", module: 4, param: "shape"),
+        Exposed(name: "depth", module: 9, param: "mix", range: Some((0.0, 1.0))),
+    ],
+    panel: Some(Panel(
+        size: (19, 6),
+        widgets: [
+            Widget(kind: Select, at: (0, 0), bind: "sync", caption: Some("Sync")),
+            Widget(kind: Number, at: (7, 0), bind: "cycles", caption: Some("Cycles")),
+            Widget(kind: Select, at: (13, 0), bind: "shape", caption: Some("Shape")),
+            Widget(kind: Knob, at: (6, 3), bind: "rate", caption: Some("Rate")),
+            Widget(kind: Knob, at: (10, 3), bind: "depth", caption: Some("Depth")),
+        ],
+    )),
+)

@@ -6,13 +6,13 @@ note: |
   Write `&osc::SINE`, or `osc::SINE.kind()` for the saved "id@version" form.
   An ID string is allowed only in a descriptor's `id:` field and in the edge
   files listed in this rule's `ignores` (docs/dev/architecture.md, Names in
-  code). Role IDs (`loom.role.*`) are slot contracts, not modules.
+  code). Role IDs (`core.role.*`) are slot contracts, not modules.
 rule:
   kind: string_literal
-  regex: '^"loom\.[a-z]+\.[a-z0-9-]+(@[0-9]+)?"$'
+  regex: '^"core\.[a-z]+\.[a-z0-9-]+(@[0-9]+)?"$'
   not:
     any:
-      - regex: '^"loom\.role\.'
+      - regex: '^"core\.role\.'
       - inside:
           kind: field_initializer
           regex: '^id\s*:'
@@ -21,15 +21,15 @@ files:
 # The edges: each file is the one home of IDs that code there cannot take
 # from a descriptor (docs/dev/architecture.md, Names in code).
 ignores:
-  # loom-core names the modules it treats specially, with no dependency on
-  # loom-modules.
-  - crates/loom-core/src/cable_fade.rs
-  - crates/loom-core/src/scale.rs
-  - crates/loom-core/src/transport.rs
-  # loom-patch adds structure modules while it flattens, with loom-modules
+  # kudelma-core names the modules it treats specially, with no dependency on
+  # kudelma-modules.
+  - crates/kudelma-core/src/cable_fade.rs
+  - crates/kudelma-core/src/scale.rs
+  - crates/kudelma-core/src/transport.rs
+  # kudelma-patch adds structure modules while it flattens, with kudelma-modules
   # only as a test dependency.
-  - crates/loom-patch/src/modes.rs
-  - crates/loom-patch/src/slot.rs
-  - crates/loom-patch/src/subpatch.rs
-  # The swap fade's saved kind, checked against loom-patch's in a test.
-  - crates/loom-modules/src/structure.rs
+  - crates/kudelma-patch/src/modes.rs
+  - crates/kudelma-patch/src/slot.rs
+  - crates/kudelma-patch/src/subpatch.rs
+  # The swap fade's saved kind, checked against kudelma-patch's in a test.
+  - crates/kudelma-modules/src/structure.rs

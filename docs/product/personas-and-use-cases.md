@@ -98,7 +98,7 @@ Requirements: FR-NATIVE-*.
 
 1. Choose "Export > Standalone".
 2. Get an app that opens straight into the instrument's front panel, with audio and MIDI settings.
-3. Share it with a performer who does not use LoomDSP.
+3. Share it with a performer who does not use Kudelma.
 
 Requirements: FR-NATIVE-08.
 

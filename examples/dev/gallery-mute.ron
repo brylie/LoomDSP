@@ -8,7 +8,7 @@ Patch(
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.mix.mixer@1", params: {"mute1": "On", "mute3": "On"}, position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.mix.mixer@1", params: {"mute1": "On", "mute3": "On"}, position: Some((0.0, 0.0))),
     ],
     cables: [],
     modulation: [],

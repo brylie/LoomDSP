@@ -1,0 +1,199 @@
+//! What a lamp column draws and says, from its module's count parameter
+//! and the display values of the ports in use and of a fade
+//! (module-faces.md, The lamp column).
+
+use super::FaceReadings;
+use kudelma_canvas::{FacePicture, FaceValue, KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS};
+use kudelma_core::{FaceDraw, FaceSpec, LampCells, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node};
+
+/// The lamp column's drawing, if `face` is one.
+fn draw_of(face: &FaceSpec) -> Option<LampsDraw> {
+    match face.draws {
+        FaceDraw::Lamps(draw) => Some(draw),
+        _ => None,
+    }
+}
+
+/// How many ports the column spans: its count parameter's top, or a key
+/// column's twelve, at most [`MAX_LAMPS`].
+pub(crate) fn rows(d: &ModuleDescriptor, draw: &LampsDraw) -> usize {
+    match draw.cells {
+        LampCells::Count(count) => d.param_index(count).map_or(0, |i| d.params[i].max as usize),
+        LampCells::Keys => LampCells::KEYS,
+    }
+    .min(MAX_LAMPS)
+}
+
+/// How many ports are in use now, by the count parameter, within the
+/// column: every key of a key column.
+fn in_use(d: &ModuleDescriptor, draw: &LampsDraw, params: &[f32]) -> usize {
+    let Some(count) = draw.cells.count() else {
+        return rows(d, draw);
+    };
+    let value = d.param_index(count).and_then(|i| params.get(i)).copied().unwrap_or(0.0);
+    // `max` first, so NaN gives 0.
+    (value.round().max(0.0) as usize).min(rows(d, draw))
+}
+
+/// The still picture and its words: a cell for each port in use, and the
+/// face's name and count, as "Step Select lamp column. 4 steps.", or for a
+/// key column, which has no count, its name alone.
+pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
+    use std::hash::{Hash, Hasher};
+    let Some(draw) = draw_of(face) else {
+        return FaceValue::default();
+    };
+    let keys = draw.cells == LampCells::Keys;
+    let picture = LampPicture {
+        rows: rows(d, &draw),
+        cells: in_use(d, &draw, &node.params),
+        keys,
+    };
+    let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
+    if !keys {
+        parts.push(format!("{} {}.", picture.cells, draw.noun));
+    }
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    parts.hash(&mut hasher);
+    picture.hash(&mut hasher);
+    FaceValue {
+        line: parts.join(" "),
+        key: hasher.finish(),
+        parts,
+        picture: FacePicture::Lamps(picture),
+        ..FaceValue::default()
+    }
+}
+
+/// Display value `name`, as the face read it, if it read it.
+fn read(id: ModuleId, widget: usize, face: &FaceSpec, name: &str, readings: &FaceReadings) -> Option<f32> {
+    let index = face.reads.iter().position(|read| *read == name)?;
+    let value = readings.reads.get(&(id.0, widget, index)).copied()?;
+    value.is_finite().then_some(value)
+}
+
+/// A port counted from 1 as a cell's index, if it names one of the
+/// column's rows.
+fn cell(port: f32, cells: usize) -> Option<usize> {
+    let port = port.round();
+    (port >= 1.0 && port <= cells as f32).then(|| port as usize - 1)
+}
+
+/// What the column shows now: the port in use lit whole, or, during a
+/// fade, lit by how far the fade has gone and the port it fades from by
+/// the rest; or, lit by a mask, every cell whose bit is set. With motion
+/// reduced the readings already step every 250 ms, and a cell holds as a
+/// readout does (lights.rs). A port past the set count lights too, as when
+/// modulation raises the count: the column reads every row, so it never
+/// hides a port in use (module-faces.md, Past the count).
+pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, readings: &FaceReadings) -> LampsLive {
+    let mut live = LampsLive::default();
+    let Some(draw) = draw_of(face) else {
+        return live;
+    };
+    let cells = rows(node.descriptor, &draw);
+    let port = match draw.lit {
+        LampLit::Port(name) => name,
+        LampLit::Mask(name) => {
+            if let Some(mask) = read(id, widget, face, name, readings) {
+                lit_by_mask(&mut live, mask, cells);
+            }
+            return live;
+        }
+    };
+    let Some(lit) = read(id, widget, face, port, readings).and_then(|port| cell(port, cells)) else {
+        return live;
+    };
+    let fade = draw.fade.and_then(|(from, mix)| {
+        let from = read(id, widget, face, from, readings).and_then(|port| cell(port, cells))?;
+        let mix = read(id, widget, face, mix, readings)?.clamp(0.0, 1.0);
+        (from != lit && mix < 1.0).then_some((from, mix))
+    });
+    live.now = Some(lit);
+    match fade {
+        Some((from, mix)) => {
+            live.fills[lit] = mix;
+            live.fills[from] = 1.0 - mix;
+        }
+        None => live.fills[lit] = 1.0,
+    }
+    live
+}
+
+/// Lights each of the column's `cells` rows whose bit is set in `mask`, bit
+/// k - 1 for cell k. A mask that is not a whole number from 0 lights none.
+fn lit_by_mask(live: &mut LampsLive, mask: f32, cells: usize) {
+    if mask < 0.0 || mask.fract() != 0.0 || mask > u32::MAX as f32 {
+        return;
+    }
+    let mask = mask as u32;
+    for (i, fill) in live.fills.iter_mut().enumerate().take(cells) {
+        if mask & (1 << i) != 0 {
+            *fill = 1.0;
+        }
+    }
+}
+
+/// The name of the port at cell `index`, as its label: "Gate 3".
+fn port_name(d: &ModuleDescriptor, draw: &LampsDraw, index: usize) -> &'static str {
+    let ports = if draw.outputs { d.outputs } else { d.inputs };
+    ports.get(draw.first + index).map_or("", |port| port.label)
+}
+
+/// The spoken line's live part: "Gate 3 high.", "Fading from In 1 to
+/// In 2.", "State 2.", "Code 5: bits 1 and 3 high.", "Held: C, E, G.",
+/// or with none lit, the module's own words, as "Off: Enable is low."
+/// (module-faces.md, The lamp column).
+pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive) -> String {
+    let Some(draw) = draw_of(face) else {
+        return String::new();
+    };
+    match draw.words {
+        LampWords::Code => return code_words(live),
+        LampWords::Notes => return note_words(live),
+        LampWords::Port(_) | LampWords::Numbered(_) => {}
+    }
+    let Some(now) = live.now else {
+        return draw.off.unwrap_or("").to_string();
+    };
+    match (live.lit().find(|&cell| cell != now), draw.words) {
+        (Some(from), _) => format!(
+            "Fading from {} to {}.",
+            port_name(d, &draw, from),
+            port_name(d, &draw, now)
+        ),
+        (None, LampWords::Numbered(word)) => format!("{word} {}.", now + 1),
+        (None, LampWords::Port(verb)) => format!("{} {verb}.", port_name(d, &draw, now)),
+        (None, LampWords::Code) => code_words(live),
+        (None, LampWords::Notes) => note_words(live),
+    }
+}
+
+/// The lit keys' names, commas between them so a screen reader pauses:
+/// "Held: C, E, G.", or "Nothing held." No number: the module's Count
+/// readout says how many notes, one a voice, so C3 and C4 are 2 notes on
+/// one key.
+fn note_words(live: &LampsLive) -> String {
+    let names: Vec<&str> = live.lit().filter_map(|key| KEY_NAMES.get(key).copied()).collect();
+    if names.is_empty() {
+        "Nothing held.".to_string()
+    } else {
+        format!("Held: {}.", names.join(", "))
+    }
+}
+
+/// The lit cells as a code and a list: "Code 5: bits 1 and 3 high.",
+/// "Code 4: bit 3 high.", or "Code 0: no bits high."
+fn code_words(live: &LampsLive) -> String {
+    let lit: Vec<usize> = live.lit().collect();
+    let code: u32 = lit.iter().map(|&cell| 1 << cell).sum();
+    let numbers: Vec<String> = lit.iter().map(|cell| (cell + 1).to_string()).collect();
+    match numbers.as_slice() {
+        [] => format!("Code {code}: no bits high."),
+        [one] => format!("Code {code}: bit {one} high."),
+        [rest @ .., last] => format!("Code {code}: bits {} and {last} high.", rest.join(", ")),
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -5,7 +5,7 @@ Why a patch stores notes apart from step patterns, why the end of one note must 
 - **Kind:** explainer.
 - **Used by:** [Module data specification](../design/module-data.md#notes) (notes and chords), [polyphony](../design/polyphony.md) (voices and the Chord module).
 - **Related:** [Voices and polyphony](voices-and-polyphony.md), [Phase and cycles](phase-and-cycles.md), [Triggers and gates](triggers-and-gates.md).
-- **Code:** `crates/loom-core/src/data/notes.rs` (a clip), `notes/player.rs` (its events: `go_to`, and `jump_to` for a jump), and `crates/loom-core/src/data/pattern/chord.rs` (a chord).
+- **Code:** `crates/kudelma-core/src/data/notes.rs` (a clip), `notes/player.rs` (its events: `go_to`, and `jump_to` for a jump), and `crates/kudelma-core/src/data/pattern/chord.rs` (a chord).
 
 ## Steps and notes are two different things
 
@@ -65,7 +65,7 @@ So the player does not look up the end in the clip. When a note starts, the play
 
 ## A chord is a symbol
 
-A chord could be stored as its pitches: C, E, and G. LoomDSP stores what a musician would write: a root and a shape, such as `C major`, or "the fifth step of the scale, with a seventh".
+A chord could be stored as its pitches: C, E, and G. Kudelma stores what a musician would write: a root and a shape, such as `C major`, or "the fifth step of the scale, with a seventh".
 
 The pitches come out when the patch plays, in the Chord module. That is what makes these work:
 

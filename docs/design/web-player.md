@@ -1,12 +1,12 @@
 # Web Player Specification
 
-The website plays a patch with the real engine, so a visitor can try LoomDSP before installing it.
+The website plays a patch with the real engine, so a visitor can try Kudelma before installing it.
 
 - **Kind:** living specification.
 - **Status:** Implemented. Asked for by Brylie on 2026-12-16.
 - **Use case and requirements:** NFR-PORT-01, NFR-WEB-02, NFR-WEB-03, NFR-WEB-04. A first step towards FR-APP-02, which is the whole app in a browser.
 - **Decisions:** [ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md), [ADR-0003](../adr/0003-single-worklet-web-runtime.md).
-- **Code:** `crates/loom-web`, `site/src/lib/live.ts`, `site/src/components/Player.astro`, `site/src/components/Play.astro`, `site/public/player/worklet.js`.
+- **Code:** `crates/kudelma-web`, `site/src/lib/live.ts`, `site/src/components/Player.astro`, `site/src/components/Play.astro`, `site/public/player/worklet.js`.
 
 ## Goal
 

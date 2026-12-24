@@ -33,31 +33,31 @@ The skills already in use are `practitioner-review`, `review-architecture`, `rev
 
 | Skill | Status | Triggers on |
 |---|---|---|
-| [DSP and real-time](#dsp-and-real-time) | Drafted | `crates/loom-dsp`, `crates/loom-rt`, module `process` code, the engine, patches that form a signal path |
-| [Acoustic analysis and physical modelling](#acoustic-analysis-and-physical-modelling) | Planned | `crates/loom-lab`, `crates/loom-analysis`, the instruments, the acoustic review |
+| [DSP and real-time](#dsp-and-real-time) | Drafted | `crates/kudelma-dsp`, `crates/kudelma-rt`, module `process` code, the engine, patches that form a signal path |
+| [Acoustic analysis and physical modelling](#acoustic-analysis-and-physical-modelling) | Planned | `crates/kudelma-lab`, `crates/kudelma-analysis`, the instruments, the acoustic review |
 | [Design paradigm](#design-paradigm) | Planned | The UI crates and the style tokens |
-| [Musical patches and music theory](#musical-patches-and-music-theory) | Planned | Example patches, `crates/loom-theory`, the theory modules |
+| [Musical patches and music theory](#musical-patches-and-music-theory) | Planned | Example patches, `crates/kudelma-theory`, the theory modules |
 | [Clean room and licences](#clean-room-and-licences) | Planned | Every pull request |
 
 ### DSP and real-time
 
 - **Status:** Drafted: [`.agents/skills/review-dsp/SKILL.md`](../../.agents/skills/review-dsp/SKILL.md). In Claude Code it runs as the extra Foundry perspective `dsp`.
 - **Scope:** whether the signal is right and safe on the audio thread. Fit with published theory, aliasing, numeric range and non-finite values, smoothing and glide, block-size invariance, determinism, the real-time rules, state handover, portability, tests that catch a named mutation, and departures from usual DSP practice, and whether the change's claims in its docs hold.
-- **Triggers on:** `crates/loom-dsp`, `crates/loom-rt`, `process`, `tick`, `reset`, `copy_state_from`, and `param_glide` code in `crates/loom-modules`, the engine and compiler in `crates/loom-core`, and example and built-in patches that form a signal path.
+- **Triggers on:** `crates/kudelma-dsp`, `crates/kudelma-rt`, `process`, `tick`, `reset`, `copy_state_from`, and `param_glide` code in `crates/kudelma-modules`, the engine and compiler in `crates/kudelma-core`, and example and built-in patches that form a signal path.
 - **Points to:** [Rules for audio code](../../CONTRIBUTING.md#rules-for-audio-code), [Adding a module](../../CONTRIBUTING.md#adding-a-module), [DSP algorithms](../design/dsp-algorithms.md), [module test harness](../design/module-test-harness.md), [live patching](../design/live-patching.md), [explainers](../learn/README.md).
 
 ### Acoustic analysis and physical modelling
 
 - **Status:** Planned.
 - **Scope:** whether a measurement can be trusted, and whether a model of a real instrument is tested and credited. Units and sample rates are stated and converted once. A missing or unreadable recording fails loudly, never as a silent zero. Tests would fail on a plausible mutation of the model or the measurement. Every reference recording is openly licensed, credited, and recorded with its terms.
-- **Triggers on:** `crates/loom-lab`, `crates/loom-analysis`, the instruments (`crates/loom-modules/src/acoustic` and their algorithms in `crates/loom-dsp`), and [`docs/dev/acoustic-review.md`](acoustic-review.md). The DSP review still runs on the algorithms; this one adds the measurement and the recordings.
+- **Triggers on:** `crates/kudelma-lab`, `crates/kudelma-analysis`, the instruments (`crates/kudelma-modules/src/acoustic` and their algorithms in `crates/kudelma-dsp`), and [`docs/dev/acoustic-review.md`](acoustic-review.md). The DSP review still runs on the algorithms; this one adds the measurement and the recordings.
 - **Points to:** [acoustic review](acoustic-review.md), [instrument lab](../design/instrument-lab.md), [physical instruments](../design/physical-instruments.md), the [instrument catalogue](../product/instrument-catalogue.md).
 
 ### Design paradigm
 
 - **Status:** Planned.
-- **Scope:** whether a change to the app follows LoomDSP's own design paradigm. Calm controls with shared measures. A switch for two states, a select list for named choices. Sunk wells for what you read, raised controls for what you touch. Pinned badges. Style tokens, never a literal colour or size. And flow first: what the player sees at a glance beats what they must read. It reads the code and the tokens.
-- **Triggers on:** `crates/loom-ui`, `crates/loom-ui-core`, `crates/loom-style`, `crates/loom-canvas`, `crates/loom-app`, and `docs/design/style-tokens.json`.
+- **Scope:** whether a change to the app follows Kudelma's own design paradigm. Calm controls with shared measures. A switch for two states, a select list for named choices. Sunk wells for what you read, raised controls for what you touch. Pinned badges. Style tokens, never a literal colour or size. And flow first: what the player sees at a glance beats what they must read. It reads the code and the tokens.
+- **Triggers on:** `crates/kudelma-ui`, `crates/kudelma-ui-core`, `crates/kudelma-style`, `crates/kudelma-canvas`, `crates/kudelma-app`, and `docs/design/style-tokens.json`.
 - **Points to:** [visual system](../design/visual-system.md), [UI layer](../design/ui-layer.md), [module faces](../design/module-faces.md), [panel widgets](../design/panel-widgets.md), [ADR-0093](../adr/0093-controls-share-one-set-of-measures.md).
 - **Beside `ux-review`:** the `ux-review` skill runs the app and judges what a user meets. This one checks a change against the paradigm's rules. Each links to the other, and neither repeats the other's checks.
 
@@ -65,7 +65,7 @@ The skills already in use are `practitioner-review`, `review-architecture`, `rev
 
 - **Status:** Planned.
 - **Scope:** whether example patches play themselves and sound musical, and whether the theory is right. A patch is built from modules in the [module catalogue](../product/module-catalogue.md). It renders the same twice, it starts and keeps playing with no input, and it has a reference render. Scales, chords, voicings, and Markov presets match their theory and cite it.
-- **Triggers on:** `patch-library/patches`, `crates/loom-theory`, and the theory modules in `crates/loom-modules/src/note` and `crates/loom-modules/src/pitch`, and the Markov module.
+- **Triggers on:** `patch-library/patches`, `crates/kudelma-theory`, and the theory modules in `crates/kudelma-modules/src/note` and `crates/kudelma-modules/src/pitch`, and the Markov module.
 - **Points to:** [patch library](../design/patch-library.md), [theory catalogue](../product/theory-catalogue.md), [scale and tuning](../design/scale-and-tuning.md), the explainers on [chords and voicings](../learn/chords-and-voicings.md) and [Markov chains](../learn/markov-chains.md).
 
 ### Clean room and licences

@@ -4,12 +4,12 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 
 - **Kind:** living specification.
 - **Status:** Agreed, M3 (the navigator, on Brylie's handover of 2026-12-13; designs from plan round 1 for [#999](https://github.com/brylie/LoomDSP/issues/999), 2026-12-08).
-- **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `loom-dsp`), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (an own phase that a cable replaces), and [ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md) (names and saved values).
+- **Decision behind it:** none of its own. It builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (algorithms in `kudelma-dsp`), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md) (an own phase that a cable replaces), and [ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md) (names and saved values).
 - **Use case and requirements:** FR-LIB-15. Catalogue entry [MT-FX-02](../product/module-catalogue/time-effects.md).
 - **Background:** [Phasing and flanging](../learn/phasing-and-flanging.md). [Phase and cycles](../learn/phase-and-cycles.md).
 - **Prior art:** phasers are common as pedals and in studio effects. We use the idea, from its theory, and our own names.
 - **Issues:** [#999](https://github.com/brylie/LoomDSP/issues/999).
-- **Code:** the chain in `crates/loom-dsp/src/filter/phaser.rs`; the module in `crates/loom-modules/src/fx/phaser.rs`.
+- **Code:** the chain in `crates/kudelma-dsp/src/filter/phaser.rs`; the module in `crates/kudelma-modules/src/fx/phaser.rs`.
 
 ## Goal
 
@@ -17,7 +17,7 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 
 ## Phaser (MT-FX-02)
 
-`loom.fx.phaser`, category Effect, family Filters and effects. Traits: Mix and output. It fills the Effect role.
+`core.fx.phaser`, category Effect, family Filters and effects. Traits: Mix and output. It fills the Effect role.
 
 | | |
 |---|---|
@@ -47,7 +47,7 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 6. **Feedback.** The last section's output, one sample late and times `feedback`, is added to the chain's input. Every section has unit gain, so the loop's gain is `|feedback|` at every frequency, and 0.9 is stable. The loop raises the level near the notches' neighbours by up to `1 / (1 − |feedback|)`, 20 dB at 90%. A negative value moves the peaks between the notches.
 7. **Stereo offset.** The right side's sweep reads the phase `stereo_offset / 360` of a cycle ahead of the left's. A mono cable in gives a stereo cable out, which differs on its two sides once the offset is not 0.
 8. **Glides.** Centre (in pitch, so evenly in octaves), Depth, Feedback, Stereo offset, Mix, and Output glide over 10 ms and report their glide. Rate and Note length do not glide: the phase moves on from where it is, so a change does not click.
-9. **Guards.** A non-finite input reads as 0. A non-finite parameter or cable value reads as its default, and every value is held to its range. Each section's state below `loom_dsp::filter::FLUSH` is set to 0, so a chain ringing down reaches exact zeros.
+9. **Guards.** A non-finite input reads as 0. A non-finite parameter or cable value reads as its default, and every value is held to its range. Each section's state below `kudelma_dsp::filter::FLUSH` is set to 0, so a chain ringing down reaches exact zeros.
 10. **Reset** clears the chains, starts the own phase at 0, and snaps the glides to their targets. A copy (ADR-0022) takes the chains, the fade, and the own phase.
 
 ### Panel

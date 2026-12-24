@@ -9,7 +9,7 @@ How the built-in effects made from existing modules work: the Envelope filter, a
 - **Background:** [Dynamics detection](../learn/dynamics-detection.md) for the level the filter follows.
 - **Prior art:** envelope-controlled filters and wah pedals are common in guitar effects and synthesizers. We use the idea and our own names, not any product's design.
 - **Issues:** [#999](https://github.com/brylie/LoomDSP/issues/999).
-- **Code:** `crates/loom-app/library/Envelope filter.ron`, `Tremolo.ron`, `Harmonic tremolo.ron`, and `Auto-pan.ron`, each with its twin in `patch-library/patches/`; behaviour tests in `crates/loom-modules/tests/envelope_filter.rs` and `tremolo.rs`.
+- **Code:** `crates/kudelma-app/library/Envelope filter.ron`, `Tremolo.ron`, `Harmonic tremolo.ron`, and `Auto-pan.ron`, each with its twin in `patch-library/patches/`; behaviour tests in `crates/kudelma-modules/tests/envelope_filter.rs` and `tremolo.rs`.
 
 ## Goal
 
@@ -24,12 +24,12 @@ A built-in abstraction: a sub-patch shipped with the app, listed in the module b
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Level | `loom.mod.envelope-follower` | attack 5 ms, release 80 ms | Patch input `in` into `in`; out to Sensitivity |
-| Sensitivity | `loom.level.factor-offset` | factor 0.25 | out to Opening `a` |
-| Sweep span | `loom.level.factor-offset` | factor 0.4 | Patch input `sweep` into `in`; out to Opening `b` |
-| Opening | `loom.math.add` | | out to Wah `cutoff` |
-| Wah | `loom.filter.multimode` | cutoff 300 Hz, resonance 0.5 | Patch input `in` into `in`; `band_pass` to Trim |
-| Trim | `loom.level.amplifier` | gain 0.2 | out to Patch output `out` |
+| Level | `core.mod.envelope-follower` | attack 5 ms, release 80 ms | Patch input `in` into `in`; out to Sensitivity |
+| Sensitivity | `core.level.factor-offset` | factor 0.25 | out to Opening `a` |
+| Sweep span | `core.level.factor-offset` | factor 0.4 | Patch input `sweep` into `in`; out to Opening `b` |
+| Opening | `core.math.add` | | out to Wah `cutoff` |
+| Wah | `core.filter.multimode` | cutoff 300 Hz, resonance 0.5 | Patch input `in` into `in`; `band_pass` to Trim |
+| Trim | `core.level.amplifier` | gain 0.2 | out to Patch output `out` |
 
 - **Surface, in order:** `amount` (Sensitivity's factor, 0 to 0.5), `cutoff` (100 to 2000 Hz), `res` (0 to 1), `attack` (1 to 100 ms), `release` (10 ms to 1 s).
 - **Panel** (designed, 17 by 9 units): knobs Amount, Cutoff, and Resonance in the first row; Attack and Release under them, centred. The exposed name stays `res`, as on the Synth voice; the caption spells it out, and the hover text names the Wah's resonance.
@@ -48,7 +48,7 @@ Three built-ins, one job each. Each is a sub-patch shipped with the app and inse
 All three share these:
 
 - **Ports:** input `in`; output `out`.
-- **The LFO** (`loom.mod.lfo`) runs free at its rate, or in Synced mode follows the bar, `cycles` waves to a bar. Its shape is a choice: sine, triangle, ramp up, ramp down, or square.
+- **The LFO** (`core.mod.lfo`) runs free at its rate, or in Synced mode follows the bar, `cycles` waves to a bar. Its shape is a choice: sine, triangle, ramp up, ramp down, or square.
 - **Surface, in order:** `rate`, `sync`, `cycles`, `shape`, then the amount: `depth` for the two tremolos and `width` for Auto-pan.
 - **Panel** (designed, 21 by 9 units, the same for all three): Sync, Cycles, and Shape in the first row, with Cycles beside the Sync choice it follows; knobs Rate and Depth (or Width) under them, centred. In Free mode Cycles is dimmed, and in Synced mode Rate is, as on every designed panel: still editable, with hover text that says why ([panels](panels.md)).
 
@@ -56,9 +56,9 @@ All three share these:
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Swing | `loom.mod.lfo` | rate 5 Hz, amount 0.5, offset 0.5 | out to Swung `level` |
-| Swung | `loom.level.amplifier` | gain 1 | Patch input `in` into `in`; out to Depth `b` |
-| Depth | `loom.mix.crossfade` | Linear, mix 0.5 | Patch input `in` into `a`; out to Patch output `out` |
+| Swing | `core.mod.lfo` | rate 5 Hz, amount 0.5, offset 0.5 | out to Swung `level` |
+| Swung | `core.level.amplifier` | gain 1 | Patch input `in` into `in`; out to Depth `b` |
+| Depth | `core.mix.crossfade` | Linear, mix 0.5 | Patch input `in` into `a`; out to Patch output `out` |
 
 Rules:
 
@@ -69,12 +69,12 @@ Rules:
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Split | `loom.filter.crossover` | Two bands, split 800 Hz | Patch input `in` into `in`; `low` to Low swing, `high` to High swing |
-| Swing | `loom.mod.lfo` | rate 4 Hz, amount 0.5, offset 0.5 | out to Low swing `level` and Flip `in` |
-| Flip | `loom.level.factor-offset` | factor -1, offset 1 | out to High swing `level` |
-| Low swing, High swing | `loom.level.amplifier` | gain 1 | out to Bands `in1` and `in2` |
-| Bands | `loom.mix.mixer` | levels 0 dB | out to Depth `b` |
-| Depth | `loom.mix.crossfade` | Linear, mix 0.7 | Patch input `in` into `a`; out to Patch output `out` |
+| Split | `core.filter.crossover` | Two bands, split 800 Hz | Patch input `in` into `in`; `low` to Low swing, `high` to High swing |
+| Swing | `core.mod.lfo` | rate 4 Hz, amount 0.5, offset 0.5 | out to Low swing `level` and Flip `in` |
+| Flip | `core.level.factor-offset` | factor -1, offset 1 | out to High swing `level` |
+| Low swing, High swing | `core.level.amplifier` | gain 1 | out to Bands `in1` and `in2` |
+| Bands | `core.mix.mixer` | levels 0 dB | out to Depth `b` |
+| Depth | `core.mix.crossfade` | Linear, mix 0.7 | Patch input `in` into `a`; out to Patch output `out` |
 
 Rules:
 
@@ -86,8 +86,8 @@ Rules:
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Sweep | `loom.mod.lfo` | rate 0.5 Hz, amount 0.7 | out to Place `pan` |
-| Place | `loom.mix.pan` | pan centre | Patch input `in` into `in`; out to Patch output `out` (stereo) |
+| Sweep | `core.mod.lfo` | rate 0.5 Hz, amount 0.7 | out to Place `pan` |
+| Place | `core.mix.pan` | pan centre | Patch input `in` into `in`; out to Patch output `out` (stereo) |
 
 Rules:
 

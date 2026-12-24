@@ -4,7 +4,7 @@ set -eu
 
 # Usage: scripts/test-check-test-targets.sh [CHECK_SCRIPT]
 script=$(cd "$(dirname "${1:-$0}")" && pwd -P)/$(basename "${1:-check-test-targets.sh}")
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-test-targets.XXXXXX")
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kudelma-test-targets.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
 # Writes one case: a manifest, then test files from `name=content` pairs.

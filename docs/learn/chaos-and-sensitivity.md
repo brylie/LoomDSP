@@ -5,7 +5,7 @@ Why some simple systems never repeat, why a tiny change grows into a different p
 - **Kind:** explainer.
 - **Used by:** [living systems](../design/living-systems.md) (Pendulum, rules 1, 9, and 10).
 - **Related:** [Repeatable randomness](repeatable-randomness.md), [Phase and cycles](phase-and-cycles.md), [Block-size invariance](block-size-invariance.md).
-- **Code:** `crates/loom-dsp/src/systems/pendulum.rs`, `flow.rs`, and `crates/loom-dsp/src/exact.rs`.
+- **Code:** `crates/kudelma-dsp/src/systems/pendulum.rs`, `flow.rs`, and `crates/kudelma-dsp/src/exact.rs`.
 
 ## Regular, and then not
 
@@ -26,11 +26,11 @@ So low releases are predictable and calm, and high releases are wild. Lift on Pe
 
 ## Why this matters for a patch
 
-LoomDSP promises that the same patch gives the same sound, bit for bit, on every machine. A chaotic system tests that promise hard, because it grows any difference, even one in the last of 53 bits of a number.
+Kudelma promises that the same patch gives the same sound, bit for bit, on every machine. A chaotic system tests that promise hard, because it grows any difference, even one in the last of 53 bits of a number.
 
 Two things can make two machines differ:
 
-- **Functions that are not fixed by the standard.** IEEE 754 fixes how `+`, `-`, `*`, `/`, and the square root round, but not `sin`, `cos`, or `exp`. Each platform's library may give a different last bit. So Pendulum computes its own sine and cosine from the five fixed operations (`loom_dsp::exact`), and every machine walks the same path.
+- **Functions that are not fixed by the standard.** IEEE 754 fixes how `+`, `-`, `*`, `/`, and the square root round, but not `sin`, `cos`, or `exp`. Each platform's library may give a different last bit. So Pendulum computes its own sine and cosine from the five fixed operations (`kudelma_dsp::exact`), and every machine walks the same path.
 - **Steps that depend on the sample rate.** If a system took one step per sample, a 44.1 kHz render and a 48 kHz render would take different steps and soon draw different paths. So a continuous system takes steps of a fixed size in its own time, and only how fast those steps are read depends on the sample rate (the `Stepper`).
 
 With both, a saved patch with a pendulum in it plays the same tumble on a laptop, in a browser, and in a plugin, years later.

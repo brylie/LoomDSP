@@ -2,7 +2,7 @@
 
 **Status: Agreed.** Decision: [ADR-0048](../adr/0048-local-development-telemetry-in-files.md). Code: [`scripts/devtel`](../../scripts/devtel).
 
-Devtel records what happens while people and agents work on LoomDSP: Claude Code sessions and their tool calls, the checks that git hooks run, git events, and how long CI takes. It stores them as OpenTelemetry spans in local files, with no service running, and lets you query them. The goal is to see where development time goes, find waste such as re-running a check on unchanged code, and set targets that later changes can be measured against.
+Devtel records what happens while people and agents work on Kudelma: Claude Code sessions and their tool calls, the checks that git hooks run, git events, and how long CI takes. It stores them as OpenTelemetry spans in local files, with no service running, and lets you query them. The goal is to see where development time goes, find waste such as re-running a check on unchanged code, and set targets that later changes can be measured against.
 
 Everything stays on your machine. Nothing is sent anywhere. One command, `mise run devtel-ci-import`, asks GitHub for the times of CI runs, and only when you run it.
 
@@ -19,12 +19,12 @@ mise run devtel-ci-report    # how long CI takes (--days N, --branch NAME)
 
 The report also reads Claude Code's own transcripts, so it shows months of history before any hook has run.
 
-To stop recording, set `LOOM_DEVTEL=0` in your shell. Recording is off in CI unless `LOOM_DEVTEL=1` is set.
+To stop recording, set `KUDELMA_DEVTEL=0` in your shell. Recording is off in CI unless `KUDELMA_DEVTEL=1` is set.
 
 ## How it works
 
 ```text
-Claude Code session ──── SessionStart hook ── exports TRACEPARENT, LOOM_DEVTEL_SESSION
+Claude Code session ──── SessionStart hook ── exports TRACEPARENT, KUDELMA_DEVTEL_SESSION
    │ Bash tool call (timed in the transcript)
    ├─ git commit ── prek ── run.sh clippy ─── mise run clippy ──── span ─┐
    │                     └─ git post-commit ─────────────────────── span ─┤
@@ -32,13 +32,13 @@ Claude Code session ──── SessionStart hook ── exports TRACEPARENT, L
    │                     └─ git pre-push ────────────────────────── span ─┤
    └─ sh scripts/devtel/run.sh NAME CMD (a check run by hand) ───── span ─┤
                                                                           ▼
-              ~/.local/share/loomdsp/devtel/spool/<day>/<source>.jsonl  (OTLP JSON lines)
+              ~/.local/share/kudelma/devtel/spool/<day>/<source>.jsonl  (OTLP JSON lines)
                                                                           │
  GitHub Actions ── gh ── mise run devtel-ci-import ── spool/<day>/ci.jsonl ┤
                                                                           │
  ~/.claude/projects/<repo>*/…/*.jsonl  (Claude Code transcripts) ─────────┤  mise run devtel-import
                                                                           ▼  (also at each session start)
-                           ~/.local/share/loomdsp/devtel/devtel.duckdb  (archive and views)
+                           ~/.local/share/kudelma/devtel/devtel.duckdb  (archive and views)
                                                                           │
                               devtel-report (text) · devtel (otel-desktop-viewer waterfall)
 ```
@@ -53,7 +53,7 @@ Writers append spans to the spool. They print nothing and never change the exit 
 | Git hooks (`devtel.py git`) | prek, in the `post-commit`, `post-checkout`, `post-merge`, `post-rewrite`, and `pre-push` stages | Commit size (files, insertions, deletions), parent count, whether Claude co-authored it, branch switches, rewrites, and the remote name and branch of a push | About 0.1 s to find the git process; the rest (about 0.4 s) runs in the background, so git does not wait |
 | Claude Code hook (`hook.sh`) | `SessionStart` in `.claude/settings.json` | The session's start, model, and source. Sets the trace context for the session and starts an import in the background | About 0.35 s, once per session |
 | Test runner (`scripts/test_run.py`) | The test runs of `mise run check`, `test`, and `coverage` ([test runs](test-runs.md)) | Service `tests`: the build of the test binaries, the wait for the machine-wide test queue, and the run with its selection, crates, and exit code | Nothing measurable: three spans per test run |
-| Compile store snapshot (`devtel.py`) | Each import | Service `builds`, one `mbx stats` span: mbx's totals since its store began (`mbx stats --json`): builds, hits, misses, compiles not looked up, bypasses, compiler time avoided, and the size of the store and of the targets it manages ([build performance](build-performance.md)). `LOOM_MBX` names the mbx program, or is `0` for none | About 0.5 s per import, in the background at session start |
+| Compile store snapshot (`devtel.py`) | Each import | Service `builds`, one `mbx stats` span: mbx's totals since its store began (`mbx stats --json`): builds, hits, misses, compiles not looked up, bypasses, compiler time avoided, and the size of the store and of the targets it manages ([build performance](build-performance.md)). `KUDELMA_MBX` names the mbx program, or is `0` for none | About 0.5 s per import, in the background at session start |
 
 The Claude Code transcripts are the fourth source. They hold every tool call with its timing, the model, effort, and tokens of each response, the subagents, the pull requests a session opened, and Claude Code's own totals for cost and lines changed. The import reads them, so no hook per tool call is needed. GitHub Actions is the fifth ([CI runs](#ci-runs)).
 
@@ -63,7 +63,7 @@ The prek hooks that run a builtin check (whitespace, line endings, merge conflic
 
 ### Trace context
 
-A Claude Code session is one trace, and its ID is the session UUID. That UUID is 128 bits, like a trace ID, so the hook, the import, and the views all derive the same IDs with no shared state. The SessionStart hook writes `TRACEPARENT` (pointing at the session's root span) and `LOOM_DEVTEL_SESSION` into `CLAUDE_ENV_FILE`. Claude Code then runs every Bash command of the session with them set.
+A Claude Code session is one trace, and its ID is the session UUID. That UUID is 128 bits, like a trace ID, so the hook, the import, and the views all derive the same IDs with no shared state. The SessionStart hook writes `TRACEPARENT` (pointing at the session's root span) and `KUDELMA_DEVTEL_SESSION` into `CLAUDE_ENV_FILE`. Claude Code then runs every Bash command of the session with them set.
 
 Each writer reads `TRACEPARENT`, records its span as a child of it, and passes its own span on to the processes it starts. That follows the OpenTelemetry environment carrier specification, which mise also follows. So a check inside a prek hook inside a `git commit` nests correctly at any depth.
 
@@ -73,7 +73,7 @@ Outside an agent session (your own terminal, or a session that started before th
 
 ### Store
 
-The store holds the spool and the archive. It lives in `$LOOM_DEVTEL_DIR`, or by default `$XDG_DATA_HOME/loomdsp/devtel` (`~/.local/share/loomdsp/devtel`). It is outside the repository, so every worktree shares it and it outlives them all.
+The store holds the spool and the archive. It lives in `$KUDELMA_DEVTEL_DIR`, or by default `$XDG_DATA_HOME/kudelma/devtel` (`~/.local/share/kudelma/devtel`). It is outside the repository, so every worktree shares it and it outlives them all.
 
 - `spool/<day>/<source>.jsonl` holds OTLP JSON, one `TracesData` object per line. Writers append with a single write call, so lines written at the same time do not mix.
 - `devtel.duckdb` is the archive. Only the import writes to it. The readers (the report and the export for the trace viewer) open it read-only, so they can run at once. DuckDB allows many readers or one writer, so an import that finds a reader open is skipped with a note, and its data comes in at the next import. A reader that finds an import running waits up to 30 seconds for it.
@@ -115,7 +115,7 @@ A change to the jobs changes what a median means, so choose `--days` to start af
 | `mise run devtel` | otel-desktop-viewer, with each session as a waterfall. It runs only while open, holds the spans in memory, and stops when you stop the task. Pick a wide time range: the page starts on the last hour. CI runs are left out, since there are far more of them than sessions; `python3 scripts/devtel/devtel.py traces --ci` adds them. No Intel Mac build. |
 | `python3 scripts/devtel/devtel.py export FILE` | Every span as OTLP JSON lines, for any other OpenTelemetry tool |
 
-DuckDB is only the storage. To query the archive with SQL yourself, open it read-only, for example `mise exec $LOOM_DEVTEL_DUCKDB -- duckdb -readonly ~/.local/share/loomdsp/devtel/devtel.duckdb`.
+DuckDB is only the storage. To query the archive with SQL yourself, open it read-only, for example `mise exec $KUDELMA_DEVTEL_DUCKDB -- duckdb -readonly ~/.local/share/kudelma/devtel/devtel.duckdb`.
 
 ## Views
 

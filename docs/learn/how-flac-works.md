@@ -4,7 +4,7 @@ How a sound can take half the space and still come back exactly, why noise canno
 
 - **Kind:** explainer.
 - **Used by:** [audio codecs specification](../design/audio-codecs.md).
-- **Code:** `crates/loom-codecs`. The worked example below is the test `the_worked_example`.
+- **Code:** `crates/kudelma-codecs`. The worked example below is the test `the_worked_example`.
 - **Read more:** [RFC 9639](https://www.rfc-editor.org/rfc/rfc9639), chapter 4 for the ideas.
 
 ## Lossless means exactly the same

@@ -5,7 +5,7 @@ Why a random part of a patch plays the same each time it loads, and the choices 
 - **Kind:** explainer.
 - **Used by:** [M2 modules specification](../design/p2-modules.md) (Random, Chance), [stereo cables](../design/stereo.md) (rules 15 and 27).
 - **Related:** [Block-size invariance](block-size-invariance.md), [Triggers and gates](triggers-and-gates.md).
-- **Code:** `Rng` in `crates/loom-dsp/src/random.rs`, and `stream`, which numbers the streams, in `crates/loom-modules/src/rand.rs`.
+- **Code:** `Rng` in `crates/kudelma-dsp/src/random.rs`, and `stream`, which numbers the streams, in `crates/kudelma-modules/src/rand.rs`.
 
 ## Random, but the same each time
 
@@ -61,4 +61,4 @@ If a module runs as two copies, one per side, with one list, both sides play the
 
 ## How other tools handle it
 
-A hardware random source often reads electrical noise, and so has no seed. That is lively, but a patch can never repeat. LoomDSP always keeps a seed, because a saved patch should sound as it did when it was saved.
+A hardware random source often reads electrical noise, and so has no seed. That is lively, but a patch can never repeat. Kudelma always keeps a seed, because a saved patch should sound as it did when it was saved.

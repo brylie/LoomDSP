@@ -16,7 +16,7 @@ A keyboard plays a nylon guitar. A slow LFO moves the hand from the bridge to th
 
 ## Name and ID
 
-Plucked String, `loom.acoustic.plucked-string`, in the category Acoustic.
+Plucked String, `core.acoustic.plucked-string`, in the category Acoustic.
 
 ## Behaviour
 
@@ -94,7 +94,7 @@ use the VCSL 1.2.2-RC concert harp from B1 to B6 at two strengths.
 - [x] On nylon guitar and harp the board loses its first motion sooner than the rest (`the_bridge_loses_the_first_motion_sooner`). A pitch bend leaves the gain unchanged on return (`the_board_keeps_its_gain_on_a_pitch_bend`).
 - [x] The finger sound repeats and stops as the hand lands (`the_touch_is_short_and_repeatable`). The extra response is silent on a bare string, a harmonic, a snap and every other instrument (`only_a_normal_pluck_uses_the_extra_response`).
 - [x] A soft pluck has less finger sound in proportion to the pull on the nylon guitar. A harp keeps the same share (`a_soft_guitar_pluck_has_less_finger_rub`).
-- [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `loom-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-plucked-strings.md).
+- [x] Each instrument meets the [limits](physical-instruments.md#limits). Measured by `kudelma-lab report`, which plays the same code; the numbers are in the [evidence](../research/2026-12-15-plucked-strings.md).
 - [x] A keyboard alone plays it, and velocity changes loudness and brightness (`velocity_is_loudness_and_brightness`).
 - [x] An LFO on any control that acts at once makes no click. A jump, which is faster, makes none (`a_jump_makes_no_click`).
 - [x] Harmonic sounds an octave above the note (`a_harmonic_sounds_an_octave_up`).

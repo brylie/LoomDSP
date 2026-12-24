@@ -27,7 +27,7 @@ const terms = patch.license_terms;
 const plays = patch.featured && patch.self_playing;
 const kib = (patch.bytes / 1024).toFixed(1);
 ---
-<Base title={`${patch.name}: LoomDSP patch library`} description={patch.description}>
+<Base title={`${patch.name}: Kudelma patch library`} description={patch.description}>
   <article class="patch">
     <p><a href={`${base}library/`}>Patch library</a></p>
     <h1>{patch.name}</h1>
@@ -63,7 +63,7 @@ const kib = (patch.bytes / 1024).toFixed(1);
       <a class="button" href={file} download={`${stem}.ron`}>Download the patch</a>
     </p>
     <p class="hint">
-      {stem}.ron, {kib} KiB. Open it in LoomDSP with File &gt; Open. SHA-256: <code>{patch.sha256}</code>
+      {stem}.ron, {kib} KiB. Open it in Kudelma with File &gt; Open. SHA-256: <code>{patch.sha256}</code>
     </p>
 
     <h2>Made by</h2>

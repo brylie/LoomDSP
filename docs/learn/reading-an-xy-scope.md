@@ -4,7 +4,7 @@ What drawing one signal against another shows, why a circle means a quarter cycl
 
 - **Kind:** explainer.
 - **Used by:** [panel widgets specification](../design/panel-widgets.md#xy-scope), [telemetry specification](../design/telemetry.md#paired-probes).
-- **Code:** `loom.display.xy` in `crates/loom-modules/src/display.rs`, `XyTrace` in `crates/loom-app/src/xy.rs`, `PairChunk` in `crates/loom-core/src/telemetry.rs`.
+- **Code:** `core.display.xy` in `crates/kudelma-modules/src/display.rs`, `XyTrace` in `crates/kudelma-app/src/xy.rs`, `PairChunk` in `crates/kudelma-core/src/telemetry.rs`.
 
 ## No time axis
 
@@ -57,4 +57,4 @@ So a paired probe is one probe. The engine writes X and Y side by side into one 
 
 ## How other systems do it
 
-An analogue oscilloscope has an XY switch that feeds one channel to the horizontal plates. Eurorack and software patching tools offer the same view, often called a vectorscope or a goniometer when it shows stereo. In LoomDSP it is a module on a tile, so it saves with the patch and can sit in the signal path without changing the sound.
+An analogue oscilloscope has an XY switch that feeds one channel to the horizontal plates. Eurorack and software patching tools offer the same view, often called a vectorscope or a goniometer when it shows stereo. In Kudelma it is a module on a tile, so it saves with the patch and can sit in the signal path without changing the sound.

@@ -7,7 +7,7 @@ Modules that are small systems with a state of their own: things that fall, wand
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
 - **Background:** [chaos and sensitivity](../learn/chaos-and-sensitivity.md), [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
-- **Code:** algorithms in `crates/loom-dsp/src/systems/` and `crates/loom-dsp/src/gradient_noise.rs`; exact sine and cosine in `crates/loom-dsp/src/exact.rs`; modules in `crates/loom-modules/src/chaos.rs`, `phys.rs`, `field.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
+- **Code:** algorithms in `crates/kudelma-dsp/src/systems/` and `crates/kudelma-dsp/src/gradient_noise.rs`; exact sine and cosine in `crates/kudelma-dsp/src/exact.rs`; modules in `crates/kudelma-modules/src/chaos.rs`, `phys.rs`, `field.rs`, `pattern.rs`, `rand/fractal_noise.rs`, and `phase/coupled.rs`.
 
 ## Goal
 
@@ -22,13 +22,13 @@ A patch should be able to breathe on its own: a ball that bounces faster and set
 5. **One system per voice.** Each voice and each stereo side runs its own system. A seeded module takes its own stream for each voice and side, as Random does ([repeatable randomness](../learn/repeatable-randomness.md)).
 6. **Angles come out as phases** (0 to 1), and **events come out as triggers.**
 7. **Outputs are in fixed spans,** never scaled by the system's state, so a patch's ranges do not move as the system wanders.
-8. **Algorithms live in `loom-dsp`** (ADR-0035). The modules add ports, parameter mapping, and guards.
+8. **Algorithms live in `kudelma-dsp`** (ADR-0035). The modules add ports, parameter mapping, and guards.
 9. **A chaotic system's rate is on a grid** (agreed with the navigator, 2026-12-13, for [#1005](https://github.com/brylie/LoomDSP/issues/1005) and [#995](https://github.com/brylie/LoomDSP/issues/995)). A pitch that sets how fast a chaotic system runs is rounded to a whole number of 1/1024 semitones, and that number becomes hertz by whole octaves, which are exact, times a product of fixed constants (`systems::grid`). It uses no `exp2` or `powf`. Their reference renders compare at tolerance 0. *Why:* chaos grows any difference, so a rate that differs in its last bit between two machines, as `exp2` may, gives two different sounds after a while. Only `+`, `-`, `*`, and `/` round the same everywhere (rule 1). 1/1024 of a semitone is far below what an ear hears.
 10. **A continuous system runs in fixed system-time steps** (`systems::flow`). The `Stepper` takes whole classical Runge-Kutta steps of one size (W. H. Press et al., *Numerical Recipes*, 3rd ed., 2007, section 17.1), and reads the path between the last two with a straight line, at most 64 steps a frame. *Why:* the path through the system is then the same at every sample rate and every speed, and only how fast it is read changes. A step per frame would make 44.1 and 48 kHz take different paths.
 
 ## Bounce (MT-MOD-05)
 
-`loom.phys.bounce`, Physics. A ball dropped from the top keeps a share of its height at each bounce, so its bounces come faster and faster until it rests.
+`core.phys.bounce`, Physics. A ball dropped from the top keeps a share of its height at each bounce, so its bounces come faster and faster until it rests.
 
 **Theory (first principles, constant gravity).** A fall from height `H` takes a time proportional to `sqrt(H)`, and an arc that peaks at `H` lasts twice that. With the first fall taking time `T`, an arc that peaks at `H` lasts `2 T sqrt(H)`. Each bounce keeps the share `K` of the height, so each arc lasts `sqrt(K)` times the one before. The arcs form a geometric series, and the ball rests after `T (1 + 2 sqrt(K) / (1 - sqrt(K)))`.
 
@@ -55,7 +55,7 @@ Rules:
 
 ## Brownian (MT-MOD-08)
 
-`loom.phys.brownian`, Physics. A particle in a box from -1 to 1 that wanders smoothly: random pushes change its velocity, and drag pulls the velocity back toward rest.
+`core.phys.brownian`, Physics. A particle in a box from -1 to 1 that wanders smoothly: random pushes change its velocity, and drag pulls the velocity back toward rest.
 
 **Theory.** The velocity is an Ornstein-Uhlenbeck process (G. E. Uhlenbeck and L. S. Ornstein, "On the Theory of the Brownian Motion", Physical Review 36(5), 1930). Each frame takes the exact update of D. T. Gillespie, "Exact numerical simulation of the Ornstein-Uhlenbeck process and its integral", Physical Review E 54(2), 1996, equations 3.3 to 3.5a: `v <- a v + s sqrt(1 - a^2) n`, with `a = exp(-dt / glide)`, `s` the settled spread of the velocity, and `n` a random number with mean 0 and variance 1. So the velocity settles to the same spread at any sample rate. The position adds `v dt`, and the walls reflect it (first principles).
 
@@ -81,7 +81,7 @@ Rules:
 
 ## Fractal Noise (MT-MOD-10)
 
-`loom.mod.fractal-noise`, Modulation source. Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge.
+`core.mod.fractal-noise`, Modulation source. Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge.
 
 **Theory.** Gradient noise (K. Perlin, "An Image Synthesizer", SIGGRAPH 1985) gives a random slope at each whole number of its lattice and blends the two lines through the nearest points. The blend is `6t^5 - 15t^4 + 10t^3`, whose first and second derivatives are 0 at both ends (K. Perlin, "Improving Noise", ACM Transactions on Graphics 21(3), 2002, section 3), so the curve has no kink and no jump in curvature. It is 0 at every lattice point. Layers each twice as fast and half as tall add up to fractional Brownian motion.
 
@@ -107,7 +107,7 @@ Rules:
 
 ## Coupled Phases (MT-PHASE-10)
 
-`loom.phase.coupled`, Phase. Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step, as fireflies and heart cells do.
+`core.phase.coupled`, Phase. Four phases at their own rates that pull one another forward each time one wraps. With no pull they drift apart; with more, they fall into step, as fireflies and heart cells do.
 
 **Theory.** The pulse-coupled model of R. E. Mirollo and S. H. Strogatz, "Synchronization of Pulse-Coupled Biological Oscillators", SIAM Journal on Applied Mathematics 50(6), 1990. Each phase `p` has a state `x = f(p)`, where `f` rises from `f(0) = 0` to `f(1) = 1` and curves downward (section 2.1). When a phase wraps it fires, and every other state rises by the pull, to at most 1 (equation 1.2). A state that reaches 1 fires at once, and the two act as one from then on: a group that fires together pushes with the pull times its size (section 3.3). For almost every start, all of them end up firing together (theorems 3.1 and 3.2). The paper's oscillators share one rate; here each has its own, so the pull must overcome their spread.
 
@@ -139,7 +139,7 @@ Rules:
 
 ## Voronoi Field (MT-MOD-09)
 
-`loom.field.voronoi`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
+`core.field.voronoi`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
 
 **Theory.** Each point of the plane belongs to its nearest seed point: a Voronoi diagram. S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996, reads such a plane through F1 and F2, the distances to the nearest and the second-nearest seed. The edge between the nearest two cells is the line of points equally far from both seeds. The difference of the two squared distances changes linearly along the line between the seeds, so the distance from the probe to that edge is `(F2^2 - F1^2) / (2 |s2 - s1|)` (first principles). The plane runs from -1 to 1 each way and wraps at its edges, like the surface of a ring, so no cell is cut by a wall; every distance is measured the short way around.
 
@@ -170,7 +170,7 @@ Rules:
 
 ## Pendulum (MT-MOD-07)
 
-`loom.phys.pendulum`, Physics. Two equal arms hinged end to end, swinging under gravity. Lifted a little, they swing almost regularly; lifted high, they tumble over the top and never repeat. Two releases a hair apart soon part ways ([chaos and sensitivity](../learn/chaos-and-sensitivity.md)).
+`core.phys.pendulum`, Physics. Two equal arms hinged end to end, swinging under gravity. Lifted a little, they swing almost regularly; lifted high, they tumble over the top and never repeat. Two releases a hair apart soon part ways ([chaos and sensitivity](../learn/chaos-and-sensitivity.md)).
 
 **Theory (first principles, from the Lagrangian; the method is in H. Goldstein, C. Poole, and J. Safko, *Classical Mechanics*, 3rd ed., 2002, chapter 1).** With unit arms and masses, angles `a1` and `a2` from straight down, and `d = a1 - a2`, the accelerations solve `2 a1'' + cos(d) a2'' = -sin(d) w2^2 - 2 g sin(a1)` and `cos(d) a1'' + a2'' = sin(d) w1^2 - g sin(a2)`. Their determinant, `1 + sin^2(d)`, is never below 1, so they always solve. Small swings have two shapes with `w^2 = g (2 -+ sqrt 2)`; `g` is set so the slow one lasts one unit of system time. Friction subtracts `8 F w` from each acceleration, where `F` is the Friction setting, so every small swing fades by `e^(-4 F)` each slow swing. The `Stepper` runs it at 256 steps a slow swing (rule 10).
 
@@ -191,7 +191,7 @@ Rules:
 Rules:
 
 1. **The play gate releases it,** and before a release it hangs at rest. *Why:* as Bounce, pressing play starts it with no cable.
-2. **Sine and cosine are exact** (`loom_dsp::exact`): a reduction by `π/2` in three parts (W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980, chapter 8) and Taylor series, from `+`, `-`, `*`, `/`, and `floor` only. Its reference renders compare at tolerance 0, and golden bits pin it. *Why:* the platform's `sin` and `cos` may differ in their last bit between machines, and chaos grows that into two different sounds (rule 1).
+2. **Sine and cosine are exact** (`kudelma_dsp::exact`): a reduction by `π/2` in three parts (W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980, chapter 8) and Taylor series, from `+`, `-`, `*`, `/`, and `floor` only. Its reference renders compare at tolerance 0, and golden bits pin it. *Why:* the platform's `sin` and `cos` may differ in their last bit between machines, and chaos grows that into two different sounds (rule 1).
 3. **Angles are never wrapped in the state.** They wrap only when read out as phases. *Why:* the `Stepper` reads between two steps with a straight line, so an angle wrapped in the state would sweep back round the whole circle for one step on every tumble.
 4. **A release from straight up is nudged:** the outer arm starts 2^-10 of a radian further round. *Why:* straight up is a balance point, and both arms would stand there for a long time before rounding tipped them off; the nudge tips them off at once, the same way on every machine, and Lift keeps its whole range.
 5. **Bound:** each arm's speed is held within 64 radians per unit of system time, far above the 28 a release from the top reaches. The outputs are sines, cosines, and phases, bounded by construction. A setting that is not finite moves nothing.
@@ -200,7 +200,7 @@ Rules:
 
 ## Attractor (MT-MOD-06)
 
-`loom.pattern.attractor`, Pattern. A point that moves on a strange attractor: Lorenz's flow (E. N. Lorenz, "Deterministic Nonperiodic Flow", 1963) or Hénon's map (M. Hénon, "A Two-Dimensional Mapping with a Strange Attractor", 1976). It never repeats and never leaves the shape. One control, Chaos, moves each system from a still point, through cycles, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapters 9 and 12).
+`core.pattern.attractor`, Pattern. A point that moves on a strange attractor: Lorenz's flow (E. N. Lorenz, "Deterministic Nonperiodic Flow", 1963) or Hénon's map (M. Hénon, "A Two-Dimensional Mapping with a Strange Attractor", 1976). It never repeats and never leaves the shape. One control, Chaos, moves each system from a still point, through cycles, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapters 9 and 12).
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
@@ -230,7 +230,7 @@ Rules:
 
 ## Iterated map (MT-MOD-11)
 
-`loom.pattern.iterated-map`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
+`core.pattern.iterated-map`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
@@ -257,7 +257,7 @@ Rules:
 
 ## Escape-Time Fractal (MT-MOD-12)
 
-`loom.pattern.escape-time`, Pattern. A point on the plane, and the orbit of `z <- z^2 + c` that starts from it, one step at a time. Far outside the Mandelbrot set the orbit flies away at once; near its edge it wanders for a long time first; inside, it never leaves.
+`core.pattern.escape-time`, Pattern. A point on the plane, and the orbit of `z <- z^2 + c` that starts from it, one step at a time. Far outside the Mandelbrot set the orbit flies away at once; near its edge it wanders for a long time first; inside, it never leaves.
 
 **Theory.** For the Mandelbrot set the orbit starts at `z = 0` and `c` is the point; for a Julia set it starts at the point and `c` is fixed (B. Mandelbrot, *The Fractal Geometry of Nature*, 1982). The escape radius is first principles, by the triangle inequality: once `|z| > 2` and `|z| >= |c|`, the next step gives `|z^2 + c| >= |z|^2 - |c| > 2|z| - |z| = |z|`, and the excess over 2 grows each step, so the orbit runs away. So the radius is 2 for the Mandelbrot set, whose orbit's first place is `c` itself, and the larger of 2 and `|c|` for a Julia set. The test `|z|^2 > r^2` needs no square root.
 
@@ -294,10 +294,10 @@ The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, 
 
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/loom-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/kudelma-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
 - [x] Attractor's Lorenz settles on its still point at ρ = 14 and visits both lobes at 28, with each Step at a maximum of z; Hénon settles at `a = 0.2`, cycles with period 2 at 0.8, and stays on its attractor at 1.4; a phase cable drives it and a held phase stops it (`systems::attractor` tests; `chaos` tests).
 - [x] Iterated Map settles on `1 − 1/r` at Chaos 0, cycles through 2, 4, and 8 values past each doubling point, covers the range at full Chaos, steps once per wrap of its own phase or a cable, and gives the same output for any block size (`systems::iterated_map` tests; `chaos` tests).
-- [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`loom-dsp` `systems::bounce` tests; `phys` tests).
+- [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`kudelma-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
 - [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).

@@ -1,6 +1,6 @@
 name: Release
 
-# Builds LoomDSP for macOS (Apple Silicon) and Linux when a release is
+# Builds Kudelma for macOS (Apple Silicon) and Linux when a release is
 # published, signs and notarises the macOS app, and uploads the downloads and
 # checksums to that release. The maintainer creates and publishes the release
 # in the GitHub interface: the tag, the generated notes, and the pre-release
@@ -106,16 +106,16 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_DEBUG: "0"
           CARGO_PROFILE_RELEASE_STRIP: debuginfo
-        run: cargo build --release -p loom-app -p loom-cli
+        run: cargo build --release -p kudelma-app -p kudelma-cli
       # Runs the binary that was just built, with no audio device and no
       # window, so a build that cannot start fails here and not on a user's
       # computer.
       - name: Smoke test
         run: |
           bin=target/release
-          "$bin/loom-app" patch-library/patches/subtractive.ron --dump-ui --frames 4800 > ui.json
+          "$bin/kudelma-app" patch-library/patches/subtractive.ron --dump-ui --frames 4800 > ui.json
           head -c 1 ui.json | grep -q '{'
-          "$bin/loom" render patch-library/patches/subtractive.ron -o smoke.wav --note 60
+          "$bin/kudelma" render patch-library/patches/subtractive.ron -o smoke.wav --note 60
           test -s smoke.wav
 
       # Fills a temporary keychain with the Developer ID certificate and a
@@ -148,7 +148,7 @@ jobs:
             echo "::error title=Signing secrets incomplete::Missing:$missing. Set all six or none (docs/dev/releasing.md)."
             exit 1
           fi
-          keychain="$RUNNER_TEMP/loomdsp-signing.keychain-db"
+          keychain="$RUNNER_TEMP/kudelma-signing.keychain-db"
           # A random password for a keychain that lives only for this job.
           keychain_password=$(openssl rand -base64 24)
           security create-keychain -p "$keychain_password" "$keychain"
@@ -175,14 +175,14 @@ jobs:
             echo "::error title=No signing identity::The certificate holds no Developer ID Application identity for team $APPLE_TEAM_ID."
             exit 1
           fi
-          xcrun notarytool store-credentials loomdsp-notary \
+          xcrun notarytool store-credentials kudelma-notary \
             --key "$RUNNER_TEMP/notary.p8" --key-id "$APPLE_NOTARY_KEY_ID" \
             --issuer "$APPLE_NOTARY_ISSUER_ID" --keychain "$keychain"
           rm -f "$RUNNER_TEMP/notary.p8"
           {
-            echo "LOOM_SIGN_IDENTITY=$identity"
-            echo "LOOM_NOTARY_PROFILE=loomdsp-notary"
-            echo "LOOM_NOTARY_KEYCHAIN=$keychain"
+            echo "KUDELMA_SIGN_IDENTITY=$identity"
+            echo "KUDELMA_NOTARY_PROFILE=kudelma-notary"
+            echo "KUDELMA_NOTARY_KEYCHAIN=$keychain"
           } >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
@@ -205,14 +205,14 @@ jobs:
         run: |
           echo "${SIGNED:-false}" > dist/macos-signing.txt
           if [ "$SIGNED" != true ]; then exit 0; fi
-          dmg="dist/LoomDSP-$VERSION-macos-$ARCH.dmg"
+          dmg="dist/Kudelma-$VERSION-macos-$ARCH.dmg"
           codesign --verify --strict --verbose=2 "$dmg"
           xcrun stapler validate "$dmg"
           spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
           check="$RUNNER_TEMP/check"
           rm -rf "$check" && mkdir -p "$check"
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$check" "$dmg"
-          app="$check/LoomDSP.app"
+          app="$check/Kudelma.app"
           status=0
           codesign --verify --deep --strict --verbose=2 "$app" || status=1
           xcrun stapler validate "$app" || status=1
@@ -224,18 +224,18 @@ jobs:
         if: always() && matrix.os == 'macos'
         run: |
           rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary.p8"
-          if [ -f "$RUNNER_TEMP/loomdsp-signing.keychain-db" ]; then
-            security delete-keychain "$RUNNER_TEMP/loomdsp-signing.keychain-db"
+          if [ -f "$RUNNER_TEMP/kudelma-signing.keychain-db" ]; then
+            security delete-keychain "$RUNNER_TEMP/kudelma-signing.keychain-db"
           fi
 
       - uses: actions/upload-artifact@v7
         with:
-          name: LoomDSP-${{ matrix.os }}-${{ matrix.arch }}
+          name: Kudelma-${{ matrix.os }}-${{ matrix.arch }}
           # Only the archives and the signing marker. The staging folder
           # next to them has a dot in its name too, and must not be uploaded.
           path: |
-            dist/LoomDSP-*.dmg
-            dist/LoomDSP-*.tar.gz
+            dist/Kudelma-*.dmg
+            dist/Kudelma-*.tar.gz
             dist/macos-signing.txt
           if-no-files-found: error
 
@@ -256,7 +256,7 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: sha256sum LoomDSP-*.dmg LoomDSP-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: sha256sum Kudelma-*.dmg Kudelma-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Upload and note
         env:
           GH_TOKEN: ${{ github.token }}
@@ -264,10 +264,10 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh release upload "$TAG" dist/LoomDSP-*.dmg dist/LoomDSP-*.tar.gz dist/SHA256SUMS.txt \
+          gh release upload "$TAG" dist/Kudelma-*.dmg dist/Kudelma-*.tar.gz dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --clobber
           signed=$(cat dist/macos-signing.txt 2>/dev/null || echo false)
-          marker="<!-- loomdsp-downloads: written by the release workflow -->"
+          marker="<!-- kudelma-downloads: written by the release workflow -->"
           # The notes as written in the interface, without an older section.
           # Read them on their own first: if the read fails, stop here rather
           # than replace the notes with only the Downloads section.
@@ -284,7 +284,7 @@ jobs:
             echo "macOS on Apple Silicon, and Linux on x86_64. On other systems, build from source. Check a download against \`SHA256SUMS.txt\`."
             echo
             if [ "$signed" = true ]; then
-              echo "The macOS disk image and the app in it are signed and notarised. Open the image and drag LoomDSP to Applications."
+              echo "The macOS disk image and the app in it are signed and notarised. Open the image and drag Kudelma to Applications."
             else
               echo "**The macOS app is not signed.** macOS warns the first time you open it. The getting-started guide has the steps."
             fi
@@ -293,7 +293,7 @@ jobs:
             if [ "$PRERELEASE" = true ]; then
               echo "This is a pre-release. Patches made with it may stop opening in later versions."
             elif [ "${VERSION%%.*}" = 0 ]; then
-              echo "LoomDSP is in beta before 1.0. We try to keep patches opening in later versions. When one cannot, the notes say how to move it by hand."
+              echo "Kudelma is in beta before 1.0. We try to keep patches opening in later versions. When one cannot, the notes say how to move it by hand."
             else
               echo "Patches saved with this release open in every later release."
             fi

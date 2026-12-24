@@ -32,7 +32,7 @@ A lane is a curve over song position. It is drawn in the dock, and it reaches th
 
 **Status:** Agreed. Not built.
 
-- **ID:** `loom.mod.automation`, name **Automation**, category Modulation source ([module IDs](port-and-parameter-text.md#module-ids-and-categories)). Catalogue: [MT-MOD-14](../product/module-catalogue.md).
+- **ID:** `core.mod.automation`, name **Automation**, category Modulation source ([module IDs](port-and-parameter-text.md#module-ids-and-categories)). Catalogue: [MT-MOD-14](../product/module-catalogue.md).
 - **Inputs:** none. The module reads the song position from the transport in its context, for each frame ([clock](clock.md#position)). *Why no position input:* the lanes are drawn against the song's ruler, and a cable that moved them off it would make the dock show the wrong place. A position input is listed in [Out of scope](#out-of-scope).
 - **Outputs:** `lane1` to `lane8`, labelled "Lane 1" to "Lane 8". Each gives its lane's value, from 0 to 1. An output whose lane is not in use gives 0. The module runs once: its outputs carry one voice.
 - **Eight lanes, an exception to one job per module.** Decided by Brylie on 2026-12-13: "Now automation lanes are a different story, and so I think having multiple lanes for drawing automation as well as separate outputs, it makes sense for that one." *Why:* the lanes of a group are drawn together on one timeline in the dock, so they belong together, the case [ADR-0081](../adr/0081-a-module-does-its-job-once.md) allows for copies that work together.
@@ -212,7 +212,7 @@ Patch(
     version: 1,
     dock: Some(Dock(open: true, height: 240.0, snap: Bar)),
     modules: [
-        PatchModule(id: 9, kind: "loom.mod.automation@1", position: Some((0.0, 600.0)),
+        PatchModule(id: 9, kind: "core.mod.automation@1", position: Some((0.0, 600.0)),
             lane_heights: {0: 160.0, 2: 24.0}, lanes_collapsed: true,
             data: { /* the Lanes value, as module data says */ }),
     ],
@@ -228,9 +228,9 @@ Patch(
 
 The automated ones are tests; the others are manual checks listed in the pull request.
 
-- [ ] The registry has `loom.mod.automation` with outputs `lane1` to `lane8` and one Lanes slot, and its module text passes the text checks (registry test).
-- [ ] A lane's value at points, between points at bends of -1, 0, and 1, before the first point, after the last, and at a jump equals `Curve::value_at`'s segment rule and the hold rule (loom-core tests).
-- [ ] Reading with the kept segment number equals reading by halves at every position, for rising positions and for seeded random jumps (loom-core test).
+- [ ] The registry has `core.mod.automation` with outputs `lane1` to `lane8` and one Lanes slot, and its module text passes the text checks (registry test).
+- [ ] A lane's value at points, between points at bends of -1, 0, and 1, before the first point, after the last, and at a jump equals `Curve::value_at`'s segment rule and the hold rule (kudelma-core tests).
+- [ ] Reading with the kept segment number equals reading by halves at every position, for rising positions and for seeded random jumps (kudelma-core test).
 - [ ] Reference renders of three lanes, with a tempo change and a Locate given to the harness as transport changes, are bit-identical at block sizes 1, 77, and 512; the changes land on the same frame at each size ([module test harness](module-test-harness.md), rule 4).
 - [ ] The module allocates nothing in `process`, also after a jump (`no_alloc` test).
 - [ ] A Locate moves the anchor at the next buffer's first frame; the position after it is computed from the anchor; the jump trigger fires once and no skipped bar trigger fires (engine tests, with a stopped and a running transport).
@@ -259,7 +259,7 @@ The automated ones are tests; the others are manual checks listed in the pull re
 - [ ] Double-clicking a label and pressing Enter on a lane open the same field; typing and Enter rename in one undo step; Escape keeps the old name (headless `Ui` test).
 - [ ] After Add lane, the new lane has focus and its label field is open and empty; Escape leaves the label empty and the lane named "Lane n" (headless `Ui` test).
 - [ ] A lane's GPU data is not rebuilt while only the playhead moves (canvas test).
-- [ ] With 64 full lanes (8 modules of 8 lanes of 4,096 points) and the dock open while playing, `loom-app --measure --bench-seconds 10` reports a frame rate within 10% of the same patch with the dock closed ([commands](../dev/commands.md)) (manual check, numbers in the pull request).
+- [ ] With 64 full lanes (8 modules of 8 lanes of 4,096 points) and the dock open while playing, `kudelma-app --measure --bench-seconds 10` reports a frame rate within 10% of the same patch with the dock closed ([commands](../dev/commands.md)) (manual check, numbers in the pull request).
 - [ ] Under reduced motion the playhead moves once a beat (test).
 - [ ] With VoiceOver and with NVDA, the dock is announced as the Automation region, and a lane, a point, and the ruler read as above (manual check).
 - [ ] The Automation module's sheet is drawn and looked at ([module view](../dev/module-view.md)) (manual check).

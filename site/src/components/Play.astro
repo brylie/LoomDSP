@@ -39,7 +39,7 @@ const { stem, name } = Astro.props;
     button.addEventListener("click", async () => {
       const on = end !== null;
       // One sound at a time: whatever plays in the page stops on this event.
-      document.dispatchEvent(new CustomEvent("loom:sound"));
+      document.dispatchEvent(new CustomEvent("kudelma:sound"));
       if (on) return;
       problem.textContent = "";
       download.hidden = true;
@@ -60,9 +60,9 @@ const { stem, name } = Astro.props;
       const fail = (reason: string) => {
         // The sound was stopped, or another took over: no fault.
         if (attempt.signal.aborted) return;
-        console.error(`LoomDSP: ${reason}`);
+        console.error(`Kudelma: ${reason}`);
         stop();
-        problem.textContent = "Live playback failed. You can open this patch in LoomDSP.";
+        problem.textContent = "Live playback failed. You can open this patch in Kudelma.";
         download.hidden = false;
       };
       live.classList.add("playing");
@@ -87,7 +87,7 @@ const { stem, name } = Astro.props;
         fail(String(error));
       }
     });
-    document.addEventListener("loom:sound", stop);
+    document.addEventListener("kudelma:sound", stop);
     button.hidden = false;
   }
 </script>

@@ -1,6 +1,6 @@
 # Fuzzing
 
-A fuzzer feeds a program many random inputs and keeps those that reach new code. It finds the inputs nobody thought to write a test for. LoomDSP fuzzes what it reads from other people (patches, audio files, tunings, MIDI) and the engine itself (NFR-REL-04, NFR-SEC-01).
+A fuzzer feeds a program many random inputs and keeps those that reach new code. It finds the inputs nobody thought to write a test for. Kudelma fuzzes what it reads from other people (patches, audio files, tunings, MIDI) and the engine itself (NFR-REL-04, NFR-SEC-01).
 
 ## The targets
 
@@ -18,11 +18,11 @@ The targets are in `fuzz/fuzz_targets/`. Each one says what it checks at the top
 
 Not fuzzed, and why:
 
-- **The host's audio loading** (`loom-host-desktop`, `audio_file`). It reads from a file path, and its decoding is private to the crate. The bytes go through the `loom-codecs` readers, which are fuzzed. Its own tests cover the limits it adds.
-- **`loom-analysis`.** It reads our own renders and the reference recordings, for the review tools. A patch or the app never reaches it.
+- **The host's audio loading** (`kudelma-host-desktop`, `audio_file`). It reads from a file path, and its decoding is private to the crate. The bytes go through the `kudelma-codecs` readers, which are fuzzed. Its own tests cover the limits it adds.
+- **`kudelma-analysis`.** It reads our own renders and the reference recordings, for the review tools. A patch or the app never reaches it.
 - **Preferences, recent files, recovery notes, and the style.** The app writes the first three for the player alone, and the style is built into the program. None comes from someone else.
-- **A pasted group** (`loom-app`, `clipboard.rs`). Its text goes through `Patch::from_ron`, which `patch_loader` fuzzes. How the app then fits the group into the open patch is app code, which these targets do not build.
-- **The host's MIDI input** (`loom-host-desktop`, `MidiInputState::receive`). It drops SysEx and messages longer than 3 bytes, keeps the held notes with masked indexes, and hands the rest to `MidiEvent::from_bytes`, which `engine_graph` fuzzes with any 0 to 3 bytes.
+- **A pasted group** (`kudelma-app`, `clipboard.rs`). Its text goes through `Patch::from_ron`, which `patch_loader` fuzzes. How the app then fits the group into the open patch is app code, which these targets do not build.
+- **The host's MIDI input** (`kudelma-host-desktop`, `MidiInputState::receive`). It drops SysEx and messages longer than 3 bytes, keeps the held notes with masked indexes, and hands the rest to `MidiEvent::from_bytes`, which `engine_graph` fuzzes with any 0 to 3 bytes.
 
 ## Run a target
 
@@ -41,7 +41,7 @@ mise run fuzz-deny                           # the licences of the fuzz targets'
 - keeps going after a crash, so one bug does not stop the search for the next;
 - gives the audio readers little memory, so a file that makes them allocate a lot fails.
 
-Fuzz builds need the nightly compiler for every step, but mise and mbx run the stable one ([build performance](build-performance.md)), even under `cargo +nightly`. So run every other cargo-fuzz command through `scripts/fuzz-env.sh`, which puts the nightly toolchain first, turns mbx off, and runs the command in `fuzz/`. Start it with `mise exec cargo:cargo-fuzz@0.13.2 --`, which gives it the same cargo-fuzz as `mise run fuzz`. Builds go in `fuzz/target`, or in `LOOM_FUZZ_TARGET` when it is set.
+Fuzz builds need the nightly compiler for every step, but mise and mbx run the stable one ([build performance](build-performance.md)), even under `cargo +nightly`. So run every other cargo-fuzz command through `scripts/fuzz-env.sh`, which puts the nightly toolchain first, turns mbx off, and runs the command in `fuzz/`. Start it with `mise exec cargo:cargo-fuzz@0.13.2 --`, which gives it the same cargo-fuzz as `mise run fuzz`. Builds go in `fuzz/target`, or in `KUDELMA_FUZZ_TARGET` when it is set.
 
 `fuzz/` is a workspace of its own. The main workspace never builds it, so the engine crates still build on stable and for WebAssembly, and `mise run check` stays fast.
 
@@ -56,8 +56,8 @@ Fuzz builds need the nightly compiler for every step, but mise and mbx run the s
 2. See it fail: `mise exec cargo:cargo-fuzz@0.13.2 -- scripts/fuzz-env.sh cargo fuzz run -a <target> artifacts/<target>/minimized-…`.
 3. Fix the cause. Keep the [rules for audio code](../../CONTRIBUTING.md#rules-for-audio-code): a fix inside `process` must not allocate, lock, or print.
 4. Add the input as a test that runs on stable, in `mise run check`:
-   - **A patch:** copy the file into `crates/loom-patch/tests/malformed/`, with a `//` comment on its first line that says what it found. `tests/malformed.rs` loads every file there.
-   - **A FLAC or WAV file:** a test in `crates/loom-codecs/tests/`, with the bytes in the test or in `tests/files/`.
+   - **A patch:** copy the file into `crates/kudelma-patch/tests/malformed/`, with a `//` comment on its first line that says what it found. `tests/malformed.rs` loads every file there.
+   - **A FLAC or WAV file:** a test in `crates/kudelma-codecs/tests/`, with the bytes in the test or in `tests/files/`.
    - **An engine edit list:** `mise exec cargo:cargo-fuzz@0.13.2 -- scripts/fuzz-env.sh cargo fuzz fmt -a <target> <file>` prints the steps. Write them again as code in a test of the crate that had the bug, not as the raw bytes: the bytes mean other steps once the step list changes.
 5. Run the target again from its corpus, to check that nothing else breaks first.
 

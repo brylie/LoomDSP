@@ -5,7 +5,7 @@ Why a sine that modulates its own pitch is a clean, bright tone at low depth and
 - **Kind:** explainer.
 - **Used by:** [control ranges specification](../design/control-ranges.md), the example patch `patch-library/patches/fm-feedback.ron`.
 - **Related:** [Feedback loops and the unit delay](feedback-loops.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md), [Pitch at 0.1 per octave](pitch.md), [Phase modulation and FM](phase-modulation.md).
-- **Code:** `loom.osc.sine` (its own phase comes from the same code as `loom.phase.generator`), `loom.level.factor-offset`.
+- **Code:** `core.osc.sine` (its own phase comes from the same code as `core.phase.generator`), `core.level.factor-offset`.
 
 ## The patch
 
@@ -35,7 +35,7 @@ A depth of 1 looks small on a knob. It sends the frequency of middle C (261.6 Hz
 
 ## 2. The loop has a one-sample delay
 
-The sine needs the phase, and the phase needs the sine's last output. Something has to come first, so the loop has a one-sample delay ([ADR-0002](../adr/0002-graph-execution-and-feedback.md)). Run `loom check` on the patch to see where the compiler put it.
+The sine needs the phase, and the phase needs the sine's last output. Something has to come first, so the loop has a one-sample delay ([ADR-0002](../adr/0002-graph-execution-and-feedback.md)). Run `kudelma check` on the patch to see where the compiler put it.
 
 Here is a simple model of the loop, middle C at 48 kHz. Each frequency comes from the sine output one sample earlier:
 
@@ -73,13 +73,13 @@ The other way to build feedback FM is to add the output to the **phase**, not th
 
 Phase feedback still gets brighter as depth rises, and at high depth it also turns rough. But its growth is linear, so a knob works over its whole range. Tomisawa's feedback FM patent (Yamaha, 1981) describes this method, and it is why a feedback knob on a classic FM synth is useful across its whole range.
 
-To build phase feedback in LoomDSP, patch the sine's output through Scale into its own `phase_mod` input. The compiler puts the one-sample delay in the loop, as it does here. [Phase modulation and FM](phase-modulation.md) explains the `phase_mod` input.
+To build phase feedback in Kudelma, patch the sine's output through Scale into its own `phase_mod` input. The compiler puts the one-sample delay in the loop, as it does here. [Phase modulation and FM](phase-modulation.md) explains the `phase_mod` input.
 
 ## What to do about it
 
 - **Use a small depth, or a smaller knob range.** [Control ranges](../design/control-ranges.md) lets the feedback Scale be fine at the bottom: a range of -0.1 to 0.1 puts the useful part of the knob under your fingers.
 - **Treat high depth as a noise source.** It is a valid sound. It is not a bug.
-- **To hear what the loop does, render it.** `loom render` at depths 0.08, 0.3, 1, and 3 shows the change: in a 0.7 s render of the example, the signal crosses zero about 490 times a second at 0.08 and about 29 000 times a second at 3.
+- **To hear what the loop does, render it.** `kudelma render` at depths 0.08, 0.3, 1, and 3 shows the change: in a 0.7 s render of the example, the signal crosses zero about 490 times a second at 0.08 and about 29 000 times a second at 3.
 
 ## Further reading
 

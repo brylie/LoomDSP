@@ -4,7 +4,7 @@ Why loops of different lengths make a pattern that keeps changing, when they mee
 
 - **Kind:** explainer.
 - **Used by:** [M2 modules specification](../design/p2-modules.md#multi-lane-sequencer-mt-seq-01).
-- **Code:** `loom.seq.lanes`, `crates/loom-modules/src/steps.rs` (`Rate`).
+- **Code:** `core.seq.lanes`, `crates/kudelma-modules/src/steps.rs` (`Rate`).
 
 ## The idea
 
@@ -12,7 +12,7 @@ Play a loop of 5 steps and a loop of 16 steps side by side, both moving one step
 
 This is **polymeter**: several loops share one pulse but have different lengths, so their starts drift apart and meet again later. It differs from **polyrhythm**, where the loops share one length but divide it into different numbers of beats, such as 3 against 2 in the same bar.
 
-The module is [Multi-Lane Sequencer](../modules/loom.seq.lanes.md).
+The module is [Multi-Lane Sequencer](../modules/core.seq.lanes.md).
 
 ## When the loops meet again
 

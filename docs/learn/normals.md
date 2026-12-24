@@ -1,10 +1,10 @@
 # Normals: what an input reads when nothing is patched
 
-Every input in LoomDSP reads something, even with no cable in it. This explainer shows what it reads, why that one rule covers pulled cables, empty slots, and narrow bundles alike, and why an empty filter slot lets the sound through while an empty envelope slot does not.
+Every input in Kudelma reads something, even with no cable in it. This explainer shows what it reads, why that one rule covers pulled cables, empty slots, and narrow bundles alike, and why an empty filter slot lets the sound through while an empty envelope slot does not.
 
 - **Decision:** [ADR-0043](../adr/0043-unpatched-means-normalled.md). For phase, [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md).
 - **Specification:** [Sub-patches, Slots](../design/sub-patches.md#slots), [Polyphony, rule 6](../design/polyphony.md#rules), [Changing a running patch, rule 9](../design/live-patching.md#rules).
-- **Code:** `PortDefault` in `crates/loom-core/src/descriptor/port.rs`, the thru in `crates/loom-patch/src/flatten.rs`, and the registry-wide check in `crates/loom-modules/tests/normals.rs`.
+- **Code:** `PortDefault` in `crates/kudelma-core/src/descriptor/port.rs`, the thru in `crates/kudelma-patch/src/flatten.rs`, and the registry-wide check in `crates/kudelma-modules/tests/normals.rs`.
 
 ## The jack behind the panel
 
@@ -12,9 +12,9 @@ On a hardware module, an input jack is a socket with a switch inside it. With no
 
 A semi-modular synthesiser plays with no cables at all, because every important jack is normalled to the next stage. The oscillator is normalled into the filter, the filter into the amplifier, and the envelope into the amplifier's level. Patching only changes what you want to change.
 
-## LoomDSP's rule
+## Kudelma's rule
 
-Every LoomDSP input has a normal: its port's default, shown in its hover text and on its help page. It is one of these:
+Every Kudelma input has a normal: its port's default, shown in its hover text and on its help page. It is one of these:
 
 | Normal | Example | What the input reads |
 |---|---|---|
@@ -32,7 +32,7 @@ The rule is short: **when nothing reaches an input, it reads its normal.** That 
 
 So an empty Envelope slot cabled into an Amplifier's `level` plays the Amplifier's input at full level. That is what pulling the envelope's cable out of a hardware amplifier does too.
 
-LoomDSP never adds a hidden module to fake an absence. A change between a normal and a signal is a cable change, and live-patching rule 9 makes it click-free ([changing a running patch](../design/live-patching.md#rules)).
+Kudelma never adds a hidden module to fake an absence. A change between a normal and a signal is a cable change, and live-patching rule 9 makes it click-free ([changing a running patch](../design/live-patching.md#rules)).
 
 ### Why a module must not make its own normal
 
@@ -68,4 +68,4 @@ Changing between a normal and a signal is a cable change: the input jumps from o
 
 ## How other systems do it
 
-Eurorack modules print their normals on the panel, often as a line from one jack to the next. Semi-modular synthesisers such as the Moog Mother-32 and the Make Noise 0-Coast are designed around them. Bitwig Grid fills some unpatched inputs with what it calls pre-cords. VCV Rack modules normal some inputs in their own code, one module at a time. LoomDSP keeps every normal in the port description, so it is shown, saved with the module's help, and the same for every voice.
+Eurorack modules print their normals on the panel, often as a line from one jack to the next. Semi-modular synthesisers such as the Moog Mother-32 and the Make Noise 0-Coast are designed around them. Bitwig Grid fills some unpatched inputs with what it calls pre-cords. VCV Rack modules normal some inputs in their own code, one module at a time. Kudelma keeps every normal in the port description, so it is shown, saved with the module's help, and the same for every voice.

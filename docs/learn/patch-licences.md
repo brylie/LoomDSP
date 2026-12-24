@@ -5,13 +5,13 @@ What a licence on a patch says, how a short SPDX name can stand for it, and why 
 - **Kind:** explainer.
 - **Used by:** [patch metadata specification](../design/patch-metadata.md) (licence chooser, rules 6 and 9).
 - **Decision behind it:** [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md).
-- **Code:** `crates/loom-patch/src/metadata.rs` (`Licence`, `LicenceFilter`, `Choice`); the chooser in `crates/loom-app/src/licence_chooser.rs`.
+- **Code:** `crates/kudelma-patch/src/metadata.rs` (`Licence`, `LicenceFilter`, `Choice`); the chooser in `crates/kudelma-app/src/licence_chooser.rs`.
 
 ## Why a patch needs a licence at all
 
 A patch is creative work. Without a licence, the law in most countries says that only its authors may copy or change it. Someone who downloads your drone patch and plays it in a set, or changes a knob and shares the result, is on uncertain ground, even if you would be happy with that.
 
-A licence is the author's written answer to "what may others do with this?". LoomDSP never picks one for you (rule 7), because that answer is yours to give.
+A licence is the author's written answer to "what may others do with this?". Kudelma never picks one for you (rule 7), because that answer is yours to give.
 
 ## Two questions are enough for most people
 
@@ -30,7 +30,7 @@ For example, "yes, if they share it the same way" and "no money" give `CC-BY-NC-
 
 ## SPDX: one short, exact name
 
-[SPDX](https://spdx.org/licenses/) is a standard list of licence names, such as `MIT`, `Apache-2.0`, and `CC-BY-4.0`. Tools read these names without guessing. Writing `license: "CC-BY-4.0"` in a patch file means the same thing to LoomDSP, a code host, and a sharing site.
+[SPDX](https://spdx.org/licenses/) is a standard list of licence names, such as `MIT`, `Apache-2.0`, and `CC-BY-4.0`. Tools read these names without guessing. Writing `license: "CC-BY-4.0"` in a patch file means the same thing to Kudelma, a code host, and a sharing site.
 
 SPDX also has **expressions** that combine names:
 
@@ -64,7 +64,7 @@ Licences such as `MIT`, `Apache-2.0`, and `GPL-3.0-or-later` are not Creative Co
 
 ## How other systems do it
 
-Patch-sharing sites often offer a Creative Commons choice when you upload. Package managers for code, such as Cargo, store an SPDX expression in each package. LoomDSP does both: Creative Commons questions for musicians, and an SPDX expression in the file for tools.
+Patch-sharing sites often offer a Creative Commons choice when you upload. Package managers for code, such as Cargo, store an SPDX expression in each package. Kudelma does both: Creative Commons questions for musicians, and an SPDX expression in the file for tools.
 
 ## Not legal advice
 

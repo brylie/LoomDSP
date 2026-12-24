@@ -4,7 +4,7 @@ A bowed string with its body, calculated as it is played: violin, viola, cello, 
 
 - **Kind:** living specification.
 - **Status:** Implemented. Agreed by Brylie, 2026-12-16.
-- **Code:** `crates/loom-modules/src/acoustic/bowed.rs` and `section.rs`, with what they share in `bowing.rs`; the algorithm in `crates/loom-dsp/src/bowed.rs` and `bowed/section.rs`.
+- **Code:** `crates/kudelma-modules/src/acoustic/bowed.rs` and `section.rs`, with what they share in `bowing.rs`; the algorithm in `crates/kudelma-dsp/src/bowed.rs` and `bowed/section.rs`.
 - **Catalogue entry:** MT-ACOUS-03. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [the viola](../research/2026-12-16-viola.md), [its techniques](../research/2026-12-16-viola-techniques.md), [the string family](../research/2026-12-16-string-family.md), [string sections](../research/2026-12-16-string-sections.md), and [erhu, viola da gamba, and fiddle](../research/2026-12-16-erhu-viol-fiddle.md).
 - **Advice taken:** the module designer's, 2026-12-16.
@@ -21,8 +21,8 @@ Two modules in the category Acoustic, with the same controls for the player:
 
 | Module | ID | What it is |
 |---|---|---|
-| Bowed String | `loom.acoustic.bowed-string` | One player for each voice |
-| String Section | `loom.acoustic.string-section` | Two to twelve players for each voice |
+| Bowed String | `core.acoustic.bowed-string` | One player for each voice |
+| String Section | `core.acoustic.string-section` | Two to twelve players for each voice |
 
 *Why two:* a section of eight costs eight times as much, and has three controls that one player does not need.
 

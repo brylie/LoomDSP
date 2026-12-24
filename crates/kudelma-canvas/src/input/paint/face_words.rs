@@ -1,0 +1,108 @@
+//! The words some faces write over their pictures: a waveform's notes,
+//! a bar's place, and a key column's names (module-faces.md, The Waveform
+//! face, The bar form, The lamp column).
+
+use super::{CanvasModel, one_line};
+use kudelma_ui::paint::{Align, TextPainter};
+use kudelma_ui_core::{Point, Rect};
+
+impl CanvasModel<'_> {
+    /// A waveform face's words: its voices' notes at the right of the row
+    /// under the picture, dim, or, for a face with no row, as the LFO's,
+    /// its own words at its top left, clear of the Amount handle at the top
+    /// right (module-faces.md, The Waveform face).
+    pub(super) fn paint_wave_words(
+        &self,
+        picture: &crate::face::wave::WavePicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        if picture.notes.is_empty() {
+            return;
+        }
+        let (row, align) = match layout.readouts {
+            Some(row) => (row, Align::Right),
+            None => {
+                let plot = layout.plot;
+                let size = kudelma_ui_core::Size::new(plot.width, kudelma_style::tile::GRID);
+                (Rect::new(Point::new(plot.x, plot.y), size), Align::Left)
+            }
+        };
+        let x = if align == Align::Right {
+            row.x + row.width
+        } else {
+            row.x
+        };
+        painter.text(&one_line(
+            &picture.notes,
+            label_px,
+            row.width * zoom,
+            align,
+            to_screen(Point::new(x, row.center_y())),
+            self.style.surfaces.text_dim,
+            clip,
+        ));
+    }
+
+    /// A bar face's words: the bar at the left, and the beat at the right
+    /// at the badge's size (module-faces.md, The bar form).
+    pub(super) fn paint_bar_words(
+        &self,
+        picture: &crate::face::bar::BarPicture,
+        live: &crate::face::bar::BarLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let [(bar, left), (beat, right)] = crate::face::bar::words(layout, picture, live, self.style);
+        let room = layout.plot.width * 0.5 * zoom;
+        painter.text(&one_line(
+            &bar,
+            label_px,
+            room,
+            Align::Left,
+            to_screen(left),
+            self.style.surfaces.text,
+            clip,
+        ));
+        painter.text(&one_line(
+            &beat,
+            // At the badge's size, as the label's is quantised.
+            (crate::tile_text::BADGE_SIZE * zoom * 2.0).round() / 2.0,
+            room,
+            Align::Right,
+            to_screen(right),
+            self.style.surfaces.text_dim,
+            clip,
+        ));
+    }
+
+    /// A key column's note names, each centred in its key, light on an
+    /// unlit key and dark on a lit one (module-faces.md, The lamp column,
+    /// Keys).
+    pub(super) fn paint_key_names(
+        &self,
+        picture: &crate::face::lamps::LampPicture,
+        live: Option<&crate::face::lamps::LampsLive>,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = self.style.faces.keys.width * zoom;
+        for (name, middle, colour) in crate::face::lamps::key_names(layout, picture, live, self.style) {
+            painter.text(&one_line(
+                name,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(middle),
+                colour,
+                clip,
+            ));
+        }
+    }
+}

@@ -12,25 +12,25 @@ Patch(
     metadata: Metadata(
         name: "Note Readout",
         description: "A sine voice with Number readouts of its note, its frequency, and its peak level.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["midi", "display"],
         license: "CC0-1.0",
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.io.midi-note@1", position: Some((-640.0, -400.0))),
-        PatchModule(id: 2, kind: "loom.osc.sine@1", position: Some((-300.0, -400.0))),
-        PatchModule(id: 3, kind: "loom.mod.envelope@1", position: Some((-300.0, -60.0))),
-        PatchModule(id: 4, kind: "loom.level.amplifier@1", params: {"gain": 0.3}, position: Some((120.0, -400.0))),
-        PatchModule(id: 5, kind: "loom.io.audio-out@1", position: Some((420.0, -400.0))),
+        PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((-640.0, -400.0))),
+        PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((-300.0, -400.0))),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", position: Some((-300.0, -60.0))),
+        PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((120.0, -400.0))),
+        PatchModule(id: 5, kind: "core.io.audio-out@1", position: Some((420.0, -400.0))),
         // Show as Note.
-        PatchModule(id: 6, kind: "loom.display.number@1", params: {"show": "Note"}, position: Some((-640.0, -80.0))),
+        PatchModule(id: 6, kind: "core.display.number@1", params: {"show": "Note"}, position: Some((-640.0, -80.0))),
         // Show as Pitch in Hz.
-        PatchModule(id: 7, kind: "loom.display.number@1", params: {"show": "Pitch in Hz"}, position: Some((-300.0, 380.0))),
+        PatchModule(id: 7, kind: "core.display.number@1", params: {"show": "Pitch in Hz"}, position: Some((-300.0, 380.0))),
         // Show as Peak dB.
-        PatchModule(id: 8, kind: "loom.display.number@1", params: {"show": "Peak dB"}, position: Some((420.0, -120.0))),
+        PatchModule(id: 8, kind: "core.display.number@1", params: {"show": "Peak dB"}, position: Some((420.0, -120.0))),
         // Every patch has one transport (clock.md). Nothing here follows
         // it; it sits here as in every example, at 120 BPM, 4/4, running.
-        PatchModule(id: 9, kind: "loom.clock.transport@1", position: Some((120.0, 320.0))),
+        PatchModule(id: 9, kind: "core.clock.transport@1", position: Some((120.0, 320.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

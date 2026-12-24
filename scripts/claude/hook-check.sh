@@ -19,7 +19,7 @@
 # Each run is recorded by devtel's runner (scripts/devtel/run.sh) as a span
 # named agent-edit or agent-stop, so its cost per edit and per session can be
 # measured (docs/dev/devtel.md). The edit span skips devtel's tree hash
-# (LOOM_DEVTEL_TREE=0), which would cost more than the check.
+# (KUDELMA_DEVTEL_TREE=0), which would cost more than the check.
 #
 # It fails open: with no mise, an untrusted mise.toml, or a missing tool, it
 # lets the agent go on. A check that cannot run is not a failed check; the
@@ -31,11 +31,11 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 0
 
 # Enter mise once, so jq, conftest, ast-grep, and Python are on PATH.
-if [ "${LOOM_HOOK_IN_MISE:-}" != 1 ]; then
+if [ "${KUDELMA_HOOK_IN_MISE:-}" != 1 ]; then
     # Only exit code 2 blocks. Anything else from mise itself, such as an
     # untrusted mise.toml, lets the agent go on. MISE_QUIET keeps mise's own
     # notes, such as a tool install, out of what the agent reads.
-    LOOM_HOOK_IN_MISE=1 MISE_QUIET=1 mise exec -- sh "$0" "$mode"
+    KUDELMA_HOOK_IN_MISE=1 MISE_QUIET=1 mise exec -- sh "$0" "$mode"
     [ "$?" -eq 2 ] && exit 2
     exit 0
 fi
@@ -53,7 +53,7 @@ edit)
     *.rs) ;;
     *) exit 0 ;;
     esac
-    output=$(LOOM_DEVTEL_TREE=0 sh scripts/devtel/run.sh agent-edit sh scripts/harness.sh edit "$file" 2>&1)
+    output=$(KUDELMA_DEVTEL_TREE=0 sh scripts/devtel/run.sh agent-edit sh scripts/harness.sh edit "$file" 2>&1)
     status=$?
     if [ "$status" -ne 0 ]; then
         printf '%s\n' "$output" >&2

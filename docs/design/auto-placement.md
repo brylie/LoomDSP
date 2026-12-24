@@ -7,7 +7,7 @@ Where the app puts module tiles that have no saved position, so a loaded patch r
 - **Decision behind it:** none of its own. Builds on [ADR-0010](../adr/0010-own-patch-canvas.md) (the canvas is free-form; positions belong to the app).
 - **Use case and requirements:** FR-CANVAS-09 (signal flowing left to right), FR-CANVAS-01.
 - **Prior art:** the first steps of layered graph drawing (Sugiyama and others, 1981): break cycles, give each node a layer, then order each layer to reduce crossings. We use only a simple form of each step.
-- **Code:** the placing rules are `place` in `crates/loom-patch/src/placement.rs`, which needs only each tile's size and its sources. `auto_layout_levels` in `crates/loom-app/src/layout.rs` gives it the tiles of each level.
+- **Code:** the placing rules are `place` in `crates/kudelma-patch/src/placement.rs`, which needs only each tile's size and its sources. `auto_layout_levels` in `crates/kudelma-app/src/layout.rs` gives it the tiles of each level.
 
 ## Goal
 

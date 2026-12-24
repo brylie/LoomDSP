@@ -2,7 +2,7 @@
 """List the reference renders that are not bit-identical to today's render.
 
 `mise run reference-report` runs this. It runs the reference tests with
-LOOM_REPORT_REFERENCES=1 and prints one line per file that differs, with the
+KUDELMA_REPORT_REFERENCES=1 and prints one line per file that differs, with the
 largest difference. It rewrites nothing and fails only when a test fails or no
 reference was checked. A difference may be a platform difference, which the
 tolerance allows, or a stale file (docs/design/module-test-harness.md, Reference
@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREFIX = "loom-reference"
+PREFIX = "kudelma-reference"
 # Colour codes that nextest may add.
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -49,7 +49,7 @@ def report(output):
 def environment(inherited):
     """The tests' environment: they report, and they never write a reference,
     whatever the caller's environment says."""
-    return {**inherited, "LOOM_REPORT_REFERENCES": "1", "LOOM_UPDATE_REFERENCES": "0"}
+    return {**inherited, "KUDELMA_REPORT_REFERENCES": "1", "KUDELMA_UPDATE_REFERENCES": "0"}
 
 
 def main():
@@ -63,7 +63,7 @@ def main():
         "nextest",
         "run",
         "-p",
-        "loom-modules",
+        "kudelma-modules",
         "--no-fail-fast",
         "--success-output",
         "immediate",

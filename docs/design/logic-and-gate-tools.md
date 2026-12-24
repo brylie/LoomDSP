@@ -8,7 +8,7 @@ Five modules for building patterns and decisions from gates and values: Function
 - **Requirements:** FR-LIB-05 (math), FR-LIB-22 (state machine), and the catalogue entries MT-MATH-02, MT-LOGIC-06, MT-LOGIC-07, MT-GATE-03, and MT-GATE-04.
 - **Background:** [Triggers and gates](../learn/triggers-and-gates.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
 - **Issues:** [#993](https://github.com/brylie/LoomDSP/issues/993).
-- **Code:** `loom-modules/src/math/function.rs`, `logic/shift_register.rs`, `logic/state_machine.rs`, `gate/repeater.rs`; the built-in `loom-app/library/Euclidean rings.ron`.
+- **Code:** `kudelma-modules/src/math/function.rs`, `logic/shift_register.rs`, `logic/state_machine.rs`, `gate/repeater.rs`; the built-in `kudelma-app/library/Euclidean rings.ron`.
 
 ## Goal
 
@@ -22,7 +22,7 @@ A player wants to bend a control signal through a curve, loop a short rhythm tha
 
 ## Function (MT-MATH-02)
 
-**Status:** Implemented. Code: `loom.math.function` in `loom-modules/src/math/function.rs`.
+**Status:** Implemented. Code: `core.math.function` in `kudelma-modules/src/math/function.rs`.
 
 Applies one chosen function to A, and to B where the function takes two values.
 
@@ -64,7 +64,7 @@ Applies one chosen function to A, and to B where the function takes two values.
 
 ## Shift Register (MT-LOGIC-06)
 
-**Status:** Implemented. Code: `loom.logic.shift-register` in `loom-modules/src/logic/shift_register.rs`.
+**Status:** Implemented. Code: `core.logic.shift-register` in `kudelma-modules/src/logic/shift_register.rs`.
 
 Passes gates or values down a chain of stages on each clock. Theory: a chain of stages, each taking the state of the one before on a clock; fed back from a stage to the first, it repeats with the length of that loop (S. W. Golomb, *Shift Register Sequences*, 1967, chapters 1 to 3; P. Horowitz and W. Hill, *The Art of Electronics*, 3rd ed., 2015, shift registers and the weighted-sum converter).
 
@@ -93,7 +93,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 
 ## State Machine (MT-LOGIC-07)
 
-**Status:** Implemented. Code: `loom.logic.state-machine` in `loom-modules/src/logic/state_machine.rs`.
+**Status:** Implemented. Code: `core.logic.state-machine` in `kudelma-modules/src/logic/state_machine.rs`.
 
 Moves between numbered states on events, with one gate out per state. Theory: a Moore machine, a finite set of states whose outputs depend on the state alone, moved by a function of the state and the input (E. F. Moore, "Gedanken-experiments on Sequential Machines", 1956; J. E. Hopcroft, R. Motwani and J. D. Ullman, *Introduction to Automata Theory, Languages, and Computation*, chapter 2).
 
@@ -119,7 +119,7 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 
 ## Repeater (MT-GATE-03)
 
-**Status:** Implemented. Code: `loom.gate.repeater` in `loom-modules/src/gate/repeater.rs`.
+**Status:** Implemented. Code: `core.gate.repeater` in `kudelma-modules/src/gate/repeater.rs`.
 
 Repeats a gate while it is high, or fires a burst of triggers from one edge.
 
@@ -149,11 +149,11 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 
 ## Euclidean rings (MT-GATE-04)
 
-**Status:** Implemented. A built-in abstraction: `crates/loom-app/library/Euclidean rings.ron`, listed in `builtin.rs` ([sub-patches](sub-patches.md#built-in-abstractions-agreed-2026-11-14)).
+**Status:** Implemented. A built-in abstraction: `crates/kudelma-app/library/Euclidean rings.ron`, listed in `builtin.rs` ([sub-patches](sub-patches.md#built-in-abstractions-agreed-2026-11-14)).
 
 Four Euclidean rhythms read from one phase, each with its own steps, hits, rotation, and gate length. Source: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005.
 
-- **Inside:** four Euclidean Rhythm modules (`loom.gate.euclidean`) in Phase mode. A Patch Input `phase` feeds the `phase` input of all four. With no cable in it, the Patch Input is removed as the patch flattens, and each ring reads its normal, the bar phase, so all four still read one phase ([sub-patches, Flattening](sub-patches.md#flattening), rule 2; ADR-0043). A Patch Output carries `trigger1` to `trigger4` and `gate1` to `gate4`.
+- **Inside:** four Euclidean Rhythm modules (`core.gate.euclidean`) in Phase mode. A Patch Input `phase` feeds the `phase` input of all four. With no cable in it, the Patch Input is removed as the patch flattens, and each ring reads its normal, the bar phase, so all four still read one phase ([sub-patches, Flattening](sub-patches.md#flattening), rule 2; ADR-0043). A Patch Output carries `trigger1` to `trigger4` and `gate1` to `gate4`.
 - **On its surface:** the `steps`, `hits`, `rotation`, and `length` of each ring, in ring order: 16 controls, named `ring 1 steps`, `ring 1 hits`, `ring 1 rotation`, `ring 1 length`, and so on to `ring 4 length`. Each `length` works as on [Euclidean Rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02) and defaults to 100%. The rings' `accent` is not exposed.
 - **Defaults:** ring 1 16 steps, 4 hits; ring 2 16 steps, 2 hits, rotation 4; ring 3 16 steps, 7 hits; ring 4 16 steps, 3 hits, rotation 2. Four layers of one bar.
 - **Why the hits line up:** all four read one phase, so rings with the same steps share their step lines, and a hit of one ring lands on a step line of the others.

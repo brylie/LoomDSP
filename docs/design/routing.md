@@ -9,7 +9,7 @@ Modules that choose where a signal goes: the Distributor, Mute, the Matrix, and 
 - **Background:** [Triggers and gates](../learn/triggers-and-gates.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Stereo cables](../learn/stereo-cables.md).
 - **Prior art:** none named. Each module is designed from its purpose.
 - **Issues:** [#992](https://github.com/brylie/LoomDSP/issues/992), [#1009](https://github.com/brylie/LoomDSP/issues/1009).
-- **Code:** `crates/loom-modules/src/route.rs` (Selector), `route/picker.rs` (the picking that Selector and the Distributor share), `route/distributor.rs`, `route/mute.rs`, `route/matrix.rs`, `route/ramp.rs` (the fade they share), `route/link.rs` (Send and Receive), and `loom-core/src/link.rs` (joining links before the graph compiles). The Matrix's crossings are the Mixer's strips (`mix.rs`).
+- **Code:** `crates/kudelma-modules/src/route.rs` (Selector), `route/picker.rs` (the picking that Selector and the Distributor share), `route/distributor.rs`, `route/mute.rs`, `route/matrix.rs`, `route/ramp.rs` (the fade they share), `route/link.rs` (Send and Receive), and `kudelma-core/src/link.rs` (joining links before the graph compiles). The Matrix's crossings are the Mixer's strips (`mix.rs`).
 
 ## Goal
 
@@ -21,7 +21,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Distributor (MT-ROUTE-02)
 
-`loom.route.distributor`: sends one input to one of up to eight outputs. It is [Selector](p2-modules.md#selector-mt-route-01) turned around, and it picks in the same three ways.
+`core.route.distributor`: sends one input to one of up to eight outputs. It is [Selector](p2-modules.md#selector-mt-route-01) turned around, and it picks in the same three ways.
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Mute (MT-ROUTE-03)
 
-`loom.route.mute`: silences a signal on a button, or on a gate while one is connected, with a fade out and a fade in so it never clicks.
+`core.route.mute`: silences a signal on a button, or on a gate while one is connected, with a fade out and a fade in so it never clicks.
 
 | | |
 |---|---|
@@ -59,7 +59,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Matrix (MT-ROUTE-04)
 
-`loom.route.matrix`: connects four inputs to four outputs, with a level and a mute at each crossing, and turns the whole routing by one output on a trigger.
+`core.route.matrix`: connects four inputs to four outputs, with a level and a mute at each crossing, and turns the whole routing by one output on a trigger.
 
 | | |
 |---|---|
@@ -83,7 +83,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 A Send and a Receive with the same name pass a signal as a cable would, with no cable drawn. One clock, or one bus, reaches many far places by name. The decision is [ADR-0083](../adr/0083-send-and-receive-are-cables-resolved-when-the-graph-compiles.md).
 
-| | Send (`loom.route.send`) | Receive (`loom.route.receive`) |
+| | Send (`core.route.send`) | Receive (`core.route.receive`) |
 |---|---|---|
 | Inputs | `in` (audio, any signal) | none |
 | Outputs | none | `out` (audio, any signal) |
@@ -120,7 +120,7 @@ A Send and a Receive with the same name pass a signal as a cable would, with no 
 - [x] Matrix: both sides of a stereo signal rotate together. Tests: `route::matrix_tests`, the copy-state check.
 - [x] Matrix: the `rotation`, `fading`, and `mix` displays follow the rotation and its fade, and change no output sample, allocate nothing, and give the same output at every block size. Tests: `route::matrix_tests::the_displays_follow_the_rotation_and_its_fade`; `no_alloc` `every_module_never_allocates`; reference `matrix_rotate`, unchanged.
 
-- [x] Send and receive: a Receive plays what feeds its Send, bit for bit as a cable would, at block sizes 1, 77, and 512. Test: `link_tests::a_link_plays_as_a_cable` (loom-patch).
+- [x] Send and receive: a Receive plays what feeds its Send, bit for bit as a cable would, at block sizes 1, 77, and 512. Test: `link_tests::a_link_plays_as_a_cable` (kudelma-patch).
 - [x] Send and receive: a Receive with no Send, an empty name, or a Send with nothing at its `in` outputs 0, and names match exactly. Test: `an_unjoined_receive_outputs_zero`.
 - [x] Send and receive: a Send in a sub-patch never feeds a Receive on the level above, or the other way, and each copy of a stack keeps its own links. Tests: `a_link_never_crosses_a_sub_patch`, `each_stack_copy_keeps_its_own_links`.
 - [x] Send and receive: of two Sends of one name, the lowest id is the Send. Test: `the_lowest_send_of_a_name_wins`.
@@ -129,7 +129,7 @@ A Send and a Receive with the same name pass a signal as a cable would, with no 
 - [x] Send and receive: a Receive used as a modulation source modulates as its Send's source would. Test: `a_receive_modulates_as_its_source`.
 - [x] Send and receive: joining a Receive by its name, renaming a Send, and deleting a Send in a live graph each change the wiring with the 5 ms fade, and a Receive added live joins. Tests: `live_edits_change_the_wiring_with_a_fade`, `a_receive_added_live_joins`.
 - [x] Send and receive: a probe on a joined Receive's output reads what it plays. Test: `a_probe_on_a_receive_reads_its_signal`.
-- [x] Send and receive: renaming a Send in the inspector renames the Receives joined to it, and no other, in one undo step. Test: `inspector::link_tests::a_send_renamed_takes_its_receives` (loom-app).
+- [x] Send and receive: renaming a Send in the inspector renames the Receives joined to it, and no other, in one undo step. Test: `inspector::link_tests::a_send_renamed_takes_its_receives` (kudelma-app).
 - [x] Send and receive: each tile's readout and spoken line say the words above. Tests: `route::link::tests::a_send_says_its_receives`, `a_receive_names_its_send`.
 
 ## Out of scope

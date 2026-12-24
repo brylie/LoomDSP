@@ -1,6 +1,6 @@
 # Design guidelines
 
-How to design and change what LoomDSP looks like: a module's face, a control, or the app around the canvas. This page is a short guide to the decisions we have made. Each rule links to the specification or the decision record that holds it, with its numbers and its reasons. When this page and a specification disagree, the specification wins; fix this page.
+How to design and change what Kudelma looks like: a module's face, a control, or the app around the canvas. This page is a short guide to the decisions we have made. Each rule links to the specification or the decision record that holds it, with its numbers and its reasons. When this page and a specification disagree, the specification wins; fix this page.
 
 The goals behind these rules are in the [design philosophy](../product/philosophy.md#trust-at-first-sight). The approved look they come from is the calmer-controls prototype of 17 December 2026, recorded in [ADR-0093](../adr/0093-controls-share-one-set-of-measures.md).
 
@@ -8,7 +8,7 @@ The goals behind these rules are in the [design philosophy](../product/philosoph
 
 > "We want a user to open this application, or see a screenshot, and immediately have a sense of trust that it is a reliable creative tool and worth their time." (Brylie, 2026-12-18)
 
-LoomDSP should feel familiar, tactile, reliable, polished, elegant, and inspiring. Accessibility and usability come first. Parts look solid, as if you could touch them, so a hardware player feels at home, but they never try to look real.
+Kudelma should feel familiar, tactile, reliable, polished, elegant, and inspiring. Accessibility and usability come first. Parts look solid, as if you could touch them, so a hardware player feels at home, but they never try to look real.
 
 ## Three questions for every design
 

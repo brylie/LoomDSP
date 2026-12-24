@@ -4,8 +4,8 @@
 # command-line tool, MIDI learn, and the app's text fields. Each such call
 # carries `#[expect(clippy::disallowed_methods, reason = "...")]` that says why.
 #
-# loom-dsp, loom-codecs, and loom-theory have their own clippy.toml, which
-# Clippy reads in place of this one. They do not depend on loom-core.
+# kudelma-dsp, kudelma-codecs, and kudelma-theory have their own clippy.toml, which
+# Clippy reads in place of this one. They do not depend on kudelma-core.
 
 # Tests may unwrap, panic, and print: a failed test should stop. The engine
 # crates deny these lints outside tests (the real-time bans).
@@ -15,29 +15,29 @@ allow-panic-in-tests = true
 allow-print-in-tests = true
 
 disallowed-methods = [
-    { path = "loom_core::Controller::add_module_by_kind", reason = "name the module by its descriptor: add_module(&X) (ADR-0080)" },
-    { path = "loom_core::Controller::add_module_by_kind_with_id", reason = "name the module by its descriptor: add_module_with_id(id, &X) (ADR-0080)" },
-    { path = "loom_core::Controller::connect_named", reason = "use connect_ports with output!/input! keys (ADR-0080)" },
-    { path = "loom_core::Controller::set_param_named", reason = "use set with a param! key (ADR-0080)" },
-    { path = "loom_core::Controller::output_ref", reason = "use output with an output! key (ADR-0080)" },
-    { path = "loom_core::Controller::input_ref", reason = "use input with an input! key (ADR-0080)" },
-    { path = "loom_core::Controller::add_assignment_named", reason = "use assign with output!/param! keys (ADR-0080)" },
-    { path = "loom_core::Controller::map_midi_named", reason = "use map_midi_param with a param! key (ADR-0080)" },
-    { path = "loom_core::Controller::map_midi_named_with", reason = "use map_midi_param_with with a param! key (ADR-0080)" },
-    { path = "loom_core::Controller::param_index", reason = "use param with a param! key (ADR-0080)" },
-    { path = "loom_core::Registry::get", reason = "name the module by its descriptor: &X (ADR-0080)" },
-    { path = "loom_core::Registry::resolve", reason = "name the module by its descriptor: &X (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::input_index", reason = "use input! or input_index! (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::output_index", reason = "use output! or output_index! (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::param_index", reason = "use param! or param_index! (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::data_index", reason = "use data! or data_index! (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::display_index", reason = "use display! or display_index! (ADR-0080)" },
-    { path = "loom_core::ModuleNames::input_index", reason = "use input! or input_index! (ADR-0080)" },
-    { path = "loom_core::ModuleNames::output_index", reason = "use output! or output_index! (ADR-0080)" },
-    { path = "loom_core::ModuleNames::parameter_index", reason = "use param! or param_index! (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::input_key", reason = "use the input! macro, which checks the name when it builds (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::output_key", reason = "use the output! macro, which checks the name when it builds (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::param_key", reason = "use the param! macro, which checks the name when it builds (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::data_key", reason = "use the data! macro, which checks the name when it builds (ADR-0080)" },
-    { path = "loom_core::ModuleDescriptor::display_key", reason = "use the display! macro, which checks the name when it builds (ADR-0080)" },
+    { path = "kudelma_core::Controller::add_module_by_kind", reason = "name the module by its descriptor: add_module(&X) (ADR-0080)" },
+    { path = "kudelma_core::Controller::add_module_by_kind_with_id", reason = "name the module by its descriptor: add_module_with_id(id, &X) (ADR-0080)" },
+    { path = "kudelma_core::Controller::connect_named", reason = "use connect_ports with output!/input! keys (ADR-0080)" },
+    { path = "kudelma_core::Controller::set_param_named", reason = "use set with a param! key (ADR-0080)" },
+    { path = "kudelma_core::Controller::output_ref", reason = "use output with an output! key (ADR-0080)" },
+    { path = "kudelma_core::Controller::input_ref", reason = "use input with an input! key (ADR-0080)" },
+    { path = "kudelma_core::Controller::add_assignment_named", reason = "use assign with output!/param! keys (ADR-0080)" },
+    { path = "kudelma_core::Controller::map_midi_named", reason = "use map_midi_param with a param! key (ADR-0080)" },
+    { path = "kudelma_core::Controller::map_midi_named_with", reason = "use map_midi_param_with with a param! key (ADR-0080)" },
+    { path = "kudelma_core::Controller::param_index", reason = "use param with a param! key (ADR-0080)" },
+    { path = "kudelma_core::Registry::get", reason = "name the module by its descriptor: &X (ADR-0080)" },
+    { path = "kudelma_core::Registry::resolve", reason = "name the module by its descriptor: &X (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::input_index", reason = "use input! or input_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::output_index", reason = "use output! or output_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::param_index", reason = "use param! or param_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::data_index", reason = "use data! or data_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::display_index", reason = "use display! or display_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleNames::input_index", reason = "use input! or input_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleNames::output_index", reason = "use output! or output_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleNames::parameter_index", reason = "use param! or param_index! (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::input_key", reason = "use the input! macro, which checks the name when it builds (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::output_key", reason = "use the output! macro, which checks the name when it builds (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::param_key", reason = "use the param! macro, which checks the name when it builds (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::data_key", reason = "use the data! macro, which checks the name when it builds (ADR-0080)" },
+    { path = "kudelma_core::ModuleDescriptor::display_key", reason = "use the display! macro, which checks the name when it builds (ADR-0080)" },
 ]

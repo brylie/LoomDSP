@@ -5,13 +5,13 @@ Why a module must give the same output whether the engine calls it with 1 frame 
 - **Kind:** explainer.
 - **Used by:** [AGENTS.md](../../AGENTS.md#hard-rules) (hard rule 2), [module test harness](../design/module-test-harness.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md).
 - **Related:** [Feedback loops and the unit delay](feedback-loops.md), [Triggers and gates](triggers-and-gates.md).
-- **Code:** `crates/loom-test` (`check_block_sizes`), `loom_core::signal::EdgeDetector`.
+- **Code:** `crates/kudelma-test` (`check_block_sizes`), `kudelma_core::signal::EdgeDetector`.
 
 ## Blocks
 
 Audio does not move one sample at a time between the engine and the device. It moves in **blocks**. The device asks for a buffer of 64, 128, or 512 frames, and the engine splits that into blocks of at most `max_block` frames. A module's `process` gets one block of every input and fills one block of every output.
 
-The block size is not a musical setting. It is a choice of the player's audio interface, made for latency and CPU. A patch that sounds different at 64 than at 512 would make the player's hardware part of the sound. LoomDSP promises the opposite: the same patch gives **bit-identical** output at any block size (hard rule 2, with determinism, rule 3).
+The block size is not a musical setting. It is a choice of the player's audio interface, made for latency and CPU. A patch that sounds different at 64 than at 512 would make the player's hardware part of the sound. Kudelma promises the opposite: the same patch gives **bit-identical** output at any block size (hard rule 2, with determinism, rule 3).
 
 There is a second reason. Inside a feedback loop the engine calls each module with **one frame**, because the loop needs the last output before it can compute the next ([feedback loops](feedback-loops.md)). A module that is only right for big blocks would be wrong in a loop.
 
@@ -60,4 +60,4 @@ The check needs no tolerance. The three renders run on one machine, with the sam
 ## In other systems
 
 - **VCV Rack:** as we understand it, runs every module one sample at a time, so a module never sees a block. The rule is met by design, at a CPU cost.
-- **Plugin hosts (VST, AU, CLAP):** call a plugin with whatever buffer size the host chooses, and may change it while running. Plugins that are not invariant sound different in different hosts. LoomDSP will export plugins, so the rule matters there too.
+- **Plugin hosts (VST, AU, CLAP):** call a plugin with whatever buffer size the host chooses, and may change it while running. Plugins that are not invariant sound different in different hosts. Kudelma will export plugins, so the rule matters there too.

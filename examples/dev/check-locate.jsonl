@@ -39,11 +39,11 @@
 {"id": "question", "cmd": "locate", "target": "question"}
 {"id": "question-text", "cmd": "locate", "target": "Cancel"}
 {"id": "question-close", "cmd": "toolbar", "button": "cancel"}
-{"id": "badges-open", "cmd": "open", "path": "${LOOM_EXAMPLES}/patches/modulation.ron"}
+{"id": "badges-open", "cmd": "open", "path": "${KUDELMA_EXAMPLES}/patches/modulation.ron"}
 {"id": "badges-loaded", "cmd": "wait", "ms": 500}
 {"id": "badge", "cmd": "locate", "target": "5:badge:out"}
 {"id": "canvas-badge", "cmd": "locate", "target": "canvas/5/badge/out"}
-{"id": "nested-open", "cmd": "open", "path": "${LOOM_EXAMPLES}/patches/nested-subtractive.ron"}
+{"id": "nested-open", "cmd": "open", "path": "${KUDELMA_EXAMPLES}/patches/nested-subtractive.ron"}
 {"id": "nested-loaded", "cmd": "wait", "ms": 500}
 {"id": "nested-select", "cmd": "press", "target": "2"}
 {"id": "nested-select-up", "cmd": "release"}

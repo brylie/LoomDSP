@@ -11,16 +11,16 @@
 # the count is per crate. With none, every crate. With --only, it reads just
 # the files given and marks the result `"scope": "files"`, so the policy
 # checks each suppression but not the crate's count: the edit hook uses it,
-# because counting loom-core costs seconds on every edit.
+# because counting kudelma-core costs seconds on every edit.
 #
 # Output:
-#   {"suppressions": {"crates": {"loom-core": [
-#       {"file": "crates/loom-core/src/a.rs", "line": 12, "kind": "expect",
+#   {"suppressions": {"crates": {"kudelma-core": [
+#       {"file": "crates/kudelma-core/src/a.rs", "line": 12, "kind": "expect",
 #        "lints": ["dead_code"], "reason": "why"}]}}}
 set -eu
 
-# LOOM_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
-root=${LOOM_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
+# KUDELMA_HARNESS_ROOT runs it on another folder (scripts/test-collectors.sh).
+root=${KUDELMA_HARNESS_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$root"
 
 scope=crates
@@ -37,9 +37,9 @@ elif [ "$#" -gt 0 ]; then
         case "$file" in
         crates/*/*) printf '%s\n' "$file" | cut -d/ -f1-2 ;;
         esac
-    done | sort -u > "${TMPDIR:-/tmp}/loom-suppressions.$$"
-    crates=$(cat "${TMPDIR:-/tmp}/loom-suppressions.$$")
-    rm -f "${TMPDIR:-/tmp}/loom-suppressions.$$"
+    done | sort -u > "${TMPDIR:-/tmp}/kudelma-suppressions.$$"
+    crates=$(cat "${TMPDIR:-/tmp}/kudelma-suppressions.$$")
+    rm -f "${TMPDIR:-/tmp}/kudelma-suppressions.$$"
     if [ -z "$crates" ]; then
         echo '{"suppressions": {"crates": {}}}'
         exit 0

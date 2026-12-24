@@ -17,26 +17,26 @@ Patch(
     metadata: Metadata(
         name: "Wandering in Key",
         description: "A random walk snapped to a scale that changes key every bar.",
-        authors: ["LoomDSP contributors"],
+        authors: ["Kudelma contributors"],
         tags: ["generative", "scale", "melody"],
         license: "CC0-1.0",
         self_playing: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.transport@1", params: {"tempo": 96.0}, position: Some((-800.0, 120.0))),
-        PatchModule(id: 2, kind: "loom.pitch.scale@1", params: {"scales": 2.0}, data: {
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 96.0}, position: Some((-800.0, 120.0))),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"scales": 2.0}, data: {
             "scales": Pattern(lanes: [
                 Steps(on: [0, 2, 4, 5, 7, 9, 11]),
                 Steps(on: [0, 2, 3, 5, 7, 8, 10]),
             ]),
         }, position: Some((-800.0, -480.0))),
-        PatchModule(id: 3, kind: "loom.mod.random@1", params: {"glide": 0.4, "high": 0.1, "low": 0.0, "mode": "Walk", "walk_size": 0.3}, position: Some((-360.0, 120.0))),
-        PatchModule(id: 4, kind: "loom.pitch.quantise@1", position: Some((-340.0, -100.0))),
-        PatchModule(id: 5, kind: "loom.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "mode": "AD"}, position: Some((80.0, -480.0))),
-        PatchModule(id: 6, kind: "loom.osc.saw@1", position: Some((80.0, -100.0))),
-        PatchModule(id: 7, kind: "loom.filter.multimode@2", params: {"cutoff": 1200.0, "resonance": 0.0765223}, position: Some((380.0, -100.0))),
-        PatchModule(id: 8, kind: "loom.level.amplifier@1", params: {"gain": 0.4}, position: Some((700.0, -480.0))),
-        PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((700.0, -100.0))),
+        PatchModule(id: 3, kind: "core.mod.random@1", params: {"glide": 0.4, "high": 0.1, "low": 0.0, "mode": "Walk", "walk_size": 0.3}, position: Some((-360.0, 120.0))),
+        PatchModule(id: 4, kind: "core.pitch.quantise@1", position: Some((-340.0, -100.0))),
+        PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "mode": "AD"}, position: Some((80.0, -480.0))),
+        PatchModule(id: 6, kind: "core.osc.saw@1", position: Some((80.0, -100.0))),
+        PatchModule(id: 7, kind: "core.filter.multimode@2", params: {"cutoff": 1200.0, "resonance": 0.0765223}, position: Some((380.0, -100.0))),
+        PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.4}, position: Some((700.0, -480.0))),
+        PatchModule(id: 9, kind: "core.io.audio-out@1", position: Some((700.0, -100.0))),
     ],
     cables: [
         PatchCable(from: (1, "on_bar"), to: (2, "clock")),

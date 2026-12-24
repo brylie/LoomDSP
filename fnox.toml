@@ -3,17 +3,17 @@
 # No value is ever written in this file.
 
 # On the maintainer's Mac, values live in the login keychain, under the
-# service "loomdsp". `fnox set NAME --provider keychain` stores one.
+# service "kudelma". `fnox set NAME --provider keychain` stores one.
 [providers.keychain]
 type = "keychain"
-service = "loomdsp"
+service = "kudelma"
 
 # Local signing: `mise run package-macos-signed`. Both are names, not keys:
 # the certificate's private key and the notary key stay in the keychain,
 # where scripts/sign-macos.sh asks for them by these names.
 [secrets]
-LOOM_SIGN_IDENTITY = { provider = "keychain", value = "LOOM_SIGN_IDENTITY", description = "Certificate name: Developer ID Application: Name (TEAMID)" }
-LOOM_NOTARY_PROFILE = { provider = "keychain", value = "LOOM_NOTARY_PROFILE", description = "notarytool keychain profile, made with xcrun notarytool store-credentials" }
+KUDELMA_SIGN_IDENTITY = { provider = "keychain", value = "KUDELMA_SIGN_IDENTITY", description = "Certificate name: Developer ID Application: Name (TEAMID)" }
+KUDELMA_NOTARY_PROFILE = { provider = "keychain", value = "KUDELMA_NOTARY_PROFILE", description = "notarytool keychain profile, made with xcrun notarytool store-credentials" }
 
 # CI signing. These are GitHub secrets in the "release" environment, which
 # only v* tags can use. The release workflow reads them from its environment;

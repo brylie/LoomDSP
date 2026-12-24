@@ -1,13 +1,13 @@
 # AccessKit macOS adapter: two gaps, reproduced
 
-Two small programs that show two gaps in `accesskit_macos` 0.27.2 with VoiceOver. Each opens one window whose accessibility tree holds slider nodes. They use `winit` and `accesskit_winit`, and no LoomDSP code.
+Two small programs that show two gaps in `accesskit_macos` 0.27.2 with VoiceOver. Each opens one window whose accessibility tree holds slider nodes. They use `winit` and `accesskit_winit`, and no Kudelma code.
 
 - **`slider_name`:** a slider's name is not read. The adapter gives the name to macOS as the accessibility title and never as the accessibility label.
 - **`slider_value`:** a slider can be stepped or say its unit, not both. The adapter reports a node's string value when it has one and its number otherwise, and has no spoken value description beside a number.
 
 The findings, with where each gap is in AccessKit's source, are in [the research note](../../docs/research/2026-11-accesskit-macos-gaps.md). The two issue reports drafted for AccessKit are [issue-1-slider-name.md](issue-1-slider-name.md) and [issue-2-value-description.md](issue-2-value-description.md). They are drafts. Nothing has been filed.
 
-This folder is temporary. It is outside the LoomDSP workspace (the root `Cargo.toml` excludes it), so CI does not build it and its dependencies never reach the workspace. Its own `Cargo.lock` pins the versions the reports name. Delete the folder and its `exclude` entry once AccessKit has the fixes.
+This folder is temporary. It is outside the Kudelma workspace (the root `Cargo.toml` excludes it), so CI does not build it and its dependencies never reach the workspace. Its own `Cargo.lock` pins the versions the reports name. Delete the folder and its `exclude` entry once AccessKit has the fixes.
 
 ## Run
 
@@ -59,11 +59,11 @@ What the source predicts for a slider with a label:
 
 **Permission.** The script reads another program's accessibility tree, so macOS requires the Accessibility permission for the terminal that runs it: System Settings, Privacy & Security, Accessibility. Grant it yourself. Without it the script says so and exits with status 2.
 
-**Not yet run on a slider.** When this was written, the script ran and walked Finder's tree, but it could not read the windows of programs started from the automated shell that wrote it: each window answered as the application, for the LoomDSP app too. Run it from an ordinary terminal. Xcode's Accessibility Inspector shows the same attributes.
+**Not yet run on a slider.** When this was written, the script ran and walked Finder's tree, but it could not read the windows of programs started from the automated shell that wrote it: each window answered as the application, for the Kudelma app too. Run it from an ordinary terminal. Xcode's Accessibility Inspector shows the same attributes.
 
 ## Checks
 
-The LoomDSP checks do not cover this folder. Run them here by hand:
+The Kudelma checks do not cover this folder. Run them here by hand:
 
 ```sh
 cargo fmt --check

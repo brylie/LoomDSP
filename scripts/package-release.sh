@@ -17,7 +17,7 @@
 #   VERSION       the version for the file name (default: from Cargo.toml)
 #
 # Build first, for example:
-#   cargo build --release -p loom-app -p loom-cli
+#   cargo build --release -p kudelma-app -p kudelma-cli
 #
 # The download is written to dist/, and its path is printed last.
 set -eu
@@ -43,7 +43,7 @@ if [ -n "$triple" ]; then
 fi
 target="$target/release"
 
-name="LoomDSP-$version-$os-$arch"
+name="Kudelma-$version-$os-$arch"
 stage="dist/$name"
 
 rm -rf "$stage"
@@ -67,32 +67,32 @@ macos)
         echo "package-release.sh: install one, for example with: brew install uv" >&2
         exit 1
     fi
-    # The app bundle is the download, in a disk image. `loom` is left out:
+    # The app bundle is the download, in a disk image. `kudelma` is left out:
     # a bare binary is not what a Mac user expects, and the app does
     # everything.
     # macOS wants a plain number for the bundle version, so it gets the
     # Cargo.toml version and not a label like -alpha.1.
-    LOOM_SKIP_BUILD=1 LOOM_TARGET="$triple" LOOM_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)" \
-        LOOM_BUNDLE_ID=io.github.brylie.loomdsp \
+    KUDELMA_SKIP_BUILD=1 KUDELMA_TARGET="$triple" KUDELMA_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)" \
+        KUDELMA_BUNDLE_ID=io.github.brylie.kudelma \
         sh scripts/bundle-macos.sh >/dev/null
-    # Signs with a Developer ID and notarises when LOOM_SIGN_IDENTITY and
-    # LOOM_NOTARY_PROFILE are set. Otherwise it says so and keeps the ad
+    # Signs with a Developer ID and notarises when KUDELMA_SIGN_IDENTITY and
+    # KUDELMA_NOTARY_PROFILE are set. Otherwise it says so and keeps the ad
     # hoc signature (docs/dev/macos-signing.md).
-    sh scripts/sign-macos.sh "$target/LoomDSP.app"
+    sh scripts/sign-macos.sh "$target/Kudelma.app"
     # ditto keeps the permissions and attributes that a plain copy drops.
-    ditto --norsrc --noextattr --noqtn "$target/LoomDSP.app" "$stage/LoomDSP.app"
+    ditto --norsrc --noextattr --noqtn "$target/Kudelma.app" "$stage/Kudelma.app"
     ;;
 windows)
-    cp "$target/loom-app.exe" "$target/loom.exe" "$stage/"
-    first_launch="Double-click loom-app.exe.
+    cp "$target/kudelma-app.exe" "$target/kudelma.exe" "$stage/"
+    first_launch="Double-click kudelma-app.exe.
 Windows may show \"Windows protected your PC\" because this build is not
 signed yet. Choose More info, then Run anyway."
     ;;
 linux)
-    cp "$target/loom-app" "$target/loom" "$stage/"
-    chmod +x "$stage/loom-app" "$stage/loom"
-    first_launch="Run ./loom-app from a terminal in this folder.
-If it does not start, run: chmod +x loom-app"
+    cp "$target/kudelma-app" "$target/kudelma" "$stage/"
+    chmod +x "$stage/kudelma-app" "$stage/kudelma"
+    first_launch="Run ./kudelma-app from a terminal in this folder.
+If it does not start, run: chmod +x kudelma-app"
     ;;
 *)
     echo "package-release.sh: unknown OS '$os' (use macos, windows, or linux)" >&2
@@ -109,11 +109,11 @@ if [ "$os" != macos ]; then
     cp -R patch-library/patches "$stage/patch-library/patches"
     # The marker identifies these patches as bundled library patches when
     # the player opens one.
-    : > "$stage/patch-library/patches/.loomdsp-bundled-library"
+    : > "$stage/patch-library/patches/.kudelma-bundled-library"
     cp LICENSE "$stage/LICENSE"
 
     cat > "$stage/README.txt" <<TEXT
-LoomDSP $version
+Kudelma $version
 
 A free, open-source modular synthesizer. This is a beta release, before
 1.0. We try to keep patches opening in later versions. When one cannot,
@@ -139,8 +139,8 @@ case "$os" in
 macos)
     archive="dist/$name.dmg"
     rm -f "$archive"
-    $dmgbuild -s packaging/macos/dmg-settings.py -D app="$stage/LoomDSP.app" \
-        -D background=packaging/macos/dmg-background.tiff LoomDSP "$archive" >&2
+    $dmgbuild -s packaging/macos/dmg-settings.py -D app="$stage/Kudelma.app" \
+        -D background=packaging/macos/dmg-background.tiff Kudelma "$archive" >&2
     # The image is signed and notarised too, so macOS checks it once when
     # it opens and the app inside needs no further step.
     sh scripts/sign-macos.sh "$archive"

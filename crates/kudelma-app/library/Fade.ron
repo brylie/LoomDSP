@@ -1,0 +1,65 @@
+// Fade (MT-ARR-06), built into Kudelma: fades a stereo signal in and out
+// (docs/design/arrangement.md, Fade). It is faded in when the patch opens;
+// each press of its Fade button, or each trigger in cue, flips it between
+// fading out and fading in. Logic (Or) joins the button and cue into one
+// Memory in Toggle mode, which holds the state: its light, on the panel, is
+// lit while the sound is faded out. A second Logic inverts it into the gate
+// of an Envelope in AR mode, which rises over Fade in and falls over Fade
+// out; an Amplifier with an exponential response turns the level into a
+// fade even in decibels. Recording is high while any sound comes through,
+// until the fade out has ended, so a recorder that follows it keeps the
+// whole tail. patch-library/patches/fade.ron holds the same definition; a test
+// keeps the two equal.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Fade",
+        description: "Fades a signal in when the patch opens, then out and in again on each press or cue, over up to 10 s, with a gate that is high while any sound comes through, for a recorder.",
+        authors: ["Kudelma contributors"],
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.input@1", label: Some("cue"), position: Some((0.0, 240.0))),
+        PatchModule(id: 10, kind: "core.control.button@1", label: Some("Fade button"), params: {"mode": "Momentary"}, position: Some((0.0, 460.0))),
+        PatchModule(id: 11, kind: "core.logic.logic@1", label: Some("Cue or press"), params: {"mode": "Or"}, position: Some((300.0, 240.0))),
+        PatchModule(id: 3, kind: "core.logic.memory@1", label: Some("Faded out"), params: {"mode": "Toggle"}, position: Some((600.0, 240.0))),
+        PatchModule(id: 12, kind: "core.logic.logic@1", label: Some("Faded in"), params: {"mode": "Or", "invert": "On"}, position: Some((600.0, 460.0))),
+        PatchModule(id: 4, kind: "core.mod.envelope@1", label: Some("Fade level"), params: {"mode": "AR", "attack": 4.0, "release": 8.0}, position: Some((900.0, 240.0))),
+        PatchModule(id: 6, kind: "core.math.constant@1", label: Some("Silence"), params: {"value": 0.0001}, position: Some((900.0, 620.0))),
+        PatchModule(id: 5, kind: "core.level.amplifier@1", label: Some("Fader"), params: {"response": "Exponential"}, position: Some((1380.0, 0.0))),
+        PatchModule(id: 7, kind: "core.logic.compare@1", label: Some("Sounding"), position: Some((1380.0, 240.0))),
+        PatchModule(id: 8, kind: "core.struct.output@1", label: Some("out"), position: Some((1760.0, 0.0))),
+        PatchModule(id: 9, kind: "core.struct.output@1", label: Some("recording"), position: Some((1760.0, 240.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "out"), to: (11, "in1")),
+        PatchCable(from: (10, "gate"), to: (11, "in2")),
+        PatchCable(from: (11, "out"), to: (3, "a")),
+        PatchCable(from: (3, "out"), to: (12, "in1")),
+        PatchCable(from: (12, "out"), to: (4, "gate")),
+        PatchCable(from: (1, "out"), to: (5, "in")),
+        PatchCable(from: (4, "out"), to: (5, "level")),
+        PatchCable(from: (4, "out"), to: (7, "a")),
+        PatchCable(from: (6, "out"), to: (7, "b")),
+        PatchCable(from: (5, "out"), to: (8, "in")),
+        PatchCable(from: (7, "gate"), to: (9, "in")),
+    ],
+    exposed: [
+        Exposed(name: "fade in", module: 4, param: "attack", range: Some((0.01, 10.0))),
+        Exposed(name: "fade out", module: 4, param: "release", range: Some((0.01, 10.0))),
+        Exposed(name: "fade", module: 10, param: "on"),
+        Exposed(name: "faded out", module: 3, display: "state"),
+        Exposed(name: "sound", module: 5, output: "out"),
+    ],
+    panel: Some(Panel(
+        size: (16, 6),
+        widgets: [
+            Widget(kind: Button, at: (0, 0), bind: "fade", caption: Some("Fade")),
+            Widget(kind: Light, at: (8, 0), bind: "faded out", caption: Some("Faded out")),
+            Widget(kind: Number, at: (0, 3), bind: "fade in", caption: Some("In")),
+            Widget(kind: Number, at: (6, 3), bind: "fade out", caption: Some("Out")),
+            Widget(kind: Meter, at: (13, 0), bind: "sound", caption: Some("Out")),
+        ],
+    )),
+)

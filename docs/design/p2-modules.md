@@ -9,7 +9,7 @@ The ports, parameters, ranges, defaults, and behaviour of the M2 modules that br
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md), [Voices and polyphony](../learn/voices-and-polyphony.md), [Chords and voicings](../learn/chords-and-voicings.md).
 - **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby). Chord's shapes, inversions, and common tones between chords are standard tonal harmony: E. Aldwell, C. Schachter, and A. Cadwallader, *Harmony and Voice Leading*, 5th edition (2019); S. Kostka, D. Payne, and B. Almén, *Tonal Harmony*, 8th edition (2018), chapter 3.
 - **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#679](https://github.com/brylie/LoomDSP/issues/679) (Chord), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
-- **Code:** `crates/loom-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
+- **Code:** `crates/kudelma-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
 
 ## Goal
 
@@ -20,14 +20,14 @@ The ports, parameters, ranges, defaults, and behaviour of the M2 modules that br
 The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs by category, a label and description for every port and parameter, 5 ms smoothing for parameters that change a value over time, starting at non-default values, choices with names, and the module checklist with reference tests at block sizes 1, 77, and 512. In addition:
 
 1. **Random modules are seeded** (TR-07). A `seed` parameter, a whole number from 1 to 65535, default 1, is kept in the inspector, as on Noise. The same seed gives the same output on every load and at every block size (NFR-SND-04). A right-hand stereo copy mixes its channel into the seed, as Noise does ([stereo](stereo.md), rule 27). Selector and Voice spread are the exceptions (see [Selector](#selector-mt-route-01), and [Voice spread](polyphony.md#voice-spread-mt-voice-03), [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md)). *Why:* a patch varies while it plays, but sounds the same each time it loads.
-   - **Each module has its own streams.** A module that draws random numbers declares its streams beside its descriptor (`rand::Streams`), with the number of lanes it uses, numbered from 0. A stream starts from a 64-bit word: a key from the module's ID in the top half, and the seed, side, lane, and voice in the bottom half, folded to 32 bits. At every module's default seed, no two streams of any modules, voices, sides, or lanes start alike, and a test checks it. A seed the user changes is mixed with the key, so two streams then start alike only by chance, about 1 in 2^32 for any pair, as with any seeded generator. Renaming a module's ID changes its streams. *Why:* a module picks its lanes without a shared list of stream numbers, so two new random modules never edit the same line.
+   - **Each module has its own streams.** A module that draws random numbers declares its streams beside its descriptor (`rand::Streams`), with the number of lanes it uses, numbered from 0. A stream starts from a 64-bit word: a key from the module's ID in the top half, and the seed, side, lane, and voice in the bottom half, folded to 32 bits. At every module's default seed, no two streams of any modules, voices, sides, or lanes start alike, and a test checks it. A seed the user changes is mixed with the key, so two streams then start alike only by chance, about 1 in 2^32 for any pair, as with any seeded generator. The key leaves out the prefix `core.` that every built-in ID has, and starts from a fixed number instead ([ADR-0100](../adr/0100-built-in-ids-start-with-core.md)). Renaming the rest of a module's ID changes its streams. *Why:* a module picks its lanes without a shared list of stream numbers, so two new random modules never edit the same line.
    - **Each copy the app places gets a seed of its own.** Agreed with the navigator on Brylie's handover of 2026-12-13. When the app adds, duplicates, or pastes a seeded module and another module of the same kind in the patch already uses its seed, the new module takes the lowest seed that none of them uses. A seed that no other module of the kind uses is kept, so a paste keeps a seed the player chose. The seed is a parameter value, so the patch saves it and a load gives it back. The descriptor default stays 1, a patch file's seeds load as written, and the modules inside a pasted sub-patch keep their seeds. A slot's current part is placed with its slot, so a duplicated slot's part gets a seed of its own. *Why:* streams are keyed by kind, so two copies at one seed play the same values, and a player who adds a second Random expects a second source, not an echo of the first.
 2. **A `reset` trigger restarts the random sequence from the seed.** A reset and a trigger on the same frame act in that order: reset first, so the trigger gets the first value of the sequence. *Why:* a bar or phrase clock on `reset` makes a random phrase repeat every N bars. Voice spread ([polyphony](polyphony.md#voice-spread-mt-voice-03)) has no `reset`: its offsets are one draw per voice, not a sequence, so there is nothing to restart.
 3. **Triggers count rising edges** ([OQ-19](../product/open-questions.md#resolved)): a frame where the input goes high (above 0.2) after a low one; it goes low again below 0.1 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)). The first frame counts as following a low one.
 
 ## Random (MT-RAND-01)
 
-`loom.mod.random`: a new random value on each trigger, within a range, or a random walk.
+`core.mod.random`: a new random value on each trigger, within a range, or a random walk.
 
 | | |
 |---|---|
@@ -49,7 +49,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Chance (MT-RAND-03)
 
-`loom.gate.chance`: passes a trigger or gate to output A with a set chance, and to output B otherwise.
+`core.gate.chance`: passes a trigger or gate to output A with a set chance, and to output B otherwise.
 
 | | |
 |---|---|
@@ -68,7 +68,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Phase reset (MT-PHASE-04)
 
-`loom.phase.reset`: restarts a phase at zero on a trigger.
+`core.phase.reset`: restarts a phase at zero on a trigger.
 
 | | |
 |---|---|
@@ -85,7 +85,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Euclidean rhythm (MT-GATE-02)
 
-`loom.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
+`core.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
 
 | | |
 |---|---|
@@ -112,7 +112,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Gate shaper (MT-GATE-01)
 
-`loom.gate.shaper`: gives each gate a set length, delays it, or both. It fires when the shaped gate starts and when it ends.
+`core.gate.shaper`: gives each gate a set length, delays it, or both. It fires when the shaped gate starts and when it ends.
 
 | | |
 |---|---|
@@ -132,14 +132,14 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
 - **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
 - **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 2 s delay holds 256 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
-- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, which the benchmark checks, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 52 µs with one delay for every gate, 72 µs with a random delay, where each gate goes among the others, and 68 µs with a falling delay, where for its first 0.36 s each gate goes to the front of a full queue. The delay is on the time mapping: the random delay is noise at depth 0.1 around 20 ms, about 9 to 43 ms, and the falling delay a ramp at depth 0.5 from 2 s down to about 45 ms. The load average was 75 to 85 on 10 cores, so other programs held up some blocks: the slowest block of the falling delay took 41 ms, and of the other two at most 82 µs.
+- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p kudelma-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, which the benchmark checks, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 52 µs with one delay for every gate, 72 µs with a random delay, where each gate goes among the others, and 68 µs with a falling delay, where for its first 0.36 s each gate goes to the front of a full queue. The delay is on the time mapping: the random delay is noise at depth 0.1 around 20 ms, about 9 to 43 ms, and the falling delay a ramp at depth 0.5 from 2 s down to about 45 ms. The load average was 75 to 85 on 10 cores, so other programs held up some blocks: the slowest block of the falling delay took 41 ms, and of the other two at most 82 µs.
 - `length` and `delay` are not smoothed: each is read once per gate.
 - Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - [Triggers and gates](../learn/triggers-and-gates.md#when-a-pulse-must-be-longer) explains why a pulse sometimes must be longer.
 
 ## Selector (MT-ROUTE-01)
 
-`loom.route.selector`: picks one of up to eight inputs.
+`core.route.selector`: picks one of up to eight inputs.
 
 | | |
 |---|---|
@@ -149,7 +149,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Panel | The lamp column beside the inputs ([module faces](module-faces.md#the-lamp-column)), then one row: a select list for `mode` ([panels](panels.md), rule 6), a number for `count` (principle 11), and a knob for `fade`. `repeats` and `seed` in the inspector only. |
 | Displays | `picked`: the input in use, counted from 1. `fading`: the input a fade leaves, counted from 1, and 0 when no fade runs. `mix`: the picked input's share of the gains, 0 to 1, and 1 when no fade runs |
 
-- **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-loomrandsample-hold)).
+- **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-corerandsample-hold)).
 - **Step:** the module starts on input 1 and passes it through. After start or `reset`, the first `step` stays on input 1, and later ones move to the next input, wrapping after `count`. A `reset` and a `step` on the same frame give input 1. *Why:* a bar clock on `reset` and a beat clock on `step` then start each bar on input 1, as on [Euclidean rhythm](#euclidean-rhythm-mt-gate-02).
 - **Select:** the input is `floor(select × count)`, with `select` clamped to 0 to 1 and the result to `count − 1`; so 0.6 with 4 inputs picks the third. `select` is a phase (range 0 to 1), the same "which one of N" as Scale and Tuning's `scale` output, so that output picks the input of the same number. A non-finite `select` holds the current input. A `step` is ignored, and does not change the wait.
 - **Random:** each `step` trigger picks an input at random from the first `count`. With `repeats` set to Avoid, it never picks the current one again. `reset` restarts the sequence and goes to input 1. The next `step` takes the first draw and can move, because waiting only applies to Step mode. A `reset` and a `step` on the same frame also take that first draw. Only a pick in Random mode draws a number, so Step and Select do not use them up.
@@ -163,7 +163,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
 
-`loom.phase.shift`:
+`core.phase.shift`:
 
 | | |
 |---|---|
@@ -175,7 +175,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 - The output is `fract(phase + offset parameter + offset input)`.
 - A non-finite `offset` input reads as 0, and a non-finite `phase` gives 0, as on Phase reset. *Why:* a phase module must not pass NaN on to oscillators.
 
-`loom.phase.reverse`:
+`core.phase.reverse`:
 
 | | |
 |---|---|
@@ -190,7 +190,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 
 Two more forms of the Phase warp type. They move time inside the cycle, and leave the length of the cycle alone. [Phase and cycles](../learn/phase-and-cycles.md#bending-a-phase) explains the idea.
 
-`loom.phase.warp`:
+`core.phase.warp`:
 
 | | |
 |---|---|
@@ -209,11 +209,11 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - **Never 1.** A result that would round up to 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
 - A non-finite phase gives 0.
 - **The readouts and the preview.** The readouts follow what plays, so they move with modulation. They are text, which a screen reader reads and the curve is not. The preview shows the knobs.
-- The curves are in `loom_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
+- The curves are in `kudelma_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
 - Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
 
-`loom.phase.mirror`:
+`core.phase.mirror`:
 
 | | |
 |---|---|
@@ -229,7 +229,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Macro (MT-UI-02)
 
-`loom.control.macro`: one knob whose value is a signal. Assign its output to many parameters with different depths, so one knob shapes a whole sound ([modulation, Example: a macro](modulation.md#example-a-macro)).
+`core.control.macro`: one knob whose value is a signal. Assign its output to many parameters with different depths, so one knob shapes a whole sound ([modulation, Example: a macro](modulation.md#example-a-macro)).
 
 | | |
 |---|---|
@@ -246,7 +246,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Pitch quantiser (MT-PITCH-02)
 
-`loom.pitch.quantise`: snaps a pitch signal to the nearest note of a scale.
+`core.pitch.quantise`: snaps a pitch signal to the nearest note of a scale.
 
 | | |
 |---|---|
@@ -270,7 +270,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Multi-lane sequencer (MT-SEQ-01)
 
-`loom.seq.lanes`: four lanes of stored steps, each with its own length, for gates, pitches, or values.
+`core.seq.lanes`: four lanes of stored steps, each with its own length, for gates, pitches, or values.
 
 | | |
 |---|---|
@@ -338,7 +338,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 ## Chord (MT-NOTE-02)
 
-`loom.note.chord`: plays a progression of chords from a lane of its own, as notes on its own voices. It is a source ([polyphony](polyphony.md#rules), rules 18 to 28), so it replaces Note input in front of a synth.
+`core.note.chord`: plays a progression of chords from a lane of its own, as notes on its own voices. It is a source ([polyphony](polyphony.md#rules), rules 18 to 28), so it replaces Note input in front of a synth.
 
 | | |
 |---|---|
@@ -428,7 +428,7 @@ Its sub-patch shows Chord's five outputs. The player can write any step as a sca
 
 ## Spectrum (MT-VIEW-03)
 
-`loom.display.spectrum`: shows the frequency content of a signal.
+`core.display.spectrum`: shows the frequency content of a signal.
 
 | | |
 |---|---|
@@ -445,7 +445,7 @@ Its sub-patch shows Chord's five outputs. The player can write any step as a sca
 Random:
 
 - [x] The same seed gives the same values at block sizes 1, 77, and 512 (reference test).
-- [x] Two Randoms added from the browser get different seeds, a duplicate and a paste get seeds of their own, and a save and load keeps every seed (`loom-app`, `seeds_tests.rs`).
+- [x] Two Randoms added from the browser get different seeds, a duplicate and a paste get seeds of their own, and a save and load keeps every seed (`kudelma-app`, `seeds_tests.rs`).
 - [x] Over 100,000 triggers in step mode with Uniform, each tenth of the range gets 10% of the values, within 1 percentage point (test).
 - [x] Centred puts more values in the middle fifth than in either outer fifth (test).
 - [x] Walk mode never leaves the range, including while the range is modulated (test).
@@ -520,41 +520,41 @@ Macro:
 
 Pitch quantiser:
 
-- [x] In C major, every output is a scale note. A pitch rising from C moves to D only after it passes the C to D midpoint by 10% of the gap, and falling back moves to C only after passing the midpoint by 10% the other way (unit tests: `every_output_is_a_scale_note_and_moves_past_the_margin` in `crates/loom-modules/src/pitch/quantise/tests.rs`).
+- [x] In C major, every output is a scale note. A pitch rising from C moves to D only after it passes the C to D midpoint by 10% of the gap, and falling back moves to C only after passing the midpoint by 10% the other way (unit tests: `every_output_is_a_scale_note_and_moves_past_the_margin` in `crates/kudelma-modules/src/pitch/quantise/tests.rs`).
 - [x] A slow ramp across one octave in C major gives exactly 7 `changed` triggers after the first frame, which fires none (test: `a_ramp_over_one_octave_gives_seven_changes_after_the_first_frame`).
-- [x] On trigger mode holds between rising edges (tests: `on_trigger_samples_and_holds`, and `each_voice_holds_on_its_own_edges` in `crates/loom-modules/tests/quantise.rs`).
-- [x] Output is the same at block sizes 1, 77, and 512 (reference tests: `pitch_quantise` and `pitch_quantise_on_trigger` in `crates/loom-modules/tests/reference/`).
+- [x] On trigger mode holds between rising edges (tests: `on_trigger_samples_and_holds`, and `each_voice_holds_on_its_own_edges` in `crates/kudelma-modules/tests/quantise.rs`).
+- [x] Output is the same at block sizes 1, 77, and 512 (reference tests: `pitch_quantise` and `pitch_quantise_on_trigger` in `crates/kudelma-modules/tests/reference/`).
 
 Multi-lane sequencer:
 
-- [x] Driven by the bar phase with division 16, each step starts on the same sample at block sizes 1, 77, and 512 (reference test: `seq_lanes_phase` and `seq_lanes_clock` in `crates/loom-modules/tests/reference/seq_set.rs`; `an_edit_applies_at_the_next_step` plays from the transport's bar).
-- [x] A 5-step lane and a 16-step lane line up again after 80 steps, in Phase and Clock modes (test: `five_and_sixteen_steps_line_up_after_eighty` in `crates/loom-modules/tests/seq_lanes.rs`).
+- [x] Driven by the bar phase with division 16, each step starts on the same sample at block sizes 1, 77, and 512 (reference test: `seq_lanes_phase` and `seq_lanes_clock` in `crates/kudelma-modules/tests/reference/seq_set.rs`; `an_edit_applies_at_the_next_step` plays from the transport's bar).
+- [x] A 5-step lane and a 16-step lane line up again after 80 steps, in Phase and Clock modes (test: `five_and_sixteen_steps_line_up_after_eighty` in `crates/kudelma-modules/tests/seq_lanes.rs`).
 - [x] Rate: lanes of one length at ×1 and ×2 meet on every step of the ×1 lane; ×⅓ against ×1 meets every 3 × `steps`; in Clock mode ×2 splits the last interval, an early clock lands it on `clocks × 2`, and ×½ moves every second clock; at block sizes 1, 77, and 512 (test: `rates_meet_on_the_shared_count_in_phase_mode`, `rates_split_the_clock_interval`).
 - [x] Every lane gives its gate, value, and accent; a rest leaves the gate low and holds the value; a gate lane's value is the cell's value (test: `every_lane_gives_its_gate_value_and_accent`).
-- [x] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test: `the_line_up_length_is_the_lcm_of_the_lanes`, `the_line_up_cycle_is_the_lcm_of_the_lanes`; the readout's words: `the_readout_says_when_the_rows_line_up_in_bars`, `each_source_counts_in_its_own_unit`, `a_cycle_past_999_bars_is_said_as_more` in `crates/loom-modules/src/seq/lanes/text/tests.rs`).
-- [x] A row ends at its length, the tile keeps its width, and the steps past it come back unchanged when the row lengthens (`Ui` harness: `a_short_row_ends_at_its_length_and_keeps_its_steps` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
+- [x] The line-up length: lanes of 5 and 16 steps at ×1, the others 16 at ×1, give 80 steps, 5 bars at division 16; lanes of 7 at ×2 and 12 at ×½, the others 16 at ×1, give 336 steps, 21 bars; above 999 bars, `cycle_length` is 0 (test: `the_line_up_length_is_the_lcm_of_the_lanes`, `the_line_up_cycle_is_the_lcm_of_the_lanes`; the readout's words: `the_readout_says_when_the_rows_line_up_in_bars`, `each_source_counts_in_its_own_unit`, `a_cycle_past_999_bars_is_said_as_more` in `crates/kudelma-modules/src/seq/lanes/text/tests.rs`).
+- [x] A row ends at its length, the tile keeps its width, and the steps past it come back unchanged when the row lengthens (`Ui` harness: `a_short_row_ends_at_its_length_and_keeps_its_steps` in `crates/kudelma-app/src/ui_test/lanes_face_tests.rs`).
 - [x] The length's keys follow the spin button rules ([Number](panel-widgets.md#number)) (`the_spin_button_keys_reach_the_app`, `a_number_of_whole_steps_is_one_spin_button`).
-- [x] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test: `a_phase_cable_wins_in_every_mode`; `a_sequencer_voice_past_a_narrower_phase_cable_keeps_its_mode` in `crates/loom-modules/tests/polyphony.rs`).
+- [x] A phase cable drives the lanes in Clock and Select modes by the Phase rule; a voice past a narrower phase cable keeps its mode (test: `a_phase_cable_wins_in_every_mode`; `a_sequencer_voice_past_a_narrower_phase_cable_keeps_its_mode` in `crates/kudelma-modules/tests/polyphony.rs`).
 - [x] Editing a step while it plays does not allocate (`no_alloc` test: `sequencer_lanes_never_allocate`) and applies at the next step (test: `an_edit_applies_at_the_next_step`).
 - [x] A pitch lane plays scale degrees, and a key change moves them at the next step entered, not before (test: `a_pitch_lane_follows_the_key_from_its_next_step`, `a_pitch_value_spans_two_octaves_of_the_scale`).
 - [x] A step with chance 0 never plays and 1 always does; changing one step's chance leaves the other steps' choices unchanged (test: `chance_0_never_plays_1_always_does_and_one_change_moves_no_other_step`).
 - [x] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test: `repeat_3_gives_three_gates_and_the_accent_follows_them`).
-- [x] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md): `the_pattern_saves_reloads_and_undoes_one_edit_at_a_time` in `crates/loom-app/src/ui_test/lanes_face_tests.rs`).
+- [x] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md): `the_pattern_saves_reloads_and_undoes_one_edit_at_a_time` in `crates/kudelma-app/src/ui_test/lanes_face_tests.rs`).
 
 Chord:
 
-- [x] The library item's first change, C major in second inversion (G4 C5 E5) to A minor (A4 C5 E5): C5 and E5 keep their voices with their gates high, G4 gets a note-off, and A4 takes the voice free longest (test: `shared_pitches_keep_their_voices` in `crates/loom-modules/tests/chord.rs`).
+- [x] The library item's first change, C major in second inversion (G4 C5 E5) to A minor (A4 C5 E5): C5 and E5 keep their voices with their gates high, G4 gets a note-off, and A4 takes the voice free longest (test: `shared_pitches_keep_their_voices` in `crates/kudelma-modules/tests/chord.rs`).
 - [x] The same chord on two steps, an empty step, and a step with an unknown shape send no note-off and no note-on; a Rest sends a note-off for every held pitch (test: `only_a_change_sends_events`).
 - [x] An empty step plays the last entry at or before it in the lane, wrapping round, in Select mode, after `reset`, and under a backward phase (test: `an_empty_step_plays_the_entry_before_it`).
 - [x] `Degree(5)` with `scale7` changes nothing before the next step entry after a scale switch and follows it at the entry; a switch on the same frame as an entry uses the new scale; a chord written by name with an interval shape does not change (tests: `a_scale_step_follows_the_scale_at_its_entry` and `scale_steps_follow_the_scale_and_names_do_not`).
-- [x] In C major, `Name("Bb")` with `scale3` gives Bb, C, E and `Name("C#")` with `scale7` gives C#, E, G, B; inversion 1 on C major gives E4 G4 C5; spread 0 to 3 on C major and C dominant 7 gives the table's voicings; in 19 equal divisions each note of C major is the class nearest its 12-note pitch; a note above pitch 0.5 moves down by octaves, and two notes that land on one pitch after that sound once (unit tests in `crates/loom-theory/src/chord/tests.rs`).
+- [x] In C major, `Name("Bb")` with `scale3` gives Bb, C, E and `Name("C#")` with `scale7` gives C#, E, G, B; inversion 1 on C major gives E4 G4 C5; spread 0 to 3 on C major and C dominant 7 gives the table's voicings; in 19 equal divisions each note of C major is the class nearest its 12-note pitch; a note above pitch 0.5 moves down by octaves, and two notes that land on one pitch after that sound once (unit tests in `crates/kudelma-theory/src/chord/tests.rs`).
 - [x] With `voices` 1 in Legato, G major to C major sounds C4 (test: `one_legato_voice_plays_the_bass`).
 - [x] C dominant 7 into 3 voices in Oldest mode: C4 steals Bb4, and a next step of G minor (G4 Bb4 D5) sounds G4 and D5, with Bb4 silent until the next `gate` rise (test: `a_stolen_pitch_stays_silent_until_a_rise`).
 - [x] A `gate` fall releases every note and a rise strikes the whole chord; a `gate` high on the first frame strikes; a rise on the frame a step is entered strikes only the new chord; a fall on the frame a step is entered sends no note-on; stopping the transport with `gate` unplugged releases the chord (tests: `the_gate_strikes_and_releases` and `stopping_the_transport_releases_the_chord`).
 - [x] Clock mode waits for its first clock and moves one step per clock; Select mode plays `floor(select × steps)`; a cable in `phase` wins over Clock and Select, and `reset` then makes step 0 (test: `each_source_picks_the_step`).
 - [x] A 4-voice cable into `phase` is read from voice 1 (test: `a_bundle_into_phase_is_read_from_voice_one`).
 - [x] `velocity` is taken at each note-on; a non-finite `velocity` or `select` reads its port default; a pitch that is twice in a chord sounds once (tests: `velocity_is_taken_at_each_note_on` and `a_pitch_twice_in_a_chord_sounds_once`).
-- [x] By keys alone, a player picks a root, a shape, and an inversion for a cell; a screen reader reads each kind of cell as listed, including a scale step, a scale shape on a name, and "module setting"; choosing Continue announces "Cleared, continues A minor" and keeps focus in the list; with Continue or Rest, Shape and Inversion are read-only, say "Not used", and give the reason as their description and hover text; a new module says "Pick a root for step 1"; each pick is one undo step; the lane saves and reloads unchanged (tests in `crates/loom-app/src/chord_lists/picker_tests.rs`: `the_keys_alone_write_a_minor_first_inversion_at_step_3`, `a_screen_reader_reads_each_kind_of_cell_in_the_lists`, `continue_by_keys_says_what_plays_and_keeps_the_focus`, `an_inert_list_is_read_only_and_named_by_its_step`, `an_empty_grid_asks_for_a_chord`, `arrows_on_a_closed_list_edit_join_one_step_and_keep_the_shape`, `a_lane_edited_by_the_lists_saves_and_loads_unchanged`; the busy engine in `delete_then_a_pick_on_a_full_queue_join_one_step` and its siblings; the words and the module agree in `every_cell_plays_what_its_words_name` in `crates/loom-modules/tests/chord.rs`).
+- [x] By keys alone, a player picks a root, a shape, and an inversion for a cell; a screen reader reads each kind of cell as listed, including a scale step, a scale shape on a name, and "module setting"; choosing Continue announces "Cleared, continues A minor" and keeps focus in the list; with Continue or Rest, Shape and Inversion are read-only, say "Not used", and give the reason as their description and hover text; a new module says "Pick a root for step 1"; each pick is one undo step; the lane saves and reloads unchanged (tests in `crates/kudelma-app/src/chord_lists/picker_tests.rs`: `the_keys_alone_write_a_minor_first_inversion_at_step_3`, `a_screen_reader_reads_each_kind_of_cell_in_the_lists`, `continue_by_keys_says_what_plays_and_keeps_the_focus`, `an_inert_list_is_read_only_and_named_by_its_step`, `an_empty_grid_asks_for_a_chord`, `arrows_on_a_closed_list_edit_join_one_step_and_keep_the_shape`, `a_lane_edited_by_the_lists_saves_and_loads_unchanged`; the busy engine in `delete_then_a_pick_on_a_full_queue_join_one_step` and its siblings; the words and the module agree in `every_cell_plays_what_its_words_name` in `crates/kudelma-modules/tests/chord.rs`).
 - [x] With a filled lane, a chord change allocates nothing (`chord_changes_never_allocate` in `tests/no_alloc.rs`), and the output is the same at block sizes 1, 77, and 512 (reference test: `note_chord` in `tests/reference/`).
 - [x] The Chord sequencer library item plays its four chords over four bars, keeping the pitches its table lists (test: `the_chord_sequencer_plays_its_progression`).
 

@@ -1,6 +1,6 @@
 # Release Downloads Specification
 
-How a tagged version of LoomDSP becomes downloads for macOS and Linux, for people who do not build from source.
+How a tagged version of Kudelma becomes downloads for macOS and Linux, for people who do not build from source.
 
 - **Kind:** living specification.
 - **Status:** Agreed
@@ -14,7 +14,7 @@ How a tagged version of LoomDSP becomes downloads for macOS and Linux, for peopl
 
 ## Goal
 
-A musician opens the GitHub releases page, downloads one file for their computer, unpacks it, and opens LoomDSP. They never install Rust.
+A musician opens the GitHub releases page, downloads one file for their computer, unpacks it, and opens Kudelma. They never install Rust.
 
 A maintainer publishes one release in the GitHub interface, and the downloads and checksums appear on it.
 
@@ -39,17 +39,17 @@ Each release carries these files, with `VERSION` as the tag without the `v`.
 
 | File | Contents |
 |---|---|
-| `LoomDSP-VERSION-macos-arm64.dmg` | A disk image with `LoomDSP.app` for Apple Silicon, with `LICENSE` inside the app, and a shortcut to the Applications folder |
-| `LoomDSP-VERSION-linux-x86_64.tar.gz` | `loom-app`, `loom`, `patch-library/patches/`, `LICENSE`, `README.txt` |
+| `Kudelma-VERSION-macos-arm64.dmg` | A disk image with `Kudelma.app` for Apple Silicon, with `LICENSE` inside the app, and a shortcut to the Applications folder |
+| `Kudelma-VERSION-linux-x86_64.tar.gz` | `kudelma-app`, `kudelma`, `patch-library/patches/`, `LICENSE`, `README.txt` |
 | `SHA256SUMS.txt` | One SHA-256 line per file above |
 
 Intel Macs and Windows get no download: the project has no Windows certificate, and no Windows computer or Intel Mac to check a release on (ADR-0097). `scripts/package-release.sh` still packs a Windows build, so each can come back with one line in the workflow.
 
-The macOS disk image opens as one Finder window, the install window: the app on the left, the Applications folder on the right, and a background picture between them that shows the player to drag the app across. The window is 640 × 400 points with icons at 128 points, laid out by `packaging/macos/dmg-settings.py`. The background, `packaging/macos/dmg-background.tiff` at 1x and 2x, is dark like the canvas: a gold cable runs from the app to Applications, with the words "Drag LoomDSP to Applications". Grey pills sit under Finder's icon labels, so the label text reads in both Light Mode (black) and Dark Mode (white). *Why a cable:* dragging the app across is patching it into the Mac.
+The macOS disk image opens as one Finder window, the install window: the app on the left, the Applications folder on the right, and a background picture between them that shows the player to drag the app across. The window is 640 × 400 points with icons at 128 points, laid out by `packaging/macos/dmg-settings.py`. The background, `packaging/macos/dmg-background.tiff` at 1x and 2x, is dark like the canvas: a gold cable runs from the app to Applications, with the words "Drag Kudelma to Applications". Grey pills sit under Finder's icon labels, so the label text reads in both Light Mode (black) and Dark Mode (white). *Why a cable:* dragging the app across is patching it into the Mac.
 
-The app's icon is the canvas in one picture: modules woven together by cables, as on a loom. `scripts/bundle-macos.sh` builds `AppIcon.icns` from `packaging/macos/AppIcon.iconset`, whose 16, 32, and 64 pixel sizes are drawn by hand rather than scaled down from the master. The SVG sources of the icon and the background are in `packaging/macos/source`. [dmgbuild](https://github.com/dmgbuild/dmgbuild) (MIT) writes the layout into the image, run at a pinned version through `uvx` or `pipx`. *Why a disk image:* it is how Mac players expect to install an app, and dragging to Applications puts LoomDSP where Launchpad, Spotlight, and updates find it. *Why dmgbuild:* it writes the window's layout directly, while the usual way scripts Finder, which needs a screen and is unreliable on a CI machine. The disk image holds no patches, no `README.txt`, and no loose `LICENSE`: the window explains itself, the player copies only the app, and the app bundles no library patches ([patch library](patch-library.md), rule 12). Players get patches from the patch library.
+The app's icon is the canvas in one picture: modules woven together by cables, as in woven cloth. Kudelma is Finnish for something woven. `scripts/bundle-macos.sh` builds `AppIcon.icns` from `packaging/macos/AppIcon.iconset`, whose 16, 32, and 64 pixel sizes are drawn by hand rather than scaled down from the master. The SVG sources of the icon and the background are in `packaging/macos/source`. [dmgbuild](https://github.com/dmgbuild/dmgbuild) (MIT) writes the layout into the image, run at a pinned version through `uvx` or `pipx`. *Why a disk image:* it is how Mac players expect to install an app, and dragging to Applications puts Kudelma where Launchpad, Spotlight, and updates find it. *Why dmgbuild:* it writes the window's layout directly, while the usual way scripts Finder, which needs a screen and is unreliable on a CI machine. The disk image holds no patches, no `README.txt`, and no loose `LICENSE`: the window explains itself, the player copies only the app, and the app bundles no library patches ([patch library](patch-library.md), rule 12). Players get patches from the patch library.
 
-The Linux archive's `README.txt` is short and plain. It says how to open the app (see "First launch") and links to the [getting-started guide](../guide/getting-started.md). The Linux archive's `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.loomdsp-bundled-library` marker, so the app recognizes a library patch opened from the download folder.
+The Linux archive's `README.txt` is short and plain. It says how to open the app (see "First launch") and links to the [getting-started guide](../guide/getting-started.md). The Linux archive's `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.kudelma-bundled-library` marker, so the app recognizes a library patch opened from the download folder.
 
 The release notes are the changelog. The maintainer writes them in the GitHub interface: GitHub generates the list from the titles of the pull requests merged since a previous tag, grouped by the type in each Conventional Commits title (`.github/release.yml`), and the maintainer adds to **Breaking changes** how to move each patch. The workflow then adds a **Downloads** section at the end (see Workflow, step 9). `scripts/release_version.py` names the previous tag to pick:
 
@@ -61,10 +61,10 @@ The release notes are the changelog. The maintainer writes them in the GitHub in
 
 1. **Trigger.** A release is published in the GitHub interface (`release: published`), as a pre-release or a full release. Saving a draft fires only `created`, so a draft never builds. A manual run (`workflow_dispatch`) is a dry run.
 2. **Check.** `scripts/release_version.py` checks the release's tag: its form, that it matches the `Cargo.toml` version (see above), and that the pre-release box agrees with its label. The tag's commit must be on `main`. Any failure stops the run before it builds or signs. A manual run uses the `Cargo.toml` version.
-3. **Build.** One job per target builds `loom-app` and `loom` in release mode, without debug info and with debug sections stripped, keeping symbol names. *Why:* the release profile keeps line tables for local profiling, and on Linux they stay inside the binaries.
+3. **Build.** One job per target builds `kudelma-app` and `kudelma` in release mode, without debug info and with debug sections stripped, keeping symbol names. *Why:* the release profile keeps line tables for local profiling, and on Linux they stay inside the binaries.
 4. **Smoke test.** Each job runs the binary it just built, with no audio device and no window:
-   - `loom-app patch-library/patches/subtractive.ron --dump-ui --frames 4800` exits with code 0 and prints JSON.
-   - `loom render patch-library/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
+   - `kudelma-app patch-library/patches/subtractive.ron --dump-ui --frames 4800` exits with code 0 and prints JSON.
+   - `kudelma render patch-library/patches/subtractive.ron -o smoke.wav --note 60` writes a non-empty file.
 5. **Sign** (macOS, published releases only). With the six signing secrets set, fill a temporary keychain and name it for the packaging script (see Signing). With none set, note that the build is unsigned and go on. With only some set, fail.
 6. **Package.** Pack the files in the table, using `scripts/package-release.sh`.
 7. **Check signature** (macOS, when signed). Check the disk image's signature, its stapled ticket, and Gatekeeper's verdict; then mount it and check the same for the app inside. Fail if any check fails.
@@ -95,17 +95,17 @@ The steps, and how to pull a bad release, are in [Releasing](../dev/releasing.md
 
 ### Signing
 
-The macOS app is signed with a Developer ID certificate and notarised by Apple when the six signing secrets are set in the `release` environment. The workflow imports the certificate into a keychain that lives only for the job, stores the notarisation API key there as a `notarytool` profile, and sets the names `LOOM_SIGN_IDENTITY`, `LOOM_NOTARY_PROFILE`, and `LOOM_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then runs `scripts/sign-macos.sh`, which signs, notarises, and staples the app, and again on the disk image once the app is in it. **Check signature** then checks the disk image, and the app inside it. *Why both:* the stapled image opens with no network check, and the stapled app passes Gatekeeper on its own once it is in Applications, even offline. The secrets, and the commands that set them, are in [Releasing](../dev/releasing.md#set-up-once-on-github).
+The macOS app is signed with a Developer ID certificate and notarised by Apple when the six signing secrets are set in the `release` environment. The workflow imports the certificate into a keychain that lives only for the job, stores the notarisation API key there as a `notarytool` profile, and sets the names `KUDELMA_SIGN_IDENTITY`, `KUDELMA_NOTARY_PROFILE`, and `KUDELMA_NOTARY_KEYCHAIN`. `scripts/package-release.sh` then runs `scripts/sign-macos.sh`, which signs, notarises, and staples the app, and again on the disk image once the app is in it. **Check signature** then checks the disk image, and the app inside it. *Why both:* the stapled image opens with no network check, and the stapled app passes Gatekeeper on its own once it is in Applications, even offline. The secrets, and the commands that set them, are in [Releasing](../dev/releasing.md#set-up-once-on-github).
 
 With no secrets set, the build is unsigned, and the workflow and the release notes say so. *Why:* the path without a certificate must keep working, for a dry run from a branch and before the secrets exist.
 
-A local build on the maintainer's Mac is signed the same way. With `LOOM_SIGN_IDENTITY` set, `scripts/sign-macos.sh` signs with the Developer ID certificate and the hardened runtime, using the entitlements in `scripts/macos-entitlements.plist`. With `LOOM_NOTARY_PROFILE` set too, it notarises the app with `notarytool` and staples the ticket. Both settings are names: the key and the password stay in the keychain. With neither set, it says so and leaves the ad hoc signature. The steps for the certificate and the profile are in [macOS signing](../dev/macos-signing.md). *Why a script of its own:* the same step serves a build on the maintainer's Mac and the workflow, so the workflow only has to fill a temporary keychain and set the names.
+A local build on the maintainer's Mac is signed the same way. With `KUDELMA_SIGN_IDENTITY` set, `scripts/sign-macos.sh` signs with the Developer ID certificate and the hardened runtime, using the entitlements in `scripts/macos-entitlements.plist`. With `KUDELMA_NOTARY_PROFILE` set too, it notarises the app with `notarytool` and staples the ticket. Both settings are names: the key and the password stay in the keychain. With neither set, it says so and leaves the ad hoc signature. The steps for the certificate and the profile are in [macOS signing](../dev/macos-signing.md). *Why a script of its own:* the same step serves a build on the maintainer's Mac and the workflow, so the workflow only has to fill a temporary keychain and set the names.
 
 Without a certificate, `scripts/bundle-macos.sh` signs the bundle ad hoc, which needs no certificate. *Why:* the linker signs only the bare binary, and that signature does not cover `Info.plist`. A bundle signed that way fails `codesign --verify`, and a downloaded copy can be reported as damaged, with no way to open it from System Settings. An ad hoc signature over the whole bundle is valid, so the player meets the ordinary first-launch check in the table below.
 
 | System | Needs | Where it goes |
 |---|---|---|
-| macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain and sets the names. `scripts/package-release.sh` signs, notarises, and staples `LoomDSP.app`, then the disk image that holds it, as it does locally. |
+| macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain and sets the names. `scripts/package-release.sh` signs, notarises, and staples `Kudelma.app`, then the disk image that holds it, as it does locally. |
 | Windows | A signing certificate, or a signing service account | Not yet: Windows has no download (ADR-0097). |
 
 ### First launch
@@ -114,8 +114,8 @@ Builds without a certificate make the operating system warn. The project README 
 
 | System | What happens | What to do |
 |---|---|---|
-| macOS | The app is not opened, because Apple cannot check it | Close the message. In System Settings, Privacy & Security, choose **Open Anyway** beside LoomDSP, and confirm with **Open Anyway** and the password when asked. On macOS 14 or older, right-click the app and choose **Open**. Since macOS 15, that right-click no longer passes the check. |
-| Linux | No warning | Run `chmod +x loom-app` if the file is not executable, then `./loom-app`. |
+| macOS | The app is not opened, because Apple cannot check it | Close the message. In System Settings, Privacy & Security, choose **Open Anyway** beside Kudelma, and confirm with **Open Anyway** and the password when asked. On macOS 14 or older, right-click the app and choose **Open**. Since macOS 15, that right-click no longer passes the check. |
+| Linux | No warning | Run `chmod +x kudelma-app` if the file is not executable, then `./kudelma-app`. |
 
 Each page says why the warning appears (the build is not signed yet) and how to check the download: compare its SHA-256 with `SHA256SUMS.txt`.
 
@@ -150,13 +150,13 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [x] Given `fnox.toml` and the release workflow, then they name the same six CI signing secrets (`scripts/tests/test_release_version.py`).
 - [ ] Manual, on each system: download the release, check the checksum, install and open the app as the getting-started guide says, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
 - [ ] Manual: the macOS disk image opens as the install window, with the app on the left, Applications on the right, and the background between them; dragging the app to Applications installs it.
-- [ ] Manual: `loom --help` runs from the unpacked Linux archive.
+- [ ] Manual: `kudelma --help` runs from the unpacked Linux archive.
 
 ### macOS signing
 
 - [x] Given a bundle from `scripts/bundle-macos.sh`, when it is checked with `codesign --verify --deep --strict`, then it is valid (it is signed ad hoc over the whole bundle).
-- [x] Given no `LOOM_SIGN_IDENTITY`, when `scripts/package-release.sh macos arm64` runs, then `scripts/sign-macos.sh` says the app keeps its ad hoc signature and the disk image is left unsigned, exits 0, and the disk image is written.
-- [x] Given `LOOM_SIGN_IDENTITY=-` (an ad hoc stand-in for a certificate), when `scripts/sign-macos.sh` runs, then the app is signed with the hardened runtime and the audio input entitlement, and it starts.
+- [x] Given no `KUDELMA_SIGN_IDENTITY`, when `scripts/package-release.sh macos arm64` runs, then `scripts/sign-macos.sh` says the app keeps its ad hoc signature and the disk image is left unsigned, exits 0, and the disk image is written.
+- [x] Given `KUDELMA_SIGN_IDENTITY=-` (an ad hoc stand-in for a certificate), when `scripts/sign-macos.sh` runs, then the app is signed with the hardened runtime and the audio input entitlement, and it starts.
 - [ ] Manual: with Brylie's Developer ID and notary profile set, the script signs, notarises, and staples; on a second Mac, `spctl --assess` answers `source=Notarized Developer ID` and `xcrun stapler validate` succeeds ([macOS signing](../dev/macos-signing.md)).
 - [ ] Manual: the notarised app plays `subtractive.ron` with sound from a MIDI keyboard, so the hardened runtime blocks neither audio nor MIDI.
 - [ ] Manual: on macOS 15 or later, a downloaded build without a Developer ID opens after Open Anyway in System Settings, as the getting-started guide says.

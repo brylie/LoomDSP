@@ -1,6 +1,6 @@
 # Physical Instruments Specification
 
-Acoustic instruments that LoomDSP calculates as they are played: strings, reeds, pipes, bars, bells, drums, and more. No recordings.
+Acoustic instruments that Kudelma calculates as they are played: strings, reeds, pipes, bars, bells, drums, and more. No recordings.
 
 - **Kind:** living specification.
 - **Status:** Outcome, limits, and way of working Agreed by Brylie, 2026-12-15. The recipe of each instrument and the final architecture are open on purpose ([Who decides what](#who-decides-what)). The struck, plucked, shaken, and bowed families have modules. The blown ones do not yet.
@@ -18,7 +18,7 @@ Sampled instruments cannot do this. They take gigabytes, and they only replay wh
 
 This is a large goal, and it is meant to be. It is reached by many small steps, each worth having alone, and by not giving up on an instrument until it is good.
 
-LoomDSP is a gift, so these instruments must be safe to give: our own code, from published methods, with sources named.
+Kudelma is a gift, so these instruments must be safe to give: our own code, from published methods, with sources named.
 
 ## What "done" means
 
@@ -78,11 +78,11 @@ Full physical detail is not the aim. The aim is an instrument that sounds right 
 | Breath, bow hair, keys, frets | Filtered noise that follows the movement | A short burst |
 | A section of players | Several voices with small differences | Fewer voices and an ensemble effect |
 
-Physics earns its cost where the player touches the instrument, because that is where it answers back. Ordinary synthesis and filters do the rest, many of which `loom-dsp` already has.
+Physics earns its cost where the player touches the instrument, because that is where it answers back. Ordinary synthesis and filters do the rest, many of which `kudelma-dsp` already has.
 
 ## Breath and bow are cycles
 
-A player breathes in and out. A bow goes down and up. Bellows open and close. Each is a cycle with a limited length, and it shapes music: phrases are as long as a breath. LoomDSP is built on phase, and a phase is such a cycle. So an instrument that is blown, bowed, or pumped has one:
+A player breathes in and out. A bow goes down and up. Bellows open and close. Each is a cycle with a limited length, and it shapes music: phrases are as long as a breath. Kudelma is built on phase, and a phase is such a cycle. So an instrument that is blown, bowed, or pumped has one:
 
 1. **The cycle is a phase,** from 0 to 1: how much of the breath, the bow, or the bellows is used. The player can see it, and the patch can read it.
 2. **Playing uses it up.** The model works out the flow of air or the speed of the bow in any case, and that is what drains the supply. A loud note ends sooner, and no extra rule is needed for it.
@@ -97,7 +97,7 @@ An instrument that is struck or plucked has no such cycle.
 
 The way this reaches the player, as ports and controls, is for each family's specification. The bow tries it first (step B1), then the breath (step C1).
 
-*Why:* LoomDSP makes living systems, and nothing is closer to life than breath.
+*Why:* Kudelma makes living systems, and nothing is closer to life than breath.
 
 ## Recommended architecture
 
@@ -115,10 +115,10 @@ flowchart LR
 ```
 
 1. **Three layers of code.**
-   - `loom-dsp` keeps single algorithms that are useful alone: delay lines, filters, the modal bank, and new ones such as a friction curve.
-   - A new crate, `loom-physical`, holds whole instruments: exciter and resonator together, bodies, gestures, and the numbers of each instrument. It follows the same rules as `loom-dsp` and depends on it.
-   - `loom-modules` wraps them, as it wraps every algorithm.
-   - *Why a new crate:* an instrument joins many algorithms and carries data, while `loom-dsp` holds one algorithm at a time. A separate crate also lets other projects use the instruments alone. No `loom-math` crate is needed until two crates need the same mathematics.
+   - `kudelma-dsp` keeps single algorithms that are useful alone: delay lines, filters, the modal bank, and new ones such as a friction curve.
+   - A new crate, `kudelma-physical`, holds whole instruments: exciter and resonator together, bodies, gestures, and the numbers of each instrument. It follows the same rules as `kudelma-dsp` and depends on it.
+   - `kudelma-modules` wraps them, as it wraps every algorithm.
+   - *Why a new crate:* an instrument joins many algorithms and carries data, while `kudelma-dsp` holds one algorithm at a time. A separate crate also lets other projects use the instruments alone. No `kudelma-math` crate is needed until two crates need the same mathematics.
 2. **One module for each family, not for each instrument.** The player picks the instrument from a select list: violin, viola, cello, double bass. Instruments of one family share code and differ in numbers. *Why:* a new instrument is then a new set of numbers, and the module browser stays short.
 3. **The exciter and the resonator are one module.** A bow and its string push on each other within one sample, and a cable between two modules adds a delay of one sample. That is the exception [ADR-0081](../adr/0081-a-module-does-its-job-once.md) allows for parts that work together by design.
 4. **The body of a string is not a bank of modes that the string drives.** A plucked string has its body in the pluck. A bowed string has a tone filter after it. That filter may be a module of its own, so that other sounds can use a violin's body too. *Why:* a string and a body both answer in proportion to a pluck, so the body may come first. A bow that slips does not, so a bowed string's body comes after it ([plucked strings](../research/2026-12-15-plucked-strings.md#sources)).
@@ -148,7 +148,7 @@ The [catalogue](../product/instrument-catalogue.md#the-order) orders the work in
 3. its picture and numbers have been compared with published measurements, or with a recording whose terms allow it, and the differences are written down;
 4. it plays from a keyboard alone, and from an LFO and a random source, in scenes kept in the repository;
 5. the new foundation has tests of its own, and names its method, source, and year;
-6. every earlier instrument does as well as before: `loom-lab report --against` compares it with a report saved from `main` on the same machine, or, for one that an earlier step of the same stage added, from the last commit of that step;
+6. every earlier instrument does as well as before: `kudelma-lab report --against` compares it with a report saved from `main` on the same machine, or, for one that an earlier step of the same stage added, from the last commit of that step;
 7. its snapshot in `docs/research/` is written, and it is on the listening list.
 
 The relatives of the first instrument meet points 1 to 4 too.
@@ -180,7 +180,7 @@ The work is finished when every step has passed its gate, and Brylie has listene
 | Which algorithm, how many modes, which curve, how the parts are split inside a crate | The developer, by experiment, and the research snapshot says why |
 | The order of the relatives within a step, and of the steps in stage E | The developer |
 | Any other change to the order of the steps | The developer proposes it, with the reason. Brylie decides. |
-| `loom-physical` or another split, and the shape of the gesture layer | The developer proposes an ADR once the bow (step B2) and the breath (step C1) have both been tried on it. Brylie decides. Before that, instruments of stage A may leave the lab into `loom-dsp`, as the modal bank did. |
+| `kudelma-physical` or another split, and the shape of the gesture layer | The developer proposes an ADR once the bow (step B2) and the breath (step C1) have both been tried on it. Brylie decides. Before that, instruments of stage A may leave the lab into `kudelma-dsp`, as the modal bank did. |
 | What a player sees: modules, ports, controls, ranges, techniques, names, faces | The family's specification, Agreed by Brylie, after the module designer's advice |
 | Whether an instrument sounds good enough | Brylie |
 | A method that may not pass the check in ADR-0087, or a limit that cannot be met | Brylie |
@@ -196,7 +196,7 @@ The developer does not stop to ask about the first two rows. A wrong turn in a s
 5. What does a whole voice cost inside the engine, with its gesture and its cables?
 6. How do strings that share one instrument work: a strummed guitar, a piano with its pedal down, a sitar's sympathetic strings?
 7. Can a light model give a believable gong or cymbal?
-8. Which module category and ID prefix do the instruments take? `phys` already means moving bodies such as springs. Settled: `loom.acoustic.*`, in the Sources family ([Bars and Bells](bars-and-bells.md#name-and-id)).
+8. Which module category and ID prefix do the instruments take? `phys` already means moving bodies such as springs. Settled: `core.acoustic.*`, in the Sources family ([Bars and Bells](bars-and-bells.md#name-and-id)).
 9. How does the [cycle of breath and bow](#breath-and-bow-are-cycles) feel best: is an endless supply the normal setting, how does a note change as the supply runs low, and what happens to a note that is held past its end?
 
 ## Acceptance criteria

@@ -3,7 +3,7 @@
 The Biquad module is a filter you set with five plain numbers instead of a cutoff and a resonance. This explainer shows what the five numbers do, where the poles and zeros of the filter come from, why some settings blow up and how the module stops that, and why the same numbers give a different filter at another sample rate.
 
 - **Specification:** [Filters, Biquad](../design/filters.md#biquad-mt-filter-11), rules 46 to 50.
-- **Code:** `crates/loom-dsp/src/filter/biquad.rs` (the filter and its stability clamp) and `crates/loom-modules/src/filter/biquad.rs` (the module).
+- **Code:** `crates/kudelma-dsp/src/filter/biquad.rs` (the filter and its stability clamp) and `crates/kudelma-modules/src/filter/biquad.rs` (the module).
 
 ## Five numbers, one formula
 
@@ -75,7 +75,7 @@ Near the right corner of the triangle, the numbers that matter are tiny differen
 
 ## Other tools
 
-Most environments with a "raw filter" or "biquad" object take the same five numbers. They differ in the sign of the back numbers: some add them where the cookbook subtracts. LoomDSP follows the cookbook's sign, so a recipe goes in unchanged.
+Most environments with a "raw filter" or "biquad" object take the same five numbers. They differ in the sign of the back numbers: some add them where the cookbook subtracts. Kudelma follows the cookbook's sign, so a recipe goes in unchanged.
 
 ## Sources
 
