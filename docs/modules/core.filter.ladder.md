@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
+A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, goes on singing after a sound. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
 | | |
 |---|---|
@@ -48,7 +48,7 @@ A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass
 
 ## When to use it
 
-Use Ladder for the classic subtractive sound: a low-pass that thickens as you raise the resonance. Pick the slope on the panel: 24 dB is dark and steep, 18 dB is a little brighter, and 12 dB keeps more of the high end. At resonance 1 the 24 dB slope whistles at the cutoff and the 18 dB slope at about 1.7 times it, so with nothing at the input the filter becomes a sine oscillator. The 12 dB slope never whistles.
+Use Ladder for the classic subtractive sound: a low-pass that thickens as you raise the resonance. Pick the slope on the panel: 24 dB is dark and steep, 18 dB is a little brighter, and 12 dB keeps more of the high end. At resonance 1 the 24 dB slope whistles at the cutoff and the 18 dB slope at about 1.7 times it. The whistle needs a sound to start it: with silence at the input from the start, the filter stays silent. After one short sound, such as a click, it goes on whistling a sine by itself. The 12 dB slope never whistles.
 
 High resonance thins the bass, as on a classic ladder. Turn up Drive to get the level back and to push the feedback into saturation. Drive can alias at high settings. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it.
 

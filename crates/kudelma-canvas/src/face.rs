@@ -109,10 +109,9 @@ pub enum Archetype {
         /// True for a key column, whose cells are keys a key wide
         /// (module-faces.md, The lamp column, Keys).
         keys: bool,
-        /// True for a column of a fixed group, as Logic's A and B, whose
-        /// ports keep their names: jack, cell, then name
+        /// True when its ports draw their labels beside the cells
         /// (module-faces.md, The lamp column, Names).
-        named: bool,
+        names: bool,
     },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
@@ -312,6 +311,11 @@ pub struct FaceValue {
     /// handle follows the pointer. Its keys stay its twin's. Empty for most
     /// faces (module-faces.md, The level form).
     pub falls: Vec<bool>,
+    /// The handles that give way on a tie, by index: where one stands
+    /// exactly on another, a press takes the other. An envelope's stage of
+    /// no length, whose handle lies on its neighbour's corner. Empty for
+    /// most faces (module-faces.md, Handles that overlap).
+    pub yields: Vec<usize>,
     /// Places along a response curve's axis, from 0 at its start to 1 at
     /// its end, of a tick under the foot of the plot: one at each of
     /// Formant's peaks, so the count reads even where close peaks merge

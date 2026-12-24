@@ -1,13 +1,13 @@
 //! The phase ring face (module-faces.md, Which phase ring is which; G18 to
 //! G21): a track ring, an arc from 0 to the phase, and a white hand; the
-//! input outside and the output inside; event marks on the ring for Phase
-//! Trigger and Euclidean Rhythm.
+//! input outside and the output inside; event marks on the ring for
+//! Euclidean Rhythm.
 //!
 //! The app gives what it shows as plain data, as for every face: the still
 //! picture ([`RingPicture`], on change) and the live phases ([`RingLive`],
-//! from probes). The canvas draws the tracks, step marks, and fire mark in
-//! the control buffer, and the arcs, hands, the step it is on, and the lamp
-//! in the overlay, so a moving hand rebuilds no tile.
+//! from probes). The canvas draws the tracks and step marks in the control
+//! buffer, and the arcs, hands, and the step it is on in the overlay, so a
+//! moving hand rebuilds no tile.
 //!
 //! A phase runs clockwise from 0 at the top, as a clock's hand does.
 
@@ -22,7 +22,7 @@ pub const INNER: f32 = DARK.faces.ring.inner;
 pub const INPUT_WIDTH: f32 = DARK.faces.ring.input_width;
 /// The output ring's width.
 pub const OUTPUT_WIDTH: f32 = DARK.faces.ring.output_width;
-/// The ring's geometry: its widths, radii, step marks, and lamp. Layout,
+/// The ring's geometry: its widths, radii, and step marks. Layout,
 /// read from `DARK`, so the room `frame` keeps for the outer ring and the
 /// width drawn there are one source (visual-system.md, Layout, not look).
 /// Its colour, `track`, is look and comes from the borrowed style.
@@ -39,8 +39,6 @@ pub struct RingPicture {
     pub reads: bool,
     /// Euclidean Rhythm's steps, true for a hit, in order from the top.
     pub steps: Vec<bool>,
-    /// True for Phase Trigger: a fire mark at the wrap and a lamp (G20).
-    pub trigger: bool,
 }
 
 /// What a phase ring shows live.
@@ -52,8 +50,6 @@ pub struct RingLive {
     pub inner: Option<f32>,
     /// The step it is on, from 0 (Euclidean Rhythm).
     pub step: Option<usize>,
-    /// The lamp's brightness, from 0 to 1 (Phase Trigger).
-    pub lamp: f32,
     /// Phase Shift's arc, from the input's hand to its far end, the handle,
     /// as phases (module-faces.md, Handles on the number line and the phase
     /// ring).
@@ -206,17 +202,8 @@ fn widths(picture: &RingPicture) -> (f32, f32) {
     }
 }
 
-/// The lamp's radius: the token's, or at most `lamp_share` of the ring's
-/// inner edge, so at the smallest size it leaves the track, arc, and hand
-/// in view (#947 Checkpoint B review, item 3).
-pub(crate) fn lamp_radius(layout: &FaceLayout, picture: &RingPicture) -> f32 {
-    let (_, outer) = frame(layout);
-    let edge = (outer - widths(picture).0 * 0.5).max(0.0);
-    RING.lamp.min(edge * RING.lamp_share)
-}
-
 /// The still picture, into the control buffer: each ring's track, and
-/// Euclidean Rhythm's step marks or Phase Trigger's fire mark. At the
+/// Euclidean Rhythm's step marks. At the
 /// Reduced step (`full` false) only the main ring's track: the output's,
 /// or the one ring's (rule 7).
 pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
@@ -263,20 +250,10 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
             mark(at, side * 0.5, style.surfaces.control_edge, Color::TRANSPARENT, 0.0)
         });
     }
-    if picture.trigger {
-        // The fire mark: a Gate-yellow bar across the ring at the wrap.
-        let reach = outer_width * 1.5;
-        shapes.push(segment(
-            polar(centre, outer - reach, 0.0),
-            polar(centre, outer + reach, 0.0),
-            ring.fire_mark,
-            style.roles.gate,
-        ));
-    }
 }
 
 /// The live marks, for the overlay: each ring's arc from 0 to its phase in
-/// its colour, a white hand across it, the step it is on, the lamp, and
+/// its colour, a white hand across it, the step it is on, and
 /// Phase Shift's orange arc and its handle. At the Reduced step only the
 /// main ring's arc and hand (rule 7).
 pub(crate) fn marks(
@@ -339,15 +316,6 @@ pub(crate) fn marks(
                 (side - middle) * 0.5,
             ));
         }
-    }
-    if picture.trigger {
-        shapes.push(mark(
-            centre,
-            lamp_radius(layout, picture) * 2.0,
-            style.light(live.lamp),
-            Color::TRANSPARENT,
-            0.0,
-        ));
     }
     if let Some([from, to]) = live.shift {
         let middle = outer * (1.0 + ring.inner) * 0.5;

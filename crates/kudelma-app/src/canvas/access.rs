@@ -748,6 +748,18 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
         }
+        // One a cable decides over is read-only: it says its state and which
+        // cable sets it, stays a focus stop, and offers no press
+        // (panel-widgets.md, A toggle a cable drives).
+        WidgetViewKind::Toggle { .. } if widget.driven.is_some() => {
+            description.clone_from(&widget.driven);
+            Access::new(role, detail.name.clone())
+                .states(States {
+                    read_only: true,
+                    ..States::default()
+                })
+                .value(Value::On(widget.position >= 0.5))
+        }
         WidgetViewKind::Toggle { .. } => Access::new(role, detail.name.clone())
             .value(Value::On(widget.position >= 0.5))
             .action(Action::Click),

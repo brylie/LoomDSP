@@ -7,7 +7,7 @@ const melodies = new Set([
   "math.convert", "math.multiply", "math.subtract", "mix.crossfade", "mix.join",
   "mix.mid-side-join", "mix.mid-side-split", "mix.mixer", "mix.split", "mix.width",
   "mod.curve", "mod.lfo", "osc.additive", "osc.pulse", "osc.saw", "osc.sine",
-  "osc.triangle", "osc.wavetable", "phase.generator", "phase.ratio", "phase.reverse",
+  "osc.triangle", "osc.wavetable", "phase.generator", "phase.ratio",
   "phase.shift", "phase.wrap", "route.distributor", "route.mute",
 ]);
 
@@ -17,7 +17,7 @@ const contours = new Set([
   "clock.counter", "display.number", "display.xy", "filter.all-pass-stage",
   "filter.crossover", "filter.eq", "filter.formant", "filter.ladder", "filter.multimode",
   "filter.one-pole", "filter.slope", "level.slew", "math.add", "math.divide",
-  "mod.envelope-follower", "mod.sample-hold", "osc.noise", "phase.trigger",
+  "mod.envelope-follower", "mod.sample-hold", "osc.noise",
   "pitch.constant", "route.one-sample-delay", "voice.merge", "voice.split",
 ]);
 

@@ -224,7 +224,7 @@ A built-in abstraction: a Shepard-Risset tone. Eight sines an octave apart glide
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
 | Glide | `core.mod.lfo` | Free, rate 0.02 Hz | Patch input `phase` into `phase`; `phase` to Reversed and Direction `in1` |
-| Reversed | `core.phase.reverse` | | `phase` to Direction `in2` |
+| Reversed | `core.phase.mirror` | turn 0% | `phase` to Direction `in2` |
 | One | `core.math.constant` | 1 | out to Down `in` |
 | Down | `core.route.mute` | off, fades 0 | out to Direction select |
 | Direction select | `core.level.factor-offset` | factor -0.5, offset 0.5 | out to Direction `select` |

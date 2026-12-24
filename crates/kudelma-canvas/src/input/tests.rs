@@ -5,6 +5,7 @@ use super::*;
 use crate::WidgetValue;
 use crate::scene::{CableView, ModuleView, PanelView, PortShape, PortView, WidgetView};
 
+mod driven;
 mod range_below;
 
 /// Shift alone.

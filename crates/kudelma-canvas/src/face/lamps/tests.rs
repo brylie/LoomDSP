@@ -22,7 +22,7 @@ fn layout_of(rows: usize, keys: bool) -> FaceLayout {
             first: 0,
             rows: rows as u8,
             keys,
-            named: false,
+            names: false,
         },
         width: 0,
         height: 0,

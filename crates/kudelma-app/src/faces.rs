@@ -117,7 +117,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                 first: u8::try_from(draw.first).unwrap_or(u8::MAX),
                 rows: u8::try_from(lamps::rows(d, &draw)).unwrap_or(u8::MAX),
                 keys: draw.cells == kudelma_core::LampCells::Keys,
-                named: matches!(draw.cells, kudelma_core::LampCells::Ports(_)),
+                names: draw.names,
             },
             0,
         ),
@@ -519,6 +519,7 @@ pub(crate) fn value(
         choices: Vec::new(),
         handle_meanings: Vec::new(),
         falls: Vec::new(),
+        yields: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
     }
 }
@@ -805,7 +806,7 @@ pub(crate) struct FaceReadings {
     /// phase input (module-faces.md, A probe on the transport's phases).
     pub(crate) bar: Option<f32>,
     /// Each face's display values, by (module, widget, read), as the light
-    /// thread holds them: Euclidean Rhythm's step, Phase Trigger's lamp.
+    /// thread holds them: Euclidean Rhythm's step.
     pub(crate) reads: std::collections::BTreeMap<crate::lights::Light, f32>,
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).

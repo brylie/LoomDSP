@@ -82,13 +82,13 @@ fn phase_module(tune: f32, octave: f32, pitch: &[f32]) -> Vec<f32> {
         &[(param!(PHASE, "tune"), tune), (param!(PHASE, "octave"), octave)],
     );
     let mut out = vec![0.0; pitch.len()];
-    let reset = vec![0.0; pitch.len()];
+    let (silent, mut trigger) = (out.clone(), out.clone());
     run(
         module.as_mut(),
         RATE,
-        &[pitch, &reset],
-        &[true, false],
-        &mut [&mut out],
+        &[pitch, &silent, &silent],
+        &[true, false, false],
+        &mut [&mut out, &mut trigger],
         &[],
     );
     out
@@ -235,20 +235,7 @@ fn a_nan_pitch_runs_like_an_overflowing_one() {
     let mut high = nan.clone();
     nan[200..300].fill(f32::NAN);
     high[200..300].fill(50.0);
-    let phase_module = |pitch: &[f32]| {
-        let mut module = create(&phase::PHASE, &[]);
-        let mut out = vec![0.0; pitch.len()];
-        let reset = vec![0.0; pitch.len()];
-        run(
-            module.as_mut(),
-            RATE,
-            &[pitch, &reset],
-            &[true, false],
-            &mut [&mut out],
-            &[],
-        );
-        out
-    };
+    let phase_module = |pitch: &[f32]| phase_module(0.0, 0.0, pitch);
     let mut renders: Vec<(&str, Vec<f32>, Vec<f32>)> = OSCILLATORS
         .into_iter()
         .map(|d| (d.id, own(d, &[], &nan), own(d, &[], &high)))

@@ -44,6 +44,7 @@ static KEYS_FACE: FaceSpec = FaceSpec {
         noun: "notes",
         words: LampWords::Notes,
         off: None,
+        names: false,
     }),
 };
 

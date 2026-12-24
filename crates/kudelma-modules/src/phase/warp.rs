@@ -1,13 +1,14 @@
 //! Phase Warp and Phase Mirror (MT-PHASE-05): bend a phase inside its cycle
 //! (docs/design/p2-modules.md, Phase warp and Phase mirror).
 
+use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use super::ring_face;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleConfig, ModuleDescriptor,
     ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType,
-    Widget, param_index,
+    Widget, input_index, param_index,
 };
-use kudelma_dsp::phase::warp;
+use kudelma_dsp::phase::{warp, wrap};
 use kudelma_rt::Smoothed;
 
 /// A phase input that follows the bar with no cable.
@@ -63,7 +64,7 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
     family: kudelma_core::Family::TimeAndRhythm,
     description: "Speeds a phase up and slows it down inside its cycle. The cycles still line up.",
     inputs: &[phase_input("The phase to bend. With no cable, it follows the bar.")],
-    outputs: &[phase_output("The bent phase, from 0 to 1.")],
+    outputs: &[phase_output("The bent phase, from 0 to 1."), trigger_port("Fires at the start of each cycle.")],
     params: &[
         ParamSpec {
             name: "shape",
@@ -97,6 +98,7 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(6, 6, "amount"),
             Widget::readout(9, 6, 3, "quarter"),
             Widget::readout(12, 6, 3, "three_quarters"),
+            fired_light(),
         ]),
     displays: &[
         point(
@@ -109,6 +111,7 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
             "At 0.75",
             "The output where the input is three quarters through its cycle.",
         ),
+        FIRED,
     ],
     data: &[],
     roles: &[],
@@ -157,15 +160,17 @@ impl Shape {
 }
 
 /// State for `core.phase.warp`: the glide of its amount, and the shape and the
-/// amount of the last frame for the readouts.
+/// amount of the last frame for the readouts, and the trigger.
 #[derive(Clone)]
 struct PhaseWarp {
     shape: Shape,
     amount: Smoothed,
     shown: (Shape, f32),
+    start: CycleStart,
 }
 
 impl PhaseWarp {
+    const PHASE_IN: usize = input_index!(WARP, "phase");
     const SHAPE: usize = param_index!(WARP, "shape");
     const AMOUNT: usize = param_index!(WARP, "amount");
 
@@ -175,6 +180,7 @@ impl PhaseWarp {
             shape: Shape::Bend,
             amount: Smoothed::new(WARP.params[Self::AMOUNT].default, config.sample_rate, 0.005),
             shown: (Shape::Bend, WARP.params[Self::AMOUNT].default),
+            start: CycleStart::default(),
         }
     }
 }
@@ -185,15 +191,17 @@ impl Module for PhaseWarp {
         kudelma_core::copy_state(self, other)
     }
 
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        self.start.begin(ctx, io.uses_default(Self::PHASE_IN));
         let (shape, amount) = (io.param(Self::SHAPE), io.param(Self::AMOUNT));
-        let ([phase], [out]) = io.split::<1, 1>();
-        for (i, out) in out.iter_mut().enumerate() {
+        let ([phase], [out, trigger_out]) = io.split::<1, 2>();
+        for (i, (out, trigger_out)) in out.iter_mut().zip(trigger_out).enumerate() {
             let shape = shape.map_or(i, self.shape, Shape::from_value);
             // Tick even when modulated, so removing the assignment continues
             // the glide from here.
             let amount = amount.at_or(i, self.amount.tick());
             *out = shape.apply(phase[i], amount);
+            *trigger_out = self.start.tick(phase[i], *out, |before| shape.apply(before, amount));
             self.shown = (shape, amount);
         }
     }
@@ -202,6 +210,7 @@ impl Module for PhaseWarp {
         let (shape, amount) = self.shown;
         values[0] = shape.apply(0.25, amount);
         values[1] = shape.apply(0.75, amount);
+        values[2] = self.start.shown();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -223,6 +232,7 @@ impl Module for PhaseWarp {
     fn reset(&mut self) {
         self.amount.reset(self.amount.target());
         self.shown = (self.shape, self.amount.target());
+        self.start.reset();
     }
 }
 
@@ -233,13 +243,27 @@ pub static MIRROR: ModuleDescriptor = ModuleDescriptor {
     name: "Phase Mirror",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed.",
+    description: "Runs a phase to its end and back within one cycle. Turn sets where it turns back, and at 0% it only runs backward.",
     inputs: &[phase_input("The phase to mirror. With no cable, it follows the bar.")],
-    outputs: &[phase_output("The phase, up from 0 to almost 1 and back down.")],
-    params: &[],
-    role: ModuleRole::Dsp(|_| Box::new(PhaseMirror)),
-    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &MIRROR_FACE)]),
-    displays: &[],
+    outputs: &[
+        phase_output("The phase, up from 0 to almost 1 and back down."),
+        trigger_port("Fires at the start of each cycle of the input, where the way out begins."),
+    ],
+    params: &[ParamSpec {
+        name: "turn",
+        label: "Turn",
+        description: "Where in the cycle the phase turns back. At 100% it only runs forward, and at 0% it only runs backward.",
+        min: 0.0,
+        max: 1.0,
+        default: 0.5,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .percent()
+    .smooth(0.005)],
+    role: ModuleRole::Dsp(|config| Box::new(PhaseMirror::new(config))),
+    panel: Panel::new(11, 8, &[Widget::face(0, 0, 11, 5, &MIRROR_FACE), Widget::knob(4, 5, "turn"), fired_light()]),
+    displays: &[FIRED],
     data: &[],
     roles: &[],
 };
@@ -253,15 +277,65 @@ static MIRROR_FACE: FaceSpec = ring_face(
     },
 );
 
-/// `core.phase.mirror` has no state.
-struct PhaseMirror;
+/// State for `core.phase.mirror`: the knob's glide, and the trigger.
+#[derive(Clone)]
+struct PhaseMirror {
+    turn: Smoothed,
+    start: CycleStart,
+}
+
+impl PhaseMirror {
+    const PHASE_IN: usize = input_index!(MIRROR, "phase");
+    const TURN: usize = param_index!(MIRROR, "turn");
+
+    /// At the default setting.
+    fn new(config: &ModuleConfig) -> Self {
+        let turn = &MIRROR.params[Self::TURN];
+        Self {
+            turn: Smoothed::new(turn.default, config.sample_rate, turn.options.smooth_seconds),
+            start: CycleStart::default(),
+        }
+    }
+}
 
 impl Module for PhaseMirror {
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let ([phase], [out]) = io.split::<1, 1>();
-        for (out, &phase) in out.iter_mut().zip(phase) {
-            *out = warp::mirror(phase);
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        kudelma_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        self.start.begin(ctx, io.uses_default(Self::PHASE_IN));
+        let turn = io.param(Self::TURN);
+        let ([phase], [out, trigger_out]) = io.split::<1, 2>();
+        for (i, (out, trigger_out)) in out.iter_mut().zip(trigger_out).enumerate() {
+            // Tick even when modulated, so removing the assignment continues
+            // the glide from here.
+            let turn = turn.at_or(i, self.turn.tick());
+            *out = warp::turn(phase[i], turn);
+            // The output comes back to where it began, so it never wraps.
+            // The input's wrap is where the way out starts, at any Turn.
+            *trigger_out = self.start.tick(phase[i], wrap(phase[i]), wrap);
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.start.shown();
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if index == Self::TURN {
+            self.turn.set_target(value);
+        }
+    }
+
+    fn param_glide(&self, index: usize) -> Option<f32> {
+        if index == Self::TURN { self.turn.gliding() } else { None }
+    }
+
+    fn reset(&mut self) {
+        self.turn.reset(self.turn.target());
+        self.start.reset();
     }
 }
 

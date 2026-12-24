@@ -790,14 +790,14 @@ fn switching_scales_never_allocates() {
     c.set_tempo(300.0).unwrap();
     c.set_running(true).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     let follower = c.add_module(&test_modules::FOLLOW).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 8.0).unwrap();
     c.set(scale, param!(pitch::SCALE, "root2"), 7.0).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
         input!(pitch::SCALE, "clock"),
     )
@@ -824,7 +824,7 @@ fn switching_scales_never_allocates() {
     .unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         own,
         input!(pitch::QUANTISE, "trigger"),
     )
@@ -917,10 +917,10 @@ fn chord_changes_never_allocate() {
     c.set_running(true).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 3.0).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
         input!(pitch::SCALE, "clock"),
     )
@@ -986,10 +986,10 @@ fn sequencer_lanes_never_allocate() {
     c.set_running(true).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 3.0).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
         input!(pitch::SCALE, "clock"),
     )

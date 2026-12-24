@@ -579,6 +579,7 @@ static LOGIC_FACE: FaceSpec = FaceSpec {
         noun: "inputs",
         words: LampWords::Port("high"),
         off: Some("No input high."),
+        names: true,
     }),
 };
 

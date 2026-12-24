@@ -14,6 +14,10 @@ use kudelma_dsp::systems::brownian::{Brownian as Particle, Settings};
 use kudelma_dsp::systems::flow::Stepper;
 use kudelma_dsp::systems::pendulum::{self, DoublePendulum, STEPS_PER_SWING};
 
+/// How many slow swings Pendulum's scope shows: enough for the tip's path to
+/// show how it tumbles (living-systems.md, Pendulum, rule 6).
+const SCOPE_SWINGS: u16 = 4;
+
 /// The shortest arc Bounce takes, in seconds. A shorter one would be a
 /// buzz, so the ball rests instead (living-systems.md, Bounce).
 const SHORTEST_ARC: f64 = 0.002;
@@ -293,7 +297,10 @@ pub static PENDULUM: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Pendulum::new(config))),
     panel: Panel::new(9, 9, &[
-            Widget::xy_scope(0, 0, "x", "y").captioned("").wide(9),
+            Widget::xy_scope(0, 0, "x", "y")
+                .trail_cycles("rate", SCOPE_SWINGS)
+                .captioned("")
+                .wide(9),
             Widget::knob(0, 6, "rate"),
             Widget::knob(3, 6, "lift"),
             Widget::knob(6, 6, "friction"),

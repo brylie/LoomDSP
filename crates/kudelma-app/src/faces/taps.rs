@@ -231,6 +231,7 @@ pub(crate) fn value(
     }));
     FaceValue {
         falls: Vec::new(),
+        yields: Vec::new(),
         curves: Vec::new(),
         handles,
         line: parts.join(" "),

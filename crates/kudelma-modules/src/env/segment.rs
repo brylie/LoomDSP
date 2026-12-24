@@ -36,7 +36,9 @@ const LOOP_START: &str = "loop_start";
 const LOOP_END: &str = "loop_end";
 
 /// The curve on the panel, read over time, with the reading's place on it.
-static SHAPE_CURVE: CurveWidget = CurveWidget::new(15, 7, "time", "level").position("position");
+static SHAPE_CURVE: CurveWidget = CurveWidget::new(15, 7, "time", "level")
+    .position("position")
+    .signal_of("out");
 
 /// `core.mod.segment-envelope`: a drawn curve that a gate plays over a
 /// length of time, holding at a point or looping between two while the gate

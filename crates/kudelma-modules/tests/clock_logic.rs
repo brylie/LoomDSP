@@ -89,7 +89,7 @@ fn play_with(
     samples
 }
 
-/// Clock to Phase, then Phase Scale ×4 and Phase Trigger, fires four times per
+/// Clock to Phase, then the trigger of a Phase Scale ×4, fires four times per
 /// clock trigger, on the clock's own frames and at the quarters between (spec,
 /// clock.md acceptance).
 #[test]
@@ -100,7 +100,6 @@ fn a_clock_is_multiplied_by_four() {
         let out = play(block, &input, |c, source| {
             let phase = c.add_module(&phase::FROM_CLOCK).unwrap();
             let scale = c.add_module(&phase::SCALE).unwrap();
-            let fire = c.add_module(&phase::PHASE_TRIGGER).unwrap();
             c.set(scale, param!(phase::SCALE, "multiply"), 4.0).unwrap();
             c.connect_ports(
                 source,
@@ -116,15 +115,8 @@ fn a_clock_is_multiplied_by_four() {
                 input!(phase::SCALE, "phase"),
             )
             .unwrap();
-            c.connect_ports(
-                scale,
-                output!(phase::SCALE, "phase"),
-                fire,
-                input!(phase::PHASE_TRIGGER, "phase"),
-            )
-            .unwrap();
             vec![
-                (fire, output!(phase::PHASE_TRIGGER, "trigger")),
+                (scale, output!(phase::SCALE, "trigger")),
                 (phase, output!(phase::FROM_CLOCK, "running")),
             ]
         });

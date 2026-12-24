@@ -43,6 +43,8 @@ mod document;
 mod documents;
 mod drafts;
 mod drawing;
+#[cfg(test)]
+mod driven_tests;
 mod editing;
 mod edits;
 #[cfg(test)]

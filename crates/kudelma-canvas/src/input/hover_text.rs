@@ -404,6 +404,17 @@ impl CanvasModel<'_> {
                         module.widget_bounds(widget)?,
                     ));
                 }
+                // A toggle a cable decides over says which cable, as its
+                // value line (panel-widgets.md, A toggle a cable drives).
+                let shown = self.values.and_then(|values| values.get(id, widget));
+                if let Some(why) = shown.and_then(|shown| shown.driven.as_deref()) {
+                    return Some((
+                        view.hover_title(),
+                        &view.hover,
+                        Some(why.into()),
+                        module.widget_bounds(widget)?,
+                    ));
+                }
                 // A curve says what its node says: its summary, then its
                 // points when there are few (panel-widgets.md, Curve).
                 if matches!(view.kind, WidgetViewKind::Curve(_)) {

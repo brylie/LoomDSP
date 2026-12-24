@@ -85,6 +85,7 @@ pub(super) fn kind_words(kind: PanelKind) -> (&'static str, &'static str) {
         PanelKind::Readout => ("Readout", "readout"),
         PanelKind::Meter => ("Meter", "meter"),
         PanelKind::Scope => ("Scope", "scope"),
+        PanelKind::Crossings => ("Crossing grid", "crossing grid"),
         PanelKind::Unknown => ("Control", "control"),
     }
 }
@@ -531,7 +532,12 @@ impl App {
                 if self.has_slot(name) {
                     items.push(command("slot", "Controller slot…", Command::Slot));
                 }
-                items.push(command("unexpose", "Unexpose", Command::Unexpose).with_key("Delete"));
+                let grid = self.is_grid_widget(part).then(|| super::remove::GRID_STAYS.to_string());
+                items.push(
+                    command("unexpose", "Unexpose", Command::Unexpose)
+                        .with_key("Delete")
+                        .off(grid),
+                );
             }
             PanelPart::Label(_) => {
                 items.push(command("edit-text", "Edit text…", Command::EditText).with_key("Enter"));

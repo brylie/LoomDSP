@@ -8114,7 +8114,7 @@
       }
     },
     "ring": {
-      "$description": "A phase ring's rings, hands, step marks, fire mark, and lamp (G18 to G21).",
+      "$description": "A phase ring's rings, hands, and step marks (G18 to G21).",
       "input_width": {
         "$type": "dimension",
         "$value": { "value": 5.25, "unit": "px" },
@@ -8199,37 +8199,6 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
-          }
-        }
-      },
-      "fire_mark": {
-        "$type": "dimension",
-        "$value": { "value": 5.25, "unit": "px" },
-        "$description": "The width of Phase Trigger's fire mark at the wrap (G20).",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      },
-      "lamp": {
-        "$type": "dimension",
-        "$value": { "value": 21.25, "unit": "px" },
-        "$description": "Phase Trigger's lamp in the ring's middle, its largest radius (G20): layout.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
-      "lamp_share": {
-        "$type": "number",
-        "$value": 0.4,
-        "$description": "The lamp's radius as its largest share of the ring's inner edge, so at the smallest size it leaves the track, arc, and hand in view: layout.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "ratio"
           }
         }
       },

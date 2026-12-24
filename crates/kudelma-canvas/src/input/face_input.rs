@@ -90,7 +90,8 @@ impl CanvasModel<'_> {
     /// widget and the handle. Where targets overlap, the handle whose
     /// centre is nearest wins, and a tie goes to the later one in the
     /// face's order, so the hit test and the hover agree whichever is drawn
-    /// on top (module-faces.md, Handles that overlap).
+    /// on top. On a tie, a handle in [`crate::face::FaceValue::yields`] gives
+    /// way to one that is not (module-faces.md, Handles that overlap).
     pub(super) fn handle_at(&self, module: u32, world: Point) -> Option<(usize, usize)> {
         let tile = self.scene.module(module)?;
         (0..tile.panel.widgets.len()).find_map(|widget| {
@@ -98,7 +99,7 @@ impl CanvasModel<'_> {
             if !layout.fits {
                 return None;
             }
-            let mut best: Option<(usize, f32)> = None;
+            let mut best: Option<(usize, f32, bool)> = None;
             for (handle, place) in value.handles.iter().enumerate() {
                 if !(place.shown
                     && self.handle_shown(module, widget, handle)
@@ -107,11 +108,15 @@ impl CanvasModel<'_> {
                     continue;
                 }
                 let distance = layout.handle_centre(*place).distance(world);
-                if best.is_none_or(|(_, nearest)| distance <= nearest) {
-                    best = Some((handle, distance));
+                let yields = value.yields.contains(&handle);
+                let wins = best.is_none_or(|(_, nearest, best_yields)| {
+                    distance < nearest || (distance == nearest && (best_yields || !yields))
+                });
+                if wins {
+                    best = Some((handle, distance, yields));
                 }
             }
-            best.map(|(handle, _)| (widget, handle))
+            best.map(|(handle, ..)| (widget, handle))
         })
     }
 

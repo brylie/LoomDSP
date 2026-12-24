@@ -1903,6 +1903,30 @@ fn a_pressed_button_sits_lower_with_a_shade_on_top() {
     assert!(lit.rect()[1] > off_top, "lower than the button standing up");
 }
 
+/// A button a cable decides over is sunk where it stands, on and off, so it
+/// does not look like it takes a press, and lit only while it is on
+/// (panel-widgets.md, A toggle a cable drives).
+#[test]
+fn a_driven_button_is_sunk_on_and_off() {
+    let style = &kudelma_style::DARK;
+    let rect = Rect::new(Point::new(10.0, 10.0), Size::new(40.0, 32.0));
+    let radius = style.canvas.controls.button_radius;
+    for (on, fill) in [(false, style.surfaces.slot), (true, style.roles.value)] {
+        let want = Shape::new(rect, radius, fill, Color::TRANSPARENT, 0.0).sunk(style.canvas.controls.well_shade);
+        assert_eq!(
+            bytemuck::bytes_of(&driven_button(rect, on, style)),
+            bytemuck::bytes_of(&want),
+            "on: {on}"
+        );
+        assert!(
+            button(rect, on, style)
+                .iter()
+                .all(|shape| bytemuck::bytes_of(shape) != bytemuck::bytes_of(&want)),
+            "unlike one that takes a press"
+        );
+    }
+}
+
 /// A slot's peak line takes `warning_text` while the level is at or past
 /// 0 dB, and the text colour otherwise (module-faces.md,
 /// The Levels face).

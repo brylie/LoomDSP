@@ -165,3 +165,15 @@ fn without_voice_values_the_face_shows_voice_1() {
     assert!(live.dots[0].is_some());
     assert_eq!(live_words(&stages), ["Voice 1: decay."]);
 }
+
+/// A stage of no length gives way: its handle lies on its neighbour's corner,
+/// so a press there must take the stage that has length. At the defaults
+/// that is the delay and the hold (module-faces.md, Handles that meet).
+#[test]
+fn a_stage_of_no_length_gives_way() {
+    let at = |params: &[(&str, f32)]| value(&ENVELOPE, face(), &node(params), None);
+    let defaults = at(&[]);
+    assert_eq!(defaults.yields, [0, 2], "the delay and the hold");
+    assert_eq!(defaults.handles[1], defaults.handles[2], "the hold is on the peak");
+    assert_eq!(at(&[("hold", 0.05), ("delay", 0.1)]).yields, [0; 0]);
+}

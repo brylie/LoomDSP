@@ -125,6 +125,18 @@ fn full_resonance_sings_on_the_two_steep_slopes() {
     }
 }
 
+/// The whistle needs a sound to start it: from silence, full resonance stays
+/// exactly silent on every slope, as the Ladder help page says.
+#[test]
+fn full_resonance_stays_silent_from_silence() {
+    for slope in [Slope::Db12, Slope::Db18, Slope::Db24] {
+        let settings = coefficients(1_000.0, slope.feedback_limit());
+        let mut ladder = Ladder::new(RATE);
+        ladder.reset(slope);
+        assert!((0..48_000).all(|_| ladder.tick(0.0, settings) == 0.0), "{slope:?}");
+    }
+}
+
 /// [`magnitude_db`] gives what a quiet sine measures through each slope,
 /// with feedback and an input gain, within 0.1 dB.
 #[test]

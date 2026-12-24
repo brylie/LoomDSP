@@ -1162,7 +1162,8 @@ impl CanvasModel<'_> {
                     return;
                 }
                 // A lit button's body is pressed in, so its label moves down
-                // with it and stays centred in the box drawn.
+                // with it and stays centred in the box drawn. One a cable
+                // decides over does not move.
                 let pressed = match item.kind {
                     // A lettered toggle's letter is its one option; a
                     // momentary button's label is its caption.
@@ -1170,7 +1171,8 @@ impl CanvasModel<'_> {
                         if matches!(
                             module.panel.widgets.get(widget).map(|w| &w.kind),
                             Some(WidgetViewKind::Button | WidgetViewKind::Toggle { letter: Some(_), .. })
-                        ) && self.position(module.id, widget) >= 0.5 =>
+                        ) && self.position(module.id, widget) >= 0.5
+                            && !self.values.is_some_and(|values| values.is_driven(module.id, widget)) =>
                     {
                         crate::controls::button_label_drop(self.style)
                     }

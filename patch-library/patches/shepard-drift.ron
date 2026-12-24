@@ -29,7 +29,7 @@ Patch(
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((-100.0, 220.0))),
                 PatchModule(id: 13, kind: "core.struct.input@1", label: Some("phase"), position: Some((-400.0, -280.0))),
                 PatchModule(id: 2, kind: "core.mod.lfo@1", label: Some("Glide"), params: {"rate": 0.02}, position: Some((-100.0, -280.0))),
-                PatchModule(id: 3, kind: "core.phase.reverse@1", label: Some("Reversed"), position: Some((300.0, -120.0))),
+                PatchModule(id: 3, kind: "core.phase.mirror@1", label: Some("Reversed"), params: {"turn": 0.0}, position: Some((300.0, -120.0))),
                 PatchModule(id: 5, kind: "core.math.constant@1", label: Some("One"), params: {"value": 1.0}, position: Some((-100.0, -540.0))),
                 PatchModule(id: 6, kind: "core.route.mute@1", label: Some("Down"), params: {"fade_out": 0.0, "fade_in": 0.0}, position: Some((300.0, -540.0))),
                 PatchModule(id: 7, kind: "core.level.factor-offset@1", label: Some("Direction select"), params: {"factor": -0.5, "offset": 0.5}, position: Some((620.0, -540.0))),

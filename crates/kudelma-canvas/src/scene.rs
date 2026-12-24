@@ -1117,12 +1117,15 @@ impl ModuleView {
             return 0.0;
         }
         let plain = self.plain_label_start(output, index);
-        if self.named_lamps(output) {
-            // Past the column's cells, for every label on that side, so
-            // they keep one edge (module-faces.md, The lamp column, Names).
+        if output {
+            return self.lamp_label_start().unwrap_or(plain);
+        }
+        if self.named_lamps(false) {
+            // Past the column's cells, for every input label, so they keep
+            // one edge (module-faces.md, The lamp column, Names).
             return plain + DARK.port_lamp_room();
         }
-        self.lamp_label_start().filter(|_| output).unwrap_or(plain)
+        plain
     }
 
     /// Where port `index`'s label would start with no lamp beside it.
@@ -1366,6 +1369,8 @@ pub struct Scene {
     /// ([`Scene::controls_generation`]).
     inert_generation: u64,
     non_live_controls: HashSet<(u32, usize)>,
+    /// Tiles with a toggle that a cable decides over.
+    driven_tiles: HashSet<u32>,
     /// True when a tile holds a face, whose picture differs at the Full
     /// and Reduced steps, so the control cache keys on the step.
     faces: bool,
@@ -1434,6 +1439,7 @@ impl Scene {
             lists_generation: next_generation(),
             inert_generation: 0,
             non_live_controls: HashSet::new(),
+            driven_tiles: HashSet::new(),
             faces,
             panel: false,
         };
@@ -1980,6 +1986,7 @@ pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod driven;
 mod modulations;
 mod placement;
 #[cfg(test)]

@@ -424,7 +424,7 @@ panel: Some(Panel(
 ```
 
 - `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
-- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Select, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
+- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Select, Button, Light, Readout, Meter, Scope, and Crossings, a whole crossing grid ([below](#a-crossing-grid-on-a-designed-panel)). What else a widget needs, such as a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
 - The file lists widgets, labels, and frames each in [reading order](#focus-order). A file in another order is read, and saved in this one, with nothing said: it is not a repair. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
 - `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot of a widget on the front panel. On another panel it is kept and does nothing. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
 - A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
@@ -456,6 +456,30 @@ panel: Some(Panel(
 - An item behind a slot, or of a module this build does not have, is a knob, a light, or a meter, by what kind of thing it is.
 - **The load note** lists the first three repairs of a panel and counts the rest: "Voice: its panel was put right: "Drive" was added." The front panel's is one note of the same kind: "The front panel was put right: another "Cutoff" is now "Cutoff 2"." It is settled first, so its panel is put right with the items that stay, and again when a linked library item is read anew. Insert, Swap, and Paste say it in the status bar after what they did. The patch counts as changed, and the file is written only when the player saves.
 - A library file is put right before it is compared with the stored copy. *Why:* the copy already is, and a difference nobody made must not look like an update. When the file is taken as an update, the load note says what was put right in it.
+
+### A crossing grid on a designed panel
+
+**Status:** Implemented (navigator, 2026-12-24). Code: `ItemFacts::is_held` and `panel_facts` in `crates/kudelma-patch/src/panel/kinds.rs`, `hierarchy/held_widgets.rs`, and `grid_note` in `crates/kudelma-app/src/inspector/exposure.rs`.
+
+A whole crossing grid exposed on a surface ([sub-patches, Exposing a whole crossing grid](sub-patches.md#exposing-a-whole-crossing-grid)) is one item of a designed panel, under the grid's own name, where its first part is in the list. Its widget is `Widget(kind: Crossings, at: (0, 3), bind: "Routing")`. The parts the grid opens into while the patch is open have no widgets of their own. *Why:* the panel is the same whether it is read from the file, which writes the grid as one entry, or settled after an edit, which sees its parts. One knob for each of a Matrix's 32 values would fill the panel.
+
+- **Edit keeps the grid.** Edit on a surface that lays itself out writes out the panel it shows, so the grid keeps its widget and its place. *Why:* Edit must never make something disappear.
+- **One kind.** Crossings is the only kind a grid can have, and no other item can be shown as one. Show as has no choices for it.
+- **One size.** A grid cannot be made larger or smaller: Wider, Narrower, Taller and Shorter say "Routing has one size." *Why:* its cells are as small as a cell can be and still show its number and its bar ([panel widgets, Crossing grid](panel-widgets.md#crossing-grid)), and a larger grid would only add space between them.
+- **Moving and frames** work as for any widget.
+- **Unexpose and Delete** leave the grid on the panel and say "A crossing grid can't be unexposed yet." A grid leaves the panel with its Matrix, and the inspector exposes and unexposes one crossing from its own row.
+
+**When the panel does not draw the grid,** the sub-patch tile's inspector says why, in words a screen reader reads too:
+
+| Why | What the inspector says |
+|---|---|
+| The grid's module is one this build does not have | "Routing is a crossing grid on a module this build does not have. The tile does not draw it. Its values still play." |
+| The panel is as tall as a panel can be (255 rows), with no room left | "Routing is a crossing grid. The panel is as tall as a panel can be and has no room for it. Move or remove widgets to make room, and the panel draws it." |
+
+- **A grid on a missing module keeps its widget in the file.** It keeps its kind, its place, and its place in the list, so the panel is as it was once the module is there again. While the patch is open, the panel has no widget for it, and nothing else is drawn in its place: the module's size is not known. Saving writes the widget back as it was read. *Why set aside:* every widget on a panel draws an item, so the surface, the panel editor and the reading order never meet one that draws nothing.
+- **No room** only happens on a panel 255 rows tall. Before that the panel grows taller to take the grid, as it does for any item ([Saved format](#saved-format), 64 by 64). The grid is drawn once widgets are moved or removed to make room for it.
+
+Tests: `a_panel_saved_before_grids_had_widgets_gets_the_grid_added`, `a_grid_between_ordinary_entries_maps_by_name_not_by_position`, `a_grid_first_or_last_settles_alike`, `a_grids_widget_on_a_missing_module_is_kept_as_written`, and `a_grid_exposed_again_outside_has_a_widget_on_a_designed_panel` in `crates/kudelma-patch/src/hierarchy/tests/grids/panel.rs`; `a_designed_panel_draws_the_grid_as_one_widget_beside_its_own`, `edit_keeps_the_grid_where_it_was_drawn`, `a_grid_a_full_panel_has_no_room_for_has_its_note`, and `a_grid_on_a_missing_module_has_its_note` in `crates/kudelma-app/src/surface/grid_tests.rs`; `delete_leaves_a_grid_on_the_panel_and_says_why` in `crates/kudelma-app/src/pane/edit/tests/expose/grid.rs`.
 
 ### Acceptance criteria: panel editor
 
@@ -571,7 +595,7 @@ A tile draws at the three steps of the [visual system's level of detail](visual-
 - A display redraws when its data changes and the tile is on screen at a zoom where the display is drawn.
 - A scope on screen animates while its trace moves, at most once a frame. A still smooth wave, or a trace that moves by less than can be seen, draws nothing. A wave with a corner sharper than a sample can still wake it, as [Drawing the scope trace](#drawing-the-scope-trace) explains. (Implemented, [#730](https://github.com/brylie/LoomDSP/issues/730).) A step light changes a few times a second, so it redraws a few times a second.
 - Nothing on screen changing means no redraw.
-- **A running transport is not idle** (Implemented, [#730](https://github.com/brylie/LoomDSP/issues/730)). The Transport's bar face fills as the transport runs, so a patch with that face on screen draws frames all the time the transport runs, at the light thread's rate, and with reduced motion once a beat ([module faces](module-faces.md#the-bar-form)). That is a visible change, and the frames are correct. *Why:* "idle" means nothing on screen changes. A running transport also flashes the lights it drives, such as Clock Divide's, Phase Trigger's, and step lights. So a check that a patch draws no frames at rest runs with the transport stopped, or with no light or face it drives on screen. `--measure-idle` counts these frames as `lights`, not `meters` ([frame meter](frame-meter.md#causes)). A new patch's transport starts running ([clock](clock.md)), so this applies to most patches. These are [one-sample trigger lights](#lights-for-one-sample-triggers).
+- **A running transport is not idle** (Implemented, [#730](https://github.com/brylie/LoomDSP/issues/730)). The Transport's bar face fills as the transport runs, so a patch with that face on screen draws frames all the time the transport runs, at the light thread's rate, and with reduced motion once a beat ([module faces](module-faces.md#the-bar-form)). That is a visible change, and the frames are correct. *Why:* "idle" means nothing on screen changes. A running transport also flashes the lights it drives, such as Clock Divide's, a phase module's, and step lights. So a check that a patch draws no frames at rest runs with the transport stopped, or with no light or face it drives on screen. `--measure-idle` counts these frames as `lights`, not `meters` ([frame meter](frame-meter.md#causes)). A new patch's transport starts running ([clock](clock.md)), so this applies to most patches. These are [one-sample trigger lights](#lights-for-one-sample-triggers).
 
 *Why:* GPU time is not the limit (the canvas holds 120 fps with 300 modules). Battery and heat are, and a laptop on stage often runs on battery. Drawing only what changed keeps the cost in line with what the user is looking at.
 
@@ -742,7 +766,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - Only a built-in panel gives these sizes. A [saved panel](#saved-format) does not hold them: it saves a size only for a widget that can grow, so a fader, a toggle, or a light on a sub-patch's panel has its kind's own size, and so it has on a derived panel. *Why:* there the player places each widget, and one that stands beside a knob can be moved.
 
 - **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle or button on a parameter that does not match it, a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap, unless they [share a place](#a-shared-place). *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
-- **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate. Envelope has none: its face's dot shows the level ([envelope](envelope.md#panel)). Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output; Phase Trigger's face has a lamp that reads the same trigger, in place of a light ([module faces](module-faces.md#the-phase-ring-as-built)).
+- **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate. Envelope has none: its face's dot shows the level ([envelope](envelope.md#panel)). Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output, and each phase module has one beside its Trigger jack.
 
 #### A shared place
 
@@ -1079,7 +1103,7 @@ Acceptance criteria:
 - **With reduced motion,** the light holds at full for 250 ms with no fade, and a fire within the hold keeps it lit; a light drawn at its brightness steps every 250 ms ([module faces, Reduced motion](module-faces.md#reduced-motion); `Held` and `Stepped` in `kudelma-app`).
 - **A gate that can be short** has a third kind, `Gate`: lit while high, and a gate shorter than a frame still shows once ([telemetry, Gate values](telemetry.md#gate-values)).
 - **Two readers are not supported.** The table has one reader, the UI. A second consumer (cable activity, scopes) uses its own mechanism ([activity](#signal-activity-on-ports)).
-- Clock Divide gets a light on its trigger output, and Phase Trigger's face a lamp that reads its trigger. A test sends one one-sample trigger and sees the light lit.
+- Clock Divide has a light on its trigger output, and each phase module one beside its Trigger jack. A test sends one one-sample trigger and sees the light lit.
 
 ### Clock mark on transport inputs
 
@@ -1202,7 +1226,7 @@ The table below applies when no text field has focus.
 - [x] Tab and Shift-Tab move between the fields of the patch form and of the patch browser, wrap at the ends, and stay inside the overlay (`tab_moves_between_the_fields_of_one_view`).
 - [x] With a text box in focus, Space, A, F, Tab, Backspace, Enter, Left, and Cmd+V reach no canvas action, with the pointer over the box or over the canvas (`keys_stay_out_of_the_canvas_while_typing`). After Escape, Space toggles Run again (`escape_from_a_text_box_gives_keys_back_to_the_canvas`).
 - [x] Choice names: the registry refuses a wrong count, an empty name, and names on a continuous parameter. The inspector shows "Toggle" and "Momentary" for Button's `mode` and a slider for a parameter without names. No module hard-codes names in its panel.
-- [x] A one-sample trigger into a Clock Divide output light lights it, and it fades in 120 ms. No frames are drawn after the fade. (Phase Trigger's trigger lights its face's lamp the same way since #947.)
+- [x] A one-sample trigger into a Clock Divide output light lights it, and it fades in 120 ms. No frames are drawn after the fade.
 - [x] A transport-following input shows the clock mark with no cable, loses it when a cable is connected, and has it back when the cable is removed.
 - [x] A 95% callback spike turns the load amber or red for its tick. After 10 seconds the max falls. Covered by callback and watcher tests.
 - [x] By keys alone: Tab to a module, Enter into its panel, change a knob, Escape out twice. Space on a focused toggle acts on the toggle, not on Run. Arrow keys move the selected module by one grid unit.

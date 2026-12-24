@@ -47,7 +47,7 @@ crate::group! {
         readout_row: Size,
         /// A number line's axis, dots, and arrows (G23 to G26).
         line: (FaceLine),
-        /// A phase ring's rings, hands, step marks, fire mark, and lamp
+        /// A phase ring's rings, hands, and step marks
         /// (G18 to G21).
         ring: (FaceRing),
         /// A taps face's stems and labels (module-faces.md, The taps face).
@@ -241,15 +241,6 @@ crate::group! {
         shape_width: Stroke,
         /// The step it is on, larger (G21): layout.
         step_now: Size,
-        /// The width of Phase Trigger's fire mark at the wrap (G20).
-        fire_mark: Stroke,
-        /// Phase Trigger's lamp in the ring's middle, its largest radius
-        /// (G20): layout.
-        lamp: Size,
-        /// The lamp's radius as its largest share of the ring's inner edge,
-        /// so at the smallest size it leaves the track, arc, and hand in
-        /// view: layout.
-        lamp_share: Ratio,
         /// How much larger the step it is on is than the other steps, at
         /// least, wherever it fits (G21): layout.
         step_floor: Ratio,

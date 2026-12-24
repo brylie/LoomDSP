@@ -539,7 +539,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
     name: "Ladder",
     category: "Filter",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
+    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, goes on singing after a sound. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",

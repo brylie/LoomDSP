@@ -1560,7 +1560,7 @@ fn a_momentary_hold_is_not_part_of_the_patch() {
     assert_eq!(tile_widget(&app, id, 0).position, 0.0);
 }
 /// The widget on module `id`'s tile at `widget`, as the snapshot shows it.
-fn tile_widget(app: &App, id: ModuleId, widget: usize) -> snapshot::Widget {
+pub(crate) fn tile_widget(app: &App, id: ModuleId, widget: usize) -> snapshot::Widget {
     let snapshot = app.ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == id.0).expect("a tile");
     tile.widgets[widget].clone()

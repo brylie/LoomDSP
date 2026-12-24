@@ -602,3 +602,30 @@ fn state_machines_lamps_stand_in_one_line() {
         f32::from(kudelma_canvas::BESIDE_COLUMNS + 2) * kudelma_canvas::GRID
     );
 }
+
+/// State Machine's lamps stand level with its Event inputs, so each gate's
+/// row says "State 2" beside its lamp, whole, and a lit lamp cannot read as
+/// an event's (module-faces.md, The lamp column, Names).
+#[test]
+fn state_machines_lamps_say_their_states() {
+    let tile = tile_of(&logic::STATE_MACHINE, &[]);
+    let column = tile
+        .panel
+        .widgets
+        .iter()
+        .position(|widget| matches!(widget.kind, WidgetViewKind::Face(_)))
+        .and_then(|index| tile.widget_bounds(index))
+        .unwrap();
+    let mut said = Vec::new();
+    kudelma_canvas::for_each_tile_text(&tile, &kudelma_style::DARK, |item| {
+        if let kudelma_canvas::TextKind::Port(port) = item.kind
+            && port.output
+            && port.index < 8
+        {
+            assert!(item.anchor.x <= column.x, "the name is left of its lamp");
+            said.push(item.content.to_string());
+        }
+    });
+    let want: Vec<String> = (1..=8).map(|state| format!("State {state}")).collect();
+    assert_eq!(said, want);
+}
