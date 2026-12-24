@@ -2,6 +2,52 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
+A tubular bell and a singing bowl, calculated as you play. Their modes come in pairs that beat.
+
+| | |
+|---|---|
+| ID | `core.acoustic.bells` |
+| Version | 1 |
+| Family | Sources |
+| Category | Acoustic |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **Pitch** (`pitch`) | pitch | 0 | The note, read when it is struck. 0 is middle C, and +0.1 is one octave up. |
+| **Gate** (`gate`) | gate | 0 | A rising edge strikes. With Let ring off, the note stops when the gate ends. |
+| **Velocity** (`velocity`) | modulation | 1 | How fast the mallet lands, from 0 to 1, read when it strikes. Faster is louder and brighter. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Out** (`out`) | audio | bipolar | The sound, one channel for each voice. |
+
+## Parameters
+
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Instrument** (`instrument`) | Tubular bells or Singing bowl | Tubular bells | What rings. A new one plays from the next strike, and moves no other control. |
+| **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | The mallet of the next strike, from soft to hard. 50% is the instrument's usual one. |
+| **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
+| **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
+| **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
+| **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: it stops when the gate ends. |
+
+## Panel
+
+17 by 12 grid units.
+
+- Body face
+- Select: **Instrument** (`instrument`)
+- Toggle: **Let ring** (`let_ring`)
+- Knob: **Hardness** (`hardness`)
+- Knob: **Beats** (`beats`)
+- Knob: **Ring** (`ring`)
+- Knob: **Damp** (`damp`)
+
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it plays

@@ -9,7 +9,8 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Additive](core.osc.additive.md) | `core.osc.additive` | A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift. |
-| [Bars and Bells](core.acoustic.bars-and-bells.md) | `core.acoustic.bars-and-bells` | Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphone, tubular bells, kalimba, and more. |
+| [Bars](core.acoustic.bars.md) | `core.acoustic.bars` | Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibraphone, glockenspiel, celesta, and kalimba. |
+| [Bells](core.acoustic.bells.md) | `core.acoustic.bells` | A tubular bell and a singing bowl, calculated as you play. Their modes come in pairs that beat. |
 | [Bowed String](core.acoustic.bowed-string.md) | `core.acoustic.bowed-string` | A bowed string and the body it is tied to, calculated as you play: violin, viola, cello, double bass, viola da gamba, and erhu. A moving arm plays it. |
 | [Chaotic Source](core.osc.chaotic.md) | `core.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
