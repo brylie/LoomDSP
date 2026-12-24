@@ -20,14 +20,14 @@ fn side(column: usize) -> f32 {
 ///
 /// `turns` are the places of every peak and floor by turns, left to right,
 /// from 0 to 1, with the next ones past 1, so the last tooth's width is known
-/// before its next peak comes onto the axis, and `height` is the curve's height at a place. While each
-/// tooth has room, the line goes through every peak and floor. From the last
-/// peak whose tooth has room on, it joins the peaks, and each column of the
-/// fill reaches from the curve's lowest level in it up to the line.
+/// before its next peak comes onto the axis, and `height` is the curve's
+/// height at a place. While each tooth has room, the line goes through every
+/// peak and floor. From the last peak whose tooth has room on, it joins the
+/// peaks, and the fill reaches from the line of the floors up to it.
 pub(super) fn teeth(turns: &[f32], height: impl Fn(f32) -> f32) -> (Vec<[f32; 2]>, Vec<[f32; 4]>) {
     let at = |x: f32| [x, height(x)];
     let turns: Vec<[f32; 2]> = turns.iter().map(|&x| at(x)).collect();
-    let peaks = peaks(&turns, height(0.0));
+    let [peaks, floors] = peaks_and_floors(&turns, height(0.0));
     let crowd = peaks
         .windows(2)
         .position(|pair| pair[0][0] <= 1.0 && pair[1][0] - pair[0][0] < side(TOOTH));
@@ -38,24 +38,20 @@ pub(super) fn teeth(turns: &[f32], height: impl Fn(f32) -> f32) -> (Vec<[f32; 2]
         return (points, Vec::new());
     };
     join(&mut points, &peaks[last + 1..]);
-    let fill = fill(&points, &turns, end, height);
+    let fill = fill(&points, &floors, end);
     (points, fill)
 }
 
-/// The peaks among `turns`, which are peaks and floors by turns, for a curve
+/// The peaks and the floors among `turns`, which come by turns, for a curve
 /// that starts at the height `start`.
-fn peaks(turns: &[[f32; 2]], start: f32) -> Vec<[f32; 2]> {
+fn peaks_and_floors(turns: &[[f32; 2]], start: f32) -> [Vec<[f32; 2]>; 2] {
     let floor_first = match turns {
         [first, second, ..] => first[1] < second[1],
         [only] => only[1] < start,
         [] => false,
     };
-    turns
-        .iter()
-        .skip(usize::from(floor_first))
-        .step_by(2)
-        .copied()
-        .collect()
+    let from = |first: bool| turns.iter().skip(usize::from(first)).step_by(2).copied().collect();
+    [from(floor_first), from(!floor_first)]
 }
 
 /// The line up to `end` where every tooth has room: through each column's
@@ -99,23 +95,20 @@ fn join(points: &mut Vec<[f32; 2]>, peaks: &[[f32; 2]]) {
     }
 }
 
-/// The fill from `from` to the right edge: each column's sides, the curve's
-/// lowest level in it, and the line's own level.
-fn fill(line: &[[f32; 2]], turns: &[[f32; 2]], from: f32, height: impl Fn(f32) -> f32) -> Vec<[f32; 4]> {
-    let mut turns = turns.iter().skip_while(|turn| turn[0] <= from).peekable();
-    let mut left = [from, height(from)];
-    let mut top = along(line, from);
+/// The fill from `from` to the right edge, a box per column: its sides, and
+/// the levels of the line of the floors and of the line of the peaks there. A
+/// column's own lowest level would not do: some columns hold a floor and some
+/// only a flank, so the foot would be uneven where the sound is not.
+fn fill(line: &[[f32; 2]], floors: &[[f32; 2]], from: f32) -> Vec<[f32; 4]> {
+    let level = |x: f32| [along(floors, x), along(line, x)];
+    let (mut left, mut ends) = (from, level(from));
     let mut spans = Vec::new();
-    for x in (1..=COLUMNS).map(side).filter(|&x| x > from) {
-        let right = [x, height(x)];
-        let mut lowest = left[1].min(right[1]);
-        while let Some(turn) = turns.next_if(|turn| turn[0] <= x) {
-            lowest = lowest.min(turn[1]);
-        }
-        // The lower of its two sides, so no box stands out over the line.
-        let next = along(line, x);
-        spans.push([left[0], x, lowest, top.min(next).max(lowest)]);
-        (left, top) = (right, next);
+    for right in (1..=COLUMNS).map(side).filter(|&x| x > from) {
+        let next = level(right);
+        // The nearer of its two sides, so no box stands out of the band.
+        let foot = ends[0].max(next[0]);
+        spans.push([left, right, foot, ends[1].min(next[1]).max(foot)]);
+        (left, ends) = (right, next);
     }
     spans
 }

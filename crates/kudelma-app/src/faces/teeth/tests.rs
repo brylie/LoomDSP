@@ -33,8 +33,8 @@ fn teeth_with_room_are_a_line_through_every_turn() {
     }
 }
 
-/// Crowded teeth are the line of their peaks, with no dip, and a fill from
-/// the curve's lowest level in each column up to that line. The line runs
+/// Crowded teeth are the line of their peaks, with no dip, and an even fill
+/// from the line of their floors up to that line. The line runs
 /// level to the edge, with no hook, though a floor is there.
 #[test]
 fn crowded_teeth_are_the_line_of_their_peaks() {
@@ -51,10 +51,10 @@ fn crowded_teeth_are_the_line_of_their_peaks() {
                 .all(|&[from, to, low, top]| from < to && low <= top && top > 0.999)
         );
         assert_eq!(spans.last().unwrap()[1], 1.0);
-        for floor in turns.iter().skip(1).step_by(2) {
-            let span = spans.iter().find(|span| *floor <= span[1]).unwrap();
-            assert!(span[2] < 0.001, "{width}: the floor at {floor}");
-        }
+        assert!(
+            spans.iter().all(|span| span[2] < 0.001),
+            "{width}: every column's foot is a floor"
+        );
     }
 }
 

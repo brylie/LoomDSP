@@ -1666,15 +1666,18 @@ fn the_combs_teeth_are_all_drawn() {
                 .all(|point| crowded == 1.0 || near(point[1], zero)),
             "{frequency} Hz: no dip among crowded teeth"
         );
+        assert!(
+            curve
+                .columns
+                .iter()
+                .all(|column| near(column[2], foot) && near(column[3], zero)),
+            "{frequency} Hz: an even band among crowded teeth"
+        );
         for tooth in 1..(20_000.0 / frequency) as usize {
             let [peak, floor] = [0.0, 0.5].map(|half| axis_position(frequency * (tooth as f32 + half)));
             if floor < crowded {
                 assert!(on_line(peak, zero), "{frequency} Hz, peak {tooth}");
                 assert!(on_line(floor, foot), "{frequency} Hz, floor {tooth}");
-            } else {
-                let column = curve.columns.iter().find(|column| floor <= column[1]).unwrap();
-                assert!(near(column[2], foot), "{frequency} Hz, floor {tooth}: {column:?}");
-                assert!(near(column[3], zero), "{frequency} Hz, tooth {tooth}: {column:?}");
             }
         }
     }

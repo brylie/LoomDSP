@@ -376,7 +376,7 @@ pub struct FaceCurve {
     pub points: Vec<[f32; 2]>,
     /// Where a curve's teeth crowd, the fill under the line of its peaks:
     /// columns from left to right, each its left and right places across the
-    /// axis, its lowest height, and the line's. Empty for the rest
+    /// axis, the height of its floors, and the line's. Empty for the rest
     /// (module-faces.md, A curve with many teeth).
     pub columns: Vec<[f32; 4]>,
 }
