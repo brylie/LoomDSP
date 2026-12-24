@@ -1981,7 +1981,7 @@ fn listed(ui: &mut Ui) -> Vec<&'static str> {
 #[test]
 fn the_browser_leaves_out_what_adding_refuses() {
     let mut ui = Ui::with_app(nested_app());
-    let all = ui.app().modules.len();
+    let all = ui.app().modules.iter().filter(|d| !d.is_held_back()).count();
     let scale = ui
         .app()
         .modules

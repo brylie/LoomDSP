@@ -147,9 +147,8 @@ fn the_jump_list_is_a_list_box_the_focus_enters_from_the_tree() {
 #[test]
 fn no_two_outline_rows_share_a_key_in_any_example() {
     let mut checked = 0;
-    for entry in
-        std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches")).expect("examples")
-    {
+    let folders = ["../../patch-library/patches", "../../examples/held"];
+    for entry in folders.iter().flat_map(|f| std::fs::read_dir(f).expect("examples")) {
         let path = entry.expect("an entry").path();
         if path.extension().and_then(|ext| ext.to_str()) != Some("ron") {
             continue;

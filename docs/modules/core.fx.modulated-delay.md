@@ -35,7 +35,7 @@ A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, fla
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1 bar | How long one sweep lasts, as a note at the tempo. |
 | **Delay** (`delay`) | 0.0005 to 0.04 s, logarithmic | 0.012 s | The copies' delay in the middle of the sweep: about 1 to 5 ms for Flanger and Through-zero, 10 to 30 ms for the others. |
 | **Depth** (`depth`) | 0 to 1 (shown as 0% to 100%) | 30% | How far the sweep moves the delay, as a share of Delay: 1 sweeps from none to twice. |
-| **Feedback** (`feedback`) | -0.95 to 0.95 (shown as −95% to 95%) | 0% | How much of the copy comes back into the delay: sharper, ringing notches. |
+| **Feedback** (`feedback`) | -0.95 to 0.95 (shown as −95% to 95%) | 0% | How much of the copy comes back into the delay: ringing peaks between the notches. Far below 0 the peaks are where the notches were. |
 | **Spread** (`spread`) | 0 to 1 (shown as 0% to 100%) | 50% | How far apart the two sides' sweeps run: from together to a quarter of a sweep apart. |
 | **Mix** (`mix`) | 0 to 1 (shown as 0% to 100%) | 50% | How much of the moving copies: half gives the deepest notches. |
 | **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level of the mixed sound. |

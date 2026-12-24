@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { detail, index } from "../src/lib/library.js";
+import { helpFiles, isHeldBack } from "../src/lib/help-files.js";
 import { renderHelp } from "../src/lib/help.js";
 import { inspect } from "../src/lib/preview.js";
 import config from "../astro.config.mjs";
@@ -39,8 +40,7 @@ test("site links resolve under the configured Pages base", () => {
 /** A role has help but no examples of its own. A module only plays patches that use it. */
 test("the directory and every patch lead to help with the right examples", () => {
   const directory = page("modules/");
-  for (const file of readdirSync("../docs/modules")) {
-    if (!file.startsWith("core.") || !file.endsWith(".md")) continue;
+  for (const file of helpFiles("../docs/modules")) {
     const id = file.slice(0, -3);
     const link = `href="${base}modules/${id}/"`;
     const html = page(`modules/${id}/`);
@@ -55,6 +55,17 @@ test("the directory and every patch lead to help with the right examples", () =>
     const players = Array.from(html.matchAll(/data-stem="([^"]+)"/g), (match) => match[1]);
     const playable = uses.filter((patch) => patch.self_playing && patch.featured);
     assert.deepEqual(players.sort(), playable.map(({ stem }) => stem).sort(), id);
+  }
+});
+
+/** A module held back has a help page in the app and none on the site. */
+test("the site leaves out the modules held back", () => {
+  const directory = page("modules/");
+  for (const file of readdirSync("../docs/modules")) {
+    if (!isHeldBack(readFileSync(`../docs/modules/${file}`, "utf8"))) continue;
+    const id = file.slice(0, -3);
+    assert.ok(!existsSync(`dist/modules/${id}`), id);
+    assert.ok(!directory.includes(id), id);
   }
 });
 
@@ -111,8 +122,7 @@ test("the desktop walkthrough links to real controls and full-size views", () =>
 
 /** Module guides enlarge their desktop panels in place. Slot roles have no panel to draw. */
 test("each module has a full-size panel and slot roles have none", () => {
-  for (const file of readdirSync("../docs/modules")) {
-    if (!file.startsWith("core.") || !file.endsWith(".md")) continue;
+  for (const file of helpFiles("../docs/modules")) {
     const id = file.slice(0, -3);
     const html = page(`modules/${id}/`);
     if (id.startsWith("core.role.")) {
@@ -129,8 +139,7 @@ test("each module has a full-size panel and slot roles have none", () => {
 /** A guide plays the patch on its map, independently of any library cards.
  * Skip the startup fade and require a changing signal, not a DC offset. */
 test("every module example makes sound without devices", () => {
-  for (const file of readdirSync("../docs/modules")) {
-    if (!file.startsWith("core.") || !file.endsWith(".md")) continue;
+  for (const file of helpFiles("../docs/modules")) {
     const id = file.slice(0, -3);
     const html = page(`modules/${id}/`);
     if (id.startsWith("core.role.")) {

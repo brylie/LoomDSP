@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Many small hits, calculated as you play: maracas, shaker, tambourine, and sleigh bells. A moving hand plays them.
+Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand plays them.
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@ Many small hits, calculated as you play: maracas, shaker, tambourine, and sleigh
 |---|---|---|---|
 | **Motion** (`motion`) | modulation | 0 | Where the hand is, from -1 to 1. Turning it sharply throws the beads. An LFO here plays with no gate. |
 | **Gate** (`gate`) | gate | 0 | A rising edge is one stroke, and the end of the gate is the lighter one back. |
-| **Velocity** (`velocity`) | modulation | 1 | How hard the stroke of the gate is, from 0 to 1, read when it starts. A harder one is brighter, and on the tambourine it meets the palm. |
+| **Velocity** (`velocity`) | modulation | 1 | How hard the stroke of the gate is, from 0 to 1, read when it starts. A harder one is brighter. |
 
 ## Outputs
 
@@ -29,8 +29,8 @@ Many small hits, calculated as you play: maracas, shaker, tambourine, and sleigh
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Instrument** (`instrument`) | Maracas, Shaker, Tambourine, or Sleigh bells | Maracas | Which one plays. A new one plays at once. |
-| **Beads** (`beads`) | 0 to 1 (shown as 0% to 100%) | 50% | How many seeds, jingles, or bells. 50% is the instrument's usual number. |
+| **Instrument** (`instrument`) | Maracas, Shaker, or Sleigh bells | Maracas | Which one plays. A new one plays at once. |
+| **Beads** (`beads`) | 0 to 1 (shown as 0% to 100%) | 50% | How many seeds, grains, or bells. 50% is the instrument's usual number. |
 | **Settling** (`settling`) | 0.3 to 4, logarithmic | 1 | How long they go on after a stroke: 1 is as long as the real one, and 2 is twice as long. |
 | **Size** (`size`) | 0.6 to 1.6, logarithmic | 1 | How big it is: 1 is the size of the real one. A bigger one is lower. |
 | **Ring** (`ring`) | 0.3 to 3, logarithmic | 1 | How long each hit rings: 1 is as long as on the real one, and 2 is twice as long. |
@@ -58,7 +58,7 @@ Cable an [LFO](core.mod.lfo.md) into **Motion**. It is the hand that shakes the 
 
 A rhythm or a keyboard into **Gate** plays it too. The start of the gate is one stroke, and its end is the lighter stroke back, so a longer gate moves the second hit. Motion and Gate add up.
 
-Nothing is recorded. On the **Maracas**, the **Tambourine**, and the **Sleigh bells**, every loose part is followed on its own: 40 peas in a gourd, 8 pairs of jingles on their pins, 12 bells on a strap. A part keeps its speed when the hand turns, so it flies across its gap, meets the far wall, and bounces until it rests. Each bounce wakes tones: the peas wake the short tones of the gourd, and each jingle and each bell has tones of its own, which no two share. The strap of the sleigh bells bends, so its bells follow the hand one after another.
+Nothing is recorded. On the **Maracas** and the **Sleigh bells**, every loose part is followed on its own: 40 peas in a gourd, 12 bells on a strap. A part keeps its speed when the hand turns, so it flies across its gap, meets the far wall, and bounces until it rests. Each bounce wakes tones: the peas wake the short tones of the gourd, and each bell has tones of its own, which no two share. The strap of the sleigh bells bends, so its bells follow the hand one after another.
 
 A hand that moves slowly and not far leaves the parts lying on their wall, and there is no sound. Make the LFO on **Motion** faster or deeper, or play strokes with **Gate**.
 
@@ -73,10 +73,7 @@ The face shows the shell where the hand is, with its beads. They fly as high as 
 These instruments carry a rhythm by their accents: a few strong strokes among many light ones. Send **Velocity** a value for each step, high on the accents and about 30% to 50% between them.
 
 - **A harder stroke is brighter and sharper,** not only louder, because fast beads wake more of the high tones and land together.
-- **On the Tambourine, a strong stroke meets the palm.** Below about half Velocity you hear only the jingles. Near 100% you also hear the skin and the wooden rim.
 - **There and back:** let the gate last one sixteenth, and play an eighth apart. The end of each gate is the lighter stroke back, on the sixteenth between. For a stroke back that swings with a [Clock](core.clock.clock.md), cable the Clock's **Phase** into the sequencer's **Phase**, with its **Division** at 1 and its **Gate length** at 100%. With the Clock's Trigger in **Clock**, the sequencer only knows how long the last step was, and the stroke back comes early.
-
-Open `patch-library/patches/shaken-groove.ron` for a whole bar of it: maracas, tambourine, shaker, clave, and hand drum.
 
 ## Playing techniques
 
@@ -90,7 +87,7 @@ Open `patch-library/patches/shaken-groove.ron` for a whole bar of it: maracas, t
 
 ## Where the numbers come from
 
-The method is from published work on shaken sounds, and on balls that bounce between walls. Where the tones of the tambourine, the sleigh bells, and the maracas lie, and how long they ring, follows our own measurements of recordings of full-size instruments that are free to use. The sizes of the gaps and the numbers of parts are those of such instruments. Every other number is a round number of our own.
+The method is from published work on shaken sounds, and on balls that bounce between walls. Where the tones of the sleigh bells and the maracas lie, and how long they ring, follows our own measurements of recordings of full-size instruments that are free to use. The sizes of the gaps and the numbers of parts are those of such instruments. Every other number is a round number of our own.
 
 ## Example patch
 

@@ -9,7 +9,7 @@ use crate::common;
 use common::transport_readers::follows_transport;
 use common::{assert_parts_hold_each_case_once, dsp_modules, failure, in_part, in_parts, settings};
 use kudelma_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
-use kudelma_modules::{ALL, distort, fx, level, math, mix, note, phase, time};
+use kudelma_modules::{ALL, acoustic, distort, fx, level, math, mix, note, phase, time};
 use kudelma_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
 mod lists;
@@ -83,6 +83,22 @@ const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a
 /// exception is needed would depend on the seed. At 8 Hz every phase wraps
 /// about twice in the span, and a restart shows at every seed.
 const COUPLED_RATE: f32 = 8.0;
+
+/// [`harness`] for the run of one huge input, `port`. String Section's
+/// velocity run has Wander at 0. A huge velocity draws the bow at full speed,
+/// so the bow stands elsewhere after it, as the BOW_MOVES_ON exception says.
+/// With the players' slow drift on, how far the output is from the clean run
+/// after it is down to chance: it measured half the limit, so the case passed
+/// by luck, and any later change could tip it over. Every other input, and the
+/// all-input runs, still meet the huge values with the drift on.
+fn harness_on(descriptor: &'static ModuleDescriptor, port: InputKey, running: bool, busy: bool) -> Harness {
+    let harness = harness(descriptor, running, busy);
+    if port == input!(acoustic::STRING_SECTION, "velocity") {
+        harness.param(param!(acoustic::STRING_SECTION, "wander"), 0.0)
+    } else {
+        harness
+    }
+}
 
 /// True for an input that swings a delay time up to nearly a second, which
 /// rightly keeps the huge value in the line past the end of the check.
@@ -278,6 +294,7 @@ fn check_all(part: usize, running: bool, busy: bool) {
         }
         for port in descriptor.input_keys().filter(|port| !finite(*port)) {
             let excused = EXCEPTIONS.iter().any(|(input, _)| *input == port);
+            let harness = harness_on(descriptor, port, running, busy);
             failed.extend(if excused {
                 failure(descriptor.id, || harness.check_extreme_stays_bounded_on(port))
             } else {
@@ -464,7 +481,7 @@ fn every_exception_is_needed() {
             .into_iter()
             .any(|(running, busy)| {
                 failure(id, || {
-                    harness(descriptor, running, busy).check_extreme_recovery_on(input)
+                    harness_on(descriptor, input, running, busy).check_extreme_recovery_on(input)
                 })
                 .is_some()
             });

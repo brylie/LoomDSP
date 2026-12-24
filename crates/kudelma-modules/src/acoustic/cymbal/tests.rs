@@ -65,20 +65,23 @@ fn variation_repeats_with_its_seed() {
         let mut module = make(&CYMBAL, &[(Cymbal::VARIATION, variation)]);
         play_default_pedal(module.as_mut(), &gate, &velocity)
     };
-    let peaks = |out: &[f32]| -> Vec<f32> {
+    // Each stroke's loudness: a peak would ride on the contact's hiss, whose
+    // noise differs from stroke to stroke at Variation 0 too.
+    let levels = |out: &[f32]| -> Vec<f32> {
         out.chunks(7200)
-            .map(|c| c.iter().fold(0.0f32, |a, &x| a.max(x.abs())))
+            .map(|c| (c.iter().map(|x| x * x).sum::<f32>() / c.len() as f32).sqrt())
             .collect()
     };
     let moved = first(1.0);
     assert_eq!(moved, first(1.0));
-    let moved = peaks(&moved);
-    let still = peaks(&first(0.0));
+    let moved = levels(&moved);
+    let still = levels(&first(0.0));
     let spread = |p: &[f32]| p.iter().fold(0.0f32, |a, &x| a.max(x)) / p.iter().fold(1.0f32, |a, &x| a.min(x));
     assert!(spread(&moved) > spread(&still), "{moved:?} against {still:?}");
 }
 
-/// Output is the same for every block size.
+/// Output is the same for every block size, including sizes that do not
+/// divide the pedal's and the wash's looks every 32 samples.
 #[test]
 fn block_size_does_not_matter() {
     let frames = 9000;
@@ -86,10 +89,12 @@ fn block_size_does_not_matter() {
     let velocity = vec![0.9; frames];
     let pedal: Vec<f32> = (0..frames).map(|i| if i < 4000 { 0.0 } else { 1.0 }).collect();
     let mut one = make(&CYMBAL, &[]);
-    let mut many = make(&CYMBAL, &[]);
     let a = play(one.as_mut(), 1, &[&gate, &velocity, &pedal], 1);
-    let b = play(many.as_mut(), 512, &[&gate, &velocity, &pedal], 1);
-    assert_eq!(a, b);
+    for size in [7, 33, 512] {
+        let mut many = make(&CYMBAL, &[]);
+        let b = play(many.as_mut(), size, &[&gate, &velocity, &pedal], 1);
+        assert_eq!(a, b, "block size {size}");
+    }
 }
 
 /// At Variation 0 the hand moves nothing.

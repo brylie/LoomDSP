@@ -128,7 +128,7 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 ### Panel
 
-The curve widget bound to `shape`, with `position` as its live position and the axis words "time" and "level"; a select list for Time; a knob for Length, or for Length note in Notes. Spoken line: "Segment envelope. Length 1.0 s. Running." In Notes the length is a note name. The last word is the stage: At rest, Running, Holding, Looping, or Releasing. The curve's own text names its points ([panel widgets, Curve](panel-widgets.md#curve)). *Why not the points here:* the spoken line reads parameters and display values only, and the curve already speaks for itself. Reduced motion: the position line follows the curve widget's rule. Face: none yet.
+The curve widget bound to `shape`, with `position` as its live position and the axis words "time" and "level", in the colour of the Out output, as Curve's is; a select list for Time; a knob for Length, or for Length note in Notes. Spoken line: "Segment envelope. Length 1.0 s. Running." In Notes the length is a note name. The last word is the stage: At rest, Running, Holding, Looping, or Releasing. The curve's own text names its points ([panel widgets, Curve](panel-widgets.md#curve)). *Why not the points here:* the spoken line reads parameters and display values only, and the curve already speaks for itself. Reduced motion: the position line follows the curve widget's rule. Face: none yet.
 
 It does not take the Envelope role. *Why:* the role requires `attack` and `release`, which a drawn curve does not have.
 

@@ -1286,9 +1286,10 @@ fn an_exposed_hover_text_replaces_the_inner_description() {
 /// library, at any depth.
 #[test]
 fn the_hierarchy_gives_the_size_of_every_library_surface() {
-    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
-    let mut files: Vec<_> = std::fs::read_dir(folder)
-        .unwrap()
+    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files: Vec<_> = ["patch-library/patches", "examples/held"]
+        .iter()
+        .flat_map(|f| std::fs::read_dir(folder.join(f)).unwrap())
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|e| e == "ron"))
         .collect();

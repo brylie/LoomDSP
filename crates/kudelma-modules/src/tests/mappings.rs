@@ -90,6 +90,12 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -60.0 });
                 continue;
             }
+            // Tape's hiss is a noise's level, from far below a trim's floor
+            // (tape.md, Parameters).
+            if listed(&[param!(fx::tape::TAPE, "hiss")], descriptor, param.name) {
+                assert_eq!(param.options.mapping, ParamMapping::Decibels { floor: -84.0 });
+                continue;
+            }
             // A ratio and a Q are heard as multiples, as a frequency is, and
             // so is Brownian's speed: it sets how far the particle moves per
             // second, a rate over three decades like a frequency.

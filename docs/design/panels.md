@@ -1041,6 +1041,29 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 - The names are stored in the descriptor, not in patches. Reword them freely (ADR-0016).
 - The tile does not need them for Button's `mode`, which stays in the inspector.
 
+### Choices held back
+
+**Status:** Agreed. Code: `ParamOptions::held_back` and `ParamSpec::left_out_choices` in `kudelma-core/src/descriptor/param.rs`, `listed_options` in `kudelma-canvas/src/controls.rs`, `PickList` in `kudelma-app/src/inspector/pick_list.rs`.
+
+A module can work before each of its choices is good enough to offer. `.held_back(&[...])` names the places in the list, counted from 0, that no list offers. The descriptor holds which ones they are, and this page does not repeat them.
+
+1. **A choice held back is still a choice.** It keeps its name and its place. A saved patch that uses it opens and plays as before, with no note. *Why:* a player's patch must not change because we want to improve an instrument.
+2. **A list leaves it out:** the select list on a tile, on a surface, and on the front panel, its keys, its typed search, its steps while closed, the inspector's list, and what a screen reader finds in them. A step passes over it, and stays put when nothing else is left that way.
+3. **A list shows the current choice, held back or not,** in its usual place. After the player picks another one, the next list does not have it. Undo brings it back. *Why:* a list that does not show where the control is would be wrong.
+4. **An open list never changes its rows.** When MIDI moves the value behind a list on a tile, its rows stay, and a pick stores what its row says. The inspector's list closes with no choice when its rows would change ([UI layer](ui-layer.md), section 5, rule 18). *Why:* no row may move under the pointer.
+5. **What moves the control without a list reaches every place:** modulation, a MIDI controller, a handle on a face, a surface control that is a knob or a fader, and the control channel. The control shows the name of the place it is at. *Why:* the places are what a sweep counts, so leaving some out would move the others, and an old patch would play another instrument.
+6. **A new module and a control reset to its default land on a choice that is offered.** The registry refuses a default that is held back while another choice is not.
+7. **When every choice is held back, the whole module is** ([module browser](module-browser.md#modules-held-back)), and its lists offer them all. *Why:* a list with only the current choice would be of no use in a patch that has the module.
+8. **The registry refuses** a place past the end of the names, the same place twice, and places held back on a parameter without choice names or with choices that a count picks.
+9. **Range text leaves them out** ([port and parameter text](port-and-parameter-text.md)), in help and on the generated pages. A module's description does not name them either, as the browser's search reads it.
+
+Acceptance criteria:
+
+- [x] From every place, each row of a tile's list and of the inspector's stores the choice it names, by the pointer, the keys, and a screen reader (`every_row_of_a_tiles_list_stores_the_choice_it_names`, `every_row_of_the_inspectors_list_stores_the_choice_it_names`).
+- [x] Typed letters and steps pass over a choice held back (`a_typed_letter_finds_no_choice_held_back`, `a_closed_list_steps_over_the_choices_held_back`).
+- [x] A value that moves while a list is open moves no row under the pointer (`a_pick_is_right_though_the_value_moved_while_the_list_was_open`), and undo brings back a choice and its row (`undo_brings_a_choice_held_back_and_its_row_back`).
+- [x] A new module and a reset land on an offered choice, for every module with some held back (`a_new_module_and_a_reset_land_on_an_offered_choice`).
+
 ### Display value text
 
 ([#118](https://github.com/brylie/LoomDSP/issues/118).) **Implemented.** Display values get the same text as ports and parameters, in [port and parameter text](port-and-parameter-text.md#display-values).

@@ -1,6 +1,6 @@
 # How a bow sticks and slips
 
-Why a bow that moves steadily makes a string swing hundreds of times a second, and why the same bow can also growl. [Bowed String](../modules/core.acoustic.bowed-string.md) and [String Section](../modules/core.acoustic.string-section.md) are built on it.
+Why a bow that moves steadily makes a string swing hundreds of times a second, and why the same bow can also growl. [String Section](../modules/core.acoustic.string-section.md) is built on it.
 
 ## Friction that lets go
 
@@ -30,7 +30,7 @@ Near the bridge the corner stays sharp, and a sharp corner holds many high parti
 
 ## A bow has an end
 
-A bow is as long as it is. At its end it must turn, and while it turns it is slow, so the note dips. The faster it goes, the sooner that comes. A player plans phrases around it. Bowed String shows how much of the bow is used, and gives it out as a signal, so a patch can plan around it too. It is a cycle like any other ([Phase and cycles](phase-and-cycles.md)).
+A bow is as long as it is. At its end it must turn, and while it turns it is slow, so the note dips. The faster it goes, the sooner that comes. A player plans phrases around it. Going there and back is a cycle like any other ([Phase and cycles](phase-and-cycles.md)).
 
 ## Why the body comes last
 

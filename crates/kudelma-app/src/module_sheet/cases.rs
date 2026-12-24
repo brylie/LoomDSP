@@ -366,7 +366,8 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+    (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
@@ -601,6 +602,13 @@ const HOLD: &[Case] = &[
 const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
+
+/// Mute's cases: a cable in the gate decides, against the button's own value
+/// both times, so the picture shows that the button shows what sounds.
+const MUTE: &[Case] = &[
+    Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
+    Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
+];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

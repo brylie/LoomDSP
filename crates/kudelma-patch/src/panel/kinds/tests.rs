@@ -22,7 +22,7 @@ fn load(patch: &Patch) -> (Controller, Hierarchy) {
 fn examples() -> Vec<Patch> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut found = Vec::new();
-    for folder in ["patch-library/patches", "examples/dev"] {
+    for folder in ["patch-library/patches", "examples/held", "examples/dev"] {
         let folder = root.join(folder);
         let entries = std::fs::read_dir(&folder).unwrap_or_else(|e| panic!("{}: {e}", folder.display()));
         for entry in entries {

@@ -582,3 +582,22 @@ fn page_keys_count_the_headings_and_land_on_a_row() {
     }
     assert_eq!(browser.highlight(), second);
 }
+
+/// A module held back is not in the list, and no word in its name or its
+/// description finds it. The app still has it, for the patches that use it
+/// (module-browser.md, Modules held back).
+#[test]
+fn a_module_held_back_is_never_offered() {
+    let held: Vec<_> = modules().into_iter().filter(|d| d.is_held_back()).collect();
+    assert!(!held.is_empty(), "the browser is given every module");
+    let mut browser = with_roles(Vec::new());
+    for d in &held {
+        for query in ["", d.name, d.description] {
+            let _ = browser.update(Message::Query(query.to_string()));
+            let rows = &browser.model().rows;
+            assert!(rows.iter().all(|row| row.name != d.name), "{} for {query:?}", d.name);
+        }
+    }
+    let _ = browser.update(Message::Query("String Section".to_string()));
+    assert_eq!(browser.model().rows[0].name, "String Section");
+}

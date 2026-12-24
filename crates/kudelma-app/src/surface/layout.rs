@@ -307,6 +307,7 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
             name: NameSide::Above,
         },
         WidgetKind::Select => WidgetViewKind::Select {
+            held: spec.map_or(&[], ParamSpec::left_out_choices),
             app: None,
             options: spec.map_or_else(Vec::new, |spec| {
                 spec.value_names()

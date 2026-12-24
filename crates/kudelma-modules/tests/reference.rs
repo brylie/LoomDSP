@@ -23,6 +23,7 @@ mod env_set;
 mod eq_set;
 mod field_set;
 mod filter_set;
+mod fx_set;
 mod gate_set;
 mod io_set;
 mod level_set;
@@ -454,6 +455,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &fx::reverb::REVERB,
     &fx::ring::RING,
     &fx::modulated_delay::MODULATED_DELAY,
+    &fx::tape::TAPE,
     &fx::phaser::PHASER,
     &eq::EQ,
     &filter::CROSSOVER,

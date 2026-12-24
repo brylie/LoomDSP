@@ -1,0 +1,65 @@
+// Eight violins play four slow chords in a small room, and a keyboard plays violas
+// beside them. It plays on its own; if the transport is stopped, turn on Run.
+//
+// Nothing is recorded: String Section (MT-ACOUS-03) calculates every string as it is
+// bowed, eight players to each note. The violins play Legato, and each chord comes
+// slowly, so it leans in: the bow starts slower and lighter, and the players come in a
+// little apart. Inside each held chord the players' bows and hands drift, so it lives.
+//
+// Play along on a keyboard: your notes go to a section of violas. Velocity moves their
+// Lean down, so a soft key leans in as the violins do, and a hard key starts at once.
+// Each key is its own voice, so a quick run played hard speaks in time.
+//
+// The room is patched: a Reverb in Room mode, with a short decay and a little of it
+// mixed in. Turn up its Mix, or its Size and Decay, for a larger hall. Try Wander or
+// Lean at 0 on the violins to hear what each one does.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "String Section in a Room",
+        description: "Eight violins play four slow chords in a small room, and a keyboard plays violas beside them.",
+        authors: ["Kudelma contributors"],
+        tags: ["acoustic", "strings", "chords", "keyboard"],
+        license: "CC0-1.0",
+        self_playing: true,
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 60.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
+            "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
+        }, position: Some((0.0, 560.0))),
+        PatchModule(id: 3, kind: "core.note.chord@1", label: Some("Four chords"), params: {"steps": 4.0, "voices": 3.0}, data: {
+            "chords": Pattern(lanes: [Chords(chords: {
+                0: Chord(root: Degree(1), shape: "scale3"),
+                1: Chord(root: Degree(6), shape: "scale3", inversion: 1),
+                2: Chord(root: Degree(4), shape: "scale3", inversion: 1),
+                3: Chord(root: Degree(5), shape: "scale3", inversion: 1),
+            })]),
+        }, position: Some((520.0, 0.0))),
+        PatchModule(id: 4, kind: "core.acoustic.string-section@1", label: Some("Violins"), params: {"instrument": "Violin", "technique": "Legato", "players": "8"}, position: Some((1520.0, 0.0))),
+        PatchModule(id: 5, kind: "core.io.midi-note@1", label: Some("Your keys"), params: {"voices": 4.0, "mode": "Oldest"}, position: Some((520.0, 900.0))),
+        PatchModule(id: 6, kind: "core.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "6"}, position: Some((1520.0, 900.0))),
+        PatchModule(id: 7, kind: "core.voice.merge@1", label: Some("Violin voices"), position: Some((2580.0, 0.0))),
+        PatchModule(id: 8, kind: "core.voice.merge@1", label: Some("Viola voices"), position: Some((2580.0, 900.0))),
+        PatchModule(id: 9, kind: "core.mix.mixer@1", position: Some((3120.0, 0.0))),
+        PatchModule(id: 10, kind: "core.fx.reverb@2", label: Some("Room"), params: {"mode": "Room", "size": 0.45, "decay": 1.2, "mix": 0.2}, position: Some((3600.0, 0.0))),
+        PatchModule(id: 11, kind: "core.io.audio-out@1", position: Some((4080.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (3, "pitch"), to: (4, "pitch")),
+        PatchCable(from: (3, "gate"), to: (4, "gate")),
+        PatchCable(from: (5, "pitch"), to: (6, "pitch")),
+        PatchCable(from: (5, "gate"), to: (6, "gate")),
+        PatchCable(from: (5, "velocity"), to: (6, "velocity")),
+        PatchCable(from: (4, "out"), to: (7, "in")),
+        PatchCable(from: (6, "out"), to: (8, "in")),
+        PatchCable(from: (7, "out"), to: (9, "in1")),
+        PatchCable(from: (8, "out"), to: (9, "in2")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+        PatchCable(from: (10, "out"), to: (11, "in")),
+    ],
+    modulation: [
+        // A hard key leans a tenth as much as a soft one.
+        PatchModulation(source: (5, "velocity"), target: (6, "lean"), depth: -0.9),
+    ],
+)

@@ -14,6 +14,7 @@ use kudelma_core::{data_index, input, output, param};
 use kudelma_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui};
 
 mod announced;
+mod bars_grid;
 mod curve;
 mod empty_canvas;
 mod grid;
@@ -5067,6 +5068,7 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
     assert_eq!(role(&WidgetViewKind::Button), Role::Button);
     assert_eq!(
         role(&WidgetViewKind::Select {
+            held: &[],
             name: kudelma_canvas::NameSide::Above,
             options: Vec::new(),
             app: None

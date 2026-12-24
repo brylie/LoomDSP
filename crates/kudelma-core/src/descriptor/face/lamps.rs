@@ -92,6 +92,10 @@ pub struct LampsDraw {
     /// The words while no port is lit, as "Off: Enable is low.", or `None`
     /// for a module that always has one lit, or whose words say it.
     pub off: Option<&'static str>,
+    /// True when the ports draw their labels beside the cells, for a module
+    /// whose cells stand level with ports of another kind and would read as
+    /// theirs, as State Machine's do (module-faces.md, The lamp column).
+    pub names: bool,
 }
 
 impl LampsDraw {

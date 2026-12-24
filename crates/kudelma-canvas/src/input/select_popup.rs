@@ -5,34 +5,55 @@
 
 use super::*;
 
+/// The choice list that is open above the canvas, for the focused control.
+/// Its rows are fixed while it is open ([`CanvasModel::list_rows`]), so a
+/// value that moves behind it moves no row under the pointer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct SelectPopup {
+    /// The highlighted row, counted from the first one the list can show.
+    pub(crate) highlight: usize,
+    /// The option the control was at when the list opened, which has a row
+    /// even when the list leaves it out otherwise.
+    pub(crate) kept: usize,
+    /// The app list's generation when the list opened, which a pick in it
+    /// carries ([`crate::AppList::generation`]). 0 for a parameter's list.
+    pub(crate) generation: u64,
+    /// The first row that shows, for a list longer than it can show.
+    pub(crate) scroll: usize,
+    /// Wheel movement that has not yet made a whole row.
+    pub(super) wheel: f32,
+}
+
 impl CanvasModel<'_> {
     /// Screen rectangle of the open list, kept readable at any canvas zoom.
     pub(crate) fn select_popup_bounds(&self, state: &CanvasInput, bounds: Rect) -> Option<Rect> {
-        state.focus.popup()?;
+        let kept = state.focus.popup()?.kept;
         let (module, widget) = state.focus.control()?;
-        self.select_popup_bounds_for(state, bounds, module, widget)
+        self.select_popup_bounds_for(state, bounds, module, widget, kept)
     }
 
     /// Screen rectangle for the list of the select control `widget` on
-    /// `module`.
+    /// `module`, opened at option `kept`.
     pub(super) fn select_popup_bounds_for(
         &self,
         state: &CanvasInput,
         bounds: Rect,
         module: u32,
         widget: usize,
+        kept: usize,
     ) -> Option<Rect> {
         let tile = self.scene.module(module)?;
         let rect = tile.widget_bounds(widget)?;
-        let WidgetViewKind::Select { options, name, .. } = &tile.panel.widgets.get(widget)?.kind else {
+        let WidgetViewKind::Select { name, .. } = &tile.panel.widgets.get(widget)?.kind else {
             return None;
         };
+        let count = self.list_rows(module, widget, kept).len();
         let box_rect = crate::controls::control_box(rect, *name, self.style);
         let anchor = state.camera.to_screen(box_rect.position());
         let width = (box_rect.width * state.camera.zoom)
             .max(SELECT_WIDTH_PX)
             .min(bounds.width);
-        let height = SELECT_ROW_PX * select_rows(bounds.height, options.len()) as f32;
+        let height = SELECT_ROW_PX * select_rows(bounds.height, count) as f32;
         let x = anchor.x.clamp(0.0, (bounds.width - width).max(0.0));
         let below = anchor.y + box_rect.height * state.camera.zoom + 3.0;
         let y = if below + height <= bounds.height {
@@ -52,14 +73,16 @@ impl CanvasModel<'_> {
         if list.is_some_and(|list| list.inert.is_some()) {
             return;
         }
-        let count = self.select_options(module, widget).map_or(0, <[String]>::len);
+        let kept = self.position(module, widget).round().max(0.0) as usize;
+        let rows = self.list_rows(module, widget, kept);
         let mut popup = SelectPopup {
-            highlight: self.position(module, widget).round().max(0.0) as usize,
+            highlight: rows.iter().position(|&option| option == kept).unwrap_or(0),
+            kept,
             generation: list.map_or(0, |list| list.generation),
             scroll: 0,
             wheel: 0.0,
         };
-        popup.reveal_highlight(select_rows(state.size.height, count));
+        popup.reveal_highlight(select_rows(state.size.height, rows.len()));
         state.focus.open_popup(module, widget, popup);
     }
 
@@ -108,10 +131,14 @@ impl CanvasModel<'_> {
         out.redraw();
     }
 
-    /// Picks `choice` in the open list `popup` of the select `widget` on
-    /// `module`. On an app list the pick carries the generation the list
-    /// opened at, so the app can drop it if the list changed while open.
-    fn pick_in_list(&self, out: &mut Reaction, module: u32, widget: usize, popup: &SelectPopup, choice: usize) {
+    /// Picks row `row` of the open list `popup` of the select `widget` on
+    /// `module`: the option that row shows. On an app list the pick carries
+    /// the generation the list opened at, so the app can drop it if the list
+    /// changed while open.
+    fn pick_in_list(&self, out: &mut Reaction, module: u32, widget: usize, popup: &SelectPopup, row: usize) {
+        let Some(&choice) = self.list_rows(module, widget, popup.kept).get(row) else {
+            return;
+        };
         match self.app_list(module, widget) {
             Some(list) if list.inert.is_none() => out.emit(CanvasEvent::AppListPicked {
                 module,
@@ -129,6 +156,19 @@ impl CanvasModel<'_> {
         match self.widget_kind(module, widget)? {
             WidgetViewKind::Select { options, .. } => Some(options),
             _ => None,
+        }
+    }
+
+    /// The option each row of a select's list shows, while the control is at
+    /// option `kept`: every option in order, but for the held ones, which
+    /// have a row only while the control is at them (panels.md, Choices
+    /// held back). Empty for any other widget.
+    pub(crate) fn list_rows(&self, module: u32, widget: usize, kept: usize) -> Vec<usize> {
+        match self.widget_kind(module, widget) {
+            Some(WidgetViewKind::Select { options, held, .. }) => {
+                crate::controls::listed_options(options.len(), held, kept)
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -158,7 +198,8 @@ impl CanvasModel<'_> {
         let Some(options) = self.select_options(module, widget) else {
             return false;
         };
-        let rows = select_rows(state.size.height, options.len());
+        let listed = self.list_rows(module, widget, popup.kept);
+        let rows = select_rows(state.size.height, listed.len());
         let used = match *key {
             Key::Escape => {
                 state.focus.close_popup();
@@ -180,7 +221,7 @@ impl CanvasModel<'_> {
                 true
             }
             named @ (Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown) => {
-                let last = options.len().saturating_sub(1);
+                let last = listed.len().saturating_sub(1);
                 // The compact keyboard's Home and End: Ctrl with Up or
                 // Down, Cmd on a Mac, as in the step grid.
                 let command = modifiers.shortcut() && !(modifiers.alt || modifiers.shift);
@@ -210,7 +251,7 @@ impl CanvasModel<'_> {
             }
             _ if modifiers.shortcut() || modifiers.control || modifiers.alt => false,
             _ => {
-                if let Some(next) = text.and_then(|text| type_ahead(options, popup.highlight, text)) {
+                if let Some(next) = text.and_then(|text| type_ahead(options, &listed, popup.highlight, text)) {
                     popup.highlight = next;
                     popup.reveal_highlight(rows);
                     if let Some(open) = state.focus.popup_mut() {
@@ -250,12 +291,12 @@ impl CanvasModel<'_> {
         };
         match event {
             Event::Pointer(PointerEvent::Scrolled(delta)) if over && screen.is_some() => {
-                let list = self.select_popup_bounds_for(state, bounds, module, widget);
+                let list = self.select_popup_bounds_for(state, bounds, module, widget, popup.kept);
                 if let (Some(list), Some(at)) = (list, screen)
                     && list.contains(at)
                 {
                     // Stays open even when it is too short to scroll.
-                    let count = self.select_options(module, widget).map_or(0, <[String]>::len);
+                    let count = self.list_rows(module, widget, popup.kept).len();
                     popup.scroll_by(*delta, count, select_rows(bounds.height, count));
                     if let Some(open) = state.focus.popup_mut() {
                         *open = popup;
@@ -287,7 +328,7 @@ impl CanvasModel<'_> {
                 let left = *button == PointerButton::Left;
                 // A press on a row is always a pick, even right after the
                 // click that opened the list.
-                if let Some(rect) = self.select_popup_bounds_for(state, bounds, module, widget)
+                if let Some(rect) = self.select_popup_bounds_for(state, bounds, module, widget, popup.kept)
                     && rect.contains(screen)
                 {
                     if left {
@@ -336,17 +377,17 @@ pub(crate) fn select_rows(height: f32, count: usize) -> usize {
     count.min(SELECT_MAX_ROWS).min(room)
 }
 
-/// The next choice after `highlight` that starts with `text`, ignoring case,
-/// wrapping round. It starts after the highlight, so pressing the same letter
+/// The next row after `highlight` whose choice starts with `text`, ignoring
+/// case, wrapping round. It starts after the highlight, so pressing the same letter
 /// again walks through the matches.
-fn type_ahead(options: &[String], highlight: usize, text: &str) -> Option<usize> {
+fn type_ahead(options: &[String], rows: &[usize], highlight: usize, text: &str) -> Option<usize> {
     if text.chars().any(char::is_control) {
         return None;
     }
     let wanted = text.to_lowercase();
-    (1..=options.len())
-        .map(|step| (highlight + step) % options.len())
-        .find(|&index| options[index].to_lowercase().starts_with(&wanted))
+    (1..=rows.len())
+        .map(|step| (highlight + step) % rows.len())
+        .find(|&row| options[rows[row]].to_lowercase().starts_with(&wanted))
 }
 
 impl SelectPopup {

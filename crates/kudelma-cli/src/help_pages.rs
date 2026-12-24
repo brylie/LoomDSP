@@ -174,11 +174,12 @@ fn display_name(path: &Path) -> String {
         .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// The index page: every module by family, in browser order, with a link
-/// to its page (ADR-0029).
+/// The index page: every module the browser offers, by family, in browser
+/// order, with a link to its page (ADR-0029). A module held back has a page,
+/// for the patches that use it, and no row here (help-pages.md).
 pub fn index(registry: &Registry) -> String {
     let mut families: BTreeMap<kudelma_core::Family, Vec<&ModuleDescriptor>> = BTreeMap::new();
-    for d in registry.browsable() {
+    for d in registry.offered() {
         families.entry(d.family).or_default().push(d);
     }
     let mut out = String::new();
@@ -227,6 +228,10 @@ pub fn page(d: &ModuleDescriptor) -> String {
     let _ = writeln!(out, "| Version | {} |", d.version);
     let _ = writeln!(out, "| Family | {} |", d.family.label());
     let _ = writeln!(out, "| Category | {} |", cell(d.category));
+    if d.is_held_back() {
+        // The website leaves out a page with this row (site/src/lib/help-files.js).
+        out.push_str("| Held back | Yes: only patches that already use it have it |\n");
+    }
     if !d.roles.is_empty() {
         let links = d
             .roles
@@ -508,6 +513,13 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         // A step grid: its slot, and its lanes in order.
         WidgetKind::Grid { spec } => {
             let slot = slot(d, w.bind());
+            if matches!(spec.layout, kudelma_core::GridLayout::Bars { .. }) {
+                let one = match spec.unit {
+                    kudelma_core::GridUnit::Step => "step",
+                    kudelma_core::GridUnit::Partial => "partial",
+                };
+                return format!("Level bars: {slot}, a bar for each {one}, drawn with a drag");
+            }
             let lanes: Vec<&str> = spec.lanes.iter().map(|lane| lane.label).collect();
             format!("Step grid: {slot}, lanes {}", cell(&lanes.join(", ")))
         }

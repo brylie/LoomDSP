@@ -48,9 +48,9 @@ enum Action {
         /// The folder of an earlier tour, to hear each sound against.
         #[arg(long, value_name = "DIR")]
         against: Option<PathBuf>,
-        /// The folder of library patches.
-        #[arg(long, value_name = "DIR", default_value = "patch-library/patches")]
-        library: PathBuf,
+        /// A folder of patches to play. Give it once for each folder.
+        #[arg(long, value_name = "DIR", default_values = ["patch-library/patches", "examples/held"])]
+        library: Vec<PathBuf>,
         /// The shared folder of reference recordings, to measure each one
         /// against its voice. Without it, `KUDELMA_REFERENCES` names the
         /// folder, and with neither the tour reads no recording.

@@ -21,6 +21,8 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(fx::phaser::PHASER, "stages"),
     param!(fx::phaser::PHASER, "rate_mode"),
     param!(fx::phaser::PHASER, "note"),
+    param!(fx::tape::TAPE, "speed"),
+    param!(fx::tape::TAPE, "match"),
 ];
 
 /// The fx set's part of [`super::TIMES_FROM_0`].
@@ -32,12 +34,16 @@ pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     AnyKey::Display(display!(fx::delay::DELAY, "time_now")),
 ];
 
-/// The fx set's part of [`super::INSPECTOR_ONLY`]: the Doubler's seed,
-/// which a player sets once, as Noise's.
-pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(fx::modulated_delay::MODULATED_DELAY, "seed")];
+/// The fx set's part of [`super::INSPECTOR_ONLY`]: the Doubler's and Tape's
+/// seeds, which a player sets once, as Noise's.
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
+    param!(fx::modulated_delay::MODULATED_DELAY, "seed"),
+    param!(fx::tape::TAPE, "seed"),
+];
 
 /// The fx set's part of [`super::STREAMS`].
 #[rustfmt::skip]
 pub(super) const STREAMS: &[&crate::rand::Streams] = &[
     &fx::modulated_delay::MODULATED_DELAY_STREAMS,
+    &fx::tape::TAPE_STREAMS,
 ];

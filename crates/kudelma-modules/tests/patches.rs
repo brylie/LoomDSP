@@ -1,6 +1,6 @@
 //! Golden-audio tests for every example patch (#93, NFR-OSS-05).
 //!
-//! Each patch in `patch-library/patches/` runs its performance ([`performance`])
+//! Each patch in `patch-library/patches/` and `examples/held/` runs its performance ([`performance`])
 //! through the engine, and its stereo output is compared with
 //! `tests/reference/patches/<name>.wav`. A change that keeps every module
 //! correct can still change how a patch sounds, for example through the
@@ -14,7 +14,7 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, assert_parts_hold_each_case_once, in_part, in_parts, patch_path, render};
+use common::{Note, SAMPLE_RATE, assert_parts_hold_each_case_once, held_folder, in_part, in_parts, patch_path, render};
 use kudelma_core::{EngineConfig, OutputSafety, create_engine, param_index};
 use kudelma_modules::{display, level};
 use kudelma_test::check_channels;
@@ -95,22 +95,62 @@ const BUFFER_SIZES: [usize; 4] = [1, 77, 256, 1_000];
 const TOLERANCE: f32 = 1e-4;
 
 /// Every example patch, sorted by file name, so a new patch is tested as
-/// soon as it is added.
+/// soon as it is added: the library's, and the ones kept outside it because
+/// they use an instrument held back (patch-library.md, What is left out).
 fn example_patches() -> Vec<PathBuf> {
-    let folder = patch_path("");
-    let mut patches: Vec<PathBuf> = std::fs::read_dir(&folder)
+    let mut patches: Vec<PathBuf> = [patch_path(""), held_folder()].iter().flat_map(|f| ron_in(f)).collect();
+    patches.sort_by_key(|path| path.file_name().map(ToOwned::to_owned));
+    patches
+}
+
+/// The patch files in `folder`.
+fn ron_in(folder: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(folder)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", folder.display()))
         .map(|entry| entry.expect("a folder entry").path())
         .filter(|path| path.extension().is_some_and(|e| e == "ron"))
-        .collect();
-    patches.sort();
-    patches
+        .collect()
+}
+
+/// True when the patch at `path` uses something held back: a module, a
+/// choice, or an assignment that can move a parameter to a held choice.
+fn uses_what_is_held(path: &Path) -> bool {
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    common::load_patch(path)
+        .load_into(&mut parts.controller)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let graph = parts.controller.graph();
+    let holds = graph.nodes().any(|(_, node)| {
+        let mut params = node.descriptor.params.iter().zip(&node.params);
+        node.descriptor.is_held_back()
+            || params.any(|(spec, value)| spec.options.held_back.contains(&((value - spec.min).round() as u32)))
+    });
+    let moves = graph.assignments().any(|(_, assignment)| {
+        let node = graph.node(assignment.target).expect("the target is in the patch");
+        !node.descriptor.params[assignment.param].options.held_back.is_empty()
+    });
+    holds || moves
+}
+
+/// The library offers no patch with an instrument held back. Every patch
+/// kept outside it uses one, so a patch comes back with its instrument.
+#[test]
+fn the_library_uses_nothing_held_back() {
+    let app = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kudelma-app/library");
+    for path in ron_in(&patch_path("")).into_iter().chain(ron_in(&app)) {
+        assert!(!uses_what_is_held(&path), "{}", path.display());
+    }
+    let kept = ron_in(&held_folder());
+    assert!(!kept.is_empty());
+    for path in kept {
+        assert!(uses_what_is_held(&path), "{}", path.display());
+    }
 }
 
 /// Render length in frames and the MIDI notes to send.
 fn performance(patch: &Path) -> (usize, &'static [Note]) {
     match patch.file_stem().and_then(|name| name.to_str()) {
-        Some("glass-chords" | "polysynth" | "polysynth-large") => (DEFAULT_FRAMES, &CHORD),
+        Some("glass-chords" | "polysynth" | "polysynth-large" | "string-section-in-a-room") => (DEFAULT_FRAMES, &CHORD),
         // 0.8 s includes several chances to fire the envelope.
         Some("broken-pulse") => (38_400, &[]),
         // 1 s is half a bar at 120 BPM: a kick on beat 1, a snare on beat 2, and
@@ -463,11 +503,11 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/shepard-drift.ron", &[4, 14], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[4, 17], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[10], ONE, ONE),
-    ("patch-library/patches/bowed-plates.ron", &[6], TENTH, ONE),
-    ("patch-library/patches/bowed-plates.ron", &[9], TEN, ONE),
-    ("patch-library/patches/pizzicato-and-bow.ron", &[7], ONE, ONE),
-    ("patch-library/patches/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
-    ("patch-library/patches/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
+    ("examples/held/bowed-plates.ron", &[6], TENTH, ONE),
+    ("examples/held/bowed-plates.ron", &[9], TEN, ONE),
+    ("examples/held/pizzicato-and-bow.ron", &[7], ONE, ONE),
+    ("examples/held/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
+    ("examples/held/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
     ("patch-library/patches/six-plucked-strings-one-tune.ron", &[6], ONE, ONE),
 ];
 

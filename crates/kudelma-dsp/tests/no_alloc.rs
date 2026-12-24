@@ -11,7 +11,7 @@ use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use kudelma_dsp::blend::{self, MemberFade};
 use kudelma_dsp::delay::{Allpass, DelayLine};
 use kudelma_dsp::dynamics::{self, Dynamics};
-use kudelma_dsp::echo::{Heads, MOST_TAPS, Move, Reverser, Target, Wobble, soft_limit};
+use kudelma_dsp::echo::{Heads, MOST_TAPS, Move, Reverser, Target, soft_limit};
 use kudelma_dsp::envelope::{self, Envelope, Settings, power};
 use kudelma_dsp::euclid::Pattern;
 use kudelma_dsp::fft::{Complex, Dft, Fft};
@@ -42,6 +42,7 @@ use kudelma_dsp::subharmonic::Subharmonic;
 use kudelma_dsp::systems::bounce::Bounce;
 use kudelma_dsp::systems::brownian::{Brownian, Settings as BrownianSettings};
 use kudelma_dsp::systems::pulse_coupled::PulseCoupled;
+use kudelma_dsp::tape::{Dropout, Lift, LiftCoefficients, LossCoefficients, SPEEDS, Stage, Wobble};
 use kudelma_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 use kudelma_dsp::wavetable::builtin::{Builtin, BuiltinBuilder};
 use kudelma_dsp::wavetable::levels::{ALL_SAMPLES, LevelBuilder, UPPER_SAMPLES};
@@ -505,12 +506,11 @@ fn the_spring_never_allocates() {
 }
 
 /// An echo's loop parts: the heads in both moves with a changing number of
-/// taps, the wobble, the reversed heads with a changing window, the soft
-/// limit, and the antialiased tanh.
+/// taps, the reversed heads with a changing window, the soft limit, and the
+/// antialiased tanh.
 #[test]
 fn echo_parts_never_allocate() {
     let mut heads = Heads::new(100.0, RATE);
-    let mut wobble = Wobble::new(1, 0.25, RATE);
     let mut reverser = Reverser::new(480.0);
     let mut shaper = Waveshaper::new(Curve::Saturate);
     assert_no_alloc(|| {
@@ -523,15 +523,43 @@ fn echo_parts_never_allocate() {
                 shift: if i % 2_000 < 1_000 { 0.0 } else { 7.0 },
             };
             heads.tick(target, how);
-            wobble.tick();
             reverser.tick(if i % 500 < 250 { 96.0 } else { 300.0 });
             shaper.tick(soft_limit(falling_peaks(i) * 3.0));
         }
         heads.settle(Target::one(10.0));
         heads.move_by(|taps| 0.5 / taps.count() as f64);
-        wobble.reset();
         reverser.start(64.0);
         shaper.reset();
+    });
+}
+
+/// A tape's parts: the wobble, the loss at a changing setting, the stage, a
+/// moving speed, the dropouts, their lift, a read down to no delay, and new
+/// seeds.
+#[test]
+fn tape_parts_never_allocate() {
+    let mut wobble = Wobble::new(1, 0.25, RATE);
+    let mut stage = Stage::new();
+    let mut bump = eq::Section::new();
+    let (mut dropout, mut lift) = (Dropout::new(1, RATE), Lift::new());
+    let mut line = DelayLine::new(0.01, RATE);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let loss = LossCoefficients::new(3_000.0 + (i % 100) as f32 * 100.0, 40.0, RATE);
+            stage.tick(falling_peaks(i) * 3.0, loss);
+            wobble.tick();
+            let speed = SPEEDS[0].toward(SPEEDS[4], (i % 100) as f32 * 0.01);
+            stage.tick(falling_peaks(i), speed.loss(RATE));
+            bump.tick(0.1, eq::Coefficients::new(speed.bump(0.5), RATE));
+            lift.tick(0.1, LiftCoefficients::new(dropout.tick(1.0), 3_000.0, RATE));
+            line.tick_from_zero(0.1, (i % 50) as f64 * 0.1);
+        }
+        stage.reset();
+        wobble.reseed(2);
+        wobble.reset();
+        dropout.reseed(2);
+        dropout.reset();
+        lift.reset();
     });
 }
 

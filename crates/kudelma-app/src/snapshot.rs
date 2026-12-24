@@ -518,6 +518,11 @@ pub struct Widget {
     /// every other widget.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slot: Option<String>,
+    /// Why a toggle takes no press while a cable decides over it, as "Set
+    /// by the cable in Mute gate" (panel-widgets.md, A toggle a cable
+    /// drives). Left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub driven: Option<String>,
     /// True for a control of a mixer strip with no cable in, drawn under
     /// the veil (module-faces.md, The Levels face). Left out otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -737,7 +742,7 @@ impl App {
         } else {
             crate::canvas::View::Canvas
         };
-        let cells = self.session.data_widgets.cells_in(shown, tile, index);
+        let cells = self.grid_cells(shown, tile, index);
         crate::canvas::access::grid_text(view, &cells)
     }
 
@@ -919,7 +924,6 @@ impl App {
 
     /// The tile `m` as the window shows it.
     pub(crate) fn tile_shown(&self, m: &kudelma_canvas::ModuleView) -> Tile {
-        let reduced = self.motion_reduced();
         let active = self.a11y.focus().filter(|(id, _)| *id == m.id).and_then(|(id, index)| {
             self.session
                 .values
@@ -988,79 +992,7 @@ impl App {
                 .widgets
                 .iter()
                 .enumerate()
-                .map(|(index, w)| {
-                    let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
-                    Widget {
-                        // A letter or a symbol draws no caption: its name
-                        // stands here, as it leads its hover text.
-                        label: if w.label.is_empty()
-                            && matches!(w.kind, WidgetViewKind::Number { .. } | WidgetViewKind::Toggle { .. })
-                        {
-                            w.hover_title().to_owned()
-                        } else {
-                            w.label.clone()
-                        },
-                        shown: cut.get(&TextKind::Caption(index)).cloned(),
-                        kind: kind_name(&w.kind),
-                        bounds: m.widget_bounds(index).map(Rect::from),
-                        hidden: w.hidden,
-                        exposed: w.exposed,
-                        position: value.position,
-                        peak: value.peak,
-                        right: value.right,
-                        clip: value.clip,
-                        slot: value.slot_meter.map(slot_words),
-                        quiet: value.quiet,
-                        hold: value.hold,
-                        status: value.status,
-                        status_warning: value.status_warning,
-                        // A face's words are a live value of their own, a step
-                        // grid's are its lanes' summaries, and a curve's are its
-                        // points.
-                        text: match (self.session.values.face_text(m.id, index), &w.kind) {
-                            (Some(text), _) => text.to_string(),
-                            (None, WidgetViewKind::Grid(view)) => self.grid_text(m.id, index, view),
-                            (None, WidgetViewKind::Curve(_)) => self.curve_text(m.id, index),
-                            (None, _) => value.text,
-                        },
-                        beyond: value.beyond.map(kudelma_canvas::Beyond::words),
-                        modulation: value.modulation.into(),
-                        live: value.live,
-                        live_shape: !value.live_shape.is_empty(),
-                        second: value.second.map(|second| SecondShown {
-                            position: second.position,
-                            text: second.text,
-                            modulation: second.modulation.into(),
-                            live: second.live,
-                        }),
-                        trace: self.face_trace(m.id, index).map(TraceShown::from),
-                        age: (reduced && w.is_snapshot() && !w.hidden)
-                            .then(|| kudelma_canvas::Trace::SNAPSHOT_AGE.to_string()),
-                        handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
-                            (Some(face), Some(bounds), Some(shown)) => {
-                                let layout = kudelma_canvas::FaceLayout::new(bounds, face);
-                                shown
-                                    .handles
-                                    .iter()
-                                    .map(|place| Rect::from(layout.handle_target(*place)))
-                                    .collect()
-                            }
-                            _ => Vec::new(),
-                        },
-                        readouts: value
-                            .face
-                            .as_ref()
-                            .map(|face| face.readouts.clone())
-                            .unwrap_or_default(),
-                        handle_meanings: value
-                            .face
-                            .as_ref()
-                            .map(|face| face.handle_meanings.iter().map(|words| words.to_string()).collect())
-                            .unwrap_or_default(),
-                        inert: w.inert.then(|| w.hover.description.clone()),
-                        unused: w.unused.clone(),
-                    }
-                })
+                .map(|(index, w)| self.widget_shown(m, (index, w), cut.get(&TextKind::Caption(index)).cloned()))
                 .collect(),
             labels: (m.panel.labels.iter().enumerate())
                 .filter_map(|(index, label)| {
@@ -1082,6 +1014,88 @@ impl App {
                     })
                 })
                 .collect(),
+        }
+    }
+
+    /// One widget of tile `m` as it shows now. `shown` is its caption where
+    /// the tile cuts it.
+    fn widget_shown(
+        &self,
+        m: &kudelma_canvas::ModuleView,
+        (index, w): (usize, &kudelma_canvas::WidgetView),
+        shown: Option<String>,
+    ) -> Widget {
+        let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
+        Widget {
+            // A letter or a symbol draws no caption: its name
+            // stands here, as it leads its hover text.
+            label: if w.label.is_empty()
+                && matches!(w.kind, WidgetViewKind::Number { .. } | WidgetViewKind::Toggle { .. })
+            {
+                w.hover_title().to_owned()
+            } else {
+                w.label.clone()
+            },
+            shown,
+            kind: kind_name(&w.kind),
+            bounds: m.widget_bounds(index).map(Rect::from),
+            hidden: w.hidden,
+            exposed: w.exposed,
+            position: value.position,
+            peak: value.peak,
+            right: value.right,
+            clip: value.clip,
+            slot: value.slot_meter.map(slot_words),
+            driven: value.driven,
+            quiet: value.quiet,
+            hold: value.hold,
+            status: value.status,
+            status_warning: value.status_warning,
+            // A face's words are a live value of their own, a step
+            // grid's are its lanes' summaries, and a curve's are its
+            // points.
+            text: match (self.session.values.face_text(m.id, index), &w.kind) {
+                (Some(text), _) => text.to_string(),
+                (None, WidgetViewKind::Grid(view)) => self.grid_text(m.id, index, view),
+                (None, WidgetViewKind::Curve(_)) => self.curve_text(m.id, index),
+                (None, _) => value.text,
+            },
+            beyond: value.beyond.map(kudelma_canvas::Beyond::words),
+            modulation: value.modulation.into(),
+            live: value.live,
+            live_shape: !value.live_shape.is_empty(),
+            second: value.second.map(|second| SecondShown {
+                position: second.position,
+                text: second.text,
+                modulation: second.modulation.into(),
+                live: second.live,
+            }),
+            trace: self.face_trace(m.id, index).map(TraceShown::from),
+            age: (self.motion_reduced() && w.is_snapshot() && !w.hidden)
+                .then(|| kudelma_canvas::Trace::SNAPSHOT_AGE.to_string()),
+            handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
+                (Some(face), Some(bounds), Some(shown)) => {
+                    let layout = kudelma_canvas::FaceLayout::new(bounds, face);
+                    shown
+                        .handles
+                        .iter()
+                        .map(|place| Rect::from(layout.handle_target(*place)))
+                        .collect()
+                }
+                _ => Vec::new(),
+            },
+            readouts: value
+                .face
+                .as_ref()
+                .map(|face| face.readouts.clone())
+                .unwrap_or_default(),
+            handle_meanings: value
+                .face
+                .as_ref()
+                .map(|face| face.handle_meanings.iter().map(|words| words.to_string()).collect())
+                .unwrap_or_default(),
+            inert: w.inert.then(|| w.hover.description.clone()),
+            unused: w.unused.clone(),
         }
     }
 

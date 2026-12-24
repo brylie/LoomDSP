@@ -1560,7 +1560,7 @@ fn a_momentary_hold_is_not_part_of_the_patch() {
     assert_eq!(tile_widget(&app, id, 0).position, 0.0);
 }
 /// The widget on module `id`'s tile at `widget`, as the snapshot shows it.
-fn tile_widget(app: &App, id: ModuleId, widget: usize) -> snapshot::Widget {
+pub(crate) fn tile_widget(app: &App, id: ModuleId, widget: usize) -> snapshot::Widget {
     let snapshot = app.ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == id.0).expect("a tile");
     tile.widgets[widget].clone()
@@ -2023,10 +2023,11 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     let mode = params.iter().find(|p| p.label == "Mode").unwrap();
     assert_eq!(
         control(mode),
-        inspector::ParamControl::PickList {
+        inspector::ParamControl::PickList(inspector::PickList {
             choices: vec!["Toggle", "Momentary"],
-            selected: 0
-        }
+            selected: 0,
+            places: vec![0, 1],
+        })
     );
     assert_eq!(mode.value, "Toggle", "the value is the name, never the bare number");
     let on = params.iter().find(|p| p.label == "On").unwrap();
@@ -2062,11 +2063,10 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     // More than four names: a pick list.
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(lfo.0)));
     let shape = rows(&app, lfo).into_iter().find(|p| p.label == "Shape").unwrap();
-    let inspector::ParamControl::PickList { choices, selected } = control(&shape) else {
+    let inspector::ParamControl::PickList(list) = control(&shape) else {
         panic!("six shapes are a pick list: {shape:?}");
     };
-    assert_eq!(choices.len(), 6);
-    assert_eq!(selected, 0);
+    assert_eq!((list.choices.len(), list.selected), (6, 0));
 }
 
 /// A saved range that does not hold its value loads with the smallest

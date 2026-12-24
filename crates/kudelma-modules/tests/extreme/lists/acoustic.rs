@@ -66,7 +66,6 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::BOWED_STRING, "arm"), BOW_MOVES_ON),
     (input!(acoustic::CYMBAL, "gate"), PLATES_RING),
     (input!(acoustic::CYMBAL, "velocity"), PLATES_RING),
-    (input!(acoustic::CYMBAL, "pedal"), PLATES_RING),
     (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
@@ -76,8 +75,8 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::SHAKER, "motion"), HITS_MOVE_ON),
     (input!(acoustic::STRING_SECTION, "pitch"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "gate"), BOW_MOVES_ON),
-    (input!(acoustic::STRING_SECTION, "velocity"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "arm"), BOW_MOVES_ON),
+    (input!(acoustic::STRING_SECTION, "velocity"), BOW_MOVES_ON),
 ];
 
 /// The acoustic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
@@ -194,6 +193,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         module: acoustic::STRING_SECTION.id,
         inputs: Inputs::Default,
         settings: &[(param!(acoustic::STRING_SECTION, "technique"), 1.0)],
+        reason: BOWED_RINGS,
+    },
+    AllInputException {
+        module: acoustic::STRING_SECTION.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::STRING_SECTION, "technique"), 2.0)],
         reason: BOWED_RINGS,
     },
     AllInputException {

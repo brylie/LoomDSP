@@ -19,6 +19,7 @@ pub(crate) mod dashes;
 mod face_live;
 mod meter;
 mod range_cell;
+mod sounding;
 mod xy;
 
 pub(crate) use meter::meter_fill;
@@ -118,6 +119,11 @@ pub struct WidgetValue {
     /// Set while the value is past an end of the control's travel: an arrow
     /// at that end points past it (panels.md, Values on the front panel).
     pub beyond: Option<Beyond>,
+    /// A toggle that a cable decides over now: why it takes no press, as
+    /// "Set by the cable in Mute gate". Its position is then the state the
+    /// cable sets. `None` while the player sets it (panel-widgets.md, A
+    /// toggle a cable drives).
+    pub driven: Option<String>,
     /// The second value of an XY pad or a range. The fields above then hold
     /// the first value, and `text` holds both, as the widget says them.
     pub second: Option<PartValue>,
@@ -393,6 +399,9 @@ pub struct PanelValues {
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
     grid_playing: std::collections::BTreeMap<(u32, usize), GridPlaying>,
+    /// The level each bar of a bars grid sounds at, for the overlay, as for
+    /// the playing steps.
+    grid_sounding: std::collections::BTreeMap<(u32, usize), Vec<f32>>,
     /// Each curve's live position, from 0 to 1 across its time axis, for
     /// the overlay, as for the number lines (panel-widgets.md, Curve, Live
     /// position).
@@ -448,6 +457,7 @@ impl PanelValues {
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
+            grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
             marks: 0,
             playing: 0,
@@ -466,6 +476,11 @@ impl PanelValues {
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.steady = self.generation;
         }
+    }
+
+    /// True for a toggle a cable decides over now ([`WidgetValue::driven`]).
+    pub fn is_driven(&self, module: u32, widget: usize) -> bool {
+        self.get(module, widget).is_some_and(|value| value.driven.is_some())
     }
 
     /// Sets a widget's value as a live one, as [`PanelValues::set`] does,
@@ -1057,7 +1072,13 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::Toggle { letter: Some(_), name } => {
-                        shapes.extend(button(letter_button(rect, *name, style), position >= 0.5, style));
+                        let face = letter_button(rect, *name, style);
+                        let on = position >= 0.5;
+                        if values.is_driven(module.id, index) {
+                            shapes.push(driven_button(face, on, style));
+                        } else {
+                            shapes.extend(button(face, on, style));
+                        }
                     }
                     WidgetViewKind::Toggle { name, .. } => {
                         let on = position >= 0.5;
@@ -2860,6 +2881,15 @@ pub(crate) fn button(rect: Rect, on: bool, style: &Style) -> Vec<Shape> {
     }
 }
 
+/// A two-state button while a cable decides over it: sunk whether it is on or
+/// off, with no raise, so it does not look like it takes a press. On is lit
+/// (panel-widgets.md, A toggle a cable drives).
+pub(crate) fn driven_button(rect: Rect, on: bool, style: &Style) -> Shape {
+    let fill = if on { style.roles.value } else { style.surfaces.slot };
+    Shape::new(rect, style.canvas.controls.button_radius, fill, Color::TRANSPARENT, 0.0)
+        .sunk(style.canvas.controls.well_shade)
+}
+
 /// A knob's pointer at `angle`, clockwise from the top: a box
 /// `canvas.knob.pointer` wide from `pointer_from` out to the body's edge,
 /// turned to the angle, in the text colour, so it reads on the raised body.
@@ -3036,10 +3066,18 @@ pub fn arrow_step(
             Some((knob_step(main, up, fine, *steps), second))
         }
         WidgetViewKind::Toggle { .. } => Some((if up { 1.0 } else { 0.0 }, second)),
-        // A choice's position is the index of its option.
-        WidgetViewKind::Select { options, .. } => {
-            let last = options.len().saturating_sub(1) as f32;
-            Some(((main.round() + sign).clamp(0.0, last), second))
+        // A choice's position is the index of its option. A step passes over
+        // the options the list leaves out, and stays put when no other is
+        // left that way.
+        WidgetViewKind::Select { options, held, .. } => {
+            let now = main.round().max(0.0) as usize;
+            let mut rows = listed_options(options.len(), held, now).into_iter();
+            let next = if up {
+                rows.find(|&row| row > now)
+            } else {
+                rows.rfind(|&row| row < now)
+            };
+            Some((next.unwrap_or(now.min(options.len().saturating_sub(1))) as f32, second))
         }
         WidgetViewKind::XyPad { .. } => match part {
             ControlPart::Main => Some((knob_step(main, up, fine, 0), second)),
@@ -3059,6 +3097,15 @@ pub fn arrow_step(
         }
         _ => None,
     }
+}
+
+/// The option each row of a select's list shows, while the control is at
+/// option `now`: every one of its `count` options but the `held` ones, and
+/// `now` even when it is held (panels.md, Choices held back).
+pub fn listed_options(count: usize, held: &[u32], now: usize) -> Vec<usize> {
+    (0..count)
+        .filter(|&option| option == now || !held.contains(&(option as u32)))
+        .collect()
 }
 
 /// A range's positions after one arrow key press on one piece, `Main` for

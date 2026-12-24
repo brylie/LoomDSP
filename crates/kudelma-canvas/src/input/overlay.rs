@@ -6,6 +6,7 @@ pub(super) mod marks;
 pub(super) mod playing;
 mod position;
 mod selected;
+mod sounding;
 
 /// The resize grip's mark, the box its two strokes fill, in the corner of
 /// a tile with `bounds`.
@@ -440,6 +441,8 @@ impl CanvasModel<'_> {
             .extend(self.pressed_fill(state, px).into_iter().flatten().chain(crossing));
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
+        // The level each bar of a bars grid sounds at.
+        self.sounding_marks(state, &mut overlay);
         // Each curve's live position.
         self.snap_marks(state, &mut overlay);
         self.position_marks(state, &mut overlay);

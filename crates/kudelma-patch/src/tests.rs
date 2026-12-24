@@ -223,8 +223,11 @@ fn a_range_widgets_parameters_load_with_one_control_range() {
     reason = "edge: checks each value an example patch file names (ADR-0080)"
 )]
 fn example_patches_keep_their_values() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
-    for entry in std::fs::read_dir(dir).unwrap() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for entry in ["patch-library/patches", "examples/held"]
+        .iter()
+        .flat_map(|f| std::fs::read_dir(dir.join(f)).unwrap())
+    {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|e| e != "ron") {
             continue;
@@ -246,11 +249,12 @@ fn example_patches_keep_their_values() {
     }
 }
 
-/// The patch library's folder, `patch-library/patches`.
+/// The patches of the library, and those kept outside it in `examples/held`.
 fn library_patches() -> Vec<std::path::PathBuf> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
-    let mut paths: Vec<_> = std::fs::read_dir(dir)
-        .unwrap()
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut paths: Vec<_> = ["patch-library/patches", "examples/held"]
+        .iter()
+        .flat_map(|f| std::fs::read_dir(dir.join(f)).unwrap())
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|e| e == "ron"))
         .collect();

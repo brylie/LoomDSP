@@ -360,6 +360,8 @@ impl Player {
             body,
             mute,
             hair,
+            // Only a solo player's hand rocks. Its module sets it.
+            vibrato: 0.0,
         };
         self.lasts = if settings.technique == Technique::Pizzicato {
             settings.instrument.rings_for()

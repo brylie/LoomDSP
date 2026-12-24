@@ -1,5 +1,6 @@
 -- Claude Code transcripts into claude_records. $FILES is replaced with a
--- list of paths. Every record type is read, but only metadata and command
+-- list of paths, and $NAMES with a map from each to its transcript's path.
+-- Every record type is read, but only metadata and command
 -- lines are kept (ADR-0048).
 insert or ignore into claude_records
 with raw as (
@@ -59,7 +60,7 @@ select
   (j ->> 'totalCostUSD')::double, (j ->> 'totalAPIDuration')::bigint, (j ->> 'totalToolDuration')::bigint,
   (j ->> 'totalLinesAdded')::bigint, (j ->> 'totalLinesRemoved')::bigint,
   j -> 'modelUsage',
-  filename
+  $NAMES[filename]
 from parts
 -- Records that are only Claude Code's own bookkeeping, and large: the
 -- request bodies, snapshots, and data-flow logs.

@@ -388,7 +388,7 @@ fn cell_name(label: &str, data: &kudelma_canvas::GridData, lane: usize, step: us
     if let Some(note) = data.notes.as_ref().and_then(|notes| notes.names.get(step)) {
         format!("{}, {note}", data.lane_name(label))
     } else {
-        format!("{label}, step {number} of {played}")
+        format!("{label}, {} {number} of {played}", data.unit.one())
     }
 }
 
@@ -410,7 +410,7 @@ pub(crate) fn cell_readout(view: &GridView, cells: &GridCells, lane: usize, step
     let lane_view = view.lanes.get(lane)?;
     let cell = *cells.data.lanes.get(lane)?.get(step)?;
     let gate = if cell.on { "on" } else { "off" };
-    let value = kudelma_canvas::cell_value_text(cell.value);
+    let value = level::words(cells, step, cell.value);
     let holds = match lane_view.form {
         LaneForm::Gates => gate.to_owned(),
         LaneForm::Values => value,
@@ -747,6 +747,18 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
+        }
+        // One a cable decides over is read-only: it says its state and which
+        // cable sets it, stays a focus stop, and offers no press
+        // (panel-widgets.md, A toggle a cable drives).
+        WidgetViewKind::Toggle { .. } if widget.driven.is_some() => {
+            description.clone_from(&widget.driven);
+            Access::new(role, detail.name.clone())
+                .states(States {
+                    read_only: true,
+                    ..States::default()
+                })
+                .value(Value::On(widget.position >= 0.5))
         }
         WidgetViewKind::Toggle { .. } => Access::new(role, detail.name.clone())
             .value(Value::On(widget.position >= 0.5))
@@ -1173,6 +1185,7 @@ fn sentences(words: &[String]) -> String {
 fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
     let drawn = cells.drawn(lane);
     let shown = cells.data.lanes.get(lane).map_or(&[][..], |cells| &cells[..drawn]);
+    let (many, first) = (cells.data.unit.many(), cells.data.unit.many_first());
     match form {
         LaneForm::Gates => {
             let on: Vec<usize> = (0..drawn).filter(|&step| shown[step].on).collect();
@@ -1190,14 +1203,14 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
                 return format!("Notes on: {}", names.join(", "));
             }
             if on.is_empty() || on.len() > LISTED_STEPS {
-                format!("{} of {drawn} steps on", on.len())
+                format!("{} of {drawn} {many} on", on.len())
             } else {
-                format!("Steps on: {} of {drawn}", numbers(cells, &on))
+                format!("{first} on: {} of {drawn}", numbers(cells, &on))
             }
         }
         LaneForm::Values | LaneForm::Both => {
             let set = shown.iter().filter(|cell| cell.value > 0.0).count();
-            format!("Values set on {set} of {drawn} steps")
+            format!("Values set on {set} of {drawn} {many}")
         }
         LaneForm::Chords => {
             let set = shown.iter().filter(|cell| cell.on).count();
@@ -1210,7 +1223,7 @@ fn lane_summary(form: LaneForm, cells: &GridCells, lane: usize) -> String {
                 .iter()
                 .filter(|words| words.as_deref() == Some(crate::chord_words::REST.spoken))
                 .count();
-            format!("Chords set on {set}, rests on {rests} of {drawn} steps")
+            format!("Chords set on {set}, rests on {rests} of {drawn} {many}")
         }
     }
 }
@@ -1242,7 +1255,7 @@ fn showing(cells: &GridCells, across: u8, lane: usize) -> Option<String> {
         return None;
     }
     Some(if shown.is_empty() {
-        NO_STEPS_IN_VIEW.to_owned()
+        format!("No {} in view", cells.data.unit.many())
     } else {
         let number = |step| cells.data.number(step);
         let (first, last) = (number(shown.start), number(shown.end - 1));
@@ -1251,13 +1264,10 @@ fn showing(cells: &GridCells, across: u8, lane: usize) -> Option<String> {
             let (low, high) = (number(0), number(drawn - 1));
             format!("Showing steps {first} to {last}. The tuning has {drawn} steps, {low} to {high}")
         } else {
-            format!("Showing steps {first} to {last} of {drawn}")
+            format!("Showing {} {first} to {last} of {drawn}", cells.data.unit.many())
         }
     })
 }
-
-/// What a lane says when the grid is scrolled past its last step.
-pub(crate) const NO_STEPS_IN_VIEW: &str = "No steps in view";
 
 /// The words of a step grid's scrollbar: the steps in view of the longest
 /// lane, "Steps 17 to 32 of 64". Its slider's number is the first of them.
@@ -1268,13 +1278,14 @@ pub(crate) fn bar_words(cells: &GridCells, across: u8) -> String {
     if cells.data.notes.is_some() {
         format!("Steps {first} to {last}, {extent} in all")
     } else {
-        format!("Steps {first} to {last} of {extent}")
+        format!("{} {first} to {last} of {extent}", cells.data.unit.many_first())
     }
 }
 
-/// The name of the scrollbar of the step grid named `grid`: "Rows steps".
-pub(crate) fn bar_name(grid: &str) -> String {
-    format!("{grid} steps")
+/// The name of the scrollbar of the step grid named `grid`, whose cells are
+/// `unit`: "Rows steps".
+pub(crate) fn bar_name(grid: &str, unit: kudelma_canvas::GridUnit) -> String {
+    format!("{grid} {}", unit.many())
 }
 
 /// A step grid's lanes and cells, as nodes inside its own: a group per lane
@@ -1431,7 +1442,7 @@ impl GridNodes<'_> {
                     height: rect.height,
                 })
             });
-        let access = Access::new(Role::Slider, bar_name(self.name))
+        let access = Access::new(Role::Slider, bar_name(self.name, self.cells.data.unit))
             .value(Value::Number {
                 value: self.cells.data.number(self.cells.first) as f64,
                 min: self.cells.data.number(0) as f64,
@@ -1471,25 +1482,21 @@ impl GridNodes<'_> {
         if let Some(words) = shows.words(lane_view.form, cell) {
             return attribute_access(name, shows, cell, words, grab);
         }
+        let (number, hint) = level::slider_value(self.cells, step, cell.value);
         let slider = |text: String| {
             let said = if grab {
-                sentences(&[text, GRABBED.to_owned(), kudelma_canvas::GRAB_HINT.to_owned()])
+                sentences(&[text, GRABBED.to_owned(), hint.to_owned()])
             } else {
                 text
             };
             Access::new(Role::Slider, name.clone())
-                .value(Value::Number {
-                    value: crate::param::decimal(cell.value),
-                    min: 0.0,
-                    max: 1.0,
-                    step: Some(0.01),
-                })
+                .value(number.clone())
                 .action(Action::Increment)
                 .action(Action::Decrement)
                 .action(Action::SetValue)
                 .description(said)
         };
-        let value = kudelma_canvas::cell_value_text(cell.value);
+        let value = level::words(self.cells, step, cell.value);
         match lane_view.form {
             LaneForm::Gates => Access::new(Role::Switch, name)
                 .value(Value::On(cell.on))
@@ -1593,7 +1600,7 @@ fn select_access(access: Access, id: &UiId, kind: &WidgetViewKind, open: Option<
     match open {
         Some(list) => access
             .action(Action::Collapse)
-            .active_descendant(piece_id(id, kind, Piece::Option(list.highlight)))
+            .active_descendant(piece_id(id, kind, Piece::Option(list.option())))
             .controlling(list_id(id)),
         None => access.action(Action::Expand),
     }
@@ -1628,7 +1635,7 @@ fn add_list(
         options,
     } = *select;
     let list = list_id(id);
-    let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(options.len());
+    let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(open.rows.len());
     let built = add(nodes, &list, access, open.bounds);
     // The pane's tile has no node: there the list is in the pane itself. On
     // the canvas it is in the tile, also when a slot's part is what `id` is
@@ -1639,7 +1646,10 @@ fn add_list(
     };
     built.held_in(holder);
     designed.hold(index, built);
-    for (at, option) in options.iter().enumerate() {
+    for (at, &place) in open.rows.iter().enumerate() {
+        let Some(option) = options.get(place) else {
+            continue;
+        };
         let access = Access::new(Role::ListBoxOption, option.clone())
             .states(States {
                 selected: at == open.highlight,
@@ -1649,9 +1659,9 @@ fn add_list(
             .action(Action::Click);
         add(
             nodes,
-            &piece_id(id, kind, Piece::Option(at)),
+            &piece_id(id, kind, Piece::Option(place)),
             access,
-            open.option_bounds(at),
+            open.row_bounds(at),
         );
     }
 }
@@ -1753,6 +1763,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 
 mod axis;
 mod crossings;
+mod level;
 
 #[cfg(test)]
 mod tests;
