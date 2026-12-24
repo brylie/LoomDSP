@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not.
+Combines two gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and, with one input, Not. To join more, chain modules.
 
 | | |
 |---|---|
@@ -15,10 +15,8 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **In 1** (`in1`) | gate | 0 | A gate to combine. An input with no cable is ignored, not counted as low. |
-| **In 2** (`in2`) | gate | 0 | A gate to combine. An input with no cable is ignored, not counted as low. |
-| **In 3** (`in3`) | gate | 0 | A gate to combine. An input with no cable is ignored, not counted as low. |
-| **In 4** (`in4`) | gate | 0 | A gate to combine. An input with no cable is ignored, not counted as low. |
+| **A** (`a`) | gate | 0 | A gate to combine. An input with no cable is ignored, not counted as low. |
+| **B** (`b`) | gate | 0 | A gate to combine. An input with no cable is ignored, not counted as low. |
 
 ## Outputs
 
@@ -37,8 +35,10 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 
 8 by 3 grid units.
 
+- Lamp column face
 - Select: **Mode** (`mode`)
 - Toggle: **Invert** (`invert`)
+- Light: **Out** (`out`): Lit while the result is high.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
