@@ -76,6 +76,7 @@ impl Subject {
             // What an own scale is until it is edited: every class.
             own_scale: Scale::from_classes(0, &std::array::from_fn::<usize, 12, _>(|class| class)),
             sample_rate: RATE,
+            held: None,
         })
     }
 
@@ -98,12 +99,28 @@ impl Subject {
         for (key, value) in set {
             harness = harness.param(*key, *value);
         }
+        let down = |key: &NoteBar| RISE + key.start as usize..RISE + key.end.unwrap() as usize;
         let gate = |key: &NoteBar| {
-            let off = RISE + key.end.unwrap() as usize;
-            Signal::from_fn(move |f| if (RISE..off).contains(&f) { 1.0 } else { 0.0 })
+            let down = down(key);
+            Signal::from_fn(move |f| if down.contains(&f) { 1.0 } else { 0.0 })
         };
+        let run: Vec<_> = picture.notes_in.iter().map(down).collect();
         let harness = match picture.notes_in.as_slice() {
-            // One key goes in on a plain cable: Note Variation reads one voice.
+            // One key after another on a plain cable: Note Variation reads
+            // one voice, and its keys share a pitch and a velocity.
+            [key, ..] if self.voices == 1 => harness
+                .input(
+                    self.gate,
+                    Signal::from_fn(move |f| {
+                        if run.iter().any(|down| down.contains(&f)) {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    }),
+                )
+                .input(self.pitch, Signal::constant(key.pitch))
+                .input(self.velocity, Signal::constant(key.velocity)),
             [key] => harness
                 .input(self.gate, gate(key))
                 .input(self.pitch, Signal::constant(key.pitch))
@@ -224,48 +241,73 @@ fn repeats_picture_is_what_it_plays() {
     );
 }
 
-/// Note Variation's picture is the first note it plays after a reset, for
-/// several seeds, and with its own scale.
+/// Note Variation's picture is the first eight notes it plays after a reset,
+/// for several seeds, with its own scale, and at both ends of Chance and
+/// Delay.
 #[test]
 fn variations_picture_is_what_it_plays() {
+    VARIATION_PICTURE.check(set!(VARIATION));
+    VARIATION_PICTURE.check(set!(VARIATION, "delay" = 0.25));
+    let silent = VARIATION_PICTURE.check(set!(VARIATION, "chance" = 0.0));
+    assert!(silent.notes_out.is_empty());
     for seed in [1.0, 2.0, 3.0, 4.0] {
         for scale in [0.0, 1.0] {
             let picture = VARIATION_PICTURE.check(set!(
                 VARIATION,
-                "chance" = 1.0,
-                "delay" = 0.2,
-                "velocity" = 0.6,
-                "scale_steps" = 5.0,
+                "chance" = 0.6,
+                "delay" = 0.1,
+                "velocity" = 0.8,
+                "scale_steps" = 3.0,
                 "scale" = scale,
                 "seed" = seed
             ));
-            let landing = picture.landing.unwrap();
-            let note = picture.notes_out[0];
-            assert!(note.start <= landing.latest);
-            assert!((landing.lowest..=landing.highest).contains(&note.pitch));
+            let run = picture.run.unwrap();
+            assert_eq!(picture.notes_in.len(), 8);
+            let levels: Vec<f32> = run.levels.iter().flatten().copied().collect();
+            let velocities: Vec<f32> = picture.notes_out.iter().map(|note| note.velocity).collect();
+            assert_eq!(levels, velocities);
+            for note in &picture.notes_out {
+                assert!((run.lowest..=run.highest).contains(&note.pitch));
+            }
         }
     }
 }
 
-/// Note Variation's box is as wide as Delay and as high as Scale steps both
-/// ways, in the scale it follows: 7 steps of C major are an octave.
+/// The run is the shortest whose slots are at least twice Delay, and its
+/// pitch axis holds three scale steps each way, or as many as Scale steps
+/// has: 7 steps of C major are an octave.
 #[test]
-fn variations_box_is_delay_wide_and_scale_steps_high() {
-    let landing = VARIATION_PICTURE
-        .picture(set!(VARIATION, "delay" = 0.2, "scale_steps" = 7.0))
-        .landing
-        .unwrap();
-    assert_eq!(landing.latest, frames(0.2));
-    assert!((landing.lowest + 0.1).abs() < 1e-6, "{}", landing.lowest);
-    assert!((landing.highest - 0.1).abs() < 1e-6, "{}", landing.highest);
+fn variations_run_has_room_for_every_change() {
+    for (delay, seconds) in [(0.0, 0.25), (0.01, 0.25), (0.1, 2.0), (0.25, 5.0)] {
+        let picture = VARIATION_PICTURE.picture(set!(VARIATION, "delay" = delay));
+        assert_eq!(picture.span, frames(seconds), "delay {delay}");
+        assert_eq!(picture.handle.unwrap().at, frames(f64::from(delay)));
+    }
+    for (steps, reach) in [(0.0, 5.0 / 120.0), (2.0, 5.0 / 120.0), (7.0, 0.1)] {
+        let run = VARIATION_PICTURE
+            .picture(set!(VARIATION, "scale_steps" = steps))
+            .run
+            .unwrap();
+        assert!((run.lowest + reach).abs() < 1e-6, "{steps} steps: {}", run.lowest);
+        assert!((run.highest - reach).abs() < 1e-6, "{steps} steps: {}", run.highest);
+    }
 }
 
-/// Chance changes nothing in Note Variation's picture: it has no mark, and
-/// the note is drawn even where Chance would drop it.
+/// Every control of Note Variation changes its picture, and with nothing
+/// varied another Seed changes nothing, as in the sound.
 #[test]
-fn chance_leaves_variations_picture_alone() {
-    let picture = |chance: f32| VARIATION_PICTURE.picture(set!(VARIATION, "chance" = chance));
-    assert_eq!(picture(0.0), picture(1.0));
+fn every_control_shows_in_variations_picture() {
+    let picture = |set: &[(ParamKey, f32)]| VARIATION_PICTURE.picture(set);
+    let rest = picture(set!(VARIATION));
+    assert_eq!(rest, picture(set!(VARIATION, "seed" = 2.0)));
+    assert_ne!(rest, picture(set!(VARIATION, "chance" = 0.5)));
+    assert_ne!(rest, picture(set!(VARIATION, "delay" = 0.01)));
+    assert_ne!(rest, picture(set!(VARIATION, "velocity" = 0.5)));
+    assert_ne!(rest, picture(set!(VARIATION, "scale_steps" = 1.0)));
+    assert_ne!(
+        picture(set!(VARIATION, "chance" = 0.5)),
+        picture(set!(VARIATION, "chance" = 0.5, "seed" = 2.0))
+    );
 }
 
 /// Every setting that a picture draws changes it.

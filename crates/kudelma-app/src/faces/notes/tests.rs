@@ -107,6 +107,48 @@ fn a_choice_stands_where_its_handle_would() {
     }
 }
 
+/// Note Variation's played pitch is in the middle of the room over its
+/// columns, whatever Scale steps is, and its bars leave velocity to them.
+#[test]
+fn a_run_stands_over_its_columns() {
+    let middle = f32::midpoint(LEVELS, 1.0);
+    for steps in [0.0, 3.0, 7.0] {
+        let (value, picture) = shown(
+            &VARIATION,
+            &[("scale_steps", steps), ("velocity", 1.0), ("chance", 0.5)],
+        );
+        assert_eq!(picture.levels.len(), picture.notes_in.len());
+        assert!(picture.levels.contains(&None), "Chance drops one of them");
+        assert!(picture.notes_in.iter().all(|note| (note.y - middle).abs() < 1e-5));
+        assert!((value.handles[0].y - middle).abs() < 1e-5);
+        for note in &picture.notes_out {
+            assert!(
+                (LEVELS - 1e-5..=1.0 + 1e-5).contains(&note.y),
+                "{steps} steps: {}",
+                note.y
+            );
+            assert_eq!(note.velocity, 1.0);
+        }
+    }
+}
+
+/// While a drag holds the axis, Note Variation's eight keys keep their
+/// places, and only the notes that come out move.
+#[test]
+fn a_held_run_keeps_its_places() {
+    let keys = |delay: f32| {
+        let node = node(&VARIATION, &[("delay", delay)]);
+        match value(&VARIATION, face(&VARIATION), &node, &around(), Some(0.5)).picture {
+            FacePicture::Notes(picture) => (picture.notes_in, picture.notes_out),
+            _ => panic!("a note picture"),
+        }
+    };
+    let (still, early) = keys(0.03);
+    let (held, late) = keys(0.2);
+    assert_eq!(still, held);
+    assert!(late[0].from > early[0].from);
+}
+
 /// A drag holds the time axis: the same bars on the held span, so the handle
 /// moves with the pointer.
 #[test]
@@ -249,20 +291,21 @@ fn each_module_says_what_it_does() {
         (
             &VARIATION,
             &[("chance", 0.8), ("delay", 0.1), ("scale_steps", 2.0)],
-            "Note Variation. Plays 80% of notes, up to 100 ms late, up to 2 scale steps away.",
-            "Example: lands in the box",
+            "Note Variation. Plays 80% of notes, up to 100 ms late, up to 2 scale steps away. \
+             7 of 8 example notes play.",
+            "Example: 7 of 8 notes play",
         ),
         (
             &VARIATION,
             &[("velocity", 0.5)],
             "Note Variation. Plays every note, up to 50% softer.",
-            "Example: up to 50% softer",
+            "Example: 8 of 8 notes play",
         ),
         (
             &VARIATION,
             &[],
             "Note Variation. Plays every note.",
-            "Example: lands as played",
+            "Example: 8 of 8 notes play",
         ),
     ];
     for (module, params, spoken, readout) in cases {

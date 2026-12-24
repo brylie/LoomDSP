@@ -99,7 +99,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 | Outputs | `pitch`, `gate`, `velocity`. |
 | Parameters | `chance`: 0 to 1, shown as a percent, default 1. `delay`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0. `velocity`: 0 to 1, shown as a percent, default 0. `scale_steps`: whole 0 to 7, default 0. `seed` ([rule 7](#rules)). `scale`: 0 Patch (default), 1 Own (rule 5). |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
-| Panel | The [note picture](module-faces.md#the-note-picture) across the top, 18 × 4. Under it one row: knobs for `chance`, `delay`, and `velocity`, then `scale_steps` and `seed` as numbers. 18 × 7. `scale` in the inspector, as on Chord. |
+| Panel | The [note picture](module-faces.md#the-note-picture) across the top, 18 × 6. Under it one row: knobs for `chance`, `delay`, and `velocity`, then `scale_steps` and `seed` as numbers. 18 × 9. `scale` in the inspector, as on Chord. |
 
 - **Each rise draws four numbers,** one from each of four streams, in the order chance, delay, velocity, pitch, on every rise, whether the note plays or not. *Why every draw every time:* the sequence stays in step with the notes, so lowering `chance` does not reshuffle the pitches and delays of the notes that still play.
 - **`chance`:** the note plays when its draw is below `chance`. At 1 every note plays; at 0 none does. A note that does not play changes no output: its gate stays low and its fall does nothing.

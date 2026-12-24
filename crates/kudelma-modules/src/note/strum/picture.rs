@@ -42,7 +42,7 @@ pub fn strum_picture(input: &NotesInput<'_>) -> NotePicture {
             .enumerate()
             .map(|(place, &note)| bar(note, start_delay(time, place, input.sample_rate)))
             .collect(),
-        landing: None,
+        run: None,
         span,
         goes_on: false,
     }

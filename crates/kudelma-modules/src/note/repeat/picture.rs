@@ -50,7 +50,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
             handle,
             notes_in: vec![bar(note, 0, span)],
             notes_out: std::iter::once(bar(note, 0, settings.length)).chain(copies).collect(),
-            landing: None,
+            run: None,
             span,
             goes_on: true,
         };
@@ -66,7 +66,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
         handle,
         notes_in: vec![bar(note, 0, key)],
         notes_out,
-        landing: None,
+        run: None,
         span: input.span(last),
         goes_on: false,
     }

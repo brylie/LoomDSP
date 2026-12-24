@@ -6,7 +6,7 @@
     reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
 )]
 
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LandingMark, NoteMark, NotesPicture};
+use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LEVELS, NoteMark, NotesPicture};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::{
     Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, NoteBar, NotesDraw, NotesInput, Tempo,
@@ -66,6 +66,7 @@ impl Around {
             patch_scale: self.scale,
             own_scale: own_scale(draw, node),
             sample_rate: self.sample_rate,
+            held: None,
         }
     }
 }
@@ -164,28 +165,27 @@ pub(crate) fn value(
         return FaceValue::default();
     };
     let params = &node.params;
-    let input = around.input(&draw, node, params);
+    let mut input = around.input(&draw, node, params);
+    input.held = held.map(|seconds| input.frames(f64::from(seconds)));
     let picture = (draw.picture)(&input);
     let seconds = held.unwrap_or_else(|| input.seconds(picture.span));
     let along = |frames: u64| input.seconds(frames) / seconds;
-    let edges = picture
-        .landing
-        .iter()
-        .flat_map(|landing| [landing.lowest, landing.highest]);
-    let [low, high] = octaves(
-        picture
-            .notes_in
-            .iter()
-            .chain(&picture.notes_out)
-            .map(|note| note.pitch)
-            .chain(edges),
-    );
-    let height = |pitch: f32| (pitch - low) / (high - low);
+    let run = picture.run.as_ref();
+    // A run shows moves away from one pitch, so it brings its own axis. A
+    // scale with nowhere to move to has none.
+    let [low, high] = run
+        .map(|run| [run.lowest, run.highest])
+        .filter(|[low, high]| low < high)
+        .unwrap_or_else(|| octaves(picture.notes_in.iter().chain(&picture.notes_out).map(|note| note.pitch)));
+    // Its columns take the bottom of the plot.
+    let floor = if run.is_some() { LEVELS } else { 0.0 };
+    let height = |pitch: f32| floor + (1.0 - floor) * (pitch - low) / (high - low);
     let mark = |note: &NoteBar, row: f32| NoteMark {
         from: along(note.start),
         to: note.end.map(along),
         y: if draw.rows { row } else { height(note.pitch) },
-        velocity: note.velocity,
+        // The columns of a run say its velocities.
+        velocity: if run.is_some() { 1.0 } else { note.velocity },
     };
     let handles: Vec<HandlePlace> = face
         .handles
@@ -217,15 +217,7 @@ pub(crate) fn value(
     let shown = NotesPicture {
         notes_in: picture.notes_in.iter().map(|note| mark(note, 1.0)).collect(),
         notes_out: picture.notes_out.iter().map(|note| mark(note, 0.0)).collect(),
-        // With nothing to move the note, there is no box to draw.
-        landing: picture
-            .landing
-            .filter(|landing| landing.latest > 0 || landing.lowest < landing.highest)
-            .map(|landing| LandingMark {
-                latest: along(landing.latest),
-                low: height(landing.lowest),
-                high: height(landing.highest),
-            }),
+        levels: run.map(|run| run.levels.clone()).unwrap_or_default(),
         rows: draw.rows,
         goes_on: picture.goes_on,
         seconds,

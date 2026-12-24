@@ -10,6 +10,10 @@ use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
+/// The share of the plot's height, from the bottom, that the columns of a
+/// picture with levels take. Its pitch axis starts above them.
+pub const LEVELS: f32 = 0.36;
+
 /// What the row a key has of its own is called.
 pub const IN: &str = "in";
 
@@ -20,8 +24,9 @@ pub struct NotesPicture {
     pub notes_in: Vec<NoteMark>,
     /// The notes that come out, filled, over the ones that go in.
     pub notes_out: Vec<NoteMark>,
-    /// The box where the note out may land.
-    pub landing: Option<LandingMark>,
+    /// The velocity that comes out for each of `notes_in`, from 0 to 1, or
+    /// `None` for one that stays silent. Empty draws no columns.
+    pub levels: Vec<Option<f32>>,
     /// True where the key has a row of its own, which "in" names.
     pub rows: bool,
     /// True when more notes follow past the picture.
@@ -69,22 +74,15 @@ impl NoteMark {
     }
 }
 
-/// The box where a note may land, from the start of the axis.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LandingMark {
-    /// Its right edge along the axis.
-    pub latest: f32,
-    /// The lowest height a note may have.
-    pub low: f32,
-    /// The highest height a note may have.
-    pub high: f32,
-}
-
 /// How high a bar at full velocity is: the token's height, or less where two
 /// bars that sound together stand closer than that, and never under the
-/// least height.
+/// least height. Over columns it is always the token's height: they show each
+/// note against the one played, and the bars may overlap.
 fn full_height(layout: &FaceLayout, picture: &NotesPicture, style: &Style) -> f32 {
     let notes = &style.faces.notes;
+    if !picture.levels.is_empty() {
+        return notes.bar;
+    }
     let all: Vec<&NoteMark> = picture.notes_in.iter().chain(&picture.notes_out).collect();
     let closest = all
         .iter()
@@ -135,8 +133,79 @@ fn clear_bar(layout: &FaceLayout, note: &NoteMark, notes: &[NoteMark], full: f32
     Rect::new(Point::new(bar.x, bar.y), Size::new(width, bar.height))
 }
 
-/// The still picture, bottom to top: the box, the notes that go in, the
-/// notes that come out, the live line, and the handle at the Full step.
+/// A straight line of a picture with levels, `width` wide.
+fn rule(layout: &FaceLayout, [from, to]: [Point; 2], colour: Color, width: f32, style: &Style) -> Segment {
+    Segment::with_width(from, to, colour, layout.area, width, style.canvas.trace.min_px)
+}
+
+/// What became of each note that goes in: a column under it, filled as high
+/// as the velocity that comes out, or an empty one and a stroke through the
+/// note where it stays silent. *Why a stroke:* a note that moved away leaves
+/// an empty outline too.
+fn levels(layout: &FaceLayout, picture: &NotesPicture, style: &Style, pictures: &mut Picture<'_>) {
+    if picture.levels.is_empty() {
+        return;
+    }
+    let notes = &style.faces.notes;
+    let floor = layout.at(0.0, 0.0).y;
+    let whole = (layout.plot.height * LEVELS - notes.bar).max(notes.thin);
+    let column = |x: f32, height: f32| Rect::new(Point::new(x, floor - height), Size::new(notes.level, height));
+    for (note, level) in picture.notes_in.iter().zip(&picture.levels) {
+        if note.from >= 1.0 {
+            continue;
+        }
+        let start = layout.at(note.from, note.y);
+        pictures.shapes.push(Shape::new(
+            column(start.x, whole),
+            notes.radius,
+            Color::TRANSPARENT,
+            style.surfaces.text_dim,
+            notes.hollow,
+        ));
+        if let Some(level) = level {
+            let height = (whole * level.clamp(0.0, 1.0)).max(notes.hollow);
+            pictures.shapes.push(Shape::new(
+                column(start.x, height),
+                notes.radius,
+                style.roles.pitch,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        } else {
+            let middle = (start.x + layout.at(note.end(), note.y).x) * 0.5;
+            let [across, up] = notes.silent.map(|size| size * 0.5);
+            let ends = [
+                Point::new(middle - across, start.y + up),
+                Point::new(middle + across, start.y - up),
+            ];
+            pictures
+                .lines
+                .push(rule(layout, ends, style.surfaces.text_dim, notes.hollow, style));
+        }
+    }
+    let ends = [layout.at(0.0, 0.0), layout.at(1.0, 0.0)];
+    pictures
+        .lines
+        .push(rule(layout, ends, style.faces.grid, style.faces.grid_width, style));
+}
+
+/// The line from the start of a run to its handle, so the handle reads as how
+/// far a note may move and not as the end of the first one.
+fn lead(layout: &FaceLayout, value: &FaceValue, style: &Style, lines: &mut Vec<Segment>) {
+    for place in value.handles.iter().filter(|place| place.shown && place.x > 0.0) {
+        let ends = [layout.at(0.0, place.y), layout.at(place.x, place.y)];
+        lines.push(rule(
+            layout,
+            ends,
+            style.surfaces.text_dim,
+            style.faces.notes.hollow,
+            style,
+        ));
+    }
+}
+
+/// The still picture, bottom to top: the notes that go in, the notes that
+/// come out, the columns, the live line, and the handle at the Full step.
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -147,22 +216,6 @@ pub(crate) fn build(
 ) {
     let notes = &style.faces.notes;
     let height = full_height(layout, picture, style);
-    if let Some(landing) = &picture.landing {
-        // Half a bar more above and below, so a note at the box's edge is
-        // inside it.
-        let (from, to) = (layout.at(0.0, landing.high), layout.at(landing.latest, landing.low));
-        let reach = height * 0.5 + notes.landing;
-        pictures.shapes.push(Shape::new(
-            Rect::new(
-                Point::new(from.x, from.y - reach),
-                Size::new((to.x - from.x).max(notes.landing), to.y - from.y + 2.0 * reach),
-            ),
-            notes.radius,
-            Color::TRANSPARENT,
-            style.surfaces.text_dim,
-            notes.landing,
-        ));
-    }
     for note in picture.notes_in.iter().filter(|note| note.from < 1.0) {
         pictures.shapes.push(Shape::new(
             hollow_bar(layout, note, height, style),
@@ -192,7 +245,11 @@ pub(crate) fn build(
             pictures,
         );
     }
+    levels(layout, picture, style, pictures);
     if full {
+        if !picture.levels.is_empty() {
+            lead(layout, value, style, pictures.lines);
+        }
         pictures.over.extend(handle_marks(layout, value, style));
     }
 }

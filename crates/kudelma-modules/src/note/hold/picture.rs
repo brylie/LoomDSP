@@ -43,7 +43,7 @@ pub fn hold_picture(input: &NotesInput<'_>) -> NotePicture {
         }),
         notes_in: vec![bar(Some(key))],
         notes_out: vec![bar((!latched).then_some(length))],
-        landing: None,
+        run: None,
         // Longer than the key, so its name has room after it.
         span: input.span(length.max(key + 1)),
         goes_on: false,
