@@ -32,7 +32,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
-repository = "https://github.com/brylie/LoomDSP"
+repository = "https://github.com/brylie/Kudelma"
 authors = ["Kudelma contributors"]
 readme = "README.md"
 

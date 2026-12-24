@@ -2,8 +2,8 @@
 
 - **Kind:** Implementation plan, written to be handed to a coding agent. It is not a decision and not a specification.
 - **Date:** 2026-11-06, at commit `6091e52`.
-- **Status (2026-11-29):** a historical record; phase 4 done. Every phase, P8 included, is done, and [#962](https://github.com/brylie/LoomDSP/pull/962) closes #683. The by-hand checks are in Manual QA (#643), with Narrator and Orca in #961 and the AccessKit listening check in #960. The living description is the [UI layer spec](../design/ui-layer.md) and the explainer [How the UI layer works](../learn/how-the-ui-layer-works.md).
-- **Issue:** [#683](https://github.com/brylie/LoomDSP/issues/683) covers the whole move, all phases.
+- **Status (2026-11-29):** a historical record; phase 4 done. Every phase, P8 included, is done, and [#962](https://github.com/brylie/Kudelma/pull/962) closes #683. The by-hand checks are in Manual QA (#643), with Narrator and Orca in #961 and the AccessKit listening check in #960. The living description is the [UI layer spec](../design/ui-layer.md) and the explainer [How the UI layer works](../learn/how-the-ui-layer-works.md).
+- **Issue:** [#683](https://github.com/brylie/Kudelma/issues/683) covers the whole move, all phases.
 - **Background:** [Our own UI stack instead of Iced](../research/2026-11-own-ui-stack-tradeoffs.md) and [the accessibility spike](../research/2026-11-a11y-beside-iced-spike.md).
 - **Decisions it touches:** [ADR-0009](../adr/0009-ui-stack-iced.md) (Iced for the UI), [ADR-0010](../adr/0010-own-patch-canvas.md) (our own canvas), [ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md) (plain-data view models), [ADR-0028](../adr/0028-app-accessibility-waits-for-iced.md) (accessibility waits for Iced).
 
@@ -233,7 +233,7 @@ The window and the loop become ours. Iced's widgets still draw the panels around
 
    While nothing is due, the loop sleeps (NFR-PERF-04, control channel rule 7).
 
-   **Not met at today's baseline:** phase 2's idle criterion asks for no redraws in 10 idle seconds, with the transport stopped or no light it drives on screen ([panels, Redraw](../design/panels.md#redraw)). On `main` at `085f217a`, `--measure-idle` on `subtractive.ron` drew 266 frames, 263 of them for meter messages that arrive while nothing plays. Since [#730](https://github.com/brylie/LoomDSP/issues/730), a scope on a still wave wakes nothing, and lights count apart from meters. On 2026-11-16, `--fake-audio --measure-idle --bench-seconds 6` on `subtractive.ron` draws 69 frames: `meters:5`, all in the first second, and `lights:56`, from the running transport's Beat light, which is a real change. With its transport stopped it draws 16 to 18 frames, none for meters or lights after the first second, and about one a second of cause `other`, which still stands between it and the criterion. Draw-time live values are still section 3, rule 7's work.
+   **Not met at today's baseline:** phase 2's idle criterion asks for no redraws in 10 idle seconds, with the transport stopped or no light it drives on screen ([panels, Redraw](../design/panels.md#redraw)). On `main` at `085f217a`, `--measure-idle` on `subtractive.ron` drew 266 frames, 263 of them for meter messages that arrive while nothing plays. Since [#730](https://github.com/brylie/Kudelma/issues/730), a scope on a still wave wakes nothing, and lights count apart from meters. On 2026-11-16, `--fake-audio --measure-idle --bench-seconds 6` on `subtractive.ron` draws 69 frames: `meters:5`, all in the first second, and `lights:56`, from the running transport's Beat light, which is a real change. With its transport stopped it draws 16 to 18 frames, none for meters or lights after the first second, and about one a second of cause `other`, which still stands between it and the criterion. Draw-time live values are still section 3, rule 7's work.
 
 ### 2.2 The winit shell
 
@@ -467,7 +467,7 @@ No view uses an Iced widget. The parity gates pass. The VoiceOver check covers t
 
 ## Phase 4: Remove Iced
 
-**Status:** done (2026-11-29). P0 to P6 are merged; P7 and P8 are in [#962](https://github.com/brylie/LoomDSP/pull/962).
+**Status:** done (2026-11-29). P0 to P6 are merged; P7 and P8 are in [#962](https://github.com/brylie/Kudelma/pull/962).
 
 Written 2026-11-25 from a read-only breakdown at `323ead6a` (rows 4d and 4e still open). The rules are in [the spec](../design/ui-layer.md): the host contract (section 9), the keys (section 1, Keys in `kudelma-ui-core`), the key order (section 6, rule 6), the end of the bridge (section 2), the harness (section 10), and the [phase 4 criteria](../design/ui-layer.md#acceptance-criteria). Brylie's decisions of 2026-11-25 and 2026-11-26 are in its decisions table.
 

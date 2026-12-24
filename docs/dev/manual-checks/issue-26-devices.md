@@ -19,7 +19,7 @@ The automated tests already cover the logic with a fake host. This script checks
 
 ## Results to report
 
-Copy this into a comment on [#26](https://github.com/brylie/LoomDSP/issues/26) for each system, and fill it in as you go.
+Copy this into a comment on [#26](https://github.com/brylie/Kudelma/issues/26) for each system, and fill it in as you go.
 
 Each step has a short name, such as `device-tests`, which the results and Notes use. Steps have names, not numbers, so a new step does not renumber the others, and two changes that each add a step do not clash. Mark a step `[x]` when it passes, and write a failure in Notes.
 

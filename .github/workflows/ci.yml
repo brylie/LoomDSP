@@ -457,7 +457,7 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: brylie/LoomDSP
+          slug: brylie/Kudelma
           files: target/coverage/lcov.info
           disable_search: true
           fail_ci_if_error: false
@@ -472,7 +472,7 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: brylie/LoomDSP
+          slug: brylie/Kudelma
           report_type: test_results
           files: ${{ steps.junit.outputs.files }}
           disable_search: true
@@ -615,7 +615,7 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: brylie/LoomDSP
+          slug: brylie/Kudelma
           files: lcov.info
           disable_search: true
           flags: loopback

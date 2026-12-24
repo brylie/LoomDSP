@@ -1,6 +1,6 @@
 # kudelma-theory
 
-Music theory from [Kudelma](https://github.com/brylie/LoomDSP): tunings, scales, snapping a pitch to a scale, chords, and melody styles. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
+Music theory from [Kudelma](https://github.com/brylie/Kudelma): tunings, scales, snapping a pitch to a scale, chords, and melody styles. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
 
 A `Tuning` divides a period, usually the octave, into up to 64 pitch classes, each an offset in cents. A `Scale` is a root and the set of classes that are in. `snap::nearest` finds the note of a scale nearest a pitch, the lower one on a tie, and `snap::below` and `snap::above` give a note's neighbours in the scale. `chord::resolve` turns a root, a shape, and a voicing (octave, inversion, and spread) into a chord's pitches, highest first, with no allocation. `melody::weight` weighs a move from one pitch to the next by a style of melody (key profile, step size, and range, from published corpus statistics), over any tuning. `scala::parse` reads a Scala `.scl` file into a tuning, and refuses a file it cannot hold with the line that broke the rule. Tunings and scales are plain `Copy` values of fixed size, so a host builds them on its control thread and reads them on its audio thread without allocating.
 

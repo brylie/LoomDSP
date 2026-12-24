@@ -71,7 +71,7 @@ With nothing in its Modulator input, the Ring Modulator plays its own sine at Fr
 
 ## 6. When a sideband folds back
 
-The sum `a + b` is higher than either input. If it passes half the sample rate, it folds back to a lower frequency, as any frequency does ([Distortion and aliasing](distortion-and-aliasing.md)). With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds, so this rarely matters. Two bright signals multiplied together fold more. Kudelma does not oversample the Ring Modulator yet; that waits for [#538](https://github.com/brylie/LoomDSP/issues/538).
+The sum `a + b` is higher than either input. If it passes half the sample rate, it folds back to a lower frequency, as any frequency does ([Distortion and aliasing](distortion-and-aliasing.md)). With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds, so this rarely matters. Two bright signals multiplied together fold more. Kudelma does not oversample the Ring Modulator yet; that waits for [#538](https://github.com/brylie/Kudelma/issues/538).
 
 ## Sources
 

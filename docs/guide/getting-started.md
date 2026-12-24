@@ -10,14 +10,14 @@ Kudelma is in early alpha. This guide covers the current source build. Check the
 
 ### Download (easiest)
 
-1. Open the [releases page](https://github.com/brylie/LoomDSP/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, or `linux-x86_64` for Linux. There is no download yet for Intel Macs or Windows; build Kudelma from source there.
+1. Open the [releases page](https://github.com/brylie/Kudelma/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, or `linux-x86_64` for Linux. There is no download yet for Intel Macs or Windows; build Kudelma from source there.
 2. Install it:
    - **macOS:** open the `.dmg` file. A window shows Kudelma and your Applications folder. Drag Kudelma onto Applications.
    - **Linux:** unpack the `.tar.gz` file with `tar -xzf`.
 3. Open Kudelma. On macOS, open it from Applications. The first time, macOS asks whether to open an app downloaded from the internet; choose **Open**. The release notes say whether a release is signed. If it is not, your system warns the first time:
    - **macOS, unsigned:** open Kudelma from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside Kudelma. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
    - **Linux:** run `./kudelma-app` in a terminal. If it does not start, run `chmod +x kudelma-app` first.
-4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/LoomDSP/library/): download `fm-feedback.ron` and open it in the app. The Linux download also has them, in its `patch-library/patches` folder.
+4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/Kudelma/library/): download `fm-feedback.ron` and open it in the app. The Linux download also has them, in its `patch-library/patches` folder.
 
 The Linux download also has a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
 
@@ -26,7 +26,7 @@ The Linux download also has a `README.txt` with these steps. To check a download
 If there is no download for your system, or you want the newest changes, you need [Rust](https://rustup.rs) 1.100 or newer.
 
 ```sh
-git clone https://github.com/brylie/LoomDSP Kudelma
+git clone https://github.com/brylie/Kudelma
 cd Kudelma
 cargo run --release -p kudelma-app -- patch-library/patches/fm-feedback.ron
 ```
@@ -136,4 +136,4 @@ Bundled examples open as untitled copies. **Save** asks where to write your copy
 
 - [Learn](../learn/README.md) explains the signals and techniques behind these patches.
 - [Module help](../modules/README.md) lists ports, parameters, and examples.
-- [Issues](https://github.com/brylie/LoomDSP/issues) is where to report a problem or ask for a module.
+- [Issues](https://github.com/brylie/Kudelma/issues) is where to report a problem or ask for a module.

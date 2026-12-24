@@ -1,6 +1,6 @@
 # kudelma-codecs
 
-Readers and writers for audio file formats, from [Kudelma](https://github.com/brylie/LoomDSP). Bytes go in and samples come out, and back. It is safe Rust with no dependencies, and it knows no files, threads, clock, or window. It reads and writes FLAC, and reads WAV. Not published yet, and the API can change until it is.
+Readers and writers for audio file formats, from [Kudelma](https://github.com/brylie/Kudelma). Bytes go in and samples come out, and back. It is safe Rust with no dependencies, and it knows no files, threads, clock, or window. It reads and writes FLAC, and reads WAV. Not published yet, and the API can change until it is.
 
 ```rust
 use kudelma_codecs::flac::{Format, Reader, Writer};
@@ -54,4 +54,4 @@ Written from published text only. No other FLAC program's source was read.
 - Microsoft and IBM, "Multimedia Programming Interface and Data Specifications 1.0", 1991, and Microsoft's documents on `WAVEFORMATEX` and `WAVEFORMATEXTENSIBLE`, for WAV.
 - J. Makhoul, "Linear Prediction: A Tutorial Review", Proceedings of the IEEE, 63(4), 1975, for the predictor that the writer chooses.
 
-The rules with a test for each are in [the specification](https://github.com/brylie/LoomDSP/blob/main/docs/design/audio-codecs.md). [How FLAC works](https://github.com/brylie/LoomDSP/blob/main/docs/learn/how-flac-works.md) explains the ideas.
+The rules with a test for each are in [the specification](https://github.com/brylie/Kudelma/blob/main/docs/design/audio-codecs.md). [How FLAC works](https://github.com/brylie/Kudelma/blob/main/docs/learn/how-flac-works.md) explains the ideas.

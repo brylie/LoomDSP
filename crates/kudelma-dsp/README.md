@@ -1,6 +1,6 @@
 # kudelma-dsp
 
-Pure DSP algorithms from [Kudelma](https://github.com/brylie/LoomDSP): filters, oscillator shapes, a phase generator, noise, a seeded random stream, Euclidean rhythms, an envelope, a slew limiter, a delay line, an all-pass, a sample reader with its loop seam, a limiter, a sample rate converter, the discrete Fourier transform, and a wavetable reader with its levels. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
+Pure DSP algorithms from [Kudelma](https://github.com/brylie/Kudelma): filters, oscillator shapes, a phase generator, noise, a seeded random stream, Euclidean rhythms, an envelope, a slew limiter, a delay line, an all-pass, a sample reader with its loop seam, a limiter, a sample rate converter, the discrete Fourier transform, and a wavetable reader with its levels. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
 
 `voice::Allocator` gives notes to up to 16 voices. It uses caller-defined
 identities, so MIDI, chord sources, and signal-driven sources share the same
@@ -47,4 +47,4 @@ An algorithm does the math and little else. These jobs are yours.
 - **Independent of block size.** There is only `tick`, so grouping samples into blocks changes nothing.
 - **Repeatable within one build.** The same input gives the same bits on the same target with the same build. Across targets or compiler versions results can differ in the last bits, because Rust does not fix the precision of `tan`, `powf`, `exp`, or `sin`. Flush-to-zero changes results too.
 
-Each module's documentation gives its sources, or says it is built from first principles. The design is in [ADR-0035](https://github.com/brylie/LoomDSP/blob/main/docs/adr/0035-pure-dsp-algorithms-in-loom-dsp.md) and the [specification](https://github.com/brylie/LoomDSP/blob/main/docs/design/dsp-algorithms.md).
+Each module's documentation gives its sources, or says it is built from first principles. The design is in [ADR-0035](https://github.com/brylie/Kudelma/blob/main/docs/adr/0035-pure-dsp-algorithms-in-loom-dsp.md) and the [specification](https://github.com/brylie/Kudelma/blob/main/docs/design/dsp-algorithms.md).

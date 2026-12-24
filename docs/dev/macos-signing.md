@@ -92,7 +92,7 @@ xcrun stapler validate /Applications/Kudelma.app
 
 - The `.dmg` for Apple Silicon (`macos-arm64`). In System Settings, General, About, a chip name such as "Apple M1" means Apple Silicon. There is no Intel download.
 - Its SHA-256, from `shasum -a 256 dist/*.dmg`, so they can check the download.
-- The note to open the disk image and drag Kudelma to Applications, and where patches are: the [patch library](https://brylie.github.io/LoomDSP/library/).
+- The note to open the disk image and drag Kudelma to Applications, and where patches are: the [patch library](https://brylie.github.io/Kudelma/library/).
 
 ## In CI
 

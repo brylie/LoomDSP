@@ -1,6 +1,6 @@
 # Official website
 
-The site at <https://brylie.github.io/LoomDSP/> is built with [Astro](https://astro.build) (MIT). It has a live front page, the [patch library](../docs/design/patch-library.md) and the [module reference](../docs/design/help-pages.md#help-on-the-website).
+The site at <https://brylie.github.io/Kudelma/> is built with [Astro](https://astro.build) (MIT). It has a live front page, the [patch library](../docs/design/patch-library.md) and the [module reference](../docs/design/help-pages.md#help-on-the-website).
 
 - `src/pages/index.astro` is the front page, and `public/style.css` is the style of every page. `src/layouts/Base.astro` holds the head, header, and footer.
 - `src/lib/featured.json` lists the patches the front page shows and plays. Their names and descriptions come from the library's data.
@@ -8,7 +8,7 @@ The site at <https://brylie.github.io/LoomDSP/> is built with [Astro](https://as
 - `src/pages/library/` holds the library's list page and patch page. They read the files `kudelma library build` writes into `public/library/` (`src/lib/library.js`), and add no words about a patch of their own: a credit's sentence, the licence's summary, and the module names all come from the data or the help pages.
 - `src/pages/modules/` has the directory and help pages. `src/lib/modules.js` reads `docs/modules/` at build time, renders the Markdown with Astro's renderer, and finds examples by matching module IDs in patch details. Edit the descriptor or the notes in the help page to change what the site says.
 - The desktop walkthrough screenshots live in `docs/images/`. The build copies them into `public/images/`, so the repository keeps one copy.
-- GitHub Pages serves the site under `/LoomDSP/`, so links go through `import.meta.env.BASE_URL` (`astro.config.mjs`).
+- GitHub Pages serves the site under `/Kudelma/`, so links go through `import.meta.env.BASE_URL` (`astro.config.mjs`).
 - Keep the writing style of the rest of the project: short, plain sentences, no em dashes. Write for musicians and sound designers, not developers. Do not name other products' modules.
 
 ## Preview locally
@@ -28,7 +28,7 @@ npm ci
 npm run dev
 ```
 
-Then open <http://localhost:4321/LoomDSP/>. `npm run build` writes the site to `site/dist/` and checks local links, module pages and playable examples. `npm run preview` serves that build.
+Then open <http://localhost:4321/Kudelma/>. `npm run build` writes the site to `site/dist/` and checks local links, module pages and playable examples. `npm run preview` serves that build.
 
 ## The live player
 
@@ -92,13 +92,13 @@ site/scripts/patch-picture.sh patch-library/patches/drifting-bed.ron docs/images
 
 ## Desktop downloads
 
-Pages reads [GitHub Releases](https://github.com/brylie/LoomDSP/releases) after the release workflow finishes uploading files. Astro builds the [download section](../docs/design/releases.md#downloads-on-the-website) from that snapshot. There is no request from a visitor's browser. The build works offline without a snapshot and links to the releases page.
+Pages reads [GitHub Releases](https://github.com/brylie/Kudelma/releases) after the release workflow finishes uploading files. Astro builds the [download section](../docs/design/releases.md#downloads-on-the-website) from that snapshot. There is no request from a visitor's browser. The build works offline without a snapshot and links to the releases page.
 
 To preview the download buttons from `site/` after preparing the library and images, run:
 
 ```sh
 export KUDELMA_RELEASES_FILE="$(mktemp)"
-gh api --paginate --slurp 'repos/brylie/LoomDSP/releases?per_page=100' | jq 'add | map(select(.draft == false))' > "$KUDELMA_RELEASES_FILE"
+gh api --paginate --slurp 'repos/brylie/Kudelma/releases?per_page=100' | jq 'add | map(select(.draft == false))' > "$KUDELMA_RELEASES_FILE"
 npm run build
 node --test scripts/releases.test.mjs
 npm run preview

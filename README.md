@@ -2,8 +2,8 @@
 
 **A free, open-source modular synthesizer and sound lab. Patch it, play it live, share it.**
 
-[![CI](https://github.com/brylie/LoomDSP/actions/workflows/ci.yml/badge.svg)](https://github.com/brylie/LoomDSP/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/brylie/LoomDSP/graph/badge.svg?token=3XZBL6OICG)](https://codecov.io/gh/brylie/LoomDSP)
+[![CI](https://github.com/brylie/Kudelma/actions/workflows/ci.yml/badge.svg)](https://github.com/brylie/Kudelma/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/brylie/Kudelma/graph/badge.svg?token=3XZBL6OICG)](https://codecov.io/gh/brylie/Kudelma)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 [![Status: early alpha](https://img.shields.io/badge/status-early%20alpha-orange.svg)](docs/product/roadmap.md)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
@@ -73,7 +73,7 @@ Modules so far: phase generator, sine, band-limited saw, noise, state variable f
 
 ### Download
 
-Get the file for your computer from the [releases page](https://github.com/brylie/LoomDSP/releases).
+Get the file for your computer from the [releases page](https://github.com/brylie/Kudelma/releases).
 
 | System | File |
 |---|---|
@@ -86,14 +86,14 @@ There is no download yet for Intel Macs or Windows, so [build it yourself](#buil
 - **macOS, unsigned build:** the release notes say whether a release is signed. If it is not, open Kudelma from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside Kudelma. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
 - **Linux:** unpack the `.tar.gz` file and run `./kudelma-app` in a terminal. Its `README.txt` has the same steps.
 
-Get a patch to start from: the Linux download has them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/LoomDSP/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
+Get a patch to start from: the Linux download has them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/Kudelma/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
 
 ### Build it yourself
 
 If there is no download for your system, or you want the newest changes, build Kudelma on your own computer. It takes three steps and no coding.
 
 1. **Install Rust**, the free tool that builds the app. Get it from [rustup.rs](https://rustup.rs) (version 1.100 or newer). On Linux, also install the ALSA development package (`libasound2-dev` on Debian and Ubuntu).
-2. **Download Kudelma.** Either run `git clone https://github.com/brylie/LoomDSP Kudelma`, or press **Code**, then **Download ZIP**, at the top of this page and unzip it. This gives you a folder named `Kudelma` (or `LoomDSP-main` from the ZIP, as the repository still has the project's first name).
+2. **Download Kudelma.** Either run `git clone https://github.com/brylie/Kudelma`, or press **Code**, then **Download ZIP**, at the top of this page and unzip it. This gives you a folder named `Kudelma` (or `Kudelma-main` from the ZIP).
 3. **Build and open it.** In a terminal, go into that folder and run:
 
 ```sh
@@ -101,7 +101,7 @@ cd Kudelma
 cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron
 ```
 
-If you used the ZIP, type `cd LoomDSP-main` instead.
+If you used the ZIP, type `cd Kudelma-main` instead.
 
 The first build takes a few minutes. Later starts are instant.
 
@@ -142,9 +142,9 @@ cargo run --release -p kudelma-cli -- stress patch-library/patches/subtractive.r
 
 Kudelma does not accept pull requests from outside the project. The maintainer and the AI agents they direct write the code and docs ([why](CONTRIBUTING.md), [AI policy](AI_POLICY.md)). You can still help a lot:
 
-- **Try it and tell us.** Patch something, then open an [issue](https://github.com/brylie/LoomDSP/issues) with what felt good and what got in the way.
+- **Try it and tell us.** Patch something, then open an [issue](https://github.com/brylie/Kudelma/issues) with what felt good and what got in the way.
 - **Report a bug**, or a doc or explainer that confused you. It will confuse the next person too.
-- **Share a patch** or tell us which modules you want next, in an issue or in [Discussions](https://github.com/brylie/LoomDSP/discussions).
+- **Share a patch** or tell us which modules you want next, in an issue or in [Discussions](https://github.com/brylie/Kudelma/discussions).
 
 ## Documentation
 
@@ -198,10 +198,10 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
 <table>
   <tbody>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/brylie"><img src="https://avatars.githubusercontent.com/u/17307?v=4&size=100" width="100px" height="100px" alt="Brylie Oxley"/><br /><sub><b>Brylie Oxley</b></sub></a><br /><a href="https://github.com/brylie/LoomDSP/commits?author=brylie" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/montionugera"><img src="https://avatars.githubusercontent.com/u/5601426?v=4&size=100" width="100px" height="100px" alt="Pasit Nusso"/><br /><sub><b>Pasit Nusso</b></sub></a><br /><a href="https://github.com/brylie/LoomDSP/commits?author=montionugera" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://www.basuoikantik.in/"><img src="https://avatars.githubusercontent.com/u/140976895?v=4&size=100" width="100px" height="100px" alt="Oikantik Basu"/><br /><sub><b>Oikantik Basu</b></sub></a><br /><a href="https://github.com/brylie/LoomDSP/commits?author=Golden007-prog" title="Code">💻</a></td>
-      <td align="center" valign="top" width="14.28%"><a href="https://github.com/jay23606"><img src="https://avatars.githubusercontent.com/u/4602056?v=4&size=100" width="100px" height="100px" alt="Jay"/><br /><sub><b>Jay</b></sub></a><br /><a href="https://github.com/brylie/LoomDSP/commits?author=jay23606" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/brylie"><img src="https://avatars.githubusercontent.com/u/17307?v=4&size=100" width="100px" height="100px" alt="Brylie Oxley"/><br /><sub><b>Brylie Oxley</b></sub></a><br /><a href="https://github.com/brylie/Kudelma/commits?author=brylie" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/montionugera"><img src="https://avatars.githubusercontent.com/u/5601426?v=4&size=100" width="100px" height="100px" alt="Pasit Nusso"/><br /><sub><b>Pasit Nusso</b></sub></a><br /><a href="https://github.com/brylie/Kudelma/commits?author=montionugera" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://www.basuoikantik.in/"><img src="https://avatars.githubusercontent.com/u/140976895?v=4&size=100" width="100px" height="100px" alt="Oikantik Basu"/><br /><sub><b>Oikantik Basu</b></sub></a><br /><a href="https://github.com/brylie/Kudelma/commits?author=Golden007-prog" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/jay23606"><img src="https://avatars.githubusercontent.com/u/4602056?v=4&size=100" width="100px" height="100px" alt="Jay"/><br /><sub><b>Jay</b></sub></a><br /><a href="https://github.com/brylie/Kudelma/commits?author=jay23606" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>

@@ -4,6 +4,6 @@ import { defineConfig } from "astro/config";
 
 export default defineConfig({
   site: "https://brylie.github.io",
-  base: "/LoomDSP/",
+  base: "/Kudelma/",
   trailingSlash: "always",
 });

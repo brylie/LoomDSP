@@ -35,7 +35,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **The design checklist.** Answer these before anything is drawn, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/LoomDSP/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
+        **The design checklist.** Answer these before anything is drawn, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/Kudelma/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
   - type: textarea
     id: anatomy
     attributes:

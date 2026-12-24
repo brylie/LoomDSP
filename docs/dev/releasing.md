@@ -65,7 +65,7 @@ Then:
    ```
 
 2. On a Mac, open the `.dmg`. Check that the install window shows Kudelma, the Applications folder, and the background between them. Drag Kudelma to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
-3. Open `subtractive.ron` (from the [patch library](https://brylie.github.io/LoomDSP/library/), or the Linux download's `patch-library/patches`), play it with a MIDI keyboard or **Hold note**, and hear sound.
+3. Open `subtractive.ron` (from the [patch library](https://brylie.github.io/Kudelma/library/), or the Linux download's `patch-library/patches`), play it with a MIDI keyboard or **Hold note**, and hear sound.
 4. On Linux, run `./kudelma-app` and `./kudelma --help` from the unpacked folder.
 
 ### If the build fails
@@ -183,11 +183,11 @@ With none of the six set, the macOS build is unsigned and the **Downloads** sect
 1. Make the `release` environment, and let only `v*` tags use it. Dry runs, and every branch, then cannot reach the secrets:
 
    ```bash
-   gh api -X PUT repos/brylie/LoomDSP/environments/release -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+   gh api -X PUT repos/brylie/Kudelma/environments/release -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
    ```
 
    ```bash
-   gh api -X POST repos/brylie/LoomDSP/environments/release/deployment-branch-policies -f name='v*' -f type=tag
+   gh api -X POST repos/brylie/Kudelma/environments/release/deployment-branch-policies -f name='v*' -f type=tag
    ```
 
 2. Set the six secrets in it. Each `gh secret set` reads the value from standard input or a hidden prompt, so it never appears in your shell history. Delete the exported `.p12` and `.p8` files afterwards.
@@ -225,7 +225,7 @@ With none of the six set, the macOS build is unsigned and the **Downloads** sect
 4. Protect the release tags, so only you can create, move, or delete a `v*` tag. Pushing a tag, or publishing a release that creates one, is then your decision alone:
 
    ```bash
-   gh api -X POST repos/brylie/LoomDSP/rulesets --input - <<EOF
+   gh api -X POST repos/brylie/Kudelma/rulesets --input - <<EOF
    {"name": "Release tags", "target": "tag", "enforcement": "active",
     "bypass_actors": [{"actor_id": $(gh api user -q .id), "actor_type": "User", "bypass_mode": "always"}],
     "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},

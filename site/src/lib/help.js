@@ -6,7 +6,7 @@ function destination(path, base) {
   if (module) return `${base}modules/${module[1]}/`;
   const patch = path.match(/^\.\.\/\.\.\/patch-library\/patches\/([\w-]+)\.ron$/);
   if (patch) return `${base}library/${patch[1]}/`;
-  return new URL(path, "https://github.com/brylie/LoomDSP/blob/main/docs/modules/").href;
+  return new URL(path, "https://github.com/brylie/Kudelma/blob/main/docs/modules/").href;
 }
 
 const renderer = createSatteriMarkdownProcessor({ syntaxHighlight: false, smartypants: false });

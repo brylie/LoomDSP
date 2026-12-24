@@ -137,7 +137,7 @@ jobs:
         shell: bash
         run: |
           # Only this step gets a token. The snapshot stays outside the public directory.
-          if gh api --paginate --slurp 'repos/brylie/LoomDSP/releases?per_page=100' |
+          if gh api --paginate --slurp 'repos/brylie/Kudelma/releases?per_page=100' |
               jq 'add | map(select(.draft == false))' > "$RUNNER_TEMP/releases.json"; then
             echo "KUDELMA_RELEASES_FILE=$RUNNER_TEMP/releases.json" >> "$GITHUB_ENV"
           else

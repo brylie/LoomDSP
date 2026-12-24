@@ -3,7 +3,7 @@
 How a module plays a recording from a phase, why a loop that follows the clock changes its pitch, why a loop clicks where it starts again and what a crossfade does there, and why a recording played faster can sound harsh. The first section is for musicians. The rest is for anyone who wants to know how a reader works.
 
 - **Kind:** explainer.
-- **Used by:** the Buffer Reader's specification ([#836](https://github.com/brylie/LoomDSP/issues/836)).
+- **Used by:** the Buffer Reader's specification ([#836](https://github.com/brylie/Kudelma/issues/836)).
 - **Related:** [Audio in a patch](audio-in-patches.md), [Phase and cycles](phase-and-cycles.md), [Delays and interpolation](delays-and-interpolation.md), [Wavetables](wavetables.md), [Hot patching](hot-patching.md).
 - **Code:** the read, the seam, and the fades are `SampleRead`, in `sample_read.rs` in `kudelma-dsp`. Its interpolation is the one the delay line uses, `interpolate::catmull_rom`. The module is not built yet.
 

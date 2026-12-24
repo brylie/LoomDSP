@@ -57,7 +57,7 @@ pub enum Kind {
 /// An icon's path data: two strings, kind [`Kind::Icon`]. The family icons
 /// and the warning triangles fill them ([#944]).
 ///
-/// [#944]: https://github.com/brylie/LoomDSP/issues/944
+/// [#944]: https://github.com/brylie/Kudelma/issues/944
 pub type Icon = (&'static str, &'static str);
 
 /// A token's value, as [`Style::visit`](crate::Style::visit) hands it out.

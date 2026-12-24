@@ -159,7 +159,7 @@ A detail file stands on its own: with it alone, a patch can be checked and opene
 
 ### The published site
 
-The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/LoomDSP/`. The Pages workflow first runs `kudelma library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
+The site is built with Astro. GitHub Pages serves it under the repository's name, so the paths below start at the site's base, `/Kudelma/`. The Pages workflow first runs `kudelma library build patch-library/patches -o <dir> --built <time>`, which writes the data files below and checks the library (rules 1 and 11). Astro then reads the index and the detail files and writes the pages.
 
 `kudelma library build` stops, naming the file, when:
 

@@ -56,7 +56,7 @@ So the EQ's curve works out the digital response of each section at the sample r
 
 There are two other known ways, and each has a cost.
 
-- **Oversampling.** Run the filter at a higher rate, as the 96 kHz row shows. This costs CPU and adds latency, so it waits for [#538](https://github.com/brylie/LoomDSP/issues/538). Even at twice the rate, the bilinear bell above is 1.2 dB short.
+- **Oversampling.** Run the filter at a higher rate, as the 96 kHz row shows. This costs CPU and adds latency, so it waits for [#538](https://github.com/brylie/Kudelma/issues/538). Even at twice the rate, the bilinear bell above is 1.2 dB short.
 - **Orfanidis's design.** It sets the gain at half the sample rate instead of fitting the peak. In the form Vicanek describes, it cannot place a bell this high with our bandwidth.
 
 Many digital equalisers simply accept the narrowing. The [research snapshot](../research/2026-12-12-spike-recovery-and-bell.md#560-the-bell-near-half-the-sample-rate) has the measurements behind the choice.

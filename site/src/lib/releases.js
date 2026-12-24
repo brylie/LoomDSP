@@ -1,7 +1,7 @@
 // Download metadata comes from GitHub Releases at build time (docs/design/releases.md).
 import { readFileSync } from "node:fs";
 
-export const releasesUrl = "https://github.com/brylie/LoomDSP/releases";
+export const releasesUrl = "https://github.com/brylie/Kudelma/releases";
 const marker = "<!-- kudelma-downloads: written by the release workflow -->";
 const stages = ["alpha", "beta", "rc"];
 const labels = ["Alpha", "Beta pre-release", "Release candidate"];
