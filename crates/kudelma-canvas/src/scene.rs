@@ -1112,37 +1112,23 @@ impl ModuleView {
     /// inside the row's focus ring (G5). An input's label moves on by the
     /// clock mark's room when it shows one.
     pub fn label_start(&self, output: bool, index: usize) -> f32 {
-        let port = if output {
-            self.outputs.get(index)
-        } else {
-            self.inputs.get(index)
-        };
-        let Some(port) = port else {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        if index >= ports.len() {
             return 0.0;
-        };
-        let mark = if !output && port.follows_transport.is_some() {
-            DARK.canvas.clock_mark.space
-        } else {
-            0.0
-        };
+        }
+        let plain = self.plain_label_start(output, index);
         if self.named_lamps(output) {
             // Past the column's cells, for every label on that side, so
             // they keep one edge (module-faces.md, The lamp column, Names).
-            return DARK.label_start(port.shape) + mark + DARK.port_lamp_room();
+            return plain + DARK.port_lamp_room();
         }
-        self.lamp_label_start()
-            .filter(|_| output)
-            .unwrap_or(DARK.label_start(port.shape) + mark)
+        self.lamp_label_start().filter(|_| output).unwrap_or(plain)
     }
 
     /// Where port `index`'s label would start with no lamp beside it.
     pub(crate) fn plain_label_start(&self, output: bool, index: usize) -> f32 {
-        let port = if output {
-            self.outputs.get(index)
-        } else {
-            self.inputs.get(index)
-        };
-        let Some(port) = port else {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        let Some(port) = ports.get(index) else {
             return 0.0;
         };
         let mark = if !output && port.follows_transport.is_some() {
