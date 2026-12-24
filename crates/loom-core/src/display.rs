@@ -31,10 +31,12 @@
 use crate::descriptor::{DisplayKind, MAX_DISPLAYS, MAX_VOICE_VALUES};
 use std::sync::atomic::{AtomicU16, AtomicU32, Ordering};
 
-/// A Gate cell's bit for the latest published value.
-const HIGH: u32 = 0b01;
-/// A Gate cell's bit for "high since the last read".
-const LATCH: u32 = 0b10;
+/// A Gate cell's low 16 bits: bit k is set while gate k was high in the
+/// latest published block.
+const HIGH: u32 = 0xFFFF;
+/// How far a Gate cell's latch bits sit above its high bits: bit k + 16 is
+/// set while gate k was high since the last read.
+const LATCH_SHIFT: u32 = 16;
 
 /// How the table stores one display value. The one place that turns a
 /// [`DisplayKind`] into a storage path, for the engine's writes and the
@@ -45,7 +47,8 @@ pub(crate) enum Cell {
     Value,
     /// A latched trigger, as float bits from 0 to 1.
     Trigger,
-    /// A gate, as the [`HIGH`] and [`LATCH`] bits.
+    /// A gate mask, as the [`HIGH`] bits and the latch bits above them
+    /// ([`LATCH_SHIFT`]).
     Gate,
 }
 
@@ -161,7 +164,7 @@ impl DisplayTable {
     pub fn latest(&self, slot: usize, index: usize) -> f32 {
         let bits = self.values(slot)[index].load(Ordering::Relaxed);
         match Latches::cell(self.latches[slot].load(Ordering::Relaxed), index) {
-            Cell::Gate => gate_value(bits & HIGH),
+            Cell::Gate => mask_value(bits & HIGH),
             Cell::Value | Cell::Trigger => f32::from_bits(bits),
         }
     }
@@ -202,7 +205,8 @@ impl DisplayTable {
 
     /// Engine: stores the values `slot`'s module wrote this block. A
     /// trigger value is latched: it only rises until the reader takes it. A
-    /// gate value sets "high" and the latch, or clears "high" only.
+    /// gate value is a mask: each gate in it sets its "high" and its latch,
+    /// and each gate not in it clears its "high" only.
     pub fn write(&self, slot: usize, values: &[f32]) {
         let latches = self.latches[slot].load(Ordering::Relaxed);
         for (i, (cell, value)) in self.values(slot).iter().zip(values).enumerate() {
@@ -217,24 +221,31 @@ impl DisplayTable {
                     cell.fetch_max(fired.to_bits(), Ordering::Release);
                 }
                 Cell::Gate => {
-                    // A module publishes 0.0 or 1.0, having decided "high"
-                    // by the engine's gate threshold when it recorded. Any
-                    // other number above 0 is taken as high; NaN as low.
-                    //
+                    // A module publishes a whole number from 0 to 65535, bit
+                    // k for gate k, having decided "high" by the engine's
+                    // gate threshold when it recorded. Anything else is a
+                    // module bug: a debug build stops, a release build
+                    // publishes 0.
+                    debug_assert!(gate_mask(*value).is_some(), "a gate value is a mask, not {value}");
+                    let mask = gate_mask(*value).unwrap_or(0);
                     // Why no short gate is lost: every write and read of a
-                    // gate cell is one read-modify-write on this one atomic,
-                    // so they all fall in one total order. A 1.0 sets the
-                    // latch, and only a read clears it, and that read
-                    // returns the latch it cleared, so it reads lit. A 0.0
-                    // clears "high" only. The worst case is one extra lit
-                    // read, when a read falls just before a 0.0. This holds
-                    // while the slot keeps its owner: a reader of the old
-                    // owner caught across a `claim` can take the new
-                    // module's first latch, as a trigger's `swap` can.
-                    if *value > 0.0 {
-                        cell.fetch_or(HIGH | LATCH, Ordering::Release);
-                    } else {
-                        cell.fetch_and(!HIGH, Ordering::Release);
+                    // gate cell is a read-modify-write on this one atomic,
+                    // so they all fall in one total order. The OR comes
+                    // first: it sets "high" and the latch of each gate in
+                    // the mask, and only a read clears a latch, and that
+                    // read returns the latch it cleared, so it reads lit.
+                    // The AND then clears "high" of each gate not in the
+                    // mask, and never touches a latch. A read between the
+                    // two sees a gate that just went low as still high: one
+                    // extra lit read, which is allowed. This holds while
+                    // the slot keeps its owner: a reader of the old owner
+                    // caught across a `claim` can take the new module's
+                    // first latch, as a trigger's `swap` can.
+                    if mask != 0 {
+                        cell.fetch_or(mask | mask << LATCH_SHIFT, Ordering::Release);
+                    }
+                    if mask != HIGH {
+                        cell.fetch_and(!(!mask & HIGH), Ordering::Release);
                     }
                 }
                 Cell::Value => cell.store(value.to_bits(), Ordering::Release),
@@ -245,8 +256,9 @@ impl DisplayTable {
     /// Controller: value `index` of module `owner` in `slot`, or 0 while the
     /// slot belongs to another module. A trigger value is taken: the cell
     /// goes back to 0, so the next read shows only triggers after this one.
-    /// A gate value is 1.0 if high now or since the last read, and the read
-    /// clears only the latch, so a gate still high reads lit next time.
+    /// A gate value is a mask of the gates high now or since the last read,
+    /// and the read clears only the latches, so a gate still high reads lit
+    /// next time.
     pub fn read(&self, slot: usize, owner: u32, index: usize, cell: Cell) -> f32 {
         if self.owners[slot].load(Ordering::Acquire) != owner {
             return 0.0;
@@ -254,7 +266,7 @@ impl DisplayTable {
         let atomic = &self.values(slot)[index];
         let value = match cell {
             Cell::Trigger => f32::from_bits(atomic.swap(0, Ordering::AcqRel)),
-            Cell::Gate => gate_value(atomic.fetch_and(!LATCH, Ordering::AcqRel)),
+            Cell::Gate => mask_value(atomic.fetch_and(HIGH, Ordering::AcqRel)),
             Cell::Value => f32::from_bits(atomic.load(Ordering::Acquire)),
         };
         // If the slot changed hands while we read, the value may belong to
@@ -267,10 +279,10 @@ impl DisplayTable {
 }
 
 impl DisplayTable {
-    /// UI thread: 1.0 if gate `index` of `slot` was high in the last block
-    /// published, else 0.0, or 0
-    /// while the slot belongs to another module. It only loads the cell, so
-    /// the latch stays for the one reader that takes it.
+    /// UI thread: the mask of the gates of display `index` of `slot` that
+    /// were high in the last block published, or 0 while the slot belongs
+    /// to another module. It only loads the cell, so the latches stay for
+    /// the one reader that takes them.
     pub(crate) fn read_now(&self, slot: usize, owner: u32, index: usize) -> f32 {
         if self.owners[slot].load(Ordering::Acquire) != owner {
             return 0.0;
@@ -279,13 +291,21 @@ impl DisplayTable {
         if self.owners[slot].load(Ordering::Acquire) != owner {
             return 0.0;
         }
-        gate_value(bits & HIGH)
+        mask_value(bits & HIGH)
     }
 }
 
-/// 1.0 if a gate cell's bits hold "high" or the latch, else 0.0.
-fn gate_value(bits: u32) -> f32 {
-    if bits & (HIGH | LATCH) != 0 { 1.0 } else { 0.0 }
+/// The mask a published gate value stands for: a whole number from 0 to
+/// 65535, bit k for gate k. `None` for any other value: NaN, a negative or
+/// infinite one, one past 65535, or one that is not whole.
+pub(crate) fn gate_mask(value: f32) -> Option<u32> {
+    (value >= 0.0 && value <= HIGH as f32 && value.fract() == 0.0).then_some(value as u32)
+}
+
+/// The mask a gate cell's bits show: each gate that is high, or was since
+/// the last read, as a whole number.
+fn mask_value(bits: u32) -> f32 {
+    ((bits & HIGH) | (bits >> LATCH_SHIFT)) as f32
 }
 
 /// Where one display value lives: a slot, the module that should own it,
