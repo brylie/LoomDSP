@@ -1968,6 +1968,36 @@ impl ModuleDescriptor {
         if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
             return Err("more than one display value for each voice".to_string());
         }
+        // A gate display gives its gate count by its range (telemetry.md,
+        // Gate values, rule 7).
+        if let Some(d) = self
+            .displays
+            .iter()
+            .find(|d| d.kind == DisplayKind::Gate && d.range.gate_count().is_none())
+        {
+            return Err(format!(
+                "display `{}`: a gate's range is 0 to 2ⁿ − 1 for n gates",
+                d.name
+            ));
+        }
+        // A light, a lamp, or any other one-value widget says one gate's
+        // "on" or "off", so only a face reads a mask of more than one.
+        let several = |name: &str| {
+            self.displays
+                .iter()
+                .any(|d| d.name == name && d.kind == DisplayKind::Gate && d.range.gate_count() > Some(1))
+        };
+        if let Some(w) = self
+            .panel
+            .widgets
+            .iter()
+            .find(|w| w.face_spec().is_none() && several(w.bind))
+        {
+            return Err(format!(
+                "panel widget `{}`: only a face reads more than one gate",
+                w.bind
+            ));
+        }
         for param in self.params {
             param.check_choices()?;
             if let Some(DbSpan::PerChoice { param: by, spans }) = param.options.db_span {

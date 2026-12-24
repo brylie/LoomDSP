@@ -228,3 +228,23 @@ fn the_sixteenth_gate_latches() {
     assert_eq!(table.read(0, 7, 0, Cell::Gate), 32_768.0);
     assert_eq!(table.read(0, 7, 0, Cell::Gate), 0.0);
 }
+
+/// Each gate of a mask read on its own takes only its own latch, so two
+/// lights of one display each see their own short gate.
+#[test]
+fn each_gate_read_alone_takes_only_its_own_latch() {
+    let table = gate_table();
+    table.write(0, &[3.0]);
+    table.write(0, &[0.0]);
+    assert_eq!(table.read_gate(0, 7, 0, 0), 1.0, "gate 0's latch");
+    assert_eq!(table.read_gate(0, 7, 0, 0), 0.0, "taken");
+    assert_eq!(table.read_gate(0, 7, 0, 1), 1.0, "gate 1's latch is still there");
+    assert_eq!(table.read_gate(0, 7, 0, 1), 0.0);
+    // A held gate stays lit through its own reads.
+    table.write(0, &[2.0]);
+    assert_eq!(table.read_gate(0, 7, 0, 1), 1.0);
+    assert_eq!(table.read_gate(0, 7, 0, 1), 1.0);
+    assert_eq!(table.read_gate(0, 7, 0, 0), 0.0);
+    // Another owner reads nothing.
+    assert_eq!(table.read_gate(0, 9, 0, 1), 0.0);
+}

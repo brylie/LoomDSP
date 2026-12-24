@@ -20,6 +20,7 @@ pub(crate) fn rows(d: &ModuleDescriptor, draw: &LampsDraw) -> usize {
     match draw.cells {
         LampCells::Count(count) => d.param_index(count).map_or(0, |i| d.params[i].max as usize),
         LampCells::Keys => LampCells::KEYS,
+        LampCells::Ports(cells) => usize::from(cells),
     }
     .min(MAX_LAMPS)
 }

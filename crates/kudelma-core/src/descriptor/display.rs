@@ -98,6 +98,30 @@ impl DisplayRange {
         format: DisplayFormat::Number { decimals: 2 },
     };
 
+    /// The range of a [`DisplayKind::Gate`] mask of `gates` gates, from 1
+    /// to 16: from 0 to 2ⁿ − 1, whole numbers, so a single gate's range is
+    /// [`DisplayRange::UNIT`]'s 0 to 1. The registry reads a Gate display's
+    /// gate count from its range (`docs/design/telemetry.md`, Gate values,
+    /// rule 7).
+    pub const fn gates(gates: u8) -> Self {
+        assert!(gates >= 1 && gates <= 16, "a gate mask holds 1 to 16 gates");
+        Self {
+            min: 0.0,
+            max: ((1_u32 << gates) - 1) as f32,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 0 },
+        }
+    }
+
+    /// The number of gates a [`DisplayKind::Gate`] mask of this range holds,
+    /// or `None` for a range no mask has: one that does not run from 0 to
+    /// 2ⁿ − 1, for n from 1 to 16.
+    pub fn gate_count(&self) -> Option<u8> {
+        let top = self.max as u32 + 1;
+        let whole = self.max.fract() == 0.0 && self.max >= 1.0 && self.max <= 65_535.0;
+        (self.min == 0.0 && whole && top.is_power_of_two()).then(|| top.trailing_zeros() as u8)
+    }
+
     /// What a readout shows for `value`. Text that does not name a number,
     /// such as for NaN, is "--", because a readout never fails.
     pub fn text(&self, value: f32) -> String {

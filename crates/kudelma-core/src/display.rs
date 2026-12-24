@@ -279,6 +279,22 @@ impl DisplayTable {
 }
 
 impl DisplayTable {
+    /// Controller: gate `gate` of gate value `index` of module `owner` in
+    /// `slot`, 1.0 if high now or since its last read, else 0.0, or 0 while
+    /// the slot belongs to another module. The read clears that gate's latch
+    /// only, so the other gates' readers still see theirs.
+    pub(crate) fn read_gate(&self, slot: usize, owner: u32, index: usize, gate: u8) -> f32 {
+        if self.owners[slot].load(Ordering::Acquire) != owner {
+            return 0.0;
+        }
+        let high = 1 << gate;
+        let bits = self.values(slot)[index].fetch_and(!(high << LATCH_SHIFT), Ordering::AcqRel);
+        if self.owners[slot].load(Ordering::Acquire) != owner {
+            return 0.0;
+        }
+        f32::from(mask_value(bits) as u32 & high != 0)
+    }
+
     /// UI thread: the mask of the gates of display `index` of `slot` that
     /// were high in the last block published, or 0 while the slot belongs
     /// to another module. It only loads the cell, so the latches stay for
@@ -323,6 +339,9 @@ pub struct DisplaySource {
     /// For a [`DisplayKind::Gate`] value read by [`DisplaySource::now`]:
     /// its last published value, without taking the latch.
     now: bool,
+    /// For a [`DisplayKind::Gate`] mask read one gate at a time, by
+    /// [`DisplaySource::gate`]: the gate's bit, from 0.
+    gate: Option<u8>,
 }
 
 impl DisplaySource {
@@ -334,6 +353,25 @@ impl DisplaySource {
             kind,
             voice: None,
             now: false,
+            gate: None,
+        }
+    }
+
+    /// Gate `gate` (from 0) of this [`DisplayKind::Gate`] mask, read on its
+    /// own as 1.0 or 0.0, in either order with [`DisplaySource::now`]. Its
+    /// read takes only that gate's latch, so each
+    /// gate of one display can have its own light, and each light sees every
+    /// short gate of its own (`docs/design/telemetry.md`, Gate values, rule
+    /// 5). Another kind is returned as it is.
+    pub fn gate(self, gate: u8) -> Self {
+        // A gate read `now` is a Level by kind, and still a mask.
+        if self.kind != DisplayKind::Gate && !self.now {
+            return self;
+        }
+        debug_assert!(gate < 16, "a gate mask holds 16 gates, not {gate}");
+        Self {
+            gate: Some(gate),
+            ..self
         }
     }
 
@@ -425,7 +463,13 @@ impl DisplayReader {
             };
         }
         if source.now {
-            return self.table.read_now(source.slot, source.owner, source.index);
+            let mask = self.table.read_now(source.slot, source.owner, source.index);
+            return source
+                .gate
+                .map_or(mask, |gate| f32::from((mask as u32 >> gate) & 1 == 1));
+        }
+        if let Some(gate) = source.gate {
+            return self.table.read_gate(source.slot, source.owner, source.index, gate);
         }
         self.table
             .read(source.slot, source.owner, source.index, Cell::of(source.kind))
