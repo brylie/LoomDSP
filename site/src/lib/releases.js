@@ -24,7 +24,8 @@ function candidate(release) {
   const prefix = `Kudelma-${version}-`;
   const mac = asset(prefix + "macos-arm64.dmg") ?? asset(prefix + "macos-arm64.zip");
   const linux = asset(prefix + "linux-x86_64.tar.gz");
-  if (!mac && !linux) return;
+  const windows = asset(prefix + "windows-x86_64.zip");
+  if (!mac && !linux && !windows) return;
   // Only the generated section can make a signing claim. Never print release Markdown.
   const notes = body?.split(marker)[1] ?? "";
   const signed = /^The macOS (?:app is|disk image and the app in it are) signed and notarised\./m.test(notes);
@@ -41,6 +42,7 @@ function candidate(release) {
     signature: signed ? "Signed and notarised" : unsigned ? "Unsigned" : null,
     mac,
     linux,
+    windows,
   };
 }
 

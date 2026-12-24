@@ -184,6 +184,23 @@ class Merge(unittest.TestCase):
         with open(self.out("lcov.info"), encoding="utf-8") as text:
             self.assertIn("LF:3\nLH:2\nend_of_record", text.read())
 
+    def test_the_report_for_codecov_has_the_same_lines_and_no_functions(self):
+        self.run_merge(self.write("a", SHARD_A), self.write("b", SHARD_B))
+        full = coverage_merge.read_lcov(self.out("lcov.info"))
+        lines = coverage_merge.read_lcov(self.out("lines.info"))
+        self.assertEqual({name: record["lines"] for name, record in lines.items()}, {name: record["lines"] for name, record in full.items()})
+        with open(self.out("lines.info"), encoding="utf-8") as text:
+            self.assertNotIn("FN", text.read())
+
+    def test_the_report_for_codecov_caps_counts_that_overflow(self):
+        """llvm gives counts just under 2^64 when threads race, and two of
+        them add up to more than 64 bits hold."""
+        huge = SHARD_A.replace("DA:1,3", f"DA:1,{2**64 - 2}")
+        self.run_merge(self.write("a", huge), self.write("b", huge))
+        name = f"{ROOT}/crates/a/src/lib.rs"
+        lines = coverage_merge.read_lcov(self.out("lines.info"))[name]["lines"]
+        self.assertEqual(lines, {1: 2**31 - 1, 2: 0, 4: 0})
+
     def test_cobertura_has_the_same_lines_under_the_root(self):
         self.run_merge(self.write("a", SHARD_A), self.write("b", SHARD_B))
         coverage = ET.parse(self.out("cobertura.xml")).getroot()

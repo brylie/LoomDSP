@@ -81,14 +81,16 @@ Get the file for your computer from the [releases page](https://github.com/bryli
 |---|---|
 | macOS, Apple Silicon (M1 and newer) | `Kudelma-...-macos-arm64.dmg` |
 | Linux | `Kudelma-...-linux-x86_64.tar.gz` |
+| Windows (experimental) | `Kudelma-...-windows-x86_64.zip` |
 
-There is no download yet for Intel Macs or Windows, so [build it yourself](#build-it-yourself) there.
+The Windows download is **experimental**: nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/Kudelma/issues) how it works for you. There is no download yet for Intel Macs, so [build it yourself](#build-it-yourself) there.
 
 - **macOS:** open the `.dmg` file. A window shows Kudelma and your Applications folder: drag Kudelma onto Applications, then open it from there. The first time, macOS asks whether to open an app from the internet; choose **Open**.
 - **macOS, unsigned build:** the release notes say whether a release is signed. If it is not, open Kudelma from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside Kudelma. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
 - **Linux:** unpack the `.tar.gz` file and run `./kudelma-app` in a terminal. Its `README.txt` has the same steps.
+- **Windows:** unpack the `.zip` file and double-click `kudelma-app.exe`. The app is not signed yet, so Windows may show **Windows protected your PC**: choose **More info**, then **Run anyway**. If Smart App Control is on, Windows can block the app completely. Please leave your protection on, and wait for a signed build.
 
-Get a patch to start from: the Linux download has them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/Kudelma/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
+Get a patch to start from: the Linux and Windows downloads have them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/Kudelma/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
 
 ### Build it yourself
 

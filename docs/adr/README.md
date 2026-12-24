@@ -148,8 +148,9 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0094](0094-a-plain-value-may-be-played-and-modulated.md) | A plain value may be played and modulated too | Accepted |
 | [0095](0095-a-port-range-may-follow-a-choice.md) | A port's range may follow a choice on its own module | Accepted |
 | [0096](0096-an-empty-step-shows-a-faint-dot.md) | An empty step shows a faint dot | Accepted |
-| [0097](0097-versions-and-what-a-release-promises.md) | Versions, release candidates, and what a release promises | Accepted |
+| [0097](0097-versions-and-what-a-release-promises.md) | Versions, release candidates, and what a release promises (no Windows download superseded by ADR-0102) | Accepted |
 | [0098](0098-the-interface-is-set-in-a-bundled-font.md) | The interface is set in a bundled font | Accepted |
 | [0099](0099-the-project-is-named-kudelma.md) | The project is named Kudelma | Accepted |
 | [0100](0100-built-in-ids-start-with-core.md) | Built-in IDs start with core | Accepted |
+| [0102](0102-windows-gets-an-experimental-download.md) | Windows gets an experimental download | Accepted |
 <!-- adr-index end -->

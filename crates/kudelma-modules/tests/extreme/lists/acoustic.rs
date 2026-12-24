@@ -66,7 +66,6 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::BOWED_STRING, "arm"), BOW_MOVES_ON),
     (input!(acoustic::CYMBAL, "gate"), PLATES_RING),
     (input!(acoustic::CYMBAL, "velocity"), PLATES_RING),
-    (input!(acoustic::CYMBAL, "pedal"), PLATES_RING),
     (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),

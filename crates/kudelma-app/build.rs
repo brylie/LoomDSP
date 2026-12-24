@@ -1,8 +1,11 @@
-//! Bundles module notes for the offline help view.
+//! Bundles module notes for the offline help view, and gives the Windows
+//! program its icon.
 
 use std::{env, fs, path::PathBuf};
 
 fn main() {
+    #[cfg(windows)]
+    windows_icon();
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("manifest directory"));
     let pages = root.join("../../docs/modules");
     println!("cargo:rerun-if-changed={}", pages.display());
@@ -27,4 +30,18 @@ fn main() {
         generated,
     )
     .expect("write bundled page map");
+}
+
+/// Puts the app icon and the product name into the Windows program, where
+/// Explorer and the taskbar read them (docs/design/releases.md, Downloads).
+#[cfg(windows)]
+fn windows_icon() {
+    let icon = "../../packaging/windows/kudelma.ico";
+    println!("cargo:rerun-if-changed={icon}");
+    winresource::WindowsResource::new()
+        .set_icon(icon)
+        .set("ProductName", "Kudelma")
+        .set("FileDescription", "Kudelma")
+        .compile()
+        .expect("the Windows icon");
 }

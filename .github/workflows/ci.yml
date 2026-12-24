@@ -437,6 +437,7 @@ jobs:
           name: coverage
           path: |
             target/coverage/lcov.info
+            target/coverage/lines.info
             target/coverage/cobertura.xml
             target/coverage/coverage.txt
       # Only this step and the uploads see the Codecov token. This job runs
@@ -453,12 +454,14 @@ jobs:
       # upload, the merged report, so `after_n_builds` in codecov.yml still
       # counts this job and the loopback job.
       - name: Upload to Codecov
-        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && hashFiles('target/coverage/lcov.info') != '' }}
+        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && hashFiles('target/coverage/lines.info') != '' }}
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: brylie/Kudelma
-          files: target/coverage/lcov.info
+          # Lines only: Codecov never finished reading the full report
+          # (scripts/coverage_merge.py says why).
+          files: target/coverage/lines.info
           disable_search: true
           fail_ci_if_error: false
       # Every shard's JUnit report, and the sweeps', also after a test failure, so Codecov

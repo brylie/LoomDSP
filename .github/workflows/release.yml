@@ -72,18 +72,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ADR-0097: Apple Silicon and Linux only. There is no Windows
-        # certificate, and no Windows computer or Intel Mac to check a
-        # release on. To add them back:
+        # ADR-0097: no Intel Mac, because there is none to check a release
+        # on. To add it back:
         #   { os: macos, arch: x86_64, runner: macos-15-intel }
-        #   { os: windows, arch: x86_64, runner: windows-latest }
-        # and the Windows step in scripts/package-release.sh is ready.
+        # ADR-0102: Windows is experimental and unsigned.
         include:
           # macos-latest is Apple Silicon.
           - { os: macos, arch: arm64, runner: macos-latest }
           # The oldest Ubuntu runner, so the binary works with the C library
           # of more Linux systems.
           - { os: linux, arch: x86_64, runner: ubuntu-22.04 }
+          - { os: windows, arch: x86_64, runner: windows-latest }
     defaults:
       run:
         shell: bash
@@ -106,6 +105,10 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_DEBUG: "0"
           CARGO_PROFILE_RELEASE_STRIP: debuginfo
+          # Link Microsoft's C runtime into the Windows binaries, so they
+          # start on a computer that never installed it. Cargo reads this
+          # only for the Windows target.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release -p kudelma-app -p kudelma-cli
       # Runs the binary that was just built, with no audio device and no
       # window, so a build that cannot start fails here and not on a user's
@@ -117,6 +120,31 @@ jobs:
           head -c 1 ui.json | grep -q '{'
           "$bin/kudelma" render patch-library/patches/subtractive.ron -o smoke.wav --note 60
           test -s smoke.wav
+
+      # After a double-click the app has no console, so a failed start must
+      # say why in a message box (docs/design/releases.md, First launch).
+      # Windows has no Metal, so asking for it alone leaves the app without
+      # graphics. Start-Process gives the app no standard error, as a
+      # double-click does.
+      - name: A failed start shows a message
+        if: matrix.os == 'windows'
+        shell: pwsh
+        env:
+          WGPU_BACKEND: metal
+        run: |
+          $wanted = 'Kudelma could not start'
+          $app = Start-Process target/release/kudelma-app.exe -PassThru
+          $title = ''
+          foreach ($i in 1..60) {
+            $app.Refresh()
+            if ($app.HasExited) { break }
+            $title = $app.MainWindowTitle
+            if ($title -eq $wanted) { break }
+            Start-Sleep -Milliseconds 500
+          }
+          if (-not $app.HasExited) { $app.Kill() }
+          Write-Output "The window's title: '$title'"
+          if ($title -ne $wanted) { exit 1 }
 
       # Fills a temporary keychain with the Developer ID certificate and a
       # notarytool profile, and names them for scripts/sign-macos.sh, which
@@ -236,6 +264,7 @@ jobs:
           path: |
             dist/Kudelma-*.dmg
             dist/Kudelma-*.tar.gz
+            dist/Kudelma-*.zip
             dist/macos-signing.txt
           if-no-files-found: error
 
@@ -256,7 +285,7 @@ jobs:
           merge-multiple: true
       - name: Checksums
         working-directory: dist
-        run: sha256sum Kudelma-*.dmg Kudelma-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: sha256sum Kudelma-*.dmg Kudelma-*.tar.gz Kudelma-*.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Upload and note
         env:
           GH_TOKEN: ${{ github.token }}
@@ -264,7 +293,7 @@ jobs:
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          gh release upload "$TAG" dist/Kudelma-*.dmg dist/Kudelma-*.tar.gz dist/SHA256SUMS.txt \
+          gh release upload "$TAG" dist/Kudelma-*.dmg dist/Kudelma-*.tar.gz dist/Kudelma-*.zip dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --clobber
           signed=$(cat dist/macos-signing.txt 2>/dev/null || echo false)
           marker="<!-- kudelma-downloads: written by the release workflow -->"
@@ -281,13 +310,16 @@ jobs:
             echo "$marker"
             echo "## Downloads"
             echo
-            echo "macOS on Apple Silicon, and Linux on x86_64. On other systems, build from source. Check a download against \`SHA256SUMS.txt\`."
+            echo "macOS on Apple Silicon, and Linux and Windows on x86_64. On other systems, build from source. Check a download against \`SHA256SUMS.txt\`."
             echo
             if [ "$signed" = true ]; then
               echo "The macOS disk image and the app in it are signed and notarised. Open the image and drag Kudelma to Applications."
             else
               echo "**The macOS app is not signed.** macOS warns the first time you open it. The getting-started guide has the steps."
             fi
+            echo
+            # ADR-0102: these words stay until a person has checked Windows.
+            echo "**The Windows download is experimental and not signed.** Nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/Kudelma/issues) how it works for you. Windows may show \"Windows protected your PC\": choose **More info**, then **Run anyway**. Smart App Control, where it is on, can block the app. Please leave your protection on, and wait for a signed build."
             echo
             # ADR-0097: the promise about patches starts at 1.0.0.
             if [ "$PRERELEASE" = true ]; then

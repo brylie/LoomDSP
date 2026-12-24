@@ -65,7 +65,15 @@ pub struct Ring<const N: usize> {
     /// How loud each mode is heard.
     gain: [f32; N],
     rate: f32,
+    /// One bit for each block of [`LANES`] modes of the wide ring, set when
+    /// every mode in it stands at exactly 0, so [`tick_wide`](Self::tick_wide)
+    /// can skip it until the next push. Only [`rest_wide`](Self::rest_wide)
+    /// sets a bit, and the first 64 blocks have one.
+    asleep: u64,
 }
+
+/// How many modes the wide ring adds side by side.
+const LANES: usize = 16;
 
 impl<const N: usize> Ring<N> {
     /// Silent modes.
@@ -81,6 +89,7 @@ impl<const N: usize> Ring<N> {
             takes: [1.0; N],
             gain: zero,
             rate,
+            asleep: 0,
         }
     }
 
@@ -145,6 +154,9 @@ impl<const N: usize> Ring<N> {
     #[inline]
     pub fn hit(&mut self, k: usize, push: f32) {
         self.re[k] += push;
+        if k / LANES < 64 {
+            self.asleep &= !(1 << (k / LANES));
+        }
     }
 
     /// Length of the smallest prefix containing every moving mode.
@@ -176,6 +188,24 @@ impl<const N: usize> Ring<N> {
         }
     }
 
+    /// [`rest`](Self::rest), for a ring played with
+    /// [`tick_wide`](Self::tick_wide): it also marks each block of modes that
+    /// all stand at exactly 0, which stays 0 until a push, so the wide ring
+    /// skips it. Skipping adds no sound that turning would have added, so it
+    /// changes no bit. A ring rested this way is played with `tick_wide`
+    /// alone.
+    #[inline]
+    pub fn rest_wide(&mut self) {
+        self.rest();
+        let (re, _) = self.re.as_chunks::<LANES>();
+        let (im, _) = self.im.as_chunks::<LANES>();
+        for (c, (re, im)) in re.iter().zip(im).enumerate().take(64) {
+            if re.iter().chain(im).all(|&part| part == 0.0) {
+                self.asleep |= 1 << c;
+            }
+        }
+    }
+
     /// The next sample. `push` drives every mode, and every mode keeps `keep`
     /// of its height: 1, or less while something touches the solid.
     #[inline]
@@ -187,6 +217,7 @@ impl<const N: usize> Ring<N> {
     /// many costs no more than the modes it uses. The others stand still.
     #[inline]
     pub fn tick_first<const M: usize>(&mut self, push: f32, keep: f32) -> f32 {
+        debug_assert_eq!(self.asleep, 0, "a ring rested for the wide ring is played wide");
         let mut out = [0.0; M];
         for k in 0..M.min(N) {
             let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
@@ -209,20 +240,31 @@ impl<const N: usize> Ring<N> {
     pub fn tick_wide(&mut self, push: f32, keep: f32) -> f32 {
         // Nothing touches the solid most of the time, and a mode that keeps
         // all of its height needs no multiply for it. Times 1 changes no bit,
-        // so both ways give the same sound.
-        if keep == 1.0 {
-            self.wide::<false>(push, keep)
-        } else {
-            self.wide::<true>(push, keep)
+        // so both ways give the same sound. With no push, the push's term is
+        // left out too: adding a push of 0 changes no bit either.
+        // A ring with no block asleep, or one being pushed, which wakes them
+        // all, needs no test for sleep in each block.
+        match (keep == 1.0, push == 0.0, self.asleep != 0) {
+            (true, true, true) => self.wide::<false, false, true>(push, keep),
+            (true, true, false) => self.wide::<false, false, false>(push, keep),
+            (true, false, _) => self.wide::<false, true, false>(push, keep),
+            (false, true, true) => self.wide::<true, false, true>(push, keep),
+            (false, true, false) => self.wide::<true, false, false>(push, keep),
+            (false, false, _) => self.wide::<true, true, false>(push, keep),
         }
     }
 
     /// [`tick_wide`](Self::tick_wide), with the multiply by `keep` left out
-    /// when `KEPT` is false.
+    /// when `KEPT` is false, the push's term when `PUSHED` is false, and the
+    /// blocks asleep skipped when `SLEEPY` is true.
     #[inline]
-    fn wide<const KEPT: bool>(&mut self, push: f32, keep: f32) -> f32 {
-        const LANES: usize = 16;
+    fn wide<const KEPT: bool, const PUSHED: bool, const SLEEPY: bool>(&mut self, push: f32, keep: f32) -> f32 {
         let mut sums = [0.0; LANES];
+        // A push wakes every block; with none, a sleeping block stays at 0.
+        if PUSHED {
+            self.asleep = 0;
+        }
+        let asleep = self.asleep;
         let whole = N / LANES * LANES;
         let (re, _) = self.re.as_chunks_mut::<LANES>();
         let (im, _) = self.im.as_chunks_mut::<LANES>();
@@ -231,12 +273,19 @@ impl<const N: usize> Ring<N> {
         let (takes, _) = self.takes.as_chunks::<LANES>();
         let (gain, _) = self.gain.as_chunks::<LANES>();
         for c in 0..whole / LANES {
+            if SLEEPY && c < 64 && asleep & (1 << c) != 0 {
+                continue;
+            }
             let (re, im) = (&mut re[c], &mut im[c]);
             let (cos, sin, takes, gain) = (&cos[c], &sin[c], &takes[c], &gain[c]);
             for j in 0..LANES {
                 let (r, i) = (re[j], im[j]);
                 let next = sin[j] * r + cos[j] * i;
-                let turned = cos[j] * r - sin[j] * i + takes[j] * push;
+                let turned = if PUSHED {
+                    cos[j] * r - sin[j] * i + takes[j] * push
+                } else {
+                    cos[j] * r - sin[j] * i
+                };
                 (re[j], im[j]) = if KEPT {
                     (turned * keep, next * keep)
                 } else {
@@ -246,7 +295,8 @@ impl<const N: usize> Ring<N> {
             }
         }
         for k in whole..N {
-            let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
+            let turned = self.cos[k] * self.re[k] - self.sin[k] * self.im[k];
+            let re = if PUSHED { turned + self.takes[k] * push } else { turned };
             let im = self.sin[k] * self.re[k] + self.cos[k] * self.im[k];
             (self.re[k], self.im[k]) = if KEPT { (re * keep, im * keep) } else { (re, im) };
             sums[0] += im * self.gain[k];
