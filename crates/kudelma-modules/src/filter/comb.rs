@@ -187,6 +187,11 @@ static FACE: FaceSpec = FaceSpec {
 /// The highest frequency a face shows, so its teeth end there.
 const FACE_TOP_HZ: f32 = 20_000.0;
 
+/// How far past the top of the face its turns go on, as a ratio, so the face
+/// knows the width of the last tooth on it. The teeth crowd from about the
+/// ninth, and the tenth is 10 / 9 of it.
+const PAST_TOP: f32 = 1.15;
+
 /// The frequency the comb tunes to for a pitch: no lower than its line
 /// holds, and no higher than a third of the sample rate, because the line's
 /// shortest delay is three samples (rule 17).
@@ -216,10 +221,12 @@ fn magnitude(params: &[f32], _response: usize, at_hz: f32, sample_rate: f32) -> 
     })
 }
 
-/// Every peak and floor of the Comb Filter's teeth on the face, in Hz.
+/// Every peak and floor of the Comb Filter's teeth on the face, in Hz, and
+/// those of the next tooth past it.
 fn turns(params: &[f32], sample_rate: f32) -> Vec<f32> {
     tuned(params, sample_rate).map_or_else(Vec::new, |(form, hz, amount, damping)| {
-        comb::turns(form, hz, amount, damping, sample_rate, FACE_TOP_HZ).collect()
+        let top = FACE_TOP_HZ.min(sample_rate * 0.5) * PAST_TOP;
+        comb::turns(form, hz, amount, damping, sample_rate, top).collect()
     })
 }
 

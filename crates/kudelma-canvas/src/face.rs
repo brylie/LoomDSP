@@ -374,10 +374,10 @@ pub struct FaceCurve {
     /// to 1, and its height, from 0 at the bottom to 1 at the top, and past
     /// them where the response is.
     pub points: Vec<[f32; 2]>,
-    /// For a curve with many teeth, the span behind its line: columns from
-    /// left to right, each its left and right places across the axis and
-    /// its lowest and highest heights. Empty for the rest (module-faces.md,
-    /// A curve with many teeth).
+    /// Where a curve's teeth crowd, the fill under the line of its peaks:
+    /// columns from left to right, each its left and right places across the
+    /// axis, its lowest height, and the line's. Empty for the rest
+    /// (module-faces.md, A curve with many teeth).
     pub columns: Vec<[f32; 4]>,
 }
 
@@ -972,9 +972,9 @@ pub(crate) fn build(
     }
 }
 
-/// The span behind a curve with many teeth, a box per column, cut to the
-/// plot. A column the line covers by itself has none, so a curve whose teeth
-/// are far apart is a line alone (module-faces.md, A curve with many teeth).
+/// The fill where a curve's teeth crowd, a box per column, cut to the plot. A
+/// column the line covers by itself has none (module-faces.md, A curve with
+/// many teeth).
 fn column_shapes(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
     let line = style.faces.curve.width;
     curve

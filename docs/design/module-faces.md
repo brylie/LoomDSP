@@ -269,14 +269,16 @@ The minimum sizes are pixels at 100% zoom, which `kudelma-core` does not know. S
 
 #### A curve with many teeth
 
-A comb's curve has up to 1,000 peaks on the axis, far more than it has points, so even points would draw teeth that are not there. A module with such a curve names every place where it turns (`turns`), and the face draws it column by column:
+A comb's curve has up to 1,000 peaks on the axis, far more than it has points, so even points would draw teeth that are not there. A module with such a curve names every place where it turns (`turns`), each peak and each floor by turns, and the face draws them by the room they have. The axis is **240 columns** wide, about one for each pixel at 100% zoom:
 
-- **240 columns** cross the axis, about one for each pixel at 100% zoom. The count is fixed, so the cost does not grow with the teeth.
-- **The line runs through the highest level in each column,** at its true place, so every peak of the line is a peak of the sound.
-- **Behind the line, each column is filled from its lowest to its highest level,** in the Audio colour at `faces.curve.fill_alpha`, cut to the plot. A column the line covers by itself has no fill.
-- **There is no threshold.** Where the teeth are far apart the picture is a line, and where they crowd it becomes a filled shape by itself. The shape's top and foot are the real levels of the peaks and the floors, so its edges are smooth.
+- **The line goes through every peak and floor where the teeth stand at least 4 columns apart.** Each stands at its true place, worked out from the frequency and not from the columns. A floor below the axis ends on its bottom edge (Past the axis, below). *Why 4:* a tooth needs a peak, two flanks, and a floor, and with fewer columns the line would dip to uneven depths that are not in the sound.
+- **Where they stand closer, the line joins the peaks, and the fill shows the depth.** The fill reaches from the lowest level in each column up to the line. A column the line covers by itself has no fill. With damping, the line falls as the peaks do.
+- **It changes over at a peak,** the last one whose tooth has room, so the line has no step. A curve whose teeth all have room has no fill. Without damping, the Comb Filter's change stays at the same tooth at every frequency, the ninth peak, because a tooth's width on a log axis depends only on its number.
+- **The module names the turns a little past the axis too,** so the last tooth's width is known, and no tooth flips between the two drawings as its neighbour passes the right edge. The line goes on from the last peak to the edge toward the next peak, not down to the floor that may be there.
+- **The fill is the Audio colour at `faces.curve.fill_alpha`,** cut to the plot. It is at least 3:1 on the well, because it alone shows the depth (WCAG 2.2, SC 1.4.11), and the line is at least 3:1 on the fill.
+- **The cost does not grow with the teeth:** the crowded line has at most one point in each column, the highest peak there.
 
-*Why the line keeps to the top:* the peaks are what a player hears, and a line that went down into every gap would fill the crowded end with one flat colour.
+*Why the crowded line keeps to the top:* the peaks are what a player hears, and a line that went down into every gap would fill the crowded end with one flat colour.
 
 **Past the axis.** Where a response leaves the axis, its line ends on the edge at its own slope, at the top and at the bottom. A line whose stroke still touches the edge, so at most half its own width past it, is drawn on the edge; past that it is cut, and nothing is drawn along the edge. Half the width is in the tile's own units, the stroke at 100% zoom, so the cut does not move with the zoom. *Why:* a line along an edge would state a level that is not there, but a shelf at exactly the axis' maximum, or a rounding error over it, is on the axis and must not come and go. A point of the curve keeps its height to one graph past the edge, so a part that goes further, such as a notch that falls to minus infinity, meets the edge less steeply than it does. A handle that sits on a curve stays on the graph, and its readout and spoken line give its value where the line is cut. Tests: `a_line_ends_on_the_edge_at_its_own_slope`, `a_line_whose_stroke_touches_the_edge_is_drawn_on_it`, `half_a_stroke_is_the_lines_own`, `a_shelf_at_the_top_of_the_axis_is_one_line`, `a_handle_whose_line_is_cut_still_gives_its_value`, `a_response_past_the_axis_keeps_its_height`, `every_level_has_a_finite_height`.
 

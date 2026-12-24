@@ -221,8 +221,9 @@ pub fn magnitude_db(form: Form, frequency_hz: f32, amount: f32, damping: f32, at
     super::to_db(magnitude as f32)
 }
 
-/// Where the comb's magnitude turns, in Hz, low to high, up to `highest_hz`
-/// and half the sample rate: each peak and each floor between two peaks, by
+/// Where the comb's magnitude turns, in Hz, low to high, up to `highest_hz`,
+/// also past half the sample rate, where a picture asks how wide its last
+/// tooth is: each peak and each floor between two peaks, by
 /// turns, for the same arguments as [`Settings::new`]. They are where the
 /// whole delay, the line's and the damping filter's, is a whole number of
 /// half cycles. Without damping they are exact; with it, the damping's own
@@ -239,7 +240,6 @@ pub fn turns(
     let s = Settings::new(form, frequency_hz, amount, damping, sample_rate);
     let pole = f64::from(s.pole);
     let to_hz = f64::from(sample_rate) / core::f64::consts::TAU;
-    let highest = highest_hz.min(sample_rate * 0.5);
     // The phase the delayed path turns by at `omega`. It only rises, because
     // the line is longer than the damping filter's phase ever falls by.
     let turned = move |omega: f64| omega * s.line_samples + damper_delay(pole, omega) * omega;
@@ -266,7 +266,7 @@ pub fn turns(
             // frequency itself is kept.
             (high * to_hz) as f32
         })
-        .take_while(move |&hz| hz <= highest)
+        .take_while(move |&hz| hz <= highest_hz)
 }
 
 #[cfg(test)]

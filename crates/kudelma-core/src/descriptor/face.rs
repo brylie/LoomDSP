@@ -185,11 +185,11 @@ pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
 pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
 
 /// Where a response curve turns, in Hz, low to high: every peak and every
-/// floor of a curve that may have more of them than it has points, as the
-/// Comb Filter's teeth. The module's parameter values and the sample rate.
-/// The face draws such a curve column by column, from its lowest to its
-/// highest level in each (module-faces.md, A curve with many teeth). It runs
-/// on the control thread, with the magnitude.
+/// floor, by turns, of a curve that may have more of them than it has points,
+/// as the Comb Filter's teeth. The module's parameter values and the sample
+/// rate. The face draws each tooth that has room, and the line of the peaks
+/// over a fill where they crowd (module-faces.md, A curve with many teeth).
+/// It runs on the control thread, with the magnitude.
 pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
 
 /// What a ruler of a number line reads in, for its tick labels and its

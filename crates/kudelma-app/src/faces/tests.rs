@@ -1633,12 +1633,15 @@ fn the_combs_handle_takes_the_modes_own_amount() {
 }
 
 /// Every peak of a Comb Filter reaches its full level on its face, 0 dB with
-/// no damping, however close the teeth are, and the columns reach down to
-/// its floors, so no tooth is missed (module-faces.md, A curve with many
-/// teeth).
+/// no damping, however close the teeth are, and every floor its own: on the
+/// line where the teeth have room, and as the foot of the fill where they
+/// crowd (module-faces.md, A curve with many teeth).
 #[test]
 fn the_combs_teeth_are_all_drawn() {
     let zero = height(0.0, [-48.0, 24.0]);
+    // A floor is 0.1 / 1.9 of a peak, -25.6 dB.
+    let foot = height(20.0 * (0.1f32 / 1.9).log10(), [-48.0, 24.0]);
+    let near = |level: f32, expected: f32| (level - expected).abs() < 1e-3;
     for frequency in [20.0, 220.0, 5_000.0] {
         let shown = comb(&[("frequency", frequency), ("feedback", 0.9), ("damping", 0.0)]);
         let curve = &shown.curves[0];
@@ -1646,25 +1649,94 @@ fn the_combs_teeth_are_all_drawn() {
             curve.points.windows(2).all(|pair| pair[0][0] < pair[1][0]),
             "left to right"
         );
-        assert_eq!(curve.columns.len(), teeth::COLUMNS, "a fixed count, however many teeth");
-        assert!(curve.points.len() <= teeth::COLUMNS + 2);
-        for peak in 1..=(20_000.0 / frequency) as usize {
-            let x = axis_position(frequency * peak as f32);
-            let column = curve
-                .columns
+        assert!(curve.points.len() <= 2 * teeth::COLUMNS, "however many teeth");
+        let crowded = curve.columns.first().map_or(1.0, |column| column[0]);
+        assert_eq!(curve.columns.is_empty(), frequency == 5_000.0, "four teeth have room");
+        let on_line = |x: f32, level: f32| {
+            curve
+                .points
                 .iter()
-                .find(|column| x <= column[1])
-                .unwrap_or(&curve.columns[teeth::COLUMNS - 1]);
-            assert!(
-                (column[3] - zero).abs() < 1e-3,
-                "{frequency} Hz, peak {peak}: {column:?}"
-            );
+                .any(|point| (point[0] - x).abs() < 1e-4 && near(point[1], level))
+        };
+        assert!(
+            curve
+                .points
+                .iter()
+                .filter(|point| point[0] >= crowded)
+                .all(|point| crowded == 1.0 || near(point[1], zero)),
+            "{frequency} Hz: no dip among crowded teeth"
+        );
+        for tooth in 1..(20_000.0 / frequency) as usize {
+            let [peak, floor] = [0.0, 0.5].map(|half| axis_position(frequency * (tooth as f32 + half)));
+            if floor < crowded {
+                assert!(on_line(peak, zero), "{frequency} Hz, peak {tooth}");
+                assert!(on_line(floor, foot), "{frequency} Hz, floor {tooth}");
+            } else {
+                let column = curve.columns.iter().find(|column| floor <= column[1]).unwrap();
+                assert!(near(column[2], foot), "{frequency} Hz, floor {tooth}: {column:?}");
+                assert!(near(column[3], zero), "{frequency} Hz, tooth {tooth}: {column:?}");
+            }
         }
-        // A floor is 0.1 / 1.9 of a peak, -25.6 dB.
-        let floor = height(20.0 * (0.1f32 / 1.9).log10(), [-48.0, 24.0]);
-        let x = axis_position(frequency * 1.5);
-        let column = curve.columns.iter().find(|column| x <= column[1]).unwrap();
-        assert!((column[2] - floor).abs() < 1e-3, "{frequency} Hz: {column:?}, {floor}");
+    }
+}
+
+/// As Frequency moves slowly, the place where the line changes from the teeth
+/// to their peaks stays at one tooth, at that peak's full height, and glides
+/// with it, also while the last teeth leave the right edge. So no tooth
+/// flips between the two drawings (module-faces.md, A curve with many teeth).
+#[test]
+fn the_change_to_the_peaks_never_jumps() {
+    let zero = height(0.0, [-48.0, 24.0]);
+    let step = 1.000_5f32;
+    // Low, then past the frequency whose tenth and ninth peaks leave the axis.
+    for (feedback, tooth) in [(0.9, 9.0), (-0.9, 8.5)] {
+        for (low, high) in [(60.0, 66.0), (1_900.0, 2_500.0)] {
+            let (mut frequency, mut edge) = (low, None::<f32>);
+            while frequency < high {
+                let shown = comb(&[("frequency", frequency), ("feedback", feedback)]);
+                let curve = &shown.curves[0];
+                let on_axis = tooth * frequency < 20_000.0 * 0.999_9;
+                if on_axis {
+                    let change = curve.columns[0][0];
+                    let expected = axis_position(tooth * frequency);
+                    assert!(
+                        (change - expected).abs() < 1e-4,
+                        "{frequency} Hz: at {change}, not {expected}"
+                    );
+                    for point in curve.points.iter().filter(|point| point[0] >= change) {
+                        assert!((point[1] - zero).abs() < 1e-3, "{frequency} Hz: {point:?}");
+                    }
+                }
+                let end = curve.points.last().unwrap()[1];
+                if let Some(before) = edge {
+                    assert!(
+                        (end - before).abs() < 0.06,
+                        "{frequency} Hz: the edge from {before} to {end}"
+                    );
+                }
+                edge = Some(end);
+                frequency *= step;
+            }
+        }
+    }
+}
+
+/// A notch of full depth goes to silence, past the bottom of the axis, so the
+/// line itself reaches the edge there, with no fill below a line that stops
+/// halfway (module-faces.md, A curve with many teeth).
+#[test]
+fn a_full_notch_reaches_the_bottom_of_the_axis() {
+    let shown = comb(&[("form", 1.0), ("frequency", 220.0), ("depth", 1.0), ("damping", 0.0)]);
+    let curve = &shown.curves[0];
+    let crowded = curve.columns[0][0];
+    for notch in [0.5, 1.5, 2.5] {
+        let x = axis_position(220.0 * notch);
+        assert!(x < crowded, "notch {notch} has room");
+        let reaches = curve
+            .points
+            .iter()
+            .any(|point| (point[0] - x).abs() < 1e-4 && point[1] <= 0.0);
+        assert!(reaches, "notch {notch}");
     }
 }
 

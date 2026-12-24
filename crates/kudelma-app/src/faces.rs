@@ -32,7 +32,8 @@ pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{
-    AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz, axis_position,
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz,
+    axis_position,
 };
 use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, display, param};
 use kudelma_modules::{display, math};
@@ -443,9 +444,9 @@ pub(crate) fn value(
         let places = curve_places(d, face, params, sample_rate);
         let turns = curve_turns(face, params, sample_rate);
         for index in drawn(face, params, sample_rate, patched) {
-            let level = |x: f32| height(magnitude(params, index, axis_hz(x), sample_rate), range_db);
+            let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
             let (points, columns) = match &turns {
-                Some(turns) => teeth::columns(turns, level),
+                Some(turns) => teeth::teeth(turns, level),
                 None => (places.iter().map(|&x| [x, level(x)]).collect(), Vec::new()),
             };
             // A module with one output needs no name on its one curve.
@@ -568,15 +569,27 @@ fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], sample_ra
     places
 }
 
+/// The frequency at a place across the axis, also past its right end, which
+/// `axis_hz` holds at 20 kHz.
+fn place_hz(x: f32) -> f32 {
+    if x > 1.0 {
+        AXIS_HIGH_HZ * (AXIS_HIGH_HZ / AXIS_LOW_HZ).powf(x - 1.0)
+    } else {
+        axis_hz(x)
+    }
+}
+
 /// Where a curve with many teeth turns, as places along the axis, left to
-/// right; `None` for a curve without them (module-faces.md, A curve with
-/// many teeth).
+/// right, the ones past its right end past 1; `None` for a curve without them
+/// (module-faces.md, A curve with many teeth).
 fn curve_turns(face: &FaceSpec, params: &[f32], sample_rate: f32) -> Option<Vec<f32>> {
     let FaceDraw::ResponseCurve { turns: Some(turns), .. } = face.draws else {
         return None;
     };
-    let places = turns(params, sample_rate).into_iter().map(axis_position);
-    Some(places.filter(|x| (0.0..=1.0).contains(x)).collect())
+    // Not `axis_position`, which holds a place past the axis at its end.
+    let place = |hz: f32| (hz / AXIS_LOW_HZ).ln() / (AXIS_HIGH_HZ / AXIS_LOW_HZ).ln();
+    let places = turns(params, sample_rate).into_iter().map(place);
+    Some(places.filter(|&x| x >= 0.0).collect())
 }
 
 /// Where a face's peaks are along the axis, for their ticks: each place the

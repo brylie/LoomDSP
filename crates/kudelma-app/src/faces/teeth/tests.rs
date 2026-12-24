@@ -1,54 +1,112 @@
 use super::*;
+use std::f32::consts::TAU;
 
-/// With no turns the line runs from end to end through each column's higher
-/// side, and each column spans its two sides.
+/// The turns and the height of a comb whose teeth are `width` columns apart,
+/// from a floor at 0, up to 1.
+fn even(width: f32) -> (Vec<f32>, impl Fn(f32) -> f32) {
+    let half = 0.5 * width / COLUMNS as f32;
+    let turns = (1..).map(|turn| turn as f32 * half).take_while(|&x| x <= 1.0).collect();
+    (turns, move |x: f32| 0.5 - 0.5 * (x / (2.0 * half) * TAU).cos())
+}
+
+/// With no turns the line is the curve from end to end, with no fill.
 #[test]
 fn a_plain_slope_is_its_own_line() {
-    let (points, spans) = columns(&[], |x| 1.0 - x);
+    let (points, spans) = teeth(&[], |x| 1.0 - x);
     assert_eq!(points.first(), Some(&[0.0, 1.0]));
     assert_eq!(points.last(), Some(&[1.0, 0.0]));
     assert!(points.windows(2).all(|pair| pair[0][0] < pair[1][0]), "left to right");
     assert!(points.iter().all(|[x, y]| (y - (1.0 - x)).abs() < 1e-6), "on the slope");
-    assert_eq!(spans.len(), COLUMNS);
-    assert!(spans.iter().all(|&[from, to, low, high]| from < to && low < high));
+    assert!(spans.is_empty());
 }
 
-/// A tooth narrower than a column is drawn at its true place and height, and
-/// a column with many teeth spans them all.
+/// Teeth with room are a line alone, through every peak and every floor at
+/// its true place, also where they fall between two columns' sides.
 #[test]
-fn no_tooth_is_missed() {
-    // One peak in the middle of a column, and ten peaks and floors in the
-    // last one.
-    let tooth = 100.5 / COLUMNS as f32;
-    let last = (COLUMNS - 1) as f32 / COLUMNS as f32;
-    let crowd: Vec<f32> = (1..=20).map(|i| last + i as f32 * 0.000_2).collect();
+fn teeth_with_room_are_a_line_through_every_turn() {
+    let (turns, height) = even(7.3);
+    let (points, spans) = teeth(&turns, &height);
+    assert!(spans.is_empty());
+    assert!(points.windows(2).all(|pair| pair[0][0] < pair[1][0]), "left to right");
+    for &turn in &turns {
+        assert!(points.contains(&[turn, height(turn)]), "the turn at {turn}");
+    }
+}
+
+/// Crowded teeth are the line of their peaks, with no dip, and a fill from
+/// the curve's lowest level in each column up to that line. The line runs
+/// level to the edge, with no hook, though a floor is there.
+#[test]
+fn crowded_teeth_are_the_line_of_their_peaks() {
+    for width in [0.4, 1.0, 2.7, 3.9] {
+        let (turns, height) = even(width);
+        let (points, spans) = teeth(&turns, &height);
+        assert!(points.len() <= 2 * COLUMNS, "{width}");
+        let line: Vec<_> = points.iter().filter(|point| point[0] >= turns[0]).collect();
+        assert!(line.iter().all(|point| point[1] > 0.999), "{width}: {line:?}");
+        assert_eq!(points.last().unwrap()[0], 1.0);
+        assert!(
+            spans
+                .iter()
+                .all(|&[from, to, low, top]| from < to && low <= top && top > 0.999)
+        );
+        assert_eq!(spans.last().unwrap()[1], 1.0);
+        for floor in turns.iter().skip(1).step_by(2) {
+            let span = spans.iter().find(|span| *floor <= span[1]).unwrap();
+            assert!(span[2] < 0.001, "{width}: the floor at {floor}");
+        }
+    }
+}
+
+/// Where the teeth close up, the line changes over at a peak: the last whose
+/// tooth has room. Before it is no fill, and after it no point under the
+/// peaks.
+#[test]
+fn the_line_changes_over_at_a_peak() {
+    // The first peak at a tenth of the axis, each gap 0.9 of the one before.
+    let (mut place, mut gap, mut peaks) = (0.1, 0.1, Vec::new());
+    while place < 1.0 && peaks.len() < 60 {
+        peaks.push(place);
+        gap *= 0.9;
+        place += gap;
+    }
+    let mut turns = vec![peaks[0]];
+    for pair in peaks.windows(2) {
+        turns.extend([0.5 * (pair[0] + pair[1]), pair[1]]);
+    }
     let height = |x: f32| {
-        if x == tooth {
-            1.0
-        } else if let Some(i) = crowd.iter().position(|&place| place == x) {
-            if i % 2 == 0 { 0.9 } else { 0.1 }
-        } else {
-            0.5
+        let after = peaks.partition_point(|&peak| peak <= x);
+        match (after.checked_sub(1).map(|before| peaks[before]), peaks.get(after)) {
+            (Some(from), Some(to)) => 0.5 + 0.5 * ((x - from) / (to - from) * TAU).cos(),
+            _ => 1.0,
         }
     };
-    let turns: Vec<f32> = std::iter::once(tooth).chain(crowd.iter().copied()).collect();
-    let (points, spans) = columns(&turns, height);
-    assert!(points.contains(&[tooth, 1.0]), "the tooth's own point");
-    assert_eq!(spans[100][2..], [0.5, 1.0]);
-    assert_eq!(spans[COLUMNS - 1][2..], [0.1, 0.9]);
+    let room = side(TOOTH);
+    let last = peaks.windows(2).position(|pair| pair[1] - pair[0] < room).unwrap();
+    let change = peaks[last];
+    assert!(last > 0, "some teeth have room");
+    let (points, spans) = teeth(&turns, height);
+    assert_eq!(spans[0][0], change, "the fill starts at the peak");
+    assert!(points.contains(&[change, height(change)]), "the line goes through it");
+    assert!(
+        points
+            .iter()
+            .filter(|point| point[0] >= change)
+            .all(|point| point[1] > 0.999)
+    );
+    let floors = turns.iter().skip(1).step_by(2).filter(|&&floor| floor < change);
+    for &floor in floors {
+        assert!(points.contains(&[floor, height(floor)]), "the floor at {floor}");
+    }
 }
 
-/// Where the last column's edge is a floor among crowded teeth, the line still
-/// ends at the top of the teeth, with no hook down to that floor.
+/// The line of damped peaks falls with them, and the fill never stands over
+/// it.
 #[test]
-fn a_crowded_line_ends_at_the_top_of_its_teeth() {
-    // A peak in the middle of each column and a floor at each of its sides.
-    let turns: Vec<f32> = (1..=2 * COLUMNS)
-        .map(|half| half as f32 / (2 * COLUMNS) as f32)
-        .collect();
-    let height = |x: f32| 0.5 - 0.5 * (x * COLUMNS as f32 * std::f32::consts::TAU).cos();
-    assert!(height(1.0) < 0.01, "the edge is a floor");
-    let (points, _) = columns(&turns, height);
-    let [x, y] = *points.last().unwrap();
-    assert!(x == 1.0 && y > 0.99, "ends at {x}, {y}");
+fn a_damped_line_follows_its_peaks() {
+    let (turns, height) = even(2.0);
+    let (points, spans) = teeth(&turns, |x| height(x) * (1.0 - 0.5 * x));
+    let line: Vec<_> = points.iter().filter(|point| point[0] >= turns[0]).collect();
+    assert!(line.windows(2).all(|pair| pair[0][1] >= pair[1][1]), "falling");
+    assert!(spans.iter().all(|span| span[3] <= along(&points, span[0]) + 1e-6));
 }
