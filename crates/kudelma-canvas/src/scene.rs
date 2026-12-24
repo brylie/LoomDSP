@@ -1128,20 +1128,6 @@ impl ModuleView {
         plain
     }
 
-    /// Where port `index`'s label would start with no lamp beside it.
-    pub(crate) fn plain_label_start(&self, output: bool, index: usize) -> f32 {
-        let ports = if output { &self.outputs } else { &self.inputs };
-        let Some(port) = ports.get(index) else {
-            return 0.0;
-        };
-        let mark = if !output && port.follows_transport.is_some() {
-            DARK.canvas.clock_mark.space
-        } else {
-            0.0
-        };
-        DARK.label_start(port.shape) + mark
-    }
-
     /// Room for a port's label, in world units: from its start to the
     /// focus ring's inner edge, short of the tile's middle by the ring's
     /// gap and width, where it is cut (visual-system.md, Jacks).

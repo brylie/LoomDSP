@@ -236,6 +236,20 @@ impl ModuleView {
             .map(|(outputs, first, rows, ..)| (outputs, first, rows))
     }
 
+    /// Where port `index`'s label would start with no lamp beside it.
+    pub(crate) fn plain_label_start(&self, output: bool, index: usize) -> f32 {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        let Some(port) = ports.get(index) else {
+            return 0.0;
+        };
+        let mark = if !output && port.follows_transport.is_some() {
+            kudelma_style::DARK.canvas.clock_mark.space
+        } else {
+            0.0
+        };
+        kudelma_style::DARK.label_start(port.shape) + mark
+    }
+
     /// True when the tile has a lamp column on side `output` whose ports
     /// draw their names beside the cells (module-faces.md, The lamp column,
     /// Names).
