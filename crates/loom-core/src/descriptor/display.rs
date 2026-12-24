@@ -164,11 +164,13 @@ pub enum DisplayKind {
     /// else 0.0. The display table keeps a 1.0 until the UI reads it, so a
     /// one-sample trigger between two frames still lights the light.
     Trigger,
-    /// A gate that can be high for a very short time: the module writes
-    /// 1.0 if the gate was high at any frame of the block, else 0.0. The
-    /// display table shows it as "high now, or high since the last read",
-    /// so a held gate stays lit and a gate shorter than a frame still
-    /// lights the light (`docs/design/telemetry.md`, Gate values).
+    /// Up to 16 gates that can each be high for a very short time, as a
+    /// mask: the module writes a whole number whose bit k is set if gate k
+    /// was high at any frame of the block, so a single gate writes 1.0 or
+    /// 0.0. The display table shows each gate as "high now, or high since
+    /// the last read", so a held gate stays lit and a gate shorter than a
+    /// frame still lights its light (`docs/design/telemetry.md`, Gate
+    /// values).
     Gate,
     /// The latest value, as [`Level`](Self::Level), which each voice can
     /// publish too, for a face that shows every voice

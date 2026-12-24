@@ -337,11 +337,11 @@ impl DisplaySource {
         }
     }
 
-    /// This [`DisplayKind::Gate`] value as its last published value, 1.0 if
-    /// the gate was high at any frame of the last block, else 0.0, read as a
+    /// This [`DisplayKind::Gate`] value as its last published value, the
+    /// mask of the gates high at any frame of the last block, read as a
     /// [`DisplayKind::Level`]: it only loads the cell and never takes the
-    /// latch, so the gate's light still sees a short gate. A gate that ends
-    /// inside a block reads high until the next block publishes.
+    /// latches, so the gates' lights still see a short gate. A gate that
+    /// ends inside a block reads high until the next block publishes.
     /// A module's own texts read a gate so, as its spoken line says "open"
     /// or "held" (`docs/design/telemetry.md`, Gate values, rule 5). Another
     /// kind is returned as it is.

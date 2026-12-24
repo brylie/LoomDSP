@@ -2444,6 +2444,30 @@ impl ModuleDescriptor {
         Ok(())
     }
 
+    /// Checks that no band of `face` reads a trigger or gate: a response
+    /// curve's reads, and a taps face's other than its edge, are bands, read
+    /// as the latest value, and reading a latched value would take its latch
+    /// from the light watcher (telemetry.md, Gate values, rule 5).
+    fn check_band_reads(&self, face: &FaceSpec) -> Result<(), String> {
+        let edge = match face.draws {
+            FaceDraw::ResponseCurve { .. } => None,
+            FaceDraw::Taps { edge, .. } => edge,
+            _ => return Ok(()),
+        };
+        let latches = |read: &&&str| {
+            Some(**read) != edge
+                && self
+                    .display_index(read)
+                    .is_some_and(|i| self.displays[i].kind.latches())
+        };
+        match face.reads.iter().find(latches) {
+            Some(read) => Err(format!(
+                "reads `{read}`: a band cannot show a trigger or gate, because reading one takes it"
+            )),
+            None => Ok(()),
+        }
+    }
+
     /// Checks the face at widget `index` (module-faces.md, A face as a panel
     /// widget, The registry checks it): one face per panel, handles on the
     /// module's own mapped one-number parameters, each with a twin, reads
@@ -2541,6 +2565,7 @@ impl ModuleDescriptor {
             return Err(format!("reads `{read}`: no such display value"));
         }
         self.check_face_draws(face)?;
+        self.check_band_reads(face)?;
         if face.kind == FaceKind::ResponseCurve {
             for handle in face.handles {
                 let hz = self

@@ -164,7 +164,7 @@ fn only_a_whole_number_to_65535_is_a_mask() {
     for bad in [
         0.5,
         -1.0,
-        -0.0_f32.next_down(),
+        -f32::MIN_POSITIVE,
         f32::NAN,
         f32::INFINITY,
         65_536.0,
