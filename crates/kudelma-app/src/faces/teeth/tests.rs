@@ -37,3 +37,18 @@ fn no_tooth_is_missed() {
     assert_eq!(spans[100][2..], [0.5, 1.0]);
     assert_eq!(spans[COLUMNS - 1][2..], [0.1, 0.9]);
 }
+
+/// Where the last column's edge is a floor among crowded teeth, the line still
+/// ends at the top of the teeth, with no hook down to that floor.
+#[test]
+fn a_crowded_line_ends_at_the_top_of_its_teeth() {
+    // A peak in the middle of each column and a floor at each of its sides.
+    let turns: Vec<f32> = (1..=2 * COLUMNS)
+        .map(|half| half as f32 / (2 * COLUMNS) as f32)
+        .collect();
+    let height = |x: f32| 0.5 - 0.5 * (x * COLUMNS as f32 * std::f32::consts::TAU).cos();
+    assert!(height(1.0) < 0.01, "the edge is a floor");
+    let (points, _) = columns(&turns, height);
+    let [x, y] = *points.last().unwrap();
+    assert!(x == 1.0 && y > 0.99, "ends at {x}, {y}");
+}
