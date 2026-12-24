@@ -1,0 +1,182 @@
+//! A curve's bend handle (panel-widgets.md, Curve, The bend handle): the
+//! short bar on the middle of the section under the pointer says that the
+//! line can be dragged up and down. The overlay draws it, so a moving
+//! pointer builds no picture (rule 7).
+
+use super::curve_input::CurveDrag;
+use super::*;
+use crate::curve_view::{BEND_REACH, CurveData, CurveLayout, CurveView};
+use kudelma_ui::paint::Shape;
+
+impl CanvasModel<'_> {
+    /// The section of the curve `data` whose column holds `world`, if a
+    /// bend changes it.
+    pub(super) fn bend_section_at(layout: &CurveLayout, data: &CurveData, world: Point) -> Option<usize> {
+        let x = layout.to_curve(world)[0];
+        let after = data.points.partition_point(|p| p[0] <= x);
+        let section = after.saturating_sub(1).min(data.points.len().checked_sub(2)?);
+        data.bends_at(section).then_some(section)
+    }
+
+    /// Where `section`'s handle lies, in world units: on the line, half way
+    /// across. `None` for a section that a bend does not change, and where
+    /// a point's or a flag's target holds the place, so the handle would
+    /// sit under a part that takes the press.
+    pub(super) fn bend_handle_at(&self, layout: &CurveLayout, data: &CurveData, section: usize) -> Option<Point> {
+        let centre = layout.to_world(data.bend_middle(section)?);
+        self.point_or_flag_at(layout, data, centre).is_none().then_some(centre)
+    }
+
+    /// What the pointer at `world` finds on the curve at `widget`, now that
+    /// `part` is under it: the part a press takes, and the section that
+    /// shows its handle. A press within a handle's target takes its section. Over a
+    /// point, a flag, or the expand mark no section does: a press there
+    /// takes that part.
+    pub(super) fn pointed_section(
+        &self,
+        module: u32,
+        widget: usize,
+        part: CurvePart,
+        world: Point,
+    ) -> (CurvePart, Option<usize>) {
+        let Some((_, layout, data)) = self.curve_parts(module, widget) else {
+            return (part, None);
+        };
+        match part {
+            CurvePart::Segment(section) => (part, data.bends_at(section).then_some(section)),
+            CurvePart::Space => {
+                let section = Self::bend_section_at(&layout, data, world);
+                let half = self.style.faces.handle.target * 0.5;
+                let held = section.filter(|&section| {
+                    self.bend_handle_at(&layout, data, section)
+                        .is_some_and(|at| (at.x - world.x).abs() <= half && (at.y - world.y).abs() <= half)
+                });
+                (held.map_or(part, CurvePart::Segment), section)
+            }
+            CurvePart::Point(_) | CurvePart::Flag(_) | CurvePart::Expand => (part, None),
+        }
+    }
+
+    /// How far a drag of one screen pixel up bends `section`: as far as
+    /// keeps the line's middle under the pointer. The whole range takes at
+    /// least a handle's target on screen, so on a low section, where a few
+    /// pixels would run through all of it, the line moves less than the
+    /// pointer. 0 for a section that a bend does not change.
+    pub(super) fn bend_per_pixel(&self, layout: &CurveLayout, data: &CurveData, section: usize, zoom: f32) -> f32 {
+        if !data.bends_at(section) {
+            return 0.0;
+        }
+        let tall = (data.points[section + 1][1] - data.points[section][1]).abs() * layout.area().height;
+        let whole = (2.0 * BEND_REACH * tall * zoom).max(self.style.faces.handle.target);
+        2.0 / whole
+    }
+
+    /// The one bend handle, at the Full step: on the section being dragged
+    /// or grabbed, or else the one under the pointer, or else the selected
+    /// one.
+    pub(super) fn bend_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
+        let selected = state
+            .focus
+            .control()
+            .zip(state.focus.curve_part())
+            .filter(|((module, _), _)| self.selection.contains(module))
+            .and_then(|((module, widget), focus)| match focus.part {
+                CurvePart::Segment(section) => Some(((module, widget, section), focus.grab)),
+                _ => None,
+            });
+        let grabbed = selected.filter(|&(_, grab)| grab).map(|(at, _)| at);
+        let selected = selected.map(|(at, _)| at);
+        let live = match &state.interaction {
+            Interaction::Idle => match state.hover {
+                Some(Hit::Curve {
+                    module,
+                    widget,
+                    section: Some(section),
+                    ..
+                }) => Some((module, widget, section)),
+                _ => None,
+            },
+            Interaction::Curve {
+                module,
+                widget,
+                drag: CurveDrag::Bend { segment, .. },
+                ..
+            } => Some((*module, *widget, *segment)),
+            _ => None,
+        };
+        // One handle at a time keeps a curve calm.
+        let Some((module, widget, section)) = grabbed.or(live).or(selected) else {
+            return;
+        };
+        if self.steps(state).of(module) != Detail::Full {
+            return;
+        }
+        let Some((_, layout, data)) = self.curve_parts(module, widget) else {
+            return;
+        };
+        if let Some(centre) = self.bend_handle_at(&layout, data, section) {
+            overlay.shapes.push(self.bend_bar(centre));
+        }
+    }
+
+    /// The marks of the points at both ends of `section`, where the curve
+    /// draws its points.
+    pub(super) fn section_ends(
+        &self,
+        view: &CurveView,
+        layout: &CurveLayout,
+        data: &CurveData,
+        section: usize,
+    ) -> Vec<Shape> {
+        if !layout.shows_points(data, self.style) {
+            return Vec::new();
+        }
+        let ends = data.points.iter().skip(section).take(2);
+        ends.map(|&at| view.point_mark(layout.to_world(at), self.style))
+            .collect()
+    }
+
+    /// The handle at `centre`: a contour face's level bar, since it too
+    /// moves only up and down.
+    fn bend_bar(&self, centre: Point) -> Shape {
+        let controls = &self.style.canvas.controls;
+        let [wide, high] = self.style.faces.handle.bar;
+        Shape::new(
+            Rect::new(
+                Point::new(centre.x - wide * 0.5, centre.y - high * 0.5),
+                Size::new(wide, high),
+            ),
+            controls.handle_radius,
+            self.style.roles.value,
+            controls.handle_edge,
+            controls.handle_edge_width,
+        )
+    }
+
+    /// The hover text's value line over a section that a bend changes, on
+    /// its line or its handle: "Bend 0.35. Drag up or down. Double-click
+    /// for a straight line."
+    pub(super) fn bend_words(&self, state: &CanvasInput, module: u32, widget: usize) -> Option<String> {
+        let Some(Hit::Curve {
+            module: on,
+            widget: at,
+            part: CurvePart::Segment(_),
+            section: Some(section),
+        }) = state.hover
+        else {
+            return None;
+        };
+        if (on, at) != (module, widget) {
+            return None;
+        }
+        let bend = self.curve_parts(module, widget)?.2.bends.get(section)?;
+        // No "-0.00" for a bend that rounds to straight.
+        let bend = if bend.abs() < 0.005 { 0.0 } else { *bend };
+        Some(format!(
+            "Bend {bend:.2}. Drag up or down. Double-click for a straight line."
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests;

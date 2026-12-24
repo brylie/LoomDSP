@@ -1089,16 +1089,24 @@ fn curve_nodes(
         let (from, to) = (data.points[segment], data.points[segment + 1]);
         let middle = [(from[0] + to[0]) * 0.5, (from[1] + to[1]) * 0.5];
         let bend = data.bends.get(segment).copied().unwrap_or(0.0);
-        let access = Access::new(Role::Slider, format!("Segment {} bend", segment + 1))
-            .value(Value::Number {
-                value: f64::from(bend),
-                min: -1.0,
-                max: 1.0,
-                step: Some(f64::from(kudelma_canvas::CURVE_BEND_STEP)),
+        let access = Access::new(Role::Slider, format!("Segment {} bend", segment + 1)).value(Value::Number {
+            value: f64::from(bend),
+            min: -1.0,
+            max: 1.0,
+            step: Some(f64::from(kudelma_canvas::CURVE_BEND_STEP)),
+        });
+        // A jump and a flat segment show no bend, so theirs is only read.
+        let access = if data.bends_at(segment) {
+            access
+                .action(Action::Increment)
+                .action(Action::Decrement)
+                .action(Action::SetValue)
+        } else {
+            access.states(kudelma_ui::access::States {
+                read_only: true,
+                ..kudelma_ui::access::States::default()
             })
-            .action(Action::Increment)
-            .action(Action::Decrement)
-            .action(Action::SetValue);
+        };
         let part = kudelma_canvas::CurvePart::Segment(segment);
         let piece = Piece::CurveSegment(segment);
         let built = add(nodes, &piece_id(id, kind, piece), grab(access, part), around(middle));

@@ -40,6 +40,7 @@ use std::time::{Duration, Instant};
 
 mod crossing_input;
 mod crossing_keys;
+mod curve_bend;
 mod curve_input;
 mod curve_keys;
 mod drag_cancel;
@@ -73,7 +74,8 @@ pub use crossing_keys::{
 };
 pub use curve_input::CurvePart;
 pub use curve_keys::{
-    CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+    CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT,
+    SEGMENT_KEYS_HINT,
 };
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
@@ -787,13 +789,11 @@ impl<'a> CanvasModel<'a> {
         {
             return Hit::Grid { module, widget, cell };
         }
-        // A curve too: its points and line are edited, and a press on its
-        // empty space adds a point or moves the tile.
+        // A curve too, and its bend handle.
         if let Hit::Module(module) | Hit::Widget { module, .. } = hit
-            && self.steps(state).of(module) != Detail::HeaderAndJacks
-            && let Some((widget, part)) = self.curve_at(module, world)
+            && let Some(curve) = self.curve_hit(state, module, world)
         {
-            return Hit::Curve { module, widget, part };
+            return curve;
         }
         hit
     }

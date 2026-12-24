@@ -261,10 +261,19 @@ impl CanvasModel<'_> {
             // A curve's point moves every way, a segment bends up and down,
             // a marker's flag moves across, and empty space in it moves the
             // tile.
-            Some(Hit::Curve { part, .. }) => match part {
+            Some(Hit::Curve {
+                module, widget, part, ..
+            }) => match part {
                 crate::input::CurvePart::Point(_) => Cursor::Crosshair,
                 crate::input::CurvePart::Flag(_) => Cursor::ResizeHorizontal,
-                crate::input::CurvePart::Segment(_) => Cursor::ResizeVertical,
+                // A click selects a jump or a flat section, and a drag does
+                // nothing.
+                crate::input::CurvePart::Segment(section) => {
+                    let bends = self
+                        .curve_parts(module, widget)
+                        .is_some_and(|(_, _, data)| data.bends_at(section));
+                    [Cursor::Pointer, Cursor::ResizeVertical][usize::from(bends)]
+                }
                 crate::input::CurvePart::Space if !self.is_panel() => Cursor::Grab,
                 crate::input::CurvePart::Space => Cursor::default(),
                 crate::input::CurvePart::Expand => Cursor::Pointer,
@@ -408,7 +417,11 @@ impl CanvasModel<'_> {
                 // points when there are few (panel-widgets.md, Curve).
                 if matches!(view.kind, WidgetViewKind::Curve(_)) {
                     let words = self.data.and_then(|data| data.curve(id, widget));
-                    let words = words.map(|data| Cow::from(data.words.as_str()));
+                    // On a section's line or handle it says what a drag does.
+                    let words = self
+                        .bend_words(state, id, widget)
+                        .map(Cow::from)
+                        .or(words.map(|data| Cow::from(data.words.as_str())));
                     return Some((view.hover_title(), &view.hover, words, module.widget_bounds(widget)?));
                 }
                 let shown = self.values.and_then(|values| values.get(id, widget));

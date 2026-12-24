@@ -67,8 +67,8 @@ pub use crossings::{
 };
 pub use current_cells::CurrentCells;
 pub use curve_view::{
-    AXIS_UNITS, CurveData, CurveFlag, CurveLayout, CurveView, FlagPlace, FlagShape, QUARTER_WORDS, QUARTERS,
-    flag_places,
+    AXIS_UNITS, BEND_REACH, CurveData, CurveFlag, CurveLayout, CurveView, FlagPlace, FlagShape, QUARTER_WORDS,
+    QUARTERS, flag_places,
 };
 pub use data_view::{
     BAR_ARROW, BAR_UNITS, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, ChordMark, DataViews, GridCell,
@@ -107,10 +107,10 @@ pub use input::{
     CurveEdit, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
     FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, HINT_DELAY, KEYS_LEARN_HINT,
     LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT,
-    PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
-    Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text,
-    cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip,
-    panel_room,
+    PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT,
+    SEGMENT_KEYS_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP,
+    cell_field_text, cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes,
+    panel_grip, panel_room,
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use reaction::Reaction;

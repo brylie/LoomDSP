@@ -22,7 +22,7 @@ mod tests;
 /// The curve `edit` makes of `curve` in a slot with `spec`, or `None` when
 /// it changes nothing. A point stays between its neighbours, an end point
 /// moves only up and down, values stay from 0 to 1, and a bend stays from
-/// -1 to 1. With wrap, a move of either end's value moves both. With odd
+/// -1 to 1, and changes only where it shows. With wrap, a move of either end's value moves both. With odd
 /// symmetry, an edit on the left half acts on its twin on the right, the
 /// half the player edits, and the left half follows; the centre point
 /// stays. A point holding a marker, and an end point, are never removed,
@@ -63,6 +63,12 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
         }
         CurveEdit::Bend { segment, bend } => {
             if segment >= last || !bend.is_finite() {
+                return None;
+            }
+            let (from, to) = (points[segment], points[segment + 1]);
+            // A jump and a flat section show no bend, so none is set out of
+            // sight; one from an older patch can still be cleared.
+            if bend != 0.0 && (from.x == to.x || from.y == to.y) {
                 return None;
             }
             points[segment].bend = bend.clamp(-1.0, 1.0);

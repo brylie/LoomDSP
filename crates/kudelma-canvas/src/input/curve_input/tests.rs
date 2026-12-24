@@ -14,6 +14,11 @@ pub(in crate::input) const CURVE: usize = 1;
 
 /// A tile with a knob, then a curve 12 by 8 units.
 pub(in crate::input) fn scene() -> Scene {
+    scene_with(None)
+}
+
+/// [`scene`], with a curve that plays an output of type `signal`.
+pub(in crate::input) fn scene_with(signal: Option<kudelma_style::SignalRole>) -> Scene {
     let widget = |kind, y| WidgetView {
         kind,
         x: 0,
@@ -34,7 +39,7 @@ pub(in crate::input) fn scene() -> Scene {
         x_word: "time".into(),
         y_word: "level".into(),
         snap: [4, 4],
-        signal: None,
+        signal,
         expands: true,
         quarters: false,
     };
@@ -278,8 +283,8 @@ fn the_shortcut_key_snaps_a_point_to_the_grid() {
     assert_eq!(held - canvas.overlay(&state, &lines).shapes.len(), 6);
 }
 
-/// A drag up on a segment raises its bend from the bend it had, 200 px for
-/// the whole range; a double-click straightens it.
+/// A drag up on a segment raises its bend from the bend it had, as far as
+/// keeps its middle under the pointer; a double-click straightens it.
 #[test]
 fn a_segment_drag_bends_and_a_double_click_straightens() {
     let (scene, views, selected) = (scene(), views(), BTreeSet::new());
@@ -289,12 +294,13 @@ fn a_segment_drag_bends_and_a_double_click_straightens() {
     let on_rise = place(&canvas, [0.25, 0.5]);
     assert_eq!(canvas.curve_at(TILE, on_rise), Some((CURVE, CurvePart::Segment(0))));
     press(&canvas, &mut state, on_rise, now);
-    let up = curve_events(drag(&canvas, &mut state, on_rise + Vector::new(0.0, -50.0), now));
-    assert_eq!(
-        the_edit(&up),
-        CurveEdit::Bend { segment: 0, bend: 1.0 },
-        "0.5 and a quarter of the throw's 2"
-    );
+    let up = curve_events(drag(&canvas, &mut state, on_rise + Vector::new(0.0, -10.0), now));
+    let height = canvas.curve_parts(TILE, CURVE).unwrap().1.area().height;
+    let CurveEdit::Bend { segment: 0, bend } = the_edit(&up) else {
+        panic!("{up:?}");
+    };
+    let expected = 0.5 + 10.0 / (height * crate::curve_view::BEND_REACH);
+    assert!((bend - expected).abs() < 1e-5, "{bend} for {expected}");
     release(&canvas, &mut state, on_rise, now);
 
     let mut state = self::state();

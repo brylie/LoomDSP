@@ -1223,7 +1223,9 @@ impl CanvasModel<'_> {
                 self.press_grid(state, (module, widget, cell), screen, now, out);
             }
             Hit::Key { module, widget, key } => self.press_key(state, (module, widget, key), out),
-            Hit::Curve { module, widget, part } => {
+            Hit::Curve {
+                module, widget, part, ..
+            } => {
                 self.press_curve(state, (module, widget, part), screen, now, out);
             }
             Hit::Widget { module, widget }
