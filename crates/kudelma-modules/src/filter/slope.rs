@@ -16,6 +16,9 @@ use kudelma_rt::Smoothed;
 /// The responses, in choice order.
 const RESPONSES: &[&str] = &["Low-pass", "High-pass", "All-pass"];
 
+/// The choice of the all-pass.
+const ALL_PASS: usize = 2;
+
 /// The slopes, in choice order; each is 6 dB per order.
 const SLOPES: &[&str] = &[
     "6 dB/oct",
@@ -175,6 +178,14 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     let response = RESPONSES[(params[Slope::RESPONSE].round().max(0.0) as usize).min(RESPONSES.len() - 1)];
     let order = order_of(params[Slope::SLOPE]);
     let cutoff = SLOPE.params[Slope::CUTOFF].value_text(params[Slope::CUTOFF]);
+    // An all-pass has no slope to name: it turns the phase by 90 degrees at
+    // the cutoff for each step of its order.
+    if response == RESPONSES[ALL_PASS] {
+        let degrees = 90 * u32::from(order);
+        return format!(
+            "Slope Filter, all-pass. Level unchanged, phase turned {degrees} degrees at the cutoff. Cutoff {cutoff}."
+        );
+    }
     format!(
         "Slope Filter, {}, {} dB per octave. Cutoff {cutoff}.",
         response.to_lowercase(),
