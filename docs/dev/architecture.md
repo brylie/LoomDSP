@@ -392,4 +392,4 @@ controller.set(svf, param!(filter::SVF, "cutoff"), 0.25)?;
 | Audio file formats: the standard's examples, other programs' files, every rule, changed files, and memory | `crates/kudelma-codecs/tests` ([spec](../design/audio-codecs.md)). |
 | Engine speed, and the speed of the codecs | `cargo bench -p kudelma-modules`, `cargo bench -p kudelma-codecs`. |
 
-CI runs all of them on Linux. macOS is tested in CI from 1.0.0, and by the local check on a Mac before each release until then; Windows comes back with a Windows download (ADR-0097) ([What CI checks](../../CONTRIBUTING.md#what-ci-checks)). The full list of CI jobs is in CONTRIBUTING.md.
+CI runs all of them on Linux. macOS is tested in CI from 1.0.0, and by the local check on a Mac before each release until then; Windows runs no tests in CI, and the release workflow only builds and starts the app there (ADR-0102) ([What CI checks](../../CONTRIBUTING.md#what-ci-checks)). The full list of CI jobs is in CONTRIBUTING.md.

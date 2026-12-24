@@ -123,6 +123,7 @@ summary { cursor: pointer; }
 .hero .lead { max-width: 26rem; margin: 1.55rem 0 1.75rem; font-size: clamp(1.07rem, 1.5vw, 1.25rem); line-height: 1.5; }
 .facts { justify-content: start; gap: 0.5rem 1rem; font-size: 0.92rem; font-weight: 500; }
 .facts a + a { border-left: 1px solid var(--line); padding-left: 1rem; }
+.hero .name { max-width: 26rem; margin: 1.25rem 0 0; }
 .section-title { margin-bottom: 0.6rem; align-items: baseline; }
 #listen > .hint, #desktop > .hint { margin: 0 0 1.65rem; }
 .section-title h2 { margin: 0; }

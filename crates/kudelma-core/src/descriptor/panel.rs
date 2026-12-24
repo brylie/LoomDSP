@@ -2186,7 +2186,7 @@ impl ModuleDescriptor {
                     }
                 }
                 if let WidgetKind::Crossings { spec } = widget.kind {
-                    self.check_crossings(spec).map_err(&name)?;
+                    self.check_crossings(spec).map_err(name)?;
                 }
                 let param = &self.params[index];
                 let integer = param.options.integer;
@@ -2244,7 +2244,7 @@ impl ModuleDescriptor {
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Keys { octave } = widget.kind {
-                self.check_keys(widget.bind, octave).map_err(&name)?;
+                self.check_keys(widget.bind, octave).map_err(name)?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
             } else if let WidgetKind::Curve { spec } = widget.kind {

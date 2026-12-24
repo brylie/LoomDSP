@@ -54,6 +54,20 @@ test("missing platforms and untrusted links stay off the page", () => {
   assert.equal(selectRelease([item]), undefined);
 });
 
+/** Windows is offered when a release has it, and older releases still work without it. */
+test("a Windows download is optional and must be the project's own file", () => {
+  const item = release("0.1.0");
+  assert.equal(selectRelease([item]).windows, undefined);
+  const name = "Kudelma-0.1.0-windows-x86_64.zip";
+  const file = { ...item.assets[0], name, browser_download_url: `${releasesUrl}/download/v0.1.0/${name}` };
+  item.assets.push(file);
+  assert.equal(selectRelease([item]).windows, file);
+  item.assets = [item.assets[2], file];
+  assert.equal(selectRelease([item]).windows, file);
+  file.browser_download_url = "https://example.org/other";
+  assert.equal(selectRelease([item]), undefined);
+});
+
 /** Check both archive formats and never infer signing from a macOS file alone. */
 test("only workflow notes supply signing status", () => {
   for (const [format, message] of [
@@ -84,8 +98,11 @@ test("Get Kudelma offers the published files or the releases page", () => {
   }
   assert.ok(section.includes(current.version) && section.includes(current.label));
   for (const url of [current.notes, current.checksums]) assert.ok(section.includes(`href="${url}"`));
-  for (const file of [current.mac, current.linux].filter(Boolean)) {
+  for (const file of [current.mac, current.linux, current.windows].filter(Boolean)) {
     assert.ok(section.includes(`href="${file.browser_download_url}"`));
     assert.ok(section.includes((file.size / 1_000_000).toFixed(1) + " MB"));
+  }
+  for (const words of ["The Windows download is experimental", "Experimental and unsigned"]) {
+    assert.equal(section.includes(words), Boolean(current.windows), words);
   }
 });
