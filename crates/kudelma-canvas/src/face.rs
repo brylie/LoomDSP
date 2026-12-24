@@ -109,6 +109,10 @@ pub enum Archetype {
         /// True for a key column, whose cells are keys a key wide
         /// (module-faces.md, The lamp column, Keys).
         keys: bool,
+        /// True for a column of a fixed group, as Logic's A and B, whose
+        /// ports keep their names: jack, cell, then name
+        /// (module-faces.md, The lamp column, Names).
+        named: bool,
     },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).

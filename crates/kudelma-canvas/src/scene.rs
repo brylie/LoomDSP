@@ -1121,9 +1121,32 @@ impl ModuleView {
         } else {
             0.0
         };
+        if self.named_lamps(output) {
+            // Past the column's cells, for every label on that side, so
+            // they keep one edge (module-faces.md, The lamp column, Names).
+            return DARK.label_start(port.shape) + mark + DARK.port_lamp_room();
+        }
         self.lamp_label_start()
             .filter(|_| output)
             .unwrap_or(DARK.label_start(port.shape) + mark)
+    }
+
+    /// Where port `index`'s label would start with no lamp beside it.
+    pub(crate) fn plain_label_start(&self, output: bool, index: usize) -> f32 {
+        let port = if output {
+            self.outputs.get(index)
+        } else {
+            self.inputs.get(index)
+        };
+        let Some(port) = port else {
+            return 0.0;
+        };
+        let mark = if !output && port.follows_transport.is_some() {
+            DARK.canvas.clock_mark.space
+        } else {
+            0.0
+        };
+        DARK.label_start(port.shape) + mark
     }
 
     /// Room for a port's label, in world units: from its start to the

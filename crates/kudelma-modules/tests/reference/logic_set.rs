@@ -107,8 +107,8 @@ fn compare_edges() {
 fn logic_gates() {
     Harness::new(&logic::LOGIC)
         .seconds(0.02)
-        .input(input!(logic::LOGIC, "in1"), Signal::gate(0.0, 0.01))
-        .input(input!(logic::LOGIC, "in2"), Signal::gate(0.005, 0.015))
+        .input(input!(logic::LOGIC, "a"), Signal::gate(0.0, 0.01))
+        .input(input!(logic::LOGIC, "b"), Signal::gate(0.005, 0.015))
         .param(param!(logic::LOGIC, "mode"), 2.0)
         .param(param!(logic::LOGIC, "invert"), 1.0)
         .check(reference!("logic"));

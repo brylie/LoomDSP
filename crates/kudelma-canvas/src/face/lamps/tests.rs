@@ -22,6 +22,7 @@ fn layout_of(rows: usize, keys: bool) -> FaceLayout {
             first: 0,
             rows: rows as u8,
             keys,
+            named: false,
         },
         width: 0,
         height: 0,
@@ -50,6 +51,7 @@ fn each_cell_is_centred_on_its_row() {
         rows: 8,
         cells: 8,
         keys: false,
+        bare: 0,
     };
     let cells = cells(&layout(8), &picture, &DARK);
     assert_eq!(cells.len(), 8);
@@ -75,6 +77,7 @@ fn no_cell_past_the_count() {
             rows: 8,
             cells: 8,
             keys: false,
+            bare: 0,
         },
         &DARK,
     );
@@ -84,6 +87,7 @@ fn no_cell_past_the_count() {
             rows: 8,
             cells: 4,
             keys: false,
+            bare: 0,
         },
         &DARK,
     );
@@ -101,6 +105,7 @@ fn the_still_picture_is_one_slot_per_cell() {
             rows: 8,
             cells: 3,
             keys: false,
+            bare: 0,
         },
         &DARK,
         &mut shapes,
@@ -116,6 +121,7 @@ fn lit_cells_fill_in_the_light_colour() {
         rows: 8,
         cells: 4,
         keys: false,
+        bare: 0,
     };
     let mut live = LampsLive::default();
     live.fills[1] = 1.0;
@@ -142,6 +148,7 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             rows: 8,
             cells: 4,
             keys: false,
+            bare: 0,
         },
         &live,
     );
@@ -151,6 +158,7 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             rows: 8,
             cells: 8,
             keys: false,
+            bare: 0,
         },
         &DARK,
     );
@@ -164,6 +172,7 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             rows: 8,
             cells: 4,
             keys: false,
+            bare: 0,
         },
         &DARK,
         &mut slots,
@@ -181,6 +190,7 @@ const KEYS: LampPicture = LampPicture {
     rows: 12,
     cells: 12,
     keys: true,
+    bare: 0,
 };
 
 /// A key is `faces.keys.width` wide and a cell high, centred on its row,
@@ -244,6 +254,7 @@ fn square_cells_have_no_names() {
         rows: 8,
         cells: 8,
         keys: false,
+        bare: 0,
     };
     assert!(key_names(&layout(8), &picture, None, &DARK).is_empty());
 }

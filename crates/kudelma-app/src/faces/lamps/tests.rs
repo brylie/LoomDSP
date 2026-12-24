@@ -77,7 +77,7 @@ fn the_cells_follow_the_count_and_the_rows_do_not() {
         let c = &mut app.session.controller;
         c.set(id, param!(STEP_SELECT, "steps"), steps).unwrap();
         let node = app.session.controller.graph().node(id).unwrap();
-        let FacePicture::Lamps(picture) = value(&STEP_SELECT, face, node).picture else {
+        let FacePicture::Lamps(picture) = value(&STEP_SELECT, face, node, &|_| true).picture else {
             panic!("a lamp picture");
         };
         assert_eq!(picture.cells, steps as usize);
@@ -133,7 +133,7 @@ fn the_still_words_name_the_mode_and_the_count() {
     let (app, id, _) = with_face(&SELECTOR);
     let node = app.session.controller.graph().node(id).unwrap();
     let face = SELECTOR.face().unwrap().1;
-    let value = value(&SELECTOR, face, node);
+    let value = value(&SELECTOR, face, node, &|_| true);
     assert_eq!(value.line, "Selector lamp column, Step mode. 4 inputs.");
 }
 
@@ -165,7 +165,7 @@ fn a_high_bit_past_the_count_still_lights() {
     c.set(id, param!(TO_BITS, "bits"), 3.0).unwrap();
     let node = app.session.controller.graph().node(id).unwrap();
     let face = TO_BITS.face().unwrap().1;
-    let FacePicture::Lamps(picture) = value(&TO_BITS, face, node).picture else {
+    let FacePicture::Lamps(picture) = value(&TO_BITS, face, node, &|_| true).picture else {
         panic!("a lamp picture");
     };
     assert_eq!((picture.cells, picture.rows), (3, 8));
@@ -201,7 +201,7 @@ fn the_key_column_has_twelve_keys_and_no_count() {
     let (app, id, _) = with_face(&NOTE_VALUES);
     let node = app.session.controller.graph().node(id).unwrap();
     let face = NOTE_VALUES.face().unwrap().1;
-    let value = value(&NOTE_VALUES, face, node);
+    let value = value(&NOTE_VALUES, face, node, &|_| true);
     let FacePicture::Lamps(picture) = value.picture else {
         panic!("a lamp picture");
     };
@@ -237,7 +237,7 @@ fn bits_to_number_stands_beside_its_inputs() {
     assert!(!draw.outputs);
     let node = app.session.controller.graph().node(id).unwrap();
     assert_eq!(
-        value(&FROM_BITS, face, node).line,
+        value(&FROM_BITS, face, node, &|_| true).line,
         "Bits to Number lamp column. 8 bits."
     );
     let (_, words) = live_and_words(&app, id, widget, &[5.0]);
@@ -252,7 +252,7 @@ fn state_machine_lights_its_state() {
     let node = app.session.controller.graph().node(id).unwrap();
     let face = STATE_MACHINE.face().unwrap().1;
     assert_eq!(
-        value(&STATE_MACHINE, face, node).line,
+        value(&STATE_MACHINE, face, node, &|_| true).line,
         "State Machine lamp column. 4 states."
     );
     let (live, words) = live_and_words(&app, id, widget, &[2.0]);

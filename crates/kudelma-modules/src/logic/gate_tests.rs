@@ -66,56 +66,47 @@ fn compare_hysteresis_does_not_chatter() {
     assert!(gate.windows(2).filter(|w| w[0] != w[1]).count() > 10);
 }
 
-/// Logic ignores unconnected inputs, and invert flips the result.
+/// Logic's truth table for two inputs, in each mode, with Invert off and
+/// on: And, Or, Xor, and Nand, Nor, Xnor.
 #[test]
-fn logic_counts_only_connected_inputs() {
+fn logic_combines_two_inputs() {
+    let (a, b) = ([0.0, 0.0, 1.0, 1.0], [0.0, 1.0, 0.0, 1.0]);
+    let tables: [[f32; 4]; 3] = [[0.0, 0.0, 0.0, 1.0], [0.0, 1.0, 1.0, 1.0], [0.0, 1.0, 1.0, 0.0]];
+    for (mode, table) in tables.into_iter().enumerate() {
+        let out = process(&LOGIC, &[(0, mode as f32)], &[&a, &b], &[true, true], 4);
+        assert_eq!(out, table, "mode {mode}");
+        let flipped = table.map(|x| 1.0 - x);
+        let out = process(&LOGIC, &[(0, mode as f32), (1, 1.0)], &[&a, &b], &[true, true], 4);
+        assert_eq!(out, flipped, "mode {mode}, inverted");
+    }
+}
+
+/// One input alone works in every mode, and B with no cable is ignored, not
+/// counted as low: And, Or, and Xor of A alone are A, so Invert gives Not.
+/// B is held high, so a build that counted it would fail And and Xor.
+#[test]
+fn a_alone_is_a_in_every_mode_and_its_invert_is_not() {
+    let a = [0.0, 1.0, 1.0, 0.0];
+    let b = [1.0; 4];
+    for mode in 0..3 {
+        let out = process(&LOGIC, &[(0, mode as f32)], &[&a, &b], &[true, false], 4);
+        assert_eq!(out, a, "mode {mode}");
+        let not = process(&LOGIC, &[(0, mode as f32), (1, 1.0)], &[&a, &b], &[true, false], 4);
+        assert_eq!(not, a.map(|x| 1.0 - x), "mode {mode}, inverted");
+    }
+    // B alone works the same.
+    let out = process(&LOGIC, &[(0, 0.0)], &[&b, &a], &[false, true], 4);
+    assert_eq!(out, a, "B alone");
+}
+
+/// With no cable at all the result is low, and Invert makes it high.
+#[test]
+fn logic_with_no_cable_is_low() {
     let high = [1.0; 2];
-    let low = [0.0; 2];
-    // And of two wires, with the other two inputs unconnected.
-    let and = process(&LOGIC, &[], &[&high, &high, &low, &low], &[true, true, false, false], 2);
-    assert_eq!(and, [1.0, 1.0]);
-    // Or: one high is enough. Xor of two highs is low.
-    let or = process(
-        &LOGIC,
-        &[(0, 1.0)],
-        &[&high, &low, &low, &low],
-        &[true, true, false, false],
-        2,
-    );
-    assert_eq!(or, [1.0, 1.0]);
-    let xor = process(
-        &LOGIC,
-        &[(0, 2.0)],
-        &[&high, &high, &low, &low],
-        &[true, true, false, false],
-        2,
-    );
-    assert_eq!(xor, [0.0, 0.0]);
-    // Xor of three highs (odd) is high.
-    let xor3 = process(
-        &LOGIC,
-        &[(0, 2.0)],
-        &[&high, &high, &high, &low],
-        &[true, true, true, false],
-        2,
-    );
-    assert_eq!(xor3, [1.0, 1.0]);
-    // No cable: low, and Not (invert) makes it high.
-    assert_eq!(process(&LOGIC, &[], &[&high[..]; 4], &[false; 4], 2), [0.0, 0.0]);
+    assert_eq!(process(&LOGIC, &[], &[&high, &high], &[false; 2], 2), [0.0, 0.0]);
     assert_eq!(
-        process(&LOGIC, &[(1, 1.0)], &[&high[..]; 4], &[false; 4], 2),
+        process(&LOGIC, &[(1, 1.0)], &[&high, &high], &[false; 2], 2),
         [1.0, 1.0]
-    );
-    // Not: one connected input, Or, invert.
-    assert_eq!(
-        process(
-            &LOGIC,
-            &[(0, 1.0), (1, 1.0)],
-            &[&high, &low, &low, &low],
-            &[true, false, false, false],
-            2
-        ),
-        [0.0, 0.0]
     );
 }
 

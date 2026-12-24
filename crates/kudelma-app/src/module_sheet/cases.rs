@@ -155,7 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, route, seq, time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, logic, mix, note, route, seq, time,
+    transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -365,8 +366,15 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// Logic with A alone cabled and high, so its cell lights and B's place
+/// stays empty with its name (module-faces.md, The lamp column, Names).
+const LOGIC: &[Case] = &[
+    Case::of("A alone, high", &[]).holding("a", 1.0),
+    Case::of("A alone, Not", &[("invert", Choice("On"))]).holding("a", 1.0),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
@@ -393,6 +401,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
+    (&logic::LOGIC, LOGIC),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way

@@ -95,15 +95,17 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 
 | | |
 |---|---|
-| Inputs | `in1` to `in4` (gates, default 0) |
+| Inputs | `a` and `b`, labelled A and B (gates, default 0) |
 | Output | `out` |
 | Parameters | `mode`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | A select list for `mode`, a toggle |
+| Displays | `inputs`, a Gate mask of A and B (A in bit 0); `out`, a Gate |
+| Panel | A select list for `mode`, a toggle; a lamp column beside A and B, and a gate lamp beside Out ([module faces](module-faces.md#the-lamp-column)) |
 
-- **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
+- **Two inputs** (Agreed: Brylie, 2026-12-24). No library patch or help example joined more than two. To join more gates, chain modules, with `invert` only on the last.
+- **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* one input alone must work, for Not. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
-- Xor of more than two inputs is true when an odd number are high.
-- **Not** is one connected input with `invert` on, in Or. Nand, Nor, and Xnor are the three ops with `invert` on.
+- **One input alone** is that input, in every mode: And, Or, and Xor of one gate are the gate. **Not** is one connected input with `invert` on. Nand, Nor, and Xnor are the three ops with `invert` on.
+- **Lamps.** The `inputs` display lights the cell of each connected input that was high at any frame since the last read; an input with no cable never lights, and its cell has no slot. The `out` display lights Out's lamp the same way.
 
 ### Memory `core.logic.memory`
 
@@ -415,4 +417,4 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 ## Open points
 
 - The Envelope `curve` and the new decay shape change how `adsr` sounds. Review the reference renders by ear in the pull request that builds it.
-- Four inputs for Mixer and Logic is a tile-size choice. If four proves too few, add a second module rather than a variable port count (ports are static).
+- Four inputs for Mixer is a tile-size choice. If four proves too few, add a second module rather than a variable port count (ports are static).

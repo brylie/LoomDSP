@@ -8,9 +8,11 @@ use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
-    param_index,
+    display_index, param_index,
 };
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
+use kudelma_core::{
+    FaceDraw, FaceKind, FaceSpec, LampCells, LampLit, LampWords, LampsDraw, TraceDraw, TraceFrom, TraceLine, TraceMark,
+};
 
 mod bits;
 mod counter;
@@ -475,20 +477,16 @@ const fn logic_input(name: &'static str, label: &'static str) -> PortSpec {
     }
 }
 
-/// `core.logic.logic` (MT-LOGIC-02): And, Or, and Xor of up to four gates.
+/// `core.logic.logic` (MT-LOGIC-02): And, Or, and Xor of two gates, or
+/// Not of one.
 pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
     id: "core.logic.logic",
     version: 1,
     name: "Logic",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not.",
-    inputs: &[
-        logic_input("in1", "In 1"),
-        logic_input("in2", "In 2"),
-        logic_input("in3", "In 3"),
-        logic_input("in4", "In 4"),
-    ],
+    description: "Combines two gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and, with one input, Not. To join more, chain modules.",
+    inputs: &[logic_input("a", "A"), logic_input("b", "B")],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -528,17 +526,60 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
         Box::new(Logic {
             op: 0,
             invert: false,
-            gates: [GateReader::new(); 4],
+            gates: [GateReader::new(); 2],
+            lit: Default::default(),
         })
     }),
     panel: Panel::new(
         8,
         3,
-        &[Widget::select(0, 0, "mode").wide(5), Widget::toggle(5, 0, "invert")],
+        &[
+            Widget::face(0, 0, 0, 0, &LOGIC_FACE),
+            Widget::select(0, 0, "mode").wide(5),
+            Widget::toggle(5, 0, "invert"),
+            Widget::light(0, 0, "out").beside("out"),
+        ],
     ),
-    displays: &[],
+    displays: &[
+        DisplaySpec {
+            name: "inputs",
+            label: "Inputs",
+            description: "Which inputs are high: A, then B.",
+            kind: DisplayKind::Gate,
+            range: DisplayRange::gates(2),
+            text: None,
+        },
+        DisplaySpec {
+            name: "out",
+            label: "Out",
+            description: "Lit while the result is high.",
+            kind: DisplayKind::Gate,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
+};
+
+/// Logic's lamps beside A and B, lit while that input is high
+/// (module-faces.md, The lamp column). An input with no cable has no
+/// cell; its name stays.
+static LOGIC_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Lamps,
+    handles: &[],
+    reads: &["inputs"],
+    mode: None,
+    draws: FaceDraw::Lamps(LampsDraw {
+        outputs: false,
+        first: 0,
+        cells: LampCells::Ports(2),
+        lit: LampLit::Mask("inputs"),
+        fade: None,
+        noun: "inputs",
+        words: LampWords::Port("high"),
+        off: Some("No input high."),
+    }),
 };
 
 /// State for `core.logic.logic`: the operation, the invert flag, and one
@@ -548,12 +589,17 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
 struct Logic {
     op: u8,
     invert: bool,
-    gates: [GateReader; 4],
+    gates: [GateReader; 2],
+    /// Whether A, B, and the output were high at any frame since the last
+    /// display read (telemetry.md, Gate values).
+    lit: [BlockFlag; 3],
 }
 
 impl Logic {
     const OP: usize = param_index!(LOGIC, "mode");
     const INVERT: usize = param_index!(LOGIC, "invert");
+    const INPUTS: usize = display_index!(LOGIC, "inputs");
+    const OUT: usize = display_index!(LOGIC, "out");
 }
 
 impl Module for Logic {
@@ -563,9 +609,9 @@ impl Module for Logic {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let connected: [bool; 4] = std::array::from_fn(|n| io.is_connected(n));
+        let connected: [bool; 2] = std::array::from_fn(|n| io.is_connected(n));
         let (op_mod, invert_mod) = (io.param(Self::OP), io.param(Self::INVERT));
-        let (inputs, [out]) = io.split::<4, 1>();
+        let (inputs, [out]) = io.split::<2, 1>();
         for (i, out) in out.iter_mut().enumerate() {
             // Modulated values count for this frame only; the base stays in
             // the fields.
@@ -573,13 +619,15 @@ impl Module for Logic {
             let invert = invert_mod.map_or(i, self.invert, |v| v >= 0.5);
             let mut count = 0;
             let mut high = 0;
-            for n in 0..4 {
+            for n in 0..2 {
                 // Every reader sees every frame, so a cable plugged in later
                 // starts from a known state.
                 let is_high = self.gates[n].read(inputs[n][i]);
                 if connected[n] {
                     count += 1;
                     high += usize::from(is_high);
+                    // An input with no cable is ignored, so its lamp never lights.
+                    self.lit[n].record(is_high);
                 }
             }
             // With no cable at all the result is low before `invert`.
@@ -589,8 +637,16 @@ impl Module for Logic {
                 1 => high > 0,
                 _ => high % 2 == 1,
             };
-            *out = trigger(result != invert);
+            let result = result != invert;
+            self.lit[2].record(result);
+            *out = trigger(result);
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        let [a, b, out] = &self.lit;
+        values[Self::INPUTS] = a.take() + 2.0 * b.take();
+        values[Self::OUT] = out.take();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -602,7 +658,10 @@ impl Module for Logic {
     }
 
     fn reset(&mut self) {
-        self.gates = [GateReader::new(); 4];
+        self.gates = [GateReader::new(); 2];
+        // Defensive: the engine takes the flags after each block
+        // (telemetry.md, Gate values, rule 6).
+        self.lit.iter().for_each(BlockFlag::clear);
     }
 }
 

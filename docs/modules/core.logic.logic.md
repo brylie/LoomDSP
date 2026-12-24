@@ -44,9 +44,11 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 
 ## When to use it
 
-Use Logic to combine gates into one: And is high when every connected input is high, Or when any is, and Xor when an odd number are. Invert flips the result, which gives Nand, Nor, and Xnor, and Not with one input.
+Use Logic to combine two gates into one: And is high when both inputs are high, Or when either is, and Xor when exactly one is. Invert flips the result, which gives Nand, Nor, and Xnor.
 
-An input with no cable is left out, not counted as low, so you can use as many inputs as you need.
+An input with no cable is left out, not counted as low. So A alone passes through in every mode, and with Invert on it gives Not. To combine more than two gates, chain Logic modules, and turn Invert on only in the last one.
+
+A lamp beside A and B lights while that input is high, and the lamp beside Out while the result is.
 
 ## Example patch
 
@@ -66,8 +68,8 @@ Patch(
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "gate"), to: (3, "in1")),
-        PatchCable(from: (2, "gate"), to: (3, "in2")),
+        PatchCable(from: (1, "gate"), to: (3, "a")),
+        PatchCable(from: (2, "gate"), to: (3, "b")),
         PatchCable(from: (3, "out"), to: (4, "gate")),
         PatchCable(from: (2, "pitch"), to: (5, "pitch")),
         PatchCable(from: (5, "out"), to: (6, "in")),

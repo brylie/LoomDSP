@@ -88,8 +88,8 @@ Patch(
     cables: [
         PatchCable(from: (1, "trigger"), to: (2, "clock")),
         PatchCable(from: (2, "phase"), to: (3, "phase")),
-        PatchCable(from: (3, "gate1"), to: (4, "in1")),
-        PatchCable(from: (3, "gate3"), to: (4, "in2")),
+        PatchCable(from: (3, "gate1"), to: (4, "a")),
+        PatchCable(from: (3, "gate3"), to: (4, "b")),
         PatchCable(from: (4, "out"), to: (5, "gate")),
         PatchCable(from: (6, "out"), to: (7, "in")),
         PatchCable(from: (5, "out"), to: (7, "level")),
