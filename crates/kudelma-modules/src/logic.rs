@@ -485,7 +485,7 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
     name: "Logic",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Combines two gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and, with one input, Not. To join more, chain modules.",
+    description: "Combines two gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and, with one input, Not; to join more, chain modules.",
     inputs: &[logic_input("a", "A"), logic_input("b", "B")],
     outputs: &[PortSpec {
         name: "out",
