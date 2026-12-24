@@ -1,23 +1,22 @@
-// A tour of Bars and Bells (MT-ACOUS-01): the same tune on all eight of its
-// instruments, one for each bar. It plays on its own; if the transport is stopped, turn
-// on Run.
+// A tour of Bars (MT-ACOUS-01): the same tune on all six of its instruments, one for
+// each bar. It plays on its own; if the transport is stopped, turn on Run.
 //
-// There is one instrument module. The row of eight steps is assigned to its Instrument,
+// There is one instrument module. The row of six steps is assigned to its Instrument,
 // and that row moves on once a bar. A new instrument plays from the next strike,
 // so the last notes of the one before ring on into the next bar.
 //
-// In order: marimba, xylophone, vibraphone, glockenspiel, tubular bells, singing bowl,
-// kalimba, and celesta.
+// In order: marimba, xylophone, vibraphone, glockenspiel, celesta, and kalimba. The
+// tubular bells and the singing bowl are on their own module, Bells.
 //
 // Try another tune in the first sequencer, or draw the order of the instruments anew in
 // the second.
 Patch(
     version: 1,
     metadata: Metadata(
-        name: "Eight bells, one tune",
-        description: "One tune goes round the marimba, xylophone, vibraphone, glockenspiel, tubular bells, singing bowl, kalimba, and celesta: a new instrument each bar.",
+        name: "Six bars, one tune",
+        description: "One tune goes round the marimba, xylophone, vibraphone, glockenspiel, celesta, and kalimba: a new instrument each bar.",
         authors: ["Kudelma contributors"],
-        tags: ["acoustic", "mallets", "bells", "demo", "sequencer"],
+        tags: ["acoustic", "mallets", "demo", "sequencer"],
         license: "CC0-1.0",
         self_playing: true,
         featured: true,
@@ -33,12 +32,12 @@ Patch(
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [1, 0.5, 0.6, 0.95, 0.6, 0.5, 0.75, 0.5]),
             ]),
         }, position: Some((520.0, 580.0))),
-        PatchModule(id: 5, kind: "core.seq.lanes@1", label: Some("Which instrument"), params: {"division": 1.0, "type1": "Value", "steps1": 8.0, "length": 1.0}, data: {
+        PatchModule(id: 5, kind: "core.seq.lanes@1", label: Some("Which instrument"), params: {"division": 1.0, "type1": "Value", "steps1": 6.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [
-                Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [0.0, 0.1429, 0.2857, 0.4286, 0.5714, 0.7143, 0.8571, 1.0]),
+                Steps(on: [0, 1, 2, 3, 4, 5], values: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]),
             ]),
         }, position: Some((520.0, 0.0))),
-        PatchModule(id: 6, kind: "core.acoustic.bars-and-bells@1", label: Some("All eight"), params: {"instrument": "Marimba"}, position: Some((1520.0, 0.0))),
+        PatchModule(id: 6, kind: "core.acoustic.bars@1", label: Some("All six"), params: {"instrument": "Marimba"}, position: Some((1520.0, 0.0))),
         PatchModule(id: 7, kind: "core.fx.reverb@2", params: {"output": 1.4, "mode": "Room", "decay": 1.4, "mix": 0.25}, position: Some((1940.0, 0.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((2420.0, 0.0))),
     ],

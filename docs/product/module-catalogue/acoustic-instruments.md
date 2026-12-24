@@ -6,7 +6,7 @@ Instruments calculated as they are played, with no recordings. One type is one f
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-ACOUS-01 | Struck bars and bells | Bars, bells, bowls, and tines struck with a mallet or plucked with a thumb. Builds on modal synthesis, as the Modal resonator (MT-SRC-06) does. | | M4 | FR-LIB-32 | Built (`core.acoustic.bars-and-bells`, [Bars and Bells](../../design/bars-and-bells.md)) |
+| MT-ACOUS-01 | Struck bars and bells | Bars, bells, bowls, and tines struck with a mallet or plucked with a thumb. Builds on modal synthesis, as the Modal resonator (MT-SRC-06) does. | | M4 | FR-LIB-32 | Built (`core.acoustic.bars` and `core.acoustic.bells`, [Bars and Bells](../../design/bars-and-bells.md)). Bars plays the bars and tines, and Bells the tubular bell and the singing bowl, whose modes are pairs that beat. |
 | MT-ACOUS-02 | Plucked strings | A string plucked by a finger or a pick, with a body: guitars, harps, lutes, zithers. | | M4 | FR-LIB-32 | Built (`core.acoustic.plucked-string`, [Plucked String](../../design/plucked-string.md)) |
 | MT-ACOUS-03 | Bowed strings | A string driven by a bow whose speed, force, and place can each be moved: the violin family and its relatives. | Seed | M4 | FR-LIB-32 | Built (`core.acoustic.bowed-string` and `core.acoustic.string-section`, [Bowed String and String Section](../../design/bowed-string.md)) |
 | MT-ACOUS-04 | Reeds | A reed on a tube or a cone, driven by breath: clarinets, saxophones, oboes, bassoons. | Seed | M4 | FR-LIB-32 | Planned |

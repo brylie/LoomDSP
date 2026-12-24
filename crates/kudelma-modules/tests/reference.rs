@@ -414,7 +414,8 @@ fn struct_select() {
 /// Every module with a reference render above. Add a test above, and its
 /// module here, when you add a module to `ALL`.
 static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
-    &acoustic::BARS_AND_BELLS,
+    &acoustic::BARS,
+    &acoustic::BELLS,
     &acoustic::CYMBAL,
     &acoustic::DRUM,
     &acoustic::PLUCKED_STRING,

@@ -2,7 +2,7 @@
   {
     "id": "vcsl-kalimba",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_C#4_k2_vl3_rr2.wav",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Kalimba",
     "key": 73,
     "dynamic": "vl3; file named C#4, measured at 561 Hz, a C#5 that is 21 cents sharp; other tines ring with it",
@@ -17,7 +17,7 @@
   {
     "id": "vcsl-glockenspiel",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Glockenspiel/glock_medium_C5_01.wav",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Glockenspiel",
     "key": 84,
     "dynamic": "medium; file named C5, measured at 1054 Hz, a C6",
@@ -32,7 +32,7 @@
   {
     "id": "vcsl-vibes-hard",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_A4_v2_rr1_Main.wav",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Vibraphone",
     "key": 81,
     "dynamic": "hard mallet v2; file named A4, measured at 880 Hz, an A5",
@@ -47,7 +47,7 @@
   {
     "id": "vcsl-vibes-soft",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v1_rr1_Main.wav",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Vibraphone",
     "key": 81,
     "dynamic": "soft mallet v1; file named A4, measured at 880 Hz, an A5",
@@ -197,7 +197,7 @@
   {
     "id": "vcsl-xylophone-soft",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C5_pp_01_far.wav",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Xylophone",
     "key": 84,
     "dynamic": "medium mallet pp; file named C5, measured at 1056 Hz, a C6",
@@ -212,7 +212,7 @@
   {
     "id": "vcsl-xylophone-loud",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C5_ff_01_far.wav",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Xylophone",
     "key": 84,
     "dynamic": "medium mallet ff; file named C5, measured at 1056 Hz, a C6",
@@ -227,7 +227,7 @@
   {
     "id": "vcsl-tubular-bells-soft",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_C4_v2_1.wav",
-    "module": "bars-and-bells",
+    "module": "bells",
     "voice": "Tubular bells",
     "key": 60,
     "dynamic": "v2, the softer of two; file named C4, fourth mode measured at 525 Hz, so the note heard is C4",
@@ -242,7 +242,7 @@
   {
     "id": "vcsl-tubular-bells-loud",
     "file": "vcsl/audio/VCSL-1.2.2-RC/Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_C4_v4_1.wav",
-    "module": "bars-and-bells",
+    "module": "bells",
     "voice": "Tubular bells",
     "key": 60,
     "dynamic": "v4, the louder of two; file named C4, fourth mode measured at 525 Hz, so the note heard is C4",

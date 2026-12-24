@@ -18,12 +18,7 @@ const FADE: usize = 2400;
 /// home key, and the settings of the trial version.
 fn pairs() -> Vec<(&'static str, &'static str, u16, Value)> {
     vec![
-        (
-            "bars-and-bells",
-            "Marimba",
-            60,
-            json!({ "hardness": 0.9, "position": 0.65 }),
-        ),
+        ("bars", "Marimba", 60, json!({ "hardness": 0.9, "position": 0.65 })),
         (
             "plucked-string",
             "Nylon guitar",

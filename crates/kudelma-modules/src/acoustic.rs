@@ -14,7 +14,7 @@ mod plucked;
 mod section;
 mod shaker;
 
-pub use bars::BARS_AND_BELLS;
+pub use bars::{BARS, BELLS};
 #[cfg(test)]
 pub(crate) use bowed::BOWED_STREAMS;
 pub use bowed::BOWED_STRING;
@@ -38,7 +38,8 @@ use crate::time::MappedKnob;
 
 /// Every module of this set.
 pub(crate) const MODULES: &[&ModuleDescriptor] = &[
-    &BARS_AND_BELLS,
+    &BARS,
+    &BELLS,
     &BOWED_STRING,
     &CYMBAL,
     &DRUM,

@@ -199,7 +199,7 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("mallet-garden") => (48_000, &[]),
         // 1 s holds the first three notes of each tour. The order of the
         // instruments is checked in `tests/tours.rs`.
-        Some("eight-bells-one-tune" | "six-plucked-strings-one-tune" | "six-bowed-strings-one-tune") => (48_000, &[]),
+        Some("six-bars-one-tune" | "six-plucked-strings-one-tune" | "six-bowed-strings-one-tune") => (48_000, &[]),
         // 1.5 s holds the first strum at 84 BPM, and the start of the second.
         Some("harp-lute-and-guitar") => (72_000, &[]),
         // 2 s holds two of the cellos' plucks under the bows, at 76 BPM.

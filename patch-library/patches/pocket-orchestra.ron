@@ -55,7 +55,7 @@ Patch(
         PatchModule(id: 13, kind: "core.acoustic.string-section@1", label: Some("Cellos"), params: {"instrument": "Cello", "players": "4"}, position: Some((2080.0, 240.0))),
         PatchModule(id: 14, kind: "core.acoustic.plucked-string@1", label: Some("Harp"), params: {"instrument": "Harp"}, position: Some((1540.0, 0.0))),
         PatchModule(id: 15, kind: "core.acoustic.drum@1", label: Some("Timpani"), params: {"instrument": "Timpani"}, position: Some((3140.0, 960.0))),
-        PatchModule(id: 16, kind: "core.acoustic.bars-and-bells@1", label: Some("Tubular bells"), params: {"instrument": "Tubular bells"}, position: Some((3140.0, 500.0))),
+        PatchModule(id: 16, kind: "core.acoustic.bells@1", label: Some("Tubular bells"), params: {"instrument": "Tubular bells"}, position: Some((3140.0, 500.0))),
         PatchModule(id: 17, kind: "core.acoustic.shaker@1", label: Some("Tambourine"), params: {"instrument": "Tambourine"}, position: Some((3140.0, 1420.0))),
         PatchModule(id: 18, kind: "core.voice.merge@1", label: Some("Violin parts"), position: Some((2080.0, 860.0))),
         PatchModule(id: 19, kind: "core.voice.merge@1", label: Some("Harp strings"), position: Some((2080.0, 0.0))),

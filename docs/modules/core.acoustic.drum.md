@@ -121,7 +121,8 @@ Patch(
 ## See also
 
 - [How struck things ring](../learn/how-struck-things-ring.md): why a bar, a bell, and a skin sound as they do.
-- [Bars and Bells](core.acoustic.bars-and-bells.md)
+- [Bars](core.acoustic.bars.md)
+- [Bells](core.acoustic.bells.md)
 - [Plucked String](core.acoustic.plucked-string.md)
 - [Euclidean Rhythm](core.gate.euclidean.md)
 - [Random](core.mod.random.md)

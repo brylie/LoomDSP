@@ -6,7 +6,8 @@ use kudelma_core::{ParamKey, param};
 /// The acoustic set's part of [`super::MULTIPLES`]: how big it is and how long
 /// it rings next to the real one are ratios.
 pub(super) const MULTIPLES: &[ParamKey] = &[
-    param!(acoustic::BARS_AND_BELLS, "ring"),
+    param!(acoustic::BARS, "ring"),
+    param!(acoustic::BELLS, "ring"),
     param!(acoustic::CYMBAL, "ring"),
     param!(acoustic::CYMBAL, "size"),
     param!(acoustic::DRUM, "ring"),
@@ -18,8 +19,10 @@ pub(super) const MULTIPLES: &[ParamKey] = &[
 
 /// The acoustic set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
-    param!(acoustic::BARS_AND_BELLS, "instrument"),
-    param!(acoustic::BARS_AND_BELLS, "let_ring"),
+    param!(acoustic::BARS, "instrument"),
+    param!(acoustic::BARS, "let_ring"),
+    param!(acoustic::BELLS, "instrument"),
+    param!(acoustic::BELLS, "let_ring"),
     param!(acoustic::BOWED_STRING, "instrument"),
     param!(acoustic::BOWED_STRING, "technique"),
     param!(acoustic::BOWED_STRING, "bow_length"),

@@ -111,6 +111,7 @@ Patch(
 ## See also
 
 - [Plucked strings](../learn/plucked-strings.md): how a loop becomes a string, and why its body can come first.
-- [Bars and Bells](core.acoustic.bars-and-bells.md)
+- [Bars](core.acoustic.bars.md)
+- [Bells](core.acoustic.bells.md)
 - [Modal Resonator](core.osc.modal.md)
 - [LFO](core.mod.lfo.md)

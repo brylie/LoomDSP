@@ -225,7 +225,8 @@ fn the_built_faces_match_their_archetype() {
     };
     let built = [
         (env::ENVELOPE.id, Contour),
-        (acoustic::BARS_AND_BELLS.id, Body),
+        (acoustic::BARS.id, Body),
+        (acoustic::BELLS.id, Body),
         (acoustic::DRUM.id, Body),
         (acoustic::SHAKER.id, Body),
         (acoustic::BOWED_STRING.id, Body),

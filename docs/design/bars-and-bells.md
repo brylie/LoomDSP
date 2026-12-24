@@ -1,9 +1,9 @@
 # Bars and Bells Specification
 
-Struck bars, bells, bowls, and tines that are calculated as they are played: marimba, vibraphone, tubular bells, kalimba, and more.
+Two modules that calculate struck solids as they are played. **Bars** plays bars and tines: marimba, vibraphone, glockenspiel, kalimba, and more. **Bells** plays a tubular bell and a singing bowl.
 
 - **Kind:** living specification.
-- **Status:** Implemented. Agreed by Brylie, 2026-12-16.
+- **Status:** Implemented. Agreed by Brylie, 2026-12-16. Split into two modules by Brylie, 2026-12-24, because bars and bells behave differently.
 - **Catalogue entry:** MT-ACOUS-01. **Use case and requirements:** UC13, FR-LIB-32, NFR-PERF-09.
 - **Evidence:** [Struck bars and bells](../research/2026-12-15-struck-bars-and-bells.md).
 - **Advice taken:** the module designer's, 2026-12-15. The face and the icon are drawn on the design board, under "Acoustic instruments, stage A".
@@ -12,21 +12,36 @@ Struck bars, bells, bowls, and tines that are calculated as they are played: mar
 
 ## Goal
 
-A keyboard plays a marimba, and it sounds even from the lowest bar to the highest. An LFO changes the mallet. A slow random source moves the place that is hit. Nothing is recorded.
+A keyboard plays a marimba, and it sounds even from the lowest bar to the highest. An LFO changes the mallet. A slow random source moves the place that is hit. A tubular bell beats as it dies, and a knob sets how fast. Nothing is recorded.
 
 ## Name and ID
 
-| What | Value |
-|---|---|
-| Name | Bars and Bells |
-| ID | `core.acoustic.bars-and-bells` |
-| Category | Acoustic, a new one, in the Sources family |
+| What | Bars | Bells |
+|---|---|---|
+| Name | Bars | Bells |
+| ID | `core.acoustic.bars` | `core.acoustic.bells` |
+| Category | Acoustic, in the Sources family | Acoustic, in the Sources family |
+| Default instrument | Marimba | Tubular bells |
 
-`core.acoustic.*` is the prefix of every calculated instrument. *Why:* `phys` already means moving bodies such as springs. *Why this name:* it says what rings. "Mallets" names the tool, and a kalimba has none.
+`core.acoustic.*` is the prefix of every calculated instrument. *Why:* `phys` already means moving bodies such as springs. *Why these names:* each says what rings. "Mallets" names the tool, and a kalimba has none.
+
+### Which instrument goes where
+
+| Instrument | Module | Why |
+|---|---|---|
+| Marimba, Xylophone, Vibraphone, Glockenspiel | Bars | A bar free at both ends, struck where the player chooses. The first three have a tube under each bar. |
+| Celesta | Bars | Steel bars over boxes, struck by a hammer in one place. Its modes are a free bar's, 1 : 2.71 : 5.15 : 8.43. |
+| Kalimba | Bars | A tine is a bar held at one end. Its modes are a clamped bar's, 1 : 5.63 : 15.8. |
+| Tubular bells | Bells | Its modes come in pairs that beat, and its pitch is heard where no mode is. It hangs, and is struck in one place. |
+| Singing bowl | Bells | A bowl whose modes come in pairs that beat. |
+
+*Why split by the pairs:* a pair of modes that beat is what a bell does and a bar does not, and the algorithm draws the same line (`Instrument::beats`). The tubular bell stays on Bells: a tube is a bar in mechanics, but its modes beat in pairs, its pitch is heard where no mode is, and it has no Position or Resonator, so it behaves as a bell. *Why two modules, not one:* bars and bells behave differently, and share no control that only one of them has. With one module, half its controls were hidden for half its instruments.
 
 ## Behaviour
 
 ### Ports
+
+Both modules have these ports.
 
 | Port | Kind | What it does | Unpatched |
 |---|---|---|---|
@@ -37,33 +52,49 @@ A keyboard plays a marimba, and it sounds even from the lowest bar to the highes
 
 Any output can be assigned to any control, so the controls have no inputs of their own.
 
-### Controls
+### Controls of Bars
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Instrument | Marimba, Xylophone, Vibraphone, Glockenspiel, Tubular bells, Singing bowl, Kalimba, Celesta | Marimba | Which table of numbers plays |
+| Instrument | Marimba, Xylophone, Vibraphone, Glockenspiel, Celesta, Kalimba | Marimba | Which table of numbers plays |
 | Hardness | 0 to 100% | 50% | The mallet, from soft yarn to hard plastic. On a kalimba, from the flesh of the thumb to the nail. 50% is the instrument's usual one. |
-| Position | 0 to 100% | 84% | Where it is hit. 100% is the middle of the bar, 0% its end. Shown for bars only. |
+| Position | 0 to 100% | 84% | Where it is hit. 100% is the middle of the bar, 0% its end. Shown for the bars that are free at both ends: the marimba, the xylophone, the vibraphone, and the glockenspiel. |
 | Ring | 0.2 to 3 | 1 | How long it rings, as a multiple of the real one's time |
 | Damp | 0 to 100% | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
 | Resonator | 0 to 100% | 100% | How far the tube under the bar is open. Shown for the marimba, the xylophone, and the vibraphone. |
-| Beats | 0 to 4 Hz | 1 Hz | How fast a bell's pairs of modes beat. Shown for the tubular bells and the singing bowl. |
 | Let ring | Off, On | On | On: a note rings out. Off: it stops when the gate ends. |
+
+### Controls of Bells
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Instrument | Tubular bells, Singing bowl | Tubular bells | Which table of numbers plays |
+| Hardness | 0 to 100% | 50% | The mallet, from soft to hard. 50% is the instrument's usual one. |
+| Ring | 0.2 to 3 | 1 | How long it rings, as a multiple of the real one's time |
+| Damp | 0 to 100% | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
+| Beats | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
+| Let ring | Off, On | On | On: a note rings out. Off: it stops when the gate ends. |
+
+A bell is struck in one place, so Bells has no Position. It has no tube under it, so it has no Resonator.
 
 ### Rules
 
 1. **Controls are relative to the instrument.** *Why:* a new Instrument then moves no knob, and sounds right at the defaults. Position is the one exception: it is the true place on the bar. *Why:* every bar has the same end and the same middle, so one number means the same place on each.
-2. **A control that an instrument does not have is hidden** (ADR-0030).
+2. **A control that an instrument does not have is hidden** (ADR-0030). A control that no instrument of a module has is not on that module.
 3. **A new Instrument, Pitch, Hardness, or Position acts at the next strike.** The other controls act at once, with no click. *Why:* a bar that rings cannot become another bar.
 4. **A strike adds to what rings, and takes half of it first.** *Why:* the mallet rests on the moving bar. So a roll builds up a little, and stays bounded.
 5. **Every note is equally loud at the defaults,** to the ear and over the instrument's range. Notes outside that range still play.
 6. **Techniques are the controls,** with no list: a damped stroke is Damp, mallets are Hardness, a roll is repeated gates, and a pedal is Let ring.
 7. **The vibraphone's motor is an LFO assigned to Resonator.** *Why:* the real motor opens and shuts the tubes. An example patch shows it.
 8. **The numbers of an instrument** are partials, ring times, touch times, and tubes, each with its source in the code.
+9. **The two modules play one algorithm,** `kudelma_dsp::solids`. An instrument sounds the same, bit for bit, on its own module as it did when one module held all eight. *Why:* the split changes what a player sees, not what rings.
 
 ### Face
 
-The body and the place it is hit. A line is the bar, the tube, the bowl, or the tine. A band around it shows how far it swings, and shrinks as the note dies. A dot is Position, and drags. The ring time is shown in seconds. It is the time that is heard, with Ring, Damp, and the tube counted in. With reduced motion the band steps four times a second. With many voices it shows voice 1, as every face does ([one voice](module-faces.md#one-voice)). The drawing is the [body form](module-faces.md#the-body-form).
+Both faces are the [body form](module-faces.md#the-body-form). A band around the body shows how far it swings, and shrinks as the note dies. The ring time is shown in seconds. It is the time that is heard, with Ring, Damp, and the tube counted in. With reduced motion the band steps four times a second. With many voices it shows voice 1, as every face does ([one voice](module-faces.md#one-voice)).
+
+- **Bars.** The body and the place it is hit. A line is the bar or the tine. A dot is Position, and drags. On the celesta and the kalimba, which are struck or plucked in one place, there is no dot, and the body takes its row.
+- **Bells.** A tube that hangs by one end, or a bowl on its foot. A bell is struck in one place, so there is never a dot, and the body always fills the face below the words.
 
 ## Recipe
 
@@ -144,6 +175,8 @@ ring from 180 to 550 ms and later. The recording can include room sound.
 - [x] An LFO from 1 to 10 Hz on any control that acts at once makes no click. A jump, which is faster, makes none (`a_jump_makes_no_click`).
 - [x] A choice of Instrument moves no other control, and waits for the strike (`some_controls_wait_for_the_strike`).
 - [x] Output is the same for every block size and every run (`any_block_size_plays_the_same`).
+- [ ] Each instrument sounds the same, bit for bit, on its own module as it did on the one module before the split. The reference renders do not change.
+- [ ] Bars offers only its six instruments and Bells only its two, and neither has a control that none of its instruments uses.
 
 ## Out of scope
 

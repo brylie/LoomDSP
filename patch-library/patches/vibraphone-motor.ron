@@ -1,7 +1,7 @@
 // A vibraphone with its motor on. It plays on its own; if the transport is
 // stopped, turn on Run. Add a Keyboard to play over it.
 //
-// Nothing is recorded: Bars and Bells (MT-ACOUS-01) calculates the bars as
+// Nothing is recorded: Bars (MT-ACOUS-01) calculates the bars as
 // they are struck. The motor of a real vibraphone opens and shuts the tubes
 // under the bars, so here an LFO is assigned to Resonator. A slower LFO is
 // assigned to Hardness, so the mallet goes from soft to hard and back over a
@@ -26,7 +26,7 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.lfo@1", label: Some("Motor"), params: {"rate": 5.0}, position: Some((440.0, 440.0))),
         PatchModule(id: 4, kind: "core.mod.lfo@1", label: Some("Mallet"), params: {"rate": 0.1}, position: Some((900.0, 440.0))),
         // Instrument 2 is Vibraphone.
-        PatchModule(id: 5, kind: "core.acoustic.bars-and-bells@1", params: {"instrument": "Vibraphone", "resonator": 0.5}, position: Some((440.0, 0.0))),
+        PatchModule(id: 5, kind: "core.acoustic.bars@1", params: {"instrument": "Vibraphone", "resonator": 0.5}, position: Some((440.0, 0.0))),
         PatchModule(id: 6, kind: "core.io.audio-out@1", position: Some((900.0, 0.0))),
     ],
     cables: [

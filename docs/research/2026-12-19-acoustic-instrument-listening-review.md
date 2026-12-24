@@ -43,7 +43,7 @@ including the start of the patch.
    8.33, then the bass at 11.25 and 11.67. Where does a new pitch sound like
    a bow catching? Repeat directly from module 8 before the room.
 2. [Vibraphone Motor](../../patch-library/patches/vibraphone-motor.ron) and
-   [Eight bells, one tune](../../patch-library/patches/eight-bells-one-tune.ron).
+   [Eight bells, one tune](../../patch-library/patches/six-bars-one-tune.ron) (since split, and now *Six bars, one tune*).
    Hum a long low note through the next higher strike. Listen for that same
    pitch, even when the room still rings.
 3. [Shaken groove](../../patch-library/patches/shaken-groove.ron). Keep the
