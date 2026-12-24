@@ -366,10 +366,12 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
-/// Logic with A alone cabled and high, so its cell lights and B's place
-/// stays empty with its name (module-faces.md, The lamp column, Names).
+/// Logic with A alone cabled, high and low, so its cell lights or shows
+/// its dark slot, and B's place stays empty with its name (module-faces.md,
+/// The lamp column, Names).
 const LOGIC: &[Case] = &[
     Case::of("A alone, high", &[]).holding("a", 1.0),
+    Case::of("A alone, low", &[]).holding("a", 0.0),
     Case::of("A alone, Not", &[("invert", Choice("On"))]).holding("a", 1.0),
 ];
 

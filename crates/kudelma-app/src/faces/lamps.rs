@@ -198,6 +198,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
     match draw.words {
         LampWords::Code => return code_words(live),
         LampWords::Notes => return note_words(live),
+        LampWords::Port(verb) if matches!(draw.lit, LampLit::Mask(_)) => return mask_words(d, &draw, live, verb),
         LampWords::Port(_) | LampWords::Numbered(_) => {}
     }
     let Some(now) = live.now else {
@@ -210,16 +211,25 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
             port_name(d, &draw, now)
         ),
         (None, LampWords::Numbered(word)) => format!("{word} {}.", now + 1),
-        (None, LampWords::Port(verb)) => {
-            // A mask can light more than one port: name each, in order.
-            let names: Vec<&str> = live.lit().map(|cell| port_name(d, &draw, cell)).collect();
-            match names.as_slice() {
-                [rest @ .., last] if !rest.is_empty() => format!("{} and {last} {verb}.", rest.join(", ")),
-                _ => format!("{} {verb}.", port_name(d, &draw, now)),
-            }
-        }
+        (None, LampWords::Port(verb)) => format!("{} {verb}.", port_name(d, &draw, now)),
         (None, LampWords::Code) => code_words(live),
         (None, LampWords::Notes) => note_words(live),
+    }
+}
+
+/// The words for a column lit by a mask of ports: each port whose cell is
+/// at full, in order, as "A and B high.", or the module's own words with
+/// none. A gate's cell that fades after it falls is not named: the words
+/// follow the gate, not the fade (module-faces.md, A lamp beside one jack).
+fn mask_words(d: &ModuleDescriptor, draw: &LampsDraw, live: &LampsLive, verb: &str) -> String {
+    let names: Vec<&str> = (live.fills.iter().enumerate())
+        .filter(|&(_, &fill)| fill >= 1.0)
+        .map(|(cell, _)| port_name(d, draw, cell))
+        .collect();
+    match names.as_slice() {
+        [] => draw.off.unwrap_or("").to_string(),
+        [one] => format!("{one} {verb}."),
+        [rest @ .., last] => format!("{} and {last} {verb}.", rest.join(", ")),
     }
 }
 

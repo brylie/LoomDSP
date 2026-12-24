@@ -587,8 +587,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[10], 1, "the Dynamics");
     assert_eq!(
-        faces[11], 7,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Note Values"
+        faces[11], 8,
+        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Note Values, and Logic"
     );
     // Both faces are 5 rows, so the Delay Line's readouts fit under its
     // plot, and the All-Pass, the one signed face, has half the plot in each

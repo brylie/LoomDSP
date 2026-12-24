@@ -1,6 +1,6 @@
 use super::*;
 use kudelma_core::param;
-use kudelma_modules::logic::{FROM_BITS, STATE_MACHINE, STEP_SELECT, TO_BITS};
+use kudelma_modules::logic::{FROM_BITS, LOGIC, STATE_MACHINE, STEP_SELECT, TO_BITS};
 use kudelma_modules::note::NOTE_VALUES;
 use kudelma_modules::route::{DISTRIBUTOR, SELECTOR};
 
@@ -325,4 +325,26 @@ fn with_reduced_motion_the_lamps_step_every_250_ms() {
     for ms in reduced.iter().skip(1) {
         assert!(ms % 250 < 33, "only at a step, at {ms} ms: {reduced:?}");
     }
+}
+
+/// Logic's cells take each gate's own light: one at full while its gate is
+/// high, one part lit while it fades. The words name only the gates high
+/// now (module-faces.md, The lamp column, A gate mask).
+#[test]
+fn logic_lights_each_gate_and_names_only_the_high_ones() {
+    let (app, id, widget) = with_face(&LOGIC);
+    let read = |a: f32, b: f32| {
+        let node = app.session.controller.graph().node(id).unwrap();
+        let face = node.descriptor.panel.widgets[widget].face_spec().unwrap();
+        let mut readings = FaceReadings::default();
+        readings.reads.insert((id.0, widget, GATE_READS), a);
+        readings.reads.insert((id.0, widget, GATE_READS + 1), b);
+        let live = live(id, widget, face, node, &readings);
+        let words = live_words(node.descriptor, face, &live);
+        (live.fills.iter().take(2).copied().collect::<Vec<_>>(), words)
+    };
+    assert_eq!(read(1.0, 1.0), (vec![1.0, 1.0], "A and B high.".to_string()));
+    assert_eq!(read(0.0, 1.0), (vec![0.0, 1.0], "B high.".to_string()));
+    // A fades after it falls: lit in part, and not named.
+    assert_eq!(read(0.5, 0.0), (vec![0.5, 0.0], "No input high.".to_string()));
 }
