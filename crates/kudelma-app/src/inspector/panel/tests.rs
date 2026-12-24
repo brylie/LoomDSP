@@ -920,11 +920,11 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
 
 /// The example patches, sorted by name.
 fn example_patches() -> Vec<String> {
-    let mut patches: Vec<String> = std::fs::read_dir("../../patch-library/patches")
-        .expect("the example patches")
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter(|name| name.ends_with(".ron"))
-        .collect();
+    let folders = ["../../patch-library/patches", "../../examples/held"].iter();
+    let files = folders.flat_map(|folder| std::fs::read_dir(folder).expect("the example patches"));
+    let names = files.filter_map(|entry| entry.ok()?.file_name().into_string().ok());
+    let mut patches: Vec<String> = names.collect();
+    patches.retain(|name| name.ends_with(".ron"));
     patches.sort();
     patches
 }
@@ -1007,8 +1007,8 @@ const LARGE_PATCH: u64 = 16 * 1024;
 
 /// True if the example patch `patch` is over [`LARGE_PATCH`].
 fn is_large(patch: &str) -> bool {
-    let path = std::path::Path::new("../../patch-library/patches").join(patch);
-    std::fs::metadata(path).expect("the example patch").len() > LARGE_PATCH
+    let file = std::fs::metadata(crate::ui_test::example_path(patch));
+    file.expect("the example patch").len() > LARGE_PATCH
 }
 
 /// [`check_column`] for every selection [`walk_selections`] makes in the

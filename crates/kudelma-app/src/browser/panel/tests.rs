@@ -579,11 +579,11 @@ fn the_transport_is_left_out_while_the_patch_has_one() {
     ui.typewrite("transport");
     let _ = ui.redraw();
     assert_eq!(rows_named(&ui, transport), Vec::<usize>::new(), "left out");
-    // Every other module is listed.
+    // Every other module that is offered is listed.
     ui.send(crate::Message::Browser(Message::Query(String::new())));
     let listed = ui.app().overlays.browser().expect("open").results().len();
-    let registered = ui.app().modules.len();
-    assert_eq!(listed, registered - 1, "only the Transport is left out");
+    let offered = ui.app().modules.iter().filter(|d| !d.is_held_back()).count();
+    assert_eq!(listed, offered - 1, "only the Transport is left out");
 }
 
 /// The snapshot shows the browser's query, rows, highlight, and each

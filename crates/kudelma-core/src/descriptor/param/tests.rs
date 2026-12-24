@@ -1114,6 +1114,37 @@ fn note_values_and_zero_words_are_checked() {
     assert!(above.check_choices().unwrap_err().contains("a word for 0"));
 }
 
+/// A noise level in decibels that 0 turns off.
+const NOISE_LEVEL: ParamSpec = param("noise", 0.0, 0.015_848_932, 0.0, "")
+    .decibels_from(-84.0)
+    .reads_zero_as("Off");
+
+/// A level in decibels reads its word at 0 and its dB above, takes both
+/// typed, and says so in its range. The bottom of the travel is 0, and just
+/// above it is the floor, for a knob, a MIDI controller, and an assignment
+/// alike, as all go through the position.
+#[test]
+fn a_level_in_decibels_can_have_a_word_for_zero() {
+    assert!(NOISE_LEVEL.check_choices().is_ok());
+    assert_eq!(NOISE_LEVEL.value_text(0.0), "Off");
+    assert_eq!(NOISE_LEVEL.default_text(), "Off");
+    assert_eq!(NOISE_LEVEL.value_text(0.001), "−60.0 dB");
+    assert_eq!(NOISE_LEVEL.range_text(), "0 to 0.015848933 (shown as Off to −36.0 dB)");
+    for text in ["off", "Off", " OFF ", "-inf", "−∞ dB"] {
+        assert_eq!(NOISE_LEVEL.parse_value_text(text), Ok(0.0), "{text}");
+    }
+    for text in ["-60", "−60 dB"] {
+        let gain = NOISE_LEVEL.parse_value_text(text).unwrap();
+        assert!((gain - 0.001).abs() < 1e-8, "{text}: {gain}");
+    }
+    assert_eq!(NOISE_LEVEL.normalize(0.0), 0.0);
+    assert_eq!(NOISE_LEVEL.denormalize(0.0), 0.0);
+    assert_eq!(NOISE_LEVEL.value_text(NOISE_LEVEL.denormalize(1e-6)), "−84.0 dB");
+    // A level with no word reads as before.
+    assert_eq!(LEVEL.value_text(0.0), "−∞ dB");
+    assert!(LEVEL.parse_value_text("off").is_err());
+}
+
 /// A fader taper puts each of its points where the taper says, reads in
 /// dB, and maps there and back (module-faces.md, The Levels face).
 #[test]
@@ -1196,4 +1227,57 @@ fn a_signed_value_runs_below_zero() {
         .integer()
         .choices(&["Down", "Off", "Up"]);
     assert!(named.signed().check_choices().is_err());
+}
+
+/// Four instruments, with the first and the third held back.
+const PICK: ParamSpec = param("pick", 0.0, 3.0, 1.0, "")
+    .integer()
+    .choices(&["A", "B", "C", "D"])
+    .held_back(&[0, 2]);
+
+/// A held choice keeps its place, its name, and its saved form. Only what is
+/// offered leaves it out.
+#[test]
+fn a_held_choice_is_a_value_that_is_not_offered() {
+    assert_eq!(PICK.offered_choices(), ["B", "D"]);
+    assert_eq!(PICK.left_out_choices(), [0, 2]);
+    assert_eq!(PICK.range_text(), "B or D");
+    assert!(!PICK.holds_every_choice());
+    assert_eq!(PICK.choice_name(2.0), Some("C"));
+    assert_eq!(PICK.read_saved(&PICK.saved(2.0)), Ok(2.0));
+    assert_eq!(PICK.clamp(0.0), 0.0);
+    assert_eq!(PICK.value_names(), ["A", "B", "C", "D"]);
+    assert_eq!(PICK.denormalize(0.0), 0.0, "a control still reaches every place");
+}
+
+/// With every choice held back, a list has nothing to leave out: whoever has
+/// the module picks from all of them.
+#[test]
+fn every_choice_held_back_leaves_none_out() {
+    let all = PICK.held_back(&[0, 1, 2, 3]);
+    assert!(all.holds_every_choice());
+    assert_eq!(all.offered_choices(), ["A", "B", "C", "D"]);
+    assert!(all.left_out_choices().is_empty());
+    assert_eq!(all.check_choices(), Ok(()));
+    assert!(!param("plain", 0.0, 1.0, 0.0, "").holds_every_choice());
+}
+
+/// A hold that names no choice, names one twice, hides the default, or
+/// meets a count filter is refused.
+#[test]
+fn a_hold_that_cannot_work_is_refused() {
+    assert_eq!(PICK.check_choices(), Ok(()));
+    for (spec, why) in [
+        (PICK.held_back(&[4]), "no choice name"),
+        (
+            param("plain", 0.0, 1.0, 0.0, "").integer().held_back(&[0]),
+            "no choice name",
+        ),
+        (PICK.held_back(&[0, 0]), "twice"),
+        (PICK.held_back(&[1]), "the default is held back"),
+        (PICK.choices_by_count("count", 2), "a count already picks"),
+    ] {
+        let refused = spec.check_choices().expect_err(why);
+        assert!(refused.contains(why), "{refused}");
+    }
 }

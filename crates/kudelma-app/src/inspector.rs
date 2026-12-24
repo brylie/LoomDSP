@@ -24,6 +24,9 @@ pub(crate) mod chooser;
 pub(crate) mod exposure;
 pub(crate) mod ids;
 pub(crate) mod panel;
+mod pick_list;
+
+pub use pick_list::PickList;
 
 /// What the inspector's controls send. The control channel sends the two that
 /// set a parameter too.
@@ -744,29 +747,21 @@ pub enum ParamControl {
         /// True for On.
         on: bool,
     },
-    /// A list of the choice names.
-    PickList {
-        choices: Vec<&'static str>,
-        /// Index of the current value's name.
-        selected: usize,
-    },
+    /// A list of the choice names it offers, and the current one's.
+    PickList(PickList),
 }
 
 impl ParamControl {
     /// The control for `spec`, showing `value`.
     pub fn of(spec: &kudelma_core::ParamSpec, value: f32) -> Self {
-        let choices = spec.options.choices;
-        if choices.is_empty() {
+        if spec.options.choices.is_empty() {
             return Self::Slider;
         }
         let selected = (spec.clamp(value) - spec.min).max(0.0) as usize;
         if spec.is_off_on() {
             Self::Switch { on: selected == 1 }
         } else {
-            Self::PickList {
-                choices: choices.to_vec(),
-                selected,
-            }
+            Self::PickList(PickList::of(spec, selected))
         }
     }
 }

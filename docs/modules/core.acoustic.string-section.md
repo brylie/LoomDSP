@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. It costs as much as that many Bowed Strings.
+Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. Each player costs as much as the first.
 
 | | |
 |---|---|
@@ -39,9 +39,11 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 80% | From the string alone to the body alone. |
 | **Mute** (`mute`) | 0 to 1 (shown as 0% to 100%) | 0% | A weight on the bridge, which makes the sound darker and softer. |
 | **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. Not used when plucked. |
-| **Players** (`players`) | 2, 3, 4, 6, 8, or 12 | 8 | How many play. Each one costs as much as a Bowed String. |
+| **Players** (`players`) | 2, 3, 4, 6, 8, or 12 | 8 | How many play. Each one is a whole instrument, so twelve cost six times as much as two. |
 | **Difference** (`difference`) | 0 to 1 (shown as 0% to 100%) | 50% | How much the players differ in tuning, time, bow, and body. |
 | **Vibrato** (`vibrato`) | 0 to 50 cents | 12 cents | How far each player's hand rocks, at a speed of their own. |
+| **Wander** (`wander`) | 0 to 1 (shown as 0% to 100%) | 100% | How far each player's bow and pitch drift, slowly, inside a held note. At 0 they hold still. |
+| **Lean** (`lean`) | 0 to 1 (shown as 0% to 100%) | 100% | How softly a slow Legato note begins: the bow starts slower and lighter, and the players come in further apart. A note soon after the last does not lean. Tip: each voice hears only its own notes, so for quick runs over several voices assign Velocity to Lean with a negative depth: a hard key then starts at once. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke. |
 
 ## Panel
@@ -61,21 +63,68 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 - Select: **Players** (`players`)
 - Knob: **Difference** (`difference`)
 - Knob: **Vibrato** (`vibrato`)
+- Knob: **Wander** (`wander`)
+- Knob: **Lean** (`lean`)
 - Number: **Seed** (`seed`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## How it plays
 
-It plays as [Bowed String](core.acoustic.bowed-string.md) does, with the same controls for the bow. That page explains them. **Players** says how many play the part.
+Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. While a key is down, the bows are on the strings and move. **Velocity** and **Speed** together say how fast. **Players** says how many play the part.
 
-Each player is a whole instrument, with a string, a bow, and a body. Nothing is copied or blurred. So eight players cost as much as eight Bowed Strings, and a chord of four notes with eight players is 32 instruments. If the engine is too busy, use fewer players. 64 players take about a sixth of the time there is on the computer we measure on.
+Or play it with no gate at all. Cable a slow [LFO](core.mod.lfo.md) into **Arm**. It is the arm that draws the bows, there and back. The note is loudest where the arm is fastest, and silent for a moment where it turns.
 
-At the same settings a section is 2 to 4 dB softer than one Bowed String. That leaves room for twelve players who move as one. Players come together and drift apart by chance, so some notes are louder than others, by up to 6 dB on the violas.
+Nothing is recorded. The hair of each bow sticks to its string, pulls it aside, and lets it slip, once in every swing. The module calculates the waves that this sends along the string, and then the body that they shake.
 
-**Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0%, and with **Vibrato** at 0, they are alike, as one player would be. **Vibrato** is how far each hand rocks, each at a speed of its own.
+Each player is a whole instrument, with a string, a bow, and a body. Nothing is copied or blurred. So eight players cost eight times as much as one, and a chord of four notes with eight players is 32 instruments. If the engine is too busy, use fewer players. 64 players take about a sixth of the time there is on the computer we measure on.
+
+A section leaves room for twelve players who move as one, so it is softer than you may expect. Players come together and drift apart by chance, so some notes are louder than others, by up to 7 dB on the violins and violas.
+
+**Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0%, with **Vibrato** and **Wander** at 0 too, they are alike, as one player would be. **Vibrato** is how far each hand rocks, each at a speed of its own.
 
 The face shows one bow for each player. They all move as the first player's does, though in the sound each has a bow of its own.
+
+## Weight, speed, and place
+
+A real bow needs the right weight. Too little and the note does not hold; too much and it growls. Here **Weight** is a share of what the string bears at this speed and place, so one setting fits every string and stroke. From about 10% to 60% the note holds, and stays in tune. Above 60% it goes flat and grows rough. Past 100% the string growls, and the face says so. You still hear the note in the growl.
+
+Near the bridge the sound is bright, and far from it soft and dark.
+
+A bow has no end while **Bow length** is at Endless, and goes on the same way from note to note. At Turns it has the length of a real one, and goes the other way when it reaches its end. You hear the turn as a short dip.
+
+## Techniques
+
+A note takes its **Technique** when it starts, and keeps it.
+
+These are the names in scores. Most of them differ in how the note starts and how it ends.
+
+Bowed, for as long as you hold the note:
+
+- **Détaché** ("separate"): each note has a new stroke. With **Bow length** at Turns it goes the other way from the last.
+- **Legato** ("tied"): the bow goes on as it was, so the notes run into each other.
+- **Tremolo** ("trembling"): very fast strokes, there and back, with a light bow. Each player trembles at their own pace.
+
+Bowed, and short however long you hold it:
+
+- **Martelé** ("hammered"): the bow bites the string, then lets go. Near to what a score marks "marcato".
+- **Staccato** ("detached"): a short stroke, and the bow stays on the string. It slows down and comes to rest there, so the note fades in a fifth of a second. On a low string the stroke is a little longer, so the note can speak.
+- **Spiccato** ("distinct"): the bow bounces. It drops on the string and leaves it again, so the string rings a little.
+
+With a finger that touches the string lightly, so that only a part of it sounds:
+
+- **Harmonic:** an octave up, clear and round.
+- **High harmonic:** two octaves up, thin and soft. Hold it long for a still, tense line. It goes up to the C two octaves above middle C. From higher notes it always sounds the same 4,410 Hz, the highest pitch there is.
+
+With no bow:
+
+- **Pizzicato** ("plucked"): a finger plucks the string. It is short, because the soft finger that stops the string takes the sound away. **Velocity** is how far it is pulled. **Speed**, **Weight**, **Hair**, and **Bow length** do nothing. **Position** still makes it brighter or rounder, and the finger is always nearer the middle than the bow would be.
+
+Martelé, Staccato, and Spiccato strokes are played to their end, however short the key is down.
+
+**Technique** waits for the next note, and **Seed** for the next note or the arm's next stroke. The other controls of the bow and the body act at once, **Instrument** too.
+
+The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate.
 
 ## Playing ideas
 
@@ -89,7 +138,7 @@ The face shows one bow for each player. They all move as the first player's does
 
 ## Where the numbers come from
 
-How far the players are apart is our own numbers, all of them. The bodies of the **Erhu** and the **Viola da gamba** are our own numbers, as on Bowed String. They are not a true copy of either instrument.
+The method is from published work on how a bow drives a string. For the violin, viola, cello, and double bass, published measurements say where the body's main tones are. How strong and how wide those tones are, the lengths of the bows, how long the strings ring, and how far the players are apart are our own numbers. The whole bodies of the **Erhu** and the **Viola da gamba** are our own numbers too. They are not a true copy of either instrument.
 
 ## Example patch
 
@@ -114,6 +163,5 @@ Patch(
 ## See also
 
 - [How a bow sticks and slips](../learn/how-a-bow-sticks-and-slips.md): what each player's bow does.
-- [Bowed String](core.acoustic.bowed-string.md)
 - [Plucked String](core.acoustic.plucked-string.md)
 - [LFO](core.mod.lfo.md)

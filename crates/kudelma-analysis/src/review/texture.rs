@@ -50,7 +50,7 @@ fn in_band(power: &[f64]) -> impl Iterator<Item = (f64, f64)> + '_ {
 #[must_use]
 pub fn centroid(power: &[f64]) -> Option<f64> {
     let (weighted, total) = in_band(power).fold((0.0, 0.0), |(w, t), (hz, p)| (w + hz * p, t + p));
-    (total > 0.0).then(|| weighted / total)
+    (total > 0.0).then_some(weighted / total)
 }
 
 /// How like noise `power` is from 80 Hz to 12 kHz, in decibels: the

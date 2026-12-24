@@ -62,7 +62,8 @@ fn a_section_is_in_tune() {
 #[test]
 fn a_section_shimmers() {
     let much = moves(&played("violins", 440.0, 3.0, &[("differ", 100.0)])[24_000..]);
-    let one = moves(&played("violins", 440.0, 3.0, &[("differ", 0.0), ("vibrato", 0.0)])[24_000..]);
+    let still = [("differ", 0.0), ("vibrato", 0.0), ("wander", 0.0)];
+    let one = moves(&played("violins", 440.0, 3.0, &still)[24_000..]);
     assert!(much > 5.0 * one, "{much}, not {one}");
 }
 
@@ -145,6 +146,8 @@ fn each_player(which: Which, hz: f32, rate: f32) -> Vec<(f32, Vec<f32>)> {
     let settings = section::Settings {
         players: MOST,
         vibrato: 0.0,
+        // The drift moves each player's pitch by up to 3 cents on purpose.
+        wander: 0.0,
         ..section::Settings::usual(which)
     };
     let mut sounds = vec![Vec::new(); MOST];

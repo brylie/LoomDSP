@@ -111,14 +111,16 @@ fn values_round_to_three_digits() {
     }
 }
 
-/// Every featured patch of the library opens in the player and sounds within its
-/// first ten seconds, with nobody playing it. The site gives each a Play button, so
+/// Every featured patch of the library, and of the ones kept outside it in
+/// `examples/held`, opens in the player and sounds within its first ten seconds,
+/// with nobody playing it. The site gives each a Play button, so
 /// one that does not open fails here, not in a visitor's browser.
 #[test]
 fn every_featured_patch_plays_itself() {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut featured = 0;
-    for entry in std::fs::read_dir(folder).unwrap() {
+    let folders = ["patch-library/patches", "examples/held"].iter();
+    for entry in folders.flat_map(|f| std::fs::read_dir(folder.join(f)).unwrap()) {
         let path = entry.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();
         // The flag as the patch itself reads it, however the file is laid out.

@@ -389,3 +389,47 @@ fn a_crossing_grid_names_its_rows_columns_and_cells() {
     );
     assert_eq!(lines.count(), 15, "a line for each of the 16 cells");
 }
+
+/// A module held back keeps its page, which says so, and its place in no
+/// list: the index leaves it out, and no page of a module that is offered
+/// sends the reader to it (help-pages.md, Modules held back).
+#[test]
+fn a_module_held_back_has_a_page_and_no_link_to_it() {
+    let registry = kudelma_modules::registry();
+    let held: Vec<_> = registry.browsable().filter(|d| d.is_held_back()).collect();
+    assert!(!held.is_empty());
+    let index = index(&registry);
+    for d in held {
+        assert!(page(d).contains("\n| Held back | "), "{}", d.id);
+        let link = format!("({})", file_name(d));
+        assert!(!index.contains(&link), "{}", d.id);
+        for other in registry.offered() {
+            assert!(!page(other).contains("| Held back | "), "{}", other.id);
+            let text = std::fs::read_to_string(docs_dir().join(file_name(other))).unwrap();
+            assert!(!text.contains(&link), "{} links to {}", other.id, d.id);
+        }
+    }
+}
+
+/// The example on the page of a module that is offered uses no module and no
+/// choice held back, as no library patch does (patch-library.md, What is
+/// left out).
+#[test]
+fn no_example_uses_anything_held_back() {
+    let registry = kudelma_modules::registry();
+    for d in registry.offered() {
+        let text = std::fs::read_to_string(docs_dir().join(file_name(d))).unwrap();
+        let example = page_example(&text).unwrap_or_else(|why| panic!("{}: {why}", d.id));
+        let patch = kudelma_patch::Patch::from_ron(example).unwrap();
+        let prepared = patch
+            .prepare(kudelma_modules::registry(), Default::default(), None)
+            .unwrap();
+        for (_, node) in prepared.parts.controller.graph().nodes() {
+            assert!(!node.descriptor.is_held_back(), "{}", d.id);
+            for (spec, value) in node.descriptor.params.iter().zip(&node.params) {
+                let place = (value - spec.min).round() as u32;
+                assert!(!spec.options.held_back.contains(&place), "{}: {}", d.id, spec.name);
+            }
+        }
+    }
+}

@@ -762,15 +762,23 @@ pub enum GridEdit {
         /// The step.
         step: usize,
     },
+    /// Every step of the lane's slot goes back to the slot's default, those
+    /// past its length too (panel-widgets.md, Step grid, The bars layout).
+    ResetAll {
+        /// The lane.
+        lane: usize,
+    },
 }
 
 impl GridEdit {
     /// The lane it edits.
     pub fn lane(&self) -> usize {
         match self {
-            Self::Set { lane, .. } | Self::Value { lane, .. } | Self::Draw { lane, .. } | Self::Reset { lane, .. } => {
-                *lane
-            }
+            Self::Set { lane, .. }
+            | Self::Value { lane, .. }
+            | Self::Draw { lane, .. }
+            | Self::Reset { lane, .. }
+            | Self::ResetAll { lane } => *lane,
         }
     }
 
@@ -780,7 +788,11 @@ impl GridEdit {
     pub fn in_lane(&self, to: usize) -> Self {
         let mut edit = self.clone();
         match &mut edit {
-            Self::Set { lane, .. } | Self::Value { lane, .. } | Self::Draw { lane, .. } | Self::Reset { lane, .. } => {
+            Self::Set { lane, .. }
+            | Self::Value { lane, .. }
+            | Self::Draw { lane, .. }
+            | Self::Reset { lane, .. }
+            | Self::ResetAll { lane } => {
                 *lane = to;
             }
         }

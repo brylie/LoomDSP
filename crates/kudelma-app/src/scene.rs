@@ -27,10 +27,12 @@ mod face_fill;
 mod live_positions;
 mod live_shape;
 mod port_view;
+mod sounding;
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use live_positions::{HeldPositions, LiveSource};
+pub(crate) use sounding::update_sounding;
 
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
@@ -378,9 +380,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // A step grid of one lane has its lane's name as its
                 // caption; one of more lanes names them in a column and has
                 // none. A curve's caption is its slot's label. Its hover
-                // text is its slot's.
+                // text is its slot's. Bars are read as one picture, whose
+                // words name the lane, so they have none either.
                 let slot = d.data.iter().find(|s| s.name == slot);
                 let caption = match w.kind {
+                    WidgetKind::Grid { spec } if matches!(spec.layout, kudelma_core::GridLayout::Bars { .. }) => "",
                     WidgetKind::Grid { spec } if spec.lanes.len() == 1 => spec.lanes[0].label,
                     WidgetKind::Curve { .. } => slot.map_or("", |s| s.label),
                     _ => "",

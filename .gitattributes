@@ -1,3 +1,7 @@
+# Text files keep their LF line endings on every system. Without this, Git on
+# Windows writes CRLF, and checks that read files byte by byte fail there.
+* text=auto eol=lf
+
 # Third-party agent skills vendored into .agents/ are not Kudelma code.
 # Marking them vendored keeps them out of GitHub's language statistics, so
 # the repository shows as Rust (see CONTRIBUTING.md, "Coverage gate").

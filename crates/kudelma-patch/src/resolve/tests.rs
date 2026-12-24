@@ -142,9 +142,12 @@ fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
 /// copying a whole example gives what opening it gives.
 #[test]
 fn file_and_clipboard_agree_on_every_example() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let registry = kudelma_modules::registry();
-    for entry in std::fs::read_dir(dir).unwrap() {
+    for entry in ["patch-library/patches", "examples/held"]
+        .iter()
+        .flat_map(|f| std::fs::read_dir(dir.join(f)).unwrap())
+    {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|e| e != "ron") {
             continue;

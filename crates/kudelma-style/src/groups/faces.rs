@@ -62,6 +62,9 @@ crate::group! {
         contour: (FaceContour),
         /// A bar face's beat cells (module-faces.md, The bar form).
         bar: (FaceBar),
+        /// A step grid's level bars, which stand on a face's well
+        /// (panel-widgets.md, Step grid, The bars layout).
+        levels: (FaceLevels),
         /// A lamp column's cells (module-faces.md, The lamp column).
         lamp: (FaceLamp),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
@@ -357,6 +360,28 @@ crate::group! {
         /// The ring in the well's colour round the dot, which keeps it clear
         /// of the line and a handle under it.
         dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// A row of level bars on a sunk well: each a dim body under a bright
+    /// top edge in `roles.value`, which is the value (panel-widgets.md, Step
+    /// grid, The bars layout).
+    pub struct FaceLevels {
+        /// A bar's body, at 3:1 on the well, so its height reads without
+        /// its top edge.
+        body: Colour,
+        /// The height of its top edge.
+        top: Stroke,
+        /// The share of a bar's place left empty beside it.
+        gap: Ratio,
+        /// The room between the well's edge and the bars, on every side.
+        pad: Spacing,
+        /// The height of the white line at the level a bar sounds at now.
+        mark: Stroke,
+        /// The least room between the focused bar's ring and the bar on
+        /// each side of it.
+        ring_clear: Spacing,
     }
 }
 

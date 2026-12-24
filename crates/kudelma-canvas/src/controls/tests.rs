@@ -8,6 +8,7 @@ fn scene() -> Scene {
         (WidgetViewKind::TOGGLE, 3),
         (
             WidgetViewKind::Select {
+                held: &[],
                 options: vec!["a".into(), "b".into(), "c".into()],
                 app: None,
                 name: crate::NameSide::Above,
@@ -1044,6 +1045,7 @@ fn an_arrow_step_on_a_toggle_and_a_choice() {
     assert_eq!(step(&WidgetViewKind::TOGGLE, 0.0, true), 1.0);
     assert_eq!(step(&WidgetViewKind::TOGGLE, 1.0, false), 0.0);
     let select = WidgetViewKind::Select {
+        held: &[],
         name: crate::NameSide::Above,
         app: None,
         options: vec!["a".into(), "b".into(), "c".into()],
@@ -1606,6 +1608,7 @@ fn a_spoken_line_is_a_live_value() {
 #[test]
 fn a_read_only_list_draws_no_down_mark() {
     let list = WidgetViewKind::Select {
+        held: &[],
         name: crate::NameSide::Above,
         app: Some(crate::scene::AppList::default()),
         options: vec!["a".into(), "b".into()],
@@ -1641,6 +1644,7 @@ fn a_read_only_list_draws_no_down_mark() {
 #[test]
 fn a_select_on_an_empty_slot_draws_no_down_mark() {
     let list = || WidgetViewKind::Select {
+        held: &[],
         name: crate::NameSide::Above,
         app: None,
         options: vec!["a".into(), "b".into()],
@@ -1960,6 +1964,7 @@ fn a_select_is_one_step_deeper_than_what_it_sits_on() {
     let values = PanelValues::new();
     let fill_of = |name: NameSide| {
         let list = WidgetViewKind::Select {
+            held: &[],
             name,
             app: None,
             options: vec!["ADSR".into(), "AR".into()],

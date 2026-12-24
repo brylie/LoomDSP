@@ -49,6 +49,7 @@
   "core.fx.reverb": "Shorten [Decay] until you hear space between the plucks. Lengthen it again and listen for one note ringing under the next.",
   "core.fx.ring": "Start with the slow pulse at 5 Hz. Raise [Frequency] past 100 Hz and listen for the pulse to turn into a metallic tone.",
   "core.fx.subharmonic": "Lower [Mix] to hear the saw alone. Bring it back up and pick out the bass note an octave below it.",
+  "core.fx.tape": "Listen for the pitch to drift and the top to go dull. Turn [Wow] and [Flutter] to zero to hold it still, then raise [Drive] to hear the peaks round off.",
   "core.gate.chance": "Set [Chance] to 1 to hear every beat. Bring it down toward 0.5 and try to predict which hits will drop out.",
   "core.gate.euclidean": "Count the three hits in eight steps. Raise [Hits] to five and listen for the gaps to rearrange themselves.",
   "core.gate.repeater": "Listen for three quick taps in each roll. Change [Count] to two, then lengthen [Note length] to pull the taps apart.",

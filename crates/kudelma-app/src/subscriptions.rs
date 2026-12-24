@@ -447,6 +447,14 @@ impl App {
             scope,
             &mut source,
         );
+        crate::scene::update_sounding(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            scope,
+            session.data_widgets.views(),
+            &mut source,
+        );
         // The faces' tempo steps here too: a ramp in Seconds mode moves
         // the Delay's beat ticks while no light changes (module-faces.md,
         // The taps face, Drawing).

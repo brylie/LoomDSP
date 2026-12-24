@@ -186,7 +186,7 @@ description = "Merge lcov reports into target/coverage (lcov, Cobertura, a per-f
 # scripts/coverage_merge.py says how it merges and counts. It fails if the
 # reports of one group of shards list different files or lines, so a partial
 # shard cannot lower the total quietly. KUDELMA_COVERAGE_SHARDS, when set, is the number of
-# reports it must get. The lcov file goes to Codecov, the Cobertura file to
+# reports it must get. `lines.info` goes to Codecov, the Cobertura file to
 # GitHub's code coverage.
 # The lcov files are the task's arguments (`mise run coverage-merge A B`):
 # mise appends them to the command itself, so the line works in any shell,

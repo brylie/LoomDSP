@@ -287,6 +287,9 @@ pub enum DataDefault {
     MarkedCurve(&'static [CurvePoint], &'static [(&'static str, usize)]),
     /// A pattern with these steps on in each lane.
     Gates(&'static [&'static [usize]]),
+    /// A pattern with these values in each lane, from its first step on, each
+    /// 0 to 1. A step past the last one listed is at 0.
+    Values(&'static [&'static [f32]]),
     /// A built-in table, in a slot with the `wavetable` option.
     Builtin(Builtin),
     /// This text, in a text slot.

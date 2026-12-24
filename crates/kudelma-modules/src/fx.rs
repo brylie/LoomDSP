@@ -1,7 +1,7 @@
 //! Finished effects: modules that do a whole job, built from the plain
 //! algorithms in `kudelma-dsp` (Buffer Repeat, MT-FX-04, the Delay,
-//! MT-DELAY-04, the Reverb, MT-FX-01, the Modulated delay, MT-DELAY-05, and
-//! the Ring Modulator, MT-SHAPE-03).
+//! MT-DELAY-04, the Reverb, MT-FX-01, the Modulated delay, MT-DELAY-05, the
+//! Ring Modulator, MT-SHAPE-03, and Tape, MT-FX-18).
 
 mod blend;
 pub mod buffer_repeat;
@@ -11,6 +11,7 @@ pub mod phaser;
 pub mod reverb;
 pub mod ring;
 pub mod subharmonic;
+pub mod tape;
 mod time_text;
 
 /// The top of an effect's Output: +12 dB as a linear gain (ADR-0076,
@@ -58,4 +59,5 @@ pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &reverb::REVERB,
     &ring::RING,
     &subharmonic::SUBHARMONIC,
+    &tape::TAPE,
 ];

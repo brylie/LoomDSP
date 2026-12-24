@@ -472,7 +472,12 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
 fn no_tracked_patch_has_overlapping_tiles() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
-    for dir in ["patch-library/patches", "examples/dev", "crates/kudelma-app/library"] {
+    for dir in [
+        "patch-library/patches",
+        "examples/held",
+        "examples/dev",
+        "crates/kudelma-app/library",
+    ] {
         for entry in std::fs::read_dir(root.join(dir)).expect("a patch folder") {
             let path = entry.expect("an entry").path();
             if path.extension().is_some_and(|e| e == "ron") {

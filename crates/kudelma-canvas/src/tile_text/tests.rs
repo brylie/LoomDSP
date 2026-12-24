@@ -52,6 +52,7 @@ fn module() -> ModuleView {
                 widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
                     WidgetViewKind::Select {
+                        held: &[],
                         options: vec!["12".into(), "24".into()],
                         app: None,
                         name: crate::NameSide::Above,

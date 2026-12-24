@@ -13,7 +13,7 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 
 ## Goal
 
-> I put a Phaser on a pad and its sound starts to swirl as notches drift up and down. I turn Feedback up and the notches ring. I set the rate to one sweep per bar so the swirl breathes with the song, or I cable a slow LFO's phase in to sweep two Phasers together.
+> I put a Phaser on a pad and its sound starts to swirl as notches drift up and down. I turn Feedback up and the sound rings. I set the rate to one sweep per bar so the swirl breathes with the song, or I cable a slow LFO's phase in to sweep two Phasers together.
 
 ## Phaser (MT-FX-02)
 
@@ -44,7 +44,7 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 3. **The mix is linear:** `out = output × ((1 − mix) × in + mix × wet)`. *Why:* at 0.5 the dry and wet are equal, which gives notches of full depth. An equal-power blend would leave them shallow.
 4. **Stages.** A new count fades over 10 ms from the old chain to a fresh one at rest, so it does not click. A change while a fade runs waits for it to end.
 5. **The sweep's phase.** A cable in `phase` sets it (ADR-0066). With no cable it is the module's own phase (ADR-0042): in Hertz it runs at `rate` cycles a second; in Notes it is the transport's phase for one note length, read from the position at each frame, never added up step by step ([clock](clock.md#position)), so it lines up with bar 1 and holds still while the transport is stopped. A switch from Notes or a cable back to Hertz goes on from the last phase used, with no jump. A voice past a narrower `phase` cable runs its own phase, as with no cable.
-6. **Feedback.** The last section's output, one sample late and times `feedback`, is added to the chain's input. Every section has unit gain, so the loop's gain is `|feedback|` at every frequency, and 0.9 is stable. The loop raises the level near the notches' neighbours by up to `1 / (1 − |feedback|)`, 20 dB at 90%. A negative value moves the peaks between the notches.
+6. **Feedback.** The last section's output, one sample late and times `feedback`, is added to the chain's input. Every section has unit gain, so the loop's gain is `|feedback|` at every frequency, and 0.9 is stable. The loop makes peaks between the notches, by up to `1 / (1 − |feedback|)`, 20 dB at 90%. It does not deepen the notches: at Mix 50% they cancel in full only at 0, and are about 16 dB down at 50% Feedback and 13 dB down at 90%. A negative value raises the places where the notches were, and near −90% the peaks are there.
 7. **Stereo offset.** The right side's sweep reads the phase `stereo_offset / 360` of a cycle ahead of the left's. A mono cable in gives a stereo cable out, which differs on its two sides once the offset is not 0.
 8. **Glides.** Centre (in pitch, so evenly in octaves), Depth, Feedback, Stereo offset, Mix, and Output glide over 10 ms and report their glide. Rate and Note length do not glide: the phase moves on from where it is, so a change does not click.
 9. **Guards.** A non-finite input reads as 0. A non-finite parameter or cable value reads as its default, and every value is held to its range. Each section's state below `kudelma_dsp::filter::FLUSH` is set to 0, so a chain ringing down reaches exact zeros.
@@ -59,6 +59,7 @@ Select lists for Stages, Rate mode, and Note length (shown in Notes) in the firs
 - [x] The chain is flat and its phase is `N` times a section's, for 2 to 12 sections (`chain_is_flat_and_turns_stages_times_as_far`).
 - [x] Dry plus wet in equal parts cancels at the closed-form notches, `N / 2` of them (`equal_mix_cancels_at_the_closed_form_notches`).
 - [x] Feedback is one sample late, and ±0.9 under a full-swing sweep of noise stays below `1 / (1 − 0.9)` (`feedback_adds_the_last_output_once_a_sample_later`, `most_feedback_stays_bounded_under_a_sweep`).
+- [x] Feedback adds peaks between the notches and makes the notches shallower, and at −90% the peaks are where the notches were (`feedback_adds_peaks_and_makes_the_notches_shallower`).
 - [x] The module cuts at the notch with a still sweep, for 4 and 12 stages (`a_still_sweep_cuts_at_the_notches`, `twelve_stages_cut_at_the_sixth_notch`).
 - [x] A phase cable sets the sweep; the own phase moves it; Notes on a stopped transport holds it (`a_phase_cable_sets_the_sweep`, `the_own_phase_moves_the_sweep`, `notes_on_a_stopped_transport_hold_the_sweep`, and `tests/own_phase.rs`).
 - [x] A new stage count fades without a click (`a_new_stage_count_fades_in`).

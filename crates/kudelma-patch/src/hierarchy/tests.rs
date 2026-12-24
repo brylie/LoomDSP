@@ -108,9 +108,12 @@ fn the_nested_example_round_trips_through_unflatten() {
 /// is the hierarchy's own, and saves as it was read.
 #[test]
 fn every_flat_example_unflattens_as_from_graph_with_does() {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    for entry in std::fs::read_dir(folder).unwrap() {
+    for entry in ["patch-library/patches", "examples/held"]
+        .iter()
+        .flat_map(|f| std::fs::read_dir(folder.join(f)).unwrap())
+    {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|e| e != "ron") {
             continue;

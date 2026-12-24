@@ -465,10 +465,7 @@ impl App {
         let tile = self.session.larger.scene.module(shown.module);
         let widget = tile.and_then(|tile| tile.panel.widgets.get(shown.widget));
         if let Some(WidgetViewKind::Grid(view)) = widget.map(|view| &view.kind) {
-            let cells = self
-                .session
-                .data_widgets
-                .cells_in(View::Larger, shown.module, shown.widget);
+            let cells = self.grid_cells(View::Larger, shown.module, shown.widget);
             let cell = self
                 .current_cell_in(View::Larger, (shown.module, shown.widget))
                 .and_then(|(lane, step)| crate::canvas::access::cell_readout(view, &cells, lane, step))

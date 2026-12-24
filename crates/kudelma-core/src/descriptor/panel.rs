@@ -21,7 +21,8 @@ pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
-    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
+    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, GridUnit, MAX_ACROSS, MAX_BARS, MAX_RING_LANES,
+    MAX_RING_STEPS, SoundingLevel,
 };
 
 /// Most values a select list can offer. A list this long still scrolls and
@@ -2216,7 +2217,7 @@ impl ModuleDescriptor {
                     }
                 }
                 if let WidgetKind::Crossings { spec } = widget.kind {
-                    self.check_crossings(spec).map_err(&name)?;
+                    self.check_crossings(spec).map_err(name)?;
                 }
                 let param = &self.params[index];
                 let integer = param.options.integer;
@@ -2274,7 +2275,7 @@ impl ModuleDescriptor {
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Keys { octave } = widget.kind {
-                self.check_keys(widget.bind, octave).map_err(&name)?;
+                self.check_keys(widget.bind, octave).map_err(name)?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
             } else if let WidgetKind::Curve { spec } = widget.kind {

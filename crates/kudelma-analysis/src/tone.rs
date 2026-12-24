@@ -319,7 +319,7 @@ pub fn brightness(levels: &[f32], rate: f64) -> Option<f64> {
         .filter(|(_, level)| f64::from(**level) > SILENCE_DB)
         .map(|(i, &level)| (i as f64 * bin, 10f64.powf(f64::from(level) / 20.0)))
         .fold((0.0, 0.0), |(sum, total), (hz, size)| (sum + hz * size, total + size));
-    (total > 0.0).then(|| sum / total)
+    (total > 0.0).then_some(sum / total)
 }
 
 /// The level at exactly `hz`, read through a Hann window over all of
@@ -427,7 +427,7 @@ pub fn decay_seconds(levels: &[f64], step: f64) -> Option<f64> {
         down += t * t;
     }
     let slope = up / down / step;
-    (slope < 0.0).then(|| -60.0 / slope)
+    (slope < 0.0).then_some(-60.0 / slope)
 }
 
 /// When a note speaks: the seconds from the start of `samples` until its level,

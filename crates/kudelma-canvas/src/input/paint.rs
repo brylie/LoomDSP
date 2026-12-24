@@ -1311,7 +1311,11 @@ impl CanvasModel<'_> {
                 radius: self.style.canvas.select.radius,
             });
             let rows = (rect.height / SELECT_ROW_PX).round() as usize;
-            for (index, option) in options.iter().enumerate().skip(popup.scroll).take(rows) {
+            let listed = self.list_rows(module, widget, popup.kept);
+            for (index, &place) in listed.iter().enumerate().skip(popup.scroll).take(rows) {
+                let Some(option) = options.get(place) else {
+                    continue;
+                };
                 let row = (index - popup.scroll) as f32;
                 if index == popup.highlight {
                     // The fill alone is too close to the list's own to
@@ -1329,7 +1333,7 @@ impl CanvasModel<'_> {
                         radius: self.style.canvas.select.highlight_radius,
                     });
                 }
-                let chosen = self.position(module, widget).round().max(0.0) as usize == index;
+                let chosen = self.position(module, widget).round().max(0.0) as usize == place;
                 // The check mark has a column of its own, so every name
                 // starts at the same place.
                 let mark = self.style.canvas.select.mark_column;
@@ -1355,9 +1359,9 @@ impl CanvasModel<'_> {
             }
             // A longer list has a bar at its right edge. Its length and place
             // show how much is out of view (rule 8: a shape, not a colour).
-            if rows < options.len() {
-                let share = rows as f32 / options.len() as f32;
-                let start = popup.scroll as f32 / options.len() as f32;
+            if rows < listed.len() {
+                let share = rows as f32 / listed.len() as f32;
+                let start = popup.scroll as f32 / listed.len() as f32;
                 painter.quad(Quad::filled(
                     Rect::new(
                         Point::new(at.x + rect.width - 5.0, at.y + 2.0 + (rect.height - 4.0) * start),

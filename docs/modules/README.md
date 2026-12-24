@@ -10,18 +10,17 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Additive](core.osc.additive.md) | `core.osc.additive` | A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift. |
 | [Bars and Bells](core.acoustic.bars-and-bells.md) | `core.acoustic.bars-and-bells` | Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphone, tubular bells, kalimba, and more. |
-| [Bowed String](core.acoustic.bowed-string.md) | `core.acoustic.bowed-string` | A bowed string and the body it is tied to, calculated as you play: violin, viola, cello, double bass, viola da gamba, and erhu. A moving arm plays it. |
 | [Chaotic Source](core.osc.chaotic.md) | `core.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
-| [Drum](core.acoustic.drum.md) | `core.acoustic.drum` | A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, hand drum, and the kick drum of a drum kit. |
+| [Drum](core.acoustic.drum.md) | `core.acoustic.drum` | A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick drum of a drum kit. |
 | [Modal Resonator](core.osc.modal.md) | `core.osc.modal` | A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
 | [Noise](core.osc.noise.md) | `core.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
 | [Plucked String](core.acoustic.plucked-string.md) | `core.acoustic.plucked-string` | A plucked string and the body it is tied to, calculated as you play: guitars, harp, lute, koto, and kora. |
 | [Pulse](core.osc.pulse.md) | `core.osc.pulse` | A pulse wave at the pitch, with a set width and every harmonic that fits, so high notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
 | [Saw](core.osc.saw.md) | `core.osc.saw` | A sawtooth wave at the pitch, with every harmonic that fits, so high notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
-| [Shaker](core.acoustic.shaker.md) | `core.acoustic.shaker` | Many small hits, calculated as you play: maracas, shaker, tambourine, and sleigh bells. A moving hand plays them. |
+| [Shaker](core.acoustic.shaker.md) | `core.acoustic.shaker` | Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand plays them. |
 | [Sine](core.osc.sine.md) | `core.osc.sine` | A sine wave at the pitch. A Phase module on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps. |
-| [String Section](core.acoustic.string-section.md) | `core.acoustic.string-section` | Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. It costs as much as that many Bowed Strings. |
+| [String Section](core.acoustic.string-section.md) | `core.acoustic.string-section` | Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. Each player costs as much as the first. |
 | [Swept Sine](core.osc.sweep.md) | `core.osc.sweep` | A sine whose frequency moves from Start to End over a set time, for test signals, risers, and effects. |
 | [Triangle](core.osc.triangle.md) | `core.osc.triangle` | A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
 | [Wavetable](core.osc.wavetable.md) | `core.osc.wavetable` | Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Reset restarts it. |
@@ -56,6 +55,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Shaper](core.distort.shaper.md) | `core.distort.shaper` | Bends a signal through a curve to add harmonics. |
 | [Slope Filter](core.filter.slope.md) | `core.filter.slope` | A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Subharmonic](core.fx.subharmonic.md) | `core.fx.subharmonic` | Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it. |
+| [Tape](core.fx.tape.md) | `core.fx.tape` | The colour of analogue tape: soft saturation, the wow and flutter of an unsteady motor, hiss, and dropouts. |
 
 ## Modulation
 

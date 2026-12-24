@@ -737,7 +737,7 @@ impl App {
         } else {
             crate::canvas::View::Canvas
         };
-        let cells = self.session.data_widgets.cells_in(shown, tile, index);
+        let cells = self.grid_cells(shown, tile, index);
         crate::canvas::access::grid_text(view, &cells)
     }
 

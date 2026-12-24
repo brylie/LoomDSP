@@ -39,5 +39,6 @@ ID `core.role.effect` · Version 1
 - [Reverb](core.fx.reverb.md)
 - [Ring Modulator](core.fx.ring.md)
 - [Subharmonic](core.fx.subharmonic.md)
+- [Tape](core.fx.tape.md)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

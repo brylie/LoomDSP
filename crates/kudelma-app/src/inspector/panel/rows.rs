@@ -853,12 +853,9 @@ fn value_control(label: &str, control: &ParamControl, looks: Looks) -> Element {
                 .height(Length::Fixed(style::SLIDER.target))
                 .key("value")
         }
-        ParamControl::PickList { choices, selected } => {
-            let options = choices.iter().map(|name| crate::param::shown_name(name)).collect();
-            Element::select(Select::new(label, options, Some(*selected), looks.select))
-                .key("value")
-                .width(Length::FILL)
-        }
+        ParamControl::PickList(list) => Element::select(list.select(label, looks.select))
+            .key("value")
+            .width(Length::FILL),
     }
 }
 

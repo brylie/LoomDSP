@@ -2,10 +2,12 @@
 
 **A free, open-source modular synthesizer and sound lab. Patch it, play it live, share it.**
 
+*Kudelma* is Finnish for something woven, like the cables between the modules in a patch. Say KOO-del-ma, with the stress on the first syllable.
+
 [![CI](https://github.com/brylie/Kudelma/actions/workflows/ci.yml/badge.svg)](https://github.com/brylie/Kudelma/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/brylie/Kudelma/graph/badge.svg?token=3XZBL6OICG)](https://codecov.io/gh/brylie/Kudelma)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
-[![Status: early alpha](https://img.shields.io/badge/status-early%20alpha-orange.svg)](docs/product/roadmap.md)
+[![Status: open beta](https://img.shields.io/badge/status-open%20beta-orange.svg)](docs/product/roadmap.md)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 [![All Contributors](https://img.shields.io/badge/all_contributors-4-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
@@ -55,19 +57,22 @@ Plugin and standalone export (CLAP, VST3) and a browser version come after M3. T
 
 ## What you can do today
 
-Kudelma is in **early alpha** (Phase 1 of the roadmap). It is not a finished instrument yet, but you can already:
+Kudelma is in **open beta**. You can already:
 
 - **Patch on a canvas.** Add modules from a searchable browser, or type to add one at the pointer. Drag cables, move tiles, copy, paste, and duplicate.
-- **Turn knobs on the modules themselves.** Each tile has its own panel of knobs, buttons, and lights.
+- **Choose from more than 150 modules.** Oscillators, filters, effects, envelopes, mixing, note and chord tools, logic, and maths. Each has a [help page](docs/modules/README.md).
+- **Play calculated instruments.** Plucked strings, string sections, bars and bells, drums, a hi-hat, and shakers, with no recordings.
+- **Let a patch play itself** with clocks, sequencers, Euclidean rhythms, Markov melodies, chaotic systems, and fractals.
+- **Play it.** Use a MIDI keyboard with up to 16 voices, or click **Hold note** if you have none. MIDI learn connects your controller's knobs.
 - **Modulate any parameter.** Assign any output to a knob, and watch the range arc and the live value move.
-- **Play it.** Use a MIDI keyboard, or click **Hold note** if you have none.
-- **Work without fear.** Undo and redo for every edit, open and save patches, and autosave with crash recovery.
-- **Choose your audio device** and buffer size in the preferences window.
+- **Build your own parts.** Pack modules into a sub-patch, give it a front panel, and use it again.
+- **Start from a patch** in the [patch library](https://brylie.github.io/Kudelma/library/), and listen to it in the browser first.
+- **Work without fear.** Undo and redo for every edit, and autosave with crash recovery.
 - **Render to WAV** from the command line.
 
-Modules so far: phase generator, sine, band-limited saw, noise, state variable filter, ADSR, add, multiply, constant, one-sample delay, clock divider, phase trigger, level meter, button, MIDI note input, and audio output. Around 170 more are planned in the [module catalogue](docs/product/module-catalogue.md).
+More modules are planned in the [module catalogue](docs/product/module-catalogue.md).
 
-**Early alpha means breaking changes.** Until the architecture settles, module names and the patch format can change.
+**Beta means changes.** Module names and the patch format can still change. We try to keep your patches opening, and the release notes say what to do when one cannot.
 
 ## Try it
 
@@ -79,14 +84,16 @@ Get the file for your computer from the [releases page](https://github.com/bryli
 |---|---|
 | macOS, Apple Silicon (M1 and newer) | `Kudelma-...-macos-arm64.dmg` |
 | Linux | `Kudelma-...-linux-x86_64.tar.gz` |
+| Windows (experimental) | `Kudelma-...-windows-x86_64.zip` |
 
-There is no download yet for Intel Macs or Windows, so [build it yourself](#build-it-yourself) there.
+The Windows download is **experimental**: nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/Kudelma/issues) how it works for you. There is no download yet for Intel Macs, so [build it yourself](#build-it-yourself) there.
 
 - **macOS:** open the `.dmg` file. A window shows Kudelma and your Applications folder: drag Kudelma onto Applications, then open it from there. The first time, macOS asks whether to open an app from the internet; choose **Open**.
 - **macOS, unsigned build:** the release notes say whether a release is signed. If it is not, open Kudelma from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside Kudelma. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
 - **Linux:** unpack the `.tar.gz` file and run `./kudelma-app` in a terminal. Its `README.txt` has the same steps.
+- **Windows:** unpack the `.zip` file and double-click `kudelma-app.exe`. The app is not signed yet, so Windows may show **Windows protected your PC**: choose **More info**, then **Run anyway**. If Smart App Control is on, Windows can block the app completely. Please leave your protection on, and wait for a signed build.
 
-Get a patch to start from: the Linux download has them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/Kudelma/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
+Get a patch to start from: the Linux and Windows downloads have them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/Kudelma/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.
 
 ### Build it yourself
 

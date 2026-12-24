@@ -8665,6 +8665,74 @@
         }
       }
     },
+    "levels": {
+      "$description": "A step grid's level bars, which stand on a face's well (panel-widgets.md, Step grid, The bars layout).",
+      "body": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.5412, 0.4078, 0.1765], "alpha": 1.0000, "hex": "#8a682d" },
+        "$description": "A bar's body, at 3:1 on the well, so its height reads without its top edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.18 }],
+            "nearest_role": { "role": "roles.warning", "delta_e": 10.9, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "top": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The height of its top edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "gap": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "The share of a bar's place left empty beside it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The room between the well's edge and the bars, on every side.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 1.75, "unit": "px" },
+        "$description": "The height of the white line at the level a bar sounds at now.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "ring_clear": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The least room between the focused bar's ring and the bar on each side of it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
     "lamp": {
       "$description": "A lamp column's cells (module-faces.md, The lamp column).",
       "cell": {

@@ -237,6 +237,9 @@ pub(crate) struct GridCells {
     pub spoken: Vec<Vec<Option<String>>>,
     /// The first step in view, on a grid scrolled past its first steps.
     pub first: usize,
+    /// The level each bar of a bars grid sounds at, while they differ from
+    /// the bars.
+    pub sounding: Option<Vec<f32>>,
 }
 
 impl GridCells {

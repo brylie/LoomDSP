@@ -17,6 +17,13 @@ if (release?.linux) {
     system: "Linux", processor: "x86_64", file: release.linux, format: "TAR.GZ",
   });
 }
+if (release?.windows) {
+  // ADR-0102: experimental until a person has checked it on a Windows computer.
+  packages.push({
+    system: "Windows", processor: "x86_64", file: release.windows, format: "ZIP",
+    signature: "Experimental and unsigned",
+  });
+}
 ---
 <section id="get" class="wrap" aria-labelledby="download-title">
   {release && <p class="version">{release.label} · {release.version}</p>}
@@ -35,6 +42,14 @@ if (release?.linux) {
           </div>
         ))}
       </div>
+      {release.windows && (
+        <p class="promise">
+          The Windows download is experimental: nobody on the project has a Windows computer, so
+          please <a href={`${repo}/issues`}>tell us how it works for you</a>. Windows may show
+          “Windows protected your PC”. Choose More info, then Run anyway. Smart App Control, where
+          it is on, can block the app. Please leave your protection on, and wait for a signed build.
+        </p>
+      )}
       <p class="promise">
         {release.prerelease
           ? "This is a pre-release. Patches you make with it may stop opening in later versions."

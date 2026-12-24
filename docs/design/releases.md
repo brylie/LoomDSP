@@ -1,12 +1,12 @@
 # Release Downloads Specification
 
-How a tagged version of Kudelma becomes downloads for macOS and Linux, for people who do not build from source.
+How a tagged version of Kudelma becomes downloads for macOS, Linux, and Windows, for people who do not build from source.
 
 - **Kind:** living specification.
 - **Status:** Agreed
-- **Decisions behind it:** [ADR-0027](../adr/0027-prebuilt-release-downloads.md), [ADR-0097](../adr/0097-versions-and-what-a-release-promises.md) (versions, platforms, publishing, signing)
+- **Decisions behind it:** [ADR-0027](../adr/0027-prebuilt-release-downloads.md), [ADR-0097](../adr/0097-versions-and-what-a-release-promises.md) (versions, platforms, publishing, signing), [ADR-0102](../adr/0102-windows-gets-an-experimental-download.md) (Windows)
 - **Use case and requirements:** NFR-PORT-01 (the app builds on all three systems), NFR-OSS-03.
-- **Code:** `.github/workflows/release.yml`, `.github/release.yml`, `scripts/release_version.py`, `scripts/bundle-macos.sh`, `scripts/package-release.sh`, `scripts/sign-macos.sh`, `packaging/macos/` (the install window's settings and background, and the app icon).
+- **Code:** `.github/workflows/release.yml`, `.github/release.yml`, `scripts/release_version.py`, `scripts/bundle-macos.sh`, `scripts/package-release.sh`, `scripts/sign-macos.sh`, `packaging/macos/` (the install window's settings and background, and the app icon), `packaging/windows/` (the app icon).
 - **Maintainer steps:** [Releasing](../dev/releasing.md).
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
@@ -41,15 +41,20 @@ Each release carries these files, with `VERSION` as the tag without the `v`.
 |---|---|
 | `Kudelma-VERSION-macos-arm64.dmg` | A disk image with `Kudelma.app` for Apple Silicon, with `LICENSE` inside the app, and a shortcut to the Applications folder |
 | `Kudelma-VERSION-linux-x86_64.tar.gz` | `kudelma-app`, `kudelma`, `patch-library/patches/`, `LICENSE`, `README.txt` |
+| `Kudelma-VERSION-windows-x86_64.zip` | `kudelma-app.exe`, `kudelma.exe`, `patch-library/patches/`, `LICENSE`, `README.txt` |
 | `SHA256SUMS.txt` | One SHA-256 line per file above |
 
-Intel Macs and Windows get no download: the project has no Windows certificate, and no Windows computer or Intel Mac to check a release on (ADR-0097). `scripts/package-release.sh` still packs a Windows build, so each can come back with one line in the workflow.
+The Windows download is **experimental** (ADR-0102). The project has no Windows certificate and no Windows computer. So the website, the release's Downloads section, the README, and the getting-started guide all say that it is experimental and unsigned, and ask for reports. The word goes away when a person has passed the manual checks below on a Windows computer.
+
+The Windows binaries hold Microsoft's C runtime, so they start on a computer that never installed it. A double-click on `kudelma-app.exe` opens the app with no console window beside it. If the app cannot start, or stops on a fault, a message box gives the reason and the address for reports. *Why:* without a console the player would otherwise see nothing. The box shows only when standard error leads nowhere, so a script or a CI run never waits for a click. The file shows the app's icon, `packaging/windows/kudelma.ico`, which `scripts/make-windows-icon.py` packs from the same pictures as the macOS icon.
+
+Intel Macs get no download: the project has no Intel Mac to check a release on (ADR-0097). It can come back with one line in the workflow.
 
 The macOS disk image opens as one Finder window, the install window: the app on the left, the Applications folder on the right, and a background picture between them that shows the player to drag the app across. The window is 640 × 400 points with icons at 128 points, laid out by `packaging/macos/dmg-settings.py`. The background, `packaging/macos/dmg-background.tiff` at 1x and 2x, is dark like the canvas: a gold cable runs from the app to Applications, with the words "Drag Kudelma to Applications". Grey pills sit under Finder's icon labels, so the label text reads in both Light Mode (black) and Dark Mode (white). *Why a cable:* dragging the app across is patching it into the Mac.
 
 The app's icon is the canvas in one picture: modules woven together by cables, as in woven cloth. Kudelma is Finnish for something woven. `scripts/bundle-macos.sh` builds `AppIcon.icns` from `packaging/macos/AppIcon.iconset`, whose 16, 32, and 64 pixel sizes are drawn by hand rather than scaled down from the master. The SVG sources of the icon and the background are in `packaging/macos/source`. [dmgbuild](https://github.com/dmgbuild/dmgbuild) (MIT) writes the layout into the image, run at a pinned version through `uvx` or `pipx`. *Why a disk image:* it is how Mac players expect to install an app, and dragging to Applications puts Kudelma where Launchpad, Spotlight, and updates find it. *Why dmgbuild:* it writes the window's layout directly, while the usual way scripts Finder, which needs a screen and is unreliable on a CI machine. The disk image holds no patches, no `README.txt`, and no loose `LICENSE`: the window explains itself, the player copies only the app, and the app bundles no library patches ([patch library](patch-library.md), rule 12). Players get patches from the patch library.
 
-The Linux archive's `README.txt` is short and plain. It says how to open the app (see "First launch") and links to the [getting-started guide](../guide/getting-started.md). The Linux archive's `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.kudelma-bundled-library` marker, so the app recognizes a library patch opened from the download folder.
+The `README.txt` in the Linux and Windows archives is short and plain. It says how to open the app (see "First launch") and links to the [getting-started guide](../guide/getting-started.md). Their `patch-library/patches` folder holds the [library patches](patch-library.md) until the app's patch library browser can download them. It has a `.kudelma-bundled-library` marker, so the app recognizes a library patch opened from the download folder.
 
 The release notes are the changelog. The maintainer writes them in the GitHub interface: GitHub generates the list from the titles of the pull requests merged since a previous tag, grouped by the type in each Conventional Commits title (`.github/release.yml`), and the maintainer adds to **Breaking changes** how to move each patch. The workflow then adds a **Downloads** section at the end (see Workflow, step 9). `scripts/release_version.py` names the previous tag to pick:
 
@@ -106,16 +111,17 @@ Without a certificate, `scripts/bundle-macos.sh` signs the bundle ad hoc, which 
 | System | Needs | Where it goes |
 |---|---|---|
 | macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain and sets the names. `scripts/package-release.sh` signs, notarises, and staples `Kudelma.app`, then the disk image that holds it, as it does locally. |
-| Windows | A signing certificate, or a signing service account | Not yet: Windows has no download (ADR-0097). |
+| Windows | A signing certificate, or a signing service account | Not yet: the Windows download is unsigned (ADR-0102). |
 
 ### First launch
 
-Builds without a certificate make the operating system warn. The project README and the getting-started guide give these steps, and on Linux the archive's `README.txt` too. A notarised macOS build only asks once whether to open an app downloaded from the internet, and the release notes say whether a release is signed.
+Builds without a certificate make the operating system warn. The project README and the getting-started guide give these steps, and on Linux and Windows the archive's `README.txt` too. A notarised macOS build only asks once whether to open an app downloaded from the internet, and the release notes say whether a release is signed.
 
 | System | What happens | What to do |
 |---|---|---|
 | macOS | The app is not opened, because Apple cannot check it | Close the message. In System Settings, Privacy & Security, choose **Open Anyway** beside Kudelma, and confirm with **Open Anyway** and the password when asked. On macOS 14 or older, right-click the app and choose **Open**. Since macOS 15, that right-click no longer passes the check. |
 | Linux | No warning | Run `chmod +x kudelma-app` if the file is not executable, then `./kudelma-app`. |
+| Windows | **Windows protected your PC** may appear. Smart App Control, where it is on, can block the app. | Choose **More info**, then **Run anyway**. Smart App Control has no exception for one app: leave it on, and wait for a signed build. |
 
 Each page says why the warning appears (the build is not signed yet) and how to check the download: compare its SHA-256 with `SHA256SUMS.txt`.
 
@@ -136,7 +142,7 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - The download section works without JavaScript and still leads to GitHub when the release list is unavailable.
 - Pages refreshes after a successful published release build and ignores dry runs and failures.
 
-- [ ] Given a published release whose tag matches `Cargo.toml`, when the workflow ends, then the release has the three files in the table and a **Downloads** section.
+- [ ] Given a published release whose tag matches `Cargo.toml`, when the workflow ends, then the release has the four files in the table and a **Downloads** section.
 - [x] Given a tag that does not match `Cargo.toml`, one written `rc1`, or a pre-release box that disagrees with the label, then the workflow fails before building (`scripts/tests/test_release_version.py`).
 - [ ] Given a tag whose commit is not on `main`, then the workflow fails before building.
 - [x] Given an rc tag after another, `scripts/release_version.py` names the previous tag as the notes' start; given a full release, the previous full release (`scripts/tests/test_release_version.py`).
@@ -151,6 +157,9 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [ ] Manual, on each system: download the release, check the checksum, install and open the app as the getting-started guide says, play `subtractive.ron` with a MIDI keyboard or **Hold note**, and hear sound.
 - [ ] Manual: the macOS disk image opens as the install window, with the app on the left, Applications on the right, and the background between them; dragging the app to Applications installs it.
 - [ ] Manual: `kudelma --help` runs from the unpacked Linux archive.
+- [x] Given no usable graphics system, when `kudelma-app.exe` starts with no console, then a box headed "Kudelma could not start" opens (the release workflow's Windows build).
+- [ ] Manual, on a Windows computer: `kudelma-app.exe` shows the app's icon, and a double-click opens the app with no console window.
+- [x] Given a release with a Windows zip, then the website offers it as experimental and unsigned; given one without, the page still works (`site/scripts/releases.test.mjs`).
 
 ### macOS signing
 
@@ -164,7 +173,7 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 ## Out of scope
 
 - Windows signing, and getting a Windows certificate (see Signing above).
-- Downloads for Intel Macs and Windows, until they can be checked by hand (ADR-0097).
+- A download for Intel Macs, until it can be checked by hand (ADR-0097).
 - Installers for Windows and Linux: a Windows MSI, a Linux AppImage.
 - Package managers (Homebrew, winget, Flathub).
 - Linux on ARM, and Windows on ARM.

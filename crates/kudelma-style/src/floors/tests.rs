@@ -405,6 +405,21 @@ fn every_face_mark_reads_on_the_well() {
     assert!(labels >= TEXT_CONTRAST, "tick labels: {labels:.2}:1 on the well");
 }
 
+/// The body of a level bar reads on the well on its own, so a bar's height
+/// does not hang on its top edge, and with more contrast the whole bar takes
+/// the value colour (panel-widgets.md, Step grid, The bars layout, Look;
+/// WCAG 2.2, SC 1.4.11).
+#[test]
+fn a_level_bar_reads_on_the_well() {
+    let more = crate::more_contrast();
+    for style in [&DARK, more] {
+        let ratio = contrast_ratio(style.faces.levels.body, style.surfaces.face_well);
+        assert!(ratio >= MARK_CONTRAST, "{ratio:.2}:1 on the well");
+    }
+    assert_ne!(DARK.faces.levels.body, DARK.roles.value);
+    assert_eq!(more.faces.levels.body, more.roles.value);
+}
+
 /// Every floor of the table is a test over the definition: a copy of the
 /// theme that breaks it, and only it, fails `check` (visual-system.md, The
 /// style definition, the floors' table).

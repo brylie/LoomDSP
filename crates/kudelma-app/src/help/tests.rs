@@ -45,7 +45,7 @@ fn bundled_and_example_patches_name_themselves_in_metadata() {
         );
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for folder in ["patch-library/patches", "examples/dev"] {
+    for folder in ["patch-library/patches", "examples/held", "examples/dev"] {
         for entry in std::fs::read_dir(root.join(folder)).expect("patch folder") {
             let path = entry.expect("entry").path();
             if path.extension().is_some_and(|e| e == "ron") {

@@ -483,12 +483,7 @@ impl CanvasModel<'_> {
                 let scroll = &self.style.chrome.scroll;
                 let parts = view.bar_parts(place, data, scroll.width, scroll.min_thumb)?;
                 // Its one line; the grip's empty lines serve it too.
-                Some((
-                    super::grid_scroll::THUMB_HOVER,
-                    &crate::hover::GRIP_HOVER,
-                    None,
-                    parts.thumb,
-                ))
+                Some((data.unit.thumb_hover(), &crate::hover::GRIP_HOVER, None, parts.thumb))
             }
         }
     }
@@ -507,7 +502,12 @@ impl CanvasModel<'_> {
         let lane_view = view.lanes.get(lane)?;
         let cells = data.lanes.get(lane)?;
         let cell = cells.get(step)?;
-        let value = super::cell_value_text(cell.value);
+        let value = if data.is_bars() {
+            let sounding = self.values.and_then(|values| values.grid_sounding(id, widget));
+            crate::bar_says(data, sounding, step)
+        } else {
+            super::cell_value_text(cell.value)
+        };
         let gate = if cell.on { "on" } else { "off" };
         // An attribute view says the attribute; the Value view says
         // what the cell holds.
@@ -531,7 +531,12 @@ impl CanvasModel<'_> {
                 format!("{name}, {holds}")
             }
         } else {
-            format!("Step {} of {}, {holds}", data.number(step), data.drawn(lane))
+            format!(
+                "{} {} of {}, {holds}",
+                data.unit.one_first(),
+                data.number(step),
+                data.drawn(lane)
+            )
         };
         Some((
             data.lane_name(&lane_view.label),

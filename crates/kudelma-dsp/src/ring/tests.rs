@@ -140,3 +140,45 @@ fn the_wide_tick_is_the_same_sound() {
         assert!((a - b).abs() <= 1e-5 * (1.0 + a.abs()), "sample {i}: {a} against {b}");
     }
 }
+
+/// A wide ring whose dead blocks of modes sleep plays the same bits as one
+/// that turns every block, through a second stroke that wakes them, a single
+/// mode struck alone, and a solid held while asleep.
+#[test]
+fn sleeping_blocks_change_no_bit() {
+    let mut awake = Ring::<64>::new(48_000.0);
+    for k in 0..64 {
+        // The first block rings for seconds and the rest die within a tenth,
+        // so some blocks sleep while another still sounds.
+        let decay = if k < 16 { 3.0 } else { 0.05 + 0.001 * k as f32 };
+        awake.set(k, 300.0 + 170.0 * k as f32, decay, 1.0 / (k + 1) as f32);
+    }
+    let mut sleepy = awake;
+    let mut slept = false;
+    for i in 0..48_000 {
+        let push = if i == 0 || i == 24_000 { 1.0 } else { 0.0 };
+        if i == 44_000 {
+            assert_ne!(
+                sleepy.asleep & 1 << (40 / 16),
+                0,
+                "the lone mode's block sleeps before it is struck"
+            );
+            awake.hit(40, 0.5);
+            sleepy.hit(40, 0.5);
+        }
+        // The solid is held while the short blocks sleep and the first rings.
+        let held = (41_000..42_000).contains(&i);
+        if i == 41_000 {
+            assert_ne!(sleepy.asleep, 0, "blocks sleep while the solid is held");
+        }
+        let keep = if held { 0.999 } else { 1.0 };
+        let (a, b) = (awake.tick_wide(push, keep), sleepy.tick_wide(push, keep));
+        assert_eq!(a.to_bits(), b.to_bits(), "sample {i}: {a} against {b}");
+        if i % 32 == 31 {
+            awake.rest();
+            sleepy.rest_wide();
+            slept |= sleepy.asleep != 0;
+        }
+    }
+    assert!(slept, "no block ever slept, so the test checks nothing");
+}

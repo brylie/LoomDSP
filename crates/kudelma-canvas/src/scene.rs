@@ -234,8 +234,12 @@ pub enum WidgetViewKind {
     },
     /// Compact choice box with a pop-up list.
     Select {
-        /// Option labels.
+        /// Option labels, one for each place the control can be at.
         options: Vec<String>,
+        /// The places in `options` that the list leaves out while the
+        /// control is at another place (panels.md, Choices held back).
+        /// The control's position still counts every option.
+        held: &'static [u32],
         /// Set for an app list: a select list whose choices and current
         /// choice the app gives, bound to no parameter (panel-widgets.md,
         /// App list). `None` for a select list of a parameter.

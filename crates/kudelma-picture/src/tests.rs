@@ -15,16 +15,23 @@ fn prepared(text: &str) -> PreparedPatch {
         .unwrap()
 }
 
+/// The library's folder, and the one of the patches kept outside it.
+const FOLDERS: [&str; 2] = [
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches"),
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/held"),
+];
+
 /// A library patch, ready to draw.
 fn library(stem: &str) -> PreparedPatch {
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches");
-    prepared(&std::fs::read_to_string(format!("{folder}/{stem}.ron")).unwrap())
+    let mut files = FOLDERS.iter().map(|folder| format!("{folder}/{stem}.ron"));
+    let file = files.find(|file| std::path::Path::new(file).is_file());
+    prepared(&std::fs::read_to_string(file.expect("a library patch")).unwrap())
 }
 
-/// Every library patch, by name.
+/// Every library patch, by name, with the ones kept outside it.
 fn every_library_patch() -> Vec<(String, PreparedPatch)> {
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
-    let paths = std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
+    let entries = FOLDERS.iter().flat_map(|folder| std::fs::read_dir(folder).unwrap());
+    let paths = entries.map(|entry| entry.unwrap().path());
     let stems = paths.filter(|path| path.extension().is_some_and(|e| e == "ron"));
     let mut stems: Vec<String> = stems
         .map(|p| p.file_stem().unwrap().to_str().unwrap().to_owned())

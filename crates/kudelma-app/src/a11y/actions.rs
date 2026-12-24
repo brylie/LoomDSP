@@ -340,6 +340,8 @@ fn cell_events(
     let (form, cell) = (shows.form(lane_view.form), shows.cell(lane_view.form, *cell));
     let values = matches!(form, LaneForm::Values | LaneForm::Both);
     let gate = matches!(form, LaneForm::Gates | LaneForm::Both);
+    // A bar's number is its decibels, and a step one of them.
+    let bars = cells.data.is_bars();
     let edit = match request.action {
         Action::Click if gate => GridEdit::Set {
             lane,
@@ -347,7 +349,12 @@ fn cell_events(
             on: !cell.on,
         },
         Action::Increment | Action::Decrement if values => {
-            let value = shows.stepped(cell.value, request.action == Action::Increment);
+            let up = request.action == Action::Increment;
+            let value = if bars {
+                kudelma_canvas::bar_step(cell.value, up)
+            } else {
+                shows.stepped(cell.value, up)
+            };
             if value == cell.value {
                 return Vec::new();
             }
@@ -358,7 +365,11 @@ fn cell_events(
             Some(number) => GridEdit::Value {
                 lane,
                 step,
-                value: shows.from_number(number),
+                value: if bars {
+                    kudelma_canvas::bar_height_at(number as f32)
+                } else {
+                    shows.from_number(number)
+                },
             },
             None => return Vec::new(),
         },

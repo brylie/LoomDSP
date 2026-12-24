@@ -355,9 +355,21 @@ pub fn selector_members() -> [kudelma_core::InputKey; 8] {
 }
 
 pub fn patch_path(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let library = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../patch-library/patches")
-        .join(name)
+        .join(name);
+    let held = held_folder().join(name);
+    if !library.exists() && held.exists() {
+        held
+    } else {
+        library
+    }
+}
+
+/// The folder of the patches the library leaves out because they use an
+/// instrument held back (patch-library.md, What is left out).
+pub fn held_folder() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/held")
 }
 
 pub fn load(name: &str) -> EngineParts {

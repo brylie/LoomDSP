@@ -48,7 +48,7 @@ const OVERDRIVE: f32 = 3.0;
 const GLIDE_SECONDS: f32 = 0.01;
 /// Every filter's frequency is held at this share of the sample rate or
 /// below, so a fixed voicing stays a filter at a low sample rate (Modes).
-const HELD_SHARE: f32 = 0.45;
+pub(crate) const HELD_SHARE: f32 = 0.45;
 /// The most filters before the curve, and after it, in any mode.
 const MOST_BEFORE: usize = 1;
 const MOST_AFTER: usize = 2;
@@ -196,23 +196,28 @@ fn mode_of(value: f32) -> usize {
 /// A `drive` value from 0 to 1, with one that is not a number at 0, as the
 /// table reads it.
 #[inline]
-fn drive_value(drive: f32) -> f32 {
+pub(crate) fn drive_value(drive: f32) -> f32 {
     if drive >= 0.0 { drive.min(1.0) } else { 0.0 }
 }
 
 /// The drive gain of `mode` at `drive` from 0 to 1: the mode's most at 1,
 /// even in dB.
 #[inline]
-fn drive_gain(mode: &DriveMode, drive: f32) -> f32 {
+pub(crate) fn drive_gain(mode: &DriveMode, drive: f32) -> f32 {
     db_to_gain(mode.most_db * drive)
 }
 
-/// The shape preview: `in` from -1 to 1 across, and `w` for it at the mode's
-/// drive and bias up, from -1 to 1, clipped at the edges. It draws the curve
-/// alone: a transfer curve cannot show a filter (Drive panel).
+/// The shape preview at the panel's Mode and Drive ([`curve_height`]).
 fn shape_preview(params: &[f32], x: f32) -> f32 {
-    let mode = &DRIVE_MODES[mode_of(params[Drive::MODE])];
-    let g = f64::from(drive_gain(mode, drive_value(params[Drive::DRIVE])));
+    curve_height(&DRIVE_MODES[mode_of(params[Drive::MODE])], params[Drive::DRIVE], x)
+}
+
+/// A mode's curve for a picture: `in` from -1 to 1 across, `x` from 0 to 1,
+/// and `w` for it at `drive` and the mode's bias up, from -1 to 1, clipped at
+/// the edges. It draws the curve alone: a transfer curve cannot show a filter
+/// (Drive panel). Tape draws its curve with it too.
+pub(crate) fn curve_height(mode: &DriveMode, drive: f32, x: f32) -> f32 {
+    let g = f64::from(drive_gain(mode, drive_value(drive)));
     let bias = f64::from(mode.bias);
     let input = 2.0 * f64::from(x.clamp(0.0, 1.0)) - 1.0;
     let w = mode.curve.f(g * input + bias) - mode.curve.f(bias);

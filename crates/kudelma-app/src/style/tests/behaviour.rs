@@ -347,6 +347,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     // #946: the faces' frequency axis says what the picture means.
     behaviour(
+        "crates/kudelma-canvas/src/data_view/bars.rs",
+        "BARS_DB",
+        "a level bar's scale runs 60 dB from silence to full: what the picture means",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/data_view/bars.rs",
+        "BAR_STEP",
+        "an arrow key moves a level bar by 1 dB: a gesture",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/face.rs",
         "AXIS_LOW_HZ",
         "the response curve's axis starts at 20 Hz: what the picture means",
