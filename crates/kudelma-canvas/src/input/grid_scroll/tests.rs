@@ -52,6 +52,7 @@ fn scene() -> Scene {
         names: crate::data_view::LABEL_UNITS,
         scrolls: true,
         picker: false,
+        under_face: false,
     };
     let tile = ModuleView {
         size: None,

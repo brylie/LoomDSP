@@ -20,14 +20,19 @@
 //! one frame is still a function of `φ` alone, which [`Partials`] gives as a
 //! [`Wave`], and hard sync can restart it.
 //!
-//! The level of partial `k` is `k^−slope`, with odd or even partials turned
-//! down by the balance. The levels are scaled by their sum, so the tone never
-//! passes 1. A partial whose frequency nears the top of the band fades out,
-//! so a rising pitch never folds it back down as an alias.
+//! The level of partial `k` is the one the player draws, times `k^slope`,
+//! with odd or even partials turned down by the balance. A full one plays at
+//! the Saw's level, and all are turned down together when their power would
+//! pass an ideal saw's ([`gains`]). A partial whose frequency nears the top
+//! of the band fades out, so a rising pitch never folds it back down as an
+//! alias.
+//!
+//! The levels are worked out every [`LEVELS_EVERY`] frames, and each gain
+//! moves on a straight line to the next.
 
 use crate::gradient_noise::{gradient_noise, slope};
 use crate::hard_sync::Wave;
-use core::f64::consts::TAU;
+use core::f64::consts::{FRAC_2_PI, TAU};
 
 /// The most partials a [`Bank`] plays.
 pub const MOST_PARTIALS: usize = 64;
@@ -59,13 +64,43 @@ pub const LOWEST_DRIFT_RATE: f64 = 1.0;
 /// How fast drift wanders: lattice points of its noise per second.
 pub const DRIFT_HZ: f64 = 0.3;
 
-/// What the tone is made of.
+/// How many frames apart the levels are worked out again: 0.7 ms at 48 kHz,
+/// so a moving slope follows an envelope, at a 32nd of the cost.
+pub const LEVELS_EVERY: u32 = 32;
+
+/// The gain of a partial drawn full: a saw's first partial, `2/π`, so the
+/// drawing `1/k` is a saw at its own level.
+pub const FULL: f64 = FRAC_2_PI;
+
+/// The most the root of the summed squares of the levels is, before
+/// [`FULL`]: `π/√6`, the root of `1 + 1/4 + 1/9 + …`, an ideal saw's.
+pub const CEILING: f64 = 1.282_549_830_161_864;
+
+/// How long a drawn level takes to its new place, in seconds.
+pub const DRAWN_GLIDE: f64 = 0.005;
+
+/// How long the partials take back into line once stretch and drift are
+/// both 0, in seconds.
+pub const IN_LINE_GLIDE: f64 = 2.0;
+
+/// The drawing of a saw: `1/k` for partial `k`.
+pub const SAW_DRAWING: [f64; MOST_PARTIALS] = {
+    let mut levels = [0.0; MOST_PARTIALS];
+    let mut k = 0;
+    while k < MOST_PARTIALS {
+        levels[k] = 1.0 / (k + 1) as f64;
+        k += 1;
+    }
+    levels
+};
+
+/// What the tone is made of, beside its drawing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
     /// How many partials play, from 1 to [`MOST_PARTIALS`].
     pub partials: usize,
-    /// How fast the levels fall: partial `k` is `k^−slope`. 0 is flat, 1 a
-    /// saw's spectrum, 2 a triangle's. From 0 to 3.
+    /// The tilt of the drawing: partial `k` times `k^slope`. Above 0 is
+    /// brighter, below it darker. From −2 to 2.
     pub slope: f64,
     /// −1 plays the odd partials only, 0 all of them, and 1 the even ones
     /// only, which leaves the fundamental out.
@@ -77,10 +112,10 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// 16 partials at a saw's slope, harmonic and still.
+    /// Every partial, with the drawing as it is, harmonic and still.
     pub const DEFAULT: Self = Self {
-        partials: 16,
-        slope: 1.0,
+        partials: MOST_PARTIALS,
+        slope: 0.0,
         balance: 0.0,
         stretch: 0.0,
         drift: 0.0,
@@ -91,7 +126,7 @@ impl Settings {
     #[must_use]
     pub fn is_valid(&self) -> bool {
         (1..=MOST_PARTIALS).contains(&self.partials)
-            && (0.0..=3.0).contains(&self.slope)
+            && (-2.0..=2.0).contains(&self.slope)
             && (-1.0..=1.0).contains(&self.balance)
             && (0.0..=1.0).contains(&self.stretch)
             && (0.0..=1.0).contains(&self.drift)
@@ -114,14 +149,40 @@ pub fn ratio(k: usize, stretch: f64) -> f64 {
     n * (1.0 + MOST_STRETCH * stretch * stretch * n * n).sqrt()
 }
 
-/// Partial `k`'s level before scaling, from 1: `k^−slope`, times
-/// `1 − balance` (at most 1) for an odd partial or `1 + balance` (at most 1)
-/// for an even one.
+/// What slope and balance make of partial `k`'s drawn level, from 1:
+/// `k^slope`, times `1 − balance` (at most 1) for an odd partial or
+/// `1 + balance` (at most 1) for an even one.
 #[inline]
 #[must_use]
-pub fn level(k: usize, slope: f64, balance: f64) -> f64 {
-    let tilt = if k % 2 == 1 { 1.0 - balance } else { 1.0 + balance };
-    (k as f64).powf(-slope) * tilt.min(1.0)
+pub fn tilt(k: usize, slope: f64, balance: f64) -> f64 {
+    let side = if k % 2 == 1 { 1.0 - balance } else { 1.0 + balance };
+    (k as f64).powf(slope) * side.min(1.0)
+}
+
+/// Each partial's gain, from the levels `drawn` and the slope, balance, and
+/// partial count of `settings`: its drawn level, tilted, times [`FULL`].
+///
+/// When the root of the summed squares of the tilted levels is above
+/// [`CEILING`], all are turned down together to it, so the tone's power never
+/// passes an ideal saw's. The sound and its picture both read this.
+#[must_use]
+#[inline]
+pub fn gains(drawn: &[f64; MOST_PARTIALS], settings: &Settings) -> [f64; MOST_PARTIALS] {
+    let mut gains = [0.0; MOST_PARTIALS];
+    let mut power = 0.0;
+    for (k, (gain, drawn)) in gains.iter_mut().zip(drawn).enumerate().take(settings.partials) {
+        // A silent partial needs no power function.
+        if *drawn > 0.0 {
+            *gain = drawn * tilt(k + 1, settings.slope, settings.balance);
+            power += *gain * *gain;
+        }
+    }
+    let root = power.sqrt();
+    let scale = if root > CEILING { FULL * CEILING / root } else { FULL };
+    for gain in &mut gains {
+        *gain *= scale;
+    }
+    gains
 }
 
 /// How loud a partial at `share` of the sample rate plays: 1 below
@@ -201,6 +262,42 @@ impl Wave for Partials {
     }
 }
 
+/// The drawn levels, on their way from one drawing to the next.
+#[derive(Debug, Clone, Copy)]
+struct Drawing {
+    /// The levels the glide left.
+    from: [f64; MOST_PARTIALS],
+    /// The levels it goes to.
+    to: [f64; MOST_PARTIALS],
+    /// How many times the levels are worked out until it is there.
+    left: u32,
+    /// How many times a whole glide takes.
+    whole: u32,
+}
+
+impl Drawing {
+    /// The levels now.
+    fn now(&self) -> [f64; MOST_PARTIALS] {
+        if self.left == 0 {
+            return self.to;
+        }
+        let back = f64::from(self.left) / f64::from(self.whole);
+        core::array::from_fn(|k| self.to[k] + (self.from[k] - self.to[k]) * back)
+    }
+}
+
+/// The partials' way back into line once stretch and drift are both 0.
+#[derive(Debug, Clone, Copy)]
+struct Return {
+    /// Each partial's offset when the way back began, from above −1/2 to
+    /// 1/2: the shorter way to 0, and down from exactly half a cycle.
+    from: [f64; MOST_PARTIALS],
+    /// Frames left; 0 while no way back is under way.
+    left: u32,
+    /// How many frames the whole way takes.
+    whole: u32,
+}
+
 /// The partials' state: their levels and ratios for the settings, their
 /// offsets, and the drift.
 ///
@@ -209,8 +306,28 @@ impl Wave for Partials {
 /// carries the tone on (ADR-0022).
 #[derive(Debug, Clone, Copy)]
 pub struct Bank {
-    /// The levels, scaled so they sum to 1.
+    /// Each partial's gain now, before its band fade.
     level: [f64; MOST_PARTIALS],
+    /// The gains the levels are on a straight line to.
+    target: [f64; MOST_PARTIALS],
+    /// How far each gain moves in a frame.
+    slide: [f64; MOST_PARTIALS],
+    /// Whether any gain moves.
+    sliding: bool,
+    /// How many partials from the first may be heard before the target.
+    reach: usize,
+    /// Frames until the levels are worked out again.
+    until_levels: u32,
+    /// Whether the next frame starts at its levels, with no glide.
+    fresh: bool,
+    /// The levels the player drew.
+    drawing: Drawing,
+    /// The settings the target was worked out from.
+    aimed: Settings,
+    /// Whether an offset may be other than 0.
+    apart: bool,
+    /// The way back into line.
+    home: Return,
     /// The ratios for the stretch.
     ratio: [f64; MOST_PARTIALS],
     /// Each partial's drift now, as a share of its frequency.
@@ -234,8 +351,8 @@ pub struct Bank {
 }
 
 impl Bank {
-    /// A bank at `rate` hertz with the default settings, its drift from
-    /// `seed`. The rate is meant to be an audio rate. The drift counts a
+    /// A bank at `rate` hertz with the default settings and a saw's drawing,
+    /// its drift from `seed`. The rate is meant to be an audio rate. The drift counts a
     /// rate below [`LOWEST_DRIFT_RATE`], or one that is not a number, as
     /// that rate, so its step stays a few lattice points at most.
     #[inline]
@@ -246,8 +363,29 @@ impl Bank {
         } else {
             LOWEST_DRIFT_RATE
         };
+        // A rate that is not a number casts to 0 frames, held to 1.
+        let ticks = (rate * DRAWN_GLIDE / f64::from(LEVELS_EVERY)).ceil() as u32;
         let mut bank = Self {
             level: [0.0; MOST_PARTIALS],
+            target: [0.0; MOST_PARTIALS],
+            slide: [0.0; MOST_PARTIALS],
+            sliding: false,
+            reach: 0,
+            until_levels: 0,
+            fresh: true,
+            drawing: Drawing {
+                from: SAW_DRAWING,
+                to: SAW_DRAWING,
+                left: 0,
+                whole: ticks.max(1),
+            },
+            aimed: Settings::DEFAULT,
+            apart: false,
+            home: Return {
+                from: [0.0; MOST_PARTIALS],
+                left: 0,
+                whole: ((rate * IN_LINE_GLIDE).round() as u32).max(1),
+            },
             ratio: [0.0; MOST_PARTIALS],
             drift: [0.0; MOST_PARTIALS],
             now: Partials {
@@ -263,14 +401,14 @@ impl Bank {
             drift_step: DRIFT_HZ * f64::from(DRIFT_EVERY) / drift_rate,
             rate,
         };
-        bank.levels();
         bank.ratios();
         bank
     }
 
     /// Uses `settings` from the next [`advance`](Self::advance). Settings
     /// out of range or not finite are refused, and the last ones stay.
-    /// Levels and ratios are worked out only when they change.
+    /// The levels follow when they are next worked out, on a straight line;
+    /// the ratios are worked out here, only when they change.
     #[inline]
     pub fn set(&mut self, settings: Settings) {
         if !settings.is_valid() || settings == self.settings {
@@ -278,17 +416,45 @@ impl Bank {
         }
         let old = self.settings;
         self.settings = settings;
-        if (old.partials, old.slope, old.balance) != (settings.partials, settings.slope, settings.balance) {
-            self.levels();
-        }
         if old.stretch != settings.stretch {
             self.ratios();
         }
         if settings.drift == 0.0 {
-            // Drift off puts every partial back on its ratio, so the
-            // offsets stop moving (they keep where drift left them).
+            // Drift off puts every partial back on its ratio.
             self.drift = [0.0; MOST_PARTIALS];
         }
+    }
+
+    /// Uses the levels `drawn`, one for each partial, from 0 to 1. A new
+    /// drawing glides over [`DRAWN_GLIDE`], and the first one, or one after
+    /// [`settle`](Self::settle), is there at once. A level out of range is
+    /// held in it, and one that is not a number is silent.
+    #[inline]
+    pub fn draw(&mut self, drawn: impl Fn(usize) -> f64) {
+        let next: [f64; MOST_PARTIALS] = core::array::from_fn(|k| {
+            let level = drawn(k);
+            if level > 0.0 { level.min(1.0) } else { 0.0 }
+        });
+        if next == self.drawing.to {
+            return;
+        }
+        self.drawing.from = self.drawing.now();
+        self.drawing.to = next;
+        self.drawing.left = self.drawing.whole;
+    }
+
+    /// Starts the next frame at the levels it is set to, with no glide.
+    #[inline]
+    pub fn settle(&mut self) {
+        self.fresh = true;
+        self.until_levels = 0;
+    }
+
+    /// Whether the partials are out of line, or on their way back into it.
+    #[inline]
+    #[must_use]
+    pub fn is_apart(&self) -> bool {
+        self.apart
     }
 
     /// The settings in use.
@@ -308,6 +474,8 @@ impl Bank {
         self.along = 0.0;
         self.drift = [0.0; MOST_PARTIALS];
         self.now.offset = [0.0; MOST_PARTIALS];
+        self.apart = false;
+        self.home.left = 0;
     }
 
     /// Moves the partials on by `step`, the cycles the fundamental moved
@@ -320,9 +488,24 @@ impl Bank {
         if drifting {
             self.wander();
         }
+        if self.until_levels == 0 {
+            self.aim();
+        }
+        self.until_levels -= 1;
+        if self.sliding {
+            for (level, slide) in self.level.iter_mut().zip(&self.slide).take(self.reach) {
+                *level += slide;
+            }
+        }
+        if self.settings.stretch == 0.0 && !drifting {
+            self.come_home();
+        } else {
+            self.home.left = 0;
+            self.apart |= step != 0.0;
+        }
         let speed = step.abs();
         let mut live = 0;
-        for k in 0..self.settings.partials {
+        for k in 0..self.reach {
             let ratio = self.ratio[k] * (1.0 + self.drift[k]);
             let fade = band_fade(ratio * speed);
             let gain = self.level[k] * fade;
@@ -339,6 +522,61 @@ impl Bank {
             }
         }
         self.now.live = live;
+    }
+
+    /// Works out the gains to go to in the next [`LEVELS_EVERY`] frames, and
+    /// how far each moves in a frame.
+    #[inline(never)]
+    fn aim(&mut self) {
+        self.until_levels = LEVELS_EVERY;
+        if self.fresh {
+            self.fresh = false;
+            self.drawing.left = 0;
+            self.aimed = self.settings;
+            self.target = gains(&self.drawing.to, &self.settings);
+        }
+        // The line's own end, not the sum of its steps, which rounds.
+        self.level = self.target;
+        let key = |s: &Settings| (s.partials, s.slope, s.balance);
+        self.sliding = self.drawing.left > 0 || key(&self.aimed) != key(&self.settings);
+        if self.sliding {
+            self.drawing.left = self.drawing.left.saturating_sub(1);
+            self.aimed = self.settings;
+            self.target = gains(&self.drawing.now(), &self.settings);
+            let share = 1.0 / f64::from(LEVELS_EVERY);
+            for ((slide, to), from) in self.slide.iter_mut().zip(&self.target).zip(&self.level) {
+                *slide = (to - from) * share;
+            }
+        }
+        // A partial that falls silent plays until its line ends.
+        let heard = |k: &usize| self.level[*k] > 0.0 || self.target[*k] > 0.0;
+        self.reach = (0..MOST_PARTIALS).rev().find(heard).map_or(0, |k| k + 1);
+    }
+
+    /// Moves every offset on its way to 0, which it reaches exactly after
+    /// [`IN_LINE_GLIDE`]. The way starts and ends gently, so the bend it
+    /// makes has no step.
+    #[inline]
+    fn come_home(&mut self) {
+        if !self.apart {
+            return;
+        }
+        if self.home.left == 0 {
+            self.home.left = self.home.whole;
+            self.home.from = self.now.offset.map(|x| if x > 0.5 { x - 1.0 } else { x });
+        }
+        self.home.left -= 1;
+        if self.home.left == 0 {
+            self.now.offset = [0.0; MOST_PARTIALS];
+            self.apart = false;
+            return;
+        }
+        let u = f64::from(self.home.left) / f64::from(self.home.whole);
+        let share = u * u * (3.0 - 2.0 * u);
+        for (offset, from) in self.now.offset.iter_mut().zip(&self.home.from) {
+            let x = from * share;
+            *offset = x - x.floor();
+        }
     }
 
     /// The wave of this frame.
@@ -383,32 +621,6 @@ impl Bank {
         let whole = self.along.floor();
         self.along -= whole;
         self.point = self.point.wrapping_add(whole as u32);
-    }
-
-    /// Works out the scaled levels.
-    fn levels(&mut self) {
-        let Settings {
-            partials,
-            slope,
-            balance,
-            ..
-        } = self.settings;
-        let mut sum = 0.0;
-        for (k, slot) in self.level.iter_mut().enumerate() {
-            *slot = if k < partials {
-                level(k + 1, slope, balance)
-            } else {
-                0.0
-            };
-            sum += *slot;
-        }
-        let scale = if sum > 0.0 { 1.0 / sum } else { 0.0 };
-        for slot in &mut self.level {
-            *slot *= scale;
-        }
-        for gain in &mut self.now.gain[partials..] {
-            *gain = 0.0;
-        }
     }
 
     /// Works out the ratios.

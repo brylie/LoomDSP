@@ -104,12 +104,43 @@ impl LampsDraw {
 }
 
 impl ModuleDescriptor {
+    /// Checks a widget beside `port`: a number in an input's port row, or a
+    /// light beside an output's jack.
+    pub(crate) fn check_beside(&self, widget: &Widget, port: &str) -> Result<(), String> {
+        if matches!(widget.kind, WidgetKind::Number { .. }) {
+            self.check_row_number(port)
+        } else {
+            self.check_port_lamp(widget, port)
+        }
+    }
+
+    /// Checks a number in the port row of `port`: an input whose row has no
+    /// output, under one that has, and the only number there (panels.md,
+    /// Beside an input).
+    fn check_row_number(&self, port: &str) -> Result<(), String> {
+        let Some(row) = self.input_index(port) else {
+            return Err(format!("a number stands beside an input: `{port}` is not one"));
+        };
+        if self.outputs.is_empty() {
+            return Err("a number in a port row needs an output above it".to_string());
+        }
+        if row < self.outputs.len() {
+            return Err(format!("the row of `{port}` has an output, so no number stands in it"));
+        }
+        if self.panel.widgets.iter().filter(|w| w.beside == Some(port)).count() > 1 {
+            return Err(format!("one number beside `{port}`"));
+        }
+        Ok(())
+    }
+
     /// Checks a light beside output `port`: it is a light, `port` is an
     /// output, no lamp column covers it, and no other lamp stands there
     /// (module-faces.md, The lamp column, A lamp beside one jack).
     pub(crate) fn check_port_lamp(&self, widget: &Widget, port: &str) -> Result<(), String> {
         if widget.kind != WidgetKind::Light {
-            return Err(format!("only a light stands beside a jack, not beside `{port}`"));
+            return Err(format!(
+                "only a light or a number stands beside a port, not beside `{port}`"
+            ));
         }
         let Some(index) = self.output_index(port) else {
             return Err(format!("a light stands beside an output: `{port}` is not one"));

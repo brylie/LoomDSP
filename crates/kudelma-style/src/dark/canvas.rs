@@ -141,6 +141,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
             blur: 5.0,
         },
         button_height: 32.0,
+        row_box_height: 20.0,
         box_text: [12.0, 27.0],
         box_text_narrow: 8.0,
         number_arrow: [7.0, 1.25],

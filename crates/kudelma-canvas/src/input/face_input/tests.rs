@@ -53,6 +53,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     ModuleView {

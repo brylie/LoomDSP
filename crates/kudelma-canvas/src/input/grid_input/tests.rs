@@ -54,6 +54,7 @@ fn scene() -> Scene {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let tile = ModuleView {
         size: None,
@@ -1109,6 +1110,7 @@ fn ring_scene() -> Scene {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let mut tile = scene.module(TILE).unwrap().clone();
     tile.panel.widgets[GRID_WIDGET].kind = WidgetViewKind::Grid(Box::new(grid));

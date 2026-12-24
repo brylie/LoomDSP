@@ -172,6 +172,9 @@ pub enum NameSide {
     /// select list sunk a step deeper with no caption, a switch with its name to
     /// its left (module-faces.md, The contour form, The title band).
     OnFace,
+    /// To its left, on one line in the tile's port row of this index, on the
+    /// outputs' side, which has no jack there (panels.md, Beside an input).
+    InPortRow(usize),
 }
 
 /// What a widget on a panel is. Mirrors `kudelma_core::WidgetKind`, so the
@@ -921,6 +924,17 @@ impl ModuleView {
         }
     }
 
+    /// The room of a number in port row `index`: the outputs' half of the
+    /// row, up to where the outputs' labels end, so its box ends level with
+    /// them (panels.md, Beside an input).
+    pub(crate) fn row_room(&self, index: usize) -> Rect {
+        let half = self.width() * 0.5;
+        Rect::new(
+            Point::new(self.position.x + half, self.port_y(true, index) - ROW * 0.5),
+            Size::new((half - self.label_start(true, 0)).max(0.0), ROW),
+        )
+    }
+
     /// How many port rows the tile has: as many as the side with more
     /// ports.
     pub fn rows(&self) -> usize {
@@ -991,7 +1005,7 @@ impl ModuleView {
     /// A meter moved by an edge keeps its declared size in that direction.
     pub fn widget_bounds(&self, index: usize) -> Option<Rect> {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
-        if let Some(bounds) = self.lamp_widget_bounds(&widget.kind) {
+        if let Some(bounds) = self.port_widget_bounds(&widget.kind) {
             return bounds;
         }
         let origin = self.panel_origin();

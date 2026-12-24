@@ -1,6 +1,6 @@
 use super::*;
-use kudelma_core::testing::run;
-use kudelma_core::{ParamKey, param};
+use kudelma_core::testing::run_with_context;
+use kudelma_core::{Lane, ParamKey, Pattern, SlotData, Step, param};
 
 const RATE: f32 = 48_000.0;
 
@@ -17,8 +17,26 @@ fn make(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     m
 }
 
-/// Renders `frames` frames in blocks of `block`, with `pitch` and `phase`
-/// on cables when given. Returns `out`.
+/// The slot at its default, as the engine lends it: a saw's levels.
+fn default_drawing() -> SlotData {
+    SlotData::played_default(&ADDITIVE.data[Additive::LEVELS])
+}
+
+/// A drawing with partial `k`, from 1, at `level(k)`.
+fn drawing(level: impl Fn(usize) -> f32) -> SlotData {
+    let steps = (1..=MOST_PARTIALS)
+        .map(|k| Step {
+            value: level(k),
+            ..Step::DEFAULT
+        })
+        .collect();
+    SlotData::Pattern(std::sync::Arc::new(
+        Pattern::new(vec![Lane::Steps(steps)], Vec::new()).0,
+    ))
+}
+
+/// Renders `frames` frames of the default drawing in blocks of `block`, with
+/// `pitch` and `phase` on cables when given. Returns `out`.
 fn render(
     m: &mut dyn Module,
     frames: usize,
@@ -26,6 +44,19 @@ fn render(
     pitch_in: Option<&[f32]>,
     phase: Option<&[f32]>,
 ) -> Vec<f32> {
+    render_drawn(m, &default_drawing(), frames, block, pitch_in, phase)
+}
+
+/// [`render`] with `drawn` in the data slot.
+fn render_drawn(
+    m: &mut dyn Module,
+    drawn: &SlotData,
+    frames: usize,
+    block: usize,
+    pitch_in: Option<&[f32]>,
+    phase: Option<&[f32]>,
+) -> Vec<f32> {
+    let data = [drawn.clone()];
     let zeros = vec![0.0; frames];
     let ins = [
         pitch_in.unwrap_or(&zeros),
@@ -36,9 +67,10 @@ fn render(
     let mut out = vec![0.0; frames];
     for start in (0..frames).step_by(block) {
         let end = (start + block).min(frames);
-        run(
+        let ctx = ProcessContext::new(RATE, end - start, &[]).with_data(&data);
+        run_with_context(
             m,
-            RATE,
+            &ctx,
             &[
                 &ins[0][start..end],
                 &ins[1][start..end],
@@ -47,7 +79,6 @@ fn render(
             ],
             &[pitch_in.is_some(), phase.is_some(), false, false],
             &mut [&mut out[start..end]],
-            &[],
         );
     }
     out
@@ -63,13 +94,13 @@ fn rising_crossings(samples: &[f32]) -> usize {
     samples.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count()
 }
 
-/// With nothing patched it plays at once, within −1 to 1.
+/// With nothing patched it plays at once, a saw that peaks near 1.2.
 #[test]
 fn it_plays_with_nothing_patched() {
     let mut m = make(&[]);
     let out = render(m.as_mut(), 4_800, 64, None, None);
     assert!(peak(&out) > 0.2, "it plays: {}", peak(&out));
-    assert!(peak(&out) <= 1.0);
+    assert!(peak(&out) < 1.25, "a saw's peak: {}", peak(&out));
 }
 
 /// The same at any block size, with stretch and drift moving the offsets.
@@ -226,4 +257,80 @@ fn a_seed_write_restarts_on_the_same_frame_at_any_block_size() {
     let mut m = make(&[(param!(ADDITIVE, "drift"), 1.0), (param!(ADDITIVE, "stretch"), 0.5)]);
     let unwritten = render(m.as_mut(), 4_800, 64, None, None);
     assert_ne!(unwritten[2_400..], one[2_400..]);
+}
+
+/// The drawing sets the levels: with only partial 3 drawn full, the tone is
+/// that sine alone, at the Saw's first partial's level.
+#[test]
+fn the_drawing_is_the_tone() {
+    let phase: Vec<f32> = (0..200).map(|i| i as f32 / 200.0).collect();
+    let mut m = make(&[]);
+    let third = drawing(|k| if k == 3 { 1.0 } else { 0.0 });
+    let out = render_drawn(m.as_mut(), &third, 200, 64, None, Some(&phase));
+    for (p, y) in phase.iter().zip(&out) {
+        let sine = core::f32::consts::FRAC_2_PI * (core::f32::consts::TAU * 3.0 * p).sin();
+        assert!((y - sine).abs() < 1e-5, "at {p}: {y} and {sine}");
+    }
+}
+
+/// Every bar at 0 is silence.
+#[test]
+fn an_empty_drawing_is_silent() {
+    let mut m = make(&[(param!(ADDITIVE, "drift"), 1.0)]);
+    let out = render_drawn(m.as_mut(), &drawing(|_| 0.0), 4_800, 64, None, None);
+    assert!(out.iter().all(|y| *y == 0.0));
+}
+
+/// A drawing and a Slope that change between blocks give the same frames at
+/// any block size, and glide: no step is far above the usual ones.
+#[test]
+fn a_changed_drawing_glides_the_same_at_any_block_size() {
+    let hollow = drawing(|k| if k % 2 == 1 { 0.3 } else { 0.0 });
+    let tone = |block: usize| {
+        let mut m = make(&[(param!(ADDITIVE, "partials"), 8.0)]);
+        let mut out = render(m.as_mut(), 1_000, block, None, None);
+        out.extend(render_drawn(m.as_mut(), &hollow, 1_000, block, None, None));
+        m.set_param(param!(ADDITIVE, "slope").index(), 1.0);
+        out.extend(render_drawn(m.as_mut(), &hollow, 1_000, block, None, None));
+        out
+    };
+    let one = tone(1);
+    for block in [77, 512] {
+        assert_eq!(tone(block), one, "block = {block}");
+    }
+    let step = |from: usize, to: usize| {
+        one[from..to]
+            .windows(2)
+            .fold(0.0_f32, |m, w| m.max((w[1] - w[0]).abs()))
+    };
+    let usual = step(0, 1_000).max(step(2_200, 3_000));
+    assert!(step(990, 2_200) < usual * 1.2, "{} against {usual}", step(990, 2_200));
+}
+
+/// Drift back at 0 brings the still tone back: 2 s later the frames are the
+/// ones of a tone that never drifted, at any block size, and a state
+/// handover in the middle of the way changes none (rule 5).
+#[test]
+fn drift_back_at_0_brings_the_still_tone_back() {
+    let drift = param!(ADDITIVE, "drift").index();
+    let tone = |block: usize, handover: bool| {
+        let mut m = make(&[(param!(ADDITIVE, "drift"), 1.0)]);
+        let mut out = render(m.as_mut(), 9_600, block, None, None);
+        m.set_param(drift, 0.0);
+        out.extend(render(m.as_mut(), 48_000, block, None, None));
+        if handover {
+            let mut next = make(&[]);
+            assert!(next.copy_state_from(m.as_ref()), "the state goes over");
+            m = next;
+        }
+        out.extend(render(m.as_mut(), 52_800, block, None, None));
+        out
+    };
+    let one = tone(77, false);
+    assert_eq!(tone(512, false), one);
+    assert_eq!(tone(512, true), one);
+    let still = render(make(&[]).as_mut(), one.len(), 512, None, None);
+    assert_ne!(one[60_000..90_000], still[60_000..90_000], "on the way");
+    let home = 9_600 + 96_000;
+    assert_eq!(one[home..], still[home..], "back in line");
 }

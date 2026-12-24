@@ -573,6 +573,33 @@ impl App {
             &session.lights,
         );
         self.refresh_sounding();
+        self.refresh_drawn_waves();
+    }
+
+    /// The pattern a stroke draws now and the engine does not have yet.
+    pub(crate) fn newest_pattern(&self) -> Option<(ModuleId, usize, Arc<Pattern>)> {
+        match self.session.grid.newest_any()? {
+            (module, slot, SlotData::Pattern(pattern)) => Some((module, slot, Arc::clone(pattern))),
+            _ => None,
+        }
+    }
+
+    /// Draws again each wave made from a pattern, so it moves with the bars
+    /// during a stroke (module-faces.md, The Additive's picture).
+    fn refresh_drawn_waves(&mut self) {
+        let (reduced, now) = (self.motion_reduced(), self.clock.now());
+        let readings = self.face_readings();
+        let session = &mut self.session;
+        let mut source = session
+            .held_positions
+            .source(&session.controller, reduced, self.generation, now);
+        crate::scene::update_drawn_waves(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            &readings,
+            &mut source,
+        );
     }
 
     /// Works out the level each bar of every bars grid sounds at now, after

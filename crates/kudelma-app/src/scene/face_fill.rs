@@ -280,7 +280,14 @@ pub(super) fn fill_wave(
 ) {
     let notes = crate::faces::wave::words(controller, (id, node, index, face), readings);
     let captured = readings.captures.get(&(id.0, index)).map(Vec::as_slice);
-    let face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
+    let face_value = crate::faces::wave::value(
+        node.descriptor,
+        face,
+        node,
+        &notes,
+        captured,
+        readings.newest_of(id, face, node.descriptor),
+    );
     let live = crate::faces::wave::live(id, index, face, node, readings, captured);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     // A cycle the LFO captures on its own, on the Wavetable shape, follows
@@ -302,6 +309,41 @@ pub(super) fn fill_wave(
         values.set_face_text(tile, index, text.clone());
         values.set(tile, index, value.clone());
         values.set_contour_live(tile, index, live);
+    }
+}
+
+/// Fills every wave made from a pattern, with its dashed curve, as a stroke
+/// changes that pattern.
+pub(crate) fn update_drawn_waves(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    readings: &crate::faces::FaceReadings,
+    source: &mut LiveSource<'_>,
+) {
+    let graph = controller.graph();
+    for (id, node) in graph.nodes() {
+        for (index, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            let Some(face) = w.face_spec() else {
+                continue;
+            };
+            let kudelma_core::FaceDraw::Waveform(draw) = face.draws else {
+                continue;
+            };
+            if !matches!(draw.wave, kudelma_core::WaveCycle::Drawn(_)) {
+                continue;
+            }
+            fill_wave(values, controller, hierarchy, (id, node, index, face), readings);
+            let moved = (graph.assignments())
+                .filter(|(_, a)| a.enabled && a.target == id)
+                .map(|(_, a)| a.param);
+            let newest = readings.newest_of(id, face, node.descriptor);
+            let drawing = crate::faces::wave::drawing(&draw, node, newest);
+            let live = live_shape::live_params(controller, (id, node), moved, source)
+                .map(|live| crate::faces::wave::live_points(draw, &node.params, &live, drawing.as_deref()))
+                .unwrap_or_default();
+            set_contour_live_shape(values, hierarchy, (id, index), live, false);
+        }
     }
 }
 
@@ -451,7 +493,10 @@ pub(super) fn modulated(
     Some(match face.draws {
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
-        kudelma_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, set, live),
+        kudelma_core::FaceDraw::Waveform(draw) => {
+            let drawing = crate::faces::wave::drawing(&draw, node, None);
+            crate::faces::wave::live_points(draw, set, live, drawing.as_deref())
+        }
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
@@ -548,7 +593,10 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Waveform(draw) => {
             fill_wave(values, controller, hierarchy, (id, node, index, face), readings);
-            let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live);
+            let newest = readings.newest_of(id, face, node.descriptor);
+            let drawing = crate::faces::wave::drawing(&draw, node, newest);
+            let modulated =
+                |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live, drawing.as_deref());
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
             return;

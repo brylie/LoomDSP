@@ -1583,6 +1583,16 @@
           }
         }
       },
+      "row_box_height": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "The height of a number's box in a port row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "box_text": {
         "$description": "The room in a select list before its text, and the room its text leaves to the box's far edge for the mark.",
         "0": {
@@ -8708,6 +8718,16 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "spacing"
+          }
+        }
+      },
+      "words": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The band between a wave and the bars under it, for the wave's words.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       },

@@ -103,7 +103,9 @@ Rules:
 
 ## Additive oscillator (MT-SRC-03)
 
-`core.osc.additive`, Oscillator. A tone built from up to 64 sine partials, whose levels fall by a slope, with odd or even partials turned down, spread above the harmonics like a stiff string, and drifting slowly so the tone lives. It is an oscillator with an own phase: it takes the same `pitch`, `phase`, `phase_mod`, and `sync` inputs and the same Tune and Octave as Sine ([oscillators](oscillators.md)), and fills the Sound source role.
+**Status:** Draft, version 2, built with [#1005](https://github.com/brylie/Kudelma/issues/1005). The sound rules are agreed (navigator, 2026-12-24), and Drift stays by Brylie's ruling of the same day. The look and the final sound wait for Brylie. The version goes up because a saved Slope changes meaning ([port and parameter text](port-and-parameter-text.md), rule 5 on saved values): version 1's Slope `s` is `1 − s` here.
+
+`core.osc.additive`, Oscillator, version 2. A tone built from up to 64 sine partials whose levels the player draws, tilted brighter or darker, with odd or even partials turned down, spread above the harmonics like a stiff string, and drifting slowly when the player wants a shimmer. It is an oscillator with an own phase: it takes the same `pitch`, `phase`, `phase_mod`, and `sync` inputs and the same Tune and Octave as Sine ([oscillators](oscillators.md)), and fills the Sound source role.
 
 **Theory.** Any periodic tone is a sum of sines at whole multiples of its fundamental (J. O. Smith, *Spectral Audio Signal Processing*, 2011, sums of sinusoids). Partial `k` here plays `sin(2π (k φ + δ_k))`, where `φ` is the fundamental's phase in cycles and `δ_k` is the partial's own offset. Stretch moves partial `k` to `r_k = k √(1 + B k²)` times the fundamental, the inharmonicity of a stiff string (N. H. Fletcher and T. D. Rossing, *The Physics of Musical Instruments*, 2nd ed., 1998, the stiff string). Each frame, `δ_k` gathers the partial's extra cycles, `(r_k (1 + drift_k) − k)` times the fundamental's step, so the frequency is `r_k` times the fundamental while the wave at any one frame is still a function of `φ`.
 
@@ -113,31 +115,45 @@ Rules:
 | Phase (`phase`) | Phase in | Own phase | As the oscillators': a cable replaces the own phase. |
 | Phase mod (`phase_mod`) | Phase in | 0 | As the oscillators': moves the read, so partial `k` moves `k` times as far, as a harmonic does. |
 | Sync (`sync`) | Phase in | 0 | As the oscillators': each wrap restarts the own phase, band-limited. |
-| Out (`out`) | Audio out, −1 to 1 | | The tone. |
+| Out (`out`) | Audio out | | The tone. A saw drawing peaks near 1.2, as the Saw does. A flat drawing peaks higher, up to 4.75 with every bar full, and to 6.5 with Stretch (rule 1). |
 
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
 | Tune (`tune`), Octave (`octave`) | as the oscillators' | 0 | |
-| Partials (`partials`) | 1 to 64, whole | 16 | How many partials play. |
-| Slope (`slope`) | 0 to 3 | 1 | Partial `k`'s level is `k^−slope`: 0 is flat, 1 a saw's spectrum. At 2 the levels fall as `1/k²`, which with Balance at −1 (odd partials only) is a triangle's magnitude spectrum. |
+| Partials (`partials`) | 1 to 64, whole | 64 | How many partials play. |
+| Slope (`slope`) | −2 to 2 | 0 | Tilts the drawing: partial `k` times `k^slope`. Up is brighter: 1 is 6 dB more for each octave, and −1 is 6 dB less. Over the default drawing, 1 is flat, and −1 falls as `1/k²`, which with Balance at −1 (odd partials only) is a triangle's magnitude spectrum. |
 | Balance (`balance`) | −1 to 1 | 0 | Odd partials times `min(1, 1 − balance)`, even ones times `min(1, 1 + balance)`: −1 plays the odd ones only, 1 the even ones only. |
 | Stretch (`stretch`) | 0 to 1 | 0 | `B = 0.01 × stretch²`. At 1 the 10th partial is `√2` times as high as a harmonic, a bell-like spread; a piano's strings lie near `B` = 0.0001 to 0.001. |
-| Drift (`drift`) | 0 to 1 | 0.2 | Each partial's frequency wanders by up to `drift × 1%`. |
+| Drift (`drift`) | 0 to 1 | 0 | Each partial's frequency wanders by up to `drift × 1%`. |
 | Seed (`seed`) | 1 to 65535, whole, in the inspector | 1 | Picks the drift. |
+
+Data slot: **Partial levels** (`levels`), a pattern of one value lane with 64 steps. Step `k` is partial `k`'s level, a plain gain from 0 to 1. Its default is `1/k`, a saw's spectrum.
 
 Rules:
 
-1. **The levels sum to 1.** Each level is divided by the sum of the levels of the set partials, so the tone stays within −1 to 1 at any setting. Under hard sync the filter ripples beside a restart (oscillators.md, rule 21), and the tone can pass 1 there by about 0.05. With Balance at 1 and one partial, nothing is left, and the tone is silent.
+1. **The Saw's level, with a ceiling on power.** A full bar plays at `2/π`. When the root of the summed squares of the levels, after Slope and Balance, is above `π/√6`, all of them are turned down together to that. `π/√6` is an ideal saw's, so the tone's power never passes an ideal saw's. With nothing left to play, the tone is silent.
+   - *Why `2/π`:* the Saw's partial `k` is `(2/π) / k`, so a saw drawing is as loud as the Saw.
+   - *Why a ceiling and not a division:* at or under a saw's power, a bar that moves changes its own partial and no other, and a quiet drawing stays quiet. A Slope that darkens a saw drawing leaves partial 1 at its level, as a filter that closes does. Above it, raising a bar turns the others down.
+   - **What it costs: peaks.** Every bar full is a train of pulses, whose partials all add at one point. It peaks at 4.75, 13.5 dB over full scale. Stretch can line the partials up at any point, and the sum of the levels, 6.5, is the limit. A ceiling on the peak instead would make a full drawing 12 dB quieter, move the other partials more, and need the wave's peak found again at each change. The player turns a flat drawing down after the module, and the help page says so.
+   - **This is Kudelma's own choice.** Csound's GEN10, which builds a table from the strengths of its partials, rescales the wave to 1 unless told not to (*The Canonical Csound Reference Manual*, GEN10). A table is made once, and these levels are drawn while the tone plays.
 2. **Partials fade at the top of the band.** A partial at `f` plays at full level below 0.40 of the sample rate, at none from 0.45, and on a straight line between, from the fundamental's speed this frame. *Why:* a rising pitch never folds a partial back down as an alias, and none jumps in or out. 0.45 is the filters' own limit (filters.md, rule 2).
-3. **Harmonic and still, a phase cable reads it as a table.** With Stretch and Drift at 0 from the start (Drift is 0.2 by default, rule 6), every `δ_k` stays exactly 0, and the tone at a phase depends only on that phase and its speed. After Stretch or Drift has moved them, the offsets stop where they are when both return to 0, until a reset or a new seed puts them back. *Why:* like the other oscillators, a phase cable drives and shapes it (oscillators.md, rules 1 and 2).
+3. **Harmonic and still, a phase cable reads it as a table.** With Stretch and Drift at 0, as they are by default, every `δ_k` is exactly 0, and the tone at a phase depends only on that phase and its speed. After Stretch or Drift has moved them, this holds again 2 s after both return to 0 (rule 5), or at once after a reset or a new seed. *Why:* like the other oscillators, a phase cable drives and shapes it (oscillators.md, rules 1 and 2).
 4. **The partials move by the fundamental's step,** the own phase's while it plays, and the cable's step to the shorter side while a cable does. `phase_mod` moves the read only, not `δ_k`, so a `sync` cable that never wraps plays the same bits as none (oscillators.md, rule 19), and running backward moves `δ_k` back. In the fade band the own phase's speed and a Phase module's cable can differ in their last bits, so there an own phase is not always the same, bit for bit, as a Phase module in front (a departure from oscillators.md, rule 1).
 5. **Drift is slow and seeded.** Each partial follows its own gradient noise (`kudelma_dsp::gradient_noise`, layer `k`), from its own seeded place along it so the partials never pass 0 together, at 0.3 lattice points a second, worked out every 32 frames by a frame count, never per block. The seed comes through the module's declared stream, so stereo sides and voices drift apart (TR-07). *Why:* Brylie wants these sources to sound alive (navigator ruling, 2026-12-13), and a whole-number seed repeats exactly.
-6. **Drift defaults to 0.2.** *Why:* left alone, the tone lives (navigator ruling, 2026-12-14). At Drift 0, with Stretch also at 0, it is an exact harmonic wave, which repeats cycle for cycle under a phase cable or hard sync; the shared sync tests set Drift to 0 for that reason, as they set the Pulse's width.
+   - **Back in line in 2 s.** When Drift is 0, and Stretch is 0 too, each partial's offset glides to 0 the shorter way over 2 s, counted in frames, and is then exactly 0. An offset of exactly half a cycle, where both ways are as long, always glides down to 0. The glide starts and ends gently. Turning either up again ends the glide where it is. With Stretch above 0 there is no line to go back to, so the offsets go on from where they are. A reset or a new seed puts them back at once. *Why:* a knob at 0 means off, so the still tone must come back. At once would click, and 2 s bends a partial by less than Drift itself can: 9 cents at most at 55 Hz.
+6. **Drift defaults to 0,** where the tone is the still one and no drift is worked out. Each partial wanders alone, for a slow shimmer on long, held sounds. *Why 0:* with Drift up, repeated notes, as in a bass line, each start with a different wave (Brylie, by listening, 2026-12-24).
 7. **Hard sync restarts the fundamental's phase, not the offsets.** With Stretch or Drift above 0, the partials keep their offsets through a restart, so a synced tone changes a little from cycle to cycle. The synced tone is filtered as a whole and plays two samples late (oscillators.md, rule 21). With one partial it keeps 0.6% of a naive synced wave's alias power, as Sine does, and with 16 partials up to the top of the band under 1.5%.
 8. **A sine of fixed arithmetic.** Each partial uses `kudelma_dsp::additive::sine`, the Taylor series of `sin` to the `θ¹¹` term on a quarter cycle (M. Abramowitz and I. A. Stegun, *Handbook of Mathematical Functions*, 1964, 4.3.65), within 6 × 10⁻⁸ of `sin`, from `+`, `−`, `×`, `abs`, and `floor` only. *Why:* it gives the same bits on every machine, and costs about half of `f64::sin` (rule 9).
-9. **Cost.** The `additive` group of `cargo bench -p kudelma-modules` runs one Additive into Audio Out, 128 frames a block. On the development machine (Apple silicon, release build, other work running) a free block takes about 21 µs at 16 partials and 49 µs at 64: about 160 and 380 ns a frame, or 0.8% and 1.8% of one core at 48 kHz, engine included. A synced block takes about 40 and 91 µs, or 1.5% and 3.4%, as the sum is made four times a frame. Eight voices at 64 partials take about a seventh of a core free, and over a quarter synced. A modulated Partials, Slope, or Balance works out every level again on each frame it changes, one `powf` per partial. *Why:* the navigator asked for the cost to be measured and stated (2026-12-13). A recursive oscillator per partial would be cheaper, but cannot be read from a phase cable.
+9. **Cost.** One voice of 64 partials takes about 1.7% of an M1 Pro core at 48 kHz, and about 2% with Slope and Drift moving or 3.3% under sync. Eight voices take about 13%, 14% with Slope moving, and 15% with Drift too. 16 partials cost half as much as 64. The `additive` group of `cargo bench -p kudelma-modules` runs one Additive into Audio Out, 128 frames a block. The levels are worked out every 32 frames, not every frame (rule 13), as that is one `powf` per partial. A recursive oscillator per partial would be cheaper, but cannot be read from a phase cable.
 10. **Bounds.** A setting that is not a finite number keeps the last good one, and the bank refuses one out of its range. A pitch is held as the oscillators hold it (oscillators.md, rule 5). A step that is not finite moves nothing.
-11. **Face:** none yet. The panel is Partials over Tune, Octave, Slope, and Balance, then Stretch and Drift. Its look comes from the module designer's boards, after the working build.
+11. **The drawing is the tone.** With Slope and Balance at 0, the drawn levels are the partials' levels relative to each other. *Why:* what the player sees is what plays, and no other setting limits a bar.
+12. **Partials above the count** are silent and not drawn. Their levels are kept, and come back when Partials grows.
+13. **The levels move on straight lines.** They are worked out every 32 frames, counted in frames and never in blocks, and each partial's gain, with the ceiling of rule 1 in it, moves on a straight line to the next. So a change of Slope, Balance, or Partials, by hand or by modulation, takes 32 to 64 frames, about 1 ms. A drawn level also glides over 5 ms when its data arrives. A patch opens, and a reset starts, with no glide. *Why:* a gain that jumps is a click, and 0.7 ms between points follows any envelope. A straight line between two points under the ceiling stays under it.
+14. **Every voice and both stereo sides share one drawing.** Only the pitch of a voice and the drift set them apart.
+15. **The panel** is the module's wave above its bars, in one sunk well, with Slope, Balance, Stretch, and Drift under it. Tune, Octave, and Partials stand [beside the inputs](panels.md#tile-layout-68), in the rows of Phase, Phase mod, and Sync. The bars are the step grid's [bars layout](panel-widgets.md#the-bars-layout) on `levels`, as long as Partials, with "partial" as the unit. Their sounding marks are the levels after Slope and Balance, before the ceiling of rule 1.
+16. **The wave is of the partials in line.** The [Waveform face](module-faces.md#the-waveform-face) draws one cycle of the drawn partials as whole multiples that start together, after Slope and Balance and the ceiling of rule 1. Stretch, Drift, and the fade at the top of the band do not change it. *Why:* with any of them the output has no cycle that repeats, so no still picture would be true.
+    - The face says so in the band between the wave and the bars, **"Partials in line"**, only while it matters: while Drift or Stretch is above 0, or while the partials glide back (rule 5). The module tells the face that they glide, as the two knobs at 0 do not show it. A screen reader then hears "Partials in line." after the face's name. The help page says that Stretch and Drift move the partials apart, so the output's shape differs. *Why only then:* at the default the picture is the output.
+    - The picture and the sound take their levels from one function in `kudelma-dsp`.
 
 ## Acceptance criteria
 
@@ -164,19 +180,37 @@ Modal resonator:
 Additive oscillator:
 
 - [x] It renders the same at block sizes 1, 77, and 512, with Stretch and Drift moving, and matches its reference render (`additive`).
-- [x] The harmonic default is the saw's Fourier series cut at 16 and scaled by the sum of its levels, at every phase (`kudelma-dsp` `additive` tests).
 - [x] A stretched partial sounds at `k √(1 + B k²)` times the fundamental and not at the harmonic; odd only leaves no energy at the even harmonics (`additive` tests).
-- [x] Not synced, the tone never passes 1 at any slope, balance, stretch, or drift, and synced it stays under 1.1 (`a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart`); a partial is silent from 0.45 of the sample rate (`additive` tests).
-- [x] Drift stays within 1%, moves slowly, out of step between partials, repeats for a seed, and stops when turned back to 0 (`additive` and `osc::additive` tests).
+- [x] A partial is silent from 0.45 of the sample rate (`additive` tests).
+- [x] Synced, the tone passes its own free peak only by the ripple of a restart, under a tenth (`tests/sync.rs`).
+- [x] Drift stays within 1%, moves slowly, out of step between partials, and repeats for a seed (`additive` and `osc::additive` tests).
 - [x] The polynomial sine is within 10⁻⁷ of `sin` (`additive` tests).
 - [x] It runs its own phase, takes `phase_mod` at input 2, and passes the shared hard sync tests: a `sync` that never wraps changes no bit, and synced it keeps under 3% of a naive synced wave's alias power, and under 1.5% with one partial (`tests/own_phase.rs`, `tests/sync.rs`).
 - [x] It does not allocate, hold a non-finite value, or leave an input's normal unread.
 - [x] It has a help page in `docs/modules/`.
+
+Additive oscillator, version 2:
+
+- [x] The default is the Saw's Fourier series cut at 64, `(2/π) / k`, at every phase.
+- [x] A patch with an untouched drawing has no data in its file.
+- [x] From the default, turning one bar down changes no other partial, and every bar at half gives half the tone.
+- [x] The root of the summed squares of the drawn gains never passes `(2/π) × (π/√6)` at any drawing, Slope, or Balance, in the middle of a change too, and the tone never passes the sum of its gains.
+- [x] Over the default drawing, Slope at 1 gives equal levels, and at −1 gives `1/k²`.
+- [x] Every bar at 0 is silence, with no value that is not finite.
+- [x] A drawn change, and a step of Slope, Balance, or Partials, makes no step larger than its line allows.
+- [x] It renders the same at block sizes 1, 77, and 512 while the drawing and Slope change (new reference `additive_levels`).
+- [x] Partials 16, then 8, then 16 brings partials 9 to 16 back as drawn.
+- [x] After Drift returns to 0 the tone equals one that never drifted, bit for bit, once 2 s have passed, with no step above the usual at the change, at block sizes 1, 77, and 512.
+- [x] Drift turned up in the middle of the glide does not jump, a state handover keeps the glide, and a partial exactly half a cycle away always takes the same side.
+- [x] The wave and the marks move with a drawn bar during the drag, and take their levels from the function the sound uses.
+- [x] "Partials in line" shows while Drift or Stretch is up and while the partials glide back, and at no other time.
+- [x] A patch with version 1 opens the module as an unknown one, and the rest of the patch plays.
+- [x] It does not allocate, hold a non-finite value, or leave an input's normal unread.
 
 ## Out of scope
 
 - A fade at the ends of the sweep (ruled out, rule 3).
 - A Time in beats: the `phase` input covers it (rule 6).
 - The inverse filter Farina uses to measure a system. A sweep here is a source; measuring belongs to the analysis tools.
-- Additive: the partial grid (a level for each partial) and group levels come in a later section of this spec, inside #1005 (navigator ruling, 2026-12-13). No Quality switch.
+- Additive: levels for groups of partials (Brylie, 2026-12-24: one row, with no divisions), a modulated single partial, a morph between two drawings, a level above 0 dB, a tone control on the top partials, and a Quality switch.
 - Modal: bodies other than the five, a mode table the player draws, a stiffness that bends a string's ratios, and coupling between modes.

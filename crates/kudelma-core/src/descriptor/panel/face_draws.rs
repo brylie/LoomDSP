@@ -4,7 +4,7 @@
 //! widget). `check_face` makes the checks every face shares.
 
 use super::*;
-use crate::BarDraw;
+use crate::{BarDraw, DataKind, WaveCycle};
 
 impl ModuleDescriptor {
     /// Checks what `face`'s kind of drawing needs of this module, and
@@ -277,6 +277,17 @@ impl ModuleDescriptor {
                 || self.output_index(capture.out).is_none())
         {
             return Err("a waveform face captures from ports the module has".to_string());
+        }
+        if let WaveCycle::Drawn(drawn) = draw.wave {
+            let is_pattern = self
+                .data_index(drawn.slot)
+                .is_some_and(|slot| matches!(self.data[slot].kind, DataKind::Pattern(_)));
+            if !is_pattern || drawn.steps == 0 || draw.phase.is_some() {
+                return Err(format!(
+                    "a waveform face draws `{}`, which must be a pattern slot, in at least one step and with no dot",
+                    drawn.slot
+                ));
+            }
         }
         let [low, high] = draw.range;
         if !(low.is_finite() && high.is_finite() && low < high) {

@@ -127,11 +127,10 @@ fn out(descriptor: &'static ModuleDescriptor) -> OutputKey {
     descriptor.output_key("out")
 }
 
-/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`]
-/// and the Additive with no drift.
+/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`].
 #[expect(
     clippy::disallowed_methods,
-    reason = "edge: the Pulse's width and the Additive's drift are looked up by name for a module from the registry (ADR-0080)"
+    reason = "edge: the Pulse's width is looked up by name for a module from the registry (ADR-0080)"
 )]
 fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harness {
     let mut harness = Harness::new(descriptor)
@@ -139,11 +138,6 @@ fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harn
         .input(key(descriptor, "pitch"), Signal::constant(pitch::from_hz(hz as f32)));
     if descriptor.param_index("width").is_some() {
         harness = harness.param(descriptor.param_key("width"), WIDTH);
-    }
-    // The Additive drifts by default, so its cycles would not repeat:
-    // still, it plays the exact harmonic wave the reference reads.
-    if descriptor.param_index("drift").is_some() {
-        harness = harness.param(descriptor.param_key("drift"), 0.0);
     }
     harness
 }
@@ -217,10 +211,15 @@ fn a_phase_cable_turns_sync_off() {
 }
 
 /// A master that falls wraps when it passes 0, at the same moments as one
-/// that rises, so the synced wave is the same (rule 24).
+/// that rises, so the synced wave is the same (rule 24). This master wraps
+/// exactly on a sample when it rises, and just before the next one when it
+/// falls, so the filter makes the sample beside the restart with few points
+/// in one and many in the other. The Additive's 64 partials move fastest
+/// within a sample, so there the two differ the most.
 #[test]
 fn a_falling_master_syncs_as_a_rising_one() {
-    for (descriptor, _) in sync_modules() {
+    for (descriptor, shape) in sync_modules() {
+        let most = if matches!(shape, Played::Additive) { 3e-3 } else { 1e-3 };
         let rising = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
         let falling = harness(descriptor, 200.0 * RATIO, 0.1).input(
             key(descriptor, "sync"),
@@ -232,7 +231,7 @@ fn a_falling_master_syncs_as_a_rising_one() {
         let (up, down) = (render(descriptor, &rising), render(descriptor, &falling));
         let worst = (480..up.len()).fold(0.0f32, |worst, n| worst.max((up[n] - down[n]).abs()));
         assert!(
-            worst < 1e-3,
+            worst < most,
             "{}: rising and falling differ by up to {worst}",
             descriptor.id
         );
@@ -398,22 +397,41 @@ fn a_moving_pitch_adds_no_false_tones_under_sync() {
     }
 }
 
-/// Synced, the Sine, the Triangle, and the Additive pass 1 only by the ripple
-/// that the filter leaves beside a restart (rule 21, and sound-sources.md,
-/// Additive, rule 1). The largest here is near 1.05.
+/// The peak of the Additive's free wave with `partials` of its default
+/// drawing at `balance`, far below the top of the band.
+fn additive_peak(partials: usize, balance: f64) -> f32 {
+    let mut bank = Bank::new(RATE, 1);
+    bank.set(Settings {
+        partials,
+        balance,
+        ..Settings::DEFAULT
+    });
+    bank.advance(0.0);
+    let wave = bank.partials();
+    (0..10_000).fold(0.0_f64, |m, i| m.max(wave.at(f64::from(i) / 10_000.0).abs())) as f32
+}
+
+/// Synced, the Sine, the Triangle, and the Additive with few partials pass
+/// the peak of their free wave only by the ripple that the filter leaves
+/// beside a restart (rule 21). With many partials the Additive nears a saw,
+/// which ripples beside its own jump too, so it is left out as the Saw is.
 #[test]
-fn a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart() {
+fn a_synced_wave_with_no_jump_passes_its_peak_only_by_the_ripple_of_a_restart() {
     for (descriptor, shape) in sync_modules() {
         // Saw and Pulse ripple beside their own jumps too (rule 7).
         if matches!(shape, Played::Basic(Shape::Saw | Shape::Pulse { .. })) {
             continue;
         }
         let settings: &[(f32, f32)] = if matches!(shape, Played::Additive) {
-            &[(1.0, 0.0), (2.0, 0.0), (16.0, -1.0), (16.0, 0.0), (64.0, 0.0)]
+            &[(1.0, 0.0), (2.0, 0.0), (4.0, -1.0), (4.0, 0.0)]
         } else {
             &[(0.0, 0.0)]
         };
         for &(partials, balance) in settings {
+            let free = match shape {
+                Played::Basic(_) => 1.0,
+                Played::Additive => additive_peak(partials as usize, f64::from(balance)),
+            };
             for ratio in [1.3, 1.5, 2.25, 2.5, 2.7, 3.75, 7.25, 11.25] {
                 for master in [55.0, 220.0, 1_100.0, 4_000.0] {
                     let mut synced =
@@ -425,7 +443,7 @@ fn a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart() {
                     }
                     let peak = render(descriptor, &synced).iter().fold(0.0f32, |m, y| m.max(y.abs()));
                     assert!(
-                        peak < 1.1,
+                        peak < 1.1 * free,
                         "{} {partials} {balance}, {ratio} times {master} Hz: {peak}",
                         descriptor.id
                     );

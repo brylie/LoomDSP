@@ -586,7 +586,13 @@ impl CanvasModel<'_> {
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
                 crate::face::FacePicture::Wave(picture) => {
-                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_wave_words(
+                        (picture, face.bars_below > 0),
+                        &layout,
+                        (label_px, zoom, clip),
+                        to_screen,
+                        painter,
+                    );
                 }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state

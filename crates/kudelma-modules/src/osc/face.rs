@@ -3,8 +3,8 @@
 //! with each voice's note as text, above the Tune and Octave controls.
 
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, WaveformDraw, Widget,
-    param_index,
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, WaveCycle,
+    WaveformDraw, Widget, param_index,
 };
 use kudelma_dsp::oscillator;
 
@@ -37,7 +37,7 @@ const fn still(wave: fn(&[f32], f32) -> f32) -> FaceSpec {
         reads: &[],
         mode: None,
         draws: FaceDraw::Waveform(WaveformDraw {
-            wave,
+            wave: WaveCycle::Params(wave),
             handle: no_handle,
             start: from_zero,
             range: [-1.0, 1.0],
@@ -63,7 +63,7 @@ pub(super) static PULSE_FACE: FaceSpec = FaceSpec {
     reads: &[],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: pulse_cycle,
+        wave: WaveCycle::Params(pulse_cycle),
         handle: pulse_handle,
         start: from_zero,
         range: [-1.0, 1.0],

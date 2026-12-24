@@ -639,13 +639,36 @@ pub struct TransferDraw {
     pub band: u8,
 }
 
+/// Where a waveform face's cycle comes from.
+#[derive(Debug, Clone, Copy)]
+pub enum WaveCycle {
+    /// The parameters alone: the output's value at a place from 0 to 1
+    /// across the cycle, in time.
+    Params(fn(&[f32], f32) -> f32),
+    /// The parameters and what the player drew, as the Additive's levels.
+    Drawn(DrawnCycle),
+}
+
+/// A cycle made from a pattern the player draws (module-faces.md, The
+/// Waveform face, The Additive's picture).
+#[derive(Debug, Clone, Copy)]
+pub struct DrawnCycle {
+    /// The pattern slot it reads. A slot at its default gives that default.
+    pub slot: &'static str,
+    /// How many even steps the cycle is drawn in: enough for its highest
+    /// partial.
+    pub steps: usize,
+    /// The cycle, by the module's parameters, the pattern, and the steps:
+    /// its value at each step and at the end, so one more than the steps.
+    pub cycle: fn(&[f32], &crate::Pattern, usize) -> Vec<f32>,
+}
+
 /// What a waveform face needs from its module (module-faces.md, The
 /// Waveform face).
 #[derive(Debug, Clone, Copy)]
 pub struct WaveformDraw {
-    /// One cycle of the output, by the module's parameters: its value at a
-    /// place from 0 to 1 across the cycle, in time.
-    pub wave: fn(&[f32], f32) -> f32,
+    /// One cycle of the output.
+    pub wave: WaveCycle,
     /// Where handle `n` stands, by the module's parameters: its place
     /// across the cycle, from 0 to 1, and its height in the output's units.
     pub handle: fn(&[f32], usize) -> [f32; 2],

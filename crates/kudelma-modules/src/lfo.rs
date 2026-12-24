@@ -14,7 +14,7 @@ use kudelma_core::{
     ProcessContext, SignalType, Widget, data_index, input_index, param_index,
 };
 use kudelma_core::{
-    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, WaveCapture, WaveformDraw, roles,
+    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, WaveCapture, WaveCycle, WaveformDraw, roles,
 };
 use kudelma_dsp::oscillator::{SlowWave, skew_corner, skew_phase};
 use kudelma_dsp::phase::Phasor;
@@ -325,7 +325,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
     reads: &["phase_now"],
     mode: Some("shape"),
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: lfo_cycle,
+        wave: WaveCycle::Params(lfo_cycle),
         handle: lfo_handle,
         start: lfo_start,
         range: [-1.0, 1.0],

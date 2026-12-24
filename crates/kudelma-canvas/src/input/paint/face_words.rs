@@ -10,10 +10,11 @@ impl CanvasModel<'_> {
     /// A waveform face's words: its voices' notes at the right of the row
     /// under the picture, dim, or, for a face with no row, as the LFO's,
     /// its own words at its top left, clear of the Amount handle at the top
-    /// right (module-faces.md, The Waveform face).
+    /// right. Over bars they stand in the band between the two, where
+    /// neither runs (module-faces.md, The Waveform face).
     pub(super) fn paint_wave_words(
         &self,
-        picture: &crate::face::wave::WavePicture,
+        (picture, over_bars): (&crate::face::wave::WavePicture, bool),
         layout: &crate::face::FaceLayout,
         (label_px, zoom, clip): (f32, f32, Rect),
         to_screen: &dyn Fn(Point) -> Point,
@@ -24,6 +25,11 @@ impl CanvasModel<'_> {
         }
         let (row, align) = match layout.readouts {
             Some(row) => (row, Align::Right),
+            None if over_bars => {
+                let plot = layout.plot;
+                let size = kudelma_ui_core::Size::new(plot.width, self.style.faces.levels.words);
+                (Rect::new(Point::new(plot.x, plot.y + plot.height), size), Align::Left)
+            }
             None => {
                 let plot = layout.plot;
                 let size = kudelma_ui_core::Size::new(plot.width, kudelma_style::tile::GRID);

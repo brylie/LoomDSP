@@ -377,6 +377,9 @@ crate::group! {
         gap: Ratio,
         /// The room between the well's edge and the bars, on every side.
         pad: Spacing,
+        /// The band between a wave and the bars under it, for the wave's
+        /// words.
+        words: Size,
         /// The height of the white line at the level a bar sounds at now.
         mark: Stroke,
         /// The least room between the focused bar's ring and the bar on

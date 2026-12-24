@@ -602,3 +602,39 @@ fn state_machines_lamps_stand_in_one_line() {
         f32::from(kudelma_canvas::BESIDE_COLUMNS + 2) * kudelma_canvas::GRID
     );
 }
+
+/// The Additive's numbers stand in the empty port rows under Out: each
+/// target is its input's row on the outputs' side, and each box is level
+/// with the row and ends where the outputs' labels end (panels.md, Beside
+/// an input).
+#[test]
+fn numbers_stand_in_the_empty_port_rows() {
+    let tile = tile_of(&kudelma_modules::osc::ADDITIVE, &[]);
+    let labels_end = tile.output_position(0).x - tile.label_start(true, 0);
+    for (widget, input) in [(0, 1), (1, 2), (2, 3)] {
+        let (bounds, row) = (tile.widget_bounds(widget).unwrap(), tile.port_row(false, input));
+        assert_eq!((bounds.y, bounds.height), (row.y, row.height), "widget {widget}");
+        assert!(bounds.x >= row.x + row.width, "clear of the input's row");
+        assert!((bounds.x + bounds.width - labels_end).abs() < 0.01, "{bounds:?}");
+    }
+}
+
+/// The Additive's wave and its bars share one well: the face knows how high
+/// the bars under it are, and the bars draw no well of their own.
+#[test]
+fn the_additives_wave_and_bars_share_one_well() {
+    let tile = tile_of(&kudelma_modules::osc::ADDITIVE, &[]);
+    let widgets = &tile.panel.widgets;
+    let face = widgets.iter().position(|w| w.face().is_some()).unwrap();
+    let (over, under) = (tile.widget_bounds(face).unwrap(), tile.widget_bounds(face + 1).unwrap());
+    let WidgetViewKind::Grid(grid) = &widgets[face + 1].kind else {
+        panic!("the bars");
+    };
+    assert!(grid.under_face && !grid.enlarged().under_face);
+    let units = f32::from(widgets[face].face().unwrap().bars_below);
+    assert!(units > 0.0);
+    assert_eq!(
+        (over.x, over.width, over.y + over.height),
+        (under.x, under.width, under.y)
+    );
+}

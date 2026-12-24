@@ -184,6 +184,11 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec, 
             w.picks_chord()
                 .is_some_and(|(slot, _)| Some(slot) == widget.data_slot())
         }),
+        under_face: d
+            .panel
+            .widgets
+            .iter()
+            .any(|w| d.bars_below(w).is_some_and(|(bars, _)| bars == widget)),
     }
 }
 

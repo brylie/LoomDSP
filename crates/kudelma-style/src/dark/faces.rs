@@ -130,6 +130,7 @@ pub(crate) const FACES: Faces = Faces {
         top: 3.0,
         gap: 0.3,
         pad: 12.0,
+        words: 16.0,
         mark: 1.75,
         ring_clear: 2.0,
     },

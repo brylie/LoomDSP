@@ -6,7 +6,6 @@ use kudelma_modules::osc;
 
 /// The osc set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
-    (input!(osc::ADDITIVE, "phase"), ADDITIVE_DRIFTS),
     (input!(osc::ADDITIVE, "pitch"), OWN_PHASE_PITCH),
     (input!(osc::ADDITIVE, "sync"), SYNC_RESTARTS),
     (input!(osc::PULSE, "pitch"), OWN_PHASE_PITCH),
@@ -26,12 +25,6 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
 
 /// The osc set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
-    AllInputException {
-        module: osc::ADDITIVE.id,
-        inputs: Inputs::Busy,
-        settings: &[],
-        reason: ADDITIVE_DRIFTS,
-    },
     AllInputException {
         module: osc::SWEEP.id,
         inputs: Inputs::Busy,
@@ -54,12 +47,6 @@ const SWEEP_RESTARTS: &str = "A huge trigger is a real rising edge, so the sweep
 const SWEEP_MOVES: &str = "A huge phase sets the position, so the sine plays another frequency for those frames, \
                            and its wave, which never jumps (sound-sources.md, Swept sine, rule 3), comes back at \
                            another point in its cycle, as an oscillator does after a huge pitch.";
-
-/// Why a huge phase leaves the Additive's partials a little moved.
-const ADDITIVE_DRIFTS: &str = "A huge phase is a real jump of the phase. With Drift on, as it is by default, each \
-                               partial's offset moves by its own share of every step, so after the jumps the \
-                               partials sit a little apart from where a clean render has them (sound-sources.md, \
-                               Additive oscillator, rules 4 and 6).";
 
 /// Why a huge `in` or `strike` leaves the Modal Resonator ringing.
 const MODAL_RINGS: &str = "A huge strike is a real rising edge, and a huge input, held at the filters' ringing \

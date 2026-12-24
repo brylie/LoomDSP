@@ -12,6 +12,7 @@ fn layout() -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Add number line".to_string(),
     };
     FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 60.0)), &face)

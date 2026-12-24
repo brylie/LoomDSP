@@ -373,7 +373,7 @@ A sunk track with two raised handles, for a low and a high value on the same sca
 
 Implemented. Lights for one-sample triggers are [#114](https://github.com/brylie/LoomDSP/issues/114). A light is 3 × 3 grid units. Its name can stand above it, level with the captions of lists beside it, or below it, level with the captions of knobs beside it: the panel says which. A light never looks like a button: it is small, flat, and has no shadow.
 
-- **Beside a jack:** a light may stand beside an output's jack instead of in its own grid place (`Widget::beside`), drawn as a lamp cell ([module faces, A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). It keeps every rule of a light. The registry refuses it on another kind, beside a port that is not an output, beside a port a lamp column covers, and two lamps beside one port.
+- **Beside a jack:** a light may stand beside an output's jack instead of in its own grid place (`Widget::beside`), drawn as a lamp cell ([module faces, A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). It keeps every rule of a light. Of the other kinds, only a number may stand beside a port, and it stands in an input's row ([panels, Beside an input](panels.md#tile-layout-68)). The registry refuses any other kind, a lamp beside a port that is not an output or that a lamp column covers, and two lamps beside one port.
 
 ### Readout
 
@@ -716,7 +716,7 @@ A step grid's [larger view](#larger-view) shows every step its slot holds. Its d
 
 #### The bars layout
 
-**Status:** Agreed. Implemented on `test.bars`: the declaration and its registry checks (`kudelma-core/src/descriptor/panel/grid.rs`), the scale, the places, and the picture (`kudelma-canvas/src/data_view/bars.rs`), the pointer and the keys (`kudelma-canvas/src/input/grid_input/bars.rs`), the sounding marks (`kudelma-canvas/src/input/overlay/sounding.rs`, `kudelma-app/src/scene/sounding.rs`), and the edits (`kudelma-app/src/grid_edits.rs`). The Additive oscillator's partial levels are to use it.
+**Status:** Agreed. Implemented on `test.bars`: the declaration and its registry checks (`kudelma-core/src/descriptor/panel/grid.rs`), the scale, the places, and the picture (`kudelma-canvas/src/data_view/bars.rs`), the pointer and the keys (`kudelma-canvas/src/input/grid_input/bars.rs`), the sounding marks (`kudelma-canvas/src/input/overlay/sounding.rs`, `kudelma-app/src/scene/sounding.rs`), and the edits (`kudelma-app/src/grid_edits.rs`). The Additive oscillator's partial levels use it ([its panel](sound-sources.md#additive-oscillator-mt-src-03)).
 
 One row of levels, drawn as bars that rise from a shared floor. The player draws a line across them, or sets one. It is a layout of the step grid, so its data, undo, busy engine, and screen reader text are the grid's. *Why a layout, not a new widget:* each data kind has one editor ([ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md)). What differs from the rows is below.
 
@@ -851,7 +851,7 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 | Widget | Catalogue entries |
 |---|---|
 | Fader | MT-MIX-01 levels, MT-MIX-02, MT-UI-02, MT-EQ-01 band gains, MT-ARR-06 |
-| Number | MT-IO-03 voices, MT-VOICE-04 voices and unison, MT-VOICE-02 first voice, MT-CLOCK-01 tempo, MT-CLOCK-03 division, MT-PHASE-02 ratio, MT-PHASE-06, MT-GATE-02 hits, steps, and rotation, MT-LOGIC-04 count, MT-LOGIC-05 steps, MT-PITCH-01 offsets, MT-IO-04 controller number, MT-DELAY-04 taps, MT-DELAY-05 copies, MT-ARR-01 and MT-ARR-02 length in bars, MT-NOTE-02 division, steps, inversion, and spread, MT-SHAPE-01 harmonic, MT-FILTER-09 bands, MT-FILTER-08 peaks, MT-SHAPE-04 division, TR-07 seed |
+| Number | MT-SRC-03 tune, octave, and partials (beside its inputs), MT-IO-03 voices, MT-VOICE-04 voices and unison, MT-VOICE-02 first voice, MT-CLOCK-01 tempo, MT-CLOCK-03 division, MT-PHASE-02 ratio, MT-PHASE-06, MT-GATE-02 hits, steps, and rotation, MT-LOGIC-04 count, MT-LOGIC-05 steps, MT-PITCH-01 offsets, MT-IO-04 controller number, MT-DELAY-04 taps, MT-DELAY-05 copies, MT-ARR-01 and MT-ARR-02 length in bars, MT-NOTE-02 division, steps, inversion, and spread, MT-SHAPE-01 harmonic, MT-FILTER-09 bands, MT-FILTER-08 peaks, MT-SHAPE-04 division, TR-07 seed |
 | Select list | MT-SRC-08 unison voices, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-01 mode (until its list of choices is settled: two are built), MT-LOGIC-02 operation (until its list of choices is settled: three are built), MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 mode, MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-DELAY-04 mode and time change, MT-SRC-02 colour, TR-02 timebase, TR-03 retrigger, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality, MT-GATE-01 length mode, delay mode, and retrigger, MT-PHASE-05 shape |
 | Toggle | MT-MIX-01 mute, MT-ENV-01 loop, MT-DELAY-04 ping-pong, MT-SRC-01 sync |
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |

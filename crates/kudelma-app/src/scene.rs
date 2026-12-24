@@ -28,6 +28,7 @@ mod live_positions;
 mod live_shape;
 mod port_view;
 mod sounding;
+pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
@@ -302,7 +303,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     },
                 },
                 WidgetKind::Face { face, width, height } => {
-                    WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
+                    let view = crate::faces::view(d, face, width, height, values);
+                    WidgetViewKind::Face(Box::new(kudelma_canvas::FaceView {
+                        bars_below: d.bars_below(w).map_or(0, |(_, units)| units),
+                        ..view
+                    }))
                 }
                 WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,
@@ -350,7 +355,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 (kind, _) => kind,
             };
-            let kind = kind.named(if d.in_title_band(w) {
+            let row = w.beside.filter(|_| w.is_control()).and_then(|port| d.input_index(port));
+            let kind = kind.named(if let Some(row) = row {
+                NameSide::InPortRow(row)
+            } else if d.in_title_band(w) {
                 NameSide::OnFace
             } else if d.names_below(w, values) {
                 NameSide::Below

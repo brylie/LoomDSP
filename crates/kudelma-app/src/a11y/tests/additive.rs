@@ -1,0 +1,93 @@
+//! What a player sees on the Additive oscillator as its bars move, through
+//! the whole app (sound-sources.md, Additive oscillator, rules 15 and 16).
+
+use crate::ui_test::Ui;
+use kudelma_canvas::{GridPlace, WidgetViewKind};
+use kudelma_ui_core::Point;
+
+/// A window with an Additive at 100% zoom, with these parameters.
+fn additive(params: &str) -> Ui {
+    let text = format!(
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "{}", params: {{{params}}})])"#,
+        kudelma_modules::osc::ADDITIVE.kind()
+    );
+    let mut ui = Ui::with_app(crate::tests::app_with_text(&text));
+    ui.resize(1440.0, 900.0);
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let _ = ui.redraw();
+    ui
+}
+
+/// The index of the wave on the panel; the bars are the next widget.
+fn wave(ui: &Ui) -> usize {
+    let tile = ui.app().session.scene.module(1).expect("the tile");
+    let widgets = &tile.panel.widgets;
+    widgets.iter().position(|w| w.face().is_some()).expect("the wave")
+}
+
+/// The wave the tile draws now, and its spoken line.
+fn drawn(ui: &Ui) -> (Vec<[f32; 2]>, String) {
+    let value = ui.app().session.values.get(1, wave(ui)).expect("a value");
+    let face = value.face.as_ref().expect("a face");
+    (face.curves[0].points.clone(), face.line.clone())
+}
+
+/// The point in the window over bar `step` at `height`, from 0 to 1.
+fn over(ui: &mut Ui, step: usize, height: f32) -> Point {
+    let index = wave(ui) + 1;
+    let own = {
+        let tile = ui.app().session.scene.module(1).expect("the tile");
+        let WidgetViewKind::Grid(view) = &tile.panel.widgets[index].kind else {
+            panic!("the bars");
+        };
+        let corner = tile.widget_bounds(index).expect("shown").position();
+        view.cell_rect(GridPlace::new(corner, 0), 0, step)
+    };
+    let place = ui.canvas().rect_to_window(own);
+    let pad = kudelma_style::DARK.faces.levels.pad;
+    let room = place.height - 2.0 * pad;
+    Point::new(place.center_x(), place.y + pad + room * (1.0 - height))
+}
+
+/// The wave moves with the bars while the pointer still draws, and goes back
+/// with them on Escape.
+#[test]
+fn the_wave_moves_during_a_stroke() {
+    let mut ui = additive("");
+    let before = drawn(&ui).0;
+    let (from, to) = (over(&mut ui, 0, 0.0), over(&mut ui, 6, 0.0));
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    let _ = ui.redraw();
+    assert_ne!(drawn(&ui).0, before, "the pointer is still down");
+    let _ = ui.tap(kudelma_ui_core::Key::Escape, kudelma_ui_core::Modifiers::default());
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(drawn(&ui).0, before, "taken back");
+}
+
+/// The wave keeps its axis, so a flat drawing passes it, and the spoken line
+/// says so. The default drawing fits, and says nothing.
+#[test]
+fn a_loud_drawing_says_that_it_peaks_above_the_picture() {
+    let mut ui = additive("");
+    let (points, line) = drawn(&ui);
+    assert!(points.iter().all(|[_, y]| (0.0..=1.0).contains(y)));
+    assert!(!line.contains("above"), "{line}");
+    let (from, to) = (over(&mut ui, 0, 1.0), over(&mut ui, 63, 1.0));
+    let _ = ui.drag(from, to, 1);
+    let _ = ui.redraw();
+    let (points, line) = drawn(&ui);
+    assert!(points.iter().any(|[_, y]| *y > 1.0));
+    assert!(line.contains("Peaks above the picture."), "{line}");
+}
+
+/// "Partials in line" is said while Drift is up, and not at the default.
+#[test]
+fn the_words_show_while_drift_is_up() {
+    assert!(!drawn(&additive("")).1.contains("Partials in line"));
+    let (_, line) = drawn(&additive(r#""drift": 0.5"#));
+    assert!(line.contains("Partials in line"), "{line}");
+}

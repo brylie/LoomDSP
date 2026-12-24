@@ -71,7 +71,7 @@ fn the_notes_come_from_the_voice_reads() {
 fn the_oscillator_says_its_notes_and_stands_still() {
     let (widget, face) = face(&SINE);
     let node = node(&SINE, &[]);
-    let value = value(&SINE, face, &node, "C4, E4, G4", None);
+    let value = value(&SINE, face, &node, "C4, E4, G4", None, None);
     assert!(value.line.ends_with("C4, E4, G4."), "{}", value.line);
     let FacePicture::Wave(picture) = &value.picture else {
         panic!("not a wave picture");
@@ -86,7 +86,7 @@ fn the_oscillator_says_its_notes_and_stands_still() {
 #[test]
 fn the_picture_is_one_cycle() {
     let (_, face) = face(&SINE);
-    let value = value(&SINE, face, &node(&SINE, &[]), "", None);
+    let value = value(&SINE, face, &node(&SINE, &[]), "", None, None);
     let points = &value.curves[0].points;
     assert_eq!(points.len(), POINTS + 1);
     let top = points.iter().max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
@@ -99,7 +99,7 @@ fn the_picture_is_one_cycle() {
 fn the_pulse_width_is_a_sideways_handle() {
     let (_, face) = face(&PULSE);
     assert_eq!(face.handles, &[Handle::along("width")]);
-    let value = value(&PULSE, face, &node(&PULSE, &[("width", 0.3)]), "", None);
+    let value = value(&PULSE, face, &node(&PULSE, &[("width", 0.3)]), "", None, None);
     assert!((value.handles[0].x - 0.3).abs() < 1e-6);
     assert!((value.handles[0].y - 0.5).abs() < 1e-6);
     let FacePicture::Wave(picture) = &value.picture else {
@@ -116,7 +116,7 @@ fn the_pulse_width_is_a_sideways_handle() {
 fn the_lfo_handles_stand_on_offset_amount_and_skew() {
     let (_, face) = face(&LFO);
     let node = node(&LFO, &[("amount", 0.5), ("offset", 0.25), ("skew", 0.5)]);
-    let value = value(&LFO, face, &node, "", None);
+    let value = value(&LFO, face, &node, "", None, None);
     let [offset, amount, skew] = [&value.handles[0], &value.handles[1], &value.handles[2]];
     assert_eq!(offset.x, 0.0);
     assert!((offset.y - 0.625).abs() < 1e-6, "{offset:?}");
@@ -155,7 +155,7 @@ fn a_captured_cycle_replaces_the_drawn_one() {
     let (widget, face) = face(&LFO);
     let node = node(&LFO, &[]);
     let captured: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, 0.5]).collect();
-    let value = value(&LFO, face, &node, "", Some(&captured));
+    let value = value(&LFO, face, &node, "", Some(&captured), None);
     assert_eq!(value.curves[0].points, captured);
     let mut readings = FaceReadings::default();
     readings.reads.insert((1, widget, 0), 0.25);
@@ -169,12 +169,12 @@ fn a_captured_cycle_replaces_the_drawn_one() {
 fn the_lines_say_the_settings_then_the_notes() {
     let (_, lfo) = face(&LFO);
     assert_eq!(
-        value(&LFO, lfo, &node(&LFO, &[]), "", None).line,
+        value(&LFO, lfo, &node(&LFO, &[]), "", None, None).line,
         "LFO waveform, Sine shape. Rate 1.00 Hz, amount +1.00, offset +0.00, skew +0%."
     );
     let (_, sine) = face(&SINE);
     assert_eq!(
-        value(&SINE, sine, &node(&SINE, &[]), "C4, E4, G4", None).line,
+        value(&SINE, sine, &node(&SINE, &[]), "C4, E4, G4", None, None).line,
         "Sine waveform. C4, E4, G4."
     );
 }
@@ -222,7 +222,9 @@ fn on_a_ramp_the_dot_and_the_capture_start_at_the_jump() {
     let dot = live(ModuleId(1), widget, face, &node, &readings, None).dots[0].expect("a dot");
     assert!((dot[0] - 0.5).abs() < 1e-6 && (dot[1] - 0.5).abs() < 1e-3, "{dot:?}");
     let captured: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, i as f32 / 4.0]).collect();
-    let drawn = value(&LFO, face, &node, "", Some(&captured)).curves[0].points.clone();
+    let drawn = value(&LFO, face, &node, "", Some(&captured), None).curves[0]
+        .points
+        .clone();
     assert_eq!(drawn.first(), Some(&[0.0, 0.5]), "phase 0.5 at the left");
     assert!(drawn.windows(2).all(|p| p[0][0] <= p[1][0]), "left to right: {drawn:?}");
 }
@@ -233,7 +235,7 @@ fn on_a_ramp_the_dot_and_the_capture_start_at_the_jump() {
 fn a_wavetable_draws_nothing_before_its_first_cycle() {
     let (widget, face) = face(&LFO);
     let node = node(&LFO, &[("shape", 5.0)]);
-    let drawn = value(&LFO, face, &node, "", None);
+    let drawn = value(&LFO, face, &node, "", None, None);
     assert!(drawn.curves[0].points.is_empty());
     assert!(!drawn.handles[2].shown, "no Skew handle on an empty plot");
     assert!(
@@ -270,4 +272,44 @@ fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
     let line = app.face_line(lfo.0, widget).expect("an S line");
     assert!(line.contains("Basic"), "the table's name: {line}");
     assert!(text.contains("Basic"), "the table's name: {text}");
+}
+
+/// A pattern of `count` partials, each at full level.
+fn full(count: usize) -> Arc<Pattern> {
+    use kudelma_core::{Lane, Step};
+    let step = Step {
+        value: 1.0,
+        ..Step::DEFAULT
+    };
+    Arc::new(Pattern::new(vec![Lane::Steps(vec![step; count])], Vec::new()).0)
+}
+
+/// A drawn wave is made from the slot's pattern, and from a stroke's newest
+/// one before the engine has it.
+#[test]
+fn a_drawn_wave_follows_the_stroke() {
+    use kudelma_modules::osc::ADDITIVE;
+    let (_, face) = face(&ADDITIVE);
+    let node = node(&ADDITIVE, &[]);
+    let points =
+        |newest: Option<&Arc<Pattern>>| value(&ADDITIVE, face, &node, "", None, newest).curves[0].points.clone();
+    let still = points(None);
+    assert_eq!(still.len(), 513, "eight points for each cycle of the 64th partial");
+    let sine = points(Some(&full(1)));
+    assert_ne!(sine, still);
+    let quarter = sine[128][1];
+    let expected = (std::f32::consts::FRAC_2_PI + 1.25) / 2.5;
+    assert!((quarter - expected).abs() < 1e-4, "{quarter}");
+}
+
+/// The spoken line says when a drawn wave passes the picture, and only then.
+#[test]
+fn a_drawn_wave_says_when_it_peaks_above_the_picture() {
+    use kudelma_modules::osc::ADDITIVE;
+    let (_, face) = face(&ADDITIVE);
+    let node = node(&ADDITIVE, &[]);
+    let line = |newest: Option<&Arc<Pattern>>| value(&ADDITIVE, face, &node, "", None, newest).line;
+    assert!(!line(None).contains(PEAKS_ABOVE), "the default fits: {}", line(None));
+    let loud = line(Some(&full(16)));
+    assert!(loud.ends_with(PEAKS_ABOVE), "{loud}");
 }

@@ -222,3 +222,48 @@ fn a_covered_or_doubled_port_has_no_lamp() {
     assert!(check_widgets(&COVERED).is_err_and(|e| e.contains("covers")));
     assert!(check_widgets(&TWICE).is_err_and(|e| e.contains("one lamp")));
 }
+
+/// Checks a panel of `widgets` on a module with four inputs and `outputs`.
+fn check_rows(widgets: &'static [Widget], outputs: &'static [PortSpec]) -> Result<(), String> {
+    static INPUTS: [PortSpec; 4] = [port("a"), port("b"), port("c"), port("d")];
+    ModuleDescriptor {
+        inputs: &INPUTS,
+        outputs,
+        params: &TWO,
+        panel: Panel::new(5, 3, widgets),
+        ..NAMED
+    }
+    .check_panel()
+}
+
+/// A number stands in the port row of an input with no output across from
+/// it, and takes no room on the panel (panels.md, Beside an input).
+#[test]
+fn a_number_stands_in_an_empty_port_row() {
+    static WIDGETS: [Widget; 1] = [Widget::number(0, 0, "count").beside("b")];
+    static ONE: [PortSpec; 1] = [port("out")];
+    assert_eq!(check_rows(&WIDGETS, &ONE), Ok(()));
+    let size = NAMED.widget_size(&WIDGETS[0]);
+    assert_eq!(size, (0, 0));
+}
+
+/// A number is refused beside an output, a missing port, a jack across from
+/// it, with no output on the tile, and as the second in its row.
+#[test]
+fn a_number_is_refused_in_a_row_it_cannot_have() {
+    static B: [Widget; 1] = [Widget::number(0, 0, "count").beside("b")];
+    static OUTPUT: [Widget; 1] = [Widget::number(0, 0, "count").beside("out")];
+    static TWICE: [Widget; 2] = [
+        Widget::number(0, 0, "count").beside("b"),
+        Widget::number(0, 0, "count").beside("b"),
+    ];
+    static ONE: [PortSpec; 1] = [port("out")];
+    static BOTH: [PortSpec; 2] = [port("out"), port("more")];
+    let refused = |result: Result<(), String>, why: &str| {
+        assert!(result.as_ref().is_err_and(|e| e.contains(why)), "{why}: {result:?}");
+    };
+    refused(check_rows(&OUTPUT, &ONE), "is not one");
+    refused(check_rows(&B, &BOTH), "has an output");
+    refused(check_rows(&B, &[]), "needs an output");
+    refused(check_rows(&TWICE, &ONE), "one number");
+}

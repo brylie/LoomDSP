@@ -5,7 +5,11 @@
 use super::FaceReadings;
 use super::contour::VOICE_READS;
 use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, WaveMark, WavePicture};
-use kudelma_core::{FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDescriptor, ModuleId, Node, WaveformDraw};
+use kudelma_core::{
+    DrawnCycle, FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDescriptor, ModuleId, Node, Pattern, SlotData, WaveCycle,
+    WaveformDraw,
+};
+use std::sync::Arc;
 
 /// Points across one cycle: enough that a skewed edge reads as a slope at
 /// the largest face, and few enough that a face builds quickly.
@@ -13,6 +17,9 @@ pub(crate) const POINTS: usize = 192;
 
 /// What the spoken line adds while the face shows a captured cycle.
 pub(crate) const FOLLOWING: &str = "Following the Phase input.";
+
+/// What the spoken line of a drawn wave adds while it is cut at the edge.
+pub(crate) const PEAKS_ABOVE: &str = "Peaks above the picture.";
 
 /// The most notes the face writes; past them it says "+N".
 pub(crate) const MOST_NOTES: usize = 4;
@@ -23,18 +30,47 @@ fn height(draw: &WaveformDraw, value: f32) -> f32 {
     (value - low) / (high - low)
 }
 
-/// One cycle at `params`, as heights on the axis, left to right. Empty when
+/// The pattern a drawn wave is made from: `newest`, a stroke the engine does
+/// not have yet, or the slot's own, or its default. `None` for a wave the
+/// parameters make alone.
+pub(crate) fn drawing(draw: &WaveformDraw, node: &Node, newest: Option<&Arc<Pattern>>) -> Option<Arc<Pattern>> {
+    let WaveCycle::Drawn(DrawnCycle { slot, .. }) = draw.wave else {
+        return None;
+    };
+    if let Some(pattern) = newest {
+        return Some(Arc::clone(pattern));
+    }
+    let index = node.descriptor.data_index(slot)?;
+    let as_pattern = |data: &SlotData| match data {
+        SlotData::Pattern(pattern) => Some(Arc::clone(pattern)),
+        _ => None,
+    };
+    node.data(index)
+        .and_then(as_pattern)
+        .or_else(|| as_pattern(&SlotData::played_default(&node.descriptor.data[index])))
+}
+
+/// One cycle at `params`, as heights on the axis, left to right, of
+/// `drawing` when the wave is drawn. Empty when
 /// the module cannot say its cycle, as the LFO's Wavetable shape before a
 /// cycle is captured: no line, rather than one that says 0.
-pub(crate) fn points(draw: &WaveformDraw, params: &[f32]) -> Vec<[f32; 2]> {
-    let points: Vec<[f32; 2]> = (0..=POINTS)
-        .map(|i| {
-            let x = i as f32 / POINTS as f32;
-            // The last point is the cycle's end, read just before the wrap.
-            let at = if i == POINTS { 1.0 - 1e-6 } else { x };
-            [x, height(draw, (draw.wave)(params, at))]
-        })
-        .collect();
+pub(crate) fn points(draw: &WaveformDraw, params: &[f32], drawing: Option<&Pattern>) -> Vec<[f32; 2]> {
+    let points: Vec<[f32; 2]> = match (draw.wave, drawing) {
+        (WaveCycle::Params(wave), _) => (0..=POINTS)
+            .map(|i| {
+                let x = i as f32 / POINTS as f32;
+                // The last point is the cycle's end, read just before the wrap.
+                let at = if i == POINTS { 1.0 - 1e-6 } else { x };
+                [x, height(draw, wave(params, at))]
+            })
+            .collect(),
+        (WaveCycle::Drawn(drawn), Some(pattern)) => (drawn.cycle)(params, pattern, drawn.steps)
+            .into_iter()
+            .enumerate()
+            .map(|(i, value)| [i as f32 / drawn.steps as f32, height(draw, value)])
+            .collect(),
+        (WaveCycle::Drawn(_), None) => Vec::new(),
+    };
     if points.iter().all(|[_, y]| y.is_finite()) {
         points
     } else {
@@ -60,8 +96,8 @@ pub(crate) fn in_view(captured: &[[f32; 2]], start: f32) -> Vec<[f32; 2]> {
 /// The cycle at the `live` parameter values: what the face draws dashed
 /// while a parameter is modulated. Empty when it lies on the set cycle,
 /// within a thousandth of the face (module-faces.md, Waveform).
-pub(crate) fn live_points(draw: WaveformDraw, set: &[f32], live: &[f32]) -> Vec<[f32; 2]> {
-    let (a, b) = (points(&draw, set), points(&draw, live));
+pub(crate) fn live_points(draw: WaveformDraw, set: &[f32], live: &[f32], drawing: Option<&Pattern>) -> Vec<[f32; 2]> {
+    let (a, b) = (points(&draw, set, drawing), points(&draw, live, drawing));
     let same = a.iter().zip(&b).all(|(p, q)| (p[1] - q[1]).abs() < 1e-3);
     if same { Vec::new() } else { b }
 }
@@ -69,13 +105,15 @@ pub(crate) fn live_points(draw: WaveformDraw, set: &[f32], live: &[f32]) -> Vec<
 /// The face's value: its picture, its handles, and the still part of its
 /// spoken line, the settings it names in order. `notes` are the voices'
 /// notes as the face writes them, empty for none, and `captured` the cycle
-/// the engine sent, in place of the one the parameters draw.
+/// the engine sent, in place of the one the parameters draw. `newest` is the
+/// pattern a stroke draws now, before the engine has it.
 pub(crate) fn value(
     d: &ModuleDescriptor,
     face: &FaceSpec,
     node: &Node,
     notes: &str,
     captured: Option<&[[f32; 2]]>,
+    newest: Option<&Arc<Pattern>>,
 ) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Waveform(draw) = face.draws else {
@@ -112,7 +150,16 @@ pub(crate) fn value(
     if !notes.is_empty() {
         parts.push(format!("{notes}."));
     }
-    let points = captured.map_or_else(|| points(&draw, params), |cycle| in_view(cycle, (draw.start)(params)));
+    let points = captured.map_or_else(
+        || points(&draw, params, drawing(&draw, node, newest).as_deref()),
+        |cycle| in_view(cycle, (draw.start)(params)),
+    );
+    // A drawn wave can pass the axis, which stays, so its line is cut there
+    // (module-faces.md, The Additive's picture).
+    let cut = points.iter().any(|[_, y]| !(0.0..=1.0).contains(y));
+    if cut && matches!(draw.wave, WaveCycle::Drawn(_)) {
+        parts.push(PEAKS_ABOVE.to_string());
+    }
     let mut handles = Vec::new();
     let mut marks = Vec::new();
     let mut top = None;
@@ -220,7 +267,11 @@ pub(crate) fn live(
         }
         _ => {
             let x = (phase - (draw.start)(&node.params)).rem_euclid(1.0);
-            height(&draw, (draw.wave)(&node.params, x.min(1.0 - 1e-6)))
+            match draw.wave {
+                WaveCycle::Params(wave) => height(&draw, wave(&node.params, x.min(1.0 - 1e-6))),
+                // The registry refuses a drawn wave with a phase to ride.
+                WaveCycle::Drawn(_) => f32::NAN,
+            }
         }
     };
     let x = (phase.clamp(0.0, 1.0) - (draw.start)(&node.params)).rem_euclid(1.0);
@@ -240,7 +291,16 @@ pub(crate) fn words(
     let notes = notes(id, index, face, node.descriptor, readings);
     match face.draws {
         FaceDraw::Waveform(WaveformDraw { words: Some(words), .. }) if notes.is_empty() => {
-            crate::scene::panel_text(controller, (id, node), words, None)
+            // The displays the face reads, as they last came.
+            let mut displays = [0.0; kudelma_core::MAX_DISPLAYS];
+            for name in face.reads {
+                if let Some(slot) = node.descriptor.display_index(name)
+                    && let Some(value) = read(id, index, face, name, readings)
+                {
+                    displays[slot] = value;
+                }
+            }
+            crate::scene::panel_text(controller, (id, node), words, Some(&displays))
         }
         _ => notes,
     }

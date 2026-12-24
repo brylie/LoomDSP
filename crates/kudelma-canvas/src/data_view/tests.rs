@@ -33,6 +33,7 @@ fn grid() -> GridView {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     }
 }
 
@@ -101,6 +102,7 @@ fn a_grid_is_two_units_a_step_and_a_lane() {
         layout: Default::default(),
         scrolls: true,
         picker: false,
+        under_face: false,
         ..grid()
     };
     assert_eq!(scrolling.size(), (8, 5 + BAR_UNITS));
@@ -713,6 +715,7 @@ fn a_scroll_builds_only_its_grid_s_picture() {
         layout: Default::default(),
         scrolls: true,
         picker: false,
+        under_face: false,
         ..grid()
     };
     let scene = Scene::new(vec![tile(1, 0.0, scrolling.clone()), tile(2, 400.0, scrolling)], vec![]);
@@ -760,6 +763,7 @@ fn grid_with_bar() -> GridView {
         layout: Default::default(),
         scrolls: true,
         picker: false,
+        under_face: false,
         ..grid()
     }
 }
@@ -999,6 +1003,7 @@ fn the_selected_mark_follows_the_current_cell_and_builds_no_picture() {
         across: 4,
         scrolls: false,
         picker: true,
+        under_face: false,
     };
     let scene = Scene::new(vec![tile(1, 0.0, chords)], vec![]);
     let none = BTreeSet::new();
@@ -1064,6 +1069,7 @@ fn the_selected_step_keeps_its_mark_while_the_keys_are_beside_it() {
         across: 4,
         scrolls: false,
         picker: true,
+        under_face: false,
     };
     let scene = Scene::new(vec![tile(1, 0.0, chords)], vec![]);
     let selected = BTreeSet::from([1]);
@@ -1132,6 +1138,7 @@ fn rings() -> GridView {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     }
 }
 

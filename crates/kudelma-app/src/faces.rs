@@ -143,6 +143,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         readout_widths,
         legend: legend(d, face),
         measured: face.is_measured(),
+        bars_below: 0,
         name: name(d, face, values),
     }
 }
@@ -419,7 +420,7 @@ pub(crate) fn value(
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
-        FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
@@ -791,9 +792,33 @@ pub(crate) struct FaceReadings {
     /// axis, by (module, widget), while it captures (module-faces.md, The
     /// Waveform face, Captured).
     pub(crate) captures: std::collections::BTreeMap<(u32, usize), Vec<[f32; 2]>>,
+    /// The pattern a stroke draws now and the engine does not have yet, with
+    /// its module and slot: a drawn wave shows it at once.
+    pub(crate) newest: Option<(ModuleId, usize, std::sync::Arc<kudelma_core::Pattern>)>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,
+}
+
+impl FaceReadings {
+    /// The newest pattern of the slot that `face` of module `id` draws, if a
+    /// stroke is under way there.
+    pub(crate) fn newest_of(
+        &self,
+        id: ModuleId,
+        face: &FaceSpec,
+        d: &ModuleDescriptor,
+    ) -> Option<&std::sync::Arc<kudelma_core::Pattern>> {
+        let FaceDraw::Waveform(kudelma_core::WaveformDraw {
+            wave: kudelma_core::WaveCycle::Drawn(drawn),
+            ..
+        }) = face.draws
+        else {
+            return None;
+        };
+        let (module, slot, pattern) = self.newest.as_ref()?;
+        (*module == id && d.data_index(drawn.slot) == Some(*slot)).then_some(pattern)
+    }
 }
 
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or
@@ -906,6 +931,7 @@ impl crate::App {
             ramped_from: None,
             held_axes: self.session.gestures.held_axes().clone(),
             captures: self.session.wave_captures.clone(),
+            newest: self.newest_pattern(),
             reduced: self.motion_reduced(),
         }
     }
@@ -1291,7 +1317,7 @@ impl crate::App {
             FaceDraw::Waveform(_) => {
                 let readings = self.face_readings();
                 let words = wave::words(controller, (id, node, widget, face), &readings);
-                return Some(wave::value(d, face, node, &words, None).line);
+                return Some(wave::value(d, face, node, &words, None, readings.newest_of(id, face, d)).line);
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

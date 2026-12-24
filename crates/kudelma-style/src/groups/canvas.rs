@@ -303,6 +303,8 @@ crate::group! {
         cap_shadow: (Shadow),
         /// A button's height: the box height of the shared measures.
         button_height: Size,
+        /// The height of a number's box in a port row.
+        row_box_height: Size,
         /// The room in a select list before its text, and the room its text
         /// leaves to the box's far edge for the mark.
         box_text: [Spacing; 2],

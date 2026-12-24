@@ -205,6 +205,9 @@ pub struct FaceView {
     /// output's spectrum from a probe, in the trace buffer (module-faces.md,
     /// Spectrum's face).
     pub measured: bool,
+    /// How many grid units of bars stand right under it, in the same well:
+    /// 0 on a face alone (module-faces.md, The Waveform face).
+    pub bars_below: u8,
     /// The stable name a screen reader hears: its module, its kind of face,
     /// and its mode (module-faces.md, rule 2).
     pub name: String,
@@ -477,6 +480,18 @@ impl FaceLayout {
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
+        // Over bars, the wave has the bars' own edges, and a row under it
+        // for its words.
+        if face.bars_below > 0 {
+            let side = DARK.faces.levels.pad;
+            layout.plot = Rect::new(
+                Point::new(rect.x + side, rect.y + WELL_PADDING),
+                Size::new(
+                    (rect.width - 2.0 * side).max(0.0),
+                    (rect.height - WELL_PADDING - DARK.faces.levels.words).max(0.0),
+                ),
+            );
+        }
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as
@@ -962,11 +977,16 @@ fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
         return None;
     }
     let rect = layout.area;
-    let inset = style.faces.well.inset;
+    // Over bars the well is theirs too: as wide as theirs, and down to
+    // their foot.
+    let (inset, below) = match face.bars_below {
+        0 => (style.faces.well.inset, 0.0),
+        units => (0.0, f32::from(units) * kudelma_style::tile::GRID),
+    };
     let shape = Shape::new(
         Rect::new(
             Point::new(rect.x + inset, rect.y),
-            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
+            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height + below),
         ),
         style.faces.well.radius,
         style.surfaces.face_well,
