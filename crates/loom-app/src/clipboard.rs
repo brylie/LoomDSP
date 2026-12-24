@@ -1336,6 +1336,7 @@ impl Group {
                     }
                     // The exposed values are the instance's, clamped to the
                     // surface's range (flattening rules 3 and 12), a grid's by part.
+                    hierarchy.open_held(controller.graph(), inserted.instance, instance.params.keys());
                     for (index, exposed) in hierarchy.exposed_items(inserted.instance) {
                         let Some(saved) = instance.params.get(&exposed.name) else {
                             continue;

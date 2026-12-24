@@ -72,7 +72,15 @@ fn the_hierarchy_opens_the_grid_into_its_members() {
 /// and they reach the Matrix through both surfaces.
 #[test]
 fn a_grid_exposed_again_outside_keeps_the_modules_names() {
-    let outer = GRID
+    let outer = racked();
+    let file = Patch::from_ron(&outer).unwrap();
+    a_grid_exposed_again_outside_plays(&file);
+}
+
+/// [`GRID`]'s voice inside a rack, which exposes its grid again as Mixer,
+/// with one value by a part's name.
+fn racked() -> String {
+    GRID
         .replace(
             r#"PatchModule(id: 2, kind: "loom.struct.subpatch@1", params: {"Routing in1_to_out2": 0.5, "Routing mute_in3_to_out3": "On"}, subpatch: Some("voice")),"#,
             r#"PatchModule(id: 1, kind: "loom.struct.subpatch@1", params: {"Mixer in1_to_out2": 0.25}, subpatch: Some("rack")),"#,
@@ -89,9 +97,12 @@ fn a_grid_exposed_again_outside_keeps_the_modules_names() {
                 Exposed(name: "Mixer", module: 2, grid: "Routing"),
             ],
         ),"#,
-        );
-    let file = Patch::from_ron(&outer).unwrap();
-    let (controller, hierarchy) = load(&file);
+        )
+}
+
+/// What [`racked`] plays and saves.
+fn a_grid_exposed_again_outside_plays(file: &Patch) {
+    let (controller, hierarchy) = load(file);
     let inner = ModulePath::top(1).child(2);
     let matrix = hierarchy.id_at(&inner, 3).expect("the Matrix");
     let node = controller.graph().node(matrix).unwrap();
@@ -120,6 +131,27 @@ fn a_grid_on_a_placeholder_is_kept_as_written() {
     assert_eq!(saved.subpatches, file.subpatches, "the definition is as it was");
     let values = &saved.modules.iter().find(|m| m.id == 2).unwrap().params;
     assert_eq!(values, &file.modules[0].params, "the values are the instance's");
+}
+
+/// A grid exposed again outside, over a grid on a missing module: the file
+/// opens, saves unchanged with the values by their names, and plays them
+/// when the module comes back.
+#[test]
+fn a_grid_exposed_again_over_a_missing_module_is_kept_and_works_again() {
+    let missing = racked().replace(&MATRIX.kind(), "acme.future.router@1");
+    let file = Patch::from_ron(&missing).unwrap();
+    let (controller, hierarchy) = load(&file);
+    let saved = written(&hierarchy, &controller, &file.metadata);
+    assert_eq!(saved.subpatches, file.subpatches, "the definitions are as they were");
+    let values = &saved.modules.iter().find(|m| m.id == 1).unwrap().params;
+    assert_eq!(values, &file.modules[0].params, "the values are the instance's");
+    let (again, rehierarchy) = load(&saved);
+    assert_eq!(text(&written(&rehierarchy, &again, &file.metadata)), text(&saved));
+    let back = Patch::from_ron(&text(&saved).replace("acme.future.router@1", &MATRIX.kind())).unwrap();
+    let (controller, hierarchy) = load(&back);
+    let matrix = hierarchy.id_at(&ModulePath::top(1).child(2), 3).expect("the Matrix");
+    let node = controller.graph().node(matrix).unwrap();
+    assert_eq!(node.params[param!(MATRIX, "in1_to_out2").index()], 0.25);
 }
 
 /// When the missing module comes back, the grid kept on its placeholder
@@ -177,7 +209,8 @@ fn a_part_the_instance_does_not_list_takes_the_inner_value() {
 }
 
 /// A grid with a part missing is never closed up silently: it is not
-/// whole, and a debug build stops on it.
+/// whole, a debug build stops on it, and a release build writes the whole
+/// entry.
 #[test]
 fn a_grid_with_a_part_missing_is_not_whole() {
     let (_, hierarchy) = load(&Patch::from_ron(GRID).unwrap());
@@ -187,6 +220,10 @@ fn a_grid_with_a_part_missing_is_not_whole() {
     assert!(!crate::hierarchy::grids::is_whole(&parts));
     let closed = std::panic::catch_unwind(|| crate::hierarchy::grids::close(&parts));
     assert_eq!(closed.is_err(), cfg!(debug_assertions));
+    // A release build writes the whole entry, so the file still opens.
+    if let Ok(closed) = closed {
+        assert_eq!(closed, Patch::from_ron(GRID).unwrap().subpatches["voice"].exposed);
+    }
 }
 
 /// The error a file with `voice`'s exposed list as `exposed` gives.
@@ -266,7 +303,8 @@ fn two_single_entries_for_one_parameter_still_load() {
     let _ = load_text(&text);
 }
 
-/// A part of the grid is never renamed, given a range, or unexposed alone:
+/// A part of the grid is never renamed, given a range, or unexposed alone,
+/// and the whole grid is not exposed from the app yet:
 /// its name is the grid's, every cell uses its parameter's full range, and
 /// a grid with a hole reads wrong.
 #[test]
@@ -293,6 +331,9 @@ fn a_part_of_the_grid_is_not_renamed_ranged_or_unexposed_alone() {
         "not from the crossing's own row"
     );
     assert_eq!(hierarchy.surface_items(&level).len(), 32);
+    let grid = crate::ItemRef::grid("crossings");
+    let exposed = hierarchy.expose(controller.graph(), &level, 3, &grid);
+    assert_eq!(exposed, Err(crate::hierarchy::EXPOSE_GRID_NOT_YET.to_string()));
 }
 
 /// A MIDI mapping on the outside, written by a part's name, moves the
@@ -350,3 +391,40 @@ fn an_assignment_by_a_parts_name_reaches_the_matrix_and_saves_back() {
     assert_eq!(saved.modulation.len(), 1);
     assert_eq!(saved.modulation[0].target, (2, "Routing in1_to_out2".to_string()));
 }
+
+/// A file with a grid on its front panel, made a sub-patch with an
+/// assignment from its Transport to a crossing: the grid's part already
+/// stands for the crossing, so no single entry is added beside it, and the
+/// patch it goes into still opens.
+#[test]
+fn inserting_a_file_whose_grid_an_assignment_reaches_keeps_one_entry() {
+    let file = Patch::from_ron(&format!(
+        r#"Patch(
+    version: 1,
+    modules: [
+        PatchModule(id: 3, kind: "{matrix}"),
+        PatchModule(id: 9, kind: "{transport}"),
+    ],
+    modulation: [PatchModulation(source: (9, "bar_phase"), target: (3, "in1_to_out2"), depth: 0.5)],
+    exposed: [
+        Exposed(name: "Routing", module: 3, grid: "crossings"),
+    ],
+)"#,
+        matrix = MATRIX.kind(),
+        transport = loom_modules::transport::TRANSPORT.kind(),
+    ))
+    .unwrap();
+    let registry = loom_modules::registry();
+    let (definition, _) = SubPatch::from_patch(&file, &registry, None);
+    assert_eq!(definition.exposed, file.exposed, "only the grid");
+    let (mut controller, mut hierarchy) = load_text(FLAT);
+    let inserted = hierarchy
+        .insert(&mut controller, &ModulePath::root(), &file, None)
+        .unwrap();
+    hierarchy.sync(&mut controller).unwrap();
+    let saved = written(&hierarchy, &controller, &Metadata::default());
+    let _ = load(&Patch::from_ron(&text(&saved)).unwrap());
+    assert_eq!(hierarchy.exposed_items(inserted.instance).count(), 32);
+}
+
+mod names;

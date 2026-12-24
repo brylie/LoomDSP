@@ -297,3 +297,109 @@ fn dissolving_inside_points_the_grid_outside_at_the_matrix() {
     );
     saves_and_reopens(&app, 1, &[0.25]);
 }
+
+/// Saves `app` and opens the file again: the grid stays one entry at
+/// every level, no part is written alone, and the values that play are the
+/// same. Returns the reopened app.
+fn grid_kept(app: &App) -> App {
+    let saved = app.current_patch().to_ron().expect("the patch saves");
+    assert!(!saved.contains(r#"param: "in1_to_out2""#), "no part alone: {saved}");
+    assert!(
+        !saved.contains(r#"param: "Routing in1_to_out2""#),
+        "no part alone: {saved}"
+    );
+    let again = app_of(&saved);
+    assert_eq!(levels(&again), levels(app), "{saved}");
+    assert_eq!(again.current_patch().to_ron().expect("it saves again"), saved);
+    again
+}
+
+/// A layer or a select keeps a grid whole: the surface exposes the
+/// member's grid, a second member keeps it, and going back to single
+/// gives the module's grid again, each saved and opened again.
+#[test]
+fn a_layer_or_a_select_keeps_the_grid_whole() {
+    use crate::modes::Message as Mode;
+    use loom_patch::Mode as Kind;
+    for kind in [Kind::Layer, Kind::Select] {
+        let mut app = app_of(GRID);
+        let _ = app.send(crate::Message::Mode(Mode::SetMode { tile: 1, mode: kind }));
+        // A select's Member control is drawn; no part of the grid is.
+        let hierarchy = &app.session.hierarchy;
+        let singles = hierarchy
+            .exposed_items(ModuleId(1))
+            .filter(|(_, e)| e.grid.is_none())
+            .count();
+        assert_eq!(
+            hierarchy.surface_map(ModuleId(1)).len(),
+            singles,
+            "{kind:?}: no part drawn"
+        );
+        let saved = app.current_patch().to_ron().expect("the patch saves");
+        assert!(saved.contains(r#"grid: "Routing")"#), "{kind:?}: {saved}");
+        let _ = grid_kept(&app);
+        let _ = app.send(crate::Message::Mode(Mode::AddMember(1)));
+        assert_eq!(levels(&app).len(), 2, "{kind:?}: two members");
+        let _ = grid_kept(&app);
+        let mut back = app_of(GRID);
+        let _ = back.send(crate::Message::Mode(Mode::SetMode { tile: 1, mode: kind }));
+        let _ = back.send(crate::Message::Mode(Mode::SetMode {
+            tile: 1,
+            mode: Kind::Single,
+        }));
+        let saved = back.current_patch().to_ron().expect("the patch saves");
+        assert!(
+            saved.contains(r#"Exposed(name: "Routing", module: 3, grid: "crossings")"#),
+            "{kind:?}: {saved}"
+        );
+        assert_eq!(levels(&back), [0.5]);
+        let _ = grid_kept(&back);
+    }
+}
+
+/// Make sub-patch on a Matrix whose whole grid is exposed, with an
+/// assignment from outside the selection to one crossing: the crossing is
+/// exposed once, as a part of the grid moved inside, and the assignment
+/// still sets it. The file saves and opens again.
+#[test]
+fn making_a_sub_patch_of_a_grids_matrix_with_an_assignment_exposes_each_crossing_once() {
+    let sine = loom_modules::osc::SINE.kind();
+    let text = GRID.replace(
+        r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),"#,
+        &format!(
+            r#"                PatchModule(id: 3, kind: "loom.route.matrix@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 4, kind: "{sine}", position: Some((0.0, 400.0))),
+            ],
+            modulation: [
+                PatchModulation(source: (4, "out"), target: (3, "in1_to_out2"), depth: 0.25),"#
+        ),
+    );
+    let mut app = app_of(&text);
+    let inner = matrix(&app);
+    app.show_level(&ModulePath::top(1));
+    let _ = app.send(crate::Message::MakeSubPatch(inner.0));
+    assert_eq!(
+        app.ui_snapshot().undo.as_deref(),
+        Some("make sub-patch"),
+        "{}",
+        app.alerts.status()
+    );
+    let saved = app.current_patch().to_ron().expect("the patch saves");
+    assert_eq!(
+        saved.matches(r#"param: "in1_to_out2""#).count(),
+        0,
+        "no single entry: {saved}"
+    );
+    assert!(
+        saved.contains(r#""Routing in1_to_out2"), depth: 0.25"#),
+        "by the part's name: {saved}"
+    );
+    let again = app_of(&saved);
+    assert_eq!(levels(&again), [0.5], "{saved}");
+    let graph = again.session.controller.graph();
+    let (_, assignment) = graph.assignments().next().expect("the assignment");
+    let matrix = graph.node(assignment.target).expect("its target");
+    assert_eq!(matrix.descriptor.id, MATRIX.id);
+    assert_eq!(assignment.param, param!(MATRIX, "in1_to_out2").index());
+    assert_eq!(again.current_patch().to_ron().unwrap(), saved);
+}

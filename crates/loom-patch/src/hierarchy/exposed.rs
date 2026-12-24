@@ -315,6 +315,9 @@ impl Hierarchy {
         if !level.is_root() && !self.instances.contains_key(level) {
             return Err(EXPOSE_NO_LEVEL.to_string());
         }
+        if item.kind == ItemKind::Grid {
+            return Err(super::EXPOSE_GRID_NOT_YET.to_string());
+        }
         let Some(param) = item.as_param() else {
             let label = self.display_label(graph, level, member, item)?;
             self.check_room(graph, level, member, item)?;

@@ -167,6 +167,9 @@ impl Hierarchy {
             }
         }
 
+        // A whole grid on a member goes inside first, and goes whole, so an
+        // assignment below to one of its crossings finds the grid's part.
+        self.grids_inward(graph, level, &key, ilid, &members);
         // Assignments across the new boundary (point 4): each target is
         // exposed once, however many assignments reach it.
         for (_, assignment) in graph.assignments() {
@@ -219,9 +222,8 @@ impl Hierarchy {
 
         // What the enclosing definition exposed on a member now goes through
         // the new sub-patch: exposed there under the same name, and the
-        // enclosing entry points at the new instance. A whole grid goes
-        // first, and goes whole.
-        self.grids_inward(graph, level, &key, ilid, &members);
+        // enclosing entry points at the new instance. A whole grid went in
+        // first, whole.
         if let Some(outer_key) = self.instances.get(level).map(|i| i.key.clone()) {
             let outer = self.definitions[&outer_key].clone();
             for entry in outer.exposed.iter().filter(|e| members.contains(&e.module)) {

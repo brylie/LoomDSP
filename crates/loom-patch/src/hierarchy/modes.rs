@@ -432,7 +432,13 @@ impl Hierarchy {
                 module: member_lid,
                 item: e.outward(),
                 range: None,
-                grid: None,
+                // A grid's part goes through the member's grid, which has
+                // the same name (sub-patches.md, Exposing a whole crossing
+                // grid).
+                grid: e.grid.clone().map(|grid| crate::GridOf {
+                    key: grid.name.clone(),
+                    ..grid
+                }),
             })
             .collect();
         definition.defaults = values
@@ -492,14 +498,16 @@ impl Hierarchy {
             .iter()
             .filter_map(|e| {
                 let through = inner.exposed.iter().find(|i| i.is_outward(&e.item))?;
-                Some(Exposed {
+                let mut lifted = Exposed {
                     hover: e.hover.clone().or_else(|| through.hover.clone()),
                     name: e.name.clone(),
                     module: through.module,
                     item: through.item.clone(),
                     range: through.range.or(e.range),
-                    grid: None,
-                })
+                    grid: e.grid.clone(),
+                };
+                super::grids::through(&mut lifted, through);
+                Some(lifted)
             })
             .collect();
         definition.defaults = inner.defaults;

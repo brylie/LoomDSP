@@ -77,6 +77,53 @@ impl Hierarchy {
         Ok(hierarchy)
     }
 
+    /// One sub-patch instance of a level, `module` on `level`: its
+    /// definition, opened, and the level inside it.
+    fn read_instance(
+        &mut self,
+        module: &PatchModule,
+        level: &ModulePath,
+        table: &BTreeMap<String, SubPatch>,
+        registry: &Registry,
+    ) -> Result<(), PatchError> {
+        let path = level.child(module.id);
+        let Some(key) = module.subpatch.clone() else {
+            return Err(PatchError::NotAnInstance {
+                module: module.id,
+                kind: module.kind.clone(),
+            });
+        };
+        let Some(definition) = table.get(&key) else {
+            return Err(PatchError::UnknownSubPatch {
+                module: module.id,
+                key: key.clone(),
+            });
+        };
+        self.ids.id_of(&path)?;
+        self.instances.insert(
+            path.clone(),
+            Instance {
+                key: key.clone(),
+                label: module.label.clone(),
+            },
+        );
+        let (exposed, defaults) = self.opened(registry, definition, table, module, level);
+        self.definitions.insert(
+            key,
+            Definition {
+                metadata: definition.metadata.clone(),
+                exposed,
+                defaults,
+                panel: definition.panel.as_ref().map(DesignedPanel::unheld),
+                library: definition.library.clone(),
+                roles: definition.roles.clone(),
+                modes: ModeSettings::of(definition),
+                stored: None,
+            },
+        );
+        self.read_level(&definition.modules, &definition.cables, &path, table, registry)
+    }
+
     /// One level of a file: its instances (recursively), its ports, and
     /// its links.
     pub(super) fn read_level(
@@ -93,40 +140,7 @@ impl Hierarchy {
         for module in sorted {
             let path = level.child(module.id);
             if module.is_instance() || module.subpatch.is_some() {
-                let Some(key) = module.subpatch.clone() else {
-                    return Err(PatchError::NotAnInstance {
-                        module: module.id,
-                        kind: module.kind.clone(),
-                    });
-                };
-                let Some(definition) = table.get(&key) else {
-                    return Err(PatchError::UnknownSubPatch {
-                        module: module.id,
-                        key: key.clone(),
-                    });
-                };
-                self.ids.id_of(&path)?;
-                self.instances.insert(
-                    path.clone(),
-                    Instance {
-                        key: key.clone(),
-                        label: module.label.clone(),
-                    },
-                );
-                self.definitions.insert(
-                    key,
-                    Definition {
-                        metadata: definition.metadata.clone(),
-                        exposed: grids::of_instance(registry, definition, table, module),
-                        defaults: defaults_of(definition, table, module, registry),
-                        panel: definition.panel.as_ref().map(DesignedPanel::unheld),
-                        library: definition.library.clone(),
-                        roles: definition.roles.clone(),
-                        modes: ModeSettings::of(definition),
-                        stored: None,
-                    },
-                );
-                self.read_level(&definition.modules, &definition.cables, &path, table, registry)?;
+                self.read_instance(module, level, table, registry)?;
                 structural.insert(module.id);
             } else if module.is_slot() || module.slot.is_some() {
                 let Some(slot) = &module.slot else {

@@ -49,6 +49,7 @@ mod collapse;
 mod exposed;
 mod grids;
 pub use exposed::{ItemIndex, shown_item};
+pub(crate) use grids::grid_params;
 mod library;
 mod links;
 mod names;
@@ -296,6 +297,10 @@ impl PartialEq for SyncMark {
 
 /// The status bar text when Expose is asked on a level that is gone.
 pub const EXPOSE_NO_LEVEL: &str = "That sub-patch is gone";
+
+/// Why a whole crossing grid is not exposed from the app: the gesture
+/// comes later (sub-patches.md, Exposing a whole crossing grid).
+pub const EXPOSE_GRID_NOT_YET: &str = "A crossing grid can't be exposed yet";
 
 /// What a sentence calls the front panel, where it names another surface.
 pub(crate) const FRONT_PANEL_TEXT: &str = "the front panel";
@@ -725,16 +730,18 @@ struct Level {
 
 /// The definition-side value and range of each parameter that the
 /// definition of the instance `module` exposes, with each grid opened into
-/// its parts. `table` is the patch's definitions. Through a slot, they are
-/// the part's, under the part's own name.
+/// its parts. `table` is the patch's definitions, and `outer` the opened
+/// surface of the instance's level. Through a slot, they are the part's,
+/// under the part's own name.
 fn defaults_of(
     definition: &SubPatch,
     table: &BTreeMap<String, SubPatch>,
     module: &PatchModule,
+    outer: &[Exposed],
     registry: &Registry,
 ) -> BTreeMap<(u32, String), Stored> {
     let mut defaults = BTreeMap::new();
-    for exposed in &grids::of_instance(registry, definition, table, module) {
+    for exposed in &grids::of_instance(registry, definition, table, module, outer) {
         let Some(through) = exposed.param() else { continue };
         let Some(member) = definition.modules.iter().find(|m| m.id == exposed.module) else {
             continue;

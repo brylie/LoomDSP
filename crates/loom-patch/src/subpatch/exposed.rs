@@ -66,6 +66,25 @@ impl Exposed {
         format!("{grid} {param}")
     }
 
+    /// The grid entry of `exposed` whose part is called `name`, and the
+    /// part's parameter. `has` says whether a grid has that parameter, or
+    /// `None` when no build can know, as for a grid on a placeholder. Of
+    /// grids whose names both start `name`, such as "Mix" and "Mix A", a
+    /// grid that lacks the parameter is passed over, and then the longest
+    /// name wins: the name says all that is known of a placeholder's grid.
+    pub fn part_of<'a, 'n>(
+        exposed: &'a [Exposed],
+        name: &'n str,
+        has: impl Fn(&Exposed, &str) -> Option<bool>,
+    ) -> Option<(&'a Exposed, &'n str)> {
+        exposed
+            .iter()
+            .filter(|e| e.is_grid())
+            .filter_map(|grid| Some((grid, name.strip_prefix(grid.name.as_str())?.strip_prefix(' ')?)))
+            .filter(|(grid, param)| has(grid, param) != Some(false))
+            .max_by_key(|(grid, _)| grid.name.len())
+    }
+
     /// True when this entry gives a parameter called `name` on its
     /// surface: its own, or as a whole grid one of its parts, which take
     /// the grid's name and a space in front. The flattener checks that the

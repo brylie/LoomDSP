@@ -28,10 +28,12 @@ pub(super) fn exposed_target(
         Some(Member::Instance(child)) => match child.exposed.get(param) {
             Some(target) => Ok(Some(target.clone())),
             None if child.chains.contains_key(param) => Ok(None),
-            None => Err(PatchError::BadExposed {
-                name: exposed.name.clone(),
-                reason: format!("sub-patch {} exposes no `{}`", exposed.module, param),
-            }),
+            None => held_target(child, param)
+                .map(Some)
+                .ok_or_else(|| PatchError::BadExposed {
+                    name: exposed.name.clone(),
+                    reason: format!("sub-patch {} exposes no `{}`", exposed.module, param),
+                }),
         },
         // A slot's role parameter, routed to its part. Nothing behind
         // it (an empty slot, or a part without the optional
@@ -65,7 +67,7 @@ pub(super) fn exposed_target(
 pub(super) fn open_grids(
     members: &BTreeMap<u32, Member>,
     exposed: &[Exposed],
-    grids: &mut BTreeMap<String, Vec<String>>,
+    grids: &mut BTreeMap<String, GridParts>,
 ) -> Result<Vec<Exposed>, PatchError> {
     let mut opened = Vec::with_capacity(exposed.len());
     for entry in exposed {
@@ -73,9 +75,13 @@ pub(super) fn open_grids(
             opened.push(entry.clone());
             continue;
         }
-        let Some((params, nested)) = grid_params(members, entry)? else {
-            opened.push(entry.clone());
-            continue;
+        let (params, nested) = match grid_params(members, entry)? {
+            GridParts::Known(params, nested) => (params, nested),
+            held @ GridParts::Held(_) => {
+                opened.push(entry.clone());
+                grids.insert(entry.name.clone(), held);
+                continue;
+            }
         };
         for param in &params {
             let inner = if nested {
@@ -85,11 +91,39 @@ pub(super) fn open_grids(
             };
             opened.push(member(entry, param, inner, params.len()));
         }
-        grids.insert(entry.name.clone(), params);
+        grids.insert(entry.name.clone(), GridParts::Known(params, true));
     }
     check_names(exposed, &opened)?;
     check_overlap(members, &opened)?;
     Ok(opened)
+}
+
+/// The parts of a grid on a level's surface, for the level outside.
+#[derive(Debug, Clone)]
+pub(super) enum GridParts {
+    /// The module's parameters behind it, and whether a nested surface is
+    /// between.
+    Known(Vec<String>, bool),
+    /// A grid on a placeholder, whose parameters are not known: the flat
+    /// placeholder. A value by a part's name is set on it by the module's
+    /// parameter name, which ends the part's name (unknown-modules.md).
+    Held(ModuleId),
+}
+
+/// The target of `param` on the surface of `child` through a grid held on
+/// a placeholder: the part's name is the grid's name, a space, and the
+/// module's own parameter name.
+pub(super) fn held_target(child: &Inner, param: &str) -> Option<(ModuleId, String)> {
+    let named = child.grids.iter().filter_map(|(name, parts)| {
+        let own = param.strip_prefix(name.as_str())?.strip_prefix(' ')?;
+        match parts {
+            GridParts::Known(params, _) => params.iter().any(|p| p == own).then_some((name, None)),
+            GridParts::Held(id) => Some((name, Some((*id, own.to_string())))),
+        }
+    });
+    // The longest grid name that has the part, as [`Exposed::part_of`]
+    // picks; a part of a known grid is found by its own name already.
+    named.max_by_key(|(name, _)| name.len())?.1
 }
 
 /// The member of the grid `entry` for the module's parameter `param`, set
@@ -112,20 +146,21 @@ fn member(entry: &Exposed, param: &str, inner: String, parts: usize) -> Exposed 
 
 /// The module's parameters behind the grid entry `entry`, and whether they
 /// are reached through a nested surface. `None` for a placeholder.
-fn grid_params(members: &BTreeMap<u32, Member>, entry: &Exposed) -> Result<Option<(Vec<String>, bool)>, PatchError> {
+fn grid_params(members: &BTreeMap<u32, Member>, entry: &Exposed) -> Result<GridParts, PatchError> {
     let key = &entry.item.name;
     let id = entry.module;
     let reason = match members.get(&id) {
-        Some(Member::Module(_, resolved)) if resolved.unknown.is_some() => return Ok(None),
+        Some(Member::Module(flat, resolved)) if resolved.unknown.is_some() => return Ok(GridParts::Held(*flat)),
         Some(Member::Module(_, resolved)) => match resolved.descriptor.crossing_grid(key) {
-            Some(spec) => return Ok(Some((spec.params().map(str::to_string).collect(), false))),
+            Some(spec) => return Ok(GridParts::Known(spec.params().map(str::to_string).collect(), false)),
             None => format!(
                 "names grid `{key}`, which module {id} ({}) does not have",
                 resolved.descriptor.name
             ),
         },
         Some(Member::Instance(child)) => match child.grids.get(key) {
-            Some(params) => return Ok(Some((params.clone(), true))),
+            Some(GridParts::Known(params, _)) => return Ok(GridParts::Known(params.clone(), true)),
+            Some(held @ GridParts::Held(_)) => return Ok(held.clone()),
             None => format!("names grid `{key}`, which sub-patch {id} does not expose"),
         },
         Some(Member::Slot(_)) => format!("module {id} is a slot, and grids inside a slot can't be exposed yet"),
@@ -193,24 +228,22 @@ pub(super) fn value_entry<'a>(
     if let Some(single) = exposed.iter().find(|e| e.name == name && !e.is_grid()) {
         return Some(Cow::Borrowed(single));
     }
-    exposed.iter().filter(|e| e.is_grid()).find_map(|entry| {
-        let param = name.strip_prefix(entry.name.as_str())?.strip_prefix(' ')?;
-        let module = modules.iter().find(|m| m.id == entry.module)?;
-        if module.slot.is_some() {
-            return None;
-        }
-        if module.subpatch.is_some() {
-            let inner = Exposed::member_name(&entry.item.name, param);
-            return Some(Cow::Owned(member(entry, param, inner, 0)));
-        }
-        // A placeholder keeps the value by its name (unknown-modules.md). A
-        // grid the module does not have is refused, naming it, when the
-        // definition is flattened.
-        let known = ctx.registry.resolve(&module.kind).ok();
-        if let Some(spec) = known.and_then(|d| d.crossing_grid(&entry.item.name)) {
-            spec.params().find(|p| *p == param)?;
-        }
-        // Only the value is read here, so the grid's size is not needed.
-        Some(Cow::Owned(member(entry, param, param.to_string(), 0)))
-    })
+    // A placeholder keeps the value by its name (unknown-modules.md). A
+    // grid the module does not have is refused, naming it, when the
+    // definition is flattened.
+    let has = |grid: &Exposed, param: &str| {
+        crate::hierarchy::grid_params(ctx.registry, modules, ctx.table, grid)
+            .map(|(params, _)| params.iter().any(|p| p == param))
+    };
+    let (entry, param) = Exposed::part_of(exposed, name, has)?;
+    let module = modules.iter().find(|m| m.id == entry.module)?;
+    if module.slot.is_some() {
+        return None;
+    }
+    let inner = match module.subpatch {
+        Some(_) => Exposed::member_name(&entry.item.name, param),
+        None => param.to_string(),
+    };
+    // Only the value is read here, so the grid's size is not needed.
+    Some(Cow::Owned(member(entry, param, inner, 0)))
 }

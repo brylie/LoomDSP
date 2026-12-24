@@ -394,12 +394,21 @@ fn inner_label(modules: &[PatchModule], registry: &Registry, direction: Directio
 }
 
 /// Exposes the parameter `target` of a module in `definition`, under its
-/// label made unique, unless it is exposed already.
+/// label made unique, unless it is exposed already: alone, or as a part of
+/// a crossing grid, which a single entry beside it would overlap.
 fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)) {
+    let kind = |id: u32| definition.modules.iter().find(|m| m.id == id).map(|m| m.kind.as_str());
+    let in_grid = |e: &Exposed| {
+        e.is_grid()
+            && kind(e.module)
+                .and_then(|k| registry.resolve(k).ok())
+                .and_then(|d| d.crossing_grid(&e.item.name))
+                .is_some_and(|grid| grid.params().any(|p| p == target.1))
+    };
     if definition
         .exposed
         .iter()
-        .any(|e| e.module == target.0 && e.param() == Some(target.1.as_str()))
+        .any(|e| e.module == target.0 && (e.param() == Some(target.1.as_str()) || in_grid(e)))
     {
         return;
     }

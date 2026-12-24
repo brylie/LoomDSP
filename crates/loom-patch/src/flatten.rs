@@ -423,7 +423,7 @@ struct Inner {
     shown: BTreeSet<ItemRef>,
     /// Each opened grid on this level's surface, by its name: the module's
     /// parameters behind it, for the level outside to open it again.
-    grids: BTreeMap<String, Vec<String>>,
+    grids: BTreeMap<String, exposed::GridParts>,
     /// Flat parameter to the range MIDI sweeps on it. See [`Flat::limits`].
     limits: Limits,
     /// See [`Flat::followers`].
@@ -2072,7 +2072,8 @@ impl Lookup<'_> {
                 if child.exposed.contains_key(param) || child.chains.contains_key(param) {
                     Ok(child.exposed.get(param).cloned())
                 } else {
-                    Err(no_such_param())
+                    // A part of a grid on a placeholder (unknown-modules.md).
+                    exposed::held_target(child, param).map(Some).ok_or_else(no_such_param)
                 }
             }
             Some(Member::Input(_) | Member::Output(_)) => Err(no_such_param()),
