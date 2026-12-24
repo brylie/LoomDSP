@@ -65,6 +65,7 @@ mod panic;
 mod param_glide;
 mod patches;
 mod pitch_math;
+mod played_level;
 mod players;
 mod polyphonic_midi;
 mod quantise;

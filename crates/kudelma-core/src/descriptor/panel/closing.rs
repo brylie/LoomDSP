@@ -2,7 +2,7 @@
 //! `docs/design/panels.md`, Panel layout, principle 5), and the size that
 //! leaves it.
 
-use super::{ModuleDescriptor, Widget};
+use super::{ModuleDescriptor, Widget, WidgetKind};
 
 /// What one widget covers along one side of a panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,12 +34,12 @@ pub fn closed_lines(count: u8, spans: &[PanelSpan]) -> Vec<u8> {
 
 impl ModuleDescriptor {
     /// Whether the module's tile can be resized at these parameter values:
-    /// its panel shows a display that can grow. Values that are missing
-    /// count as the defaults.
+    /// its panel shows a display that can grow. A meter in a port row keeps
+    /// its size. Values that are missing count as the defaults.
     pub fn is_growable(&self, values: &[f32]) -> bool {
         let widgets = self.panel.widgets.iter();
         widgets
-            .filter(|w| w.kind.is_growable())
+            .filter(|w| w.kind.is_growable() && w.beside.is_none())
             .any(|w| self.is_widget_shown(w, values))
     }
 
@@ -51,7 +51,7 @@ impl ModuleDescriptor {
     pub fn has_port_lamp(&self, values: &[f32]) -> bool {
         let widgets = self.panel.widgets.iter();
         widgets
-            .filter(|w| w.beside.is_some())
+            .filter(|w| w.kind == WidgetKind::Light && w.beside.is_some())
             .any(|w| self.is_widget_shown(w, values))
     }
 

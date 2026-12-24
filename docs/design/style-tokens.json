@@ -8746,6 +8746,102 @@
         }
       }
     },
+    "port_meter": {
+      "$description": "The meter in a port row (module-faces.md, The meter in a port row).",
+      "well": {
+        "$description": "The well's size.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 79, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The well's corner radius.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "bar": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A bar's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bar_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "A bar's corner radius.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "inset": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "From the well's edge to its bars.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Between the two bars.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "light_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "From the well to the clip light.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "From the tile's edge to the meter.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "keys": {
       "$description": "A key column's keys (module-faces.md, The lamp column, Keys).",
       "natural": {

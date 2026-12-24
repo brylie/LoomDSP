@@ -14,7 +14,7 @@ use kudelma_canvas::{
 use kudelma_core::ModuleNames;
 use kudelma_core::{
     Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, PanelSpan, ParamKey,
-    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, param,
+    ParamSpec, PortDefault, PortSpec, ProbeTarget, SignalType, WidgetKind, closed_lines, param,
 };
 use kudelma_modules::display;
 use kudelma_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
@@ -267,6 +267,13 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     name: NameSide::Above,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
+                WidgetKind::Meter if w.beside.is_some() => {
+                    let output = d.output_index(w.bind());
+                    WidgetViewKind::PortMeter {
+                        output: output.is_some(),
+                        port: output.or_else(|| d.input_index(w.bind())).unwrap_or(0),
+                    }
+                }
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -395,6 +402,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
+            } else if w.kind == WidgetKind::Meter && w.beside.is_some() {
+                // It says what it measures, and its value line the peak
+                // (module-faces.md, The meter in a port row).
+                ("", HoverText::default().titled(port_meter_words(d, w)))
             } else if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
                 // A lamp beside a jack draws no caption, and its hover text
                 // is its port's, as one output has one name (module-faces.md,
@@ -1695,11 +1706,14 @@ pub fn display_value(
     let position = d
         .meter_display(w)
         .map_or(stored, |display| display.range.position(stored));
-    let reading = meter_reading(d, w, stored, right);
+    // A meter in a port row says its peak in words, not one level.
+    let reading = meter_reading(d, w, stored, right).filter(|_| w.kind != WidgetKind::Meter || w.beside.is_none());
     let mut text = display_text(d, w, stored, right);
     let clips = w.kind == WidgetKind::Meter && d.meter_display(w).is_none();
     let hold = holds.get(display.key);
-    if clips && hold.lit {
+    if clips && w.beside.is_some() {
+        text = port_meter_text(hold);
+    } else if clips && hold.lit {
         text.push_str(". Would clip at the output");
     }
     WidgetValue {
@@ -1958,13 +1972,40 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
     }
 }
 
-/// The outputs that meters on these tiles show, with the widget each one
-/// feeds. A meter on a sub-patch's surface reads the inner output, so it and
-/// the inner meter share one probe.
-pub fn meter_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u32]) -> Vec<((u32, usize), OutputRef)> {
+/// What a meter in a port row measures, which titles its hover text and is
+/// its name to a screen reader (module-faces.md, The meter in a port row).
+fn port_meter_words(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> &'static str {
+    if d.output_index(w.bind()).is_none() {
+        "Level before output safety"
+    } else if d.id == kudelma_modules::io::AUDIO_IN.id {
+        "Level after Gain and Mute"
+    } else {
+        "Level"
+    }
+}
+
+/// What a meter in a port row says: its highest peak since the last reset,
+/// with none before any signal, and that it reached 0 dB once its light is
+/// on. It never says that the sound clipped, which only the output safety
+/// stage knows.
+fn port_meter_text(hold: crate::clip::Hold) -> String {
+    let peak = (hold.peak > 0.0).then(|| format!("Peak {}.", hold.text()));
+    let reached = hold.lit.then(|| "Reached 0 dB.".to_string());
+    [peak, reached].into_iter().flatten().collect::<Vec<_>>().join(" ")
+}
+
+/// What the meters on these tiles read, with the widget each one feeds: an
+/// output, or what an audio output module plays. A meter on a sub-patch's
+/// surface reads the inner output, so it and the inner meter share one
+/// probe.
+pub fn meter_targets(
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    tiles: &[u32],
+) -> Vec<((u32, usize), ProbeTarget)> {
     crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
         .filter(|display| display.widget.kind == WidgetKind::Meter)
-        .filter_map(|display| Some((display.key, display.output()?)))
+        .filter_map(|display| Some((display.key, display.metered()?)))
         .collect()
 }
 

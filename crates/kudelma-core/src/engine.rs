@@ -21,7 +21,7 @@ use crate::panic::{PanicState, PanicTrigger, TriggerWatch};
 use crate::safety::{OutputSafety, SafetyStage};
 use crate::state_probe::StateSink;
 use crate::telemetry::{
-    MeterReading, PAIR_CHUNK, PairChunk, PairKind, SCOPE_CHUNK, ScopeChunk, TelemetrySender, measure,
+    Level, MeterReading, PAIR_CHUNK, PairChunk, PairKind, SCOPE_CHUNK, ScopeChunk, TelemetrySender, measure,
 };
 use crate::transport::{
     MidiClock, TRANSPORT_GRID, TimeSignature, Transport, TransportRequest, TransportSettings, clamp_tempo,
@@ -1187,6 +1187,7 @@ impl Engine {
                 }
             }
         }
+        self.send_played(frames);
         for pair in &self.schedule.pairs {
             // SAFETY: as for the probes above: these are output buffers of
             // the schedule, `max_block` floats long, `frames <= max_block`, and
@@ -1221,6 +1222,53 @@ impl Engine {
             }
         }
         self.send_states();
+    }
+
+    /// Measures what each probed audio output module played in a block of
+    /// `frames` frames, and queues the readings. It adds the voices frame by
+    /// frame, from 0 and in the order `run_block` adds them, so with one
+    /// output module the sum is bit for bit what the output safety stage got.
+    /// It keeps nothing, so a longer block needs no more memory.
+    fn send_played(&mut self, frames: usize) {
+        for probe in &self.schedule.played {
+            if self.telemetry.meters.is_full() {
+                self.stats.dropped_meters.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            let outputs = &self.schedule.outputs[probe.outputs.0 as usize..probe.outputs.1 as usize];
+            let (mut left, mut right) = (Level::default(), Level::default());
+            let mut last = 0.0;
+            for i in 0..frames {
+                let (mut l, mut r) = (0.0f32, 0.0f32);
+                for output in outputs {
+                    // SAFETY: output pointers reference schedule buffers of
+                    // `max_block` floats, and `i < frames <= max_block`.
+                    // `run_block` has returned, so nothing writes to them
+                    // now. They still hold the block it summed: a buffer the
+                    // outputs read is not used again within a block.
+                    unsafe {
+                        l += *output.left.add(i);
+                        r += *output.right.add(i);
+                    }
+                }
+                left.add(l);
+                right.add(r);
+                last = l;
+            }
+            let (peak, rms) = left.peak_and_rms();
+            let reading = MeterReading {
+                probe: probe.id,
+                frame: self.frame,
+                frames: frames as u32,
+                peak,
+                rms,
+                right: Some(right.peak_and_rms()),
+                last,
+            };
+            if self.telemetry.meters.push(reading).is_err() {
+                self.stats.dropped_meters.fetch_add(1, Ordering::Relaxed);
+            }
+        }
     }
 
     /// Asks each module a state probe watches for its new points, and sends

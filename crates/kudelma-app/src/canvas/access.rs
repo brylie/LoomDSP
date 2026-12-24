@@ -800,6 +800,24 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
                 None => access,
             }
         }
+        // The words of its hover text: what it measures, then its peak
+        // (module-faces.md, The meter in a port row). It has two bars and so
+        // no single number, and says its words as every stereo meter does. A
+        // meter always says something, so with no peak it says that.
+        WidgetViewKind::PortMeter { .. } => {
+            description = Some(if widget.text.is_empty() {
+                "No peak yet.".to_string()
+            } else {
+                widget.text.clone()
+            });
+            let access = Access::new(Role::Meter, detail.name.clone());
+            // With its light off and no peak there is nothing to reset.
+            if detail.resets_clip && (widget.clip || widget.hold != Hold::NO_PEAK) {
+                access.action(Action::Click)
+            } else {
+                access
+            }
+        }
         // A readout's text is its value, and it has no label of its own: an
         // adapter gives a label node's label in place of its value
         // (`accesskit_macos` 0.27.2, `label_is_exposed_in_value`), so the

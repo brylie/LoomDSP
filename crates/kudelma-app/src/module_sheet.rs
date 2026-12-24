@@ -893,7 +893,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.driven || case.in_major {
+            let patch = if case.assigned.is_some() || case.driven || case.in_major || case.playing.is_some() {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -1191,6 +1191,12 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if let Some((input, peaks)) = case.playing {
+        module
+            .input_index(input)
+            .ok_or_else(|| unknown(&format!("no input {input}")))?;
+        module_view::sources::play(&mut patch, input, peaks);
     }
     if case.in_major {
         let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");

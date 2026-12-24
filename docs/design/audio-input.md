@@ -25,7 +25,7 @@ An Audio In module that brings sound from an interface into the patch, so Kudelm
 | Output | `out`, one **stereo** port (`Channels::Stereo`, [stereo cables](stereo.md)) |
 | Parameters | `pair`: whole number 1 to 4, default 1 (channels 1 and 2, 3 and 4, and so on). `gain`: 0 to 4, read in decibels as −∞ to +12.0 dB ([parameter mapping](modulation.md#parameter-mapping)), default 1 (0 dB), smoothed over 5 ms. `mute`: toggle, default 0 |
 | Display value | `active`: 1 when the input is delivering sound, else 0 (a light) |
-| Panel | A knob for `gain`, a toggle for `mute`, a select list for `pair`, the `active` light |
+| Panel | A knob for `gain`, a toggle for `mute`, a select list for `pair`, the `active` light, and [a meter in the row of `out`](module-faces.md#the-meter-in-a-port-row), after Gain and Mute. The light stays beside the meter: it says that sound arrives while Mute is on, which the meter cannot |
 
 - **Mono devices.** A device with one channel feeds both sides with it. *Why:* a single microphone is expected in the middle.
 - **A missing pair** (`pair` 3 on a stereo device) gives silence, and `active` is 0.

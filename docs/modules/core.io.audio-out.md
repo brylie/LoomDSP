@@ -25,6 +25,10 @@ None.
 
 None.
 
+## Panel
+
+- Level meter: **In** (`in`)
+
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it

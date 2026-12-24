@@ -1,0 +1,306 @@
+//! The meter on what an Audio Out module plays: every voice summed on each
+//! side, before the output safety stage (telemetry.md, How it works, step 3;
+//! polyphony.md, rule 9).
+
+use crate::common;
+
+use common::*;
+use kudelma_core::{
+    EngineConfig, EngineParts, KudelmaError, MeterReading, ModuleId, OutputSafety, ProbeId, ProbeKind, ProbeTarget,
+    Registry, create_engine, input, output, param,
+};
+use kudelma_modules::{io, level, math, mix, osc, phase, register_all, test_modules};
+use std::sync::Arc;
+
+/// Host buffer sizes.
+const BLOCKS: [usize; 3] = [1, 77, 512];
+
+/// Frames after which the output's fade-in is over, so the output is the sum
+/// itself.
+const OPEN: usize = 9_600;
+
+/// All modules and the bundle test source, with output safety off, so the
+/// output is what reaches the safety stage while it stays within -1 to 1.
+fn engine() -> EngineParts {
+    let mut registry = Registry::new();
+    register_all(&mut registry).unwrap();
+    test_modules::register(&mut registry).unwrap();
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+    };
+    create_engine(Arc::new(registry), config)
+}
+
+/// What feeds Audio Out in a test.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Cable {
+    /// One voice, mono.
+    One,
+    /// Five voices, mono, each at its own level.
+    Bundle,
+    /// Five voices, each on both sides, louder on one.
+    StereoBundle,
+}
+
+/// A sine through an Amplifier whose level is a bundle of `voices` steady
+/// values, `value` for the first and 0.01 more for each after it. Returns the
+/// Amplifier.
+fn voices(parts: &mut EngineParts, voices: f32, value: f32) -> ModuleId {
+    let c = &mut parts.controller;
+    let phase = c.add_module(&phase::PHASE).unwrap();
+    let sine = c.add_module(&osc::SINE).unwrap();
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    let amp = c.add_module(&level::AMP).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), voices).unwrap();
+    c.set(source, param!(test_modules::VOICES, "value"), value).unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .unwrap();
+    c.connect_ports(sine, output!(osc::SINE, "out"), amp, input!(level::AMP, "in"))
+        .unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        amp,
+        input!(level::AMP, "level"),
+    )
+    .unwrap();
+    amp
+}
+
+/// Plugs `cable` into a new Audio Out, and puts a probe on what it plays.
+fn plug(parts: &mut EngineParts, cable: Cable) -> (ModuleId, ProbeId) {
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    let count = if cable == Cable::One { 1.0 } else { 5.0 };
+    let amp = voices(parts, count, 0.05);
+    let c = &mut parts.controller;
+    if cable == Cable::StereoBundle {
+        let pan = c.add_module(&mix::PAN).unwrap();
+        c.set(pan, param!(mix::PAN, "pan"), 0.4).unwrap();
+        c.connect_ports(amp, output!(level::AMP, "out"), pan, input!(mix::PAN, "in"))
+            .unwrap();
+        c.connect_ports(pan, output!(mix::PAN, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+    } else {
+        c.connect_ports(amp, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+    }
+    let probe = c.add_probe(ProbeTarget::Played(out), ProbeKind::Meter).unwrap();
+    (out, probe)
+}
+
+/// Runs `frames` frames in buffers of `block`. Returns both sides, and the
+/// readings with their frames counted from the first one rendered here.
+fn run(parts: &mut EngineParts, frames: usize, block: usize) -> (Vec<f32>, Vec<f32>, Vec<MeterReading>) {
+    let (mut left, mut right) = (vec![0.0; frames], vec![0.0; frames]);
+    let mut readings = Vec::new();
+    for (l, r) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+        parts.engine.process(l, r);
+        readings.extend(parts.telemetry.meters());
+    }
+    let start = readings.first().map_or(0, |r: &MeterReading| r.frame);
+    for reading in &mut readings {
+        reading.frame -= start;
+    }
+    (left, right, readings)
+}
+
+/// The peak and RMS of a block of the output, worked out as every meter does.
+fn level_of(samples: &[f32]) -> (f32, f32) {
+    let peak = samples.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
+    let sum = samples.iter().fold(0.0f32, |sum, x| sum + x * x);
+    (peak, (sum / samples.len() as f32).sqrt())
+}
+
+/// Checks that each of `probe`'s readings is exactly the level of the same
+/// frames of the output, and that the readings cover every frame.
+fn assert_reads_the_output(
+    probe: ProbeId,
+    (left, right, readings): &(Vec<f32>, Vec<f32>, Vec<MeterReading>),
+    what: &str,
+) {
+    let mut covered = 0;
+    for reading in readings.iter().filter(|r| r.probe == probe) {
+        let frames = reading.frame as usize..reading.frame as usize + reading.frames as usize;
+        covered += frames.len();
+        assert_eq!(
+            (reading.peak, reading.rms),
+            level_of(&left[frames.clone()]),
+            "{what}: left at {frames:?}"
+        );
+        assert_eq!(
+            reading.right,
+            Some(level_of(&right[frames.clone()])),
+            "{what}: right at {frames:?}"
+        );
+        assert_eq!(reading.last, left[frames.end - 1], "{what}: last at {frames:?}");
+    }
+    assert_eq!(covered, left.len(), "{what}: every frame is read once");
+}
+
+/// With one Audio Out, the reading is exactly the level of what the safety
+/// stage gets: for one voice, a bundle, and a stereo bundle, and while the
+/// cable fades to silence and back, at block sizes 1, 77, and 512.
+#[test]
+fn the_played_level_is_the_main_outputs_level() {
+    for block in BLOCKS {
+        for cable in [Cable::One, Cable::Bundle, Cable::StereoBundle] {
+            let what = format!("{cable:?}, block {block}");
+            let mut parts = engine();
+            let (out, probe) = plug(&mut parts, cable);
+            parts.controller.commit().unwrap();
+            run(&mut parts, OPEN, block);
+            let heard = run(&mut parts, 2_048, block);
+            assert!(level_of(&heard.0).0 > 0.04, "{what}: it plays");
+            assert_reads_the_output(probe, &heard, &what);
+            assert_eq!(heard.0 == heard.1, cable != Cable::StereoBundle, "{what}: the sides");
+
+            // The cable goes: every voice fades out, and then it reads 0.
+            let into = parts.controller.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
+            let from = parts.controller.graph().source_of(into).unwrap();
+            parts.controller.disconnect(into).unwrap();
+            parts.controller.commit().unwrap();
+            let fading = run(&mut parts, 1_024, block);
+            assert!(level_of(&fading.0).0 > 0.0, "{what}: it fades");
+            assert_reads_the_output(probe, &fading, &format!("{what}, fading out"));
+            let silent = run(&mut parts, 512, block);
+            for reading in silent.2.iter().filter(|r| r.probe == probe) {
+                assert_eq!((reading.peak, reading.rms, reading.right), (0.0, 0.0, Some((0.0, 0.0))));
+            }
+
+            // And comes back.
+            parts.controller.connect(from, into).unwrap();
+            parts.controller.commit().unwrap();
+            let rising = run(&mut parts, 1_024, block);
+            assert!(level_of(&rising.0).0 > 0.0, "{what}: it rises");
+            assert_reads_the_output(probe, &rising, &format!("{what}, fading in"));
+        }
+    }
+}
+
+/// Voices that are each under 0 dB and pass it together read over 0 dB. A
+/// probe on the output that feeds the cable reads voice 1 alone.
+#[test]
+fn a_chord_reads_as_loud_as_it_plays() {
+    let mut parts = engine();
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    let amp = voices(&mut parts, 5.0, 0.4);
+    let c = &mut parts.controller;
+    c.connect_ports(amp, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    let played = c.add_probe(ProbeTarget::Played(out), ProbeKind::Meter).unwrap();
+    let from = c.output(amp, output!(level::AMP, "out")).unwrap();
+    let fed = c.add_probe(from, ProbeKind::Meter).unwrap();
+    c.commit().unwrap();
+    let (_, _, readings) = run(&mut parts, OPEN, 512);
+    let peak = |probe| {
+        let of = readings.iter().filter(|r| r.probe == probe);
+        of.fold(0.0f32, |peak, r| peak.max(r.peak))
+    };
+    assert!(peak(fed) < 0.45, "voice 1 reads {}", peak(fed));
+    assert!(peak(played) > 1.9, "the chord reads {}", peak(played));
+}
+
+/// Each of two Audio Outs reads what it plays itself, not the total.
+#[test]
+fn each_audio_out_reads_its_own_level() {
+    let mut parts = engine();
+    let (mut probes, mut levels) = (Vec::new(), Vec::new());
+    for value in [0.1, 0.3] {
+        let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+        let amp = voices(&mut parts, 1.0, value);
+        let c = &mut parts.controller;
+        c.connect_ports(amp, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        probes.push(c.add_probe(ProbeTarget::Played(out), ProbeKind::Meter).unwrap());
+    }
+    parts.controller.commit().unwrap();
+    let (_, _, readings) = run(&mut parts, OPEN, 512);
+    for probe in probes {
+        let of = readings.iter().filter(|r| r.probe == probe);
+        levels.push(of.fold(0.0f32, |peak, r| peak.max(r.peak)));
+    }
+    assert!((levels[0] - 0.1).abs() < 0.01, "{levels:?}");
+    assert!((levels[1] - 0.3).abs() < 0.01, "{levels:?}");
+}
+
+/// Voices that are each finite and together too large for a number read as
+/// infinite: the sum is judged, because that is what the module plays.
+#[test]
+fn finite_voices_with_an_infinite_sum_read_as_infinite() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let one = c.add_module(&math::CONSTANT).unwrap();
+    c.set(one, param!(math::CONSTANT, "value"), 1.0).unwrap();
+    // One and one, then seven squarings: 2 to the power 128 is past the
+    // largest number, so the last product is held at it, and it is still
+    // finite.
+    let two = c.add_module(&math::ADD).unwrap();
+    for side in [input!(math::ADD, "a"), input!(math::ADD, "b")] {
+        c.connect_ports(one, output!(math::CONSTANT, "out"), two, side).unwrap();
+    }
+    let mut from = c.output(two, output!(math::ADD, "out")).unwrap();
+    for _ in 0..7 {
+        let square = c.add_module(&math::MUL).unwrap();
+        for side in [input!(math::MUL, "a"), input!(math::MUL, "b")] {
+            let into = c.input(square, side).unwrap();
+            c.connect(from, into).unwrap();
+        }
+        from = c.output(square, output!(math::MUL, "out")).unwrap();
+    }
+    let source = c.add_module(&test_modules::VOICES).unwrap();
+    c.set(source, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
+    let into = c.input(source, input!(test_modules::VOICES, "in")).unwrap();
+    c.connect(from, into).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        source,
+        output!(test_modules::VOICES, "out"),
+        out,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
+    let played = c.add_probe(ProbeTarget::Played(out), ProbeKind::Meter).unwrap();
+    let voice = c.output(source, output!(test_modules::VOICES, "out")).unwrap();
+    let voice = c.add_probe(voice, ProbeKind::Meter).unwrap();
+    c.commit().unwrap();
+    let (_, _, readings) = run(&mut parts, 512, 512);
+    let last = |probe| readings.iter().rfind(|r| r.probe == probe).unwrap();
+    assert!(
+        last(voice).peak.is_finite() && last(voice).peak > 1e38,
+        "{:?}",
+        last(voice)
+    );
+    assert_eq!(last(played).peak, f32::INFINITY);
+}
+
+/// The probe changes no sample of the output, and goes with its module. Only
+/// an audio output has a played level, and it is a meter, never a scope.
+#[test]
+fn a_played_probe_only_reads() {
+    let render = |probed: bool| {
+        let mut parts = engine();
+        let (_, probe) = plug(&mut parts, Cable::StereoBundle);
+        if !probed {
+            parts.controller.remove_probe(probe).unwrap();
+        }
+        parts.controller.commit().unwrap();
+        let (left, right, readings) = run(&mut parts, 4_096, 77);
+        assert_eq!(!readings.is_empty(), probed);
+        (left, right)
+    };
+    assert_eq!(render(true), render(false), "bit for bit the same");
+
+    let mut parts = engine();
+    let (out, probe) = plug(&mut parts, Cable::One);
+    let c = &mut parts.controller;
+    for kind in [ProbeKind::Scope, ProbeKind::MeterAndScope] {
+        let refused = c.add_probe(ProbeTarget::Played(out), kind);
+        assert!(matches!(refused, Err(KudelmaError::PlayedIsMeterOnly(id)) if id == out));
+    }
+    let amp = c.add_module(&level::AMP).unwrap();
+    let refused = c.add_probe(ProbeTarget::Played(amp), ProbeKind::Meter);
+    assert!(matches!(refused, Err(KudelmaError::NotAnAudioOutput(id)) if id == amp));
+    c.remove_module(out).unwrap();
+    assert_eq!(c.probe(probe), None, "removed with its module");
+}

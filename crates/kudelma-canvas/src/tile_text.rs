@@ -241,9 +241,13 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     // A caption keeps the clear gap from the tile's edge, as from other text.
     let (inner_left, inner_right) = (tile.x + TEXT_GAP, tile.x + tile.width - TEXT_GAP);
     for (index, widget) in module.panel.widgets.iter().enumerate() {
-        // A lamp beside a jack has no caption: its port's label names it
-        // (module-faces.md, A lamp beside one jack).
-        if matches!(widget.kind, WidgetViewKind::Light { beside: Some(_), .. }) {
+        // A lamp beside a jack and a meter in a port row have no caption: the
+        // port's label names them (module-faces.md, A lamp beside one jack;
+        // The meter in a port row).
+        if matches!(
+            widget.kind,
+            WidgetViewKind::Light { beside: Some(_), .. } | WidgetViewKind::PortMeter { .. }
+        ) {
             continue;
         }
         let Some(rect) = module.widget_bounds(index) else {
@@ -848,7 +852,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         WidgetViewKind::Crossings(_) => rect.center_y(),
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
-        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),
+        // A meter in a port row has no caption either.
+        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::PortMeter { .. } => rect.center_y(),
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
         WidgetViewKind::Keys => rect.y + rect.height - GRID * 0.5,

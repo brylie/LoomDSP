@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub(crate) mod dashes;
 mod face_live;
 mod meter;
+mod port_meter;
 mod range_cell;
 mod sounding;
 mod xy;
@@ -1245,31 +1246,9 @@ impl ControlGeometry {
                     WidgetViewKind::Meter { clips, strip, .. } => {
                         let track = meter_track(rect, *clips && !*strip, style);
                         if *clips && !*strip {
-                            // A ring when off and a filled square when on, so
-                            // shape says it as well as colour (NFR-UX-03).
                             let centre = Point::new(rect.center_x(), rect.y + CLIP_ROW * 0.5);
-                            if values.get(module.id, index).is_some_and(|value| value.clip) {
-                                let side = style.canvas.controls.clip_lit;
-                                let lit = Rect::new(
-                                    Point::new(centre.x - side / 2.0, centre.y - side / 2.0),
-                                    Size::new(side, side),
-                                );
-                                shapes.push(Shape::new(
-                                    lit,
-                                    style.canvas.controls.clip_radius,
-                                    style.roles.warning,
-                                    Color::TRANSPARENT,
-                                    0.0,
-                                ));
-                            } else {
-                                shapes.push(circle(
-                                    centre,
-                                    style.canvas.controls.clip_ring,
-                                    Color::TRANSPARENT,
-                                    style.surfaces.tile_edge,
-                                    style.canvas.controls.clip_ring_edge,
-                                ));
-                            }
+                            let lit = value.is_some_and(|value| value.clip);
+                            shapes.push(clip_light(centre, lit, style));
                         }
                         let right = values.get(module.id, index).and_then(|value| value.right);
                         // Two channels sit either side of the mono bar's
@@ -1335,6 +1314,7 @@ impl ControlGeometry {
                             }
                         }
                     }
+                    WidgetViewKind::PortMeter { .. } => shapes.extend(port_meter::shapes(rect, value, style)),
                     WidgetViewKind::Shape { signal, .. } => {
                         // The signal colour of the output it describes, as a
                         // face's curve takes; dim text with none bound.
@@ -1675,6 +1655,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             | WidgetViewKind::Ring { .. }
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
+            | WidgetViewKind::PortMeter { .. }
             | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
@@ -1891,6 +1872,34 @@ pub(crate) fn meter_hold_centre(rect: Rect) -> Point {
     Point::new(rect.center_x(), rect.y + rect.height - GRID * 0.5)
 }
 
+/// A meter's clip light round `centre`: a ring when off and a filled square
+/// when on, so shape says it as well as colour (NFR-UX-03).
+fn clip_light(centre: Point, lit: bool, style: &Style) -> Shape {
+    let controls = &style.canvas.controls;
+    if lit {
+        let side = controls.clip_lit;
+        let square = Rect::new(
+            Point::new(centre.x - side / 2.0, centre.y - side / 2.0),
+            Size::new(side, side),
+        );
+        Shape::new(
+            square,
+            controls.clip_radius,
+            style.roles.warning,
+            Color::TRANSPARENT,
+            0.0,
+        )
+    } else {
+        circle(
+            centre,
+            controls.clip_ring,
+            Color::TRANSPARENT,
+            style.surfaces.tile_edge,
+            controls.clip_ring_edge,
+        )
+    }
+}
+
 /// The height of the row that holds a meter's clip light.
 pub(crate) const CLIP_ROW: f32 = GRID;
 
@@ -2037,6 +2046,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Ring { .. }
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
+        | WidgetViewKind::PortMeter { .. }
         | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum

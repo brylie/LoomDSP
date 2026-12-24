@@ -72,10 +72,11 @@ pub struct Live {
     /// Paired probes and state probes, for the XY scopes on screen, by what
     /// they read.
     pairs: BTreeMap<XyKey, ProbeId>,
-    /// Meter probes on the transport's phases, for the phase rings on
-    /// screen that read them (module-faces.md, A probe on the transport's
-    /// phases).
-    transport: BTreeMap<kudelma_core::ProbeTarget, ProbeId>,
+    /// Meter probes on what no output carries: what an audio output module
+    /// plays, for the meter in its port row (module-faces.md, The meter in a
+    /// port row), and the transport's phases, for the phase rings on screen
+    /// that read them (A probe on the transport's phases).
+    others: BTreeMap<kudelma_core::ProbeTarget, ProbeId>,
 }
 
 impl Live {
@@ -174,47 +175,56 @@ impl Live {
         }
     }
 
-    /// The probes this `Live` still owns: meters, then scopes, then the
-    /// transport's phases.
+    /// The probes this `Live` still owns: meters, then scopes, then what
+    /// no output carries.
     pub fn probes(&self) -> impl Iterator<Item = ProbeId> + '_ {
         self.meters
             .values()
             .chain(self.scopes.values())
-            .chain(self.transport.values())
+            .chain(self.others.values())
             .copied()
     }
 
-    /// The meter probe on a transport phase, if it has one.
-    pub fn transport_probe(&self, target: kudelma_core::ProbeTarget) -> Option<ProbeId> {
-        self.transport.get(&target).copied()
+    /// The meter probe on `target`, an output or not, if it has one.
+    pub fn meter_probe(&self, target: kudelma_core::ProbeTarget) -> Option<ProbeId> {
+        match target.output() {
+            Some(output) => self.probe(output),
+            None => self.other_probe(target),
+        }
     }
 
-    /// The probes on the transport's phases, for the telemetry thread's
+    /// The meter probe on a transport phase or on what an audio output
+    /// module plays, if it has one.
+    pub fn other_probe(&self, target: kudelma_core::ProbeTarget) -> Option<ProbeId> {
+        self.others.get(&target).copied()
+    }
+
+    /// The probes on what no output carries, for the telemetry thread's
     /// list of meters.
-    pub fn transport_probes(&self) -> impl Iterator<Item = ProbeId> + '_ {
-        self.transport.values().copied()
+    pub fn other_probes(&self) -> impl Iterator<Item = ProbeId> + '_ {
+        self.others.values().copied()
     }
 
-    /// Brings the probes on the transport's phases in line with `wanted`.
+    /// Brings the probes on what no output carries in line with `wanted`.
     /// Call it before [`Controller::commit`], as [`Live::sync`].
-    pub fn sync_transport(&mut self, controller: &mut Controller, wanted: &BTreeSet<kudelma_core::ProbeTarget>) {
+    pub fn sync_others(&mut self, controller: &mut Controller, wanted: &BTreeSet<kudelma_core::ProbeTarget>) {
         let stale: Vec<_> = self
-            .transport
+            .others
             .iter()
             .filter(|(target, probe)| !wanted.contains(target) || controller.probe(**probe).is_none())
             .map(|(&target, _)| target)
             .collect();
         for target in stale {
-            if let Some(probe) = self.transport.remove(&target) {
+            if let Some(probe) = self.others.remove(&target) {
                 let _ = controller.remove_probe(probe);
             }
         }
         for &target in wanted {
-            if self.transport.contains_key(&target) {
+            if self.others.contains_key(&target) {
                 continue;
             }
             if let Ok(probe) = controller.add_probe(target, ProbeKind::Meter) {
-                self.transport.insert(target, probe);
+                self.others.insert(target, probe);
             }
         }
     }

@@ -229,9 +229,12 @@ pub struct Widget {
     /// (panel-widgets.md, Joined boxes). The box to its right shows no
     /// caption of its own. Set with [`Widget::joined`].
     pub joined: Option<&'static str>,
-    /// The output whose jack this light stands beside, drawn as a lamp
-    /// cell in place of its own grid place (module-faces.md, The lamp
-    /// column, A lamp beside one jack). Set with [`Widget::beside`].
+    /// The port whose row this widget stands on, in place of its own grid
+    /// place: the output a light is a lamp cell beside (module-faces.md,
+    /// The lamp column, A lamp beside one jack), set with
+    /// [`Widget::beside`], or the port a meter shares its row with
+    /// (module-faces.md, The meter in a port row), set with
+    /// [`Widget::port_meter`].
     pub beside: Option<&'static str>,
     /// The input that decides over this toggle while a cable is in it, and
     /// the display value of the state it sets. Set with
@@ -964,6 +967,17 @@ impl Widget {
             beside: None,
             driven: None,
         }
+    }
+
+    /// A small stereo meter in the empty half of port `port`'s row, so it
+    /// takes no room on the panel (module-faces.md, The meter in a port
+    /// row). On an output it shows that output's level, and on the input of
+    /// an audio output module the level the module plays. The registry
+    /// refuses it where the other half holds a port, and on any other input.
+    pub const fn port_meter(port: &'static str) -> Self {
+        let mut meter = Self::meter(0, 0, port);
+        meter.beside = Some(port);
+        meter
     }
 
     /// A scope on output `output`: the signal over time, from a port probe
@@ -1797,7 +1811,8 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
-        // A lamp beside a jack takes no grid place (panel-widgets.md, Light).
+        // A lamp beside a jack takes no grid place (panel-widgets.md, Light),
+        // nor does a meter in a port row.
         if widget.beside.is_some() {
             return (0, 0);
         }
@@ -2165,7 +2180,12 @@ impl ModuleDescriptor {
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(port) = widget.beside {
-                self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+                let checked = if widget.kind == WidgetKind::Meter {
+                    self.check_port_meter(widget, port)
+                } else {
+                    self.check_port_lamp(widget, port)
+                };
+                checked.map_err(|problem| name(&problem))?;
             }
             if let Some(driven) = widget.driven {
                 self.check_driven(widget, driven).map_err(|problem| name(&problem))?;
@@ -2325,6 +2345,8 @@ impl ModuleDescriptor {
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
+            } else if widget.kind == WidgetKind::Meter && widget.beside.is_some() {
+                // `check_port_meter` has checked its port.
             } else if let WidgetKind::XyScope {
                 state: true, y, trail, ..
             } = widget.kind
@@ -2427,8 +2449,9 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            // A light beside a jack takes no room on the panel, so it
-            // overlaps nothing (module-faces.md, A lamp beside one jack).
+            // A light beside a jack or a meter in a port row takes no room
+            // on the panel, so it overlaps nothing (module-faces.md, A lamp
+            // beside one jack, The meter in a port row).
             for other in panel.widgets[..i]
                 .iter()
                 .filter(|other| widget.beside.is_none() && other.beside.is_none())

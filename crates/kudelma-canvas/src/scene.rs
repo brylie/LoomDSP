@@ -292,6 +292,14 @@ pub enum WidgetViewKind {
         /// (module-faces.md, The Levels face).
         strip: bool,
     },
+    /// A stereo meter in the empty half of a port's row, with its clip
+    /// light after it (module-faces.md, The meter in a port row).
+    PortMeter {
+        /// True when the port is an output, so the meter is in the left half.
+        output: bool,
+        /// The port whose row it is in, on its side.
+        port: usize,
+    },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].
     Scope {
@@ -541,6 +549,8 @@ impl WidgetView {
                 width, height, status, ..
             } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
+            // It stands in a port row, not on the panel's grid.
+            WidgetViewKind::PortMeter { .. } => (0, 0),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
@@ -602,6 +612,7 @@ impl WidgetView {
                     | WidgetViewKind::Ring { .. }
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
+                    | WidgetViewKind::PortMeter { .. }
                     | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
@@ -960,8 +971,12 @@ impl ModuleView {
 
     /// The meter with a clip light under a world point, by widget index.
     pub fn clip_meter_at(&self, point: Point) -> Option<usize> {
-        self.display_at(point)
-            .filter(|&i| matches!(self.panel.widgets[i].kind, WidgetViewKind::Meter { clips: true, .. }))
+        self.display_at(point).filter(|&i| {
+            matches!(
+                self.panel.widgets[i].kind,
+                WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::PortMeter { .. }
+            )
+        })
     }
 
     /// The face under a world point, by widget index: a double-click there
@@ -973,11 +988,17 @@ impl ModuleView {
     }
 
     /// The meter whose clip light is under a world point, by widget index. The
-    /// light takes the top grid row, so it is an easy target.
+    /// light takes the top grid row, or in a port row the meter's end, so it
+    /// is an easy target.
     pub fn clip_light_at(&self, point: Point) -> Option<usize> {
         self.clip_meter_at(point).filter(|&i| {
-            self.widget_bounds(i)
-                .is_some_and(|rect| point.y < rect.y + crate::controls::CLIP_ROW)
+            self.widget_bounds(i).is_some_and(|rect| {
+                if matches!(self.panel.widgets[i].kind, WidgetViewKind::PortMeter { .. }) {
+                    point.x >= rect.x + rect.width - TARGET
+                } else {
+                    point.y < rect.y + crate::controls::CLIP_ROW
+                }
+            })
         })
     }
 
@@ -993,6 +1014,9 @@ impl ModuleView {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
         if let Some(bounds) = self.lamp_widget_bounds(&widget.kind) {
             return bounds;
+        }
+        if let WidgetViewKind::PortMeter { output, port } = widget.kind {
+            return Some(self.port_meter_bounds(output, port));
         }
         let origin = self.panel_origin();
         let (w, h) = widget.size();

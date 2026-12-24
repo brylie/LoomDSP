@@ -62,7 +62,9 @@ pub static AUDIO_OUT: ModuleDescriptor = ModuleDescriptor {
     outputs: &[],
     params: &[],
     role: ModuleRole::AudioOutput,
-    panel: Panel::EMPTY,
+    // Its level, in the row of its one jack, so the tile stays as it was
+    // (module-faces.md, The meter in a port row).
+    panel: Panel::new(0, 0, &[kudelma_core::Widget::port_meter("in")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -148,6 +150,8 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
             kudelma_core::Widget::light(5, 0, "active"),
             kudelma_core::Widget::knob(8, 0, "gain"),
             kudelma_core::Widget::toggle(11, 0, "mute").lettered("Mute").high(3),
+            // After Gain and Mute, in the row of `out`.
+            kudelma_core::Widget::port_meter("out"),
         ],
     ),
     displays: &[kudelma_core::DisplaySpec {
