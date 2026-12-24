@@ -588,6 +588,9 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Wave(picture) => {
                     self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::Notes(picture) => {
+                    self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
                         .faces

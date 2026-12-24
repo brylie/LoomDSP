@@ -12,6 +12,7 @@ What a module tile shows between its ports and its controls, so a player can see
   - The Event lanes archetype's **lamp column** is **Agreed** and built for Step Select, the Selector, the Distributor, State Machine, Number to Bits, and Bits to Number ([The lamp column](#the-lamp-column)).
   - The taps face is **Implemented** with [#951](https://github.com/brylie/LoomDSP/issues/951) on the Delay, the Delay Line, the All-Pass, and the Reverb ([The taps face](#the-taps-face)). The Transfer curve's level form is **Implemented** for the Dynamics ([The level form](#the-level-form)). Its Tape form for the Delay is **Agreed** (Brylie, 2026-12-12; [The Tape form](#the-tape-form)).
   - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply, with no handles yet ([The time trace](#the-time-trace)).
+  - The Voice lanes archetype's **note picture** is **Agreed** (Brylie, 2026-12-24), and built for Note Hold, Note Variation, Strum, and Note Repeat. The Arpeggiator takes it too ([The note picture](#the-note-picture)).
   - Not built yet: the other six archetypes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
   - **Implemented with #946 and #947**, as Agreed at the M2.5 plan sign-off (2026-11-30): [A face on a tile](#a-face-on-a-tile), [A face as a panel widget](#a-face-as-a-panel-widget), the new wording of rule 1, [Modes](#modes), [The response curve's handle](#the-response-curves-handle), [Spectrum's face](#spectrums-face), [The band](#the-band), [Reading a face's whole state](#reading-a-faces-whole-state), [Reduced motion](#reduced-motion), [Divide near zero](#divide-near-zero), [Which phase ring is which](#which-phase-ring-is-which), [Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring), [One voice](#one-voice), steps 5 and 6 of [Choosing a face for a new module](#choosing-a-face-for-a-new-module), rule 8, the new wording of rules 2, 3, and 7 and of the Continuous redraw policy, and the acceptance criteria marked M2.5. The technical design beside them is Agreed at the same sign-off: the face's data, where its live values come from, its lookups, its frequency axis, and its nodes in [A face as a panel widget](#a-face-as-a-panel-widget), the face as a stop, the handle as a target, their rings, the hidden handle, and the WAI-ARIA departures in [A face as a focus stop](#a-face-as-a-focus-stop), how S is built and checked by ear, how a phase ring steps under reduced motion, how Divide's counts are kept, and open point 13. The Curve module's docked editor is not in M2.5. Questions still open are under [Open points](#open-points).
 - **Decision behind it:** [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md) (module anatomy and face archetypes), with [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md) (a face handle steps as its knob twin), building on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) and [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Colours: [ADR-0052](../adr/0052-signal-colour-and-shape.md).
@@ -49,7 +50,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Bounce, Fractal noise, Bit Reducer, Ring Modulator | The last few seconds: input faint, output bright, thresholds dashed | Thresholds and times on the trace | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
 | **Transfer curve** | Envelope, Amplifier, Dynamics, Crossfade, Phase Warp, Curve, Shaper, Drive | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
 | **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Quantise to Clock, Start and Reset Hub, Repeater, Shift Register, State Machine, Automaton, Polymeter | Gate blocks and trigger ticks per lane; a lamp per output | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
-| **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Voice Spread, Phrase, Fugue | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. |
+| **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Voice Spread, Phrase, Fugue; in its [note picture](#the-note-picture) form, the Arpeggiator, Note Hold, Note Variation, Note Repeat, and Strum | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. |
 | **Levels** | Mixer, Stereo Mixer, Level Meter, Audio In, Audio Out, Join, Split, MIDI Controller | Peak and average meters in dB; on a mixer, each fader's slot is its strip's meter ([The Levels face](#the-levels-face)); mute and solo state | Faders; a click mutes or solos | Continuous for the meters; the fader is On change | "Mixer. Saw minus 3 dB, Pad minus 6 dB muted, Drums 0 dB. Out peak minus 9 dB." Fader values on focus; meter values on request. | Meters keep their ballistics, as on every panel: a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)). A level history beside one takes the still snapshot. Faders and mutes move only when set. |
 | **Taps** | Delay Line, All-Pass, Delay, Reverb | Stems on a fixed log time axis, at their linear levels; faded stems for feedback repeats, and one falling line where they crowd; a band when modulation moves the time. Reverb: the pre-delay gap, early reflections as stems, the tail as an envelope falling to -60 dB at the decay and dimming by Damping, and a white edge that runs down it while sound comes in ([reverb](reverb.md#the-taps-face-for-the-reverb)). Agreed with #951: [The taps face](#the-taps-face). In the Delay's Tape mode, a loop of tape on a linear time axis, with a write head, a read head for each tap that glides and wobbles with the module, and echoes that travel along the tape and fade by the feedback ([The Tape form](#the-tape-form)) | Time along the axis; Feedback up and down; on Reverb, the decay point and the end of the pre-delay | On change. The band While playing, when modulation moves the time. The Tape form is Continuous while echoes are on its tape, its heads glide, or they wobble while the output sounds. | "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." ([delay](delay-effect.md#the-taps-face)). "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%." On focus and on change, the live part at most every 250 ms. | The band steps every 250 ms, as the response curve's does; a tempo ramp redraws at most every 250 ms; an edit redraws at once. The Tape form's tape is a still snapshot each second, labelled with its age; its heads hold still with no wobble, and a glide steps every 250 ms. |
 | **Structure** | Patch Input, Patch Output, the seven slot roles, a closed sub-patch | Boundary rails with port names; dashed slots with their role; a small map of what is inside | A module from the browser into a slot | Never | "Voice sub-patch. Inputs Pitch, Gate. Output Out. Filter slot: Ladder. Envelope slot: empty, passes through." On focus. | No change needed. |
@@ -905,6 +906,89 @@ A light may stand beside one output's jack (`Widget::light(..).beside(port)`) in
 - **Built for** Memory's Out (`state`, a level), the Counter's Wrap (`wrapped`, a trigger), and State Machine's Changed (`changed`, a trigger); and, with batch 7b, the trigger lamps of Clock and Clock Divide (Trigger), Quantise to Clock (Trigger, while Waiting stays on the panel), the Start and Reset Hub (Start, Stop, Reset), Repeater (Trigger), Span Phase (Trigger), Coupled Phases (Fire 1 to Fire 4, one lamp per jack, since each is its own output), Swept Sine (Done), Bounce (Bounce), Voronoi Field (Cross), Attractor and Iterated Map (Step), and Escape-Time Fractal (Escape); and the level lamps of Clock to Phase (Running) and the hub's Run, which has its own `run` display. Each panel loses the widget it held, and is laid out again with its rows centred. Span Phase's panel is 2 units wider, so "Bar number" is not cut beside the lamp. And the gate lamps, of the Gate kind: Gate Shaper (Gate), Key State (Held and Any), MIDI Note, Voice Assigner, and Arpeggiator (Gate, lit while any voice's gate is high), and Envelope Follower (Gate). Chord's gate light stays on the panel, since it names four states ("Lane is empty", "Waiting for play", "Off", "On") and a lamp only says on or off.
 - **A light that stays on the panel.** A light that does not say "this output is on now" keeps its own place: Quantise to Clock's Waiting, as no output is high while an event waits, and Audio In's Active, whose output is audio.
 
+### The note picture
+
+The Voice lanes archetype, for a module that takes notes in and sends other notes out. A player checks first what happens to a note, so the face draws the note that comes in and the notes that go out on one picture. Its kind of face is "note picture", so its accessible name is, for example, "Strum note picture, Up direction".
+
+**The marks**
+
+- Time runs from left to right, and pitch from bottom to top.
+- A note that comes in is a hollow bar with a `surfaces.text_dim` edge. A note that goes out is a filled bar in `roles.pitch`. Hollow against filled is the difference, so colour is never the only cue.
+- A note that sounds now is `faces.now`. Only the Arpeggiator draws one, and the two steps before it fade back to the pitch colour. With reduced motion there is no fade.
+- A bar's height is its velocity, never less than 3 px. A hollow bar is never less than 4.5 px, three times its edge. *Why:* any lower, its two edges meet and it looks filled. *Why height and not fading:* a faint bar falls under 3:1 on the well.
+
+**What it draws from**
+
+- The bars come from the module's own functions, the ones its `process` uses, on the control thread. So the picture is the sound.
+- They play an example, marked "Example". *Why an example:* the rule is what the player sets, and it shows with nothing playing. Every example note has a velocity of 100%:
+
+  | Module | Example | Held for |
+  |---|---|---|
+  | Note Hold, Note Variation, Note Repeat in Echo and Bounce | C4 | 100 ms |
+  | Note Repeat in Roll | C4 | The whole span, since Roll plays while the key is down |
+  | Strum | C4, E4, G4, C5, struck together | The whole span |
+  | Arpeggiator | C4, E4, G4 | The whole picture |
+
+  The notes are those of 12 equal, in any tuning. Scale steps are counted in the scale the module follows, the patch's active one or its own.
+- **A random choice** is the first one after a reset, from Seed: the first shuffle on Strum, the first eight steps on the Arpeggiator, and the first draw of voice 1 on Note Variation, whether or not Chance lets that note play. The module moves on from there as it plays, and the picture does not follow.
+- The Arpeggiator draws the held notes in place of the example while keys are down. They come from its module read-out ([telemetry](telemetry.md)), with the step that plays.
+
+**What redraws it.** A change of any setting it draws, of the sample rate, of the tempo or the quarter notes in a bar while Note sets a time, of the scale in force or the tuning while Scale steps is not 0, and of its own scale's cells. The Arpeggiator also redraws when the held notes change. It never redraws because the module plays.
+
+**A note that goes out as it came in** covers its hollow bar: the first note of Note Repeat and of Strum, and Note Variation's where the draws change nothing. This is intended. *Why:* it is the same note. An outline over it would add an edge that says nothing, and the dim outline has too little contrast on the pitch colour to be seen. Note Hold is the exception: its one pitch leaves room, so its key has a row of its own above the note, marked "in", and the two lengths are compared.
+
+**Modulation.** The bars show the settings as set. While an assignment moves the setting that a handle edits, a dashed vertical line in `roles.assignment` stands where the handle's place would be now, over the height of the plot, with a small filled triangle at its top. A dash means a live value and nothing else on this face, and the triangle tells the line apart without colour. With reduced motion it steps every 250 ms. The spoken line says the value now where it differs from the set one. *Why one line and not a second set of bars:* a solid and a dashed copy of up to 17 bars cannot be told apart, and the line says the one thing that moves. These modules have no input for a setting, so a cable moves one only through an assignment. A setting with no handle shows its modulation on its own control.
+
+**The pitch axis**
+
+- Note Hold has no pitch axis, only its two rows. On the others the axis runs over the whole octaves, from C to C, that hold every pitch drawn, the box included, with half a bar's height left free above and below. A lone C takes an octave on each side, so it sits in the middle. *Why whole octaves:* a small move looks small, and the picture changes its scale only when a note leaves it.
+- A full bar is 8 px high. Where two bars that sound at one time are closer than that, every full bar takes their distance less 1 px, down to 3 px. A softer bar is lower within the height that is left: the loudest takes the full height and silence keeps 3 px. Closer still, they overlap, and the spoken line and the readout count them.
+- Velocity is hard to read from a bar that has shrunk, so Note Repeat's readout says it in numbers: "Example: velocity 100% down to 24%". Roll does not fade, so its readout says "Example: while the key is held".
+- So the Arpeggiator over four octaves draws only its eight steps and the held stack, and Note Repeat's steep climbs only get flatter. Note Variation's box always fits its 3 units, since the axis takes in the whole box.
+- It holds during a drag, as the time span does.
+
+**The time axis**
+
+- It is linear on all five. *Why:* on a logarithmic axis even echoes crowd together and look like a bounce.
+- Strum's span holds four times Time, so the last note has room to sound. Roll's holds four gaps.
+- It spans the shortest of 100, 250 and 500 ms and 1, 2, 5 and 10 s that holds every bar. A bar is at least 4 px wide. It does not change during a drag. The span is written at the right end of the readout row.
+- A bar that goes past the longest span, or has no end, runs to the right edge and ends in a chevron. Copies that start past it share one chevron, at the height of the last bar drawn.
+- Two bars at one pitch, one after the other, keep 2 px between them: the first is drawn shorter, and its time stays as it is. *Why:* the last copies of a bounce run end to end and would read as one long note. Copies that start less than 4 px apart touch.
+- A handle past the end of the axis stands at the end, and the chevron's tip shows at least 2 px past it. There is no other arrow beside it.
+- Note Hold's span is always longer than its key, so "in" has room after the key.
+- The Arpeggiator's axis counts steps, eight of them. The readout says "8 steps shown".
+
+**Each module**
+
+| Module | In | Out | Handle | Its twin |
+|---|---|---|---|---|
+| Arpeggiator | The chord, stacked at the left of a dividing line | One bar a step, in Pattern's order over Octaves. Random draws the order that Seed gives | The end of the first step | Gate length |
+| Note Hold | One bar, the key | One bar, as long as the note lasts. With Latch on it ends in a chevron, and the readout says "Latched". In From input the two are equal, and the readout says "As played" | The end of the bar out. None in From input or with Latch on, where the key or the next key ends the note | Length, Note, or Factor, by mode |
+| Note Repeat | One bar | The note, then its copies, each lower in height by Repeat velocity and moved by Scale steps. Bounce changes the gaps by Ratio. Roll ends in a chevron | The start of the first copy | Time or Note, by mode |
+| Strum | Four bars that start together | Each bar's start moves right by Time, in Direction's order | The start of the second note | Time |
+| Note Variation | One bar | A box of the places where the note may start: Delay wide, Scale steps high each way. Its edge is a solid `surfaces.text_dim` line. One note inside it, from Seed | The box's right edge | Delay |
+
+- Note Variation's Chance and Velocity have no mark. Their knobs say them, and the spoken line does.
+- The handle is a raised square in `surfaces.cap` with a `roles.value` ring. Other faces use an orange disc. *Why a mark of its own:* the bars are in `roles.pitch`, which is close to the value orange, so an orange disc among them is hard to find. The square reads by its shape.
+- Nothing is faded to carry a meaning.
+- A whole-number setting has no handle ([A face as a panel widget](#a-face-as-a-panel-widget)).
+- Note is a choice, and its handle follows [A choice as a handle's twin](#a-choice-as-a-handles-twin). So Note is a select on Note Hold and Note Repeat.
+- Note Variation runs one copy for each voice. Its picture comes from the settings alone, so it is the same for every voice.
+
+**Size.** The face is as wide as the panel. Its picture is 5 units high on the Arpeggiator, Note Repeat and Strum, and 3 on Note Hold and Note Variation, with 1 more unit for its readout. The controls below keep their places.
+
+**Screen reader**
+
+- Arpeggiator: "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%." While keys are down: "Held: C4, E4, G4. Plays E4."
+- Note Hold: "Note Hold, Scaled. Each note lasts 3 times its key." With Latch on: "Latched: each note lasts until the next key."
+- Note Repeat: "Note Repeat, Echo. 4 repeats, 250 ms apart, each at 70% of the one before." Where Scale steps is not 0: "Each moves 2 scale steps up."
+- Strum: "Strum, Up. 30.0 ms between notes." In Random, Strum and the Arpeggiator add "Random, seeded."
+- Note Variation: "Note Variation. Plays 80% of notes, up to 100 ms late, up to 2 scale steps away." It names only the settings that change something.
+
+**Reduced motion.** The picture is still except for the Arpeggiator's note now, which moves at most every 250 ms.
+
+**Reduced zoom.** The bars stay. The span and the readouts drop.
+
 ### The Waveform face
 
 **Status:** Agreed (Brylie, 2026-12-18, with the module designer's brief; the module designer's answers, 2026-12-20). Built for the LFO, Sine, Saw, Triangle, and Pulse. Code: `FaceDraw::Waveform` in `kudelma-core`, `kudelma-canvas/src/face/wave.rs`, `kudelma-app/src/faces/wave.rs`, and the captured cycle in `kudelma-app/src/wave_capture.rs`. Not built yet: the LFO's four phase outputs as one band with phase symbols, and its Shape list drawing each shape before its name.
@@ -1143,6 +1227,19 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] Every role's input line keeps 3:1 on the well (`every_trace_input_line_keeps_three_to_one`).
 - [x] At the Reduced step only the module's own outputs go (`reduced_sends_the_outputs_only`).
 - [x] The words name the plot's lines and the lane, then each line's value or peak, and each lane's state and rises (`compare_names_its_inputs_and_its_gate`, `compare_says_its_values_and_its_gate`, `no_rise_says_it_did_not_rise`, `with_reduced_motion_a_time_trace_says_its_age_and_why`, `audio_says_its_peak_and_an_empty_line_says_nothing`, `each_line_reports_what_it_reads_now`).
+
+The note picture (Agreed):
+
+- [ ] The bars of each of the five modules equal the note-ons and note-offs the engine makes for the same settings and the same example, at block sizes 1 and 512.
+- [ ] The example notes are the ones in the table, and a random picture equals the engine's first notes after a reset.
+- [x] The picture changes with the tempo in Note mode, and with the scale in force while Scale steps is not 0; it stays the same object while the module plays.
+- [x] At the largest Scale steps, Note Variation's box lies inside its 3 units, and no bar is under 3 px high.
+- [x] Under an assignment on Strum's Time, the bars keep their places and the dashed line moves.
+- [x] Echo's gaps are drawn equal, and Bounce's change by Ratio.
+- [x] Each handle moves its twin as the twin's own arrow keys do, and is reached by keys alone.
+- [x] The span does not change during a drag.
+- [ ] The Arpeggiator's read-out allocates nothing on the audio thread.
+- [ ] Each of the five sheets is looked at by the module designer, at rest, driven, at Reduced zoom and with reduced motion.
 
 ## Decisions made for this spec
 

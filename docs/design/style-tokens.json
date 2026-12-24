@@ -8575,6 +8575,145 @@
         }
       }
     },
+    "notes": {
+      "$description": "A note picture's bars and marks (module-faces.md, The note picture).",
+      "bar": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The height of a bar at full velocity where nothing crowds it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "thin": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The least height of a bar, whatever its velocity.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "short": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The least width of a bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "apart": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The least room between two bars that sound together.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The least room between two bars of one pitch, one after the other, and how far the mark that a note goes on shows past the handle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A bar's corner radius.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "hollow": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The edge of a note that comes in, which is hollow.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "landing": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The edge of the box where a note may land. Solid, since a dashed line is a live value.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The ring round the handle, in the value colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "on": {
+        "$description": "The mark that a note goes on past the picture: how far it stands from the bar, then its width and its height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2.75, "unit": "px" },
+          "$description": "The mark that a note goes on past the picture: how far it stands from the bar, then its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The mark that a note goes on past the picture: how far it stands from the bar, then its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "2": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The mark that a note goes on past the picture: how far it stands from the bar, then its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "head": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The triangle at the top of the live line: its width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "bar": {
       "$description": "A bar face's beat cells (module-faces.md, The bar form).",
       "cell": {
@@ -9121,6 +9260,29 @@
           "$type": "dimension",
           "$value": { "value": 60, "unit": "px" },
           "$description": "A waveform face: width and height. As small as an oscillator's picture, 11 grid units across its tile and 4 high: a plot and a row for its voices' notes.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "notes": {
+        "$description": "A note picture with its row of words: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 165, "unit": "px" },
+          "$description": "A note picture with its row of words: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 60, "unit": "px" },
+          "$description": "A note picture with its row of words: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

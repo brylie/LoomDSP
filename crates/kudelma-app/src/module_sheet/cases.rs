@@ -206,6 +206,50 @@ const DELAY: &[Case] = &[
     ),
 ];
 
+/// Note Repeat's cases: copies that climb and fade in C major, a bounce, a
+/// roll, and a note length.
+const NOTE_REPEAT: &[Case] = &[
+    Case::of(
+        "8 repeats, 2 steps up in C major",
+        &[("repeats", Number(8.0)), ("scale_steps", Number(2.0))],
+    )
+    .in_major(),
+    Case::of(
+        "Bounce, 10 repeats, an LFO on Time",
+        &[("pattern", Choice("Bounce")), ("repeats", Number(10.0))],
+    )
+    .assigned("time"),
+    Case::of(
+        "Roll, 1/16, 1 step down",
+        &[
+            ("pattern", Choice("Roll")),
+            ("time_mode", Choice("Notes")),
+            ("note", Choice("1/16")),
+            ("scale_steps", Number(-1.0)),
+        ],
+    ),
+];
+
+/// Note Variation's cases: a box with a note in it, and the same with an LFO
+/// on Delay.
+const NOTE_VARIATION: &[Case] = &[
+    Case::of(
+        "80%, 100 ms, 30% softer, 2 steps",
+        &[
+            ("chance", Number(0.8)),
+            ("delay", Number(0.1)),
+            ("velocity", Number(0.3)),
+            ("scale_steps", Number(2.0)),
+        ],
+    )
+    .in_major(),
+    Case::of(
+        "100 ms, 4 steps, an LFO on Delay",
+        &[("delay", Number(0.1)), ("scale_steps", Number(4.0))],
+    )
+    .assigned("delay"),
+];
+
 /// The Delay Line's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
@@ -366,10 +410,12 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
+    (&note::REPEAT, NOTE_REPEAT),
+    (&note::VARIATION, NOTE_VARIATION),
     (&distort::drive::DRIVE, DRIVE),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
@@ -582,7 +628,8 @@ const NOTE_LENGTH: &[Case] = &[
 ];
 
 /// Note Hold's cases: [`NOTE_LENGTH`]'s, with lengths set in notes, as its
-/// note knob shows only then.
+/// note list shows only then, then a note longer than its key, one with an
+/// LFO, and a latched one (module-faces.md, The note picture).
 const HOLD: &[Case] = &[
     Case::of(
         "Note focused on 4 bars dotted",
@@ -594,6 +641,18 @@ const HOLD: &[Case] = &[
         &[("length_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
     )
     .control("note"),
+    Case::of(
+        "Scaled, 3 times, the handle hovered",
+        &[("length_mode", Choice("Scaled")), ("factor", Number(3.0))],
+    )
+    .hovered("factor"),
+    Case::of(
+        "Notes, 1/8 at 90 BPM, an LFO on Note",
+        &[("length_mode", Choice("Notes")), ("note", Choice("1/8"))],
+    )
+    .at(90.0)
+    .assigned("note"),
+    Case::of("Latched", &[("latch", Number(1.0))]),
 ];
 
 /// Drive's cases: a knob armed for MIDI learn, to set beside a symbol cell

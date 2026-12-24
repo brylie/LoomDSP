@@ -11,7 +11,7 @@ pub mod phaser;
 pub mod reverb;
 pub mod ring;
 pub mod subharmonic;
-mod time_text;
+pub(crate) mod time_text;
 
 /// The top of an effect's Output: +12 dB as a linear gain (ADR-0076,
 /// rule 2).

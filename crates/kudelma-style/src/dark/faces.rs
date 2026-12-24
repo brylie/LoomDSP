@@ -2,7 +2,7 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
-    FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
+    FaceLegend, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
 };
 
 use super::hex;
@@ -115,6 +115,19 @@ pub(crate) const FACES: Faces = Faces {
         dot: 9.0,
         dot_edge: 1.5,
     },
+    notes: FaceNotes {
+        bar: 8.0,
+        thin: 3.0,
+        short: 4.0,
+        apart: 1.0,
+        clear: 2.0,
+        radius: 2.0,
+        hollow: 1.5,
+        landing: 1.5,
+        ring: 2.0,
+        on: [2.75, 4.0, 8.0],
+        head: 8.0,
+    },
     bar: FaceBar {
         cell: 36.0,
         gap: 4.0,
@@ -162,6 +175,7 @@ pub(crate) const FACES: Faces = Faces {
         contour: [160.0, 64.0],
         band_plot: 40.0,
         waveform: [165.0, 60.0],
+        notes: [165.0, 60.0],
         bar: [120.0, 64.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],

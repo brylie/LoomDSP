@@ -17,6 +17,7 @@ impl ModuleDescriptor {
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
+            FaceDraw::Notes(_) => self.check_notes_draw(face)?,
             FaceDraw::Body {
                 glow,
                 swing,
@@ -105,13 +106,7 @@ impl ModuleDescriptor {
 
     /// Checks a taps face: its time axis, the displays it reads, and its handles.
     fn check_taps_draw(&self, face: &FaceSpec) -> Result<(), String> {
-        let FaceDraw::Taps {
-            axis,
-            choice_place,
-            edge,
-            ..
-        } = face.draws
-        else {
+        let FaceDraw::Taps { axis, edge, .. } = face.draws else {
             return Ok(());
         };
         if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
@@ -142,7 +137,12 @@ impl ModuleDescriptor {
                 ));
             }
         }
-        if choice_place.is_some()
+        self.check_choice_place(face)
+    }
+
+    /// Checks that a face which places choices has a handle on one.
+    fn check_choice_place(&self, face: &FaceSpec) -> Result<(), String> {
+        if face.choice_place().is_some()
             && !face.handles.iter().any(|h| {
                 self.param_index(h.along)
                     .is_some_and(|i| !self.params[i].options.choices.is_empty())
@@ -151,6 +151,29 @@ impl ModuleDescriptor {
             return Err("places choices, but no handle is on a choice".to_string());
         }
         Ok(())
+    }
+
+    /// Checks a note picture: each handle moves along time only, and its own
+    /// scale is a pattern slot of the module.
+    fn check_notes_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Notes(draw) = face.draws else {
+            return Ok(());
+        };
+        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some() || h.level) {
+            return Err(format!(
+                "handle on `{}`: a note picture's handle moves along time only",
+                handle.along
+            ));
+        }
+        if let Some(slot) = draw.own_scale
+            && !self
+                .data
+                .iter()
+                .any(|data| data.name == slot && matches!(data.kind, crate::DataKind::Pattern(_)))
+        {
+            return Err(format!("own scale in `{slot}`: no such pattern slot"));
+        }
+        self.check_choice_place(face)
     }
 
     /// Checks a contour face: its stages, the displays it reads, and its handles.

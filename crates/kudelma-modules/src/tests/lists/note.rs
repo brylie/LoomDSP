@@ -22,6 +22,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(note::STRUM, "direction"),
     param!(note::STRUM, "mode"),
     param!(note::HOLD, "length_mode"),
+    param!(note::HOLD, "note"),
     param!(note::HOLD, "latch"),
     param!(note::HOLD, "mode"),
     param!(note::ARPEGGIATOR, "read"),
@@ -29,6 +30,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(note::ARPEGGIATOR, "mode"),
     param!(note::REPEAT, "pattern"),
     param!(note::REPEAT, "time_mode"),
+    param!(note::REPEAT, "note"),
     param!(note::REPEAT, "mode"),
 ];
 

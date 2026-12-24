@@ -236,6 +236,7 @@ pub use descriptor::{LampCells, LampLit, LampWords, LampsDraw};
 pub use descriptor::{LinkEnd, ModuleRole};
 pub use descriptor::{MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook};
 pub use descriptor::{Magnitude, ResponsePeaks};
+pub use descriptor::{NOTE_SPANS, NoteBar, NoteBox, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput};
 pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};

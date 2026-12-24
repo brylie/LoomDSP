@@ -1052,6 +1052,7 @@ fn update_live_shapes(
                 let moved = params.iter().map(|&(_, param)| param);
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
+                face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
                 if let Some(points) = face_fill::modulated(face, node, controller, live) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
@@ -1103,6 +1104,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1239,7 +1241,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
-                    | kudelma_core::FaceDraw::TimeTrace(_),
+                    | kudelma_core::FaceDraw::TimeTrace(_)
+                    | kudelma_core::FaceDraw::Notes(_),
                 )
                 | None => {
                     continue;
@@ -1279,7 +1282,10 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                let face = w.face_spec().filter(|face| face.reads.is_empty())?;
+                // A note picture has no band: its live line shows what moves.
+                let face = w
+                    .face_spec()
+                    .filter(|face| face.reads.is_empty() && !matches!(face.draws, kudelma_core::FaceDraw::Notes(_)))?;
                 let moved: Vec<usize> = face
                     .handles
                     .iter()
@@ -1330,7 +1336,8 @@ pub type TempoReadings<'a> = (
 );
 
 /// The faces whose picture follows the tempo, by module and widget: those
-/// with `FaceDraw::Taps::beats`, the Delay's.
+/// with `FaceDraw::Taps::beats`, the Delay's, and the note pictures whose
+/// time is a note length.
 fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
     graph.nodes().flat_map(|(id, node)| {
         node.descriptor
@@ -1340,7 +1347,9 @@ fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, u
             .enumerate()
             .filter_map(move |(index, w)| {
                 let face = w.face_spec()?;
-                matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
+                let follows = matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. })
+                    || crate::faces::notes::follows_tempo(face, node);
+                follows.then_some((id, index))
             })
     })
 }
@@ -1398,6 +1407,18 @@ pub fn update_tempo_faces(
         let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
             continue;
         };
+        if let kudelma_core::FaceDraw::Notes(_) = face.draws {
+            let face = (id, node, index, face);
+            face_fill::fill_notes(
+                values,
+                controller,
+                hierarchy,
+                face,
+                tempo,
+                (None, ramped_from.is_some()),
+            );
+            continue;
+        }
         let read = reading(id.0, index);
         fill_face(
             values,

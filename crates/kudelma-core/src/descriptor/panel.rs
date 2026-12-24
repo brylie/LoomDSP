@@ -2456,13 +2456,7 @@ impl ModuleDescriptor {
         }
         // A face that places each choice may have a handle on a choice
         // (module-faces.md, A choice as a handle's twin).
-        let places_choices = matches!(
-            face.draws,
-            FaceDraw::Taps {
-                choice_place: Some(_),
-                ..
-            }
-        );
+        let places_choices = face.choice_place().is_some();
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {

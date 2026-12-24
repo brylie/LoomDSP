@@ -18,6 +18,7 @@ pub mod body;
 pub mod chain;
 pub mod contour;
 pub mod lamps;
+pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
 pub mod taps;
@@ -127,6 +128,9 @@ pub enum Archetype {
         /// the face taller at its smallest.
         lane: bool,
     },
+    /// The notes that go in and the notes that come out (module-faces.md,
+    /// The note picture).
+    Notes,
 }
 
 impl Archetype {
@@ -146,6 +150,7 @@ impl Archetype {
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Waveform => DARK.faces.min.waveform,
+            Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
         }
@@ -164,7 +169,8 @@ impl Archetype {
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Waveform
-            | Self::TimeTrace { .. } => 0,
+            | Self::TimeTrace { .. }
+            | Self::Notes => 0,
         }
     }
 }
@@ -347,6 +353,8 @@ pub enum FacePicture {
     /// A waveform face's 0 line, guide, handle marks, and notes; its cycle
     /// is the face's one curve.
     Wave(wave::WavePicture),
+    /// A note picture's bars, its box, and its words.
+    Notes(notes::NotesPicture),
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
     /// in the trace buffer, so the still picture is the well alone.
     TimeTrace,
@@ -538,7 +546,8 @@ impl FaceLayout {
             | Archetype::Body
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
-            | Archetype::Waveform => Self::new(rect, face),
+            | Archetype::Waveform
+            | Archetype::Notes => Self::new(rect, face),
         }
     }
 
@@ -622,7 +631,8 @@ impl FaceLayout {
             | Archetype::Chain
             | Archetype::Body
             | Archetype::Contour { .. }
-            | Archetype::Transfer { .. } => self.at(place.x, place.y),
+            | Archetype::Transfer { .. }
+            | Archetype::Notes => self.at(place.x, place.y),
         }
     }
 
@@ -875,6 +885,17 @@ pub(crate) fn build(
             );
             return;
         }
+        FacePicture::Notes(picture) => {
+            notes::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+            return;
+        }
         FacePicture::Contour(picture) => {
             contour::build(
                 layout,
@@ -1061,6 +1082,9 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     if let FacePicture::Contour(picture) = &value.picture {
         return contour::handle_discs(layout, value, picture, style);
     }
+    if let FacePicture::Notes(_) = &value.picture {
+        return notes::handle_marks(layout, value, style);
+    }
     if let FacePicture::Wave(picture) = &value.picture {
         return wave::handle_marks(layout, value, picture, style);
     }
@@ -1107,6 +1131,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::Response | FacePicture::Body(_) | FacePicture::Transfer(_) => {
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
+        FacePicture::Notes(_) => notes::handle_mark(layout, *place, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)

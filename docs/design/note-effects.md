@@ -99,7 +99,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 | Outputs | `pitch`, `gate`, `velocity`. |
 | Parameters | `chance`: 0 to 1, shown as a percent, default 1. `delay`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0. `velocity`: 0 to 1, shown as a percent, default 0. `scale_steps`: whole 0 to 7, default 0. `seed` ([rule 7](#rules)). `scale`: 0 Patch (default), 1 Own (rule 5). |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
-| Panel | Knobs for `chance`, `delay`, and `velocity` in a row; `scale_steps` and `seed` as numbers 6 units wide below, a row apart so their captions do not run into the knobs'. 18 × 3. `scale` in the inspector, as on Chord. |
+| Panel | The [note picture](module-faces.md#the-note-picture) across the top, 18 × 4. Under it one row: knobs for `chance`, `delay`, and `velocity`, then `scale_steps` and `seed` as numbers. 18 × 7. `scale` in the inspector, as on Chord. |
 
 - **Each rise draws four numbers,** one from each of four streams, in the order chance, delay, velocity, pitch, on every rise, whether the note plays or not. *Why every draw every time:* the sequence stays in step with the notes, so lowering `chance` does not reshuffle the pitches and delays of the notes that still play.
 - **`chance`:** the note plays when its draw is below `chance`. At 1 every note plays; at 0 none does. A note that does not play changes no output: its gate stays low and its fall does nothing.
@@ -135,7 +135,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 | Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
 | Outputs | The five note outputs. |
 | Parameters | `length_mode`: 0 From input (default), 1 Seconds, 2 Notes, 3 Scaled. `length`: 0.001 to 10 s, logarithmic, default 0.25 (Seconds only). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/4 (Notes only). `factor`: 1 to 8, default 2 (Scaled only). `latch`: 0 Off (default), 1 On. `voices` default 8, `mode` default Oldest. |
-| Panel | `length_mode`, `latch`, and `mode` as selects on the top row; `length`, `note` (captioned "Length"), and `factor` as knobs below, of which one shows by the mode, and `voices` as a number 6 units wide. 22 × 3. |
+| Panel | The [note picture](module-faces.md#the-note-picture) across the top, 16 × 4. Under it `length_mode` and `mode` as selects. On the last row `length` and `factor` as knobs or `note` (captioned "Length") as a select, of which one shows by the mode, then `voices` as a number and `latch` as a switch. 16 × 10. |
 
 - **A note is keyed by its pitch,** not by its input voice: its `NoteId` is the pitch's bits, as on Chord. *Why:* a held note outlives its key, and the source upstream gives that input voice to the next key. A key pressed again on a pitch that still sounds retriggers its voice (polyphony, rule 22) and does not play it twice. Two keys down on one pitch hand the note to the later key: the note follows that key, and the earlier key's release does nothing.
 - **How long a note lasts,** by `length_mode`, decided on its rise (rule 3):
@@ -158,7 +158,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 | Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default 0). |
 | Outputs | The five note outputs. |
 | Parameters | `time`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0.03. `direction`: 0 Up (default), 1 Down, 2 Alternate, 3 Random. `seed` (rule 7, Random only). `voices` default 8, `mode` default Oldest. |
-| Panel | `direction` and `mode` as selects and `time` as a knob on the top row; `voices` and `seed` as numbers 6 units wide below, `seed` shown for Random. 12 × 6. |
+| Panel | The [note picture](module-faces.md#the-note-picture) across the top, 12 × 6. Under it `direction` and `mode` as selects in a row, then `time` as a knob and `seed` and `voices` as numbers, `seed` shown for Random. 12 × 12. |
 
 - **A chord is the notes whose keys rise on one frame.** *Why one frame:* Chord, a sequencer, and a step source send a chord on one frame, and a chord played by hand is already spread by the hand. Notes that rise on later frames start a chord of their own. A single note is a chord too, so it turns Alternate.
 - **Each note is its input voice's note,** as on Voice assigner ([polyphony](polyphony.md), rule 22): a key pressed again on its voice retriggers that note.
@@ -205,7 +205,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 | Outputs | The five note outputs. |
 | Parameters | `pattern`: 0 Echo (default), 1 Roll, 2 Bounce. `time_mode`: 0 Seconds (default), 1 Notes. `time`: 0.01 to 2 s, logarithmic, default 0.25 (Seconds). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/8 (Notes). `repeats`: whole 1 to 16, default 4 (Echo and Bounce). `velocity`: 0 to 1, shown as a percent, default 0.7. `ratio`: 0.5 to 2, default 0.75 (Bounce). `scale_steps`: whole −7 to 7, default 0. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `scale`: 0 Patch (default), 1 Own (rule 5). `voices` default 8, `mode` default Oldest. |
 | Data | `scale`: as on Pitch math (Own only). |
-| Panel | `pattern`, `time_mode`, and `mode` as selects on the top row; `time` and `note` (captioned "Time", one shown by the mode), `velocity`, `ratio`, and `gate_length` as knobs; `repeats`, `scale_steps`, and `voices` as numbers 6 units wide on the last row. 18 × 9. `scale` in the inspector. |
+| Panel | The [note picture](module-faces.md#the-note-picture) across the top, 18 × 6. Under it `pattern`, `time_mode`, and `mode` as selects in a row; `repeats`, `scale_steps`, and `voices` as numbers 6 units wide; and on the last row `time` as a knob or `note` (captioned "Time") as a select, one shown by the mode, then `velocity`, `ratio`, and `gate_length` as knobs. 18 × 15. `scale` in the inspector. |
 
 - **Every setting is read on the input note's rise** (rule 3), so a repeat's times, pitch, and velocity are fixed when its note starts. The gap is `time`, or `note` at the tempo of the rise frame.
 - **Echo:** the input note plays as it is. Then `repeats` copies start at 1, 2, ... gaps after its rise.
