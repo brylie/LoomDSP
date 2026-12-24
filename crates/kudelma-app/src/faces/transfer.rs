@@ -122,6 +122,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             name: String::new(),
             output: 0,
             points,
+            columns: Vec::new(),
         }],
         picture: FacePicture::Transfer(picture),
         falls: falling,

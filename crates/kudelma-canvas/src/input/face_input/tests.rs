@@ -661,6 +661,7 @@ fn the_legend_names_each_drawn_response_in_its_slot() {
         name: String::new(),
         output,
         points: crate::face::FaceCurve::even(&[0.5; 9]),
+        columns: Vec::new(),
     };
     values.set(
         1,
@@ -722,6 +723,7 @@ fn the_handle_stays_over_a_thicker_curve() {
                     name: String::new(),
                     output: 0,
                     points: crate::face::FaceCurve::even(&[0.5; 9]),
+                    columns: Vec::new(),
                 }],
                 handles: vec![MIDDLE],
                 ..FaceValue::default()

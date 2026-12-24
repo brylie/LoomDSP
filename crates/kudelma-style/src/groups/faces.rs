@@ -121,6 +121,10 @@ crate::group! {
         focus_width: Stroke,
         /// The line styles that tell a face's responses apart (H2).
         lines: (CurveLines),
+        /// How strongly the span between a crowded curve's lowest and
+        /// highest levels is filled: decoration, as its line and its edges
+        /// carry the levels (module-faces.md, A curve with many teeth).
+        fill_alpha: Ratio,
         /// How far in from the plot's right edge a line that runs past it
         /// starts to fade out, so it reads as going on, not as cut off.
         fade: Size,

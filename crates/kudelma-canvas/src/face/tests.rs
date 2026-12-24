@@ -299,6 +299,7 @@ fn flat(output: usize, height: f32) -> FaceCurve {
         name: format!("Output {output}"),
         output,
         points: FaceCurve::even(&[height; 97]),
+        columns: Vec::new(),
     }
 }
 
@@ -696,6 +697,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -792,6 +794,7 @@ fn no_part_of_a_face_is_white() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
