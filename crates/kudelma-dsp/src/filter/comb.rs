@@ -239,7 +239,7 @@ pub fn turns(
     let s = Settings::new(form, frequency_hz, amount, damping, sample_rate);
     let pole = f64::from(s.pole);
     let to_hz = f64::from(sample_rate) / core::f64::consts::TAU;
-    let highest = f64::from(highest_hz.min(sample_rate * 0.5));
+    let highest = highest_hz.min(sample_rate * 0.5);
     // The phase the delayed path turns by at `omega`. It only rises, because
     // the line is longer than the damping filter's phase ever falls by.
     let turned = move |omega: f64| omega * s.line_samples + damper_delay(pole, omega) * omega;
@@ -262,10 +262,11 @@ pub fn turns(
                 }
             }
             from = high;
-            high * to_hz
+            // Rounded before it is compared, so a turn at the highest
+            // frequency itself is kept.
+            (high * to_hz) as f32
         })
         .take_while(move |&hz| hz <= highest)
-        .map(|hz| hz as f32)
 }
 
 #[cfg(test)]

@@ -795,6 +795,18 @@ fn the_registry_refuses_each_bad_face() {
     };
     static TWICE_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &TWICE), Widget::knob(0, 4, "cutoff")];
     refused(&WHOLE, &TWICE_PANEL, 7, "on two axes");
+    // Two parameters on one axis that can both show.
+    static BOTH_SHOW: FaceSpec = FaceSpec {
+        handles: &[Handle::either("cutoff", "gain", "time")],
+        ..FACE
+    };
+    static BOTH_SHOW_PANEL: [Widget; 4] = [
+        Widget::face(0, 0, 9, 4, &BOTH_SHOW),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+        Widget::knob(6, 4, "time"),
+    ];
+    refused(&FLAT_HZ, &BOTH_SHOW_PANEL, 7, "only in modes that hide the first");
     // No knob twin for the across parameter.
     static NO_TWIN: [Widget; 2] = [Widget::face(0, 0, 8, 4, &FACE), Widget::knob(0, 4, "cutoff")];
     refused(&WHOLE, &NO_TWIN, 7, "needs a knob twin");

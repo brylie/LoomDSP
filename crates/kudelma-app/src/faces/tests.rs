@@ -565,8 +565,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 7,
-        "SVF, One-Pole, Ladder, EQ, Crossover, Spectrum, and Formant"
+        faces[0], 9,
+        "SVF, One-Pole, Ladder, Slope, Comb, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
         faces[1], 8,
@@ -1602,4 +1602,86 @@ fn formant_ticks_each_peak() {
     let flat = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(flat.ticks, shown.ticks);
     assert!(eq(&[]).ticks.is_empty());
+}
+
+/// What the Comb Filter's face shows with `params` set.
+fn comb(params: &[(&str, f32)]) -> FaceValue {
+    let (mut controller, comb) = one(&filter::comb::COMB);
+    for &(param, to) in params {
+        controller.set_param_named(comb, param, to).unwrap();
+    }
+    let node = controller.graph().node(comb).unwrap();
+    value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false)
+}
+
+/// The Comb Filter's handle goes up and down by Feedback in Peaks and by
+/// Depth in Notches, and the readouts name the one in use only
+/// (filters.md, rule 20).
+#[test]
+fn the_combs_handle_takes_the_modes_own_amount() {
+    let set = [("feedback", -0.5), ("depth", 0.75)];
+    for (form, label, hidden, y) in [(0.0, "Feedback", 2, 0.25), (1.0, "Depth", 1, 0.75)] {
+        let shown = comb(&[("form", form), set[0], set[1]]);
+        assert_eq!(shown.handles.len(), 1);
+        assert!(shown.handles[0].shown);
+        assert!((shown.handles[0].y - y).abs() < 1e-3, "{label}: {:?}", shown.handles[0]);
+        let labels: Vec<&str> = shown.readouts.iter().map(|(label, _)| label.as_str()).collect();
+        assert_eq!(labels.len(), 3, "one for each axis: {labels:?}");
+        assert_eq!((labels[0], labels[3 - hidden]), ("Frequency", label));
+        assert_eq!(shown.readouts[hidden], (String::new(), String::new()));
+    }
+}
+
+/// Every peak of a Comb Filter reaches its full level on its face, 0 dB with
+/// no damping, however close the teeth are, and the columns reach down to
+/// its floors, so no tooth is missed (module-faces.md, A curve with many
+/// teeth).
+#[test]
+fn the_combs_teeth_are_all_drawn() {
+    let zero = height(0.0, [-48.0, 24.0]);
+    for frequency in [20.0, 220.0, 5_000.0] {
+        let shown = comb(&[("frequency", frequency), ("feedback", 0.9), ("damping", 0.0)]);
+        let curve = &shown.curves[0];
+        assert!(
+            curve.points.windows(2).all(|pair| pair[0][0] < pair[1][0]),
+            "left to right"
+        );
+        assert_eq!(curve.columns.len(), teeth::COLUMNS, "a fixed count, however many teeth");
+        assert!(curve.points.len() <= teeth::COLUMNS + 2);
+        for peak in 1..=(20_000.0 / frequency) as usize {
+            let x = axis_position(frequency * peak as f32);
+            let column = curve
+                .columns
+                .iter()
+                .find(|column| x <= column[1])
+                .unwrap_or(&curve.columns[teeth::COLUMNS - 1]);
+            assert!(
+                (column[3] - zero).abs() < 1e-3,
+                "{frequency} Hz, peak {peak}: {column:?}"
+            );
+        }
+        // A floor is 0.1 / 1.9 of a peak, -25.6 dB.
+        let floor = height(20.0 * (0.1f32 / 1.9).log10(), [-48.0, 24.0]);
+        let x = axis_position(frequency * 1.5);
+        let column = curve.columns.iter().find(|column| x <= column[1]).unwrap();
+        assert!((column[2] - floor).abs() < 1e-3, "{frequency} Hz: {column:?}, {floor}");
+    }
+}
+
+/// The Slope Filter's handle lies on its curve, 3 dB down at the cutoff at
+/// every slope (filters.md, rule 14).
+#[test]
+fn the_slope_filters_handle_is_on_its_curve() {
+    let (mut controller, slope) = one(&filter::slope::SLOPE);
+    let expected = height(-3.01, [-48.0, 24.0]);
+    for response in [0.0, 1.0] {
+        for steep in [0.0, 1.0, 2.0, 3.0] {
+            controller.set_param_named(slope, "response", response).unwrap();
+            controller.set_param_named(slope, "slope", steep).unwrap();
+            let node = controller.graph().node(slope).unwrap();
+            let shown = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
+            assert!((shown.handles[0].y - expected).abs() < 2e-3, "{:?}", shown.handles[0]);
+            assert!(shown.curves[0].columns.is_empty(), "one line, no fill");
+        }
+    }
 }

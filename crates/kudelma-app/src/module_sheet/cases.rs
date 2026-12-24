@@ -234,6 +234,26 @@ const FORMANT: &[Case] = &[Case::of(
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
 
+/// The Comb Filter's cases: teeth so close that the face fills them, the
+/// same with damping, and the peaks an octave down that a negative Feedback
+/// gives (module-faces.md, A curve with many teeth; filters.md, rule 20).
+const COMB: &[Case] = &[
+    Case::of("Crowded: 20 Hz", &[("frequency", Number(20.0))]),
+    Case::of(
+        "Crowded and damped: 60 Hz, Damping 50%",
+        &[("frequency", Number(60.0)), ("damping", Number(0.5))],
+    ),
+    Case::of("Feedback -90%", &[("feedback", Number(-0.9))]),
+    Case::of(
+        "Notches, 1 kHz, Depth 50%",
+        &[
+            ("form", Choice("Notches")),
+            ("frequency", Number(1_000.0)),
+            ("depth", Number(0.5)),
+        ],
+    ),
+];
+
 /// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
 /// place, and Amount and Offset at their main use, upside down, flat, and
 /// pushed past 1, where the preview draws the part past 1 at its edge.
@@ -366,7 +386,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -386,6 +406,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
+    (&filter::comb::COMB, COMB),
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
     (&route::SEND, SEND),

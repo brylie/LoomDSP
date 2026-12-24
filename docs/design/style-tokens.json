@@ -7767,6 +7767,16 @@
           }
         }
       },
+      "fill_alpha": {
+        "$type": "number",
+        "$value": 0.35,
+        "$description": "How strongly the span between a crowded curve's lowest and highest levels is filled: decoration, as its line and its edges carry the levels (module-faces.md, A curve with many teeth).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
       "fade": {
         "$type": "dimension",
         "$value": { "value": 24, "unit": "px" },
