@@ -1210,7 +1210,14 @@ impl crate::App {
             .face_trace(module, widget)
             .map(|trace| trace.now.as_slice())
             .unwrap_or_default();
-        time_trace::live_words(d, draw.lines, now)
+        let adds = time_trace::added_by_cable(d, draw.lines, node, |port| {
+            let to = kudelma_core::InputRef {
+                module: kudelma_core::ModuleId(module),
+                port,
+            };
+            self.session.controller.graph().source_of(to).is_some()
+        });
+        time_trace::live_words(d, draw.lines, now, &adds)
     }
 
     /// A measured face's description: its words from the spectrum now,

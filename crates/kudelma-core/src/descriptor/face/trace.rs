@@ -54,6 +54,9 @@ pub struct TraceLine {
     pub from: TraceFrom,
     /// How it is drawn.
     pub look: TraceLook,
+    /// A parameter whose set value is added to the line, as Compare's
+    /// Threshold is to B, so the line shows the level the module uses.
+    pub plus: Option<&'static str>,
 }
 
 impl TraceLine {
@@ -62,6 +65,7 @@ impl TraceLine {
         Self {
             from: TraceFrom::Input(name),
             look: TraceLook::Faint,
+            plus: None,
         }
     }
 
@@ -70,6 +74,7 @@ impl TraceLine {
         Self {
             from: TraceFrom::Output(name),
             look: TraceLook::Bright,
+            plus: None,
         }
     }
 
@@ -79,6 +84,7 @@ impl TraceLine {
         Self {
             from: TraceFrom::Input(name),
             look: TraceLook::Bright,
+            plus: None,
         }
     }
 
@@ -87,7 +93,14 @@ impl TraceLine {
         Self {
             from: TraceFrom::Input(name),
             look: TraceLook::Threshold,
+            plus: None,
         }
+    }
+
+    /// The same line, with the set value of parameter `param` added.
+    pub const fn plus(mut self, param: &'static str) -> Self {
+        self.plus = Some(param);
+        self
     }
 
     /// A lane under the plot from a port.
@@ -95,6 +108,7 @@ impl TraceLine {
         Self {
             from,
             look: TraceLook::Lane,
+            plus: None,
         }
     }
 }
@@ -231,6 +245,11 @@ impl TraceDraw {
             };
             if !found {
                 return Err(format!("a time trace draws `{}`: no such port", line.from.port()));
+            }
+            if let Some(param) = line.plus
+                && !d.params.iter().any(|p| p.name == param)
+            {
+                return Err(format!("a time trace adds `{param}` to a line: no such parameter"));
             }
         }
         let out = |line: &&TraceLine| matches!(line.from, TraceFrom::Output(_));

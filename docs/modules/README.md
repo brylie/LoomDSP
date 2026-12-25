@@ -128,7 +128,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Add](core.math.add.md) | `core.math.add` | Adds two signals. To add a fixed amount, use Depth and Offset's offset or a Constant. |
 | [Bits to Number](core.logic.from-bits.md) | `core.logic.from-bits` | Turns one gate per bit into a number from 0 to 1: the code of the high bits, divided by 2 to the power of the bits. |
-| [Compare](core.logic.compare.md) | `core.logic.compare` | Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter. |
+| [Compare](core.logic.compare.md) | `core.logic.compare` | Compares A with a level, B plus Threshold: a gate while A is above, below, equal to, or near the level, or one short pulse when A crosses it, with hysteresis to stop chatter. |
 | [Constant](core.math.constant.md) | `core.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
 | [Convert](core.math.convert.md) | `core.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](core.math.divide.md) | `core.math.divide` | Divides signal A by signal B. Outputs 0 while B is near zero. |

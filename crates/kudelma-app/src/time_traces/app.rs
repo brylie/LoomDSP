@@ -35,6 +35,7 @@ impl App {
                             source,
                             look: line.look,
                             output: line.output,
+                            offset: line.offset,
                         })
                     })
                     .collect::<Option<Vec<_>>>()?;

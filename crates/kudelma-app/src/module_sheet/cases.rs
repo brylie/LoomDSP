@@ -561,9 +561,10 @@ const PITCH_QUANTISER: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 41] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
+    (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
@@ -897,6 +898,29 @@ const SHAPER: &[Case] = &[
     Case::of("Bias moved by an LFO at +9 dB, driven", &[("bias", Number(0.0))])
         .assigned("bias")
         .driven(),
+];
+
+/// Compare's cases (p1-modules.md, Compare): the level set by Threshold
+/// alone, drawn solid and dim; the level live, B plus Threshold, dashed,
+/// with a cable in B; Window with Width shown; and a negative Threshold
+/// with its hold zone.
+const COMPARE: &[Case] = &[
+    Case::of("Threshold 0.5, no cable in B, A at 0.3", &[("threshold", Number(0.5))]).holding("a", 0.3),
+    Case::of("Threshold 0.5 over a cable in B, driven", &[("threshold", Number(0.5))]).driven(),
+    Case::of(
+        "Window round Threshold 0.5, Width 0.2, A at 0.4",
+        &[
+            ("mode", Choice("Window")),
+            ("threshold", Number(0.5)),
+            ("width", Number(0.2)),
+        ],
+    )
+    .holding("a", 0.4),
+    Case::of(
+        "Above, Threshold −0.25, Hysteresis 0.1, A at 0",
+        &[("threshold", Number(-0.25)), ("hysteresis", Number(0.1))],
+    )
+    .holding("a", 0.0),
 ];
 
 /// The cases of this module, in sheet order.

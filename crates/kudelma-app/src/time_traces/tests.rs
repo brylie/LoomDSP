@@ -32,7 +32,12 @@ fn feed(traces: &mut TimeTraces, probe: ProbeId, seconds: f32, value: impl Fn(u6
 /// A line from `source` drawn as `look`; `output` marks the module's own
 /// output.
 fn line(source: LineSource, look: PathLook, output: bool) -> Line<LineSource> {
-    Line { source, look, output }
+    Line {
+        source,
+        look,
+        output,
+        offset: 0.0,
+    }
 }
 
 /// A probe's line drawn as `look`, from an input.
@@ -420,4 +425,46 @@ fn a_gap_after_a_high_gate_reads_low() {
         .find(|p| (p[0] - 0.5).abs() < 0.03)
         .expect("a point mid-window");
     assert_eq!(middle[1], 0.0, "the gap is low: {lane:?}");
+}
+
+/// A line with an offset draws its probe moved by it, and says the moved
+/// value, as Compare's level is B plus Threshold.
+#[test]
+fn an_offset_moves_a_probed_line_and_its_value() {
+    let mut traces = TimeTraces::default();
+    feed(&mut traces, ProbeId(1), 3.0, |_| 0.0);
+    let mut moved = probe(1, PathLook::Threshold);
+    moved.offset = 0.25;
+    let trace = one(&mut traces, want(vec![moved], Some([-1.0, 1.0]), 40), true);
+    assert!(
+        path(&trace, PathLook::Threshold).points.iter().all(|p| p[1] == 0.25),
+        "the line is at 0 plus 0.25"
+    );
+    assert_eq!(trace.now[0].value, Some(0.25));
+}
+
+/// Compare's level with no cable in B is its set Threshold, drawn solid
+/// and dim; with a cable in B it is live, dashed, at B plus Threshold
+/// (module-faces.md, The time trace).
+#[test]
+fn compares_level_is_set_with_no_cable_and_live_with_one() {
+    use kudelma_core::{input, output, param};
+    use kudelma_modules::{logic::COMPARE, math};
+    let config = kudelma_core::EngineConfig::default();
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
+    let c = &mut parts.controller;
+    let compare = c.add_module(&COMPARE).unwrap();
+    c.set(compare, param!(COMPARE, "threshold"), 0.5).unwrap();
+    let level = |c: &kudelma_core::Controller| trace_faces(c, &[compare.0])[0].lines[1];
+    let set = level(c);
+    assert_eq!(set.source, Source::Constant(0.5));
+    assert_eq!(set.look, PathLook::SetLevel);
+    assert_eq!(set.offset, 0.0, "the constant holds the whole level");
+    let b = c.add_module(&math::CONSTANT).unwrap();
+    c.connect_ports(b, output!(math::CONSTANT, "out"), compare, input!(COMPARE, "b"))
+        .unwrap();
+    let live = level(c);
+    assert!(matches!(live.source, Source::Output(_)));
+    assert_eq!(live.look, PathLook::Threshold);
+    assert_eq!(live.offset, 0.5);
 }

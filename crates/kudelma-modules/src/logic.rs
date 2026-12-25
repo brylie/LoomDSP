@@ -266,6 +266,14 @@ const WIDTH_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
+/// Threshold's control ranges: fine, the default, and wide, as Width's
+/// (p1-modules.md, Compare).
+const THRESHOLD_RANGES: &[ParamRange] = &[
+    ParamRange::new(-0.1, 0.1),
+    ParamRange::new(-1.0, 1.0),
+    ParamRange::new(-10.0, 10.0),
+];
+
 /// `core.logic.compare` (MT-LOGIC-01): a gate, or a pulse, from comparing
 /// two signals.
 pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
@@ -274,7 +282,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
     name: "Compare",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter.",
+    description: "Compares A with a level, B plus Threshold: a gate while A is above, below, equal to, or near the level, or one short pulse when A crosses it, with hysteresis to stop chatter.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -289,7 +297,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
             name: "b",
             label: "B",
             signal: SignalType::Modulation,
-            description: "The threshold A is compared with, or the window's centre.",
+            description: "Added to Threshold: A is compared with the sum, the level, which is also the window's centre.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -339,18 +347,34 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         }
         .ranges(WIDTH_RANGES, ParamRange::new(0.0, 1.0))
         .shown_when("mode", &[Compare::WINDOW_MODE as u32]),
+        ParamSpec {
+            name: "threshold",
+            label: "Threshold",
+            description: "The level A must pass. A cable in B is added to it.",
+            min: -10.0,
+            max: 10.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .signed()
+        .ranges(THRESHOLD_RANGES, ParamRange::new(-1.0, 1.0)),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Compare::new())),
-    panel: Panel::new(13, 9, &[
+    panel: Panel::new(13, 12, &[
             // The time trace across the tile, the controls under it
             // (module-faces.md, The time trace).
             Widget::face(0, 0, 13, 6, &COMPARE_FACE),
-            Widget::select(0, 6, "mode"),
-
-            // A 4-column cell for each knob, so the Hysteresis and Width
-            // captions keep apart (D3a look review, finding 8).
-            Widget::knob(6, 6, "hysteresis").wide(4),
-            Widget::knob(10, 6, "width"),
+            // Mode alone on its row, as wide as the face, so it never moves
+            // when Width hides.
+            Widget::select(0, 6, "mode").wide(13),
+            // The three controls measured from the level stand together.
+            // Threshold and Hysteresis are 4 columns wide, so their
+            // captions are not cut and keep apart from their neighbours'
+            // (D3a look review, finding 8).
+            Widget::knob(1, 9, "threshold").wide(4),
+            Widget::knob(5, 9, "hysteresis").wide(4),
+            Widget::knob(9, 9, "width"),
         ]),
     displays: &[],
     data: &[],
@@ -368,7 +392,8 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::TimeTrace(TraceDraw {
         lines: &[
             TraceLine::subject("a"),
-            TraceLine::threshold("b"),
+            // The level: B plus Threshold.
+            TraceLine::threshold("b").plus("threshold"),
             TraceLine::lane(TraceFrom::Output("gate")),
         ],
         range: None,
@@ -417,6 +442,8 @@ struct Compare {
     mode: u8,
     hysteresis: f32,
     width: f32,
+    /// The level with no cable in B: B plus this is what A is compared with.
+    threshold: f32,
     above: bool,
     below: bool,
     equal: bool,
@@ -430,6 +457,7 @@ impl Compare {
     const MODE: usize = param_index!(COMPARE, "mode");
     const HYSTERESIS: usize = param_index!(COMPARE, "hysteresis");
     const WIDTH: usize = param_index!(COMPARE, "width");
+    const THRESHOLD: usize = param_index!(COMPARE, "threshold");
     /// The modes, as their choice values.
     const ABOVE_MODE: u8 = 0;
     const BELOW_MODE: u8 = 1;
@@ -445,6 +473,7 @@ impl Compare {
             mode: Self::ABOVE_MODE,
             hysteresis: 0.0,
             width: 0.1,
+            threshold: 0.0,
             above: false,
             below: false,
             equal: false,
@@ -489,13 +518,17 @@ impl Module for Compare {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let mode_mod = io.param(Self::MODE);
         let (hysteresis_mod, width_mod) = (io.param(Self::HYSTERESIS), io.param(Self::WIDTH));
+        let threshold_mod = io.param(Self::THRESHOLD);
         let ([a, b], [gate]) = io.split::<2, 1>();
         for (i, gate) in gate.iter_mut().enumerate() {
             // A modulated mode is the nearest choice, inside the list.
             let mode = mode_mod.map_or(i, self.mode, |v| v.round().clamp(0.0, f32::from(Self::LAST_MODE)) as u8);
             let hysteresis = hysteresis_mod.at_or(i, self.hysteresis).max(0.0);
             let width = width_mod.at_or(i, self.width).max(EQUAL_BAND);
-            *gate = trigger(self.step(mode, a[i], b[i], hysteresis, width));
+            // The level: B, whose normal is 0, plus Threshold, read each
+            // frame and not smoothed (p1-modules.md, Compare).
+            let level = b[i] + threshold_mod.at_or(i, self.threshold);
+            *gate = trigger(self.step(mode, a[i], level, hysteresis, width));
         }
     }
 
@@ -504,6 +537,7 @@ impl Module for Compare {
             Self::MODE => self.mode = (value as u8).min(Self::LAST_MODE),
             Self::HYSTERESIS => self.hysteresis = value,
             Self::WIDTH => self.width = value,
+            Self::THRESHOLD => self.threshold = value,
             _ => {}
         }
     }
