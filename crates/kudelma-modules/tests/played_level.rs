@@ -224,6 +224,66 @@ fn each_audio_out_reads_its_own_level() {
     assert!((levels[1] - 0.3).abs() < 0.01, "{levels:?}");
 }
 
+/// The buffers a played level reads still hold the block that played, in a
+/// patch that would reuse them if the compiler ever did: two Audio Outs read
+/// one output's buffer, and a chain of 40 modules reads it too and runs
+/// after it. Both play the same, so each reads exactly half of the sum, in
+/// mono and in stereo, at block sizes 1, 77, and 512.
+#[test]
+fn the_played_level_holds_where_buffers_are_shared() {
+    for block in BLOCKS {
+        for cable in [Cable::One, Cable::StereoBundle] {
+            let what = format!("{cable:?}, block {block}");
+            let mut parts = engine();
+            let (first, one) = plug(&mut parts, cable);
+            let c = &mut parts.controller;
+            let into = c.input(first, input!(io::AUDIO_OUT, "in")).unwrap();
+            let from = c.graph().source_of(into).unwrap();
+            if cable == Cable::StereoBundle {
+                // One voice on both sides: more voices would round apart.
+                let source = c
+                    .graph()
+                    .nodes()
+                    .find(|(_, n)| n.descriptor.id == test_modules::VOICES.id);
+                let source = source.unwrap().0;
+                c.set(source, param!(test_modules::VOICES, "voices"), 1.0).unwrap();
+            }
+            let second = c.add_module(&io::AUDIO_OUT).unwrap();
+            let into = c.input(second, input!(io::AUDIO_OUT, "in")).unwrap();
+            c.connect(from, into).unwrap();
+            let two = c.add_probe(ProbeTarget::Played(second), ProbeKind::Meter).unwrap();
+            // The chain ends in a third Audio Out, at no level, so all of it
+            // runs and none of it is heard.
+            let mut last = from;
+            for step in 0..40 {
+                let scale = c.add_module(&level::SCALE).unwrap();
+                let factor = if step == 39 { 0.0 } else { 0.9 };
+                c.set(scale, param!(level::SCALE, "factor"), factor).unwrap();
+                let into = c.input(scale, input!(level::SCALE, "in")).unwrap();
+                c.connect(last, into).unwrap();
+                last = c.output(scale, output!(level::SCALE, "out")).unwrap();
+            }
+            let third = c.add_module(&io::AUDIO_OUT).unwrap();
+            let into = c.input(third, input!(io::AUDIO_OUT, "in")).unwrap();
+            c.connect(last, into).unwrap();
+            c.commit().unwrap();
+
+            run(&mut parts, OPEN, block);
+            let (mut left, mut right, readings) = run(&mut parts, 2_048, block);
+            assert!(
+                level_of(&left).0 > 0.03 && level_of(&right).0 > 0.05,
+                "{what}: it plays"
+            );
+            for sample in left.iter_mut().chain(&mut right) {
+                *sample *= 0.5;
+            }
+            let half = (left, right, readings);
+            assert_reads_the_output(one, &half, &format!("{what}, the first"));
+            assert_reads_the_output(two, &half, &format!("{what}, the second"));
+        }
+    }
+}
+
 /// Voices that are each finite and together too large for a number read as
 /// infinite: the sum is judged, because that is what the module plays.
 #[test]

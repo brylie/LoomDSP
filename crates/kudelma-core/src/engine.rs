@@ -1244,8 +1244,9 @@ impl Engine {
                     // SAFETY: output pointers reference schedule buffers of
                     // `max_block` floats, and `i < frames <= max_block`.
                     // `run_block` has returned, so nothing writes to them
-                    // now. They still hold the block it summed: a buffer the
-                    // outputs read is not used again within a block.
+                    // now. They still hold the block it summed, because it
+                    // adds the outputs up after its last module has run
+                    // (`the_played_level_holds_where_buffers_are_shared`).
                     unsafe {
                         l += *output.left.add(i);
                         r += *output.right.add(i);
