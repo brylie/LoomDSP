@@ -139,6 +139,7 @@ fn a_state_spaces_handle_is_drawn_over_its_path() {
         bars: vec![true],
         live: Vec::new(),
         tether: None,
+        moving: false,
     });
     let value = WidgetValue {
         face: Some(FaceValue {

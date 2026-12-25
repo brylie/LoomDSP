@@ -740,6 +740,7 @@ fn xy_watch() -> WatchList {
                 settings: XyWant {
                     path: None,
                     arms: None,
+                    points: 0,
                     frames: 480,
                     range: 1.0,
                     centre: 0.0,

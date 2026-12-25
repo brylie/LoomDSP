@@ -27,6 +27,13 @@ fn layout() -> FaceLayout {
     FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, 240.0)), &view)
 }
 
+/// What the overlay draws over the path: the handles, then the point.
+fn over(layout: &FaceLayout, value: &FaceValue, trace: Option<&Trace>, style: &Style) -> Vec<Shape> {
+    let mut shapes = crate::face::handle_marks(layout, value, style);
+    shapes.extend(point_over(layout, value, trace, style));
+    shapes
+}
+
 /// The path of `points` as segments.
 fn drawn(points: &[[f32; 2]], form: PathForm) -> Vec<Segment> {
     let trace = Trace {
@@ -41,6 +48,7 @@ fn drawn(points: &[[f32; 2]], form: PathForm) -> Vec<Segment> {
         (SignalRole::Modulation, form),
         &DARK,
         &mut segments,
+        &mut Vec::new(),
     );
     segments
 }
@@ -137,6 +145,7 @@ fn the_handle_and_then_the_point_lie_over_the_path() {
             bars: vec![true],
             live: Vec::new(),
             tether: None,
+            moving: false,
         }),
         ..FaceValue::default()
     };
@@ -145,7 +154,7 @@ fn the_handle_and_then_the_point_lie_over_the_path() {
         points: vec![[0.2, 0.0], [0.5, 1.0]],
         ..Trace::default()
     };
-    let shapes = marks(&layout, &value, Some(&trace), &DARK);
+    let shapes = over(&layout, &value, Some(&trace), &DARK);
     let fills: Vec<_> = shapes.iter().map(Shape::fill).collect();
     let [well, bar, now] = [DARK.surfaces.face_well, DARK.roles.value, DARK.faces.now].map(packed);
     assert_eq!(fills, [well, bar, now]);
@@ -161,13 +170,13 @@ fn the_handle_and_then_the_point_lie_over_the_path() {
         joints: vec![[0.5, 0.0], [0.5, 1.0]],
         ..trace.clone()
     };
-    let over = marks(&layout, &value, Some(&body), &DARK);
-    assert_eq!(over[2].rect()[2..], [DARK.faces.contour.dot; 2]);
+    let under = over(&layout, &value, Some(&body), &DARK);
+    assert_eq!(under[2].rect()[2..], [DARK.faces.contour.dot; 2]);
     body.points.push([0.2, -1.0]);
-    assert_eq!(marks(&layout, &value, Some(&body), &DARK).len(), 2, "away from it");
-    assert_eq!(marks(&layout, &value, None, &DARK).len(), 2, "no path yet");
+    assert_eq!(over(&layout, &value, Some(&body), &DARK).len(), 2, "away from it");
+    assert_eq!(over(&layout, &value, None, &DARK).len(), 2, "no path yet");
     value.handles.clear();
-    assert!(marks(&layout, &value, Some(&trace), &DARK).is_empty(), "no handle");
+    assert!(over(&layout, &value, Some(&trace), &DARK).is_empty(), "no handle");
 }
 
 /// A body draws its arms and joints over its path, and its bob, larger than
@@ -181,7 +190,7 @@ fn a_body_draws_its_arms_under_its_bob() {
     };
     let mut segments = Vec::new();
     let look = (SignalRole::Modulation, PathForm::Line);
-    path(plot(), plot(), &trace, look, &DARK, &mut segments);
+    path(plot(), plot(), &trace, look, &DARK, &mut segments, &mut Vec::new());
     assert_eq!(
         segments.len(),
         1 + 4 + 2,
@@ -207,6 +216,7 @@ fn a_reduced_body_stands_where_its_handle_holds_it() {
             bars: vec![false],
             live: Vec::new(),
             tether,
+            moving: false,
         };
         let value = FaceValue {
             handles: vec![crate::face::HandlePlace {
@@ -233,4 +243,50 @@ fn a_reduced_body_stands_where_its_handle_holds_it() {
     assert_eq!(lines[0].width(), DARK.faces.state.arm);
     assert_ne!(reduced(Some([0.5, 0.5]), 0.6)[0].ends(), lines[0].ends());
     assert!(reduced(None, 0.8).is_empty());
+}
+
+/// A moving shape: its lit part is flat strips under the lines that keep its
+/// area, its edges are weaker than the signal, and the dashed line is
+/// grey.
+#[test]
+fn a_moving_shape_lights_its_cell_under_its_edges() {
+    let corners = vec![[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]];
+    let run = |look, points: &[[f32; 2]]| ShapeRun {
+        look,
+        points: points.to_vec(),
+    };
+    let trace = Trace {
+        runs: vec![
+            run(ShapeLook::Lit, &corners),
+            run(ShapeLook::Edge, &corners),
+            run(ShapeLook::Shift, &[[0.0, 0.5], [1.0, 0.5]]),
+        ],
+        ..Trace::default()
+    };
+    let (mut segments, mut fills) = (Vec::new(), Vec::new());
+    let look = (SignalRole::Modulation, PathForm::Point);
+    path(plot(), plot(), &trace, look, &DARK, &mut segments, &mut fills);
+    let square = [[25.0, 25.0], [75.0, 25.0], [75.0, 75.0], [25.0, 75.0]].map(|[x, y]| Point::new(x, y));
+    let strips = lit_strips(&square, plot(), DARK.faces.state.strip);
+    assert_eq!(fills.len(), strips.len());
+    let lit: f32 = strips.iter().map(|strip| strip.width * strip.height).sum();
+    let row = 50.0 * DARK.faces.state.strip;
+    assert!((lit - 2_500.0 * OVERLAP).abs() <= 2.0 * row, "{lit} of 2500");
+    let under = strips.windows(2).all(|pair| pair[0].y + pair[0].height > pair[1].y);
+    assert!(under, "each strip reaches under the next");
+    let weaker = packed(DARK.face_fade(SignalRole::Modulation, DARK.faces.state.edge));
+    assert_eq!(segments.iter().filter(|s| s.colour() == weaker).count(), 3);
+    let grey = packed(DARK.surfaces.text_dim);
+    assert!(segments.iter().filter(|s| s.colour() == grey).count() > 3, "dashes");
+}
+
+/// A moving shape's edges pass 3:1 against the well (WCAG 2.2, SC 1.4.11),
+/// as a player reads them, and stay weaker than its dots.
+#[test]
+fn a_moving_shapes_edges_stand_clear_of_the_well() {
+    let ratio = |colour| kudelma_style::measure::contrast_ratio(colour, DARK.surfaces.face_well);
+    let edges = ratio(DARK.face_fade(SignalRole::Modulation, DARK.faces.state.edge));
+    let dots = ratio(DARK.signal(SignalRole::Modulation));
+    assert!(edges >= 3.0, "{edges}");
+    assert!(edges < dots * 0.6, "{edges} against {dots}");
 }

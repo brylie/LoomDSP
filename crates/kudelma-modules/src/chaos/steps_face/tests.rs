@@ -2,7 +2,7 @@ use super::*;
 use crate::chaos::ITERATED_MAP;
 use kudelma_dsp::systems::iterated_map::IteratedMap as Map;
 
-/// Chaos Steps's parameters at their defaults, with Chaos set.
+/// Chaos Steps' parameters at their defaults, with Chaos set.
 fn params(chaos: f32) -> Vec<f32> {
     let mut values: Vec<f32> = ITERATED_MAP.params.iter().map(|p| p.default).collect();
     values[IteratedMap::CHAOS] = chaos;

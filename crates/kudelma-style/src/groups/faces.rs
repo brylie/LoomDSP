@@ -517,6 +517,14 @@ crate::group! {
         joint: Size,
         /// The width of the white dot at its tip.
         bob: Size,
+        /// How much of the colour the lines of a moving shape keep.
+        edge: Ratio,
+        /// Their width.
+        edge_width: Stroke,
+        /// How much of the colour the lit part of a moving shape keeps.
+        lit: Ratio,
+        /// How high one strip of that lit part is.
+        strip: Size,
     }
 }
 

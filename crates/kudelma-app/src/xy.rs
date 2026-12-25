@@ -315,6 +315,28 @@ impl XyTrace {
 }
 
 impl XyTrace {
+    /// The newest whole picture of a module's state, `count` points each:
+    /// the points as the module gave them, without those that are not
+    /// numbers. A module gives a picture whole, so the number of a point says
+    /// where it belongs, and a picture that has only half arrived waits
+    /// (module-faces.md, The shape form, A live picture). They are rounded, so
+    /// a system at rest is not news.
+    pub fn whole(&self, count: usize) -> kudelma_canvas::Trace {
+        let next = self.next_point.unwrap_or(0);
+        let half = (next % count.max(1) as u64) as usize;
+        let Some(start) = self.state.len().checked_sub(half + count) else {
+            return kudelma_canvas::Trace::default();
+        };
+        let picture = self.state.range(start..start + count).map(|&(_, pair)| pair);
+        kudelma_canvas::Trace {
+            points: picture
+                .filter(|pair| pair.iter().all(|v| v.is_finite()))
+                .map(|pair| pair.map(|v| (v * STEPS).round() / STEPS))
+                .collect(),
+            ..kudelma_canvas::Trace::default()
+        }
+    }
+
     /// Adds a chunk to the path: for a flow each pair that is far enough from
     /// the last one kept, and for a map each new one, all as places on the
     /// picture. A kept one never changes, so the path does not shimmer as the

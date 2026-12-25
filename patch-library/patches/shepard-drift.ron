@@ -174,7 +174,7 @@ Patch(
     },
     modules: [
         // The patch's clock: one transport per patch (ADR-0015).
-        PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 860.0))),
+        PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 1100.0))),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", label: Some("Endless glissando"), subpatch: Some("endless glissando"), params: {"Rate": 0.04}, position: Some((440.0, 0.0))),
         // The drone: two oscillators a fifth apart, A bending B's wave, two
         // octaves below middle C.

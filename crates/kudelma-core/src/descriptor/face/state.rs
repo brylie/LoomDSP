@@ -27,6 +27,8 @@ pub enum StatePath {
     /// each point level to the diagonal, then upright to the next point. It
     /// shows how each value becomes the one after it.
     Stairs,
+    /// No path: the point alone, over a shape that moves itself.
+    Point,
 }
 
 /// A body of arms hinged end to end, whose tip is the point: what the face
@@ -79,6 +81,17 @@ pub enum StateLook {
     Bright,
     /// A grey line that helps the eye, such as a diagonal.
     Guide,
+    /// A line weaker than the signal, for a shape that moves all the time.
+    Edge,
+    /// A small dot each, in the full colour, for places that matter.
+    Marks,
+    /// The inside of a shape with no hollows, lit: its corners in order. It
+    /// is drawn in a live picture only.
+    Lit,
+    /// A white line from the point now to what it is measured to.
+    Reach,
+    /// A dashed grey line from a handle to where the jacks move its point.
+    Shift,
 }
 
 /// One part of a still shape: points in the view's coordinates, and how
@@ -89,6 +102,30 @@ pub struct StateRun {
     pub look: StateLook,
     /// Its points, in order.
     pub points: Vec<[f32; 2]>,
+}
+
+/// What a live picture draws now.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StateNow {
+    /// The shape as it is now, in the view's coordinates, in order.
+    pub runs: Vec<StateRun>,
+    /// The path in the view's coordinates, oldest first. Its last is the
+    /// point now. Empty draws no point.
+    pub path: Vec<[f32; 2]>,
+}
+
+/// A picture made from the points of the module's own state
+/// (telemetry.md, State probes), for a system whose shape moves.
+#[derive(Debug, Clone, Copy)]
+pub struct StateLive {
+    /// How many points make one picture. The module gives them whole:
+    /// always this many, from the first, at one time. A point it has no
+    /// use for is not a number.
+    pub points: usize,
+    /// The picture, by the module's parameters and its points in the order
+    /// the module gave them, without those that are not numbers. It runs on
+    /// the control thread.
+    pub draw: fn(&[f32], &[[f32; 2]]) -> StateNow,
 }
 
 /// The still shape a system moves on, by the module's parameters, drawn in
@@ -123,6 +160,10 @@ pub struct StateDraw {
     /// while modulation moves them. `None` for a shape that stays at the
     /// knobs' values, as one too costly to build at each frame.
     pub rule: Option<StateRule>,
+    /// The picture of a system whose shape moves. Its views may then name
+    /// inputs, and it has no use for `rate`. The still shape stands for it at
+    /// the Reduced step.
+    pub live: Option<StateLive>,
     /// The parameter that holds the system's rate, in Hz, which the path's
     /// length is counted in.
     pub rate: &'static str,
@@ -165,7 +206,8 @@ impl StateDraw {
             .filter_map(|view| view.arms)
             .flat_map(|arms| arms.reads);
         for port in self.views.iter().flat_map(|view| [view.x, view.y]).chain(arms) {
-            if !d.outputs.iter().any(|p| p.name == port) {
+            let moved = self.live.is_some() && d.inputs.iter().any(|p| p.name == port);
+            if !moved && !d.outputs.iter().any(|p| p.name == port) {
                 return Err(format!("a state space face draws `{port}`: no such output"));
             }
         }
@@ -181,6 +223,9 @@ impl StateDraw {
         let mut frames = self.views.iter().map(|view| view.frame);
         if let Some(frame) = frames.find(|&[low, high]| !(low.is_finite() && high.is_finite() && low < high)) {
             return Err(format!("a state space face's frame runs up, not {frame:?}"));
+        }
+        if self.live.is_some_and(|live| live.points == 0) {
+            return Err("a state space face's live picture is made from at least one point".to_string());
         }
         if self.tether.is_some() && self.handle.is_none() {
             return Err("a state space face's dashed line runs to a handle".to_string());
@@ -203,6 +248,7 @@ impl PartialEq for StateDraw {
             && self.rate == other.rate
             && self.handle.is_some() == other.handle.is_some()
             && self.tether == other.tether
+            && self.live.map(|live| live.points) == other.live.map(|live| live.points)
     }
 }
 

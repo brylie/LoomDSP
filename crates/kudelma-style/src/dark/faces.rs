@@ -170,6 +170,10 @@ pub(crate) const FACES: Faces = Faces {
         arm: 4.5,
         joint: 8.0,
         bob: 13.0,
+        edge: 0.6,
+        edge_width: 1.5,
+        lit: 0.4,
+        strip: 1.5,
     },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],

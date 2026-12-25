@@ -1,4 +1,4 @@
-//! Chaos Steps's face: the map itself, a hump, with the staircase of its
+//! Chaos Steps' face: the map itself, a hump, with the staircase of its
 //! last steps against it (living-systems.md, Chaos Steps, rules 5 and 6).
 
 use super::IteratedMap;
@@ -46,7 +46,7 @@ fn handle(params: &[f32], _: usize) -> [f32; 2] {
     [0.5, next(params, 0.5) as f32]
 }
 
-/// Chaos Steps's face (module-faces.md, The shape form).
+/// Chaos Steps' face (module-faces.md, The shape form).
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
     handles: &[Handle::level("chaos")],
@@ -68,6 +68,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         place: |_, _| "",
         handle: Some(handle),
         tether: None,
+        live: None,
     }),
 };
 

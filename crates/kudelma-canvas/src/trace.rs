@@ -59,6 +59,10 @@ pub struct Trace {
     /// as in [`Trace::points`] (module-faces.md, The shape form). Empty on
     /// every other display.
     pub joints: Vec<[f32; 2]>,
+    /// A state space face's shape as it is now, each point from 0 to 1 on
+    /// both axes, for a shape that moves (module-faces.md, The shape form).
+    /// Empty on every other display.
+    pub runs: Vec<crate::face::state_space::ShapeRun>,
     /// A time trace's lines, lane, and marks, each with its look
     /// (module-faces.md, The time trace). Empty on every other display.
     pub paths: Vec<TracePath>,
@@ -481,7 +485,8 @@ impl TraceGeometry {
                     // At the Reduced step the still shape stands alone, and
                     // a face too small for its picture shows its words.
                     if full && crate::face::FaceLayout::new(rect, face).fits {
-                        crate::face::state_space::path(area, rect, trace, (signal, path), style, &mut segments);
+                        let marks = (signal, path);
+                        crate::face::state_space::path(area, rect, trace, marks, style, &mut segments, &mut fills);
                     }
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
                     // A face draws its own octave grid with its well.

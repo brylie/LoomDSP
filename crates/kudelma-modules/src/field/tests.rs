@@ -90,3 +90,42 @@ fn reset_starts_the_wander_again() {
     assert_ne!(edge[1], edge[frames - 1], "the cells drift past a still probe");
     assert_eq!(edge[..frames], edge[frames..]);
 }
+
+/// The X and Y settings add to the jacks: a setting alone reads the plane as
+/// the same value at the jack does, and at 0 it changes nothing.
+#[test]
+fn the_settings_add_to_the_jacks() {
+    let still = |x: f32, y: f32, jacks: [f32; 2]| {
+        let mut m = make(&[(param!(VORONOI, "x"), x), (param!(VORONOI, "y"), y)]);
+        render(m.as_mut(), &vec![jacks[0]; 640], &vec![jacks[1]; 640], &vec![0.0; 640])
+    };
+    assert_eq!(still(0.5, -0.25, [0.0, 0.0]), still(0.0, 0.0, [0.5, -0.25]));
+    assert_eq!(still(0.25, 0.5, [0.25, -0.75]), still(0.0, 0.0, [0.5, -0.25]));
+    assert_eq!(still(0.5, -0.25, [f32::NAN, 0.0]), still(0.5, -0.25, [0.0, 0.0]));
+}
+
+/// The face gets one whole picture at a time, about 60 a second: a place for
+/// each of the 16 seed points, those past Seeds not a number, then the probe,
+/// wrapped onto the plane. Asking changes nothing the module plays.
+#[test]
+fn the_face_gets_whole_pictures() {
+    let mut m = make(&[(param!(VORONOI, "seeds"), 3.0), (param!(VORONOI, "x"), 0.75)]);
+    let mut twin = make(&[(param!(VORONOI, "seeds"), 3.0), (param!(VORONOI, "x"), 0.75)]);
+    let (xs, zeros) = (vec![0.5; 64], vec![0.0; 64]);
+    let mut points = Vec::new();
+    for _ in 0..RATE as usize / 64 {
+        let heard = render(m.as_mut(), &xs, &zeros, &zeros);
+        assert_eq!(heard, render(twin.as_mut(), &xs, &zeros, &zeros));
+        m.state_points(&mut StateSink::new(&mut |point, lost| {
+            assert_eq!(lost, 0);
+            points.push(point);
+        }));
+    }
+    assert_eq!(points.len() % (MOST_SEEDS + 1), 0);
+    let pictures = points.len() / (MOST_SEEDS + 1);
+    assert!((50..=60).contains(&pictures), "{pictures} a second");
+    for picture in points.chunks(MOST_SEEDS + 1) {
+        assert_eq!(picture.iter().filter(|p| p[0].is_finite()).count(), 4);
+        assert_eq!(picture[MOST_SEEDS], [-0.75, 0.0]);
+    }
+}

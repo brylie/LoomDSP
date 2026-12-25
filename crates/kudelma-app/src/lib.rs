@@ -1966,6 +1966,7 @@ impl App {
                         rotate: scope.rotate,
                         path: scope.path,
                         arms: scope.arms,
+                        points: scope.points,
                     };
                     Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),

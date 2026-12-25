@@ -200,6 +200,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how near a map's next point must be to follow from its last value: a number tolerance",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/face/state_space.rs",
+        "OVERLAP",
+        "how far a lit cell's strips reach under each other so no seam shows: a drawing method, seen in no size",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/camera.rs",
         "MIN_ZOOM",
         "the camera's zoom range",

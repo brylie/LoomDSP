@@ -31,7 +31,7 @@ fn the_words_say_the_wing_and_the_point() {
     assert_eq!(words, ["Left half.", "X minus 0.40, Y 0.53."]);
 }
 
-/// Chaos Steps's words name its setting; its two values run from 0 to 1,
+/// Chaos Steps' words name its setting; its two values run from 0 to 1,
 /// with no name for a place; and its handle is a bar on the hump's top.
 #[test]
 fn the_staircase_says_its_values_and_places_its_bar() {
@@ -123,4 +123,28 @@ fn a_pendulums_words_are_its_tip() {
         live_words(&PENDULUM, &draw, &[], Some(&trace)),
         ["X 0.50, Y minus 0.50."]
     );
+}
+
+/// Drifting Cells' points become its cells and its probe: the shape is on the
+/// trace, the point is the last one, and its words are X and Y.
+#[test]
+fn a_fields_points_become_its_cells_and_its_probe() {
+    use kudelma_modules::field::VORONOI;
+    let (_, face) = VORONOI.face().expect("a face");
+    let draw = face.state_space().expect("a state space face");
+    let params: Vec<f32> = VORONOI.params.iter().map(|p| p.default).collect();
+    let mut trace = Trace {
+        points: vec![[-0.5, 0.0], [0.5, 0.0], [0.4, -0.2]],
+        ..Trace::default()
+    };
+    place_live(&draw, &params, &mut trace);
+    assert_eq!(trace.points.len(), 1);
+    let count = |look| trace.runs.iter().filter(|run| run.look == look).count();
+    assert!(count(ShapeLook::Edge) >= 2 && count(ShapeLook::Lit) >= 1);
+    assert_eq!([count(ShapeLook::Shift), count(ShapeLook::Reach)], [1, 1]);
+    let inside = |v: &f32| (0.0..=1.0).contains(v);
+    assert!(trace.runs.iter().flat_map(|run| &run.points).flatten().all(inside));
+    assert_eq!(signal(&VORONOI, &draw.view_at(&params)), SignalRole::Modulation);
+    let words = live_words(&VORONOI, &draw, &params, Some(&trace));
+    assert_eq!(words, ["X 0.40, Y minus 0.20."]);
 }

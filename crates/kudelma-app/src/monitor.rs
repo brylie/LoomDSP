@@ -169,13 +169,17 @@ pub struct XyWant {
     /// The arms whose two readings the path's points come from, for a state
     /// space face that draws a body of them.
     pub arms: Option<kudelma_core::StateArms>,
+    /// How many state points make one live picture; 0 for a path.
+    pub points: usize,
 }
 
 impl XyWant {
     /// What the canvas draws of `pairs` for this want. `full` is false at the
     /// Reduced step, where a scope draws its newest point alone.
     fn trace(&self, pairs: &XyTrace, full: bool) -> kudelma_canvas::Trace {
-        let trace = if self.path.is_some() {
+        let trace = if self.points > 0 {
+            pairs.whole(self.points)
+        } else if self.path.is_some() {
             pairs.path(self.range, self.centre)
         } else {
             pairs.trace_centred(self.frames, self.range, self.centre, self.rotate, full)

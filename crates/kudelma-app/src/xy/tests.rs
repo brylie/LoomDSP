@@ -537,3 +537,27 @@ fn a_tumble_does_not_cut_the_path() {
     let kept = trace.path(1.0, 0.0).points.len();
     assert!(kept.abs_diff(around) < around / 20, "{kept} points, not {around}");
 }
+
+/// A live picture is the newest one that arrived whole, without its unused
+/// points, even when chunks cut it in two or a chunk was lost.
+#[test]
+fn a_live_picture_waits_until_it_is_whole() {
+    let mut trace = XyTrace::new(RATE);
+    assert!(trace.whole(3).points.is_empty());
+    let picture = |at: f32| [[at, 0.0], [f32::NAN; 2], [0.5, at]];
+    let next = feed_state(&mut trace, 0, 0, &picture(0.25));
+    assert_eq!(trace.whole(3).points, [[0.25, 0.0], [0.5, 0.25]]);
+    let [first, second, last] = picture(0.75);
+    let next = feed_state(&mut trace, next, 128, &[first, second]);
+    assert_eq!(trace.whole(3).points, [[0.25, 0.0], [0.5, 0.25]], "half has come");
+    let next = feed_state(&mut trace, next, 128, &[last]);
+    assert_eq!(trace.whole(3).points, [[0.75, 0.0], [0.5, 0.75]]);
+    // A lost chunk: what follows is still cut at the right places.
+    feed_state(
+        &mut trace,
+        next + 2,
+        256,
+        &[[0.9, 0.9], [0.125, 0.0], [f32::NAN; 2], [0.5, 0.125]],
+    );
+    assert_eq!(trace.whole(3).points, [[0.125, 0.0], [0.5, 0.125]]);
+}

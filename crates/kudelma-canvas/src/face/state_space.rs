@@ -13,7 +13,7 @@ use super::{FaceLayout, FaceValue, Picture};
 use crate::trace::{Segment, Trace};
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
-use kudelma_ui_core::{Point, Rect, Size};
+use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// How a path is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +25,8 @@ pub enum PathForm {
     /// From each point level to the diagonal, then upright to the next: how
     /// each value of a map becomes the one after it.
     Stairs,
+    /// The point alone.
+    Point,
 }
 
 /// How one part of a still shape is drawn.
@@ -38,6 +40,16 @@ pub enum ShapeLook {
     Bright,
     /// A grey line, as a face's grid.
     Guide,
+    /// A line weaker than the signal, for a shape that moves all the time.
+    Edge,
+    /// Small dots in the full colour.
+    Marks,
+    /// The inside of a shape with no hollows, lit, in a live picture only.
+    Lit,
+    /// A white line from the point now to what it is measured to.
+    Reach,
+    /// A dashed grey line from a handle to its point.
+    Shift,
 }
 
 /// One part of a still shape, each point from 0 to 1 on both axes.
@@ -65,6 +77,10 @@ pub struct StatePicture {
     /// Where the dashed line to the first handle starts, from 0 to 1 on both
     /// axes, if it has one.
     pub tether: Option<[f32; 2]>,
+    /// True when the trace carries the shape as it moves
+    /// ([`Trace::runs`]), so the still one is drawn at the Reduced step
+    /// alone.
+    pub moving: bool,
 }
 
 /// The still picture: the shape, and the handles over it at the Full step.
@@ -77,26 +93,11 @@ pub(crate) fn build(
     style: &Style,
     out: &mut Picture<'_>,
 ) {
-    let (faces, min_px) = (&style.faces, style.canvas.trace.min_px);
-    for run in &picture.runs {
-        let (colour, width) = match run.look {
-            ShapeLook::Faint => (
-                style.face_fade(picture.signal, faces.state.shape),
-                faces.state.shape_width,
-            ),
-            ShapeLook::Dots => (
-                style.face_fade(picture.signal, faces.state.shape),
-                style.canvas.trace.xy_dot,
-            ),
-            ShapeLook::Bright => (style.signal(picture.signal), faces.curve.width),
-            ShapeLook::Guide => (faces.grid, faces.grid_width),
-        };
-        let line = |from, to| Segment::with_width(from, to, colour, layout.area, width, min_px);
-        let points: Vec<Point> = run.points.iter().map(|&[x, y]| layout.at(x, y)).collect();
-        if run.look == ShapeLook::Dots {
-            out.lines.extend(points.iter().map(|&p| line(p, p)));
-        } else {
-            out.lines.extend(points.windows(2).map(|pair| line(pair[0], pair[1])));
+    let min_px = style.canvas.trace.min_px;
+    if !(full && picture.moving) {
+        let at = |[x, y]: [f32; 2]| layout.at(x, y);
+        for run in &picture.runs {
+            run_lines(run, at, layout.area, picture.signal, style, out.lines);
         }
     }
     if !picture.live.is_empty() {
@@ -126,7 +127,7 @@ pub(crate) fn build(
         // look like an empty picture.
         let ends =
             [[x, y], [(x + place.x) * 0.5, (y + place.y) * 0.5], [place.x, place.y]].map(|[x, y]| layout.at(x, y));
-        let (state, grey) = (&faces.state, style.surfaces.text_dim);
+        let (state, grey) = (&style.faces.state, style.surfaces.text_dim);
         let line = |from, to, width| Segment::with_width(from, to, grey, layout.area, width, min_px);
         out.lines.push(line(ends[0], ends[2], state.arm));
         out.lines
@@ -134,40 +135,131 @@ pub(crate) fn build(
     }
 }
 
-/// What the overlay draws over the path: the handles again, so a player can
-/// see one and take hold of it while it plays, then the point now over them,
-/// as it is small and passes quickly. A body's bob is as large as a handle
-/// and can rest on it, so it stays under: where its middle is behind a
-/// handle, the small point shows it there. Nothing on a face with no
-/// handles, whose path ends in its point.
-pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, trace: Option<&Trace>, style: &Style) -> Vec<Shape> {
-    let mut shapes = super::handle_marks(layout, value, style);
-    if let Some(trace) = trace.filter(|trace| !trace.invalid)
-        && let Some(&[x, y]) = trace.points.last()
-        && !shapes.is_empty()
-    {
-        // A trace runs from -1 to 1 up.
-        let centre = layout.at(x.clamp(0.0, 1.0), (y.clamp(-1.0, 1.0) + 1.0) * 0.5);
-        let behind = || {
-            let mut handles = value.handles.iter().filter(|place| place.shown);
-            handles.any(|&place| layout.handle_centre(place).distance(centre) <= style.faces.handle.size * 0.5)
-        };
-        if trace.joints.is_empty() || behind() {
-            let (size, edge) = (style.faces.contour.dot, style.faces.contour.dot_edge);
-            let rect = Rect::new(
-                Point::new(centre.x - size * 0.5, centre.y - size * 0.5),
-                Size::new(size, size),
-            );
-            shapes.push(Shape::new(
-                rect,
-                size * 0.5,
-                style.faces.now,
-                style.surfaces.face_well,
-                edge,
-            ));
+/// The point now, for the overlay to draw last, over the handles, which it
+/// has drawn over the path: a player can then see a handle whole and take
+/// hold of it while it plays, and the point is small and passes quickly. A
+/// body's bob is as large as a handle and can rest on it, so it stays under:
+/// where its middle is behind a handle, the small point shows it there.
+/// `None` on a face with no handles, whose path ends in its point.
+pub(crate) fn point_over(
+    layout: &FaceLayout,
+    value: &FaceValue,
+    trace: Option<&Trace>,
+    style: &Style,
+) -> Option<Shape> {
+    let trace = trace.filter(|trace| !trace.invalid)?;
+    let &[x, y] = trace.points.last()?;
+    // A trace runs from -1 to 1 up.
+    let centre = layout.at(x.clamp(0.0, 1.0), (y.clamp(-1.0, 1.0) + 1.0) * 0.5);
+    let reach = if trace.joints.is_empty() {
+        f32::INFINITY
+    } else {
+        style.faces.handle.size * 0.5
+    };
+    let mut handles = value.handles.iter().filter(|place| place.shown);
+    if !handles.any(|&place| layout.handle_centre(place).distance(centre) <= reach) {
+        return None;
+    }
+    let (size, edge) = (style.faces.contour.dot, style.faces.contour.dot_edge);
+    let rect = Rect::new(
+        Point::new(centre.x - size * 0.5, centre.y - size * 0.5),
+        Size::new(size, size),
+    );
+    Some(Shape::new(
+        rect,
+        size * 0.5,
+        style.faces.now,
+        style.surfaces.face_well,
+        edge,
+    ))
+}
+
+/// The lines and dots of one part of a shape, its points placed by `at` and
+/// cut to `area`. A lit part has none: it is a fill ([`lit_strips`]).
+fn run_lines(
+    run: &ShapeRun,
+    at: impl Fn([f32; 2]) -> Point,
+    area: Rect,
+    signal: SignalRole,
+    style: &Style,
+    lines: &mut Vec<Segment>,
+) {
+    let (faces, state) = (&style.faces, &style.faces.state);
+    let (colour, width) = match run.look {
+        ShapeLook::Faint => (style.face_fade(signal, state.shape), state.shape_width),
+        ShapeLook::Dots => (style.face_fade(signal, state.shape), style.canvas.trace.xy_dot),
+        ShapeLook::Bright => (style.signal(signal), faces.curve.width),
+        ShapeLook::Guide => (faces.grid, faces.grid_width),
+        ShapeLook::Edge => (style.face_fade(signal, state.edge), state.edge_width),
+        ShapeLook::Marks => (style.signal(signal), state.path_dot),
+        ShapeLook::Reach => (faces.now, faces.curve.width),
+        ShapeLook::Shift => (style.surfaces.text_dim, style.canvas.controls.live_shape_line),
+        ShapeLook::Lit => return,
+    };
+    let line = |from, to| Segment::with_width(from, to, colour, area, width, style.canvas.trace.min_px);
+    let points: Vec<Point> = run.points.iter().map(|&point| at(point)).collect();
+    match run.look {
+        ShapeLook::Dots | ShapeLook::Marks => lines.extend(points.iter().map(|&p| line(p, p))),
+        ShapeLook::Shift => {
+            let dashes = crate::controls::live_dashes(&points, style);
+            lines.extend(dashes.into_iter().map(|(from, to)| line(from, to)));
+        }
+        _ => lines.extend(points.windows(2).map(|pair| line(pair[0], pair[1]))),
+    }
+}
+
+/// How high a strip is drawn, as a share of the way to the next one.
+const OVERLAP: f32 = 1.3;
+
+/// The inside of the shape with `corners`, which has no hollows, as flat
+/// strips `high` each: the trace buffer fills only boxes. The
+/// edges drawn over it hide the steps at a strip's ends.
+fn lit_strips(corners: &[Point], area: Rect, high: f32) -> Vec<Rect> {
+    let count = (area.height / high).ceil().max(0.0) as usize;
+    let strip = |i: usize| {
+        let top = area.y + i as f32 * high;
+        // Each reaches a little under the next, so no line of the well shows
+        // where two meet between pixels. Their colour is solid, so where
+        // they overlap looks the same.
+        let bottom = (top + high * OVERLAP).min(area.y + area.height);
+        let middle = top + high * 0.5;
+        let mut ends = [f32::INFINITY, f32::NEG_INFINITY];
+        for (i, a) in corners.iter().enumerate() {
+            let b = corners[(i + 1) % corners.len()];
+            if (a.y <= middle) != (b.y <= middle) {
+                let x = a.x + (b.x - a.x) * (middle - a.y) / (b.y - a.y);
+                ends = [ends[0].min(x), ends[1].max(x)];
+            }
+        }
+        let (left, right) = (ends[0].max(area.x), ends[1].min(area.x + area.width));
+        let rect = Rect::new(Point::new(left, top), Size::new(right - left, bottom - top));
+        (right > left).then_some(rect)
+    };
+    (0..count).filter_map(strip).collect()
+}
+
+/// A moving shape as it is now, in `plot`, cut to the face's `area`: its lit
+/// parts under the trace buffer's lines, then its lines and dots.
+fn live_shape(
+    plot: Rect,
+    area: Rect,
+    trace: &Trace,
+    signal: SignalRole,
+    style: &Style,
+    segments: &mut Vec<Segment>,
+    fills: &mut Vec<Shape>,
+) {
+    let at = |[x, y]: [f32; 2]| Point::new(plot.x + x * plot.width, plot.y + (1.0 - y) * plot.height);
+    for run in &trace.runs {
+        if run.look == ShapeLook::Lit {
+            let corners: Vec<Point> = run.points.iter().map(|&point| at(point)).collect();
+            let colour = style.face_fade(signal, style.faces.state.lit);
+            let strips = lit_strips(&corners, plot, style.faces.state.strip).into_iter();
+            fills.extend(strips.map(|strip| Shape::new(strip, 0.0, colour, Color::TRANSPARENT, 0.0)));
+        } else {
+            run_lines(run, at, area, signal, style, segments);
         }
     }
-    shapes
 }
 
 /// The corners of the staircase through `points`, each with the index of
@@ -192,8 +284,8 @@ fn stairs(points: &[[f32; 2]]) -> Vec<(usize, [[f32; 2]; 3])> {
 /// follow from it: a point's rounding, a few times over.
 const FOLLOWS: f32 = 0.002;
 
-/// The path and the dot in `plot`, drawn in that order, clipped to the
-/// face's `area`. Older pieces fade toward the well, down to
+/// The moving shape, the path, and the dot in `plot`, drawn in that order,
+/// clipped to the face's `area`. Older pieces fade toward the well, down to
 /// `faces.state.fadest`, or `faces.state.oldest_dot` for a map's dots.
 /// A held point is drawn once.
 pub(crate) fn path(
@@ -203,7 +295,9 @@ pub(crate) fn path(
     (signal, form): (SignalRole, PathForm),
     style: &Style,
     segments: &mut Vec<Segment>,
+    fills: &mut Vec<Shape>,
 ) {
+    live_shape(plot, area, trace, signal, style, segments, fills);
     let at = |[x, y]: [f32; 2]| {
         Point::new(
             plot.x + x.clamp(0.0, 1.0) * plot.width,
@@ -242,6 +336,7 @@ pub(crate) fn path(
                 }
             }
         }
+        PathForm::Point => {}
         PathForm::Stairs => {
             for (i, [from, turn, to]) in stairs(&trace.points) {
                 segments.extend([line(from, turn, i), line(turn, to, i)]);

@@ -145,7 +145,7 @@ Rules:
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| X, Y | In, -1 to 1 | 0 | The probe. Values past -1 or 1 wrap around the plane, so a rising ramp sweeps on through the cells. |
+| X, Y | In, -1 to 1 | 0 | Added to the X and Y settings: the probe. Values past -1 or 1 wrap around the plane, so a rising ramp sweeps on through the cells. |
 | Reset | Gate in | 0 | A rising edge puts every seed point back at its start. |
 | Cell | Out, 0 to 1, stepped | | The nearest seed's number over Seeds less 1. |
 | Edge | Out, 0 to 1 | | The distance to the edge between the nearest two cells, times the square root of Seeds, clamped at 1: 0 on an edge, near 1 in the middle of an average cell. |
@@ -155,6 +155,7 @@ Rules:
 |---|---|---|---|
 | Seeds (`seeds`) | 2 to 16, whole | 8 | A number box on the tile. The first Seeds of 16 seeded points, so adding one keeps the others where they are. |
 | Drift (`drift`) | 0.001 to 10 Hz, logarithmic | 0.05 | How fast the seed points wander: how many new random turns each takes per second. |
+| X, Y (`x`, `y`) | -1 to 1 | 0 | Where the probe stands, with the jacks added. Knobs on the tile, and the face's handle. *Why:* a probe with nothing patched is then placed by hand, and a knob has room for a signed value with two decimals, which a number box does not. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks the starts and the wander. In the inspector. |
 
 Rules:
@@ -166,7 +167,12 @@ Rules:
 5. **One lamp** beside the Cross jack flashes at each crossing ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
 6. **Bound:** every place and the probe are wrapped onto the plane, so every distance is at most the plane's half diagonal. A probe or Drift that is not a finite number reads as 0 or as the knob.
 7. **Exact:** only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, so the reference compares at tolerance 0.
-8. **Face:** none yet. It takes the State space archetype, with the cells and the probe, when that is built.
+8. **The panel** is 12 by 15: the face, 12 by 12; then Drift, Seeds, X, and Y in a row.
+9. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), with a live picture: the plane, X across and Y up, both -1 to 1.
+   - **The cells** at 0.6 of their strength, as they drift, each with a dot on its seed point. The other cells have no shades. *Why:* only the probe's cell means something.
+   - **The probe** is the white point, with its cell lit: Cell. A white line runs from it to the edge between the nearest two cells: Edge is its length.
+   - **The handle** is X and Y. A dashed grey line runs from it to the probe when the jacks hold the probe elsewhere, the short way around the plane.
+   - **What wraps is cut** at the picture's side and goes on at the other side, as the plane does.
 
 ## Pendulum (MT-MOD-07)
 

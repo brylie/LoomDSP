@@ -27,6 +27,7 @@ const fn face(kind: FaceKind, views: &'static [StateView], rate: &'static str) -
             place: |_, _| "",
             handle: None,
             tether: None,
+            live: None,
         }),
     }
 }
@@ -92,6 +93,7 @@ fn a_view_past_the_last_is_the_last() {
         place: |_, _| "",
         handle: None,
         tether: None,
+        live: None,
     };
     assert_eq!(draw.view_at(&[]).path, StatePath::Dots);
     assert_eq!(draw.trail(&[]).cycles, 3);

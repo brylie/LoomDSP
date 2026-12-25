@@ -71,6 +71,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         place: |_, _| "",
         handle: Some(handle),
         tether: Some([0.0, 0.0]),
+        live: None,
     }),
 };
 

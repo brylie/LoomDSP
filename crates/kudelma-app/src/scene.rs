@@ -2142,6 +2142,9 @@ pub struct XyOutput {
     /// The arms a state space face's body has, which read the two outputs and
     /// give the path its points; `None` for every other display.
     pub arms: Option<kudelma_core::StateArms>,
+    /// How many of the module's state points make one live picture; 0 for a
+    /// path.
+    pub points: usize,
 }
 
 /// The path a state space face at `widget` draws: its view's two outputs,
@@ -2153,6 +2156,21 @@ pub struct XyOutput {
 fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget: (u32, usize)) -> Option<XyOutput> {
     let d = node.descriptor;
     let view = draw.view_at(&node.params);
+    if let Some(live) = draw.live {
+        return Some(XyOutput {
+            widget,
+            source: crate::live::XySource::State(ModuleId(widget.0)),
+            time: 0.0,
+            range: 1.0,
+            centre: 0.0,
+            dots: false,
+            rotate: false,
+            // The point alone: the module gives the shape under it.
+            path: Some(1),
+            arms: None,
+            points: live.points,
+        });
+    }
     let trail = draw.trail(&node.params);
     // A body's arms read their own two outputs, and the trace turns them into
     // the path of its tip (`xy.rs`).
@@ -2181,9 +2199,11 @@ fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget:
         rotate: false,
         path: Some(match view.path {
             kudelma_core::StatePath::Line => kudelma_core::STATE_PATH_POINTS,
+            kudelma_core::StatePath::Point => 1,
             kudelma_core::StatePath::Dots | kudelma_core::StatePath::Stairs => usize::from(view.cycles),
         }),
         arms: view.arms,
+        points: 0,
     })
 }
 
@@ -2266,6 +2286,7 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
                 path: None,
                 arms: None,
+                points: 0,
             });
         }
     }

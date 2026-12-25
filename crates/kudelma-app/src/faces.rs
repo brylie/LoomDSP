@@ -135,7 +135,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // (module-faces.md, The shape form).
         FaceDraw::StateSpace(draw) => (
             kudelma_canvas::Archetype::StateSpace {
-                signal: crate::scene::declared_signal(d, draw.view_at(values).x),
+                signal: state_space::signal(d, &draw.view_at(values)),
                 path: state_space::form(draw.view_at(values).path),
             },
             0,
@@ -320,7 +320,7 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
 }
 
 /// What the state space face at `widget` of a module draws, if it is one.
-fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::StateDraw> {
+pub(crate) fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::StateDraw> {
     d.panel.widgets.get(widget)?.face_spec()?.state_space()
 }
 

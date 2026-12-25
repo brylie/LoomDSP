@@ -9113,6 +9113,47 @@
             "kind": "size"
           }
         }
+      },
+      "edge": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "How much of the colour the lines of a moving shape keep.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "edge_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Their width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "lit": {
+        "$type": "number",
+        "$value": 0.4,
+        "$description": "How much of the colour the lit part of a moving shape keeps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "strip": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "How high one strip of that lit part is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "min": {

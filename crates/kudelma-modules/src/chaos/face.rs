@@ -232,6 +232,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         place,
         handle: None,
         tether: None,
+        live: None,
     }),
 };
 
