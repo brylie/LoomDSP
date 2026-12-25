@@ -1519,5 +1519,6 @@ fn a_joined_box_needs_its_partner_beside_it() {
     }
 }
 
+mod slopes_faces;
 mod split_faces;
 mod taps_faces;

@@ -31,8 +31,9 @@ None.
 
 ## Panel
 
-6 by 3 grid units.
+11 by 9 grid units.
 
+- Spectrum slope face
 - Select: **Colour** (`colour`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -42,6 +43,10 @@ None.
 Use Noise for sounds without a pitch, such as wind, breath, or the body of a snare, or as a random source for Sample and Hold.
 
 White noise is flat across the spectrum, pink falls 3 dB per octave, and brown falls 6 dB per octave, so each sounds darker than the last. The seed picks the pattern: the same seed gives the same noise in every render.
+
+## The picture
+
+The face shows how loud the noise is from low to high frequencies. The colour you chose is the bright line, and the other two are dashed behind it. A line that falls means softer highs, so the sound is darker.
 
 ## Example patch
 

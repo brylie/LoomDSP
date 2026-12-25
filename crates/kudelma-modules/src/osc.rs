@@ -13,7 +13,7 @@ use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
-use kudelma_core::{FillsRole, roles};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, FillsRole, Slope, SlopesDraw, roles};
 use kudelma_dsp::noise;
 use kudelma_dsp::noise::Colour;
 use kudelma_dsp::saw_table::SawTable;
@@ -78,12 +78,41 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
 .integer()
     .choices(&["White", "Pink", "Brown"])],
     role: ModuleRole::Dsp(|config: &ModuleConfig| Box::new(Noise::new(config.sample_rate))),
-    panel: Panel::new(6, 3, &[
-            Widget::select(0, 0, "colour"),
+    // The slopes face across the tile, the list that picks its line under
+    // it (module-faces.md, The slopes face).
+    panel: Panel::new(11, 9, &[
+            Widget::face(0, 0, 11, 6, &NOISE_FACE),
+            Widget::select(0, 6, "colour"),
         ]),
     displays: &[],
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
+};
+
+/// Noise's face: how each colour's level falls from low frequencies to
+/// high, with the chosen one bright.
+static NOISE_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Slopes,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::Slopes(SlopesDraw {
+        choice: "colour",
+        slopes: &[
+            Slope {
+                db_per_octave: 0.0,
+                words: "even",
+            },
+            Slope {
+                db_per_octave: -3.0,
+                words: "softer highs",
+            },
+            Slope {
+                db_per_octave: -6.0,
+                words: "deep",
+            },
+        ],
+    }),
 };
 
 /// Noise's streams: one lane, the seed word of its generator.

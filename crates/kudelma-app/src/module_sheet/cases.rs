@@ -381,7 +381,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 30] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -399,6 +399,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),
+    (&osc::NOISE, NOISE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
@@ -619,6 +620,13 @@ const HOLD: &[Case] = &[
 const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
+
+/// Noise's cases: each colour (module-faces.md, The slopes face).
+const NOISE: &[Case] = &[
+    Case::of("White", &[("colour", Choice("White"))]),
+    Case::of("Pink", &[("colour", Choice("Pink"))]),
+    Case::of("Brown", &[("colour", Choice("Brown"))]),
+];
 
 /// The Ring Modulator's cases: each end of Mix and its middle, a spacing
 /// too slow to draw, a folded difference, the two ends of Frequency, a cable

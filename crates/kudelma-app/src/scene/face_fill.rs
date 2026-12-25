@@ -608,6 +608,7 @@ pub(super) fn fill_any_face(
         kudelma_core::FaceDraw::ResponseCurve { .. }
         | kudelma_core::FaceDraw::Measured { .. }
         | kudelma_core::FaceDraw::Taps { .. }
+        | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::TimeTrace(_) => {}
     }
     let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);

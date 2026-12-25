@@ -150,6 +150,7 @@ pub(crate) fn band_terms(
         | FaceDraw::Transfer(_)
         | FaceDraw::Waveform(_)
         | FaceDraw::Split(_)
+        | FaceDraw::Slopes(_)
         | FaceDraw::TimeTrace(_) => None,
     }
 }

@@ -16,6 +16,7 @@ impl ModuleDescriptor {
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Split(draw) => draw.check(self, face)?,
+            FaceDraw::Slopes(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
             FaceDraw::Body {

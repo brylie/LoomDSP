@@ -412,17 +412,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 let about = display.map_or("", |v| v.description);
                 ("", HoverText::new(name, about, w.bind()).titled(name))
             } else if let Some(face) = w.face_spec() {
-                // A face says how to use what only the pointer can do there,
-                // and its keyboard twin: Divide's double-click
-                // (module-faces.md, Divide near zero).
-                let resets = matches!(
-                    face.draws,
-                    kudelma_core::FaceDraw::NumberLine {
-                        form: kudelma_core::LineForm::Quotient { .. },
-                    }
-                );
-                let how = if resets { crate::faces::RESET_COUNTS_HOW } else { "" };
-                ("", HoverText::new("", how, "").titled(d.name))
+                // A face says how to use it where its picture does not show
+                // it (module-faces.md, Divide near zero, The slopes face).
+                let how = crate::faces::hover_how(d, face);
+                ("", HoverText::new("", &how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its
                 // words from, and no caption, as a framed display has none
@@ -1248,7 +1241,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
-                    | kudelma_core::FaceDraw::Split(_),
+                    | kudelma_core::FaceDraw::Split(_)
+                    | kudelma_core::FaceDraw::Slopes(_),
                 )
                 | None => {
                     continue;

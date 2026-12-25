@@ -23,6 +23,7 @@ pub(crate) mod lamps;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
+pub(crate) mod slopes;
 pub(crate) mod split;
 pub(crate) mod taps;
 pub(crate) mod time_trace;
@@ -51,6 +52,20 @@ pub(crate) const PRESS_S: &str = "Press S to hear the whole state.";
 /// Divide's face's hover text: both ways to reset its counts
 /// (module-faces.md, Divide near zero).
 pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the inspector, to reset the counts.";
+
+/// What the face `face` of `d` says in its hover text about using it: what
+/// only the pointer can do there, with its keyboard twin, as on Divide, or
+/// where its picture is set, as on a slopes face, whose lines take no click.
+/// Empty for the rest.
+pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
+    match face.draws {
+        FaceDraw::NumberLine {
+            form: kudelma_core::LineForm::Quotient { .. },
+        } => RESET_COUNTS_HOW.to_string(),
+        FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
+        _ => String::new(),
+    }
+}
 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
@@ -132,6 +147,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
+        FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -425,6 +441,7 @@ pub(crate) fn value(
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),
+        FaceDraw::Slopes(_) => return slopes::value(d, face, node),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -1038,6 +1055,7 @@ impl crate::App {
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
                 | FaceDraw::Split(_)
+                | FaceDraw::Slopes(_)
                 | FaceDraw::TimeTrace(_) => false,
             })
     }
@@ -1342,6 +1360,7 @@ impl crate::App {
             FaceDraw::Split(_) => {
                 return Some(split::value(d, face, node, split::cabled(graph, id, d, face), None).line);
             }
+            FaceDraw::Slopes(_) => return Some(slopes::value(d, face, node).line),
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();

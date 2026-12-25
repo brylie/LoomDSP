@@ -21,6 +21,7 @@ pub(crate) mod handle;
 pub mod lamps;
 pub mod number_line;
 pub mod phase_ring;
+pub mod slopes;
 pub mod split;
 pub mod taps;
 pub mod time_trace;
@@ -135,6 +136,9 @@ pub enum Archetype {
     /// An example tone and the difference and the sum it splits into
     /// (module-faces.md, The split face).
     Split,
+    /// A line for each choice of a list, from low frequencies to high
+    /// (module-faces.md, The slopes face).
+    Slopes,
 }
 
 impl Archetype {
@@ -146,7 +150,7 @@ impl Archetype {
             Self::NumberLine => DARK.faces.min.number_line,
             Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
-            Self::Taps { .. } | Self::Split => DARK.faces.min.taps,
+            Self::Taps { .. } | Self::Split | Self::Slopes => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
@@ -173,7 +177,8 @@ impl Archetype {
             | Self::Lamps { .. }
             | Self::Waveform
             | Self::TimeTrace { .. }
-            | Self::Split => 0,
+            | Self::Split
+            | Self::Slopes => 0,
         }
     }
 }
@@ -371,6 +376,8 @@ pub enum FacePicture {
     TimeTrace,
     /// A split face's axis, stems, and names.
     Split(split::SplitPicture),
+    /// A slopes face's other lines and its words.
+    Slopes(slopes::SlopesPicture),
 }
 
 /// One response curve.
@@ -500,6 +507,7 @@ impl FaceLayout {
             Archetype::Taps { .. } => taps::LABEL_BAND,
             Archetype::Transfer { .. } => transfer::LABEL_BAND,
             Archetype::Split => split::LABEL_BAND,
+            Archetype::Slopes => slopes::LABEL_BAND,
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
@@ -570,7 +578,8 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
-            | Archetype::Split => Self::new(rect, face),
+            | Archetype::Split
+            | Archetype::Slopes => Self::new(rect, face),
         }
     }
 
@@ -666,6 +675,7 @@ impl FaceLayout {
             | Archetype::Body
             | Archetype::Contour { .. }
             | Archetype::Split
+            | Archetype::Slopes
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }
@@ -902,6 +912,10 @@ pub(crate) fn build(
             return;
         }
         FacePicture::TimeTrace => return,
+        FacePicture::Slopes(picture) => {
+            slopes::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
+            return;
+        }
         FacePicture::Split(picture) => {
             split::build(
                 layout,
@@ -1105,6 +1119,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> 
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         FacePicture::Split(picture) => split::labels(layout, picture),
+        FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         _ => Vec::new(),
     }
 }
@@ -1151,6 +1166,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Chain(_)
         | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
+        | FacePicture::Slopes(_)
         | FacePicture::TimeTrace => Vec::new(),
     }
 }

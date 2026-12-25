@@ -564,12 +564,20 @@ impl CanvasModel<'_> {
                 // ends (module-faces.md, The taps face, The level form).
                 crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
-                | crate::face::FacePicture::Split(_) => {
+                | crate::face::FacePicture::Split(_)
+                | crate::face::FacePicture::Slopes(_) => {
                     for (text, anchor, side) in crate::face::axis_labels(&layout, &value.picture) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,
                             crate::face::taps::Side::End => Align::Right,
+                        };
+                        // A slopes face's middle words are about the chosen
+                        // line, and its ends are the scale.
+                        let chosen = matches!(value.picture, crate::face::FacePicture::Slopes(_));
+                        let colour = match side {
+                            crate::face::taps::Side::Centre if chosen => self.style.surfaces.text,
+                            _ => self.style.surfaces.text_dim,
                         };
                         painter.text(&one_line(
                             text,
@@ -577,7 +585,7 @@ impl CanvasModel<'_> {
                             inner.width * zoom,
                             align,
                             to_screen(anchor),
-                            self.style.surfaces.text_dim,
+                            colour,
                             clip,
                         ));
                     }
