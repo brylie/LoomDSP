@@ -1,0 +1,100 @@
+//! The Filter Bank's face: the level of the whole sum of its bands
+//! (`docs/design/filters.md`, rule 40). It places the bands with the same
+//! code as the sound, so the picture is the sound.
+
+use super::{BANK, Bank, HIGHEST_SHARE, MOST, band_hz, bands_from, damping_of, tuned_hz, tuning_index};
+use kudelma_core::signal::pitch;
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, ScaleTables, ScaleView};
+use kudelma_dsp::filter::prewarp;
+use kudelma_dsp::filter::svf::band_sum_db;
+
+/// The face: the response of the whole bank, with a handle at Frequency.
+pub(super) static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::along("frequency")],
+    reads: &["frequency"],
+    mode: None,
+    draws: FaceDraw::ResponseCurve {
+        responses: &["out"],
+        magnitude,
+        range_db: [-48.0, 24.0],
+        every_response: false,
+        peaks: Some(places),
+        turns: None,
+        whole: Some(levels),
+        line: None,
+    },
+};
+
+/// The bank at rest at one set of parameter values: what its curve is drawn
+/// from.
+pub(super) struct Settled {
+    /// The frequency of each band that sounds, in Hz, low to high.
+    pub(super) hz: Vec<f32>,
+    /// The damping of every band.
+    damping: f32,
+    /// The level of the sum in dB, `1 / sqrt(bands)`. It counts the bands
+    /// asked for, as the sound does, so it does not change when one leaves
+    /// the top.
+    level_db: f32,
+}
+
+impl Settled {
+    /// The bank at `params`, following `scale`. A value that is not a number
+    /// reads as the default, and the rest are held to their ranges.
+    pub(super) fn new(params: &[f32], scale: ScaleView<'_>, sample_rate: f32) -> Self {
+        let value = |index: usize| {
+            let spec = &BANK.params[index];
+            let value = params.get(index).copied().unwrap_or(spec.default);
+            if value.is_nan() {
+                spec.default
+            } else {
+                value.clamp(spec.min, spec.max)
+            }
+        };
+        let count = bands_from(value(Bank::BANDS));
+        let base = pitch::from_hz(tuned_hz(pitch::from_hz(value(Bank::FREQUENCY)), sample_rate));
+        let mut hz = [0.0; MOST];
+        let tuning = tuning_index(value(Bank::TUNING));
+        band_hz(tuning, base, value(Bank::SPACING), Some(scale), &mut hz);
+        // A band at or above the top is silent (rule 37).
+        let sounds = |hz: &f32| *hz < HIGHEST_SHARE * sample_rate;
+        Self {
+            hz: hz.into_iter().take(count).filter(sounds).collect(),
+            damping: damping_of(value(Bank::RESONANCE)),
+            level_db: -10.0 * (count as f32).log10(),
+        }
+    }
+
+    /// The level of the sum at each place in `at_hz`, in dB.
+    pub(super) fn levels(&self, at_hz: &[f32], sample_rate: f32) -> Vec<f32> {
+        let gains: Vec<f32> = self.hz.iter().map(|&hz| prewarp(hz, sample_rate)).collect();
+        let sum = |&hz: &f32| band_sum_db(&gains, self.damping, hz, sample_rate);
+        at_hz.iter().map(|hz| self.level_db + sum(hz)).collect()
+    }
+}
+
+/// The bank's level at one frequency, in dB, or NaN for a response it does
+/// not have.
+fn magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    levels(params, response, &[at_hz], sample_rate)[0]
+}
+
+/// [`magnitude`] at every place in `at_hz`, with the bands placed once.
+fn levels(params: &[f32], response: usize, at_hz: &[f32], sample_rate: f32) -> Vec<f32> {
+    if response != 0 {
+        return vec![f32::NAN; at_hz.len()];
+    }
+    settled(params, sample_rate).levels(at_hz, sample_rate)
+}
+
+/// The frequency of every band that sounds, for a point at its top and a tick
+/// under it (module-faces.md, The curve's points).
+fn places(params: &[f32], sample_rate: f32) -> Vec<f32> {
+    settled(params, sample_rate).hz
+}
+
+/// The bank at `params` in a patch with no scale of its own.
+fn settled(params: &[f32], sample_rate: f32) -> Settled {
+    Settled::new(params, ScaleTables::DEFAULT.view(0), sample_rate)
+}

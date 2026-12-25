@@ -321,6 +321,7 @@ fn the_built_faces_match_their_archetype() {
         (filter::CROSSOVER.id, ResponseCurve),
         (SLOPE.id, ResponseCurve),
         (COMB.id, ResponseCurve),
+        (filter::bank::BANK.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),

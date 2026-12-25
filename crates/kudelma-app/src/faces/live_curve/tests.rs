@@ -276,6 +276,7 @@ fn sixteen_live_curves_fit_a_millisecond() {
         timed(&filter::slope::SLOPE, &[]),
         timed(&filter::comb::COMB, &[]),
         timed(&filter::formant::FORMANT, &[]),
+        timed(&filter::bank::BANK, &[("bands", 16.0)]),
         timed(&eq::EQ, &[]),
         timed(&filter::CROSSOVER, &[]),
     ];
@@ -307,6 +308,7 @@ fn sixteen_live_curves_fit_a_millisecond() {
     check("Comb Filter, 20 Hz, damped, alone", &[&crowded], true);
     check("Comb Filter, 20 Hz, damped", &[&crowded; 16], false);
     let mut mixed: Vec<&Timed> = faces.iter().chain(&faces).collect();
+    // The Comb Filter's place in the list.
     mixed[4] = &crowded;
     check("Mixed", &mixed, true);
     assert!(slow.is_empty(), "over 1 ms for 16: {slow:?}");

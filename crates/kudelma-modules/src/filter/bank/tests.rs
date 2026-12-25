@@ -230,3 +230,53 @@ fn the_spoken_line() {
         "Filter Bank, 1 band, on the harmonics of 110 Hz. Resonance 30%."
     );
 }
+
+/// Rule 40: the face's curve is the sound, in every tuning: at a band, between
+/// two bands, below the first, and where the top bands are silent.
+#[test]
+fn the_sound_matches_the_face() {
+    let top = HIGHEST_SHARE * RATE;
+    for (tuning, base) in [(SPACED, 220.0), (HARMONIC, 220.0), (HARMONIC, 3_000.0)] {
+        let set = [
+            (Bank::TUNING, tuning as f32),
+            (Bank::FREQUENCY, base),
+            (Bank::RESONANCE, 0.4),
+        ];
+        let params = params_with(BANK.params, &set);
+        let face = face::Settled::new(&params, ScaleTables::DEFAULT.view(0), RATE);
+        assert!(face.hz.iter().all(|&hz| hz < top));
+        if base > 1_000.0 {
+            assert!(face.hz.len() < 8, "the top bands are silent: {:?}", face.hz);
+        }
+        for hz in [base * 0.7, base, face.hz[1], (face.hz[1] * face.hz[2]).sqrt()] {
+            let drawn = f64::from(face.levels(&[hz], RATE)[0]);
+            let heard = gain_db(&set, f64::from(hz));
+            assert!(
+                (drawn - heard).abs() < 0.3,
+                "tuning {tuning}, {hz} Hz: drawn {drawn}, heard {heard}"
+            );
+        }
+    }
+}
+
+/// Rule 40: in Scale the face follows the scale it is given: from 450 Hz it
+/// starts at A in C major, and at G# in C minor.
+#[test]
+fn the_face_follows_the_scale() {
+    let tables = tables();
+    let set = [(Bank::TUNING, SCALE as f32), (Bank::FREQUENCY, 450.0)];
+    let params = params_with(BANK.params, &set);
+    let first = |scale| face::Settled::new(&params, tables.view(scale), RATE).hz[0];
+    assert!((f64::from(first(0)) - 440.0).abs() < 0.1, "{}", first(0));
+    assert!((f64::from(first(1)) - equal(-1.0)).abs() < 0.1, "{}", first(1));
+}
+
+/// The display value is the frequency in use, with the input's pitch in it.
+#[test]
+fn the_frequency_in_use_is_published() {
+    let mut module = bank(&[(Bank::FREQUENCY, 440.0)]);
+    process(&mut module, &[&[0.0; 64], &[0.1; 64]], 1, 64);
+    let mut values = [0.0];
+    module.displays(&mut values);
+    assert!((values[0] - 880.0).abs() < 0.5, "{}", values[0]);
+}
