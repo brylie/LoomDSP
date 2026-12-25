@@ -329,7 +329,8 @@ fn per_voice(voice: usize, block: usize, on_trigger: bool) -> Vec<f32> {
         // rises again; voice 1 keeps the bar triggers.
         let spread = c.add_module(&voice::SPREAD).unwrap();
         c.set(spread, param!(voice::SPREAD, "mode"), 1.0).unwrap();
-        c.set(spread, param!(voice::SPREAD, "amount"), 1.0).unwrap();
+        // 1.0 is past the range a new Spread starts on, so widen it first.
+        crate::common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 1.0);
         c.connect_ports(
             gates,
             output!(test_modules::VOICES, "out"),

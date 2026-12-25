@@ -130,12 +130,17 @@ pub(super) fn reverb_cases() -> Vec<Case> {
             let c = &mut parts.controller;
             let phase = c.add_module(&phase::PHASE).unwrap();
             c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
-            let lfo = c.add_module(&osc::SINE).unwrap();
-            c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
-                .unwrap();
+            let lfo = c.add_module(&osc::OSCILLATOR).unwrap();
+            c.connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                lfo,
+                input!(osc::OSCILLATOR, "phase"),
+            )
+            .unwrap();
             c.assign(
                 lfo,
-                output!(osc::SINE, "out"),
+                output!(osc::OSCILLATOR, "out"),
                 reverb,
                 param!(fx::reverb::REVERB, "size"),
                 0.1,

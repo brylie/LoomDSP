@@ -25,7 +25,7 @@ Patch(
         PatchModule(id: 11, kind: "core.logic.logic@1", label: Some("Cue or press"), params: {"mode": "Or"}, position: Some((300.0, 240.0))),
         PatchModule(id: 3, kind: "core.logic.memory@1", label: Some("Faded out"), params: {"mode": "Toggle"}, position: Some((600.0, 240.0))),
         PatchModule(id: 12, kind: "core.logic.logic@1", label: Some("Faded in"), params: {"mode": "Or", "invert": "On"}, position: Some((600.0, 460.0))),
-        PatchModule(id: 4, kind: "core.mod.envelope@1", label: Some("Fade level"), params: {"mode": "AR", "attack": 4.0, "release": 8.0}, position: Some((900.0, 240.0))),
+        PatchModule(id: 4, kind: "core.mod.envelope@1", label: Some("Fade level"), params: {"mode": "AR", "attack": 4.0, "release": 8.0, "curve": 0.0}, position: Some((900.0, 240.0))),
         PatchModule(id: 6, kind: "core.math.constant@1", label: Some("Silence"), params: {"value": 0.0001}, position: Some((900.0, 620.0))),
         PatchModule(id: 5, kind: "core.level.amplifier@1", label: Some("Fader"), params: {"response": "Exponential"}, position: Some((1380.0, 0.0))),
         PatchModule(id: 7, kind: "core.logic.compare@1", label: Some("Sounding"), position: Some((1380.0, 240.0))),

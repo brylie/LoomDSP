@@ -105,6 +105,11 @@ impl Hierarchy {
         typed: &str,
     ) -> Result<Option<String>, RenameRefusal> {
         let items = self.surface_items(level);
+        // A whole control's widget is bound to the control's name.
+        let control = |e: &Exposed| e.grid.as_ref().is_some_and(|g| g.name == from);
+        if !items.iter().any(|e| e.name == from) && items.iter().any(control) {
+            return self.rename_control(level, from, typed);
+        }
         let item = items.iter().find(|e| e.name == from).ok_or(RenameRefusal::Gone)?;
         if !level.is_root() && Self::is_member_entry(item) {
             return Err(RenameRefusal::Member);

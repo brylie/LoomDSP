@@ -573,6 +573,7 @@ fn main() {
     let options = Options {
         size: Size::new(280.0, 320.0),
         first,
+        app_id: None,
         reader: false,
     };
     if let Err(error) = shell::run(app, Window::default(), NoServices, options) {

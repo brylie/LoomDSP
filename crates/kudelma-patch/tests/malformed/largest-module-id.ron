@@ -5,6 +5,6 @@
 Patch(
     version: 1,
     modules: [
-        PatchModule(id: 4294967295, kind: "core.osc.sine@1"),
+        PatchModule(id: 4294967295, kind: "core.osc.oscillator@1"),
     ],
 )

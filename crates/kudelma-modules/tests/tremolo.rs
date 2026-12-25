@@ -66,7 +66,7 @@ fn run(file: &str, source: Source, params: &[(&str, f32)]) -> (Vec<f32>, Vec<f32
         Source::Tone(semitones) => {
             patch.modules.extend([
                 module(PITCH, math::PITCH_CONSTANT.kind(), "semitones", semitones),
-                PatchModule::new(SOURCE, osc::SINE.kind()),
+                PatchModule::new(SOURCE, osc::OSCILLATOR.kind()),
                 module(GAIN, level::AMP.kind(), "gain", 0.5),
             ]);
             patch.cables.extend([

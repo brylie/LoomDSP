@@ -50,7 +50,7 @@ main, .top, footer { max-width: 78rem; margin: 0 auto; padding: 0 clamp(1.15rem,
 .top { padding-block: 1.45rem; font-size: 0.96rem; font-weight: 500; }
 .brand { gap: 0.5rem; font-size: 1.65rem; letter-spacing: -0.06em; font-weight: 750; }
 .brand img { border: 0; border-radius: 0; }
-.brand, nav a, .gallery a, .section-title a, .facts a { color: var(--fg); text-decoration: none; }
+.brand, nav a:not(.button), .gallery a, .section-title a, .facts a { color: var(--fg); text-decoration: none; }
 nav { gap: 0.75rem clamp(1.25rem, 3vw, 2.5rem); }
 nav a:hover, .gallery a:hover, .section-title a:hover, .facts a:hover { text-decoration: underline; }
 .top .button { background: var(--fg); color: var(--bg); border: 0; border-radius: 2rem; padding: 0.7rem 1.25rem; }
@@ -121,6 +121,7 @@ summary { cursor: pointer; }
 .hero h1 { font-size: clamp(3.75rem, 6.6vw, 5.5rem); line-height: 1.03; letter-spacing: -0.053em; font-weight: 600; }
 .hero em { font: italic 1.12em/0.93 Georgia, "Times New Roman", serif; letter-spacing: -0.055em; color: var(--accent); }
 .hero .lead { max-width: 26rem; margin: 1.55rem 0 1.75rem; font-size: clamp(1.07rem, 1.5vw, 1.25rem); line-height: 1.5; }
+.hero .systems { max-width: 26rem; margin: 0 0 1.25rem; font-weight: 500; }
 .facts { justify-content: start; gap: 0.5rem 1rem; font-size: 0.92rem; font-weight: 500; }
 .facts a + a { border-left: 1px solid var(--line); padding-left: 1rem; }
 .hero .name { max-width: 26rem; margin: 1.25rem 0 0; }
@@ -346,15 +347,17 @@ html:has(.image-preview dialog[open]) { overflow: hidden; }
 }
 @media (max-width: 50rem) {
   .top nav { order: 3; width: 100%; gap: 0.55rem; }
-  .top { padding-block: 1rem; }
-  .top .button { font-size: 0.88rem; padding: 0.58rem 0.85rem; }
-  .brand { font-size: 1.35rem; }
+  /* The menu has its own row, and its Download button sits beside the name. */
+  .top { padding-block: 1rem; position: relative; }
+  .top .button { position: absolute; top: 1rem; right: clamp(1.15rem, 4vw, 3rem); font-size: 0.88rem; padding: 0.58rem 0.85rem; }
+  .brand { font-size: 1.35rem; min-height: 2.5rem; }
   .brand img { width: 2rem; height: auto; }
   .hero, .module-intro, .reference-body, .lessons { grid-template-columns: minmax(0, 1fr); }
   .hero h1 { font-size: min(12.45vw, 4.5rem); }
   .hero h1 br:last-of-type { display: none; }
 
   .hero .lead { max-width: 35rem; margin: 1rem 0; }
+  .hero .systems { max-width: 35rem; margin-bottom: 1rem; }
   .front .hero { padding-top: 1.5rem; }
   .facts { gap: 0.6rem; font-size: 0.84rem; }
   .facts a + a { padding-left: 0.6rem; }

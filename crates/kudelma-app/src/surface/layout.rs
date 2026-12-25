@@ -323,6 +323,15 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
             }),
             name: NameSide::Above,
         },
+        WidgetKind::TwoWay => WidgetViewKind::TwoWay {
+            options: spec.map_or_else(Vec::new, |spec| {
+                spec.value_names()
+                    .iter()
+                    .map(|name| crate::param::shown_name(name))
+                    .collect()
+            }),
+            name: NameSide::Above,
+        },
         _ => WidgetViewKind::Knob { steps },
     }
 }
@@ -385,6 +394,6 @@ pub fn item_text(descriptor: &ModuleDescriptor, item: &ItemRef) -> Option<(&'sta
             .iter()
             .find(|port| port.name == item.name)
             .map(|port| (port.label, port.description)),
-        ItemKind::Grid => None,
+        ItemKind::Control => None,
     }
 }

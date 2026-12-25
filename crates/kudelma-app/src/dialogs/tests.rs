@@ -26,7 +26,7 @@ fn patch_in(dir: &TempDir) -> PathBuf {
     let path = dir.0.join("other.ron");
     std::fs::write(
         &path,
-        r#"Patch(version: 1, metadata: Metadata(name: "Other"), modules: [PatchModule(id: 1, kind: "core.osc.sine@1")])"#,
+        r#"Patch(version: 1, metadata: Metadata(name: "Other"), modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1")])"#,
     )
     .unwrap();
     path
@@ -243,7 +243,7 @@ fn an_open_answer_is_used_after_a_replace() {
     let _ = update(&mut app, Message::File(FileAction::Open));
     assert!(app.replace(Source::Empty));
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     let _ = update(&mut app, Message::Dialog(DialogAnswer::File(Some(path.clone()))));

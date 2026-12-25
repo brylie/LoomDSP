@@ -47,6 +47,8 @@ fn crossfade() {
         .input(input!(mix::CROSSFADE, "a"), Signal::phase(100.0))
         .input(input!(mix::CROSSFADE, "b"), Signal::constant(0.5))
         .param(param!(mix::CROSSFADE, "mix"), 0.25)
+        // Equal power, as this reference was made; a new Crossfade is Linear.
+        .param(param!(mix::CROSSFADE, "curve"), 0.0)
         .check(reference!("crossfade"));
 }
 

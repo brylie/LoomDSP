@@ -98,7 +98,7 @@ Patch(
                 6: Chord(root: Name("G"), shape: "7"),
             })]),
         }),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"cutoff": 1200, "resonance": 0.0765223}),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"attack": 0.05, "decay": 0.4, "sustain": 0.7, "release": 0.6}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.2}),

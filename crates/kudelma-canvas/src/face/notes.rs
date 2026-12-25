@@ -326,7 +326,7 @@ fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &mut Picture<
 /// goes on, which says so in place of the other faces' arrow.
 pub(crate) fn handle_point(layout: &FaceLayout, place: HandlePlace) -> Point {
     let point = layout.at(place.x, place.y);
-    if place.x <= 1.0 || place.lifted {
+    if place.x <= 1.0 || place.lifted.is_some() {
         return point;
     }
     let faces = &DARK.faces;

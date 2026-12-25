@@ -33,7 +33,7 @@ Play the table at f Hz, and harmonic h sounds at h × f. Samples can only show t
 
 At 48 kHz, half the rate is 24 kHz. A frame with 1,023 harmonics folds from 24,000 / 1,023 = 23.5 Hz up. That is a little below the lowest key of a piano. So a reader that only looks up samples aliases at almost every note you would play.
 
-The Saw and Pulse oscillators avoid it another way. They know where their jumps are, and smooth each one with a short correction ([DSP algorithms](../design/dsp-algorithms.md)). A wavetable can be any shape, with no known jumps, so that trick does not work here.
+The Oscillator's Saw and Pulse avoid it another way. They know where their jumps are, and smooth each one with a short correction ([DSP algorithms](../design/dsp-algorithms.md)). A wavetable can be any shape, with no known jumps, so that trick does not work here.
 
 ## Levels: fewer harmonics for higher notes
 
@@ -107,9 +107,9 @@ Three tables come with the app and cost no file. Each frame is made from its sum
 | Harmonics | 64 | A sine that gains one harmonic per frame, up to a rising ramp of 64 harmonics. |
 | Pulse width | 64 | A square that narrows to a pulse that is high for 1/32 of the cycle. |
 
-- **Every frame rises at phase 0,** as the LFO's shapes do, so frames line up when they mix. The ramps rise, as the Saw oscillator's does. But they jump at the half-way point, half a cycle away from the Saw's, which jumps at 0.
+- **Every frame rises at phase 0,** as the LFO's shapes do, so frames line up when they mix. The ramps rise, as the Oscillator's Saw does. But they jump at the half-way point, half a cycle away from the Saw's, which jumps at 0.
 - **Every frame's samples peak at 1,** so a slow LFO that reads them stays near -1 to 1. Between samples, and in the higher levels that a faster LFO reads, a frame can pass 1 a little: the square's top level, a sine, reaches 1.08. Frames with the same peak are not equally loud, though. Against a sine, the triangle is 1.8 dB quieter, the ramp 3.2 dB quieter, and the square 1.6 dB louder. A narrow pulse holds little energy: the narrowest frame of Pulse width is 12.7 dB quieter than a sine.
-- **The pulses have no DC.** A pulse that is high for a short time has an average below 0, and that average moves as the width moves. Moved fast, that is a loud low thump. So these frames have their average taken out. The Pulse oscillator keeps its average; the table does not.
+- **The pulses have no DC.** A pulse that is high for a short time has an average below 0, and that average moves as the width moves. Moved fast, that is a loud low thump. So these frames have their average taken out. The Oscillator's Pulse keeps its average; the table does not.
 
 ## Further reading
 

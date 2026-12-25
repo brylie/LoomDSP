@@ -92,7 +92,7 @@ Patch(
     metadata: Metadata(name: "Flanged Saw"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "core.fx.modulated-delay@1", params: {"mode": "Flanger", "rate_mode": "Notes", "note": "2 bars", "delay": 0.002, "depth": 0.8, "feedback": 0.6}),

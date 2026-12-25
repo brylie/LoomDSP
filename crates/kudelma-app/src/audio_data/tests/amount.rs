@@ -73,7 +73,7 @@ fn a_module_with_an_audio_slot_shows_the_patch_amount() {
         Some(format!("Patch audio: {}", counted(&app)))
     );
 
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.commit();
     assert_eq!(module_line(&mut app, sine), None);
 }
