@@ -343,7 +343,7 @@ const KNOBS: [(&str, u32, &str, &str); 6] = [
     ("Cutoff", 7, "cutoff", "1.2 kHz"),
     ("Resonance", 7, "resonance", "0.11"),
     ("LFO rate", 5, "rate", "0.25 Hz"),
-    ("LFO depth", 6, "factor", "50%"),
+    ("LFO depth", 6, "depth", "50%"),
     ("Release", 8, "release", "1.2 s"),
 ];
 

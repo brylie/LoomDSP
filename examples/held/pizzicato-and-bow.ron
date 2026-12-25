@@ -47,11 +47,11 @@ Patch(
                 Steps(on: [0, 1, 2, 3], values: [0, 0.3333333333333333, 0.125, 0.4166666666666667]),
             ]),
         }, position: Some((520.0, 520.0))),
-        PatchModule(id: 7, kind: "core.level.factor-offset@1", label: Some("Root as pitch"), params: {"factor": 0.2}, position: Some((1520.0, 280.0))),
+        PatchModule(id: 7, kind: "core.level.depth-offset@1", label: Some("Root as pitch"), params: {"depth": 0.2}, position: Some((1520.0, 280.0))),
         PatchModule(id: 8, kind: "core.pitch.math@1", label: Some("Cello pitch"), params: {"octave": -2.0}, position: Some((2560.0, 920.0))),
-        PatchModule(id: 9, kind: "core.seq.markov@1", label: Some("Violin line"), params: {"style": "Song", "steps": 4.0, "lowest": 9.0, "span": 17.0, "seed": 4.0, "length": 0.95}, position: Some((1520.0, 1240.0))),
+        PatchModule(id: 9, kind: "core.seq.melody-chain@1", label: Some("Violin line"), params: {"style": "Song", "steps": 4.0, "lowest": 9.0, "span": 17.0, "seed": 4.0, "length": 0.95}, position: Some((1520.0, 1240.0))),
         PatchModule(id: 10, kind: "core.mod.lfo@1", label: Some("Vibrato"), params: {"rate": 5.6}, position: Some((520.0, 0.0))),
-        PatchModule(id: 11, kind: "core.level.factor-offset@1", label: Some("Vibrato depth"), params: {"factor": 0.002}, ranges: {"factor": (-0.01, 0.01)}, position: Some((1520.0, 0.0))),
+        PatchModule(id: 11, kind: "core.level.depth-offset@1", label: Some("Vibrato depth"), params: {"depth": 0.002}, ranges: {"depth": (-0.01, 0.01)}, position: Some((1520.0, 0.0))),
         PatchModule(id: 12, kind: "core.pitch.math@1", label: Some("Violin pitch"), position: Some((2560.0, 580.0))),
         PatchModule(id: 13, kind: "core.seq.lanes@1", label: Some("High line"), params: {"division": 1.0, "type1": "Pitch", "steps1": 8.0, "length": 1.0}, data: {
             "pattern": Pattern(lanes: [

@@ -78,7 +78,7 @@ fn major_and_minor(parts: &mut EngineParts) -> (ModuleId, ModuleId) {
         bar,
         output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     (scale, bar)

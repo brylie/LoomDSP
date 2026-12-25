@@ -1073,7 +1073,7 @@ fn views() -> Vec<View> {
             build: |g| {
                 look(g, Point::new(-20.0, -20.0), DARK.detail_zooms().full);
                 run(g, 0.5);
-                // The SVF's face takes the focus by key. Its one handle has
+                // The Multimode Filter's face takes the focus by key. Its one handle has
                 // no inside to step into, so the face's focus is the
                 // handle's (module-faces.md, A face as a focus stop).
                 g.ui.app_mut().a11y.request_control(Some((1, 0)));
@@ -2108,7 +2108,7 @@ fn the_canvas_text_is_recorded() {
         recording
             .lines
             .iter()
-            .any(|l| l.starts_with("Canvas.text text \"SVF\"")),
+            .any(|l| l.starts_with("Canvas.text text \"Multimode Filter\"")),
         "the filter's title"
     );
     let faces = views().into_iter().find(|v| v.name == "faces").unwrap();

@@ -330,7 +330,7 @@ pub fn selector(mode: f32) -> Harness {
         .param(param!(route::SELECTOR, "mode"), mode)
         .param(param!(route::SELECTOR, "count"), 8.0)
         .param(param!(route::SELECTOR, "fade"), 0.0)
-        .input(input!(route::SELECTOR, "clock"), pulses(500));
+        .input(input!(route::SELECTOR, "trigger"), pulses(500));
     selector_members()
         .into_iter()
         .zip(1..=8)

@@ -7,7 +7,7 @@ use kudelma_core::{ParamKey, param};
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(gate::AUTOMATON, "seed"),
     // Its scale setting is in the inspector, as Pitch Math's is
-    // (generators.md, Markov, Panel).
+    // (generators.md, Melody Chain, Panel).
     param!(gate::MARKOV, "scale"),
 ];
 

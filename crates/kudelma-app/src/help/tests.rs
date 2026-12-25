@@ -423,7 +423,7 @@ fn inspector_ports_are_one_line_each() {
     let mut ui = Ui::open("subtractive.ron");
     let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::Select(vec![4])));
     let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
-        panic!("the SVF's rows");
+        panic!("the Multimode Filter's rows");
     };
     let input = &rows.ports[0];
     assert_eq!((input.label, input.details.as_str()), ("In", "audio, \u{2212}1 to 1"));

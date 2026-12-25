@@ -6,7 +6,7 @@ use kudelma_dsp::shaper::Order;
 
 const RATE: f32 = 48_000.0;
 
-/// A Shaper at `RATE` with `params` set, after `reset`.
+/// A Wave Shaper at `RATE` with `params` set, after `reset`.
 fn shaper(params: &[(usize, f32)]) -> Shaper {
     let mut module = Shaper::new(&ModuleConfig {
         sample_rate: RATE,
@@ -67,21 +67,21 @@ fn spoken(values: &[(usize, f32)]) -> String {
     })
 }
 
-/// Each spoken line matches its sentence in shapers.md, Shaper panel.
+/// Each spoken line matches its sentence in shapers.md, Wave Shaper panel.
 #[test]
 fn the_spoken_line_matches_the_spec() {
-    assert_eq!(spoken(&[]), "Shaper, Saturate. Drive +9 dB, bias 0, mix 100%.");
+    assert_eq!(spoken(&[]), "Wave Shaper, Saturate. Drive +9 dB, bias 0, mix 100%.");
     assert_eq!(
         spoken(&[(Shaper::CURVE, 6.0), (Shaper::DRIVE, 0.0)]),
-        "Shaper, Harmonic 3. Drive 0 dB, bias 0, mix 100%."
+        "Wave Shaper, Harmonic 3. Drive 0 dB, bias 0, mix 100%."
     );
     assert_eq!(
         spoken(&[(Shaper::MATCH, 0.0)]),
-        "Shaper, Saturate. Drive +9 dB, bias 0, mix 100%, match off."
+        "Wave Shaper, Saturate. Drive +9 dB, bias 0, mix 100%, match off."
     );
     assert_eq!(
         spoken(&[(Shaper::CURVE, 5.0), (Shaper::BIAS, -0.5), (Shaper::MIX, 0.25)]),
-        "Shaper, Half rectify. Drive +9 dB, bias -0.5, mix 25%."
+        "Wave Shaper, Half rectify. Drive +9 dB, bias -0.5, mix 25%."
     );
 }
 

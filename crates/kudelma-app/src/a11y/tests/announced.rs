@@ -241,7 +241,7 @@ fn s_on_a_face_is_announced_once_per_press() {
     ui.step(&[s(false)]);
     let first = listener.hears(&mut ui);
     assert_eq!(first.len(), 1, "{first:?}");
-    assert!(first[0].starts_with("SVF response curve."), "{first:?}");
+    assert!(first[0].starts_with("Multimode Filter response curve."), "{first:?}");
     ui.step(&[s(true)]);
     assert_eq!(listener.hears(&mut ui), SILENCE, "a held S says nothing more");
     ui.step(&[s(false)]);

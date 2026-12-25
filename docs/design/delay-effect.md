@@ -18,7 +18,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 
 > I play a short pluck. I want its echoes on the dotted eighth, bouncing left and right, a little darker each time, and I want them to wobble like an old tape when I turn Wobble up. When I turn the time knob while it plays, I want to choose whether the echoes bend in pitch or fade to the new time.
 
-`core.fx.delay-line` (Delay Line) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
+`core.fx.simple-delay` (Simple Delay) stays the primitive for building effects ([delay](delay.md)). This module is the finished one.
 
 ## Behaviour
 
@@ -86,7 +86,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 1. **`in` and `out` are `Stereo`.** A mono cable reads on both sides, and `out` is always stereo ([stereo, rules 5, 7, and 12](stereo.md#rules)). *Why:* spread and ping-pong cross the sides, so the module must hold both.
 2. **The mix is equal power:** dry × cos(θ), wet × sin(θ), θ = mix × π/2. *Why:* a delayed signal is mostly uncorrelated with the dry one, so their powers add. Equal power keeps the loudness the same across the knob. *Departure:* Dynamics uses a linear blend ([dynamics, rule 15](dynamics-eq-crossover.md#mix-and-output)), because its dry and processed signals are in phase. A delay's are not.
 3. **`output` comes after the blend.** There is no level match. *Why:* matching the loudness would turn a building echo down as it grows.
-4. **No time input.** Assignments modulate every knob (ADR-0014). *Why:* Tape's wobble covers the common use of a time input, and the Delay Line keeps one for exact swings.
+4. **No time input.** Assignments modulate every knob (ADR-0014). *Why:* Tape's wobble covers the common use of a time input, and the Simple Delay keeps one for exact swings.
 
 ### Time
 
@@ -113,7 +113,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 14. **Feedback is 0 to 100%. At 100%, Clean and Diffuse with Tone at 0 hold their repeats while every value stays below 0 dBFS, the soft limit's knee** (rule 15), with Spread at 0 or 100%. Between those, the difference between the sides fades (rule 27). There is no setting above 100%. Clean's settled head reads whole samples, and Diffuse's all-passes keep every frequency's level, so neither loop loses anything. Diffuse's all-passes keep the level but not the peaks: one section's impulse response sums to `1 + 2g` in size, 1.84 at the default diffusion, so a loud burst can rise past the knee in the loop and lose a little on each pass there. Every other mode, and Clean or Diffuse with Tone not 0, loses a little on each pass, so its repeats fade at 100%: Tape and Analog through their filters, and Shimmer through its shifter's crossfaded heads, its low-passes, and its 20 Hz high-pass. **Reverse nearly holds**, as Clean does. Its two heads always read one window W apart, so whatever repeats every W, which means the frequencies k/W, reads the same on both heads and passes with a gain of 1. The crossfade loses level only between those frequencies. So a tail at 100% settles into a slowly fading comb, which is a buzz at short times. How far the tail fades depends on what was played: a long sound keeps more of its level than a short one, because more of it repeats every W. After a 0.2 s burst at Time 1 s the tail is about 5 dB down a minute later, and after a 2 s burst about 1 dB. A head that is gliding reads between samples and loses a little treble while it moves.
     - **The loop's input is AC-coupled.** Each side's input passes a DC blocker, the output safety's one-pole high-pass at 5 Hz ([output safety](output-safety.md)), before Spread and the write. The dry path is not blocked. Clean's echoes are exact copies of the blocked input, not of the input itself. *Why:* the loop adds what it gets on every pass, so an offset grows by `1 / (1 - feedback)`: tenfold at 90%. A pulse wave at 10% width has an offset of 80% of its peak, and at 90% feedback its echoes would climb past the knee and be bent. A sound has no use for its offset in an echo.
 15. **A soft limit sits on every write.** It is exactly linear up to 1 (0 dBFS). Above that it bends smoothly toward 2 and never passes it: `y = sign(x) × (1 + tanh(|x| - 1))`. Its slope is 1 at 1, so the bend has no corner. *Why:* Clean repeats stay exact at every level a signal is meant to have, while a loop at 100% with a loud input can never run away.
-16. **A non-finite sample is written as 0**, by the soft limit itself, as in the Delay Line, and the feedback product is flushed to 0 below 10⁻²⁰ ([delay, rules 4 and 9](delay.md#rules)). *Why:* a bad sample must not circulate, and a fading tail must not end in denormals.
+16. **A non-finite sample is written as 0**, by the soft limit itself, as in the Simple Delay, and the feedback product is flushed to 0 below 10⁻²⁰ ([delay, rules 4 and 9](delay.md#rules)). *Why:* a bad sample must not circulate, and a fading tail must not end in denormals.
 17. **The output is bounded.** Every buffer sample is at most 2 in size (rule 15). A 4-point read can rise above its points by up to 1.25 times (the sum of the sizes of its weights, which is largest halfway between samples). The taps' levels sum to at most 2.5 (rule 26). So `|wet| ≤ 6.25` in every mode but Shimmer. By mode, the largest wet value is:
 
     | Mode | Largest wet | Why |
@@ -132,7 +132,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 ### Tone
 
 18. **Tone is a filter in the loop, exact at 0.** Below 0 it darkens the repeats, and above 0 it thins them: **positive Tone cuts bass**, not treble.
-    - Below 0, a 12 dB/octave low-pass (SVF, Q 0.707) moves from 20 kHz at 0 to 1 kHz at -1: `f = 20 kHz × 0.05^|tone|`.
+    - Below 0, a 12 dB/octave low-pass (Multimode Filter, Q 0.707) moves from 20 kHz at 0 to 1 kHz at -1: `f = 20 kHz × 0.05^|tone|`.
     - Above 0, a 12 dB/octave high-pass moves from 20 Hz to 1 kHz: `f = 20 Hz × 50^tone`.
     - The filter's output is blended with its input by `min(1, |tone| / 0.05)`, so at 0 the loop is untouched and the change near 0 has no step.
     - Each repeat passes the filter once more, so repeats grow darker or thinner as they go.
@@ -202,7 +202,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
     - **The time:** the shifter's heads sit `2 + W / 2` samples behind its input on average (rule 25), 1441 samples at 48 kHz, so the main head reads that many samples sooner, rounded to a whole sample, and the echo is centred on `time`. Where W is odd, as at 22.05 kHz, the mean falls halfway between samples, so the echo is half a sample early. Before Octave up and Fifth up, the low-pass delays the echo a little more at low frequencies: 3 samples and about 2 (rule 24). The shortest time in Shimmer is the rounded mean plus 2 samples, about 30 ms.
     - **A new interval** crossfades the outgoing shifter's output with the incoming one's over 30 ms with a raised cosine, with plain shares that sum to 1. A second change within the 30 ms follows rule 28: back to the interval fading out turns the blend round, and a third interval drops the one with the smaller share, a step of at most half the difference between the two shifters' outputs. The repeats already in the buffer keep the pitch they reached, and the next pass moves them by the new interval.
     - Shimmer plays one tap.
-24. **Before an upward shift, a low-pass at `0.45 × f_s / ratio` sits between the main head and its shifter:** 0.225 f_s before Octave up and 0.3 f_s before Fifth up. Each is an 8th-order Butterworth low-pass, four 12 dB/octave SVF sections. Octave down takes the main head's read directly. Shimmer's colour stage, on the write, is a 20 Hz one-pole high-pass, as Reverse's is.
+24. **Before an upward shift, a low-pass at `0.45 × f_s / ratio` sits between the main head and its shifter:** 0.225 f_s before Octave up and 0.3 f_s before Fifth up. Each is an 8th-order Butterworth low-pass, four 12 dB/octave Multimode Filter sections. Octave down takes the main head's read directly. Shimmer's colour stage, on the write, is a 20 Hz one-pole high-pass, as Reverse's is.
     - *Why:* reading at twice the speed folds everything above a quarter of the sample rate, and repeats that climb by octaves would otherwise reach it in a few passes. *Why on the read:* each shifter then takes only what it can shift without folding, and the buffer keeps the whole band for the other intervals and modes.
     - **The low-passes and the shifters run in every mode,** on the main head's last tap, so they are settled when Shimmer starts. They are cleared only by `reset`.
     - *Why the high-pass:* Octave down hands each repeat's energy down an octave, so at high feedback it all passes below 20 Hz on its way out; the high-pass takes it out there.
@@ -303,7 +303,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - [x] Equal-power mix: with uncorrelated dry and wet at equal power, the output power at mix 0.5 is within 0.1 dB of the power at 0 and at 1. (unit test)
 - [x] Mono input: a mono cable into `in`, through the engine, gives equal sides of `out` at spread 0 in Clean. (unit test)
 - [x] A pulse wave at 10% width and 90% feedback, for 10 s, never reaches the knee: the loop's DC blocker keeps its offset out (rule 14). (unit test)
-- [x] Tone at -1 and +1 filters each pass by the SVF's own magnitude response, within 0.1 dB. Diffuse at 100% diffusion smears an echo over many samples, and at 0% gives one impulse. (unit test)
+- [x] Tone at -1 and +1 filters each pass by the Multimode Filter's own magnitude response, within 0.1 dB. Diffuse at 100% diffusion smears an echo over many samples, and at 0% gives one impulse. (unit test)
 - [x] A mode change into or out of Diffuse gives no step in the output, with a loud input running, and nor does one that comes back within 30 ms. One that goes on to a third mode steps by no more than the dropped stage's share of the input. Every mode, with a change to the next mode, is identical at block sizes 1, 77, and 512. (unit test)
 - [x] Tape's saturation folds back at least 10 dB less than a plain `tanh` for a full-scale 10 kHz sine at 48 kHz. Tape's loss per pass, the average included, is 6 dB down at 6 kHz, within 0.1 dB, at 44.1 and 48 kHz. At 8 kHz it has no peak: from 200 Hz up it only falls, and never rises above 0 dB. (unit test)
 - [x] Tone's value text is "Dark 40%" at -0.4, "Flat" at 0 only, "Dark 1%" at -0.004, and "Thin 40%" at 0.4. The readout reads "1/8 dotted, 375 ms" at 120 BPM in Notes and "held at 8.0 s" when held, in the one format for seconds, also on a sub-patch's surface. The face takes the shape preview's place, and the face's node holds the spoken line, at every zoom, also for a Delay in a slot, while the tile's description does not (`the_delays_face_says_its_line_and_its_tile_does_not`). The line changes only with a new reading of the display values. (unit test)
@@ -321,7 +321,7 @@ The colour stage sits on the write, so the first echo is already coloured, each 
 - **Self-oscillation above 100% feedback.** This module holds at 100% and goes no further.
 - **Per-tap levels, times, and pans.** `taps` gives a fixed rhythm.
 - **Freeze and buffer repeat** are their own modules: MT-FX-08 (#1014) and MT-FX-04.
-- **A time input in seconds.** The Delay Line keeps one (rule 4).
+- **A time input in seconds.** The Simple Delay keeps one (rule 4).
 
 ## Sources
 

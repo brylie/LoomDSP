@@ -1482,7 +1482,7 @@ fn a_full_queue_leaves_the_assignment_unchanged() {
     assert_eq!(*parts.controller.graph().assignment(id).unwrap(), before);
 }
 
-/// Phase Scale reads a modulated `multiply` per frame: a depth of 1 on a
+/// Phase Ratio reads a modulated `multiply` per frame: a depth of 1 on a
 /// source of 1 takes `multiply` from its base of 1 to its top of 16.
 #[test]
 fn phase_scale_follows_a_modulated_multiply() {

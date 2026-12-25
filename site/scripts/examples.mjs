@@ -9,8 +9,8 @@ const cli = process.argv[2] ?? "../target/debug/kudelma";
 const shared = {
   "core.struct.input": "ports",
   "core.struct.output": "ports",
-  "core.mix.join": "stereo",
-  "core.mix.split": "stereo",
+  "core.mix.stereo-join": "stereo",
+  "core.mix.stereo-split": "stereo",
 };
 mkdirSync("public/examples", { recursive: true });
 

@@ -207,14 +207,14 @@ const DELAY: &[Case] = &[
     ),
 ];
 
-/// The Delay Line's cases: the ends of its time and the middle.
+/// The Simple Delay's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
 ];
 
-/// The All-Pass's cases: its feedback near both ends, at half each way, and
+/// The Diffuser's cases: its feedback near both ends, at half each way, and
 /// at 0, so a look review sees each stem read at a half-height axis, its
 /// small tail stems, and its first stem, `-feedback`, against the axis; and
 /// both ends of the feedback.
@@ -510,7 +510,7 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
 
-/// Markov as a player meets it: in a seven-note scale, not the module
+/// Melody Chain as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 

@@ -150,7 +150,7 @@ pub(crate) fn value(
         stems: thinned(&picture, axis),
         beats: if beats { beat_places(tempo, axis) } else { Vec::new() },
         hollow: picture.hollow,
-        // A stem at time 0, the All-Pass's first output, is never thinned:
+        // A stem at time 0, the Diffuser's first output, is never thinned:
         // it is the first kept.
         first_echo: usize::from(picture.stems.first().is_some_and(|stem| stem.time <= 0.0)),
         past: picture
@@ -337,7 +337,7 @@ pub(crate) fn end_label(seconds: f32) -> String {
 }
 
 /// A module's words as the sentences of a face's spoken line, each with its
-/// full stop: "Delay Line. 200 ms." gives "Delay Line." and "200 ms.". The
+/// full stop: "Simple Delay. 200 ms." gives "Simple Delay." and "200 ms.". The
 /// first, the name, is never dropped (module-faces.md, A face on a tile).
 pub(crate) fn sentences(text: &str) -> Vec<String> {
     let mut parts: Vec<String> = text

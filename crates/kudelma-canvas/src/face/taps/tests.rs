@@ -22,16 +22,16 @@ fn view_of(signed: bool) -> FaceView {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
-        name: "Delay Line taps".to_string(),
+        name: "Simple Delay taps".to_string(),
     }
 }
 
-/// The Delay Line's face at 100% zoom: 9 by 5 units.
+/// The Simple Delay's face at 100% zoom: 9 by 5 units.
 fn delay_line_rect() -> Rect {
     Rect::new(Point::new(0.0, 0.0), Size::new(180.0, 100.0))
 }
 
-/// The Delay Line's picture: one stem at 200 ms on 0.1 ms to 2 s.
+/// The Simple Delay's picture: one stem at 200 ms on 0.1 ms to 2 s.
 fn delay_line() -> EchoPicture {
     let at = crate::face::log_position(0.2, [0.0001, 2.0]);
     EchoPicture {
@@ -121,7 +121,7 @@ fn a_handle_stays_one_radius_inside_the_plot() {
 }
 
 /// The end labels always show, at the axis's ends; a decade label shows
-/// only with room on both sides, so on the Delay Line's narrow face the
+/// only with room on both sides, so on the Simple Delay's narrow face the
 /// labels never touch (module-faces.md, Decade ticks).
 #[test]
 fn the_end_labels_show_and_a_decade_label_keeps_its_room() {

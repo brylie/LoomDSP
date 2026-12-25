@@ -4,7 +4,7 @@ use kudelma_core::{ModuleConfig, TransportInfo, TransportSettings};
 
 const RATE: f32 = 48_000.0;
 
-/// A Quantise to Clock with these parameters, as the `Controller` starts one.
+/// A Clock Quantise with these parameters, as the `Controller` starts one.
 fn module(params: &[(usize, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = QUANTISE.role else {
         unreachable!()

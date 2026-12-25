@@ -1,7 +1,9 @@
 //! The filter set's entries in the lists of `tests.rs`.
 
+use super::AnyKey;
 use crate::filter;
-use kudelma_core::{ParamKey, param};
+use kudelma_core::{ParamKey, output, param};
+
 /// The filter set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(filter::LADDER, "slope"),
@@ -12,4 +14,11 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(filter::low_pass_gate::LOW_PASS_GATE, "mode"),
     param!(filter::all_pass_stage::ALL_PASS_STAGE, "order"),
     param!(filter::bank::BANK, "tuning"),
+];
+
+/// The filter set's part of [`super::KEYS_NOT_FROM_LABELS`].
+pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
+    // The labels are "0°" and "90°", and a key cannot start with a digit.
+    AnyKey::Output(output!(filter::hilbert::HILBERT, "out0")),
+    AnyKey::Output(output!(filter::hilbert::HILBERT, "out90")),
 ];

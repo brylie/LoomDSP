@@ -1,7 +1,7 @@
 //! How long a hit's gate stays high: a share of its step, measured by the
-//! phase or by the time between clocks. Euclidean Rhythm and Automaton share
+//! phase or by the time between clocks. Euclidean Rhythm and Growing Pattern share
 //! it, so their gates fall alike (`docs/design/p2-modules.md`, Euclidean
-//! rhythm, Length; `docs/design/generators.md`, Automaton).
+//! rhythm, Length; `docs/design/generators.md`, Growing Pattern).
 
 /// When the gate of the hit playing now falls, taken as the hit starts.
 #[derive(Debug, Clone, Copy, PartialEq)]

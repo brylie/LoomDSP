@@ -54,7 +54,7 @@ High resonance thins the bass, as on a classic ladder. Turn up Drive to get the 
 
 ## Example patch
 
-A saw through the ladder, with an envelope opening the cutoff on every note. A Scale sets the envelope's depth: a factor of 0.3 opens it up to three octaves (0.1 per octave).
+A saw through the ladder, with an envelope opening the cutoff on every note. A Depth and Offset sets the envelope's depth: a depth of 0.3 opens it up to three octaves (0.1 per octave).
 
 ```ron example
 Patch(
@@ -66,7 +66,7 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.2, "curve": 0.5}),
         PatchModule(id: 4, kind: "core.filter.ladder@1", params: {"cutoff": 300, "resonance": 0.7}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
-        PatchModule(id: 6, kind: "core.level.factor-offset@1", params: {"factor": 0.3}),
+        PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),
@@ -83,5 +83,5 @@ Patch(
 
 - [How a ladder filter sings](../learn/ladder-filter.md)
 - [Pitch at 0.1 per octave](../learn/pitch.md)
-- [SVF](core.filter.multimode.md)
-- [One-Pole](core.filter.one-pole.md)
+- [Multimode Filter](core.filter.multimode.md)
+- [Gentle Filter](core.filter.gentle.md)

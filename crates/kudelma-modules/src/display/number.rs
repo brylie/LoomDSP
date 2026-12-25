@@ -39,7 +39,7 @@ const NOT_CONNECTED: &str = "Not connected";
 pub static NUMBER: ModuleDescriptor = ModuleDescriptor {
     id: "core.display.number",
     version: 1,
-    name: "Number",
+    name: "Number Display",
     category: "Display",
     family: kudelma_core::Family::Interface,
     description: "A readout that shows its input as a number: a value, a pitch as a note or in Hz, or a level in dB. \

@@ -225,8 +225,8 @@ fn a_module_has_a_number_only_where_it_needs_one() {
     let names = Names::new(graph, &hierarchy);
     let shown: Vec<String> = (1..=6).map(|id| names.module(ModuleId(id))).collect();
     let expected = [
-        "SVF 1",
-        "SVF 2",
+        "Multimode Filter 1",
+        "Multimode Filter 2",
         "Envelope",
         "other.thing@1 4",
         "other.thing@1 5",

@@ -110,8 +110,8 @@ const REMAP_ENDS: [ParamKey; 4] = [
     param!(level::REMAP, "out_high"),
 ];
 
-/// Scale's factor and offset, in the order the face says them.
-const SCALE_SETTINGS: [ParamKey; 2] = [param!(level::SCALE, "factor"), param!(level::SCALE, "offset")];
+/// Depth and Offset's depth and offset, in the order the face says them.
+const SCALE_SETTINGS: [ParamKey; 2] = [param!(level::SCALE, "depth"), param!(level::SCALE, "offset")];
 
 /// The value of parameter `key` of `node`, or 0 if `node` is of another
 /// module type.
@@ -176,7 +176,7 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
             vec![port_ruler(node, output, value.as_slice())]
         }
         // Both rulers share one scale (G26), widened to the offset's
-        // chosen range; the factor stretches the line, so it does not widen
+        // chosen range; the depth stretches the line, so it does not widen
         // them (module-faces.md, the axis).
         LineForm::Scale { input, .. } => {
             let ruler = port_ruler(node, input, &[param!(level::SCALE, "offset")]);
@@ -591,7 +591,7 @@ pub(crate) fn said_count(count: f32, capped: bool) -> String {
 }
 
 /// The settings a number line says on focus, as sentences: Clamp's limits,
-/// Scale's factor and offset, and Remap's four ends (module-faces.md, the
+/// Depth and Offset's depth and offset, and Remap's four ends (module-faces.md, the
 /// spoken lines).
 pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Vec<String> {
     let words = |keys: &[ParamKey]| -> Vec<String> {

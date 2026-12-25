@@ -287,7 +287,7 @@ fn role_help_lists_ports_and_modules_with_reciprocal_links() {
     assert!(role_page.contains("Cutoff (`cutoff`)"));
     assert!(role_page.contains("| Optional |"));
     assert!(role_page.contains("| Required |"));
-    assert!(role_page.contains("[SVF](core.filter.multimode.md)"));
+    assert!(role_page.contains("[Multimode Filter](core.filter.multimode.md)"));
     let filter = &filter::SVF;
     assert!(page(filter).contains("[Filter](core.role.filter.md)"));
 }

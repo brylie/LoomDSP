@@ -40,16 +40,16 @@ static SHAPE_CURVE: CurveWidget = CurveWidget::new(15, 7, "time", "level")
     .position("position")
     .signal_of("out");
 
-/// `core.mod.segment-envelope`: a drawn curve that a gate plays over a
+/// `core.mod.drawn-envelope`: a drawn curve that a gate plays over a
 /// length of time, holding at a point or looping between two while the gate
 /// is high.
 pub static SEGMENT_ENVELOPE: ModuleDescriptor = ModuleDescriptor {
-    id: "core.mod.segment-envelope",
+    id: "core.mod.drawn-envelope",
     version: 1,
-    name: "Segment Envelope",
+    name: "Drawn Envelope",
     category: "Modulation source",
     family: kudelma_core::Family::Modulation,
-    description: "A drawn envelope that a gate plays over a set length, holding at a point or looping between two while the gate is high.",
+    description: "An envelope you draw, segment by segment, that a gate plays over a set length, holding at a point or looping between two while the gate is high.",
     inputs: &[PortSpec {
         name: "gate",
         label: "Gate",
@@ -355,7 +355,7 @@ impl Reading {
     }
 }
 
-/// State for `core.mod.segment-envelope`.
+/// State for `core.mod.drawn-envelope`.
 #[derive(Clone)]
 struct SegmentEnvelope {
     sample_rate: f64,

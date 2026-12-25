@@ -44,7 +44,7 @@ A maraca holds hundreds of seeds. Nobody needs to follow each one. Together they
 
 ## In Kudelma
 
-The shared code is `ring::Ring`, where each mode is a point that turns round a circle and shrinks ([DSP algorithms](../design/dsp-algorithms.md)). To hear bare modes with knobs for each, try the [Modal Resonator](../modules/core.osc.modal.md).
+The shared code is `ring::Ring`, where each mode is a point that turns round a circle and shrinks ([DSP algorithms](../design/dsp-algorithms.md)). To hear bare modes with knobs for each, try the [Resonant Body](../modules/core.acoustic.resonant-body.md).
 
 ## Further reading
 

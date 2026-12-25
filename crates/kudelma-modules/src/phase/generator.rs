@@ -1,4 +1,4 @@
-//! The Phase module (FR-LIB-01): a phase at a pitch, or another phase
+//! The Phase Generator (FR-LIB-01): a phase at a pitch, or another phase
 //! followed at a speed of its own (`docs/design/oscillators.md`, The Phase
 //! module).
 
@@ -18,7 +18,7 @@ use kudelma_dsp::phase::{MAX_STEP, wrap};
 pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     id: "core.phase.generator",
     version: 1,
-    name: "Phase",
+    name: "Phase Generator",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
     description: "A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend. With a cable in Phase, it follows that phase, and Reset restarts only this copy.",
@@ -80,7 +80,7 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Phase's face: one ring, the phase it makes (module-faces.md, Which
+/// Phase Generator's face: one ring, the phase it makes (module-faces.md, Which
 /// phase ring is which).
 static PHASE_FACE: FaceSpec = ring_face(
     &[],

@@ -1,12 +1,12 @@
-# Scale
+# Depth and Offset
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap.
+Scales a signal by a depth and adds an offset: an attenuverter, which can also flip the signal. To map one range onto another, use Remap.
 
 | | |
 |---|---|
-| ID | `core.level.factor-offset` |
+| ID | `core.level.depth-offset` |
 | Version | 1 |
 | Family | Level and routing |
 | Category | Level |
@@ -21,21 +21,21 @@ Multiplies a signal by a factor and adds an offset: an attenuverter, which is a 
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | modulation | bipolar | The input times the factor, plus the offset. |
+| **Out** (`out`) | modulation | bipolar | The input times the depth, plus the offset. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Factor** (`factor`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 1 | What the input is multiplied by: 1 passes it, 0 silences it, a negative factor flips it. Up to 10 on a wider range. |
-| **Offset** (`offset`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 0 | A fixed amount added after the factor, in the input's unit: on a pitch, 0.1 is one octave. |
+| **Depth** (`depth`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 1 | What the input is multiplied by: 1 passes it, 0 silences it, a negative depth flips it. Up to 10 on a wider range. |
+| **Offset** (`offset`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, 0 to 1, -5 to 5, 0 to 5, -10 to 10, 0 to 10 (default -1 to 1) | 0 | A fixed amount added after the depth, in the input's unit: on a pitch, 0.1 is one octave. |
 
 ## Panel
 
 11 by 6 grid units.
 
 - Number line face, with handles on **Offset** (`offset`)
-- Knob: **Factor** (`factor`)
+- Knob: **Depth** (`depth`)
 - Knob: **Offset** (`offset`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -58,7 +58,7 @@ Patch(
     metadata: Metadata(name: "Bipolar to Unipolar"),
     modules: [
         PatchModule(id: 1, kind: "core.mod.lfo@1", params: {"rate": 1}),
-        PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {"factor": 0.15, "offset": 0.15}),
+        PatchModule(id: 2, kind: "core.level.depth-offset@1", params: {"depth": 0.15, "offset": 0.15}),
         PatchModule(id: 3, kind: "core.osc.saw@1"),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),

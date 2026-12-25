@@ -43,14 +43,14 @@ Draw the shape on the tile: click an empty place to add a point, drag a point to
 - **Over a bar.** With nothing in **Phase**, the curve runs once a bar, in time with the transport.
 - **Over many bars.** Patch a slower phase, such as Span's, into **Phase**, and one pass of the curve takes many bars.
 - **As a drawn LFO.** Patch an LFO's **Phase** output into **Phase**. The curve then runs at the LFO's rate. Draw both ends at the same height for a smooth loop.
-- **Start again on a trigger.** The curve has no reset of its own: Curve is phase in, curve out, and [Phase](core.phase.generator.md) restarts a phase. Patch the phase through Phase, and cable the trigger into its **Reset**. For example, Transport's **Bar phase** → Phase → Curve's **Phase**, with a drum trigger into Phase's **Reset**, starts the curve again on each hit.
-- **Scale or shift it.** **Out** runs from 0 to 1. For another range, patch it through Factor and Offset.
+- **Start again on a trigger.** The curve has no reset of its own: Curve is phase in, curve out, and [Phase Generator](core.phase.generator.md) restarts a phase. Patch the phase through Phase Generator, and cable the trigger into its **Reset**. For example, Transport's **Bar phase** → Phase Generator → Curve's **Phase**, with a drum trigger into Phase Generator's **Reset**, starts the curve again on each hit.
+- **Scale or shift it.** **Out** runs from 0 to 1. For another range, patch it through Depth and Offset.
 
 More curves are more Curve modules, one curve each.
 
 ## Example patch
 
-A drawn LFO on a filter: an LFO's phase reads the curve five times a second, and a Factor and Offset turns its 0 to 1 into 0 to +4 octaves on the cutoff (0.1 per octave).
+A drawn LFO on a filter: an LFO's phase reads the curve five times a second, and a Depth and Offset turns its 0 to 1 into 0 to +4 octaves on the cutoff (0.1 per octave).
 
 ```ron example
 Patch(
@@ -61,7 +61,7 @@ Patch(
         PatchModule(id: 2, kind: "core.mod.curve@1", data: {
             "curve": Curve(points: [(0.0, 0.0, 0.0), (0.1, 1.0, 0.0), (0.3, 1.0, 0.0), (0.3, 0.5, 0.5), (1.0, 0.0, 0.0)]),
         }),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.4}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.4}),
         PatchModule(id: 4, kind: "core.osc.saw@1"),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.4}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
@@ -79,4 +79,4 @@ Patch(
 ## See also
 
 - [LFO Drawn Curve patch](../../patch-library/patches/lfo-drawn-curve.ron)
-- [Phase](core.phase.generator.md)
+- [Phase Generator](core.phase.generator.md)

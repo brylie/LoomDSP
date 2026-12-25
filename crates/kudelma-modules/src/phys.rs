@@ -382,15 +382,15 @@ impl Module for Pendulum {
     }
 }
 
-/// `core.phys.brownian` (MT-MOD-08): a particle in a box that wanders
+/// `core.phys.wandering-particle` (MT-MOD-08): a particle in a box that wanders
 /// smoothly, pushed at random and slowed by drag.
 pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
-    id: "core.phys.brownian",
+    id: "core.phys.wandering-particle",
     version: 1,
-    name: "Brownian",
+    name: "Wandering Particle",
     category: "Physics",
     family: kudelma_core::Family::Modulation,
-    description: "A particle that wanders smoothly between two walls: random pushes move it, and drag slows it. \
+    description: "Brownian motion: a particle that wanders smoothly between two walls: random pushes move it, and drag slows it. \
                   The seed makes it repeatable.",
     inputs: &[PortSpec {
         name: "reset",
@@ -457,10 +457,10 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Brownian's streams: one lane, its pushes.
-pub(crate) const BROWNIAN_STREAMS: Streams = Streams::of(&BROWNIAN, 1);
+/// Wandering Particle's streams: one lane, its pushes.
+pub(crate) const BROWNIAN_STREAMS: Streams = Streams::of(&BROWNIAN, 1).first_named("phys.brownian");
 
-/// State for `core.phys.brownian`.
+/// State for `core.phys.wandering-particle`.
 #[derive(Clone)]
 struct Brownian {
     particle: Particle,

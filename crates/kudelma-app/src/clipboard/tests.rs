@@ -555,7 +555,7 @@ fn copy_and_paste_keep_control_ranges() {
         false,
     )
     .to_text(None);
-    assert!(text.contains(r#"ranges: {"factor": (-5.0, 5.0)}"#), "{text}");
+    assert!(text.contains(r#"ranges: {"depth": (-5.0, 5.0)}"#), "{text}");
     let group = Group::from_text(&text, c.registry(), None).unwrap();
     let new = add_flat(&group, &mut c, &mut positions, (1200.0, 600.0)).unwrap();
     let node = c.graph().node(ModuleId(new[0])).unwrap();
@@ -859,7 +859,7 @@ fn pasting_a_slot_skips_an_optional_parameter_its_part_lacks() {
     let patch = r#"Patch(version: 1,
         modules: [
             PatchModule(id: 1, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
-            PatchModule(id: 2, kind: "core.filter.one-pole@1"),
+            PatchModule(id: 2, kind: "core.filter.gentle@1"),
             PatchModule(id: 3, kind: "core.math.constant@1"),
         ],
         modulation: [

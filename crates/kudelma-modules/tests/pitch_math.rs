@@ -241,7 +241,7 @@ fn key_changes(
         bar,
         output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     let module = early.unwrap_or_else(|| c.add_module(kind).unwrap());
