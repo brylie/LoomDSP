@@ -85,7 +85,7 @@ fn a_click_on_a_row_focuses_it() {
     let mut ui = Ui::open("subtractive.ron");
     ui.send(Message::Matrix(crate::matrix::Event::Tab(Tab::Outline)));
     let _ = ui.redraw();
-    let saw = crate::outline::row_id(format!("module-{}", tile(&ui, "Saw")));
+    let saw = crate::outline::row_id(format!("module-{}", tile(&ui, "Oscillator")));
     ui.lay_out_panels();
     let at = ui.runtime().bounds(&saw).expect("the Saw's row");
     let _ = ui.move_to(kudelma_ui_core::Point::new(

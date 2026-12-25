@@ -406,7 +406,7 @@ const VIEWS: &[View] = &[
     ("15-question", || {
         let mut ui = Ui::open("subtractive.ron");
         ui.app_mut().edit(|app| {
-            app.session.controller.add_module(&osc::SINE).unwrap();
+            app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
             app.commit();
         });
         ui.send(Message::File(FileAction::Close));

@@ -214,7 +214,7 @@ fn example_button_honors_unsaved_changes() {
             .controller
             .graph()
             .nodes()
-            .filter(|(_, node)| node.descriptor.id == osc::SINE.id)
+            .filter(|(_, node)| node.descriptor.id == osc::OSCILLATOR.id)
             .count(),
         1
     );

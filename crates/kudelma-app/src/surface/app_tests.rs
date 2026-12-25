@@ -25,7 +25,7 @@ pub(super) const KIT: &str = r#"Patch(
                 PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.75}, position: Some((0.0, 0.0))),
                 PatchModule(id: 2, kind: "core.mod.envelope@1", position: Some((200.0, 0.0))),
                 PatchModule(id: 3, kind: "core.display.meter@1", position: Some((200.0, 300.0))),
-                PatchModule(id: 4, kind: "core.osc.sine@1", position: Some((0.0, 600.0))),
+                PatchModule(id: 4, kind: "core.osc.oscillator@1", position: Some((0.0, 600.0))),
                 PatchModule(id: 5, kind: "core.display.scope@1", position: Some((200.0, 600.0))),
                 PatchModule(id: 6, kind: "core.clock.clock@2", position: Some((0.0, 900.0))),
             ],
@@ -322,7 +322,8 @@ fn a_surface_readout_keeps_its_own_text() {
     app.run_engine(4_800);
     let kit = at(&app, &[1]);
     let outside = shown(&app, kit, "Meter");
-    assert_eq!(outside.text, "375 ms");
+    // A new Delay is in Notes, so its own text names the note too.
+    assert_eq!(outside.text, "1/8 dotted, 375 ms");
     assert_eq!(outside.position, 0.375);
 }
 

@@ -57,13 +57,14 @@ pub(crate) enum Command {
 }
 
 /// The kinds that a widget can be shown as, as the menu lists them.
-const KINDS: [PanelKind; 11] = [
+const KINDS: [PanelKind; 12] = [
     PanelKind::Knob,
     PanelKind::Fader,
     PanelKind::HorizontalFader,
     PanelKind::Number,
     PanelKind::Toggle,
     PanelKind::Select,
+    PanelKind::TwoWay,
     PanelKind::Button,
     PanelKind::Light,
     PanelKind::Readout,
@@ -80,6 +81,7 @@ pub(super) fn kind_words(kind: PanelKind) -> (&'static str, &'static str) {
         PanelKind::Number => ("Number", "number"),
         PanelKind::Toggle => ("Toggle", "toggle"),
         PanelKind::Select => ("Select list", "select list"),
+        PanelKind::TwoWay => ("Two-way box", "two-way box"),
         PanelKind::Button => ("Button", "button"),
         PanelKind::Light => ("Light", "light"),
         PanelKind::Readout => ("Readout", "readout"),
@@ -532,12 +534,7 @@ impl App {
                 if self.has_slot(name) {
                     items.push(command("slot", "Controller slot…", Command::Slot));
                 }
-                let grid = self.is_grid_widget(part).then(|| super::remove::GRID_STAYS.to_string());
-                items.push(
-                    command("unexpose", "Unexpose", Command::Unexpose)
-                        .with_key("Delete")
-                        .off(grid),
-                );
+                items.push(command("unexpose", "Unexpose", Command::Unexpose).with_key("Delete"));
             }
             PanelPart::Label(_) => {
                 items.push(command("edit-text", "Edit text…", Command::EditText).with_key("Enter"));

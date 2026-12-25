@@ -53,7 +53,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Frequency Shifter"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.saw@1", params: {"octave": -1}),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw", "octave": -1}),
         PatchModule(id: 2, kind: "core.filter.quarter-cycle-pair@1"),
         PatchModule(id: 3, kind: "core.mod.lfo@1", params: {"rate": 3}),
         PatchModule(id: 4, kind: "core.math.multiply@1"),

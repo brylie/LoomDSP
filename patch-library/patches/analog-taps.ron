@@ -8,7 +8,7 @@
 // pitch drift slowly. Time is in Notes, so the taps follow the tempo. Set
 // Taps to 1 for a plain echo, or 4 for sixteenth notes. A longer time is
 // darker in Analog; try 1/8 for brighter, faster repeats. Turn Feedback up
-// for a longer tail, and Spread up to bounce the repeats from side to side.
+// for a longer tail, and Ping-pong to Full to bounce the repeats from side to side.
 Patch(
     version: 1,
     metadata: Metadata(
@@ -21,12 +21,12 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 110.0}, position: Some((-700.0, 0.0))),
-        PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1/2"}, position: Some((-700.0, -720.0))),
-        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "curve": 0.5, "decay": 0.12, "mode": "AD"}, position: Some((-260.0, -720.0))),
-        PatchModule(id: 4, kind: "core.osc.saw@1", params: {"octave": 0.0}, position: Some((-700.0, -340.0))),
-        PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 3200.0, "resonance": 0.0617467}, position: Some((-260.0, -340.0))),
-        PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.35}, position: Some((220.0, -700.0))),
-        PatchModule(id: 7, kind: "core.fx.delay@2", params: {"mode": "Analog", "time_mode": "Notes", "note": "1/4", "taps": 3.0, "feedback": 0.5, "wobble": 0.4, "spread": 0.4, "mix": 0.45}, position: Some((520.0, -700.0))),
+        PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1/2"}, position: Some((-700.0, -780.0))),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "curve": 0.5, "decay": 0.12, "mode": "AD"}, position: Some((-260.0, -780.0))),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw", "octave": 0.0}, position: Some((-700.0, -400.0))),
+        PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 3200.0, "resonance": 0.0617467}, position: Some((-260.0, -400.0))),
+        PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.35}, position: Some((220.0, -760.0))),
+        PatchModule(id: 7, kind: "core.fx.delay@2", params: {"mode": "Analog", "time_mode": "Notes", "note": "1/4", "taps": 3.0, "feedback": 0.5, "wobble": 0.4, "spread": 0.4, "mix": 0.45}, position: Some((520.0, -760.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((800.0, -60.0))),
     ],
     cables: [

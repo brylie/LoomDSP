@@ -55,7 +55,7 @@ Patch(
         PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate": 5}),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.01}),
         PatchModule(id: 4, kind: "core.math.add@1"),
-        PatchModule(id: 5, kind: "core.osc.triangle@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],
     cables: [
@@ -72,5 +72,5 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Subtract](core.math.subtract.md)
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

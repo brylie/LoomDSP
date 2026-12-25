@@ -73,7 +73,7 @@ Patch(
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.clock.clock@2"),
         PatchModule(id: 3, kind: "core.mod.function-generator@1", params: {"rise": 0.005, "fall": 0.3, "curve": 0.5}),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],

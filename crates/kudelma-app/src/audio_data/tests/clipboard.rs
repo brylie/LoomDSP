@@ -108,10 +108,10 @@ fn a_paste_of_another_copy_has_no_audio_and_says_so() {
     let pasted = paste(&mut app, &first);
     assert_eq!(app.alerts.status(), "Pasted Test Data: the copy left some audio out");
     assert_eq!(buffer(&app, pasted, 0), None);
-    let edited = second.replace(&test_modules::DATA.kind(), &osc::SINE.kind());
+    let edited = second.replace(&test_modules::DATA.kind(), &osc::OSCILLATOR.kind());
     assert_ne!(edited, second);
     paste(&mut app, &edited);
-    assert_eq!(app.alerts.status(), "Pasted Sine: the copy left some audio out");
+    assert_eq!(app.alerts.status(), "Pasted Oscillator: the copy left some audio out");
 
     // A copy of a module with no audio keeps none in memory.
     app.session.selection = [pasted.0].into();
@@ -407,7 +407,7 @@ fn the_parts_of_a_slot_are_copied_with_their_audio() {
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     assert!(plays(&app, part, &audio));
 
-    swap(&mut app, first, &osc::SINE.kind());
+    swap(&mut app, first, &osc::OSCILLATOR.kind());
     let slot = paste_slot(&mut app);
     swap(&mut app, slot, &test_modules::DATA.kind());
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
@@ -448,7 +448,7 @@ fn audio_from_a_file_is_copied_without_a_warning() {
     assert_eq!(app.alerts.status(), "Pasted Test Data");
     let part = app.session.hierarchy.part_of_slot(slot).unwrap();
     let audio = buffer(&app, part, 0).unwrap();
-    swap(&mut app, slot, &osc::SINE.kind());
+    swap(&mut app, slot, &osc::OSCILLATOR.kind());
     assert!(app.save_now(), "{}", app.alerts.status());
     app.session.selection = [slot.0].into();
     let text = taken(&mut app, App::copy);
@@ -482,7 +482,7 @@ fn scratch_audio_of_a_held_part_stays_unsaved() {
         });
         app.finish_all_fades();
     };
-    swap(&mut app, slot, &osc::SINE.kind());
+    swap(&mut app, slot, &osc::OSCILLATOR.kind());
     app.session.selection = [slot.0].into();
     let text = taken(&mut app, App::copy);
     let pasted = paste(&mut app, &text);
@@ -570,7 +570,7 @@ fn every_cut_is_said() {
          cables: [(from: (1, \"out\"), to: (2, \"in\"))])"
     );
     std::fs::write(dir.join("Item.ron"), &item).unwrap();
-    let host = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.sine@1\"), \
+    let host = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.oscillator@1\"), \
                 (id: 9, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.source@1\", part: Some(2))))])";
     let mut app = app_with_library(host, &dir);
     let library = crate::browser::library_items(&dir);

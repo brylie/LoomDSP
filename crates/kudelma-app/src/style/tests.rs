@@ -961,7 +961,10 @@ fn a_view_shows_one_primary_at_most() {
         "with the Add form open"
     );
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&kudelma_modules::osc::SINE).unwrap();
+        app.session
+            .controller
+            .add_module(&kudelma_modules::osc::OSCILLATOR)
+            .unwrap();
         app.commit();
     });
     ui.send(Message::File(FileAction::New));

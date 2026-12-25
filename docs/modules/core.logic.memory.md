@@ -60,7 +60,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.control.button@1", params: {"mode": "Momentary"}),
         PatchModule(id: 2, kind: "core.logic.memory@1", params: {"mode": "Toggle"}),
-        PatchModule(id: 3, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

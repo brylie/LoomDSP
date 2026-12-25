@@ -26,7 +26,7 @@ One key, one button, and one MIDI trigger that silence everything and clear stuc
 
 The whole thing takes about 20 ms.
 
-**What panic keeps:** parameter values, cables, modulation assignments, the patch, undo history, the selection, MIDI input connections, MIDI learn mappings, and the **latest values of controllers** (a mod wheel is where the hand left it; that is hardware state, not sound). **The transport keeps running** and keeps its position. *Why:* tempo and position belong to the performance. If the clock should stop, Space stops it. Panic repeated twice in a row is harmless.
+**What panic keeps:** parameter values, cables, modulation assignments, the patch, undo history, the selection, MIDI input connections, MIDI learn mappings, and the **latest values of controllers** (a mod wheel is where the hand left it; that is hardware state, not sound). The one exception is the sustain pedal inside MIDI Note: panic lifts it, so no note waits on it ([polyphony, The sustain pedal](polyphony.md#the-sustain-pedal-agreed)). A MIDI Controller on 64 keeps its value. *Why:* panic always leaves silence. **The transport keeps running** and keeps its position. *Why:* tempo and position belong to the performance. If the clock should stop, Space stops it. Panic repeated twice in a row is harmless.
 
 **What panic does not do:** it is not an edit. It is not an undo step, does not mark the patch as changed, and is not saved.
 
@@ -66,7 +66,7 @@ Panic is an app action, not a parameter, so [MIDI learn](midi-learn.md) (which m
 - [ ] Given a sound that returns after panic, then it fades in over 10 ms, and a tone at a fixed pitch restarts from phase 0.
 - [ ] Output with panic at frame N is the same at block sizes 1, 77, and 512 (engine test). The `no_alloc` tests cover it.
 - [ ] The key works with a text field focused. The button and the control channel command run it.
-- [ ] Given a MIDI trigger set to CC 123, when a control change of 127 arrives, then panic runs; a value of 0 does nothing; the mapping is in `preferences.ron` and is not in the patch (test with the fake host).
+- [ ] Given a MIDI trigger set to CC 102, a controller with no meaning of its own, when a control change of 127 arrives, then panic runs; a value of 0 does not run it; the mapping is in `preferences.ron` and is not in the patch (test with the fake host).
 - [ ] Manual: a stuck-note and a runaway-feedback patch, on a real device, stop cleanly with the key and with a MIDI pad.
 
 ## Out of scope

@@ -76,69 +76,96 @@ impl Wave for PlayedWave {
     }
 }
 
-/// Every registered module with a `sync` input, with the shape it plays.
+/// A module with a `sync` input, set to one of the waves it plays.
+#[derive(Clone, Copy)]
+struct Synced {
+    /// The module.
+    descriptor: &'static ModuleDescriptor,
+    /// What a failure calls it.
+    name: &'static str,
+    /// The Oscillator's Shape, and nothing for a module with one wave.
+    shape: Option<f32>,
+}
+
+/// The Additive, which has no Shape.
+const ADDITIVE: Synced = Synced {
+    descriptor: &osc::ADDITIVE,
+    name: "Additive",
+    shape: None,
+};
+
+/// Every registered module with a `sync` input, with the wave it plays: the
+/// Oscillator once for each of its shapes.
 #[expect(
     clippy::disallowed_methods,
     reason = "edge: finds every module with the shared `sync` input by name (ADR-0080)"
 )]
-fn sync_modules() -> Vec<(&'static ModuleDescriptor, Played)> {
-    let modules: Vec<_> = kudelma_modules::registry()
-        .iter()
-        .filter(|d| d.role.factory().is_some() && d.input_index("sync").is_some())
-        // The Chaotic source's sync restarts a chaotic system, not one of
-        // these shapes, so there is no naive wave to measure it against. Its
-        // own tests check the rules that hold for it: no change from a cable
-        // that never wraps, a falling master, block sizes, and a phase cable
-        // turning sync off (oscillators.md, Chaotic source).
-        .filter(|d| d.id != kudelma_modules::chaos::CHAOTIC_SOURCE.id)
-        .map(|d| {
-            let shapes = [
-                (&osc::SINE, Played::Basic(Shape::Sine)),
-                (&osc::SAW, Played::Basic(Shape::Saw)),
-                (&osc::TRIANGLE, Played::Basic(Shape::Triangle)),
-                (&osc::PULSE, Played::Basic(Shape::Pulse { width: WIDTH })),
-                (&osc::ADDITIVE, Played::Additive),
-            ];
-            let Some(&(_, shape)) = shapes.iter().find(|(known, _)| std::ptr::eq(*known, d)) else {
-                panic!("{} has `sync`: add the wave it plays to this test", d.id)
-            };
-            (d, shape)
-        })
-        .collect();
-    assert_eq!(modules.len(), 5, "Sine, Saw, Pulse, Triangle, and Additive take `sync`");
+fn sync_modules() -> Vec<(Synced, Played)> {
+    let shape = |name, number, wave| {
+        let module = Synced {
+            descriptor: &osc::OSCILLATOR,
+            name,
+            shape: Some(number),
+        };
+        (module, Played::Basic(wave))
+    };
+    let modules = vec![
+        shape("Sine", 0.0, Shape::Sine),
+        shape("Triangle", 1.0, Shape::Triangle),
+        shape("Saw", 2.0, Shape::Saw),
+        shape("Pulse", 3.0, Shape::Pulse { width: WIDTH }),
+        (ADDITIVE, Played::Additive),
+    ];
+    // The Chaotic source's sync restarts a chaotic system, not one of
+    // these shapes, so there is no naive wave to measure it against. Its
+    // own tests check the rules that hold for it: no change from a cable
+    // that never wraps, a falling master, block sizes, and a phase cable
+    // turning sync off (oscillators.md, Chaotic source).
+    for d in kudelma_modules::registry().iter() {
+        let takes_sync = d.role.factory().is_some() && d.input_index("sync").is_some();
+        let listed = modules.iter().any(|(module, _)| module.descriptor.id == d.id);
+        assert!(
+            !takes_sync || listed || d.id == kudelma_modules::chaos::CHAOTIC_SOURCE.id,
+            "{} has `sync`: add the wave it plays to this test",
+            d.id
+        );
+    }
     modules
 }
 
-/// The input `name` of `descriptor`.
+/// The input `name` of `module`.
 #[expect(
     clippy::disallowed_methods,
     reason = "edge: the modules come from the registry, so their keys are looked up by name (ADR-0080)"
 )]
-fn key(descriptor: &'static ModuleDescriptor, name: &str) -> InputKey {
-    descriptor.input_key(name)
+fn key(module: Synced, name: &str) -> InputKey {
+    module.descriptor.input_key(name)
 }
 
-/// The `out` output of `descriptor`.
+/// The `out` output of `module`.
 #[expect(
     clippy::disallowed_methods,
     reason = "edge: the modules come from the registry, so their keys are looked up by name (ADR-0080)"
 )]
-fn out(descriptor: &'static ModuleDescriptor) -> OutputKey {
-    descriptor.output_key("out")
+fn out(module: Synced) -> OutputKey {
+    module.descriptor.output_key("out")
 }
 
-/// A harness for `descriptor` at `hz` for `seconds`, the Pulse at [`WIDTH`]
+/// A harness for `module` at `hz` for `seconds`, the Pulse at [`WIDTH`]
 /// and the Additive with no drift.
 #[expect(
     clippy::disallowed_methods,
     reason = "edge: the Pulse's width and the Additive's drift are looked up by name for a module from the registry (ADR-0080)"
 )]
-fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harness {
+fn harness(module: Synced, hz: f64, seconds: f64) -> Harness {
+    let descriptor = module.descriptor;
     let mut harness = Harness::new(descriptor)
         .seconds(seconds)
-        .input(key(descriptor, "pitch"), Signal::constant(pitch::from_hz(hz as f32)));
-    if descriptor.param_index("width").is_some() {
-        harness = harness.param(descriptor.param_key("width"), WIDTH);
+        .input(key(module, "pitch"), Signal::constant(pitch::from_hz(hz as f32)));
+    if let Some(shape) = module.shape {
+        harness = harness
+            .param(descriptor.param_key("shape"), shape)
+            .param(descriptor.param_key("width"), WIDTH);
     }
     // The Additive drifts by default, so its cycles would not repeat:
     // still, it plays the exact harmonic wave the reference reads.
@@ -149,8 +176,8 @@ fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harn
 }
 
 /// The `out` of `harness`.
-fn render(descriptor: &'static ModuleDescriptor, harness: &Harness) -> Vec<f32> {
-    harness.render().output(out(descriptor)).to_vec()
+fn render(module: Synced, harness: &Harness) -> Vec<f32> {
+    harness.render().output(out(module)).to_vec()
 }
 
 /// With no cable, with a cable at 0, and with a cable at a phase that never
@@ -158,16 +185,11 @@ fn render(descriptor: &'static ModuleDescriptor, harness: &Harness) -> Vec<f32> 
 /// changes nothing (rule 19, ADR-0043).
 #[test]
 fn a_sync_that_never_wraps_changes_no_bit() {
-    for (descriptor, _) in sync_modules() {
-        let free = render(descriptor, &harness(descriptor, 440.0, 0.1));
+    for (module, _) in sync_modules() {
+        let free = render(module, &harness(module, 440.0, 0.1));
         for held in [0.0, 0.3, 0.999] {
-            let still = harness(descriptor, 440.0, 0.1).input(key(descriptor, "sync"), Signal::constant(held));
-            assert_eq!(
-                render(descriptor, &still),
-                free,
-                "{} with sync at {held}",
-                descriptor.id
-            );
+            let still = harness(module, 440.0, 0.1).input(key(module, "sync"), Signal::constant(held));
+            assert_eq!(render(module, &still), free, "{} with sync at {held}", module.name);
         }
     }
 }
@@ -176,11 +198,11 @@ fn a_sync_that_never_wraps_changes_no_bit() {
 /// samples, whatever the module's own pitch.
 #[test]
 fn the_wave_repeats_at_the_masters_period() {
-    for (descriptor, _) in sync_modules() {
-        let synced = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
-        let wave = render(descriptor, &synced);
+    for (module, _) in sync_modules() {
+        let synced = harness(module, 200.0 * RATIO, 0.1).input(key(module, "sync"), Signal::phase(200.0));
+        let wave = render(module, &synced);
         let worst = (480..wave.len() - 240).fold(0.0f32, |worst, n| worst.max((wave[n] - wave[n + 240]).abs()));
-        assert!(worst < 1e-3, "{}: cycles differ by up to {worst}", descriptor.id);
+        assert!(worst < 1e-3, "{}: cycles differ by up to {worst}", module.name);
     }
 }
 
@@ -188,11 +210,11 @@ fn the_wave_repeats_at_the_masters_period() {
 /// block size (rule 25, hard rule 2).
 #[test]
 fn sync_is_the_same_at_every_block_size() {
-    for (descriptor, _) in sync_modules() {
-        harness(descriptor, MASTER * RATIO, 0.05)
-            .input(key(descriptor, "sync"), Signal::phase(MASTER))
+    for (module, _) in sync_modules() {
+        harness(module, MASTER * RATIO, 0.05)
+            .input(key(module, "sync"), Signal::phase(MASTER))
             .input(
-                key(descriptor, "phase_mod"),
+                key(module, "phase_mod"),
                 Signal::from_fn(|n| 0.1 * (TAU * 30.0 * n as f64 / RATE).sin() as f32),
             )
             .check_block_sizes();
@@ -202,17 +224,12 @@ fn sync_is_the_same_at_every_block_size() {
 /// While a phase cable is in, `sync` does nothing (rule 20).
 #[test]
 fn a_phase_cable_turns_sync_off() {
-    for (descriptor, _) in sync_modules() {
-        let cabled = harness(descriptor, 440.0, 0.1).input(key(descriptor, "phase"), Signal::phase(523.0));
-        let both = harness(descriptor, 440.0, 0.1)
-            .input(key(descriptor, "phase"), Signal::phase(523.0))
-            .input(key(descriptor, "sync"), Signal::phase(MASTER));
-        assert_eq!(
-            render(descriptor, &both),
-            render(descriptor, &cabled),
-            "{}",
-            descriptor.id
-        );
+    for (module, _) in sync_modules() {
+        let cabled = harness(module, 440.0, 0.1).input(key(module, "phase"), Signal::phase(523.0));
+        let both = harness(module, 440.0, 0.1)
+            .input(key(module, "phase"), Signal::phase(523.0))
+            .input(key(module, "sync"), Signal::phase(MASTER));
+        assert_eq!(render(module, &both), render(module, &cabled), "{}", module.name);
     }
 }
 
@@ -220,21 +237,21 @@ fn a_phase_cable_turns_sync_off() {
 /// that rises, so the synced wave is the same (rule 24).
 #[test]
 fn a_falling_master_syncs_as_a_rising_one() {
-    for (descriptor, _) in sync_modules() {
-        let rising = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
-        let falling = harness(descriptor, 200.0 * RATIO, 0.1).input(
-            key(descriptor, "sync"),
+    for (module, _) in sync_modules() {
+        let rising = harness(module, 200.0 * RATIO, 0.1).input(key(module, "sync"), Signal::phase(200.0));
+        let falling = harness(module, 200.0 * RATIO, 0.1).input(
+            key(module, "sync"),
             Signal::from_fn(|n| {
                 let p = (200.0 * n as f64 / RATE).fract();
                 if p == 0.0 { 0.0 } else { (1.0 - p) as f32 }
             }),
         );
-        let (up, down) = (render(descriptor, &rising), render(descriptor, &falling));
+        let (up, down) = (render(module, &rising), render(module, &falling));
         let worst = (480..up.len()).fold(0.0f32, |worst, n| worst.max((up[n] - down[n]).abs()));
         assert!(
             worst < 1e-3,
             "{}: rising and falling differ by up to {worst}",
-            descriptor.id
+            module.name
         );
     }
 }
@@ -295,11 +312,11 @@ fn naive(shape: &impl Wave, step: f64, frames: usize) -> Vec<f32> {
 #[test]
 fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
     const SKIP: usize = 480;
-    for (descriptor, shape) in sync_modules() {
+    for (module, shape) in sync_modules() {
         let hz = f64::from(pitch::to_hz(pitch::from_hz((MASTER * RATIO) as f32)));
-        let synced = harness(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
-            .input(key(descriptor, "sync"), Signal::phase(MASTER));
-        let played = render(descriptor, &synced);
+        let synced =
+            harness(module, MASTER * RATIO, 1.0 + SKIP as f64 / RATE).input(key(module, "sync"), Signal::phase(MASTER));
+        let played = render(module, &synced);
         let second = RATE as usize;
         let reference = naive(&shape.at(hz / RATE), hz / RATE, SKIP + second);
         let left = alias_share(&played[SKIP..SKIP + second]) / alias_share(&reference[SKIP..]);
@@ -307,7 +324,7 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
         assert!(
             left < most,
             "{}: {:.1}% of the naive alias power left",
-            descriptor.id,
+            module.name,
             left * 100.0
         );
     }
@@ -376,23 +393,23 @@ fn a_moving_pitch_adds_no_false_tones_under_sync() {
         let steps: Vec<f64> = (0..frames + 64)
             .map(|n| f64::from(pitch::to_hz(moving(n))) / RATE)
             .collect();
-        for (descriptor, shape) in sync_modules() {
+        for (module, shape) in sync_modules() {
             // The Additive's partials fade as its pitch moves, so no one
             // wave is a reference for it.
             if matches!(shape, Played::Additive) {
                 continue;
             }
-            let synced = harness(descriptor, MASTER * RATIO, frames as f64 / RATE)
-                .input(key(descriptor, "pitch"), Signal::from_fn(moving))
-                .input(key(descriptor, "sync"), Signal::phase(MASTER));
-            let played = render(descriptor, &synced);
+            let synced = harness(module, MASTER * RATIO, frames as f64 / RATE)
+                .input(key(module, "pitch"), Signal::from_fn(moving))
+                .input(key(module, "sync"), Signal::phase(MASTER));
+            let played = render(module, &synced);
             let reference = fine(&shape.at(steps[0]), &steps);
             let over = share_off(&played[SKIP..], BASE) / share_off(&reference[SKIP..frames], BASE);
             let over = 10.0 * over.log10();
             assert!(
                 over < 5.0,
                 "{} at {modulator} Hz: {over:.1} dB over the reference",
-                descriptor.id
+                module.name
             );
         }
     }
@@ -403,7 +420,7 @@ fn a_moving_pitch_adds_no_false_tones_under_sync() {
 /// Additive, rule 1). The largest here is near 1.05.
 #[test]
 fn a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart() {
-    for (descriptor, shape) in sync_modules() {
+    for (module, shape) in sync_modules() {
         // Saw and Pulse ripple beside their own jumps too (rule 7).
         if matches!(shape, Played::Basic(Shape::Saw | Shape::Pulse { .. })) {
             continue;
@@ -417,17 +434,17 @@ fn a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart() {
             for ratio in [1.3, 1.5, 2.25, 2.5, 2.7, 3.75, 7.25, 11.25] {
                 for master in [55.0, 220.0, 1_100.0, 4_000.0] {
                     let mut synced =
-                        harness(descriptor, master * ratio, 0.3).input(key(descriptor, "sync"), Signal::phase(master));
+                        harness(module, master * ratio, 0.3).input(key(module, "sync"), Signal::phase(master));
                     if matches!(shape, Played::Additive) {
                         synced = synced
                             .param(param!(osc::ADDITIVE, "partials"), partials)
                             .param(param!(osc::ADDITIVE, "balance"), balance);
                     }
-                    let peak = render(descriptor, &synced).iter().fold(0.0f32, |m, y| m.max(y.abs()));
+                    let peak = render(module, &synced).iter().fold(0.0f32, |m, y| m.max(y.abs()));
                     assert!(
                         peak < 1.1,
                         "{} {partials} {balance}, {ratio} times {master} Hz: {peak}",
-                        descriptor.id
+                        module.name
                     );
                 }
             }
@@ -440,16 +457,16 @@ fn a_synced_wave_with_no_jump_passes_1_only_by_the_ripple_of_a_restart() {
 /// output leaves it by no more than the fade lets in (rule 21).
 #[test]
 fn the_first_wrap_puts_no_unfiltered_jump_in_the_output() {
-    for (descriptor, _) in sync_modules() {
-        let free = render(descriptor, &harness(descriptor, 523.0, 0.02));
-        let synced = harness(descriptor, 523.0, 0.02).input(key(descriptor, "sync"), Signal::phase(220.0));
-        let played = render(descriptor, &synced);
+    for (module, _) in sync_modules() {
+        let free = render(module, &harness(module, 523.0, 0.02));
+        let synced = harness(module, 523.0, 0.02).input(key(module, "sync"), Signal::phase(220.0));
+        let played = render(module, &synced);
         let wrap = (RATE / 220.0).ceil() as usize;
-        assert_eq!(played[..=wrap], free[..=wrap], "{}", descriptor.id);
+        assert_eq!(played[..=wrap], free[..=wrap], "{}", module.name);
         for n in 1..32 {
             let left = (played[wrap + n] - free[wrap + n]).abs();
             let most = 2.4 * n as f32 / 32.0;
-            assert!(left <= most, "{}: {left} at {n}, over {most}", descriptor.id);
+            assert!(left <= most, "{}: {left} at {n}, over {most}", module.name);
         }
     }
 }
@@ -462,7 +479,7 @@ fn a_cable_back_within_the_fade_does_not_click() {
     for gap in [1, 7, 20, 31] {
         let mut parts = engine();
         let (master, sine) = sine_and_master(&mut parts);
-        let (from, to) = (output!(phase::PHASE, "phase"), input!(osc::SINE, "sync"));
+        let (from, to) = (output!(phase::PHASE, "phase"), input!(osc::OSCILLATOR, "sync"));
         parts.controller.connect_ports(master, from, sine, to).unwrap();
         parts.controller.commit().unwrap();
         let mut played = render_changing(&mut parts, at + gap, at, 1, |parts| {
@@ -483,12 +500,12 @@ fn a_cable_back_within_the_fade_does_not_click() {
 #[test]
 fn a_one_partial_additive_syncs_as_cleanly_as_sine() {
     const SKIP: usize = 480;
-    let descriptor = &osc::ADDITIVE;
+    let module = ADDITIVE;
     let hz = f64::from(pitch::to_hz(pitch::from_hz((MASTER * RATIO) as f32)));
-    let synced = harness(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
+    let synced = harness(module, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
         .param(param!(osc::ADDITIVE, "partials"), 1.0)
-        .input(key(descriptor, "sync"), Signal::phase(MASTER));
-    let played = render(descriptor, &synced);
+        .input(key(module, "sync"), Signal::phase(MASTER));
+    let played = render(module, &synced);
     let mut bank = Bank::new(RATE, 1);
     bank.set(Settings {
         partials: 1,
@@ -520,11 +537,16 @@ fn largest_step(signal: &[f32]) -> f32 {
 fn sine_and_master(parts: &mut EngineParts) -> (ModuleId, ModuleId) {
     let c = &mut parts.controller;
     let master = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.set(sine, param!(osc::SINE, "tune"), 10.0).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.set(sine, param!(osc::OSCILLATOR, "tune"), 10.0).unwrap();
     let audio = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), audio, input!(io::AUDIO_OUT, "in"))
-        .unwrap();
+    c.connect_ports(
+        sine,
+        output!(osc::OSCILLATOR, "out"),
+        audio,
+        input!(io::AUDIO_OUT, "in"),
+    )
+    .unwrap();
     c.commit().unwrap();
     (master, sine)
 }
@@ -570,7 +592,12 @@ fn patching_and_pulling_sync_mid_note_does_not_click() {
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts
                 .controller
-                .connect_ports(master, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "sync"))
+                .connect_ports(
+                    master,
+                    output!(phase::PHASE, "phase"),
+                    sine,
+                    input!(osc::OSCILLATOR, "sync"),
+                )
                 .unwrap();
         });
         let free = largest_step(&played[..at]);
@@ -588,10 +615,15 @@ fn patching_and_pulling_sync_mid_note_does_not_click() {
     let (master, sine) = sine_and_master(&mut parts);
     parts
         .controller
-        .connect_ports(master, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "sync"))
+        .connect_ports(
+            master,
+            output!(phase::PHASE, "phase"),
+            sine,
+            input!(osc::OSCILLATOR, "sync"),
+        )
         .unwrap();
     parts.controller.commit().unwrap();
-    let cable = parts.controller.input(sine, input!(osc::SINE, "sync")).unwrap();
+    let cable = parts.controller.input(sine, input!(osc::OSCILLATOR, "sync")).unwrap();
     let played = render_changing(&mut parts, frames, at, 64, |parts| {
         parts.controller.disconnect(cable).unwrap();
     });
@@ -609,10 +641,11 @@ fn the_fade_in_and_out_of_sync_holds_the_level() {
     let saw_and_master = |parts: &mut EngineParts| {
         let c = &mut parts.controller;
         let master = c.add_module(&phase::PHASE).unwrap();
-        let saw = c.add_module(&osc::SAW).unwrap();
-        c.set(saw, param!(osc::SAW, "tune"), 10.0).unwrap();
+        let saw = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
+        c.set(saw, param!(osc::OSCILLATOR, "tune"), 10.0).unwrap();
         let audio = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(saw, output!(osc::SAW, "out"), audio, input!(io::AUDIO_OUT, "in"))
+        c.connect_ports(saw, output!(osc::OSCILLATOR, "out"), audio, input!(io::AUDIO_OUT, "in"))
             .unwrap();
         c.commit().unwrap();
         (master, saw)
@@ -622,7 +655,7 @@ fn the_fade_in_and_out_of_sync_holds_the_level() {
     for block in [1, 77, 512] {
         let mut parts = engine();
         let (master, saw) = saw_and_master(&mut parts);
-        let sync = input!(osc::SAW, "sync");
+        let sync = input!(osc::OSCILLATOR, "sync");
         let plug = render_changing(&mut parts, 9_600, 4_800, block, |parts| {
             parts
                 .controller

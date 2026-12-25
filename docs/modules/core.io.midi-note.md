@@ -35,6 +35,7 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 | **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Legato | How notes steal voices, or how a single voice articulates notes. |
 | **Channel** (`channel`) | 0 to 16 (shown as All to 16), whole numbers | All | The MIDI channel to listen to, from 1 to 16. 0 listens to all. |
 | **Bend range** (`bend_range`) | 0 to 48 st, whole numbers | 2 st | How far a full pitch bend moves the pitch. |
+| **Sustain pedal** (`sustain`) | Off or On | On | On: a key let go while the sustain pedal (controller 64) is down keeps sounding until the pedal comes up. |
 
 ## Panel
 
@@ -54,6 +55,8 @@ Pitch uses 0.1 per octave with 0 at middle C, and includes pitch bend. Bend Rang
 
 Oldest steals the note that started first. Quietest compares the voices on Level, usually patched from an envelope. Without that cable it uses Oldest. The Level feedback cable closes a loop; the compiler reports where it inserts a one-sample delay.
 
+A sustain pedal works by itself: plug it into the keyboard, and keys let go while it is down keep sounding until it comes up. Each MIDI channel has its own pedal. To turn this off, select the module and switch off **Sustain pedal** in the inspector. All Sound Off (controller 120) ends every note of its channel at once, the held ones too.
+
 ## Example patch
 
 Plays a monophonic synthesizer voice from incoming MIDI notes.
@@ -64,7 +67,7 @@ Patch(
     metadata: Metadata(name: "Monophonic Synth"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"channel": 0, "bend_range": 2}),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),

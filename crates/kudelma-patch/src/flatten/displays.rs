@@ -13,7 +13,7 @@ pub(crate) fn descriptor_has(descriptor: &ModuleDescriptor, item: &ItemRef) -> b
         ItemKind::Param => descriptor.param_index(&item.name).is_some(),
         ItemKind::Display => descriptor.displays.iter().any(|d| d.name == item.name),
         ItemKind::Output => descriptor.output_index(&item.name).is_some(),
-        ItemKind::Grid => descriptor.crossing_grid(&item.name).is_some(),
+        ItemKind::Control => descriptor.crossing_grid(&item.name).is_some(),
     }
 }
 

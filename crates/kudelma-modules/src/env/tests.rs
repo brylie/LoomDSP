@@ -5,7 +5,9 @@ use kudelma_core::testing::run;
 /// Sample rate for these tests: 1 kHz, so one frame is 1 ms.
 const RATE: f32 = 1_000.0;
 
-/// An envelope at 1 kHz with its defaults and then `params` set.
+/// An envelope at 1 kHz with its defaults, but a straight curve, and then
+/// `params` set. These tests count the stages' times on straight lines; a
+/// new envelope starts at curve 0.5.
 fn make(params: &[(&str, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = ENVELOPE.role else {
         unreachable!()
@@ -15,7 +17,7 @@ fn make(params: &[(&str, f32)]) -> Box<dyn Module> {
         max_block: 4_000,
     });
     for (i, p) in ENVELOPE.params.iter().enumerate() {
-        env.set_param(i, p.default);
+        env.set_param(i, if p.name == "curve" { 0.0 } else { p.default });
     }
     for &(name, value) in params {
         let index = ENVELOPE.params.iter().position(|p| p.name == name).unwrap();
@@ -25,11 +27,42 @@ fn make(params: &[(&str, f32)]) -> Box<dyn Module> {
     env
 }
 
-/// Runs `env` over `gate` and returns its output.
+/// Runs `env` over `gate` and returns its level.
 fn play(env: &mut dyn Module, gate: &[f32]) -> Vec<f32> {
-    let mut out = vec![0.0; gate.len()];
-    run(env, RATE, &[gate], &[true], &mut [&mut out], &[]);
-    out
+    play_both(env, gate).0
+}
+
+/// Runs `env` over `gate` and returns its level and its `end`.
+fn play_both(env: &mut dyn Module, gate: &[f32]) -> (Vec<f32>, Vec<f32>) {
+    let (mut out, mut end) = (vec![0.0; gate.len()], vec![0.0; gate.len()]);
+    run(env, RATE, &[gate], &[true], &mut [&mut out, &mut end], &[]);
+    (out, end)
+}
+
+/// The frames `end` is high on, for an envelope with `params` over `gate`,
+/// the same at block sizes 1, 77, and 512. Every pulse is a whole 1.
+fn ends(params: &[(&str, f32)], gate: &[f32]) -> Vec<usize> {
+    let at = |block: usize| -> Vec<usize> {
+        let mut env = make(params);
+        let end: Vec<f32> = gate
+            .chunks(block)
+            .flat_map(|chunk| play_both(env.as_mut(), chunk).1)
+            .collect();
+        assert!(end.iter().all(|&v| v == 0.0 || v == 1.0));
+        (0..end.len()).filter(|&i| end[i] == 1.0).collect()
+    };
+    let one = at(1);
+    for block in [77, 512] {
+        assert_eq!(at(block), one, "block {block}");
+    }
+    one
+}
+
+/// A gate of `frames` frames that is high in each of `highs`, from its
+/// first frame to the one before its second.
+fn gate_of(frames: usize, highs: &[(usize, usize)]) -> Vec<f32> {
+    let high = |i: usize| highs.iter().any(|&(from, to)| (from..to).contains(&i));
+    (0..frames).map(|i| f32::from(u8::from(high(i)))).collect()
 }
 
 #[test]
@@ -329,4 +362,83 @@ fn the_place_display_follows_the_gate() {
     play(env.as_mut(), &[0.0; 1_000]);
     env.displays(&mut display);
     assert_eq!(display[1], 0.0);
+}
+
+/// In AD, `end` fires once, on the frame the decay reaches 0: 10 frames up
+/// and 100 down end on frame 109 (envelope.md, End). A gate that stays high
+/// changes nothing.
+#[test]
+fn end_fires_once_when_an_ad_reaches_0() {
+    let ad = [("mode", 1.0), ("attack", 0.01), ("decay", 0.1)];
+    for high in [1, 300] {
+        assert_eq!(ends(&ad, &gate_of(400, &[(0, high)])), [109], "high for {high} frames");
+    }
+}
+
+/// In ADSR and AR, `end` fires at the end of the release, not when the gate
+/// falls, and not when a decay to a sustain of 0 gets there.
+#[test]
+fn end_fires_after_the_release() {
+    for (mode, sustain) in [(0.0, 0.7), (0.0, 0.0), (2.0, 0.7)] {
+        let params = [
+            ("mode", mode),
+            ("sustain", sustain),
+            ("attack", 0.01),
+            ("decay", 0.02),
+            ("release", 0.05),
+        ];
+        assert_eq!(
+            ends(&params, &gate_of(400, &[(0, 100)])),
+            [149],
+            "mode {mode}, sustain {sustain}"
+        );
+    }
+}
+
+/// A gate that rises again before the level reaches 0 cancels that end,
+/// with a delay that the old release falls to 0 in, too. Only the last note
+/// ends. At rest, and before the first note, nothing fires.
+#[test]
+fn a_retrigger_cancels_the_end() {
+    let gate = gate_of(600, &[(50, 100), (120, 200)]);
+    let params = [("attack", 0.01), ("decay", 0.01), ("release", 0.05)];
+    assert_eq!(ends(&params, &gate), [249]);
+    let delayed = [params[0], params[1], params[2], ("delay", 0.06)];
+    assert_eq!(ends(&delayed, &gate), [249]);
+    assert!(ends(&params, &gate_of(600, &[])).is_empty());
+}
+
+/// With Loop on, each pass that falls to 0 fires once: every one in AD, and
+/// in ADSR only with a sustain of 0, before the release's own end.
+#[test]
+fn a_loop_fires_end_at_each_pass_that_reaches_0() {
+    let gate = gate_of(200, &[(0, 75)]);
+    let with = |mode: f32, sustain: f32| {
+        [
+            ("mode", mode),
+            ("sustain", sustain),
+            ("loop", 1.0),
+            ("attack", 0.01),
+            ("decay", 0.02),
+            ("release", 0.05),
+        ]
+    };
+    assert_eq!(ends(&with(1.0, 0.7), &gate), [29, 59, 89]);
+    assert_eq!(ends(&with(0.0, 0.0), &gate), [29, 59, 124]);
+    assert_eq!(ends(&with(0.0, 0.5), &gate), [124]);
+}
+
+/// A state handover between the last two frames keeps the end, and a reset
+/// drops it.
+#[test]
+fn a_handover_keeps_the_end() {
+    let ad = [("mode", 1.0), ("attack", 0.01), ("decay", 0.01)];
+    let start = |env: &mut dyn Module| play_both(env, &gate_of(19, &[(0, 1)]));
+    let mut env = make(&ad);
+    start(env.as_mut());
+    let mut next = make(&ad);
+    assert!(next.copy_state_from(env.as_ref()), "the state goes over");
+    assert_eq!(play_both(next.as_mut(), &[0.0; 5]).1, [1.0, 0.0, 0.0, 0.0, 0.0]);
+    env.reset();
+    assert_eq!(play_both(env.as_mut(), &[0.0; 5]).1, [0.0; 5]);
 }

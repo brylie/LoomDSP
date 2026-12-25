@@ -377,7 +377,7 @@ fn enter_that_opens_a_patch_does_not_answer_the_question_it_asks() {
     let dir = library("enter-question");
     let mut ui = open(&dir);
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     // The pad's row, by name: the folder's order differs between systems,

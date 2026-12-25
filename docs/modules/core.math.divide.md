@@ -52,7 +52,7 @@ Patch(
         PatchModule(id: 1, kind: "core.mod.lfo@1", params: {"rate": 2, "shape": "Triangle"}),
         PatchModule(id: 2, kind: "core.math.constant@1", params: {"value": 2}),
         PatchModule(id: 3, kind: "core.math.divide@1"),
-        PatchModule(id: 4, kind: "core.osc.sine@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],
     cables: [
@@ -73,5 +73,5 @@ To start the counts again, press **Reset counts** in the inspector, or double-cl
 ## See also
 
 - [Multiply](core.math.multiply.md)
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)
