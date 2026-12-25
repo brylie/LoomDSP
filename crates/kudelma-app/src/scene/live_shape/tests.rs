@@ -922,3 +922,33 @@ fn with_reduced_motion_a_modulated_waveform_steps_every_250_ms() {
         assert!(ms % 250 < 33, "it moves only at a boundary, at {ms} ms");
     }
 }
+
+/// A Wave Shaper with its Drive modulated keeps its cross on the live
+/// curve through a full refresh, as an edit makes, and through the frame
+/// after it, so the cross never leaves the face while it plays
+/// (module-faces.md, The signal form).
+#[test]
+fn a_refresh_keeps_the_cross_on_the_live_curve() {
+    use kudelma_modules::distort::shaper::SHAPER;
+    let mut p = Preview::of(&SHAPER);
+    p.set(param!(SHAPER, "drive"), 0.0);
+    p.set(param!(SHAPER, "bias"), 0.3);
+    p.modulate(param!(SHAPER, "drive"), 0.5);
+    p.play();
+    p.frame(LiveScope::All);
+    let index = curve_widget(&SHAPER);
+    let cross = |p: &Preview| match p.values.get(p.id.0, index).and_then(|v| v.face.as_ref()) {
+        Some(face) => match &face.picture {
+            kudelma_canvas::FacePicture::Transfer(picture) => (picture.live.is_empty(), picture.live_cross),
+            _ => panic!("a transfer face"),
+        },
+        None => panic!("a face value"),
+    };
+    let (empty, shown) = cross(&p);
+    assert!(!empty, "a modulated Drive draws a live curve");
+    assert!(shown.is_some(), "the cross stands on the live curve");
+    p.refresh();
+    assert_eq!(cross(&p), (false, shown), "a refresh keeps the live cross");
+    p.frame(LiveScope::All);
+    assert_eq!(cross(&p), (false, shown), "the frame after it keeps it too");
+}

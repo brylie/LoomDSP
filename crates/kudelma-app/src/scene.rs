@@ -1211,12 +1211,15 @@ fn set_contour_live_shape(
     };
     let mut next = value.clone();
     // A contour's, a transfer face's, and a waveform's modulated curve,
-    // dashed over it.
+    // dashed over it. The cross stands on the live curve only while it is
+    // drawn, and a new cross alone is a change too.
+    let mut moved = false;
     let shown = match next.face.as_mut().map(|f| &mut f.picture) {
         Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => {
-            // The cross stands on the live curve only while it is drawn.
-            picture.live_cross = cross.filter(|_| !live.is_empty());
+            let cross = cross.filter(|_| !live.is_empty());
+            moved = picture.live_cross != cross;
+            picture.live_cross = cross;
             &mut picture.live
         }
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
@@ -1224,7 +1227,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         _ => return,
     };
-    if *shown == live {
+    if *shown == live && !moved {
         return;
     }
     *shown = live;

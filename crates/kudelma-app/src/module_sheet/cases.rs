@@ -831,7 +831,8 @@ const MUTE: &[Case] = &[
 /// The Wave Shaper's cases: its two handles and its cross apart, and played, so
 /// the white part of the curve shows with them (module-faces.md, The signal
 /// form); the cross at Drive's point, with Bias's lifted handle over
-/// Drive's; and Fold's many turns.
+/// Drive's; Fold's many turns; and Drive and then Bias moved by an LFO,
+/// played, so the white part and the cross lie on the dashed live curve.
 const SHAPER: &[Case] = &[
     Case::of(
         "Driven, bias 0.5 at 0 dB",
@@ -851,6 +852,15 @@ const SHAPER: &[Case] = &[
             ("bias", Number(-0.5)),
         ],
     ),
+    Case::of(
+        "Drive moved by an LFO, bias 0.3, driven",
+        &[("drive", Number(0.0)), ("bias", Number(0.3))],
+    )
+    .assigned("drive")
+    .driven(),
+    Case::of("Bias moved by an LFO at +9 dB, driven", &[("bias", Number(0.0))])
+        .assigned("bias")
+        .driven(),
 ];
 
 /// The cases of this module, in sheet order.

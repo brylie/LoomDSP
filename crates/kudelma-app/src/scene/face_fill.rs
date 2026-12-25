@@ -317,8 +317,8 @@ pub(super) fn fill_transfer(
     readings: &crate::faces::FaceReadings,
 ) {
     let mut face_value = crate::faces::transfer::value(node.descriptor, face, node);
-    // The modulated curve is a live value, set apart: keep the one shown,
-    // so a refresh moves no steady value for it.
+    // The modulated curve and its cross are live values, set apart: keep
+    // the ones shown, so a refresh moves no steady value for them.
     if let (Some(kudelma_canvas::FacePicture::Transfer(old)), kudelma_canvas::FacePicture::Transfer(new)) = (
         values
             .get(id.0, index)
@@ -327,6 +327,7 @@ pub(super) fn fill_transfer(
         &mut face_value.picture,
     ) {
         new.live.clone_from(&old.live);
+        new.live_cross = old.live_cross;
     }
     let now = crate::faces::transfer::now(id, index, face, readings);
     let live = crate::faces::transfer::live(face, node, now);
