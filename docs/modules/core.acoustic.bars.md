@@ -36,6 +36,7 @@ Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibra
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
 | **Resonator** (`resonator`) | 0 to 1 (shown as 0% to 100%) | 100% | How far the tube under the bar is open. An LFO here is a vibraphone's motor. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: it stops when the gate ends. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
 ## Panel
 
@@ -54,7 +55,7 @@ Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibra
 
 ## How it plays
 
-Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks what rings. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob. **Position** is the true place on the bar, from its end to its middle, as every bar has the same two. Bells are on their own module, [Bells](core.acoustic.bells.md).
+Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks what rings. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob. **Position** is the true place on the bar, from its end to its middle, as every bar has the same two. Bells are on their own module, [Bells](core.acoustic.bells.md). **Octave**, in the inspector, moves the note by whole octaves, read at the strike as **Pitch** is. Notes past the instrument's range still play.
 
 Nothing is recorded. A struck bar rings at a few frequencies at once, its modes, and the module calculates each of them as it dies away. **Hardness** decides how many of them wake: a soft mallet stays on the bar longer, and wakes only the low ones. A faster strike, by **Velocity**, is louder and brighter for the same reason.
 

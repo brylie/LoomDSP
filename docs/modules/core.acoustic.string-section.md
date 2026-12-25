@@ -45,6 +45,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | **Wander** (`wander`) | 0 to 1 (shown as 0% to 100%) | 100% | How far each player's bow and pitch drift, slowly, inside a held note. At 0 they hold still. |
 | **Lean** (`lean`) | 0 to 1 (shown as 0% to 100%) | 100% | How softly a slow Legato note begins: the bow starts slower and lighter, and the players come in further apart. A note soon after the last does not lean. Tip: each voice hears only its own notes, so for quick runs over several voices assign Velocity to Lean with a negative depth: a hard key then starts at once. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
 ## Panel
 
@@ -124,7 +125,7 @@ Martelé, Staccato, and Spiccato strokes are played to their end, however short 
 
 **Technique** waits for the next note, and **Seed** for the next note or the arm's next stroke. The other controls of the bow and the body act at once, **Instrument** too.
 
-The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate.
+The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two. **Octave**, in the inspector, moves the note by whole octaves, as a cello line one octave under a violin's, and a note it pushes past either end plays that end. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate.
 
 ## Playing ideas
 

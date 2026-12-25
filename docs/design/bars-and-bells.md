@@ -63,6 +63,7 @@ Any output can be assigned to any control, so the controls have no inputs of the
 | Damp | 0 to 100% | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
 | Resonator | 0 to 100% | 100% | How far the tube under the bar is open. Shown for the marimba, the xylophone, and the vibraphone. |
 | Let ring | Off, On | On | On: a note rings out. Off: it stops when the gate ends. |
+| Octave | −4 to 4 | 0 | Shifts the pitch in octaves. In the inspector only. |
 
 ### Controls of Bells
 
@@ -74,6 +75,7 @@ Any output can be assigned to any control, so the controls have no inputs of the
 | Damp | 0 to 100% | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
 | Beats | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
 | Let ring | Off, On | On | On: a note rings out. Off: it stops when the gate ends. |
+| Octave | −4 to 4 | 0 | Shifts the pitch in octaves. In the inspector only. |
 
 A bell is struck in one place, so Bells has no Position. It has no tube under it, so it has no Resonator.
 
@@ -81,9 +83,9 @@ A bell is struck in one place, so Bells has no Position. It has no tube under it
 
 1. **Controls are relative to the instrument.** *Why:* a new Instrument then moves no knob, and sounds right at the defaults. Position is the one exception: it is the true place on the bar. *Why:* every bar has the same end and the same middle, so one number means the same place on each.
 2. **A control that an instrument does not have is hidden** (ADR-0030). A control that no instrument of a module has is not on that module.
-3. **A new Instrument, Pitch, Hardness, or Position acts at the next strike.** The other controls act at once, with no click. *Why:* a bar that rings cannot become another bar.
+3. **A new Instrument, Pitch, Octave, Hardness, or Position acts at the next strike.** The other controls act at once, with no click. *Why:* a bar that rings cannot become another bar.
 4. **A strike adds to what rings, and takes half of it first.** *Why:* the mallet rests on the moving bar. So a roll builds up a little, and stays bounded.
-5. **Every note is equally loud at the defaults,** to the ear and over the instrument's range. Notes outside that range still play.
+5. **Every note is equally loud at the defaults,** to the ear and over the instrument's range. Notes outside that range still play. Octave adds whole octaves to the note, on the pitch the strike reads, and a note it pushes past the range plays as any other.
 6. **Techniques are the controls,** with no list: a damped stroke is Damp, mallets are Hardness, a roll is repeated gates, and a pedal is Let ring.
 7. **The vibraphone's motor is an LFO assigned to Resonator.** *Why:* the real motor opens and shuts the tubes. An example patch shows it.
 8. **The numbers of an instrument** are partials, ring times, touch times, and tubes, each with its source in the code.
@@ -177,6 +179,7 @@ ring from 180 to 550 ms and later. The recording can include room sound.
 - [x] Output is the same for every block size and every run (`any_block_size_plays_the_same`).
 - [ ] Each instrument sounds the same, bit for bit, on its own module as it did on the one module before the split. The reference renders do not change.
 - [ ] Bars offers only its six instruments and Bells only its two, and neither has a control that none of its instruments uses.
+- [ ] Octave 0 plays as before, bit for bit; Octave −1 on middle C plays the C below, within 1 cent where the instrument is in tune; and a note pushed past the range plays as the range rule says.
 
 ## Out of scope
 

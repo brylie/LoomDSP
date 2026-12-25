@@ -17,6 +17,17 @@ pub(super) const MULTIPLES: &[ParamKey] = &[
     param!(acoustic::SHAKER, "ring"),
 ];
 
+/// The acoustic set's part of [`super::INSPECTOR_ONLY`]: Octave is set once
+/// for a part, as a cello line under a violin's, and rarely played.
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
+    param!(acoustic::BARS, "octave"),
+    param!(acoustic::BELLS, "octave"),
+    param!(acoustic::BOWED_STRING, "octave"),
+    param!(acoustic::DRUM, "octave"),
+    param!(acoustic::PLUCKED_STRING, "octave"),
+    param!(acoustic::STRING_SECTION, "octave"),
+];
+
 /// The acoustic set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(acoustic::BARS, "instrument"),

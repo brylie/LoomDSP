@@ -44,6 +44,7 @@ Drum, `core.acoustic.drum`, in the category Acoustic.
 | Snare tension | 0 to 100% | 40% | Tighter wires need a harder stroke, and stop sooner. Shown for the snare drum. |
 | Variation | 0 to 100% | 50% | How much one stroke differs from the next, as a player's do: its strength, its place and how hard the stick or beater lands. 0% repeats every stroke exactly. |
 | Seed | 1 to 65535 | 1 | Picks the upper ring of the bass drum, the sound of the snare wires, and how the strokes vary. Each voice has its own repeatable pattern. |
+| Octave | −4 to 4 | 0 | Shifts the pitch in octaves. In the inspector only. |
 
 ### Rules
 
@@ -60,6 +61,8 @@ Drum, `core.acoustic.drum`, in the category Acoustic.
 11. **Variation is a player's hand.** Each stroke lands a little harder or softer, a little nearer the rim or the middle, and with a slightly harder or softer touch than the one before. At 100% the strength moves by up to 18% (about 1.5 dB), the place by up to 5% of the knob and the hardness by up to 10%, most often by less. The hardness moves the high tones most: two takes of one VCSL stroke differ by 2 to 4 dB in each third of an octave above 1 kHz, and much less below. The draws come from the seed. At 0% every stroke with the same velocity is the same. *Why:* a real player never strikes twice alike, and an exact repeat sounds like a machine. Velocity still sets the accent, so a programmed rhythm keeps its shape.
 12. **A rimshot is a stroke at the rim.** On the snare drum, a stick that lands within the outer 12% of the way to the middle also hits the metal hoop, and the hoop and shell ring with many close tones from 360 to 1400 Hz. At the rim itself the hoop takes most. This is not a separate technique: it is a place, as rule 5 says.
 13. **The kick drum has two skins and the air between them.** Its lowest mode splits in two: one where the skins move together, near the note, and a stronger one 1.43 times higher where they move apart. Something soft inside rests on the batter skin, so the skin dies fast and the punch is short. The beater's click is the skin's own high modes, which the felt or plastic wakes and the filling stops within a few milliseconds.
+14. **Octave moves the note by whole octaves.** With a cable in Pitch it adds to the cable's note, so a slide still follows. With none it moves the drum's usual note. It acts at once, as Pitch does.
+15. **The note stops at 8 Hz and at 20,000 Hz,** a cable's note and a moved usual note alike. A mode of the skin at 45% of the sample rate or above is left out. *Why:* these are the limits the module already has, written down so that Octave adds no rule of its own.
 
 ### Face
 
@@ -123,6 +126,8 @@ The review tour compares Bass Drum 1 with Damp at 50% and Bass Drum 2 with Ring 
 - [x] On the snare drum, the skin near 200 Hz dies at least four times faster with Snares at the default than at 0.
 - [x] On the snare drum, a stroke at the rim is at least 5 dB louder in the octave at 1 kHz than one at the usual place.
 - [x] At Variation 0, two strokes with the same velocity are identical. Above 0, they differ, and the same seed repeats them.
+- [ ] Octave 0 plays as before, bit for bit; Octave −1 on middle C plays the C below, within 1 cent where the instrument is in tune; and a note pushed past the range plays as the range rule says.
+- [ ] With no cable in Pitch, Octave 1 plays the drum's usual note one octave up.
 
 ## Out of scope
 

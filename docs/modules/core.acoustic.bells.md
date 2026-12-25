@@ -35,6 +35,7 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
 | **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: it stops when the gate ends. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
 ## Panel
 
@@ -52,7 +53,7 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 
 ## How it plays
 
-Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks a tubular bell or a singing bowl. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob.
+Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks a tubular bell or a singing bowl. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob. **Octave**, in the inspector, moves the note by whole octaves, read at the strike as **Pitch** is. Notes past the instrument's range still play.
 
 Nothing is recorded. A bell rings at many frequencies at once, its modes, and the module calculates each of them as it dies away. A bell is never quite round, so each of its modes is a pair a little apart, and the two beat: the sound swells and fades as it dies. **Beats** sets how fast the lowest pair beats, and the higher pairs beat faster. At 0 every pair stands still.
 

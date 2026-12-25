@@ -11,7 +11,7 @@ use kudelma_core::{
 use kudelma_dsp::skins::{Instrument, Settings, Skin};
 
 use super::hand::{Hand, Stroke};
-use super::{GLIDE, Knobs, STILL, bounded, note, strength};
+use super::{GLIDE, Knobs, OCTAVE, STILL, bounded, hz_shifted, note, octave_at, shifted, strength};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -214,6 +214,7 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
         }
         .percent(),
         seed_param("Picks the sound of the snare wires, the upper ring of the bass drum, and how the strokes vary. The same seed repeats them."),
+        OCTAVE,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Drum::new(config))),
     panel: Panel::new(19, 12, &[
@@ -288,13 +289,16 @@ struct Drum {
     hardness: f32,
     position: f32,
     variation: f32,
+    /// Octave, in whole octaves: on the cable's note, or with none on the
+    /// drum's usual note.
+    octave: f32,
     /// The controls that act at once.
     knobs: Knobs<5>,
     /// The knob's seed, the seed in use, and the copy it was taken for.
     seed: u32,
     active: u32,
     channel: usize,
-    /// The last pitch read, and its note in hertz.
+    /// The last pitch read, with Octave added, and its note in hertz.
     pitch: f32,
     hz: f32,
     /// How long the note rings, in seconds, for the face: worked out once a
@@ -315,6 +319,7 @@ impl Drum {
     const SNARE_TENSION: usize = param_index!(DRUM, "snare_tension");
     const VARIATION: usize = param_index!(DRUM, "variation");
     const SEED: usize = param_index!(DRUM, "seed");
+    const OCTAVE: usize = param_index!(DRUM, "octave");
 
     /// The controls that act at once.
     const GLIDING: [usize; 5] = [
@@ -337,6 +342,7 @@ impl Drum {
             hardness: default(Self::HARDNESS),
             position: default(Self::POSITION),
             variation: default(Self::VARIATION),
+            octave: default(Self::OCTAVE),
             knobs: Knobs::new(DRUM.params, Self::GLIDING, config.sample_rate),
             seed,
             active: seed,
@@ -369,6 +375,7 @@ impl Module for Drum {
         self.hardness = other.hardness;
         self.position = other.position;
         self.variation = other.variation;
+        self.octave = other.octave;
         self.knobs = other.knobs;
         self.seed = other.seed;
         self.active = other.active;
@@ -397,10 +404,12 @@ impl Module for Drum {
         }
         let params = INDICES.map(|index| io.param(index));
         let seed = io.param(Self::SEED);
+        let octave_in = io.param(Self::OCTAVE);
         // With nothing in Pitch, each drum plays its own note (drum.md, Ports).
         let own_note = io.uses_default(Self::PITCH);
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
         let mut last = None;
+        let mut octave = self.octave;
         for i in 0..out.len() {
             let [own_drop, own_ring, own_damp, own_snares, own_tension] = self.knobs.tick();
             let own = [
@@ -429,9 +438,11 @@ impl Module for Drum {
             if next != self.active {
                 self.reseed(next);
             }
+            octave = octave_at(&octave_in, i, self.octave);
             // A pitch that holds still is worked out once.
-            if pitch_in[i] != self.pitch {
-                self.pitch = pitch_in[i];
+            let played = shifted(pitch_in[i], octave);
+            if played != self.pitch {
+                self.pitch = played;
                 self.hz = note(self.pitch, self.hz);
             }
             let (mut position, mut hardness) = (position, hardness);
@@ -453,7 +464,7 @@ impl Module for Drum {
                 } else {
                     self.skin.instrument()
                 };
-                plays.usual_hz()
+                hz_shifted(plays.usual_hz(), octave)
             } else {
                 self.hz
             };
@@ -477,7 +488,11 @@ impl Module for Drum {
         } else {
             self.skin.instrument()
         };
-        let hz = if own_note { instrument.usual_hz() } else { self.hz };
+        let hz = if own_note {
+            hz_shifted(instrument.usual_hz(), octave)
+        } else {
+            self.hz
+        };
         if let Some(settings) = last {
             self.rings = Settings {
                 instrument,
@@ -496,6 +511,7 @@ impl Module for Drum {
             Self::HARDNESS => self.hardness = value,
             Self::POSITION => self.position = value,
             Self::VARIATION => self.variation = value,
+            Self::OCTAVE => self.octave = value.round(),
             Self::SEED => {
                 self.seed = seed_from(value);
                 self.reseed(self.seed);

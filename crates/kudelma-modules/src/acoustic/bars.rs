@@ -12,7 +12,7 @@ use kudelma_core::{
 };
 use kudelma_dsp::solids::{Instrument, Settings, Solid};
 
-use super::{GLIDE, Knobs, LONGEST, STILL, bounded, note, strength};
+use super::{GLIDE, Knobs, LONGEST, OCTAVE, STILL, bounded, note, octave_at, shifted, strength};
 
 /// The instruments of Bars, in the order of its list: bars and tines.
 const BAR_INSTRUMENTS: &[Instrument] = &[
@@ -235,6 +235,7 @@ pub static BARS: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Off", "On"]),
+        OCTAVE,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Struck::<false>::new(config))),
     panel: Panel::new(17, 12, &[
@@ -392,6 +393,7 @@ pub static BELLS: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Off", "On"]),
+        OCTAVE,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Struck::<true>::new(config))),
     panel: Panel::new(
@@ -446,6 +448,8 @@ struct Struck<const BELL: bool> {
     hardness: f32,
     position: f32,
     let_ring: f32,
+    /// Octave, in whole octaves, read at the strike as Pitch is.
+    octave: f32,
     /// The controls that act at once: Ring, Damp, and Resonator on Bars, or
     /// Beats on Bells.
     knobs: Knobs<3>,
@@ -494,6 +498,11 @@ impl<const BELL: bool> Struck<BELL> {
     } else {
         param_index!(BARS, "let_ring")
     };
+    const OCTAVE: usize = if BELL {
+        param_index!(BELLS, "octave")
+    } else {
+        param_index!(BARS, "octave")
+    };
     /// Position, on Bars alone. On Bells it names no parameter.
     const POSITION: usize = if BELL {
         usize::MAX
@@ -521,6 +530,7 @@ impl<const BELL: bool> Struck<BELL> {
             hardness: default(Self::HARDNESS),
             position: if BELL { NO_PLACE } else { default(Self::POSITION) },
             let_ring: default(Self::LET_RING),
+            octave: default(Self::OCTAVE),
             knobs: Knobs::new(params, Self::GLIDING, config.sample_rate),
             hz: pitch::to_hz(0.0),
             rings: 0.0,
@@ -543,6 +553,7 @@ impl<const BELL: bool> Module for Struck<BELL> {
         let hardness_in = io.param(Self::HARDNESS);
         let position_in = (!BELL).then(|| io.param(Self::POSITION));
         let let_ring_in = io.param(Self::LET_RING);
+        let octave_in = io.param(Self::OCTAVE);
         let gliding_in = Self::GLIDING.map(|index| io.param(index));
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
         let mut last = None;
@@ -559,7 +570,9 @@ impl<const BELL: bool> Module for Struck<BELL> {
             let [ring, damp, third] = core::array::from_fn(|k| read(Self::GLIDING[k], &gliding_in[k], own_gliding[k]));
             let (resonator, beats) = if BELL { (NO_TUBE, third) } else { (third, NO_BEATS) };
             let strike = self.gate.rising(gate[i]).then(|| {
-                self.hz = note(pitch_in[i], self.hz);
+                // Octave, as Pitch, is read at the strike.
+                let octave = octave_at(&octave_in, i, self.octave);
+                self.hz = note(shifted(pitch_in[i], octave), self.hz);
                 strength(velocity[i])
             });
             let settings = Settings {
@@ -597,6 +610,7 @@ impl<const BELL: bool> Module for Struck<BELL> {
             _ if index == Self::HARDNESS => self.hardness = value,
             _ if index == Self::POSITION => self.position = value,
             _ if index == Self::LET_RING => self.let_ring = value,
+            _ if index == Self::OCTAVE => self.octave = value.round(),
             _ => {
                 self.knobs.set(index, value);
             }

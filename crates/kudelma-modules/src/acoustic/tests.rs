@@ -26,3 +26,5 @@ fn resting_knobs_wake_when_one_is_set() {
     knobs.settle();
     assert_eq!(knobs.tick(), [spec.min]);
 }
+
+mod octave;

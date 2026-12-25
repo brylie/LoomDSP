@@ -39,6 +39,7 @@ A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick 
 | **Snare tension** (`snare_tension`) | 0 to 1 (shown as 0% to 100%) | 40% | How tight the wires are. Tighter ones need a harder stroke, and stop sooner. |
 | **Variation** (`variation`) | 0 to 1 (shown as 0% to 100%) | 50% | How much one stroke differs from the next, as a player's do. 0% repeats every stroke exactly. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sound of the snare wires, the upper ring of the bass drum, and how the strokes vary. The same seed repeats them. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
 ## Panel
 
@@ -62,7 +63,7 @@ A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick 
 
 Cable a rhythm into **Gate**, and it plays. **Instrument** picks the drum. **Hardness** and **Position** start from what is usual for that drum: 50% is its usual stick in its usual place, so a new Instrument moves no knob.
 
-With no cable in **Pitch**, each drum plays its own usual note. A cable tunes it, so a few toms play a melody.
+With no cable in **Pitch**, each drum plays its own usual note. A cable tunes it, so a few toms play a melody. **Octave**, in the inspector, moves the note by whole octaves, the cable's or the usual one. The note stops at 8 Hz and at 20,000 Hz.
 
 Nothing is recorded. A round skin swings in a few shapes at once, each with its own pitch, and the place that is struck chooses how much of each sounds. A hard stroke stretches the skin, so the note starts sharp and falls to its pitch.
 
