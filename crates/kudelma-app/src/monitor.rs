@@ -373,7 +373,7 @@ impl Watcher {
             if let Some(want) = watch.xy.get(&chunk.probe) {
                 let trace = self.xy.entry(chunk.probe).or_insert_with(|| XyTrace::new(sample_rate));
                 match want.settings.path {
-                    Some(most) => trace.set_path(want.settings.frames, most),
+                    Some(most) => trace.set_path(want.settings.frames, most, !want.settings.dots),
                     None => trace.set_window(want.settings.frames),
                 }
                 trace.push(&chunk);

@@ -190,6 +190,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "a finite value off every range: a number limit",
     ),
     behaviour(
+        "crates/kudelma-app/src/xy.rs",
+        "PATH_JUMP",
+        "how far a flow moves in one frame before it is a jump: a signal threshold",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/camera.rs",
         "MIN_ZOOM",
         "the camera's zoom range",

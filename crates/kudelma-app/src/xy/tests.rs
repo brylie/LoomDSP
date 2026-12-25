@@ -318,12 +318,16 @@ fn a_state_trace_drops_points_older_than_its_window() {
 fn a_path_ends_at_the_newest_pair() {
     let mut trace = XyTrace::new(RATE);
     let frames = (6.0 * RATE) as usize;
-    trace.set_path(frames, kudelma_core::STATE_PATH_POINTS);
+    trace.set_path(frames, kudelma_core::STATE_PATH_POINTS, true);
     let mut pairs = sines(frames + 1_001, 0.5, 0.25);
-    *pairs.last_mut().expect("pairs") = [1.0, -1.0];
+    // A move under a step, so the newest pair is not one the path keeps.
+    let [x, y] = pairs[pairs.len() - 2];
+    let newest = [x + 0.01, y];
+    *pairs.last_mut().expect("pairs") = newest;
     feed(&mut trace, 0, &pairs);
     let path = trace.path(1.0, 0.0);
-    assert_eq!(path.points.last(), Some(&[1.0, -1.0]));
+    assert_eq!(path.points.last(), Some(&point(newest, 1.0, 0.0, false)));
+    assert!(path.points.len() > 100, "a long path");
     // Each kept point is about a step from the one before it, however fast
     // the signal is. A frame's x is half as wide as a value.
     let steps = path.points[..path.points.len() - 2].windows(2);
@@ -340,7 +344,7 @@ fn a_path_ends_at_the_newest_pair() {
 fn a_fast_point_leaves_a_path_of_the_same_length() {
     let turns = |frames_a_turn: f32| {
         let mut trace = XyTrace::new(RATE);
-        trace.set_path(RATE as usize, 100);
+        trace.set_path(RATE as usize, 100, true);
         let circle = |i: usize| {
             let at = std::f32::consts::TAU * i as f32 / frames_a_turn;
             [0.5 * at.cos(), 0.5 * at.sin()]
@@ -365,7 +369,114 @@ fn a_fast_point_leaves_a_path_of_the_same_length() {
 #[test]
 fn a_path_at_rest_still_has_its_point() {
     let mut trace = XyTrace::new(RATE);
-    trace.set_path(48_000, 400);
+    trace.set_path(48_000, 400, true);
     feed(&mut trace, 0, &[[0.0, 0.0]; 960]);
     assert_eq!(trace.path(1.0, 0.0).points.last(), Some(&[0.5, 0.0]));
+}
+
+/// A flow that jumps, as on a reset, starts its path again at the new place,
+/// so no line crosses the shape, whether the jump falls inside a chunk or
+/// between two. A map jumps at every step and keeps its points (module-faces.md,
+/// The shape form, The path).
+#[test]
+fn a_jump_starts_a_flows_path_again() {
+    let chunk = kudelma_core::PAIR_CHUNK;
+    let after = |before: usize, joined: bool| {
+        let mut trace = XyTrace::new(RATE);
+        trace.set_path(RATE as usize, 100, joined);
+        let old = (0..before).map(|i| [0.3 + 0.002 * (i % 200) as f32, 0.5]);
+        let new = (0..50).map(|i| [0.05, -0.96 + 0.002 * i as f32]);
+        feed(&mut trace, 0, &old.chain(new).collect::<Vec<_>>());
+        trace.path(1.0, 0.0).points
+    };
+    for before in [3 * chunk, 3 * chunk + chunk / 2] {
+        let flow = after(before, true);
+        assert!(flow.len() > 2, "a path at the new place");
+        assert!(flow.iter().all(|[_, y]| *y < 0.0), "{before}: nothing of the old place");
+        let map = after(before, false);
+        assert!(map.iter().any(|[_, y]| *y > 0.0), "{before}: a map keeps its points");
+    }
+}
+
+/// Lorenz's X and Z from the Attractor itself at its fastest Rate, with a
+/// high Reset at each frame in `resets`. 44.1 kHz is the slowest rate a
+/// device plays at here, so its frames move the furthest.
+fn fastest_lorenz(frames: usize, resets: &[usize]) -> Vec<[f32; 2]> {
+    use kudelma_core::{ModuleConfig, ModuleRole, param};
+    use kudelma_modules::chaos::ATTRACTOR;
+    const SLOWEST: f32 = 44_100.0;
+    let ModuleRole::Dsp(create) = ATTRACTOR.role else {
+        unreachable!("a module with sound code")
+    };
+    let mut module = create(&ModuleConfig {
+        sample_rate: SLOWEST,
+        max_block: frames,
+    });
+    let rate = param!(ATTRACTOR, "rate").index();
+    module.set_param(rate, ATTRACTOR.params[rate].max);
+    module.set_param(param!(ATTRACTOR, "chaos").index(), 1.0);
+    module.reset();
+    let phase = vec![0.0; frames];
+    let mut reset = phase.clone();
+    for &frame in resets {
+        reset[frame] = 1.0;
+    }
+    let mut outs = vec![vec![0.0; frames]; ATTRACTOR.outputs.len()];
+    let mut slices: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+    kudelma_core::testing::run(
+        module.as_mut(),
+        SLOWEST,
+        &[&phase, &reset],
+        &[false, true],
+        &mut slices,
+        &[],
+    );
+    let output = |name| {
+        ATTRACTOR
+            .outputs
+            .iter()
+            .position(|port| port.name == name)
+            .expect("an output")
+    };
+    let (x, z) = (&outs[output("x")], &outs[output("z")]);
+    x.iter().zip(z).map(|(&x, &z)| [x, z]).collect()
+}
+
+/// The path a flow leaves by `pairs`, over a window that holds them all.
+fn whole_path(pairs: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut trace = XyTrace::new(RATE);
+    trace.set_path(pairs.len(), kudelma_core::STATE_PATH_POINTS, true);
+    feed(&mut trace, 0, pairs);
+    trace.path(1.0, 0.0).points
+}
+
+/// The fastest Rate moves Lorenz's point far less than a jump in one frame, so
+/// its path is never cut and reaches its full length (module-faces.md, The
+/// shape form, The path).
+#[test]
+fn the_fastest_rate_does_not_cut_the_path() {
+    let pairs = fastest_lorenz(88_200, &[]);
+    let furthest = pairs
+        .windows(2)
+        .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
+        .fold(0.0, f32::max);
+    assert!(furthest > 0.0 && furthest < PATH_JUMP * 0.25, "{furthest}");
+    assert_eq!(
+        whole_path(&pairs).len(),
+        kudelma_core::STATE_PATH_POINTS + 1,
+        "a full path"
+    );
+}
+
+/// A reset in the middle of the Attractor's path leaves only what the point
+/// did after it: the path from the start, with no line back to the old place.
+#[test]
+fn a_reset_starts_the_attractors_path_again() {
+    let at = 30_000;
+    let pairs = fastest_lorenz(at + 1_000, &[at]);
+    let moved = (pairs[at][0] - pairs[at - 1][0]).hypot(pairs[at][1] - pairs[at - 1][1]);
+    assert!(moved > PATH_JUMP, "the reset moves the point far: {moved}");
+    let path = whole_path(&pairs);
+    assert!(path.len() > 2, "a path after the reset");
+    assert_eq!(path, whole_path(&pairs[at..]));
 }

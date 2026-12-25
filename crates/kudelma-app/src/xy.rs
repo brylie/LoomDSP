@@ -20,6 +20,11 @@ const STEPS: f32 = 2048.0;
 /// while new ones arrive. Sized once, so the store never grows.
 const LONG_CAPACITY: usize = 2 * MAX_POINTS;
 
+/// How far a flow's point moves in one frame before the path takes it as a
+/// jump, on a picture 2 wide: eight steps of the path, many times what a flow
+/// moves at the fastest rate.
+const PATH_JUMP: f32 = 8.0 * kudelma_core::STATE_PATH_STEP;
+
 /// A value this large is off every range, and is finite, so a rotation of two
 /// infinite values cannot make a NaN.
 const LARGEST: f32 = 1e30;
@@ -54,6 +59,8 @@ pub struct XyTrace {
     path: VecDeque<(u64, [f32; 2])>,
     /// The most pairs `path` keeps; 0 for a scope.
     path_points: usize,
+    /// True when `path` is drawn as one line, so a jump starts it again.
+    path_joined: bool,
 }
 
 impl XyTrace {
@@ -71,6 +78,7 @@ impl XyTrace {
             next_point: None,
             path: VecDeque::new(),
             path_points: 0,
+            path_joined: false,
         }
     }
 
@@ -96,12 +104,14 @@ impl XyTrace {
     }
 
     /// Sets a state space face's path before chunks arrive: the window it
-    /// covers, in frames, and the most points it keeps.
-    pub fn set_path(&mut self, frames: usize, most: usize) {
+    /// covers, in frames, the most points it keeps, and whether a line joins
+    /// them, as for a flow, or not, as for a map.
+    pub fn set_path(&mut self, frames: usize, most: usize, joined: bool) {
         self.window = frames as u64;
         self.stride = 0;
         self.long.clear();
         self.path_points = most;
+        self.path_joined = joined;
         self.path.drain(..self.path.len().saturating_sub(most));
     }
 
@@ -288,13 +298,21 @@ impl XyTrace {
 impl XyTrace {
     /// Adds a chunk to the path: each pair that is far enough from the last
     /// one kept. A kept pair never changes, so the path does not shimmer as
-    /// the point moves on.
+    /// the point moves on. A flow that jumps, as on a reset, starts its path
+    /// again: a line to the new place would show a way it never went.
     fn push_path(&mut self, chunk: &PairChunk, next: u64) {
+        let apart = |[ax, ay]: [f32; 2], [bx, by]: [f32; 2]| (ax - bx).hypot(ay - by);
+        // The chunk is in `pairs` already, so the pair before it is under it.
+        let mut before = self.pairs.iter().rev().nth(chunk.len as usize).map(|&(_, pair)| pair);
         for (frame, pair) in (chunk.frame..).zip(chunk.pairs()) {
+            if self.path_joined && before.is_some_and(|last| apart(pair, last) > PATH_JUMP) {
+                self.path.clear();
+            }
+            before = Some(pair);
             let far = self
                 .path
                 .back()
-                .is_none_or(|&(_, [x, y])| (pair[0] - x).hypot(pair[1] - y) >= kudelma_core::STATE_PATH_STEP);
+                .is_none_or(|&(_, last)| apart(pair, last) >= kudelma_core::STATE_PATH_STEP);
             if drawable(&pair) && far {
                 if self.path.len() >= self.path_points {
                     self.path.pop_front();
