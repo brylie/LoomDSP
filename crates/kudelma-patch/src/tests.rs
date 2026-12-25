@@ -771,7 +771,7 @@ fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
     );
 
     let (_, result) = load(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.clock.transport@1"), (id: 2, kind: "core.phase.trigger@1")],
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.clock.transport@1"), (id: 2, kind: "core.phase.ratio@1")],
             cables: [(from: (1, "bar-phase"), to: (2, "phase"))])"#,
     );
     let error = result.unwrap_err();

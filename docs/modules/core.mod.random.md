@@ -68,15 +68,13 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.phase.ratio@1", params: {"multiply": 4}),
-        PatchModule(id: 3, kind: "core.phase.trigger@1"),
         PatchModule(id: 4, kind: "core.mod.random@1", params: {"mode": "Walk", "low": -0.2, "high": 0.2, "walk_size": 0.3, "glide": 0.05}),
         PatchModule(id: 5, kind: "core.osc.sine@1"),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (2, "phase"), to: (3, "phase")),
-        PatchCable(from: (3, "trigger"), to: (4, "trigger")),
+        PatchCable(from: (2, "trigger"), to: (4, "trigger")),
         PatchCable(from: (4, "out"), to: (5, "pitch")),
         PatchCable(from: (5, "out"), to: (6, "in")),
         PatchCable(from: (6, "out"), to: (7, "in")),

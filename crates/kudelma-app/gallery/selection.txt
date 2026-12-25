@@ -743,9 +743,12 @@ canvas.controls.lines 651.00256 234.05585 653.03125 235.21582 #35e6f5ff 470 168 
 canvas.controls.lines 653.03125 235.21582 653.30096 235.375 #35e6f5ff 470 168 220 160 2.75 1 0 0
 canvas.controls.lines 653.30096 235.375 655.05994 235.375 #35e6f5ff 470 168 220 160 2.75 1 0 0
 canvas.controls.lines 479.375 250 497.875 250 #35e6f5ff 470 168 220 160 2.75 1 0 0
-canvas.controls.over 22.625 263 20 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.controls.over 317.375 225.625 20 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.controls.over 96.3125 220.625 10 20 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
+canvas.controls.over 20.625 261 24 14 #1e2025ff #00000000 7 0 1 0 0 0 0 0
+canvas.controls.over 22.625 263 20 10 #f5a623ff #00000000 5 0 1 0 0 0 0 0
+canvas.controls.over 315.375 223.625 24 14 #1e2025ff #00000000 7 0 1 0 0 0 0 0
+canvas.controls.over 317.375 225.625 20 10 #f5a623ff #00000000 5 0 1 0 0 0 0 0
+canvas.controls.over 94.3125 218.625 14 24 #1e2025ff #00000000 7 0 1 0 0 0 0 0
+canvas.controls.over 96.3125 220.625 10 20 #f5a623ff #00000000 5 0 1 0 0 0 0 0
 canvas.controls.over 577.5148 176 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 577.5148 182 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 577.5148 188 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
@@ -756,7 +759,8 @@ canvas.controls.over 577.5148 212 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 577.5148 218 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 577.5148 224 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 577.5148 230 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 571.8898 220.62762 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
+canvas.controls.over 569.8898 218.62762 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
+canvas.controls.over 571.8898 220.62762 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
 canvas.overlay.cables 700 58 880 58 #35e6f5ff 2.4 0 1.2 1
 canvas.overlay.cables 360 58 880 86 #8399ffff 2.4 0 1.2 1
 canvas.overlay.cables 360 58 540 354.5 #e86ac8ff 0.8 1 1.2 1

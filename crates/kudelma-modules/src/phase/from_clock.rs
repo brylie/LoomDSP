@@ -2,6 +2,7 @@
 //! outside can be multiplied, shifted, and swung like any other phase
 //! (docs/design/clock.md, Clock to phase).
 
+use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use super::ring_face;
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
@@ -18,7 +19,7 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
     name: "Clock to Phase",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale and Phase Trigger after it to multiply the clock.",
+    description: "Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale after it, and take its Trigger, to multiply the clock.",
     inputs: &[PortSpec {
         name: "clock",
         label: "Clock",
@@ -47,6 +48,7 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
             range: kudelma_core::PortRange::Signal,
             channels: Channels::PerChannel,
         },
+        trigger_port("Fires each time a clock trigger starts a cycle: on every one from the second on."),
     ],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(FromClock::default())),
@@ -56,16 +58,20 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::face(0, 0, 11, 4, &FROM_CLOCK_FACE),
             Widget::light(0, 0, "running").beside("running"),
+            fired_light(),
         ],
     ),
-    displays: &[DisplaySpec {
-        name: "running",
-        label: "Running",
-        description: "Lit while the clock runs.",
-        kind: DisplayKind::Level,
-        range: DisplayRange::UNIT,
-        text: None,
-    }],
+    displays: &[
+        DisplaySpec {
+            name: "running",
+            label: "Running",
+            description: "Lit while the clock runs.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        FIRED,
+    ],
     data: &[],
     roles: &[],
 };
@@ -94,6 +100,7 @@ struct FromClock {
     period: Option<u64>,
     /// The output phase, which holds where it is when the clock stops.
     phase: f32,
+    start: CycleStart,
 }
 
 impl FromClock {
@@ -130,17 +137,20 @@ impl Module for FromClock {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let ([clock], [phase, running]) = io.split::<1, 2>();
-        for ((phase, running), &clock) in phase.iter_mut().zip(running).zip(clock) {
+        let ([clock], [phase, running, trigger_out]) = io.split::<1, 3>();
+        for (((phase, running), trigger_out), &clock) in phase.iter_mut().zip(running).zip(trigger_out).zip(clock) {
             let fired = self.edge.rising(clock);
             self.tick(fired);
             *phase = self.phase;
             *running = trigger(self.period.is_some());
+            // The first clock has no period yet, so it starts no cycle.
+            *trigger_out = self.start.fire(fired && self.period.is_some());
         }
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = trigger(self.period.is_some());
+        values[1] = self.start.shown();
     }
 
     fn reset(&mut self) {

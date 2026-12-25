@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed.
+Runs a phase to its end and back within one cycle. Turn sets where it turns back, and at 0% it only runs backward.
 
 | | |
 |---|---|
@@ -22,16 +22,21 @@ Runs a phase forward in the first half of its cycle and backward in the second, 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | unipolar | The phase, up from 0 to almost 1 and back down. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires at the start of each cycle of the input, where the way out begins. |
 
 ## Parameters
 
-None.
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Turn** (`turn`) | 0 to 1 (shown as 0% to 100%) | 50% | Where in the cycle the phase turns back. At 100% it only runs forward, and at 0% it only runs backward. |
 
 ## Panel
 
-11 by 5 grid units.
+11 by 8 grid units.
 
 - Phase ring face
+- Knob: **Turn** (`turn`)
+- Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -39,7 +44,11 @@ None.
 
 Use it to play anything that reads a phase forward, then backward: a pattern, a clip, or a slow sweep that comes back the way it went.
 
-It does not wrap, so a [Phase Trigger](core.phase.trigger.md) after it fires on the first frame only, if the phase starts at 0. For an event per cycle, take the phase from before the mirror. For an event at the turn, take that same phase through a [Phase Shift](core.phase.shift.md) of 0.5 into the trigger. Do not shift the mirror's output: the trigger would then fire twice per cycle, away from the turn.
+**Turn** is the place in the cycle where it turns back. At 50% the way out and the way back take the same time. At 75% the way out takes three quarters of the cycle and the way back a quarter, so the way back is faster.
+
+At the ends it goes one way only. At 100% the phase passes through as it came. At 0% it runs backward: a saw falls instead of rising, and a pattern plays from its end. An input of 0 still gives 0 there, so the cycles line up.
+
+**Trigger** fires once per cycle, as the way out starts. For an event at the turn, patch the phase from before the mirror into a [Phase Shift](core.phase.shift.md) too, with its **Offset** at minus the turn (-0.5 for a turn of 50%), and take its **Trigger**.
 
 The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Scale](core.phase.ratio.md) at **Multiply** 2 does not do the same: it runs forward twice and never backward.
 
@@ -72,6 +81,6 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md#bending-a-phase)
-- [Phase Reverse](core.phase.reverse.md)
+- [Phase Shift](core.phase.shift.md)
 - [Phase Warp](core.phase.warp.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

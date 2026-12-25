@@ -329,13 +329,13 @@ fn moved_by_key(block: usize, variation_first: bool, from_scale: bool) -> Vec<f3
     c.set_running(true).unwrap();
     let early = variation_first.then(|| c.add_module(&note::VARIATION).unwrap());
     let scale = c.add_module(&pitch::SCALE).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
     c.set_data(scale, data_index!(SCALE, "scales"), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
         input!(pitch::SCALE, "clock"),
     )
@@ -344,7 +344,7 @@ fn moved_by_key(block: usize, variation_first: bool, from_scale: bool) -> Vec<f3
     c.set(variation, param!(note::VARIATION, "scale_steps"), 1.0).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         variation,
         input!(note::VARIATION, "gate"),
     )

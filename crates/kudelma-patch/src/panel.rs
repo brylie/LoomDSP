@@ -218,6 +218,9 @@ pub enum PanelKind {
     Meter,
     /// A scope.
     Scope,
+    /// A whole crossing grid, one widget for all of its parts. It is the
+    /// only kind a grid can have, and it keeps its own size.
+    Crossings,
     /// A name this build does not know. Settling replaces it.
     Unknown,
 }
@@ -236,6 +239,7 @@ impl PanelKind {
         ("Readout", Self::Readout),
         ("Meter", Self::Meter),
         ("Scope", Self::Scope),
+        ("Crossings", Self::Crossings),
     ];
 
     /// The kind as the file writes it.

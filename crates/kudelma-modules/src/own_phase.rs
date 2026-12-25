@@ -105,7 +105,7 @@ pub(crate) const SYNC_PORT: PortSpec = PortSpec {
     name: "sync",
     label: "Sync",
     signal: SignalType::Phase,
-    description: "Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put Phase Reset in that phase's path instead.",
+    description: "Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put a Phase in that phase's path instead, and use its Reset.",
     default: PortDefault::Value(0.0),
     range: kudelma_core::PortRange::Signal,
     channels: Channels::Downmix,
@@ -223,6 +223,12 @@ impl PitchedPhase {
     /// Sets the octave knob. It rounds to a whole octave.
     pub(crate) fn set_octave(&mut self, octaves: f32) {
         self.octave = octaves.round();
+    }
+
+    /// Puts the phase at `place`, for a module that goes on from where a
+    /// phase cable left it.
+    pub(crate) fn set_phase(&mut self, place: f64) {
+        self.phasor.set(place);
     }
 
     /// Sets the phase back to 0.

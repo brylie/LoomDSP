@@ -34,6 +34,12 @@ pub fn surface_values(
                 }
                 continue;
             }
+            if let Some(value) = super::grid::grid_value(controller, hierarchy, (instance, item), reaches, source) {
+                for tile in slot.into_iter().chain([instance]) {
+                    values.refresh(tile.0, index, value.clone());
+                }
+                continue;
+            }
             let Some(target) = item_target(graph, hierarchy, instance, item) else {
                 // Bound to an empty slot: drawn dimmed (sub-patches.md,
                 // Empty slots).

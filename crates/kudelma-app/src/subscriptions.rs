@@ -50,10 +50,16 @@ fn text_lights(id: u32, d: &kudelma_core::ModuleDescriptor) -> Vec<Wanted> {
         .collect()
 }
 
-/// What a turning crossing grid reads, under its own widget `index`: its
-/// rotation, the one a fade leaves, and the mix, each compared as a
-/// readout is (panel-widgets.md, Crossing grid, Rotation).
-fn turn_reads(id: u32, index: usize, turns: kudelma_core::Turns, d: &kudelma_core::ModuleDescriptor) -> Vec<Wanted> {
+/// What a turning crossing grid of `module` reads, under the widget `key`
+/// that draws it: its rotation, the one a fade leaves, and the mix, each
+/// compared as a readout is (panel-widgets.md, Crossing grid, Rotation). The
+/// widget is the module's own, or a surface's that shows its grid.
+fn turn_reads(
+    key: (u32, usize),
+    module: ModuleId,
+    turns: kudelma_core::Turns,
+    d: &kudelma_core::ModuleDescriptor,
+) -> Vec<Wanted> {
     turns
         .names()
         .iter()
@@ -61,8 +67,25 @@ fn turn_reads(id: u32, index: usize, turns: kudelma_core::Turns, d: &kudelma_cor
         .filter_map(|(read, name)| {
             let display = d.display_index(name)?;
             let range = d.displays[display].range;
-            Some(((id, index, read), (ModuleId(id), display), None, Some(range), false))
+            Some(((key.0, key.1, read), (module, display), None, Some(range), false))
         })
+        .collect()
+}
+
+/// The turn reads of the turning crossing grids on the surface of the
+/// sub-patch tile `tile`, each under the surface's widget and reading the
+/// module inside (panel-widgets.md, Crossing grid, Exposed on a surface).
+fn surface_turns(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierarchy, tile: u32) -> Vec<Wanted> {
+    let id = ModuleId(tile);
+    let map = hierarchy.surface_map(id);
+    hierarchy
+        .exposed_items(id)
+        .filter_map(|(item, _)| {
+            let (module, spec) = hierarchy.grid_at(graph, id, item)?;
+            let widget = map.widget(item)?;
+            Some(((tile, widget), module, spec.turns?, graph.node(module)?.descriptor))
+        })
+        .flat_map(|(key, module, turns, d)| turn_reads(key, module, turns, d))
         .collect()
 }
 
@@ -142,8 +165,7 @@ fn face_lights(
         .enumerate()
         .filter_map(|(read, name)| {
             let display = d.display_index(name)?;
-            // A trigger, as Phase Trigger's lamp reads,
-            // fades and holds as a trigger light does.
+            // A trigger fades and holds as a trigger light does.
             let spec = &d.displays[display];
             let swings = swings(face.draws, name);
             // A taps face's band is its time; its edge
@@ -170,6 +192,48 @@ fn face_lights(
         .collect()
 }
 
+/// Whether the light `light`, reading `module`, steps as a playing step does
+/// rather than fading. A light on a surface is under the surface's widget,
+/// not one of the inner module's: of those, a grid's turn steps. On a
+/// module's own panel, a contour's place and its voices step (module-faces.md,
+/// One voice), and so do a lamp column's lit port, a step grid's playing
+/// step, a ring, a toggle an input decides, and a crossing grid's turn
+/// (panel-widgets.md, Crossing grid).
+fn steps(
+    graph: &kudelma_core::Graph,
+    hierarchy: &kudelma_patch::Hierarchy,
+    light: lights::Light,
+    module: ModuleId,
+) -> bool {
+    let surface = ModuleId(light.0);
+    if module != surface && light.1 != lights::TEXTS {
+        let map = hierarchy.surface_map(surface);
+        return map
+            .item(light.1)
+            .is_some_and(|item| hierarchy.grid_at(graph, surface, item).is_some());
+    }
+    let Some(w) = graph
+        .node(module)
+        .and_then(|node| node.descriptor.panel.widgets.get(light.1))
+    else {
+        return false;
+    };
+    let contour = w.face_spec().is_some_and(|face| {
+        matches!(
+            face.draws,
+            kudelma_core::FaceDraw::Contour(_) | kudelma_core::FaceDraw::Bar(_) | kudelma_core::FaceDraw::Lamps(_)
+        )
+    });
+    contour
+        || w.driven.is_some()
+        || matches!(
+            w.kind,
+            kudelma_core::WidgetKind::Grid { .. }
+                | kudelma_core::WidgetKind::Ring { .. }
+                | kudelma_core::WidgetKind::Crossings { .. }
+        )
+}
+
 impl App {
     /// The lights on screen and where their values live, with the reader of
     /// this engine's table, or `None` when there are none.
@@ -182,7 +246,9 @@ impl App {
             .into_iter()
             .flat_map(|id| {
                 let Some(node) = graph.node(ModuleId(id)) else {
-                    return surface_lights(graph, hierarchy, id);
+                    let mut wanted = surface_lights(graph, hierarchy, id);
+                    wanted.extend(surface_turns(graph, hierarchy, id));
+                    return wanted;
                 };
                 let module = ModuleId(id);
                 let d = node.descriptor;
@@ -192,7 +258,7 @@ impl App {
                         return face_lights(id, index, face, d);
                     }
                     if let Some(turns) = w.crossing_spec().and_then(|spec| spec.turns) {
-                        return turn_reads(id, index, turns, d);
+                        return turn_reads((id, index), module, turns, d);
                     }
                     // A step grid reads each lane's playing step, under
                     // its own widget and the lane's index, compared by
@@ -282,31 +348,7 @@ impl App {
                     _ if light.1 == lights::TEXTS => source.now(),
                     _ => source,
                 };
-                let playing = graph
-                    .node(module)
-                    .and_then(|node| node.descriptor.panel.widgets.get(light.1))
-                    .is_some_and(|w| {
-                        // A contour's place and its voices step as a
-                        // playing step does (module-faces.md, One voice),
-                        // and so do a lamp column's lit port and a crossing
-                        // grid's turn (panel-widgets.md, Crossing grid).
-                        let contour = w.face_spec().is_some_and(|face| {
-                            matches!(
-                                face.draws,
-                                kudelma_core::FaceDraw::Contour(_)
-                                    | kudelma_core::FaceDraw::Bar(_)
-                                    | kudelma_core::FaceDraw::Lamps(_)
-                            )
-                        });
-                        contour
-                            || w.driven.is_some()
-                            || matches!(
-                                w.kind,
-                                kudelma_core::WidgetKind::Grid { .. }
-                                    | kudelma_core::WidgetKind::Ring { .. }
-                                    | kudelma_core::WidgetKind::Crossings { .. }
-                            )
-                    });
+                let playing = steps(graph, hierarchy, light, module);
                 Some(lights::Entry {
                     light,
                     source,

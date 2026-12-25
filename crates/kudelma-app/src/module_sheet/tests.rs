@@ -265,6 +265,7 @@ fn each_cell_holds_what_its_label_says() {
             // The first of the longest texts, where every letter is as wide.
             ("Cutoff focused, widest text 10.2 kHz", 1.0, Normal, &[10_187.4, 0.2]),
             ("Face handle focused", 1.0, Normal, plain),
+            ("Pointer on face handle", 1.0, Normal, plain),
             // 40 px right of a 200 px throw is a fifth of the cutoff's three
             // decades, about 3.98 times; 20 px up adds 0.1 to the resonance.
             ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3]),
@@ -528,7 +529,8 @@ fn the_number_of_cells_follows_the_modes() {
             "{}",
             module.id
         );
-        // Each handle shown has a focused cell and a dragged cell.
+        // Each handle shown has a focused cell, one with the pointer on it,
+        // and a dragged cell.
         let handles = sheet.face_handles().map_or(0, |(_, shown)| shown.len());
         let grid = module
             .panel
@@ -570,7 +572,7 @@ fn the_number_of_cells_follows_the_modes() {
         let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
         assert_eq!(
             sheet.cells.len(),
-            20 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
+            20 + 3 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
             "{}",
             module.id
         );

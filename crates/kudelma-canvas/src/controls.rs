@@ -377,7 +377,7 @@ pub struct PanelValues {
     /// The overlay draws them every frame, so a change moves no generation
     /// and rebuilds no control (module-faces.md, Drawing).
     line_live: HashMap<(u32, usize), crate::number_line::LineLive>,
-    /// Each phase ring's live phases, step, and lamp, for the overlay, as
+    /// Each phase ring's live phases and step, for the overlay, as
     /// for the number lines.
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
     /// How far each body face's body swings, by tile and widget.

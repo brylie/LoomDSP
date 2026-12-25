@@ -73,7 +73,12 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
         let [x, y] = contour.handle(&axis, part).unwrap_or([0.0, 0.0]);
-        handles.push(HandlePlace { x, y, shown });
+        handles.push(HandlePlace {
+            x,
+            y,
+            shown,
+            lifted: false,
+        });
         if part != ContourPart::Sustain && params[index] <= 0.0 {
             yields.push(place);
         }

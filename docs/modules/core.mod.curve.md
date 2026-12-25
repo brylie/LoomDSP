@@ -43,7 +43,7 @@ Draw the shape on the tile: click an empty place to add a point, drag a point to
 - **Over a bar.** With nothing in **Phase**, the curve runs once a bar, in time with the transport.
 - **Over many bars.** Patch a slower phase, such as Span's, into **Phase**, and one pass of the curve takes many bars.
 - **As a drawn LFO.** Patch an LFO's **Phase** output into **Phase**. The curve then runs at the LFO's rate. Draw both ends at the same height for a smooth loop.
-- **Start again on a trigger.** The curve has no reset of its own: Curve is phase in, curve out, and Phase Reset restarts a phase. Patch the phase through Phase Reset, and cable the trigger into Phase Reset's reset. For example, Transport's **Bar phase** → Phase Reset → Curve's **Phase**, with a drum trigger into Phase Reset, starts the curve again on each hit.
+- **Start again on a trigger.** The curve has no reset of its own: Curve is phase in, curve out, and [Phase](core.phase.generator.md) restarts a phase. Patch the phase through Phase, and cable the trigger into its **Reset**. For example, Transport's **Bar phase** → Phase → Curve's **Phase**, with a drum trigger into Phase's **Reset**, starts the curve again on each hit.
 - **Scale or shift it.** **Out** runs from 0 to 1. For another range, patch it through Factor and Offset.
 
 More curves are more Curve modules, one curve each.
@@ -79,4 +79,4 @@ Patch(
 ## See also
 
 - [LFO Drawn Curve patch](../../patch-library/patches/lfo-drawn-curve.ron)
-- [Phase Reset](core.phase.reset.md)
+- [Phase](core.phase.generator.md)

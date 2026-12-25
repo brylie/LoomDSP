@@ -1477,25 +1477,7 @@ pub fn update_panel_values_dragging(
                 continue;
             }
             let value = if let WidgetKind::Crossings { spec } = w.kind {
-                WidgetValue {
-                    crossings: Some(crate::crossings::value(d, node, spec, &mut |p, gain| {
-                        let all = reaches.get(&(id, p)).map_or(&[][..], Vec::as_slice);
-                        let modulated = all.iter().any(|r| r.enabled);
-                        let reach = match crate::modulation::mark(WidgetKind::Knob, &d.params[p], gain, all) {
-                            kudelma_canvas::ModulationMark::Range { low, high } => Some((low, high)),
-                            _ => None,
-                        };
-                        let live = modulated.then(|| source.position(controller, id, p)).flatten();
-                        let assignments_off = !all.is_empty() && !modulated;
-                        crate::crossings::Modulation {
-                            modulated,
-                            assignments_off,
-                            reach,
-                            live,
-                        }
-                    })),
-                    ..WidgetValue::default()
-                }
+                crate::crossings::grid_value(controller, &reaches, source, (id, node), spec)
             } else if let WidgetKind::Shape { sample, .. } = w.kind {
                 let shape = live_shape::samples(sample, &node.params, sample_rate);
                 let moved = (0..node.params.len())

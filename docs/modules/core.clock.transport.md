@@ -61,7 +61,7 @@ Every patch has one Transport, and you cannot add a second or delete it. It is w
 - **Reset** returns to bar 1 and fires **Jump** and the **Reset** output once. A MIDI Start does the same, since it plays from the top.
 - A gate into the **run** input decides over the toggle while it is connected, and the toggle shows what it sets. A trigger into **reset** resets. Both inputs are read on a grid of 32 frames, so they take effect up to 0.7 ms later at 48 kHz, the same at any buffer size.
 - A new time signature is a jump too: the bar grid moves at once, **Jump** fires, and no skipped bars fire. The **Reset** output does not fire, so patch **Reset** where a part should start again from the top, such as a song's part counter.
-- **On bar** and **On beat** fire on the same frames as a Phase Trigger on the **Bar** and **Beat** phases.
+- **On bar** and **On beat** fire where the **Bar** and **Beat** phases wrap.
 
 ## Example patch
 
