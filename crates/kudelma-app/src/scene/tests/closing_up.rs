@@ -102,6 +102,34 @@ fn hiding_a_whole_row_shortens_the_panel() {
     assert_eq!((panel.widgets[3].x, panel.widgets[3].y), (0, 3), "D moved up");
 }
 
+/// The Oscillator's Shape list has a row of its own: on every shape it keeps
+/// its place and its size, and the tile keeps its size, while Width shows
+/// only on Pulse (oscillators.md, The Oscillator).
+#[test]
+fn the_oscillators_shape_list_stays_where_it_is() {
+    use kudelma_modules::osc::OSCILLATOR;
+    let shape = kudelma_core::param_index!(OSCILLATOR, "shape");
+    let on = |choice: u8| {
+        let mut values: Vec<f32> = OSCILLATOR.params.iter().map(|spec| spec.default).collect();
+        values[shape] = f32::from(choice);
+        panel_for(&OSCILLATOR, &values)
+    };
+    let list = |panel: &PanelView| {
+        let list = panel.widgets.iter().find(|w| w.label == "Shape").expect("the list");
+        (list.x, list.y, list.kind.clone(), list.hidden)
+    };
+    let shown = |panel: &PanelView, label: &str| panel.widgets.iter().any(|w| w.label == label && !w.hidden);
+    let pulse = on(3);
+    assert!(shown(&pulse, "Width"));
+    for choice in 0..3 {
+        let panel = on(choice);
+        assert!(!shown(&panel, "Width"), "shape {choice}");
+        assert!(shown(&panel, "Tune") && shown(&panel, "Octave"), "shape {choice}");
+        assert_eq!((panel.width, panel.height), (pulse.width, pulse.height));
+        assert_eq!(list(&panel), list(&pulse), "shape {choice}");
+    }
+}
+
 /// A row moved half a unit right keeps its shift when the rows above it
 /// close up, and a row that moves up onto its old number does not gain it.
 #[test]

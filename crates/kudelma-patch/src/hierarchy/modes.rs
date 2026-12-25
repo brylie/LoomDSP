@@ -529,7 +529,10 @@ impl Hierarchy {
     }
 
     /// Sets the spread of the exposed item `name` of the stack tile
-    /// `instance`, 0 to 1; 0 leaves it unspread.
+    /// `instance`, 0 to 1; 0 leaves it unspread. A part of a whole grid has
+    /// no spread: the file names a spread by an item the definition
+    /// exposes, and a grid is one, so a part's spread would stop the file
+    /// from opening.
     pub fn set_spread(&mut self, instance: ModuleId, name: &str, amount: f32) {
         let Some(key) = self
             .ids
@@ -542,7 +545,8 @@ impl Hierarchy {
         let Some(definition) = self.definitions.get_mut(&key) else {
             return;
         };
-        if !definition.exposed.iter().any(|e| e.name == name && e.param().is_some()) {
+        let spreads = |e: &Exposed| e.name == name && e.param().is_some() && e.grid.is_none();
+        if !definition.exposed.iter().any(spreads) {
             return;
         }
         let amount = if amount.is_finite() {

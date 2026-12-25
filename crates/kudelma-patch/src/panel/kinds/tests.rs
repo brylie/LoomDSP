@@ -254,6 +254,27 @@ fn choices_show_as_a_select_list() {
     }
 }
 
+/// A choice of exactly two names, neither held back, shows as a two-way
+/// box or a select list, and is saved as `TwoWay`. Three names, or a
+/// number, never show as one (panel-widgets.md, Two-way box, On a
+/// surface).
+#[test]
+fn two_names_show_as_a_two_way_box() {
+    let two_way = &kudelma_modules::test_modules::TWO_WAY;
+    let time_mode = ItemFacts::of(two_way, &ItemRef::param("time_mode"));
+    assert_eq!(kind_of(&time_mode.own), PanelKind::TwoWay);
+    assert_eq!(time_mode.shown_as(PanelKind::TwoWay), Some(WidgetKind::TwoWay));
+    assert_eq!(time_mode.shown_as(PanelKind::Select), Some(WidgetKind::Select));
+    let shape = ItemFacts::of(two_way, &ItemRef::param("shape"));
+    assert_eq!(shape.shown_as(PanelKind::TwoWay), None, "three names");
+    let merge = module(voice::MERGE.id, &ItemRef::param("mode"));
+    assert_eq!(merge.shown_as(PanelKind::TwoWay), None, "five names");
+    let cutoff = module(filter::SVF.id, &ItemRef::param("cutoff"));
+    assert_eq!(cutoff.shown_as(PanelKind::TwoWay), None, "a number");
+    assert_eq!(PanelKind::TwoWay.name(), "TwoWay");
+    assert_eq!(PanelKind::named("TwoWay"), PanelKind::TwoWay);
+}
+
 /// The tile a module id stands for, for the messages above.
 #[test]
 fn a_path_that_is_no_instance_has_no_items() {

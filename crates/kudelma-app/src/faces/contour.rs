@@ -77,7 +77,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
             x,
             y,
             shown,
-            lifted: false,
+            lifted: None,
         });
         if part != ContourPart::Sustain && params[index] <= 0.0 {
             yields.push(place);

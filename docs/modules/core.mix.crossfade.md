@@ -29,7 +29,7 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mix** (`mix`) | 0 to 1 | 0.5 | 0 is all A and 1 is all B. |
-| **Curve** (`curve`) | Equal power or Linear | Equal power | How the two signals share the mix: equal power, or linear. |
+| **Curve** (`curve`) | Equal power or Linear | Linear | How the two signals share the mix. Linear keeps the level of a sound blended with its own copy, such as a dry sound and an effect. Equal power keeps the level of two unrelated sounds, or of a dry sound and a long echo. |
 
 ## Panel
 
@@ -56,8 +56,8 @@ Patch(
     metadata: Metadata(name: "Oscillator Crossfade"),
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
-        PatchModule(id: 3, kind: "core.osc.pulse@1", params: {"width": 0.2}),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Pulse"), params: {"shape": "Pulse", "width": 0.2}),
         PatchModule(id: 4, kind: "core.mix.crossfade@1", params: {"mix": 0.5, "curve": "Equal power"}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

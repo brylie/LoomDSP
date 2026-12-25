@@ -279,7 +279,7 @@ fn a_scripted_bracket_follows_a_cable() {
             .map(|(id, _)| *id)
             .expect("a tile with that name")
     };
-    let (saw, filter) = (named(&ui, "Saw"), named(&ui, "Multimode Filter"));
+    let (saw, filter) = (named(&ui, "Oscillator"), named(&ui, "Multimode Filter"));
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![saw])));
     ui.redraw();
     run_ui(&mut ui, r#"{"cmd": "key", "key": "]"}"#).unwrap();
@@ -2883,7 +2883,7 @@ fn scripted_with_changes() -> App {
     let mut app = App::new(crate::tests::app_args());
     app.control.push(Listener::Script(PathBuf::from("unused")));
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     assert!(app.unsaved());
@@ -2996,7 +2996,7 @@ fn scripted_with_a_file(name: &str) -> (App, kudelma_test::TempDir, PathBuf) {
     let line = serde_json::json!({ "cmd": "open", "path": file }).to_string();
     run(&mut app, &line).unwrap();
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     (app, dir, folder)
@@ -3071,7 +3071,7 @@ fn a_scripted_panic_key_works_over_a_question() {
 fn a_scripted_space_gives_the_focused_answer() {
     let mut ui = typing_ui();
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     run_ui(&mut ui, r#"{"cmd": "toolbar", "button": "new"}"#).unwrap();

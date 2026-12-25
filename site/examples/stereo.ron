@@ -3,8 +3,8 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Stereo channels"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
-        PatchModule(id: 2, kind: "core.osc.sine@1", params: {"tune": 7}),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine")),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"tune": 7}),
         PatchModule(id: 3, kind: "core.mix.stereo-join@1"),
         PatchModule(id: 4, kind: "core.mix.stereo-split@1"),
         PatchModule(id: 6, kind: "core.mix.stereo-join@1"),

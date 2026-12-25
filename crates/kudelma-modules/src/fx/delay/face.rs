@@ -105,23 +105,26 @@ pub(super) fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
 }
 
 /// The face's words: the spoken line, then "Repeats follow the mode." in
-/// Reverse and Shimmer, and what Spread does to the sides while it is
-/// above 0 (module-faces.md, The taps face, Stereo).
+/// Reverse and Shimmer, and what Ping-pong does to the sides while it is
+/// above Off, with the knob's own words: "Ping-pong Full: repeats
+/// alternate sides." (module-faces.md, The taps face, Stereo).
 pub(super) fn face_line(read: &PanelRead<'_>) -> String {
     let mut line = spoken_line(read);
     let mode = Delay::mode_of(read.params[Delay::MODE]);
     if ONE_STEM.contains(&mode) {
         line.push_str(" Repeats follow the mode.");
     }
-    // The knob's own percent, so the words and the knob agree.
-    let spread = kudelma_core::percent_points(read.params[Delay::SPREAD].clamp(0.0, 1.0));
+    // The knob's own text, "Full" or "75%", so the words and the knob agree.
+    let value = read.params[Delay::SPREAD].clamp(0.0, 1.0);
+    let spread = kudelma_core::percent_points(value);
     if spread > 0.0 {
-        line.push_str(&format!(" Spread {spread}%: {}", spread_words(spread)));
+        let shown = super::DELAY.params[Delay::SPREAD].value_text(value);
+        line.push_str(&format!(" Ping-pong {shown}: {}", spread_words(spread)));
     }
     line
 }
 
-/// What Spread at `spread` percent, as said, does to the repeats
+/// What Ping-pong at `spread` percent, as said, does to the repeats
 /// (delay-effect.md, rule 27). Each pass scales the difference between
 /// the sides by `1 - 2s`: above 50% it changes sign, so the louder side
 /// swaps on each repeat, fully at 100%; at 50% it is gone after the first

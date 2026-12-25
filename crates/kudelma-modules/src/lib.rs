@@ -24,6 +24,7 @@
 )]
 
 use kudelma_core::{KudelmaError, ModuleDescriptor, Registry};
+pub use search_words::search_words;
 use std::sync::Arc;
 
 pub mod acoustic;
@@ -58,6 +59,7 @@ pub mod rand;
 pub mod route;
 #[cfg(feature = "test-modules")]
 pub mod sample;
+mod search_words;
 pub mod seq;
 mod steps;
 pub mod structure;

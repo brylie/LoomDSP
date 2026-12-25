@@ -40,7 +40,7 @@ fn the_hierarchy_follows_an_empty_thru_slot_as_the_flattener_does() {
     let (controller, hierarchy) = load(&Patch::from_ron(EMPTY_SLOTS).unwrap());
     let graph = controller.graph();
     let root = ModulePath::root();
-    let sine = module_of(&controller, osc::SINE.id);
+    let sine = module_of(&controller, osc::OSCILLATOR.id);
     let out = module_of(&controller, io::AUDIO_OUT.id);
     assert_eq!(
         hierarchy.source_behind(graph, &root, &(9, "out".into())),
@@ -146,7 +146,7 @@ fn the_remove_part_text_names_what_went() {
 fn the_hierarchy_follows_a_long_chain_of_empty_thru_slots() {
     const SLOTS: u32 = 2_000;
     let mut modules = String::from(
-        "PatchModule(id: 1, kind: \"core.osc.sine@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
+        "PatchModule(id: 1, kind: \"core.osc.oscillator@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
     );
     let mut cables = String::new();
     let mut from = 1;
@@ -167,7 +167,7 @@ fn the_hierarchy_follows_a_long_chain_of_empty_thru_slots() {
             let (controller, hierarchy) = load(&Patch::from_ron(&text).unwrap());
             let graph = controller.graph();
             let root = ModulePath::root();
-            let sine = module_of(&controller, osc::SINE.id);
+            let sine = module_of(&controller, osc::OSCILLATOR.id);
             let out = module_of(&controller, io::AUDIO_OUT.id);
             assert_eq!(
                 hierarchy.source_behind(graph, &root, &(from, "out".into())),
@@ -210,7 +210,7 @@ pub(super) fn stacked_slot(copies: u32) -> String {
         ),
     }},
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -451,7 +451,7 @@ pub(super) const NESTED_STACKS: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("pad")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -543,10 +543,15 @@ fn a_cable_edit_during_a_stack_fade_keeps_the_wiring_of_every_copy() {
     };
     assert_eq!(wired(&controller), 4);
     // A second output from the sine, then a sync, as a cable edit makes.
-    let sine = module_of(&controller, osc::SINE.id);
+    let sine = module_of(&controller, osc::OSCILLATOR.id);
     let scope = controller.add_module(&display::SCOPE).unwrap();
     controller
-        .connect_ports(sine, output!(osc::SINE, "out"), scope, input!(display::SCOPE, "in"))
+        .connect_ports(
+            sine,
+            output!(osc::OSCILLATOR, "out"),
+            scope,
+            input!(display::SCOPE, "in"),
+        )
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(wired(&controller), 4, "every copy's fade is still wired");
@@ -579,7 +584,7 @@ const STACKED_MODULATOR: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -631,7 +636,7 @@ fn a_stacked_modulator_drives_each_copy_through_its_fade() {
 #[test]
 fn two_cables_into_one_slot_input_keep_the_later() {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.osc.noise@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),

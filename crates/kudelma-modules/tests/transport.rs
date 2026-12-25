@@ -83,7 +83,7 @@ fn refuses_says_what_adding_refuses() {
         why.to_string(),
         "adding refuses with the same error"
     );
-    let sine = &osc::SINE;
+    let sine = &osc::OSCILLATOR;
     assert!(c.refuses(sine).is_none(), "other modules are never refused");
 }
 
