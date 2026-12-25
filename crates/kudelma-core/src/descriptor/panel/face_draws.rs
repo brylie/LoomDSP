@@ -50,6 +50,30 @@ impl ModuleDescriptor {
                     return Err("a chain face has no handles: its table is learned".to_string());
                 }
             }
+            FaceDraw::Rows(draw) => {
+                if draw.words == 0 || draw.words > crate::MAX_READOUT {
+                    return Err(format!(
+                        "a rows face reads 1 to {} words, not {}",
+                        crate::MAX_READOUT,
+                        draw.words
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("a rows face has no handles: its rows are grown".to_string());
+                }
+                if !face.reads.contains(&draw.step) {
+                    return Err(format!("a rows face draws `{}`, so it must read it", draw.step));
+                }
+                let steps = self.param_index(draw.steps).map(|i| &self.params[i]);
+                if !steps.is_some_and(|p| p.options.integer && p.min >= 1.0 && p.max <= super::super::ROW_STEPS as f32)
+                {
+                    return Err(format!(
+                        "a rows face counts `{}`: no whole-number parameter from 1 to {}",
+                        draw.steps,
+                        super::super::ROW_STEPS
+                    ));
+                }
+            }
             FaceDraw::ResponseCurve { responses, .. } => {
                 if responses.is_empty() {
                     return Err("a response curve names at least one response".to_string());

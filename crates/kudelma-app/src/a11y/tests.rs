@@ -15,6 +15,7 @@ use kudelma_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mi
 
 mod announced;
 mod bars_grid;
+mod cases;
 mod curve;
 mod empty_canvas;
 mod grid;

@@ -339,13 +339,14 @@ impl Widget {
     /// True if this widget shows the item named `name`, as either of its
     /// parameters. A button's `mode` and `hold` do not count, because the
     /// button does not show them. A face binds nothing, the empty name
-    /// included. A step grid binds a data slot, not a parameter: ask
+    /// included. Nor do rule squares: they flip the bits of a parameter whose
+    /// control is the number beside them. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
         if self.face_spec().is_some()
             || self.data_slot().is_some()
             || self.serves_grid().is_some()
-            || matches!(self.kind, WidgetKind::Keys { .. })
+            || matches!(self.kind, WidgetKind::Keys { .. } | WidgetKind::Cases)
         {
             return false;
         }
@@ -1081,6 +1082,15 @@ impl Widget {
         }
     }
 
+    /// Rule squares (panel-widgets.md, Rule squares): one square for each bit
+    /// of `param`, a whole number from 0 to 255. A number on the same panel
+    /// binds `param` too, and is where a name finds it.
+    pub const fn cases(x: u8, y: u8, param: &'static str) -> Self {
+        let mut widget = Self::knob(x, y, param);
+        widget.kind = WidgetKind::Cases;
+        widget
+    }
+
     /// A button that is always momentary: `param` is high while it is held.
     /// It has no mode parameter (its `mode` is empty) and writes `param`
     /// only, which should be transient. The Transport's Reset uses it.
@@ -1417,6 +1427,9 @@ pub enum WidgetKind {
         /// The whole-number parameter that says which octave the keys play.
         octave: &'static str,
     },
+    /// Eight squares for the eight cases of a rule, one for each bit of a
+    /// whole number from 0 to 255 (panel-widgets.md, Rule squares).
+    Cases,
     /// Lanes of steps on a pattern data slot (panel-widgets.md, Step grid).
     /// Not a control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1537,6 +1550,7 @@ impl WidgetKind {
             Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 3),
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
+            Self::Cases => (16, 3),
         }
     }
 
@@ -1597,6 +1611,7 @@ impl PartialEq for WidgetKind {
             (Self::Knob, Self::Knob)
             | (Self::Toggle, Self::Toggle)
             | (Self::Select, Self::Select)
+            | (Self::Cases, Self::Cases)
             | (Self::Light, Self::Light)
             | (Self::Meter, Self::Meter)
             | (Self::Scope, Self::Scope)
@@ -1675,6 +1690,7 @@ impl PartialEq for WidgetKind {
                 | Self::Face { .. }
                 | Self::Button { .. }
                 | Self::Keys { .. }
+                | Self::Cases
                 | Self::Grid { .. }
                 | Self::Crossings { .. }
                 | Self::Curve { .. }
@@ -2264,6 +2280,15 @@ impl ModuleDescriptor {
                         return Err(name(
                             "a select list needs a whole-number parameter with 1 to 128 values",
                         ));
+                    }
+                    WidgetKind::Cases if !(integer && param.min == 0.0 && param.max == 255.0) => {
+                        return Err(name("rule squares need a whole-number parameter from 0 to 255"));
+                    }
+                    WidgetKind::Cases
+                        if !(panel.widgets.iter())
+                            .any(|w| matches!(w.kind, WidgetKind::Number { .. }) && w.bind == widget.bind) =>
+                    {
+                        return Err(name("rule squares need a number for the same parameter"));
                     }
                     WidgetKind::Button { .. } if !(integer && param.min == 0.0 && param.max == 1.0) => {
                         return Err(name("a button needs a whole-number parameter from 0 to 1"));

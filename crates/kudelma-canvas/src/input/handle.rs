@@ -1240,6 +1240,9 @@ impl CanvasModel<'_> {
             Hit::Widget { module, widget } if self.crossings_of(module, widget).is_some() => {
                 self.press_crossing(state, (module, widget), screen, now, out);
             }
+            Hit::Widget { module, widget } if self.is_cases(module, widget) => {
+                self.press_case(state, (module, widget), world, out);
+            }
             Hit::Badge(port) => {
                 // A click pins this output's lines, or unpins them. Only one
                 // output is pinned at a time.

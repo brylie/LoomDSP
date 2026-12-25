@@ -661,7 +661,7 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::Select { .. } => Role::ComboBox,
         // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
-        WidgetViewKind::Keys => Role::Toolbar,
+        WidgetViewKind::Keys | WidgetViewKind::Cases => Role::Toolbar,
         _ => Role::Image,
     }
 }
@@ -736,6 +736,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             };
             return Access::new(Role::Group, detail.name.clone()).description(text);
         }
+        WidgetViewKind::Cases => return cases::toolbar(widget, detail),
         // A toolbar of toggle buttons, one per key, inside; it says how
         // many keys are held (panel-widgets.md, Keys).
         WidgetViewKind::Keys => {
@@ -1695,6 +1696,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
         | Piece::Expand => Access::label(detail.name.clone()),
+        Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => cases::square(widget, place),
         // A key is a toggle button with a pressed state. A click latches
         // it, as Enter does, because a click cannot hold
         // (panel-widgets.md, Keys).
@@ -1734,6 +1736,9 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::CurveSegment(_)
         | Piece::Crossing { .. }
         | Piece::Expand => None,
+        Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
+            Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
+        }
         Piece::Key(key) => Some(kudelma_canvas::key_rect(core, key, crate::canvas::canvas_style())),
         Piece::Main => part_bounds(
             &detail.kind,
@@ -1762,6 +1767,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 }
 
 mod axis;
+mod cases;
 mod crossings;
 mod level;
 

@@ -903,6 +903,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
+            let frames = (case.seconds).map_or(frames, |seconds| (seconds * SAMPLE_RATE) as usize);
             let patch = if case.assigned.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {

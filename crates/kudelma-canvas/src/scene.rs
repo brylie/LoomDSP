@@ -202,6 +202,9 @@ pub enum WidgetViewKind {
     /// held and latched is in its [`crate::WidgetValue::keys`]. Not a
     /// control: it takes its own pointer and keys, and is a focus stop.
     Keys,
+    /// Eight squares, one for each case of a rule (panel-widgets.md, Rule
+    /// squares). A control on one whole number from 0 to 255.
+    Cases,
     /// A square with a point (panel-widgets.md, XY pad).
     XyPad {
         /// The text of `x`, then of `y`.
@@ -551,6 +554,7 @@ impl WidgetView {
             WidgetViewKind::Ring { .. } => (2, 2),
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Keys => (14, 5),
+            WidgetViewKind::Cases => (16, 3),
             WidgetViewKind::Select { .. } => (6, 3),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),

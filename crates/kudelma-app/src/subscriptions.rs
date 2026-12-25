@@ -153,6 +153,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::PhaseRing { .. }
         | kudelma_core::FaceDraw::Chain { .. }
         | kudelma_core::FaceDraw::Body { .. }
+        | kudelma_core::FaceDraw::Rows(_)
         | kudelma_core::FaceDraw::Contour(_)
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
@@ -655,7 +656,10 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
 fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
     matches!(
         draws,
-        kudelma_core::FaceDraw::Contour(_) | kudelma_core::FaceDraw::Bar(_) | kudelma_core::FaceDraw::Transfer(_)
+        kudelma_core::FaceDraw::Contour(_)
+            | kudelma_core::FaceDraw::Bar(_)
+            | kudelma_core::FaceDraw::Rows(_)
+            | kudelma_core::FaceDraw::Transfer(_)
     )
 }
 

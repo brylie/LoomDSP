@@ -134,6 +134,15 @@ impl Style {
         with_alpha(self.chrome.raised, self.chrome.card_alpha)
     }
 
+    /// A live step of a grown row, by its `age` from 0, the row before the
+    /// newest, to 1, the oldest the face draws (module-faces.md, The rows
+    /// form).
+    pub fn grown_row(&self, age: f32) -> Color {
+        let rows = &self.faces.rows;
+        let share = rows.young + (rows.old - rows.young) * age.clamp(0.0, 1.0);
+        mix(self.surfaces.face_well, self.roles.modulation, share)
+    }
+
     /// The fill of the body behind a string, which glows with its `share` of the
     /// sound, from 0 to 1 (module-faces.md, The body form).
     pub const fn body_glow(&self, share: f32) -> Color {

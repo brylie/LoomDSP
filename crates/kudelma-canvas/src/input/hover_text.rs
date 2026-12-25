@@ -100,6 +100,11 @@ impl CanvasModel<'_> {
             if let Some(cell) = state.focus.grid_cell() {
                 return Some(HoverTarget::Cell(module, widget, cell.lane, cell.step));
             }
+            // On rule squares, the focused square's text shows.
+            if self.is_cases(module, widget) {
+                let place = usize::from(self.roving_key(state, module, widget));
+                return Some(HoverTarget::Cell(module, widget, 0, place));
+            }
             let grid = matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Grid(_)));
             (self.is_control(module, widget) || grid && self.has_hover_text(state, module, widget))
                 .then_some(HoverTarget::Control(module, widget))
@@ -134,6 +139,10 @@ impl CanvasModel<'_> {
                 let cell = self.crossing_under(module, widget, state.cursor?)?;
                 let (row, column) = view.place(cell);
                 Some(HoverTarget::Cell(module, widget, row, column))
+            }
+            Some(Hit::Widget { module, widget }) if self.is_cases(module, widget) => {
+                let place = self.case_under(module, widget, state.cursor?)?;
+                Some(HoverTarget::Cell(module, widget, 0, place))
             }
             Some(Hit::Widget { module, widget }) if self.is_control(module, widget) => {
                 // Each edge of an XY pad has its parameter's hover text.
@@ -494,6 +503,7 @@ impl CanvasModel<'_> {
             HoverTarget::Cell(id, widget, row, column) if self.crossings_of(id, widget).is_some() => {
                 self.crossing_hover(id, widget, row, column)
             }
+            HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
             HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;

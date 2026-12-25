@@ -144,6 +144,7 @@ pub(crate) fn band_terms(
         // on its curve.
         FaceDraw::Chain { .. }
         | FaceDraw::Body { .. }
+        | FaceDraw::Rows(_)
         | FaceDraw::Contour(_)
         | FaceDraw::Bar(_)
         | FaceDraw::Lamps(_)

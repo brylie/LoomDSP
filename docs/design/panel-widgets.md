@@ -313,6 +313,26 @@ Implemented ([panels.md](panels.md#interaction-68), [clock.md](clock.md#button-d
 - **Only the panel presses it.** A transient press cannot be MIDI-learned ([transient](transient-params.md)), so the confirm is always answered on screen.
 - **Undo.** A confirm is for a press that undo does not cover. When the module's data is saved with the patch, its action becomes an edit of module data, which undo covers, and the confirm can go.
 
+### Rule squares
+
+**Status:** Agreed: that a click flips a square is Brylie's decision, on a picture of the squares; the module designer agreed the rest on 2026-12-25. Used on Growing Pattern ([generators](generators.md)).
+
+Eight squares for the eight cases of an elementary rule. Each case is three cells: the left neighbour, the step itself, and the right neighbour ([the theory](../learn/cellular-automata.md)). A lit square means that its case gives a live step.
+
+- **Binds to:** one whole-number parameter from 0 to 255. The registry refuses any other, and refuses squares with no Number for the same parameter on their panel. *Why a number beside them:* it types the rule, shows what a cable does to it, takes a dropped cable, and is where a name finds the parameter.
+- **Order:** case 7, all three live, is at the left, and case 0 at the right. *Why:* the squares then read as the rule's binary number, as these rules are always written.
+- **How it looks:** the three cells of a case stand over its square, with a gap between them. Live cells have the colour of the rows already grown, and empty ones the colour of an empty slot. The gap between two groups of cells is at least twice the gap inside one, so each group reads as its square's own. A square is raised and grey when it is off, and pressed in and lit in the colour of a value when it is on, as a button with a letter is. The squares stand in the title band of a rows face, over the rows they grow and lined up with them ([module faces](module-faces.md#the-title-band)), or on the tile.
+- **Pointer:** a click flips the square, at the release, as one undo step. The whole case takes the press, its cells too. A press never moves the tile, and a drag does nothing. A double-click is two flips. *Why it does not reset:* a player who tries a square on and off would lose the rule.
+- **Keyboard,** after the WAI-ARIA APG's [toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) pattern of toggle buttons, as the Keys: one Tab stop, on the square last used or on the first. Left and Right move one square and stop at the ends. Home and End go to the first and the last, and so do Ctrl+Left and Ctrl+Right (Cmd on a Mac), for a keyboard with no Home. Space or Enter flips. Tab leaves.
+- **Screen reader:** a toolbar named "Rule 30, 8 cases". Each square is a toggle button named for its cells, "Left live, step empty, right empty", pressed when it is lit, and described "Gives a live step" or "Gives an empty step". The name stays the same when it flips.
+- **By name:** `cases:rule` names the squares, and `rule` the number ([control channel](control-channel.md)).
+- **Hover text and status line:** the square's name, and what it gives. The status line says "Click to flip this case of the rule."
+- **With a cable on the parameter,** the squares show the rule as it is set. *Why:* a control shows what a click will change.
+- **MIDI learn:** a press arms the parameter, as on its number, and flips nothing.
+- **Zoom:** at the middle zoom step the squares stay and the cells go.
+- **Reduced motion:** no change; the squares only change state.
+- **Size:** 16 × 3 units: 2 units for each case, and a square of 24 by 24 px (WCAG 2.2, SC 2.5.8).
+
 ### Keys
 
 **Status:** Agreed with the M3 navigator and the module designer on 2026-12-13, on the Keyboard ([note effects and players](note-effects.md#keyboard-mt-ui-04)).

@@ -55,6 +55,8 @@ crate::group! {
         /// A chain face's notes, moves, and marks (module-faces.md, The
         /// chain form).
         chain: (FaceChain),
+        /// A rows face's steps (module-faces.md, The rows form).
+        rows: (FaceRows),
         /// A body face's line, swing, and holds (module-faces.md, The body
         /// form).
         body: (FaceBody),
@@ -419,6 +421,26 @@ crate::group! {
 }
 
 crate::group! {
+    /// A rows face's steps (module-faces.md, The rows form). A live step of
+    /// the row that plays is the gate role, a dead one `surfaces.slot`, and
+    /// the step that plays is `now`. The rows before it are the modulation
+    /// role over the well, a share of it.
+    pub struct FaceRows {
+        /// The room between two steps, and between two rows.
+        gap: Spacing,
+        /// The room between two steps where the usual gap would take a
+        /// quarter of a step, as at 32 steps.
+        tight_gap: Spacing,
+        /// A step's corner radius.
+        radius: Radius,
+        /// How much of its colour the row just before the newest keeps.
+        young: Ratio,
+        /// The same for the oldest row.
+        old: Ratio,
+    }
+}
+
+crate::group! {
     /// A bar face's beat cells (module-faces.md, The bar form). Beats to
     /// come are `surfaces.slot`, and the edge of the beat now playing is
     /// white, `now`, as every live point is.
@@ -509,6 +531,8 @@ crate::group! {
         chain: [Size; 2],
         /// A body face with its row of readouts: width and height.
         body: [Size; 2],
+        /// A rows face: width and height.
+        rows: [Size; 2],
         /// A contour face: width and height.
         contour: [Size; 2],
         /// The least plot height under a title band: a face with a band

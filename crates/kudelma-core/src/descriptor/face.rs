@@ -6,9 +6,11 @@
 
 mod contour;
 mod lamps;
+mod rows;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -38,6 +40,9 @@ pub enum FaceKind {
     /// The State space archetype in its body form: what rings, how far it
     /// swings, and where it is struck (module-faces.md, The body form).
     Body,
+    /// The Event lanes archetype in its rows form: rows of steps stacked as
+    /// they grow (module-faces.md, The rows form).
+    Rows,
     /// The Transfer curve archetype in its contour form: the shape a gate
     /// starts, with handles on its corners (module-faces.md, The contour
     /// form).
@@ -72,6 +77,7 @@ impl FaceKind {
             Self::Taps => "taps",
             Self::Chain => "chain",
             Self::Body => "body",
+            Self::Rows => "rows",
             Self::Contour => "contour",
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
@@ -553,6 +559,9 @@ pub enum FaceDraw {
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
     },
+    /// Rows of steps stacked as they grow, read from the module's read-out
+    /// (module-faces.md, The rows form; telemetry.md, Module read-outs).
+    Rows(RowsDraw),
     /// What rings, the band it swings in, and where it is struck
     /// (module-faces.md, The body form). Its one handle, if it has one, is
     /// that place.
@@ -925,6 +934,7 @@ impl PartialEq for FaceDraw {
                     ..
                 },
             ) => ag == bg && a == b && ar == br && at == bt && am == bm,
+            (Self::Rows(a), Self::Rows(b)) => a == b,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
@@ -948,6 +958,7 @@ impl PartialEq for FaceDraw {
                 | Self::Taps { .. }
                 | Self::Chain { .. }
                 | Self::Body { .. }
+                | Self::Rows(_)
                 | Self::Contour(_)
                 | Self::Bar(_)
                 | Self::Lamps(_)
@@ -971,6 +982,7 @@ impl FaceDraw {
             Self::Contour(draw) => draw.band,
             Self::Taps { band, .. } => *band,
             Self::Transfer(draw) => draw.band,
+            Self::Rows(draw) => draw.band,
             Self::ResponseCurve { .. }
             | Self::Measured { .. }
             | Self::NumberLine { .. }
@@ -996,6 +1008,7 @@ impl FaceSpec {
             | FaceDraw::Taps { .. }
             | FaceDraw::Chain { .. }
             | FaceDraw::Body { .. }
+            | FaceDraw::Rows(_)
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
@@ -1031,6 +1044,7 @@ impl FaceSpec {
             | FaceDraw::Taps { .. }
             | FaceDraw::Chain { .. }
             | FaceDraw::Body { .. }
+            | FaceDraw::Rows(_)
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)

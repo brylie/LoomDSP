@@ -1032,6 +1032,7 @@ fn each_case_holds_what_it_names() {
         zoom: None,
         companions: &[],
         driven: false,
+        seconds: None,
         in_major: false,
     };
     assert!(
@@ -1090,6 +1091,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             zoom: None,
             companions: &[],
             driven: false,
+            seconds: None,
             in_major: false,
         };
         let patch = with_case(module, &case).expect("the case builds");
