@@ -566,8 +566,11 @@ fn only_the_harmonic_partials_have_a_line_to_go_back_to() {
     render(&mut bank, 220.0, 100_000);
     assert!(bank.is_apart());
     bank.set(Settings::DEFAULT);
-    // The ratios are first back on the harmonics, within 64 frames.
-    render(&mut bank, 220.0, 96_000 + 2 * LEVELS_EVERY as usize);
+    // The ratios are first back on the harmonics, 33 to 64 frames on, and
+    // the way back starts only then.
+    render(&mut bank, 220.0, 96_000);
+    assert!(bank.is_apart(), "it does not start before the ratios are there");
+    render(&mut bank, 220.0, 2 * LEVELS_EVERY as usize);
     assert_eq!(bank.partials().offset, [0.0; MOST_PARTIALS]);
 }
 

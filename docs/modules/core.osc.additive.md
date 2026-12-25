@@ -58,7 +58,7 @@ A tone made of up to 64 sine partials. Draw how loud each one is, and shape them
 
 ## How it sounds
 
-The Additive builds its tone from sines, its partials: the first at the pitch, and each next one higher. With nothing patched it plays at once, as a saw, the same as the [Saw](core.osc.saw.md): layered at one pitch, the two add up. With only the first partial it is a [Sine](core.osc.sine.md) upside down, so layered with a Sine at the same pitch and level it falls silent.
+The Additive builds its tone from sines, its partials: the first at the pitch, and each next one higher. With nothing patched it plays at once, as a saw in step with the [Saw](core.osc.saw.md): layered at one pitch, the two add up. On low notes it is darker than the Saw, as it stops at 64 partials: at 7 kHz for a note at 110 Hz. With only the first partial it is a [Sine](core.osc.sine.md) upside down, so layered with a Sine at the same pitch and level it falls silent.
 
 - **The bars** set how loud each partial is, the first at the left. Drag across them to draw a tone. Their sounding marks show each level after Slope and Balance.
 - **Partials** sets how many play, up to 64. The bars above that number stay as you drew them, and come back when you turn it up. Partials that would pass the top of the band fade out, so a high note has fewer.
