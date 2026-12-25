@@ -364,7 +364,7 @@ fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
     let spec = kudelma_modules::ALL
         .iter()
         .find(|d| d.id == time::DELAY.id)
-        .map(|d| d.params[0])
+        .map(|d| d.params[param_index!(time::DELAY, "time")])
         .unwrap();
     assert_eq!(
         band_sentence(cable, &spec, 0.2, Some([0.34, 0.34]), axis).as_deref(),
@@ -597,7 +597,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,
     // rule 11).
-    for (id, size) in [(time::DELAY.id, (11, 11)), (time::ALLPASS.id, (11, 11))] {
+    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (11, 11))] {
         let d = kudelma_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob.
+A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it.
 
 | | |
 |---|---|
@@ -29,16 +29,20 @@ A delay line: it plays its input back after a set time, for echoes, chorus, and 
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
+| **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the time is set in seconds or as a note at the tempo. |
 | **Time** (`time`) | 0.0001 to 2 s, logarithmic | 0.2 s | How long the signal is delayed. |
+| **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 dotted | How long the signal is delayed, as a note at the tempo, up to 2 seconds. |
 | **Quality** (`quality`) | Standard or High | Standard | How finely the delay reads between samples. High keeps a little more treble when the delay time moves, as in a chorus, flanger, or vibrato, and costs more CPU. Standard is fine for a fixed delay or a feedback loop. |
 
 ## Panel
 
-11 by 11 grid units.
+13 by 11 grid units.
 
-- Taps face, with handles on **Time** (`time`)
+- Taps face, with handles on **Time** (`time`), **Note length** (`note`)
+- Select: **Time mode** (`time_mode`)
 - Select: **Quality** (`quality`)
 - Knob: **Time** (`time`)
+- Select: **Note length** (`note`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -47,6 +51,8 @@ A delay line: it plays its input back after a set time, for echoes, chorus, and 
 Use Simple Delay to play a signal back later: an echo, a short slapback, or with a slow LFO on the time input, a chorus.
 
 For repeating echoes, mix the output back into the input through a Mixer. The time input adds seconds to the Time knob.
+
+For an echo in time with the music, set Time mode to Notes and pick a Note length: dotted, triplet, and plain notes, from 4 bars to 1/32. The echo then follows the tempo. The line keeps 2 seconds, so a longer note is held at 2 seconds. For longer echoes, use the [Delay](core.fx.delay.md). The time input adds seconds in both modes.
 
 Quality High helps on a sweeping or modulated delay where the treble matters, such as a chorus, a flanger, or a vibrato. Standard is fine for a fixed delay or a feedback comb, and uses less CPU.
 

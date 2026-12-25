@@ -1337,7 +1337,7 @@ pub type TempoReadings<'a> = (
 );
 
 /// The faces whose picture follows the tempo, by module and widget: those
-/// with `FaceDraw::Taps::beats`, the Delay's.
+/// with `FaceDraw::Taps::follows_tempo`, the Delay's and the Simple Delay's.
 fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
     graph.nodes().flat_map(|(id, node)| {
         node.descriptor
@@ -1347,7 +1347,14 @@ fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, u
             .enumerate()
             .filter_map(move |(index, w)| {
                 let face = w.face_spec()?;
-                matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
+                matches!(
+                    face.draws,
+                    kudelma_core::FaceDraw::Taps {
+                        follows_tempo: true,
+                        ..
+                    }
+                )
+                .then_some((id, index))
             })
     })
 }

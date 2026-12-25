@@ -518,13 +518,14 @@ pub enum FaceDraw {
         /// The time axis's ends in seconds, logarithmic: what the picture
         /// means, so part of the face, not a token.
         axis: [f32; 2],
-        /// True for a face whose picture follows the tempo, the Delay's. It
-        /// does two jobs: it draws beat ticks at the tempo, and it puts the
-        /// tempo and the quarter notes in a bar in the picture's cache key,
-        /// which also picks the faces a tempo ramp fills again on the live
-        /// frames. A module whose time follows the tempo but draws no ticks
-        /// needs a flag of its own, or its picture would not follow a ramp
-        /// (module-faces.md, The taps face, Drawing).
+        /// True for a face whose picture follows the tempo, the Delay's and
+        /// the Simple Delay's. It puts the tempo and the quarter notes in a
+        /// bar in the picture's cache key, which also picks the faces a
+        /// tempo ramp fills again on the live frames (module-faces.md, The
+        /// taps face, Drawing).
+        follows_tempo: bool,
+        /// True for a face that draws beat ticks at the tempo, the Delay's.
+        /// It follows the tempo too, or its ticks would not follow a ramp.
         beats: bool,
         /// True when its stems can hang below the axis, as the Diffuser's
         /// do: its axis sits at the plot's middle at every setting, so the
@@ -889,6 +890,7 @@ impl PartialEq for FaceDraw {
             (
                 Self::Taps {
                     axis: a,
+                    follows_tempo: af,
                     beats: ab,
                     signed: sa,
                     choice_place: ac,
@@ -898,6 +900,7 @@ impl PartialEq for FaceDraw {
                 },
                 Self::Taps {
                     axis: b,
+                    follows_tempo: bf,
                     beats: bb,
                     signed: sb,
                     choice_place: bc,
@@ -905,7 +908,7 @@ impl PartialEq for FaceDraw {
                     edge: be,
                     ..
                 },
-            ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some() && an == bn && ae == be,
+            ) => a == b && af == bf && ab == bb && sa == sb && ac.is_some() == bc.is_some() && an == bn && ae == be,
             (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
             (
                 Self::Body {
