@@ -52,19 +52,11 @@ A buffer repeat: it loops a slice of the sound while its Repeat gate is high, fo
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
-## What it does
+## When to use it
 
-Stutter loops a slice of the sound while its **Repeat** gate is high, and slows the sound to a halt while its **Stop** gate is high. It is made for playing live: hold a pad to stutter, let go to come back. The [design](../design/buffer-repeat.md) has every rule, and [Stutter and tape stop](../learn/stutter-and-tape-stop.md) explains the ideas.
+Use Stutter to play with a sound live. While its **Repeat** gate is high, it plays a short slice again and again. While its **Stop** gate is high, it slows the sound to a halt, as when a turntable loses power. Hold a pad to start, and let go to come back.
 
-## The controls
-
-- **Repeat**: when the gate rises, a slice starts at that moment. For the first slice you hear the sound as it is, while it is recorded. Then the slice plays again and again until the gate falls.
-- **Length**, or **Note length** in Notes: how long the slice is. Turn it down while you hold Repeat and the loop gets shorter at its next start, so the stutter speeds up. A slice is at most 4 s.
-- **Reverse**: each repeat after the first plays backwards. It changes at the next seam, never mid-pass.
-- **Stop** and **Stop time**: when the Stop gate rises, the sound slows to a halt over Stop time, the pitch falling with it, and stays silent until the gate falls. A stop during a repeat slows the repeat.
-- **Mix**: at 100% the effect replaces the sound. Lower it to keep some of the dry sound under the repeat.
-
-Every seam is spliced over 2 ms, so the loop does not click.
+**Try this:** hold Repeat and turn Length down. The loop gets shorter each time it starts, so the stutter speeds up into a buzz.
 
 ## Example patch
 
@@ -95,8 +87,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **You hear no change at first.** The slice starts when the gate rises, and it must be recorded before it can repeat. So the first pass is the sound itself.
+- **Changes wait for the next pass.** A new Length or Reverse starts at the next seam, so the loop never clicks.
+- **The first pass is never backwards.** Reverse turns round each repeat after it.
+- **After a stop there is silence** until the gate falls. Then the sound comes back where it is now, not where it stopped.
+- **A long note may be cut.** A slice is at most 4 s.
+
+[Stutter and tape stop](../learn/stutter-and-tape-stop.md) explains the ideas, and the [design](../design/buffer-repeat.md) has every rule.
+
 ## See also
 
+- [Clock](core.clock.clock.md), to put the repeats on the beat
 - [Delay](core.fx.delay.md), for echoes that repeat and fade
-- [Clock](core.clock.clock.md), to put repeats on the grid
-- [Stutter and tape stop](../learn/stutter-and-tape-stop.md)
