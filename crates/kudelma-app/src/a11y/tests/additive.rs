@@ -11,7 +11,12 @@ fn additive(params: &str) -> Ui {
         r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "{}", params: {{{params}}})])"#,
         kudelma_modules::osc::ADDITIVE.kind()
     );
-    let mut ui = Ui::with_app(crate::tests::app_with_text(&text));
+    window(&text)
+}
+
+/// A window with the patch `text`, on its module 1 at 100% zoom.
+fn window(text: &str) -> Ui {
+    let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     ui.resize(1440.0, 900.0);
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
@@ -66,6 +71,44 @@ fn the_wave_moves_during_a_stroke() {
     let _ = ui.release();
     let _ = ui.redraw();
     assert_eq!(drawn(&ui).0, before, "taken back");
+}
+
+/// While Slope is modulated, the dashed wave follows a stroke too: the
+/// refresh on every frame draws it from the bars the pointer draws now, not
+/// from the ones the engine still has.
+#[test]
+fn the_dashed_wave_follows_a_stroke() {
+    let text = format!(
+        r#"Patch(version: 1, modules: [
+            PatchModule(id: 1, kind: "{}"),
+            PatchModule(id: 2, kind: "core.math.constant@1", params: {{"value": 1.0}}),
+        ], modulation: [PatchModulation(source: (2, "out"), target: (1, "slope"), depth: 0.25)])"#,
+        kudelma_modules::osc::ADDITIVE.kind()
+    );
+    let mut ui = window(&text);
+    let dashed = |ui: &Ui| {
+        let value = ui.app().session.values.get(1, wave(ui)).expect("a value");
+        match &value.face.as_ref().expect("a face").picture {
+            kudelma_canvas::FacePicture::Wave(picture) => picture.live.clone(),
+            _ => panic!("a wave"),
+        }
+    };
+    let refresh = |ui: &mut Ui| ui.app_mut().update_every_live_dot(std::time::Instant::now());
+    // The engine gives the modulated Slope once it has run.
+    for _ in 0..4 {
+        ui.run_engine_block();
+    }
+    refresh(&mut ui);
+    let before = dashed(&ui);
+    assert!(!before.is_empty(), "Slope is modulated");
+    let (from, to) = (over(&mut ui, 0, 0.0), over(&mut ui, 6, 0.0));
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    let stroke = dashed(&ui);
+    assert_ne!(stroke, before, "the pointer is still down");
+    refresh(&mut ui);
+    assert_eq!(dashed(&ui), stroke, "a frame keeps it");
 }
 
 /// A flat drawing is louder than the wave's axis, so the wave is drawn

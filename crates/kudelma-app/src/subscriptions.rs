@@ -490,6 +490,7 @@ impl App {
             &session.hierarchy,
             scope,
             &mut source,
+            session.grid.newest_any(),
         );
         crate::scene::update_sounding(
             &mut session.values,
@@ -547,6 +548,7 @@ impl App {
             &session.hierarchy,
             crate::scene::LiveScope::All,
             &mut source,
+            session.grid.newest_any(),
         );
     }
 

@@ -985,13 +985,15 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
 /// those modules' shape previews, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
 /// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
-/// Live positions come from `source`.
+/// Live positions come from `source`; `newest` is a stroke's data that the
+/// engine does not have yet.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
+    newest: crate::data_widgets::Newest<'_>,
 ) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
@@ -1033,7 +1035,7 @@ pub fn update_live_values(
             }
         }
     }
-    update_live_shapes(values, controller, hierarchy, scope, source, &done);
+    update_live_shapes(values, controller, hierarchy, scope, source, (&done, newest));
 }
 
 /// Updates the live shape of each shape preview in `scope` whose module has
@@ -1045,7 +1047,7 @@ fn update_live_shapes(
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
-    moved: &BTreeSet<(ModuleId, usize)>,
+    (moved, newest): (&BTreeSet<(ModuleId, usize)>, crate::data_widgets::Newest<'_>),
 ) {
     // The set is in module order, so a module's parameters are together.
     let moved: Vec<(ModuleId, usize)> = moved.iter().copied().collect();
@@ -1067,7 +1069,7 @@ fn update_live_shapes(
                 let moved = params.iter().map(|&(_, param)| param);
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
-                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;

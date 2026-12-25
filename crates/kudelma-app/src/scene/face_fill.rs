@@ -482,11 +482,12 @@ pub(super) fn fill_ring(
 
 /// The modulated curve of a face drawn with a dashed one, at the live
 /// parameters `live`: a contour's, a transfer face's, a waveform's, and a
-/// taps face's tail. `None` for every other face.
+/// taps face's tail. `None` for every other face. A wave drawn by hand
+/// follows `newest`, a stroke the engine does not have yet.
 pub(super) fn modulated(
     face: &kudelma_core::FaceSpec,
-    node: &Node,
-    controller: &Controller,
+    (id, node): (ModuleId, &Node),
+    (controller, newest): (&Controller, crate::data_widgets::Newest<'_>),
     live: &[f32],
 ) -> Option<Vec<[f32; 2]>> {
     let set = &node.params;
@@ -494,7 +495,8 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
         kudelma_core::FaceDraw::Waveform(draw) => {
-            let drawing = crate::faces::wave::drawing(&draw, node, None);
+            let drawing =
+                crate::faces::wave::drawing(&draw, node, crate::data_widgets::drawn_of(newest, id, &draw, node));
             crate::faces::wave::live_points(draw, set, live, drawing.as_deref())
         }
         kudelma_core::FaceDraw::Taps { .. } => {
@@ -628,7 +630,8 @@ pub(super) fn fill_any_face(
     set_running_edge(values, hierarchy, face, readings);
     // A taps face's tail at the modulated values, dashed over it.
     if matches!(spec.draws, kudelma_core::FaceDraw::Taps { .. }) {
-        let modulated = |live: &[f32]| modulated(spec, node, controller, live).unwrap_or_default();
+        // A wave drawn by hand has returned above, so there is no stroke here.
+        let modulated = |live: &[f32]| modulated(spec, (id, node), (controller, None), live).unwrap_or_default();
         dashed_curve(
             values,
             hierarchy,
