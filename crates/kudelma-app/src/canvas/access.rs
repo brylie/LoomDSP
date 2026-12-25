@@ -21,6 +21,8 @@ use super::{View, canvas_id};
 use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, list_id, piece_id, pieces, tile_id};
 use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
+use curve::curve_nodes;
+pub(crate) use curve::{curve_grab_said, curve_said, marker_here};
 use kudelma_canvas::{
     CanvasList, CanvasTyped, CanvasView, ControlPart, FocusedCell, GridAttribute, GridView, LaneForm, WidgetViewKind,
     arrow_share, part_bounds,
@@ -941,54 +943,6 @@ pub(crate) fn cell_grab_words(cell: kudelma_canvas::FocusedCell) -> String {
     }
 }
 
-/// The markers point `point` of `data` holds, as a screen reader says
-/// them, one short sentence each in its label: "Hold marker here.", or
-/// "Loop start marker here. Loop end marker here.", or nothing when it
-/// holds none (panel-widgets.md, Curve, Screen reader).
-pub(crate) fn marker_words(data: &kudelma_canvas::CurveData, point: usize) -> String {
-    let said: Vec<String> = (data.flags.iter())
-        .filter(|flag| flag.point == point)
-        .map(|flag| marker_here(&flag.label))
-        .collect();
-    said.join(" ")
-}
-
-/// "Hold marker here.": what a screen reader and the status line say of a
-/// marker on a point, in its label as the module declares it.
-pub(crate) fn marker_here(label: &str) -> String {
-    format!("{label} marker here.")
-}
-
-/// What the status line announces as a curve's selected part moves from
-/// `before` to `after`: a grab, with what its keys do, or a let-go on the
-/// same part. Nothing when the selection moves or ends, since the reader
-/// then says where the focus went.
-pub(crate) fn curve_grab_said(
-    before: Option<kudelma_canvas::FocusedCurve>,
-    after: Option<kudelma_canvas::FocusedCurve>,
-) -> Option<String> {
-    let (before, after) = (before?, after?);
-    let [let_go, point, segment] = curve_said();
-    match (before.grab, after.grab) {
-        (false, true) => Some(match after.part {
-            kudelma_canvas::CurvePart::Segment(_) => segment,
-            _ => point,
-        }),
-        (true, false) if before.part == after.part => Some(let_go),
-        _ => None,
-    }
-}
-
-/// Every line a curve's grab or let-go announces: the let-go, a point's
-/// grab, and a segment's grab, so the keys can take each back.
-pub(crate) fn curve_said() -> [String; 3] {
-    [
-        LET_GO_SAID.to_owned(),
-        sentences(&[GRABBED.to_owned(), kudelma_canvas::POINT_GRAB_HINT.to_owned()]),
-        sentences(&[GRABBED.to_owned(), kudelma_canvas::SEGMENT_GRAB_HINT.to_owned()]),
-    ]
-}
-
 /// The name of a curve's or a step grid's expand mark, as a screen reader says it.
 pub(crate) const LARGER_NAME: &str = "Larger view";
 
@@ -1020,142 +974,6 @@ pub(crate) const LARGER_KEYS: &str = if cfg!(target_os = "macos") {
 } else {
     "Ctrl+Enter opens a larger view."
 };
-
-/// Adds a curve's sliders inside its group: for each point one of its
-/// place across and one of its height, read in the curve's axis words
-/// ("Point 2 time", "Point 2 level"), and for each segment one of its
-/// bend. An end point's place across cannot change, so its slider is
-/// read-only. Each slider sits on its point, or on its segment's middle,
-/// at the size of the point's target. The grabbed part says so in its
-/// description.
-fn curve_nodes(
-    (id, kind, view, mark): (&UiId, &WidgetViewKind, &kudelma_canvas::CurveView, &str),
-    data: &kudelma_canvas::CurveData,
-    rect: WorldRect,
-    grabbed: Option<kudelma_canvas::CurvePart>,
-    focusable: bool,
-    window: &dyn Fn(WorldRect) -> Rect,
-    nodes: &mut CustomNodes,
-) {
-    let style = crate::canvas::canvas_style();
-    let layout = kudelma_canvas::CurveLayout::new(
-        Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height)),
-        style,
-    );
-    let side = style.canvas.controls.curve_point_target;
-    let around = |at: [f32; 2]| {
-        let centre = layout.to_world(at);
-        window(WorldRect {
-            x: centre.x - side * 0.5,
-            y: centre.y - side * 0.5,
-            width: side,
-            height: side,
-        })
-    };
-    let count = data.points.len();
-    let number = |value: f32, min: f64| Value::Number {
-        value: f64::from(value),
-        min,
-        max: 1.0,
-        step: Some(f64::from(kudelma_canvas::CURVE_POINT_STEP)),
-    };
-    // A point's sliders say the markers it holds, then whether it is
-    // grabbed, so a screen reader hears what a flag shows.
-    let describe = |access: Access, part, holds: &str| {
-        let grab = (grabbed == Some(part)).then_some(GRABBED);
-        match (holds.is_empty(), grab) {
-            (true, None) => access,
-            (true, Some(grab)) => access.description(grab),
-            (false, None) => access.description(holds.to_owned()),
-            (false, Some(grab)) => access.description(format!("{holds} {grab}")),
-        }
-    };
-    let grab = |access: Access, part| describe(access, part, "");
-    for (point, &[x, y]) in data.points.iter().enumerate() {
-        let holds = marker_words(data, point);
-        let end = point == 0 || point + 1 == count;
-        let part = kudelma_canvas::CurvePart::Point(point);
-        let time = Access::new(Role::Slider, format!("Point {} {}", point + 1, view.x_word)).value(number(x, 0.0));
-        let time = if end {
-            time.states(kudelma_ui::access::States {
-                read_only: true,
-                ..kudelma_ui::access::States::default()
-            })
-        } else {
-            time.action(Action::Increment)
-                .action(Action::Decrement)
-                .action(Action::SetValue)
-        };
-        let level = Access::new(Role::Slider, format!("Point {} {}", point + 1, view.y_word))
-            .value(number(y, 0.0))
-            .action(Action::Increment)
-            .action(Action::Decrement)
-            .action(Action::SetValue);
-        // Each opens the point's menu, which moves a marker to it.
-        for (level, access) in [(false, time), (true, level)] {
-            let access = access.action(Action::ShowContextMenu);
-            let piece = Piece::CurvePoint { point, level };
-            let built = add(
-                nodes,
-                &piece_id(id, kind, piece),
-                describe(access, part, &holds),
-                around([x, y]),
-            );
-            if focusable {
-                built.focusable();
-            }
-        }
-    }
-    for segment in 0..count.saturating_sub(1) {
-        let (from, to) = (data.points[segment], data.points[segment + 1]);
-        let middle = [(from[0] + to[0]) * 0.5, (from[1] + to[1]) * 0.5];
-        let bend = data.bends.get(segment).copied().unwrap_or(0.0);
-        let access = Access::new(Role::Slider, format!("Segment {} bend", segment + 1)).value(Value::Number {
-            value: f64::from(bend),
-            min: -1.0,
-            max: 1.0,
-            step: Some(f64::from(kudelma_canvas::CURVE_BEND_STEP)),
-        });
-        // A jump and a flat segment show no bend, so theirs is only read.
-        let access = if data.bends_at(segment) {
-            access
-                .action(Action::Increment)
-                .action(Action::Decrement)
-                .action(Action::SetValue)
-        } else {
-            access.states(kudelma_ui::access::States {
-                read_only: true,
-                ..kudelma_ui::access::States::default()
-            })
-        };
-        let part = kudelma_canvas::CurvePart::Segment(segment);
-        let piece = Piece::CurveSegment(segment);
-        let built = add(nodes, &piece_id(id, kind, piece), grab(access, part), around(middle));
-        if focusable {
-            built.focusable();
-        }
-    }
-    // The expand mark, a button that opens the larger view, after the
-    // curve's points and segments.
-    let target = layout.expand_target(style.canvas.controls.curve_expand_target);
-    if let Some(target) = target.filter(|_| view.expands) {
-        let access = Access::new(Role::Button, mark.to_owned()).action(Action::Click);
-        let built = add(
-            nodes,
-            &piece_id(id, kind, Piece::Expand),
-            access,
-            window(WorldRect {
-                x: target.x,
-                y: target.y,
-                width: target.width,
-                height: target.height,
-            }),
-        );
-        if focusable {
-            built.focusable();
-        }
-    }
-}
 
 /// What a screen reader hears when Enter or Escape lets a cell's value go.
 pub(crate) const LET_GO_SAID: &str = "Let go.";
@@ -1780,6 +1598,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 
 mod axis;
 mod crossings;
+mod curve;
 mod level;
 
 #[cfg(test)]
