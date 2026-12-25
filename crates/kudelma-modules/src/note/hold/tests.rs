@@ -15,7 +15,6 @@ fn held(id: u64, rise: u64) -> Held {
         factor: 1.0,
         waiting: false,
         latched: false,
-        serial: 0,
     }
 }
 

@@ -116,8 +116,8 @@ fn an_offset_reads_ahead() {
 )]
 fn of_finds_pitch_phase_and_pm_in_order() {
     use super::OwnPhasePorts;
-    use crate::osc::{PULSE, SAW, SINE, TRIANGLE};
-    for descriptor in [&SINE, &SAW, &PULSE, &TRIANGLE] {
+    use crate::osc::{ADDITIVE, OSCILLATOR};
+    for descriptor in [&OSCILLATOR, &ADDITIVE] {
         let ports = OwnPhasePorts::of(descriptor);
         assert_eq!(ports.phase_in, 1, "{}", descriptor.id);
         assert_eq!(

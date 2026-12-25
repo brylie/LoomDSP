@@ -5,7 +5,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.osc.sweep@1", params: {"start": 110, "end": 440, "time": 1.5, "repeat": "Once"}),
         PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1 bar"}),
-        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.06, "decay": 1.4}),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.06, "decay": 1.4, "curve": 0.0}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.26}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

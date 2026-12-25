@@ -65,7 +65,7 @@ Patch(
         PatchModule(id: 2, kind: "core.clock.counter@1", params: {"steps": 8}),
         PatchModule(id: 3, kind: "core.logic.to-bits@1", params: {"bits": 3}),
         PatchModule(id: 4, kind: "core.logic.from-bits@1", params: {"bits": 3}),
-        PatchModule(id: 5, kind: "core.osc.saw@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],

@@ -90,7 +90,7 @@ Patch(
     metadata: Metadata(name: "Plucked Hall"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "decay": 0.2}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.4}),
         PatchModule(id: 5, kind: "core.fx.reverb@2", params: {"mode": "Hall", "decay": 3.5, "pre_delay": 0.03, "mix": 0.35}),

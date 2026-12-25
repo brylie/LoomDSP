@@ -26,7 +26,7 @@ fn patches(dir: &Path, count: usize) -> Vec<PathBuf> {
 /// An app that makes one edit, so that dropping the patch asks.
 fn changed(app: &mut App) {
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     assert!(app.unsaved());

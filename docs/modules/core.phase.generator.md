@@ -77,8 +77,8 @@ Patch(
     metadata: Metadata(name: "Dual Oscillator Phase"),
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
-        PatchModule(id: 2, kind: "core.osc.sine@1"),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine")),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.mix.crossfade@1", params: {"mix": 0.5}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

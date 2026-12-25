@@ -672,7 +672,7 @@ pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
         x,
         y,
         shown,
-        lifted: false,
+        lifted: None,
     }
 }
 

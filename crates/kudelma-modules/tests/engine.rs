@@ -412,7 +412,7 @@ fn full_telemetry_queues_drop_telemetry_not_audio() {
     let mut parts = load_with("sine.ron", config);
     // sine.ron's Sine, Envelope, and Amplifier.
     for (module, out) in [
-        (3, output!(osc::SINE, "out")),
+        (3, output!(osc::OSCILLATOR, "out")),
         (4, output!(env::ENVELOPE, "out")),
         (5, output!(level::AMP, "out")),
     ] {
@@ -440,7 +440,7 @@ fn removing_a_probe_or_its_module_stops_telemetry() {
     let mut parts = load("sine.ron");
     let c = &mut parts.controller;
     // sine.ron's module 3 is its Sine, and module 4 its Envelope.
-    let sine = c.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let sine = c.output(ModuleId(3), output!(osc::OSCILLATOR, "out")).unwrap();
     let env = c.output(ModuleId(4), output!(env::ENVELOPE, "out")).unwrap();
     let a = c.add_probe(sine, ProbeKind::Meter).unwrap();
     let b = c.add_probe(env, ProbeKind::Meter).unwrap();
@@ -554,9 +554,10 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
         let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
         let c = &mut parts.controller;
         let phase_l = c.add_module(&phase::PHASE).unwrap();
-        let sine_l = c.add_module(&osc::SINE).unwrap();
+        let sine_l = c.add_module(&osc::OSCILLATOR).unwrap();
         let phase_r = c.add_module(&phase::PHASE).unwrap();
-        let saw_r = c.add_module(&osc::SAW).unwrap();
+        let saw_r = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.set(saw_r, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
         let join = c.add_module(&mix::JOIN).unwrap();
         c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
@@ -566,14 +567,14 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
             phase_l,
             output!(phase::PHASE, "phase"),
             sine_l,
-            input!(osc::SINE, "phase"),
+            input!(osc::OSCILLATOR, "phase"),
         )
         .unwrap();
         c.connect_ports(
             phase_r,
             output!(phase::PHASE, "phase"),
             saw_r,
-            input!(osc::SAW, "phase"),
+            input!(osc::OSCILLATOR, "phase"),
         )
         .unwrap();
         if with_delays {
@@ -587,22 +588,32 @@ fn delay_and_allpass_ports_and_left_right_engine_paths_are_independent() {
             let ap_r = c.add_module(&time::ALLPASS).unwrap();
             c.set(ap_l, param!(time::ALLPASS, "feedback"), 0.0).unwrap();
             c.set(ap_r, param!(time::ALLPASS, "feedback"), 0.0).unwrap();
-            c.connect_ports(sine_l, output!(osc::SINE, "out"), delay_l, input!(time::DELAY, "in"))
-                .unwrap();
+            c.connect_ports(
+                sine_l,
+                output!(osc::OSCILLATOR, "out"),
+                delay_l,
+                input!(time::DELAY, "in"),
+            )
+            .unwrap();
             c.connect_ports(delay_l, output!(time::DELAY, "out"), ap_l, input!(time::ALLPASS, "in"))
                 .unwrap();
             c.connect_ports(ap_l, output!(time::ALLPASS, "out"), join, input!(mix::JOIN, "left"))
                 .unwrap();
-            c.connect_ports(saw_r, output!(osc::SAW, "out"), delay_r, input!(time::DELAY, "in"))
-                .unwrap();
+            c.connect_ports(
+                saw_r,
+                output!(osc::OSCILLATOR, "out"),
+                delay_r,
+                input!(time::DELAY, "in"),
+            )
+            .unwrap();
             c.connect_ports(delay_r, output!(time::DELAY, "out"), ap_r, input!(time::ALLPASS, "in"))
                 .unwrap();
             c.connect_ports(ap_r, output!(time::ALLPASS, "out"), join, input!(mix::JOIN, "right"))
                 .unwrap();
         } else {
-            c.connect_ports(sine_l, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+            c.connect_ports(sine_l, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "left"))
                 .unwrap();
-            c.connect_ports(saw_r, output!(osc::SAW, "out"), join, input!(mix::JOIN, "right"))
+            c.connect_ports(saw_r, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
                 .unwrap();
         }
         c.commit().unwrap();
@@ -728,12 +739,13 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
 
         // Audio source: 220 Hz saw oscillator.
         let src_phase = c.add_module(&phase::PHASE).unwrap();
-        let src = c.add_module(&osc::SAW).unwrap();
+        let src = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.set(src, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
         c.connect_ports(
             src_phase,
             output!(phase::PHASE, "phase"),
             src,
-            input!(osc::SAW, "phase"),
+            input!(osc::OSCILLATOR, "phase"),
         )
         .unwrap();
 
@@ -741,19 +753,19 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         // (scaled to ±2 ms) and wireless assignments on `time` and `gain`.
         let mod_phase = c.add_module(&phase::PHASE).unwrap();
         c.set(mod_phase, param!(phase::PHASE, "tune"), 9.0).unwrap();
-        let mod_osc = c.add_module(&osc::SINE).unwrap();
+        let mod_osc = c.add_module(&osc::OSCILLATOR).unwrap();
         let mod_scale = c.add_module(&level::SCALE).unwrap();
         c.set(mod_scale, param!(level::SCALE, "depth"), 0.002).unwrap();
         c.connect_ports(
             mod_phase,
             output!(phase::PHASE, "phase"),
             mod_osc,
-            input!(osc::SINE, "phase"),
+            input!(osc::OSCILLATOR, "phase"),
         )
         .unwrap();
         c.connect_ports(
             mod_osc,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             mod_scale,
             input!(level::SCALE, "in"),
         )
@@ -769,7 +781,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
             .unwrap();
 
-        c.connect_ports(src, output!(osc::SAW, "out"), delay, input!(time::DELAY, "in"))
+        c.connect_ports(src, output!(osc::OSCILLATOR, "out"), delay, input!(time::DELAY, "in"))
             .unwrap();
         c.connect_ports(
             mod_scale,
@@ -778,8 +790,13 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
             input!(time::DELAY, "time"),
         )
         .unwrap();
-        c.connect_ports(src, output!(osc::SAW, "out"), allpass, input!(time::ALLPASS, "in"))
-            .unwrap();
+        c.connect_ports(
+            src,
+            output!(osc::OSCILLATOR, "out"),
+            allpass,
+            input!(time::ALLPASS, "in"),
+        )
+        .unwrap();
         c.connect_ports(
             mod_scale,
             output!(level::SCALE, "out"),
@@ -794,7 +811,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
 
         c.assign(
             mod_osc,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             delay,
             param!(time::DELAY, "time"),
             0.1,
@@ -802,7 +819,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         .unwrap();
         c.assign(
             mod_osc,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             allpass,
             param!(time::ALLPASS, "time"),
             0.1,
@@ -810,7 +827,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         .unwrap();
         c.assign(
             mod_osc,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             allpass,
             param!(time::ALLPASS, "feedback"),
             0.1,
@@ -1030,5 +1047,61 @@ fn offline_events_play_on_their_frames_at_any_block_size() {
     assert_eq!(high, expected);
     for block in [1, 77] {
         assert_eq!(play(block), reference, "block size {block}");
+    }
+}
+
+/// The Envelope's End, patched back into its own Gate, repeats an AD every
+/// attack plus decay: the cable's one frame of delay puts the new attack's
+/// first step on the frame after the end (envelope.md, End). A button's
+/// press, 1 for the first block, starts it.
+#[test]
+fn an_envelope_that_starts_itself_repeats() {
+    let mut parts = create_engine(
+        kudelma_modules::registry(),
+        EngineConfig {
+            output_safety: OutputSafety::Off,
+            ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+        },
+    );
+    let c = &mut parts.controller;
+    let press = c.add_module(&math::CONSTANT).unwrap();
+    let either = c.add_module(&math::ADD).unwrap();
+    let envelope = c.add_module(&env::ENVELOPE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.set(press, param!(math::CONSTANT, "value"), 1.0).unwrap();
+    for (param, value) in [
+        (param!(env::ENVELOPE, "mode"), 1.0),
+        (param!(env::ENVELOPE, "attack"), 0.01),
+        (param!(env::ENVELOPE, "decay"), 0.04),
+    ] {
+        c.set(envelope, param, value).unwrap();
+    }
+    let end = output!(env::ENVELOPE, "end");
+    for (from, port, to, input) in [
+        (press, output!(math::CONSTANT, "out"), either, input!(math::ADD, "a")),
+        (envelope, end, either, input!(math::ADD, "b")),
+        (
+            either,
+            output!(math::ADD, "out"),
+            envelope,
+            input!(env::ENVELOPE, "gate"),
+        ),
+        (envelope, end, out, input!(io::AUDIO_OUT, "in")),
+    ] {
+        c.connect_ports(from, port, to, input).unwrap();
+    }
+    c.commit().unwrap();
+    let (mut played, _) = render(&mut parts, 256, 256, &[]);
+    parts
+        .controller
+        .set(press, param!(math::CONSTANT, "value"), 0.0)
+        .unwrap();
+    parts.controller.commit().unwrap();
+    played.extend(render(&mut parts, 24_000, 256, &[]).0);
+    let ends: Vec<usize> = (0..played.len()).filter(|&i| played[i] > 0.0).collect();
+    assert!(ends.len() >= 9, "it goes on: {ends:?}");
+    let period = (0.05 * SAMPLE_RATE) as usize;
+    for pair in ends.windows(2) {
+        assert_eq!(pair[1] - pair[0], period, "{ends:?}");
     }
 }

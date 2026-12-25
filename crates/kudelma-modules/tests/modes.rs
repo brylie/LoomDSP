@@ -47,7 +47,7 @@ fn sine_member(key: &str, name: &str, octave: f32, gain: f32) -> String {
             metadata: Metadata(name: "{name}"),
             modules: [
                 PatchModule(id: 1, kind: "core.phase.generator@1", params: {{"octave": {octave}}}),
-                PatchModule(id: 2, kind: "core.osc.sine@1"),
+                PatchModule(id: 2, kind: "core.osc.oscillator@1"),
                 PatchModule(id: 3, kind: "core.level.amplifier@1", params: {{"gain": {gain}}}),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],

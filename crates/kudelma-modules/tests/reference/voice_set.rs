@@ -119,6 +119,7 @@ fn voice_spread() {
             input!(voice::SPREAD, "in"),
             Signal::from_fn(|frame| (frame as f32 * 0.002).sin() * 0.2),
         )
+        .param(param!(voice::SPREAD, "mode"), 0.0)
         .param(param!(voice::SPREAD, "amount"), 0.05)
         .param(param!(voice::SPREAD, "seed"), 7.0)
         .param_at(0.02, param!(voice::SPREAD, "mode"), 1.0)

@@ -22,7 +22,7 @@ fn the_close_request_is_the_apps_close() {
 fn a_close_request_with_changes_asks_first() {
     let mut app = crate::tests::app();
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     let _ = crate::files::fake::asked();

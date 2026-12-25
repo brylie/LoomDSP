@@ -13,11 +13,11 @@ Kudelma is in early alpha. This guide covers the current source build. Check the
 1. Open the [releases page](https://github.com/brylie/Kudelma/releases) and download the file for your computer: `macos-arm64` for Apple Silicon Macs, `linux-x86_64` for Linux, or `windows-x86_64` for Windows. The Windows download is **experimental**: nobody on the project has a Windows computer, so please [tell us](https://github.com/brylie/Kudelma/issues) how it works for you. There is no download yet for Intel Macs; build Kudelma from source there.
 2. Install it:
    - **macOS:** open the `.dmg` file. A window shows Kudelma and your Applications folder. Drag Kudelma onto Applications.
-   - **Linux:** unpack the `.tar.gz` file with `tar -xzf`.
+   - **Linux:** unpack the `.tar.gz` file with `tar -xzf`, and put the folder where you want to keep it. In a terminal in that folder, run `./install.sh`. It adds Kudelma to your applications menu. It needs no sudo, and changes only your own folders.
    - **Windows:** right-click the `.zip` file and choose **Extract All**.
 3. Open Kudelma. On macOS, open it from Applications. The first time, macOS asks whether to open an app downloaded from the internet; choose **Open**. The release notes say whether a release is signed. If it is not, your system warns the first time:
    - **macOS, unsigned:** open Kudelma from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside Kudelma. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
-   - **Linux:** run `./kudelma-app` in a terminal. If it does not start, run `chmod +x kudelma-app` first.
+   - **Linux:** open Kudelma from your applications menu. To start it without installing, run `./kudelma-app` in the unpacked folder. If you move the folder, or unpack a newer version, run `./install.sh` again from the new place. `./install.sh --uninstall` takes Kudelma out of the menu.
    - **Windows:** double-click `kudelma-app.exe` in the unpacked folder. The app is not signed yet, so Windows may show **Windows protected your PC**: choose **More info**, then **Run anyway**. If Smart App Control is on, Windows can block the app completely. Please leave your protection on, and wait for a signed build.
 4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/Kudelma/library/): download `fm-feedback.ron` and open it in the app. The Linux and Windows downloads also have them, in their `patch-library/patches` folder.
 
