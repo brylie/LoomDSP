@@ -124,7 +124,10 @@ A display value is one number ([panels](panels.md), Display values), and a modul
 6. **Probes never change the sound** (rule 6) holds here too: reading is after the block, and `readout` takes `&self`.
 7. **Panic** resets the module ([module test harness](module-test-harness.md), reset contract), which changes its version, so the face shows the reset state after the next block.
 
-The UI reads a read-out only while a face that needs it is on screen, about 30 times a second, as it reads lights, and rebuilds the face's shapes only when the reader got a new buffer.
+The UI reads a read-out only while a face that needs it is on screen, and only when it changed. The store counts its writes. The light thread compares that count about 30 times a second, as it reads lights, and wakes the UI in two cases:
+
+- **It moved.** The count changed, so the UI reads the words and draws the face again. With reduced motion this is at most every 250 ms, and the last change is never lost.
+- **It settled.** Nothing changed for 120 ms, or 250 ms with reduced motion, since the last wake. The UI then takes off the marks that show only for a moment. *Why the light thread says so:* a still patch sends the UI nothing else, so a mark would stay until something moved.
 
 ## Voice values
 

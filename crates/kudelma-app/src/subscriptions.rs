@@ -364,9 +364,19 @@ impl App {
         // readouts show on screen.
         let mut seen = std::collections::BTreeSet::new();
         lights.retain(|entry| seen.insert(entry.light));
-        (!lights.is_empty()).then(|| lights::OnScreen {
+        // The faces that draw a read-out, which no display value moves.
+        let readouts: Vec<_> = self
+            .visible_owners()
+            .into_iter()
+            .filter_map(|module| {
+                let store = self.session.controller.readout_store(ModuleId(module))?;
+                Some(lights::readouts::Entry { module, store, reduced })
+            })
+            .collect();
+        (!lights.is_empty() || !readouts.is_empty()).then(|| lights::OnScreen {
             reader: self.session.controller.display_reader(),
             lights,
+            readouts,
         })
     }
 
