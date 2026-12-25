@@ -510,6 +510,113 @@ fn an_assignment_moves_level() {
     assert_eq!(level_of(&run(&mut parts, 512, 512).0).0, 0.0, "pulled to the bottom");
 }
 
+/// A saved Level is there from the first frame a patch plays: it does not
+/// glide down from 0 dB.
+#[test]
+fn a_saved_level_plays_from_the_first_frame() {
+    let play = |level: f32| {
+        let text = format!(
+            r#"Patch(version: 1, modules: [
+                PatchModule(id: 1, kind: "{}", params: {{"value": 0.5}}),
+                PatchModule(id: 2, kind: "{}", params: {{"level": {level}}}),
+            ], cables: [PatchCable(from: (1, "out"), to: (2, "in"))])"#,
+            math::CONSTANT.kind(),
+            io::AUDIO_OUT.kind(),
+        );
+        let config = EngineConfig {
+            output_safety: OutputSafety::Off,
+            ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+        };
+        let mut prepared = kudelma_patch::Patch::from_ron(&text)
+            .unwrap()
+            .prepare(kudelma_modules::registry(), config, None)
+            .unwrap();
+        run(&mut prepared.parts, OPEN, 512).0
+    };
+    let full = play(1.0);
+    assert!(full[1] > 0.0 && *full.last().unwrap() == 0.5, "it plays");
+    // A quarter is exact in binary, so every frame can match to the bit.
+    assert_eq!(play(0.25), full.iter().map(|x| x * 0.25).collect::<Vec<_>>());
+}
+
+/// An edit elsewhere, and a new number of voices, leave a Level where it is:
+/// no frame plays louder.
+#[test]
+fn an_edit_leaves_level_where_it_is() {
+    let play = |level: f32| {
+        let mut parts = engine();
+        let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+        let amp = voices(&mut parts, 5.0, 0.05);
+        let c = &mut parts.controller;
+        c.connect_ports(amp, output!(level::AMP, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.set(out, LEVEL, level).unwrap();
+        c.commit().unwrap();
+        let mut played = run(&mut parts, OPEN, 512).0;
+        // A module beside it, then another cable into the same jack.
+        let steady = parts.controller.add_module(&math::CONSTANT).unwrap();
+        parts.controller.commit().unwrap();
+        played.extend(run(&mut parts, 2_048, 512).0);
+        let c = &mut parts.controller;
+        c.set(steady, param!(math::CONSTANT, "value"), 0.125).unwrap();
+        c.connect_ports(steady, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.commit().unwrap();
+        played.extend(run(&mut parts, 2_048, 512).0);
+        assert!(level_of(&played).0 > 0.01, "it plays");
+        played
+    };
+    assert_eq!(play(0.25), play(1.0).iter().map(|x| x * 0.25).collect::<Vec<_>>());
+}
+
+/// Each Audio Out has its own Level.
+#[test]
+fn each_audio_out_has_its_own_level() {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    for (value, level) in [(0.5, 0.25), (0.125, 2.0)] {
+        let steady = c.add_module(&math::CONSTANT).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.set(steady, param!(math::CONSTANT, "value"), value).unwrap();
+        c.set(out, LEVEL, level).unwrap();
+        c.connect_ports(steady, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+    }
+    c.commit().unwrap();
+    run(&mut parts, OPEN, 512);
+    assert_eq!(run(&mut parts, 512, 512).0, [0.375; 512]);
+}
+
+/// A moving assignment reaches Level in the same frame, though its source was
+/// added after the Audio Out: the output is the same at every block size.
+#[test]
+fn a_moving_assignment_reaches_level_in_the_same_frame() {
+    /// A whole number of buffers of every size.
+    const FRAMES: usize = 77 * 512;
+    let runs = BLOCKS.map(|block| {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let steady = c.add_module(&math::CONSTANT).unwrap();
+        c.set(steady, param!(math::CONSTANT, "value"), 0.25).unwrap();
+        c.connect_ports(steady, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        let phase = c.add_module(&phase::PHASE).unwrap();
+        let sine = c.add_module(&osc::SINE).unwrap();
+        c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+            .unwrap();
+        let from = c.output(sine, output!(osc::SINE, "out")).unwrap();
+        c.add_assignment(from, out, LEVEL.index(), 0.25).unwrap();
+        c.commit().unwrap();
+        run(&mut parts, FRAMES, block).0
+    });
+    let settled = &runs[0][OPEN..];
+    let least = settled.iter().fold(f32::MAX, |least, x| least.min(*x));
+    assert!(level_of(settled).0 - least > 0.1, "it moves");
+    assert_eq!(runs[0], runs[1]);
+    assert_eq!(runs[0], runs[2]);
+}
+
 /// Measures what Level costs at 0 dB, on one voice at the app's block size:
 /// `cargo test --release -p kudelma-modules --test integration -- --ignored
 /// --nocapture what_level_costs`.

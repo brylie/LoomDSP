@@ -110,7 +110,10 @@ These are engine tests in `crates/kudelma-modules/tests/played_level.rs`.
 - [x] Level scales every voice on both sides, and the meter reads the level after it, at block sizes 1, 77, and 512: `level_scales_what_plays_and_the_meter_follows`.
 - [x] A change glides, the same at every block size: `level_glides_the_same_at_every_block_size`.
 - [x] The stage holds a Level of +6 dB under the ceiling: `output_safety_holds_a_level_turned_up`.
-- [x] An assignment moves it: `an_assignment_moves_level`.
+- [x] An assignment moves it: `an_assignment_moves_level`, and a moving one in the same frame: `a_moving_assignment_reaches_level_in_the_same_frame`.
+- [x] A saved Level plays from the first frame, with no glide: `a_saved_level_plays_from_the_first_frame`.
+- [x] An edit elsewhere leaves it where it is: `an_edit_leaves_level_where_it_is`.
+- [x] Each Audio Out has its own: `each_audio_out_has_its_own_level`.
 
 ## Out of scope
 
