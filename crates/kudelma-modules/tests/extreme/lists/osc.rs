@@ -61,7 +61,7 @@ const ADDITIVE_DRIFTS: &str = "A huge phase is a real jump of the phase. With Dr
                                partials sit a little apart from where a clean render has them (sound-sources.md, \
                                Additive oscillator, rules 4 and 6).";
 
-/// Why a huge `in` or `strike` leaves the Modal Resonator ringing.
+/// Why a huge `in` or `strike` leaves the Resonant Body ringing.
 const MODAL_RINGS: &str = "A huge strike is a real rising edge, and a huge input, held at the filters' ringing \
                            limit, really excites the modes, so the body rings for its decay time, 1.5 s by default \
                            (sound-sources.md, Modal resonator, rules 1 and 8).";

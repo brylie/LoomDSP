@@ -1,7 +1,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `core.field.voronoi`: the probe sweeps across the
+/// Reference render for `core.field.drifting-cells`: the probe sweeps across the
 /// plane and around its wrap while 12 seed points wander fast, so Cell, Edge,
 /// and Cross all move. Only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, which
 /// IEEE 754 rounds the same way everywhere, so every platform gives the same

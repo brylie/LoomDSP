@@ -9,7 +9,7 @@ How the engine decides which cables carry stereo, and what modules do with it, s
 - **Background:** [Stereo cables](../learn/stereo-cables.md): why copies, how each signal type downmixes, why a downmix can cancel. [Hot patching](../learn/hot-patching.md): why a cold copy 1 clicks.
 - **Prior art:** Eurorack patches stereo as two cables and dual modules. VCV Rack carries several channels on one cable and lets each module decide what to do with them. Bitwig Grid works in stereo by default. Named only to explain the trade-offs; the rules below are our own.
 - **Issues:** #23, #203 (new paths without a cold start)
-- **Code:** `crates/kudelma-core/src/descriptor.rs` (`Channels` in `descriptor/port.rs`), `compile.rs` (downmixes in `compile/inputs.rs`, the keys that carry state across swaps in `compile/keys.rs`), `module.rs`, and `engine.rs`; Join and Split in `crates/kudelma-modules/src/mix.rs`; the stereo tool in `mix/pan.rs` (with the strip it shares with the Stereo Mixer in `mix/strip.rs`), `mix/width.rs`, and `mix/mid_side.rs`.
+- **Code:** `crates/kudelma-core/src/descriptor.rs` (`Channels` in `descriptor/port.rs`), `compile.rs` (downmixes in `compile/inputs.rs`, the keys that carry state across swaps in `compile/keys.rs`), `module.rs`, and `engine.rs`; Stereo Join and Stereo Split in `crates/kudelma-modules/src/mix.rs`; the stereo tool in `mix/pan.rs` (with the strip it shares with the Stereo Mixer in `mix/strip.rs`), `mix/width.rs`, and `mix/mid_side.rs`.
 
 ## Goal
 
@@ -118,15 +118,15 @@ How the canvas shows a stereo cable is FR-CANVAS-12 (M2). See Open points.
 
 20. **Audio Out has one `Stereo` input, `in`,** in place of `left` and `right`. A mono cable plays on both sides, through rule 12. *Why:* one stereo cable to the output is the natural end of a stereo chain. The mono case behaves as before, and costs nothing.
 
-21. **Join and Split are the first stereo modules,** built in M1 from MT-MIX-03. Join takes two mono inputs (`Stereo` output). Split takes one `Stereo` input and has a mono output per side. *Why:* with one stereo input on Audio Out, a player with separate left and right signals needs Join. Join is also the smallest module that makes stereo, so the feature can be heard and tested. Split gives back the case that a downmix cannot: reading one side on purpose.
+21. **Stereo Join and Stereo Split are the first stereo modules,** built in M1 from MT-MIX-03. Stereo Join takes two mono inputs (`Stereo` output). Stereo Split takes one `Stereo` input and has a mono output per side. *Why:* with one stereo input on Audio Out, a player with separate left and right signals needs Stereo Join. Stereo Join is also the smallest module that makes stereo, so the feature can be heard and tested. Stereo Split gives back the case that a downmix cannot: reading one side on purpose.
 
-22. **A meter on a stereo output shows both channels. A scope and a spectrum show the mean of the two sides,** the same downmix rule 11 gives audio, whatever the output's type. *Why:* level is where the sides most often differ, and a player checks it per side. A scope trace is for shape, and one trace is easier to read. A scope of a signal whose sides are opposite shows a flat line, like any downmix (see the explainer). To see one side, probe a Split output.
+22. **A meter on a stereo output shows both channels. A scope and a spectrum show the mean of the two sides,** the same downmix rule 11 gives audio, whatever the output's type. *Why:* level is where the sides most often differ, and a player checks it per side. A scope trace is for shape, and one trace is easier to read. A scope of a signal whose sides are opposite shows a flat line, like any downmix (see the explainer). To see one side, probe a Stereo Split output.
 
 23. **A port's hover text says "Stereo" when its cable is stereo,** until FR-CANVAS-12 (M2) draws stereo cables. *Why:* the player needs some way to see a width the engine chose for them.
 
 ### The stereo tool (MT-MIX-03)
 
-Join and Split are in rule 21. The stereo tool has four more modules. Each has a `Stereo` port, so none is ever copied (rule 5), and a mono cable into a stereo input costs nothing (rule 12). **Status:** Agreed, M3 (navigator, 2026-12-08), [#992](https://github.com/brylie/LoomDSP/issues/992).
+Stereo Join and Stereo Split are in rule 21. The stereo tool has four more modules. Each has a `Stereo` port, so none is ever copied (rule 5), and a mono cable into a stereo input costs nothing (rule 12). **Status:** Agreed, M3 (navigator, 2026-12-08), [#992](https://github.com/brylie/LoomDSP/issues/992).
 
 **Pan** `core.mix.pan`: places a sound between left and right.
 
@@ -165,7 +165,7 @@ Join and Split are in rule 21. The stereo tool has four more modules. Each has a
 
 - **Split:** `mid = (L + R)/2`, `side = (L − R)/2`. **Join:** `L = mid + side`, `R = mid − side`. A Split then a Join gives the input back within one rounding step.
 - *Why the factor 1/2, not 1/√2:* the mid is then the same mean a stereo cable downmixes to (rule 11), so the mid of a mono source is the source itself.
-- *Why two mono cables, as Split and Join have, not mid and side on one stereo cable:* a stereo cable means left and right everywhere else. A meter, a downmix, or Audio Out would read mid and side as sides. Two mono cables say what they carry, and any mono module can work on one part, such as a filter on the side only.
+- *Why two mono cables, as Stereo Split and Stereo Join have, not mid and side on one stereo cable:* a stereo cable means left and right everywhere else. A meter, a downmix, or Audio Out would read mid and side as sides. Two mono cables say what they carry, and any mono module can work on one part, such as a filter on the side only.
 
 **Faces:** levels, for all four, when that archetype is built ([module faces](module-faces.md), [#951](https://github.com/brylie/LoomDSP/issues/951)). The explainer is [Mid and side](../learn/stereo-cables.md#mid-and-side).
 
@@ -175,7 +175,7 @@ Join and Split are in rule 21. The stereo tool has four more modules. Each has a
 
 ### State of copy 1
 
-25. **Copy 1 takes copy 0's state at the swap.** `Module` gets an optional method, `fn copy_state_from(&mut self, other: &dyn Module) -> bool`, whose default returns `false`. At the swap that first runs copy 1, after its parameters are set and before it first processes, the engine calls `copy1.copy_state_from(copy0)`. A module that implements it downcasts `other` to its own type (through `Module::as_any`, provided for every module by a blanket implementation), copies every field that changes while it runs, including parameter smoothing, and returns `true`. It returns `false` when `other` is another type. *Why:* measured with the SVF and the same signal on both sides, a cold copy 1 is off by -2 to -24 dB for 1 to 20 ms, and a crossfade only scales that down. Copied state makes the right side bit-identical to the left. See the [live patching spec](live-patching.md), rule 6, and ADR-0022.
+25. **Copy 1 takes copy 0's state at the swap.** `Module` gets an optional method, `fn copy_state_from(&mut self, other: &dyn Module) -> bool`, whose default returns `false`. At the swap that first runs copy 1, after its parameters are set and before it first processes, the engine calls `copy1.copy_state_from(copy0)`. A module that implements it downcasts `other` to its own type (through `Module::as_any`, provided for every module by a blanket implementation), copies every field that changes while it runs, including parameter smoothing, and returns `true`. It returns `false` when `other` is another type. *Why:* measured with the Multimode Filter and the same signal on both sides, a cold copy 1 is off by -2 to -24 dB for 1 to 20 ms, and a crossfade only scales that down. Copied state makes the right side bit-identical to the left. See the [live patching spec](live-patching.md), rule 6, and ADR-0022.
 
 26. **`copy_state_from` follows the rules for `process`:** no allocation, no locks, no waiting. Buffers are copied into the ones copy 1 already has, which have the same size because both copies were built with the same `ModuleConfig`. Copy 1 starts from reset only when the method returns `false`. Every built-in module with state implements it. *Why:* it runs on the audio thread (hard rule 1). A module that skips it still works, with a cold right side.
 
@@ -199,11 +199,11 @@ Join and Split are in rule 21. The stereo tool has four more modules. Each has a
 - [x] Given a Selector on a stereo signal, loaded as stereo or turning stereo while it plays, then both sides make the same picks, unless a stereo modulation source is assigned to one of its parameters.
 - [x] Given each example patch, updated to Audio Out's `in` port, when it loads, then it gives bit-identical output to the patch before this change.
 - [x] Given a mono cable into Audio Out, then both sides of the device output carry it.
-- [x] Given two mono signals through Join and then Split, then each Split output is bit-identical to the signal that went in on that side.
+- [x] Given two mono signals through Stereo Join and then Stereo Split, then each Stereo Split output is bit-identical to the signal that went in on that side.
 - [x] Given a probe on a stereo output, then the meter reports each channel, and the scope shows `(left + right) / 2`.
 - [x] Given a stereo cable into a port, when the player hovers it, then the hover text says "Stereo". (Manual check.)
 - [x] Given a descriptor with `Downmix` on an output, or a module with a `Stereo` port and a `PerChannel` input, then the registry rejects it.
-- [x] (Rules 25 to 27.) Given a running SVF that turns stereo, with the same signal on both sides, then its right output is bit-identical to its left from the first frame after the swap, and the `no_alloc` tests pass.
+- [x] (Rules 25 to 27.) Given a running Multimode Filter that turns stereo, with the same signal on both sides, then its right output is bit-identical to its left from the first frame after the swap, and the `no_alloc` tests pass.
 - [x] (Rules 25 and 26.) Given each built-in module with state, except seeded modules covered by rule 27, other than the exceptions of rule 15, which are covered here (Selector, the Distributor, and Voice spread), when the harness runs it for N frames, copies its state into a new instance, and runs both on, then both outputs are bit-identical from frame N. (`Harness::check_copy_state`, `kudelma-modules/tests/copy_state.rs`; no allocation in `no_alloc.rs`. The engine calls it at the schedule swap.)
 - [x] (Rule 27.) Given a seeded module that turns stereo, other than the exceptions of rule 15 (Selector, the Distributor, and Voice spread), then its left and right outputs differ after the swap, and are the same on every run.
 - [x] (Stereo tool.) Pan: a mono cable follows the constant-power law and a stereo cable the balance, the law glides over the cable fade, the `pan` jack adds after the assignments and is clamped, and the Stereo Mixer's reference render is bit-identical after the strip it shares moved out. Tests: `stereo_tools::pan_*`, `the_pan_jack_adds_and_is_clamped`, and the shared strip's glide in `stereo_mixer::a_change_of_width_glides_over_the_cable_fade`; references `pan`, `stereo_mixer`.
@@ -220,7 +220,7 @@ The compiler, engine, module, no-allocation and UI tests cover the cases above. 
 - **Polyphony** (FR-SIG-08, M2). Voice count is another dimension, decided with voice allocation.
 - **Choosing a width by hand,** such as forcing a cable mono. A player who wants that patches through a downmix input or a stereo tool.
 - **Mid/side cables.** Mid/side is a conversion a module does ([the stereo tool](#the-stereo-tool-mt-mix-03)), not a cable width.
-- **Other stereo modules,** such as a stereo reverb. Each follows the catalogue. The Stereo Mixer is in [p1-modules.md](p1-modules.md#stereo-mixer-coremixstereo). Join and Split (rule 21) and the stereo tool are in scope.
+- **Other stereo modules,** such as a stereo reverb. Each follows the catalogue. The Stereo Mixer is in [p1-modules.md](p1-modules.md#stereo-mixer-coremixstereo). Stereo Join and Stereo Split (rule 21) and the stereo tool are in scope.
 - **Cable styles for stereo** (FR-CANVAS-12, M2).
 
 ## Open points

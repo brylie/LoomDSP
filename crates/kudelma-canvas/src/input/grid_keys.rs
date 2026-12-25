@@ -44,7 +44,8 @@ pub fn grab_hint(shows: crate::GridAttribute) -> &'static str {
 pub(crate) const VALUE_STEP: f32 = 0.01;
 /// What an arrow adds with Shift held: 0.1%.
 const FINE_STEP: f32 = 0.001;
-/// What Page Up and Page Down add during a grab: 10%.
+/// What Page Up and Page Down add during a grab: 10%, which is 6 dB of a
+/// bar's 60.
 const PAGE_STEP: f32 = 0.1;
 
 /// A cell's value one step up or down: 1%, as an arrow moves a grabbed
@@ -99,6 +100,44 @@ impl CanvasModel<'_> {
             step: step.min(drawn - 1),
             grab: false,
         })
+    }
+
+    /// How much an arrow changes the grabbed cell of `widget`, or a finer
+    /// step with Shift held: what its view shows, or a bar's decibels.
+    fn arrow_size(&self, module: u32, widget: usize, fine: bool) -> f32 {
+        if self.grid_bars(module, widget) {
+            super::grid_input::arrow_by(fine)
+        } else {
+            let step = if fine { FINE_STEP } else { VALUE_STEP };
+            self.grid_shows(module, widget).arrow_step(step)
+        }
+    }
+
+    /// The cell the arrow `key` goes to from `cell`, on the grid `view`.
+    /// `None` at the grid's edge.
+    fn arrow_cell(
+        &self,
+        (module, widget): (u32, usize),
+        view: &crate::data_view::GridView,
+        cell: GridFocus,
+        key: &Key,
+    ) -> Option<GridFocus> {
+        let (lane, step, lanes) = (cell.lane, cell.step, view.lanes.len());
+        // With one lane in blocks, the cell over or under this one is a
+        // block's steps away.
+        let block = (lanes == 1 && view.blocks() > 1).then(|| view.columns());
+        let (lane, step) = match (key, block) {
+            (Key::Up, Some(by)) => (lane, step.checked_sub(by)?),
+            (Key::Down, Some(by)) => {
+                let under = step + by;
+                (lane, (under < self.grid_drawn(module, widget, lane)).then_some(under)?)
+            }
+            (Key::Up, None) => (lane.checked_sub(1)?, step),
+            (Key::Down, None) => ((lane + 1 < lanes).then_some(lane + 1)?, step),
+            (Key::Left, _) => (lane, step.checked_sub(1)?),
+            _ => (lane, step + 1),
+        };
+        self.drawn_cell(module, widget, lane, step)
     }
 
     /// A key on a focused step grid. True if the grid used it.
@@ -213,33 +252,11 @@ impl CanvasModel<'_> {
             named @ (Key::Up | Key::Down | Key::Left | Key::Right) if !command => {
                 if cell.grab {
                     let up = matches!(named, Key::Up | Key::Right);
-                    let size = shows.arrow_step(if modifiers.shift { FINE_STEP } else { VALUE_STEP });
+                    let size = self.arrow_size(module, widget, modifiers.shift);
                     let by = if up { size } else { -size };
                     self.step_value((module, widget), cell, held.map(|c| c.value), by, now, out);
                 } else {
-                    // With one lane in blocks, the cell over or under this
-                    // one is a block's steps away.
-                    let block = (lanes == 1 && view.blocks() > 1).then(|| view.columns());
-                    let next = match named {
-                        Key::Up if block.is_some() => block
-                            .and_then(|by| step.checked_sub(by))
-                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
-                        Key::Down if block.is_some() => block
-                            .map(|by| step + by)
-                            .filter(|&step| step < self.grid_drawn(module, widget, lane))
-                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
-                        Key::Up => lane
-                            .checked_sub(1)
-                            .and_then(|lane| self.drawn_cell(module, widget, lane, step)),
-                        Key::Down => (lane + 1 < lanes)
-                            .then(|| self.drawn_cell(module, widget, lane + 1, step))
-                            .flatten(),
-                        Key::Left => step
-                            .checked_sub(1)
-                            .and_then(|step| self.drawn_cell(module, widget, lane, step)),
-                        _ => self.drawn_cell(module, widget, lane, step + 1),
-                    };
-                    go(state, out, next);
+                    go(state, out, self.arrow_cell((module, widget), view, cell, key));
                 }
                 true
             }
@@ -441,6 +458,14 @@ impl CanvasModel<'_> {
             return Some(marks);
         }
         let bound = view.cell_rect(place, cell.lane, cell.step).expand(-within);
+        // A bar's ring lies on the well, in the gaps beside the bar, so it
+        // needs no band to part it from a cell's frame.
+        if data.is_bars() {
+            let bound = crate::data_view::bars::focus_ring(bound, p);
+            let ring = super::overlay::marks::ring(bound, controls.cell_radius, width, colour);
+            marks.shapes.push(ring);
+            return Some(marks);
+        }
         let radius = (controls.cell_radius + controls.cell_inset - within).max(0.0);
         let round = |by: f32| (radius - by).max(0.0);
         marks.shapes = vec![
@@ -466,6 +491,9 @@ impl CanvasModel<'_> {
         let (module, widget) = state.focus.control()?;
         if self.crossings_of(module, widget).is_some() {
             return Some(super::crossing_keys::keys_hint(cell.grab, self.learn.is_some()));
+        }
+        if cell.grab && self.grid_bars(module, widget) {
+            return Some(super::BARS_GRAB_HINT);
         }
         if cell.grab {
             return Some(grab_hint(self.grid_shows(module, widget)));

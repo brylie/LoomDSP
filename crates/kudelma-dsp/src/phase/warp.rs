@@ -131,6 +131,40 @@ pub fn mirror(phase: f32) -> f32 {
     out(1.0 - (2.0 * place(phase) - 1.0).abs())
 }
 
+/// Up to the top and back, with the way back starting at the place `at`, from
+/// 0 to 1. Each part reaches from end to end, so a shorter one runs faster.
+/// The output never wraps, except at the two ends of `at`.
+///
+/// Three places are exact, bit for bit. The middle is [`mirror`]. At 1 the
+/// phase only runs forward, so it is the wrapped input. At 0 it only runs
+/// backward, and an input of 0 stays 0, so the cycles still line up. An `at`
+/// outside 0 to 1 is held at the end, and NaN counts as the middle.
+///
+/// ```
+/// use kudelma_dsp::phase::warp::turn;
+///
+/// // Three quarters of the cycle go up, and the last quarter comes back.
+/// assert_eq!(turn(0.375, 0.75), 0.5);
+/// assert_eq!(turn(0.875, 0.75), 0.5);
+/// assert_eq!(turn(0.25, 0.0), 0.75);
+/// ```
+#[inline]
+#[must_use]
+pub fn turn(phase: f32, at: f32) -> f32 {
+    if at == 0.5 || at.is_nan() {
+        return mirror(phase);
+    }
+    let p = place(phase);
+    if at >= 1.0 {
+        p as f32
+    } else if at <= 0.0 {
+        wrap(1.0 - p as f32)
+    } else {
+        let at = f64::from(at);
+        out(if p < at { p / at } else { (1.0 - p) / (1.0 - at) })
+    }
+}
+
 /// The phase as a place in the cycle. NaN and infinity give 0.
 #[inline]
 fn place(phase: f32) -> f64 {

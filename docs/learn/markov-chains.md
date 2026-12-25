@@ -3,8 +3,8 @@
 How a table of "what followed what" can play a melody that sounds like the one it learned from but never quite repeats, why counting moves is all it takes to fill the table, and how a table can start from what melodies in general do. For musicians and developers who are new to generative melody.
 
 - **Kind:** explainer.
-- **Used by:** [Generators specification](../design/generators.md#markov-mt-seq-10).
-- **Code:** the styles in `kudelma_theory::melody` ([`crates/kudelma-theory/src/melody.rs`](../../crates/kudelma-theory/src/melody.rs)), the module `core.seq.markov` in [`crates/kudelma-modules/src/gate/markov.rs`](../../crates/kudelma-modules/src/gate/markov.rs), and the table `kudelma_dsp::markov::Chain` in [`crates/kudelma-dsp/src/markov.rs`](../../crates/kudelma-dsp/src/markov.rs).
+- **Used by:** [Generators specification](../design/generators.md#melody-chain-mt-seq-10).
+- **Code:** the styles in `kudelma_theory::melody` ([`crates/kudelma-theory/src/melody.rs`](../../crates/kudelma-theory/src/melody.rs)), the module `core.seq.melody-chain` in [`crates/kudelma-modules/src/gate/markov.rs`](../../crates/kudelma-modules/src/gate/markov.rs), and the table `kudelma_dsp::markov::Chain` in [`crates/kudelma-dsp/src/markov.rs`](../../crates/kudelma-dsp/src/markov.rs).
 
 ## The idea
 
@@ -43,22 +43,22 @@ A table filled from nothing plays nothing, and a table filled from random notes 
 
 Multiply the three together and you get a chance for every move: from the note now, how likely is each note in the register? That is a Markov table too, but filled from theory instead of from one tune. Temperley found that this simple product predicts real melodies nearly as well as tables with thousands of counts.
 
-How tight each habit is depends on the music. Hymn tunes move in the smallest steps and stay in the narrowest range; classical themes leap more and roam wider. Markov's styles (Folk, Hymn, Song, and Wide) use the sizes Temperley measured in each kind of music. **Even** turns the habits off, so every note of the range is equally likely. Play Even, then Folk, and you hear what the habits add.
+How tight each habit is depends on the music. Hymn tunes move in the smallest steps and stay in the narrowest range; classical themes leap more and roam wider. Melody Chain's styles (Folk, Hymn, Song, and Wide) use the sizes Temperley measured in each kind of music. **Even** turns the habits off, so every note of the range is equally likely. Play Even, then Folk, and you hear what the habits add.
 
 A key is not a style. Major, minor, and dorian lines move by the same habits; only their notes differ, and those come from the patch scale.
 
 ### Theory first, then what you play
 
-When Markov learns, each move you play adds one count on top of the style. **Weight** says how many moves the style is worth: at 16, sixteen moves you played out of a note count as much as the style, so the line slowly takes on your habits. At 0, a note you have played from follows only you. Clear takes the line back to the style alone. Statisticians call this a prior: what you believe before you hear anything, which the evidence then shifts (A. Gelman and others, *Bayesian Data Analysis*, 2013).
+When Melody Chain learns, each move you play adds one count on top of the style. **Weight** says how many moves the style is worth: at 16, sixteen moves you played out of a note count as much as the style, so the line slowly takes on your habits. At 0, a note you have played from follows only you. Clear takes the line back to the style alone. Statisticians call this a prior: what you believe before you hear anything, which the evidence then shifts (A. Gelman and others, *Bayesian Data Analysis*, 2013).
 
 ## What the table cannot do
 
 - **It has no memory past one note.** A phrase that rises for four notes and then falls can turn round after any note, because each move only knows the note before it. Longer phrases need a higher order, which looks at two or more notes back. Its table grows fast.
-- **Its notes are the register's.** Markov plays the scale's notes between Lowest and Lowest plus Span. A note you play outside the range is moved by octaves into it, and a note between scale notes is learned as the nearest one.
+- **Its notes are the register's.** Melody Chain plays the scale's notes between Lowest and Lowest plus Span. A note you play outside the range is moved by octaves into it, and a note between scale notes is learned as the nearest one.
 
 ## In Kudelma
 
-The module **Markov** plays its style from the first step, in the patch scale, and follows a key change at its next step. While **Learn** is on, each note on its `played` gate adds one move from the note before. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on. Open the example `markov-learner.ron` to hear Folk, with moves learned from the built-in Changing melody on top.
+The module **Melody Chain** plays its style from the first step, in the patch scale, and follows a key change at its next step. While **Learn** is on, each note on its `played` gate adds one move from the note before. What it learns is not saved yet: closing or reopening the patch, or Panic, forgets it, and the style plays on. Open the example `markov-learner.ron` to hear Folk, with moves learned from the built-in Changing melody on top.
 
 C. Ames surveys the use of Markov chains for melody in "The Markov Process as a Compositional Model: A Survey and Tutorial" (*Leonardo* 22, 1989).
 

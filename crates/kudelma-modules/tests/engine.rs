@@ -93,7 +93,7 @@ fn output_does_not_depend_on_host_buffer_size() {
 
 #[test]
 fn feedback_fm_recovers_after_extreme_settings() {
-    // #121: the feedback Scale's factor 10 and offset 10 push the loop's
+    // #121: the feedback Depth and Offset's depth 10 and offset 10 push the loop's
     // pitch past the range of f32 Hz. The sound must come back when the
     // knobs do, and no NaN may reach the host on the way.
     let mut parts = load("fm-feedback.ron");
@@ -174,7 +174,7 @@ fn final_output_is_clipped_and_never_non_finite() {
     c.set(shift, param!(level::SCALE, "offset"), 1.0).unwrap();
     c.set_range(scale, 0, kudelma_core::ParamRange::new(-10.0, 10.0))
         .unwrap();
-    c.set(scale, param!(level::SCALE, "factor"), 10.0).unwrap();
+    c.set(scale, param!(level::SCALE, "depth"), 10.0).unwrap();
     c.connect_ports(shift, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
         .unwrap();
     c.connect_ports(scale, output!(level::SCALE, "out"), shift, input!(level::SCALE, "in"))
@@ -193,10 +193,7 @@ fn final_output_is_clipped_and_never_non_finite() {
     );
 
     // The loop recovers when its gain falls: x = 0.1 * (x + 1) settles at 1/9.
-    parts
-        .controller
-        .set(scale, param!(level::SCALE, "factor"), 0.1)
-        .unwrap();
+    parts.controller.set(scale, param!(level::SCALE, "depth"), 0.1).unwrap();
     let (left, _) = render(&mut parts, 4_800, 128, &[]);
     let settled = left[4_799];
     assert!((settled - 1.0 / 9.0).abs() < 1e-4, "the loop recovers: {settled}");
@@ -269,9 +266,9 @@ fn edits_during_playback_do_not_change_the_sound() {
                 let gain = c.add_module(&level::SCALE).unwrap();
                 c.connect_ports(noise, output!(osc::NOISE, "out"), gain, input!(level::SCALE, "in"))
                     .unwrap();
-                // A Scale at factor 0 that feeds nothing: the graph
+                // A Depth and Offset at depth 0 that feeds nothing: the graph
                 // changes, the sound must not.
-                c.set(gain, param!(level::SCALE, "factor"), 0.0).unwrap();
+                c.set(gain, param!(level::SCALE, "depth"), 0.0).unwrap();
                 extra.push((noise, gain));
             }
             2 => {
@@ -470,12 +467,12 @@ fn removing_a_probe_or_its_module_stops_telemetry() {
     assert!(parts.controller.add_probe(missing, ProbeKind::Meter).is_err());
 }
 
-/// Checks that `core.fx.delay-line` in a feedback loop without an explicit
+/// Checks that `core.fx.simple-delay` in a feedback loop without an explicit
 /// `core.route.one-sample-delay` gets 1 compiler-inserted unit delay and renders
 /// identically across host buffer sizes 1, 32, 77, and 1024.
 #[test]
 fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
-    // docs/design/delay.md, rule 10: `core.fx.delay-line` is a normal DSP module,
+    // docs/design/delay.md, rule 10: `core.fx.simple-delay` is a normal DSP module,
     // not a `UnitDelay`. A cable loop without an explicit `core.route.one-sample-delay`
     // gets a 1-sample unit delay inserted by the compiler, so the loop period
     // is `delay_samples + 1`.
@@ -486,7 +483,7 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
         };
         let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
         let c = &mut parts.controller;
-        let trig = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+        let trig = c.add_module(&phase::SCALE).unwrap();
         let add = c.add_module(&math::ADD).unwrap();
         let delay = c.add_module(&time::DELAY).unwrap();
         let feedback = c.add_module(&level::SCALE).unwrap();
@@ -494,14 +491,9 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
         // Default `time` is 0.2 s = 200 samples at 1,000 Hz (already settled).
         // With the inserted 1-sample unit delay on the return cable, echoes
         // are spaced by `200 + 1 = 201` samples.
-        c.set(feedback, param!(level::SCALE, "factor"), 0.5).unwrap();
-        c.connect_ports(
-            trig,
-            output!(phase::PHASE_TRIGGER, "trigger"),
-            add,
-            input!(math::ADD, "a"),
-        )
-        .unwrap();
+        c.set(feedback, param!(level::SCALE, "depth"), 0.5).unwrap();
+        c.connect_ports(trig, output!(phase::SCALE, "trigger"), add, input!(math::ADD, "a"))
+            .unwrap();
         c.connect_ports(add, output!(math::ADD, "out"), delay, input!(time::DELAY, "in"))
             .unwrap();
         c.connect_ports(delay, output!(time::DELAY, "out"), feedback, input!(level::SCALE, "in"))
@@ -524,7 +516,7 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
     assert_eq!(b32, b77, "32 vs 77");
     assert_eq!(b32, b1024, "32 vs 1024");
 
-    // `core.phase.trigger` fires 1.0 on frame 0 (bar start).
+    // The phase trigger fires 1.0 on frame 0 (bar start).
     // First pass through the 200-sample delay line arrives at frame 200 (1.0),
     // second pass after `200 + 1 = 201` samples at frame 401 (0.5),
     // third pass at frame 602 (0.25).
@@ -687,7 +679,7 @@ fn modulation_patch_differs_from_the_same_patch_without_assignments() {
 fn plucked_string_patch_rings_at_a3() {
     // docs/design/delay.md, Worked example: `plucked-string.ron` is tuned to
     // A3 (220 Hz at 48 kHz) once `time` (212.88 samples), `delay1` (1 sample),
-    // and the 3,500 Hz SVF low-pass phase delay (~4.28 samples) are summed.
+    // and the 3,500 Hz Multimode Filter low-pass phase delay (~4.28 samples) are summed.
     let mut parts = load_raw("plucked-string.ron");
     let note = [Note {
         note: 57,
@@ -721,7 +713,7 @@ fn plucked_string_patch_rings_at_a3() {
     );
 }
 
-/// Checks that `core.fx.delay-line` and `core.filter.all-pass` stay bounded and
+/// Checks that `core.fx.simple-delay` and `core.fx.diffuser` stay bounded and
 /// block-size invariant when modulated at audio rate through both the `time`
 /// input cable and wireless parameter assignments on `time` and `gain`.
 #[test]
@@ -751,7 +743,7 @@ fn delay_and_allpass_stay_bounded_and_block_invariant_under_audio_rate_modulatio
         c.set(mod_phase, param!(phase::PHASE, "tune"), 9.0).unwrap();
         let mod_osc = c.add_module(&osc::SINE).unwrap();
         let mod_scale = c.add_module(&level::SCALE).unwrap();
-        c.set(mod_scale, param!(level::SCALE, "factor"), 0.002).unwrap();
+        c.set(mod_scale, param!(level::SCALE, "depth"), 0.002).unwrap();
         c.connect_ports(
             mod_phase,
             output!(phase::PHASE, "phase"),
@@ -894,7 +886,7 @@ fn midi_note_runs_unconnected_and_a_noise_source_does_not() {
 }
 
 /// An engine running `max_block`-frame buffers with a Clock at 1/4 on the
-/// left output and a Phase Trigger on the bar phase on the right. The LFO in
+/// left output and a Phase Ratio's trigger on the bar phase on the right. The LFO in
 /// synced mode passes the bar phase on, since its phase input follows the
 /// transport. The fade-in has played and the transport has been reset, so
 /// the next frame is bar 1.
@@ -909,27 +901,17 @@ fn clock_against_bar(block: usize) -> EngineParts {
     let clock = c.add_module(&clock::CLOCK).unwrap();
     let lfo = c.add_module(&lfo::LFO).unwrap();
     c.set(lfo, param!(lfo::LFO, "sync"), 1.0).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(clock, output!(clock::CLOCK, "trigger"), join, input!(mix::JOIN, "left"))
         .unwrap();
-    c.connect_ports(
-        lfo,
-        output!(lfo::LFO, "phase"),
-        bar,
-        input!(phase::PHASE_TRIGGER, "phase"),
-    )
-    .unwrap();
-    c.connect_ports(
-        bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
-        join,
-        input!(mix::JOIN, "right"),
-    )
-    .unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "phase"), bar, input!(phase::SCALE, "phase"))
+        .unwrap();
+    c.connect_ports(bar, output!(phase::SCALE, "trigger"), join, input!(mix::JOIN, "right"))
+        .unwrap();
     c.commit().unwrap();
     // Play past the fade-in, which runs even with the safety stage off.
     render(&mut parts, 1_024, block, &[]);

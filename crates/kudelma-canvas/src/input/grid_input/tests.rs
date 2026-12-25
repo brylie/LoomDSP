@@ -523,6 +523,20 @@ fn a_cell_hovers_with_what_it_holds() {
     );
 }
 
+/// On a grid whose cells are partials, a cell hovers as one.
+#[test]
+fn a_partials_cell_hovers_as_a_partial() {
+    let scene = scene();
+    let selected = BTreeSet::new();
+    let mut views = views();
+    let mut data = views.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.unit = crate::GridUnit::Partial;
+    views.set(TILE, GRID_WIDGET, data);
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let words = hover_words(&canvas, cell(&canvas, VALUE, 2, Vector::ZERO)).unwrap().1;
+    assert_eq!(words.as_deref(), Some("Partial 3 of 4, 0.50"));
+}
+
 /// The hints the canvas reported among `events`.
 fn hints(events: &[CanvasEvent]) -> Vec<Option<&'static str>> {
     events

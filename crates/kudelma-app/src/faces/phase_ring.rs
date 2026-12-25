@@ -1,13 +1,13 @@
 //! The phase ring face in the app (module-faces.md, Which phase ring is
 //! which; G18 to G21): its picture from the descriptor and the node, on
-//! change; and its phases, step, lamp, and words from the readings, live.
+//! change; and its phases, step, and words from the readings, live.
 //!
 //! **Where each phase comes from.** An output's phase from the probe on
 //! that output. A phase input with a cable from the probe on the output it
 //! comes from; with none, from the probe on the transport's bar phase,
 //! which every unpatched phase input of these modules reads (ADR-0043).
 //! Euclidean Rhythm's step in Clock mode with no cable in its phase input,
-//! and Phase Trigger's lamp, from their display values.
+//! from its display value.
 
 #![expect(
     clippy::disallowed_methods,
@@ -32,13 +32,11 @@ pub(crate) struct RingInputs {
     /// Euclidean Rhythm's step in Clock mode, counted from 1; 0 before the
     /// first.
     pub step: Option<f32>,
-    /// Phase Trigger's lamp, from 0 to 1, as the light thread holds it.
-    pub lamp: Option<f32>,
     /// Whether the phase it makes runs, from Clock to Phase's `running`
     /// output.
     pub running: Option<bool>,
     /// True when the phase input has no cable, so it reads the bar phase,
-    /// whether or not a reading has come: Phase Scale counts its meeting
+    /// whether or not a reading has come: Phase Ratio counts its meeting
     /// point in bars then.
     pub from_bar: bool,
     /// True when the phase input has a cable, which drives the module in
@@ -53,7 +51,7 @@ pub(super) fn wrap(phase: f32) -> f32 {
 
 /// What a ring of module `id` reads now: its input from the probe on the
 /// output its cable comes from, or from the bar phase's probe; its output
-/// from its own probe; its step and lamp from its display values.
+/// from its own probe; its step from its display value.
 pub(crate) fn inputs_now(
     controller: &Controller,
     id: ModuleId,
@@ -98,23 +96,21 @@ pub(crate) fn inputs_now(
         let index = face?.reads.iter().position(|r| *r == name)?;
         readings.reads.get(&(id.0, widget, index)).copied()
     };
-    let (step, lamp) = match *form {
-        RingForm::Euclid { step, .. } => (read(step), None),
-        RingForm::Trigger { fired, .. } => (None, read(fired)),
-        _ => (None, None),
+    let step = match *form {
+        RingForm::Euclid { step, .. } => read(step),
+        _ => None,
     };
     RingInputs {
         input,
         output,
         step,
-        lamp,
         running,
         from_bar,
         cabled,
     }
 }
 
-/// Phase Scale's meeting point: both rings are at 0 together every
+/// Phase Ratio's meeting point: both rings are at 0 together every
 /// `divide / gcd(multiply, divide)` cycles of the input, counted in bars
 /// when the input is the bar phase (module-faces.md, the phase ring's row:
 /// "Ratio and meeting point always").
@@ -181,14 +177,13 @@ pub(crate) fn picture(form: &RingForm, node: &Node) -> (RingPicture, Vec<HandleP
     };
     let picture = RingPicture {
         two: matches!(form, RingForm::Two { .. }),
-        reads: matches!(form, RingForm::Trigger { .. } | RingForm::Euclid { .. }),
+        reads: matches!(form, RingForm::Euclid { .. }),
         steps,
-        trigger: matches!(form, RingForm::Trigger { .. }),
     };
     (picture, shift_handles(node, None))
 }
 
-/// Phase Scale's multiply and divide, when `node` is a Phase Scale.
+/// Phase Ratio's multiply and divide, when `node` is a Phase Ratio.
 fn scale_ratio(node: &Node) -> Option<(f32, f32)> {
     let (multiply, divide) = (param!(phase::SCALE, "multiply"), param!(phase::SCALE, "divide"));
     multiply
@@ -214,10 +209,7 @@ fn shift_handles(node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
 /// What a ring shows live, and its handles' places, from what it reads.
 pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive, Vec<HandlePlace>) {
     let input = now.input.map(|(v, _)| wrap(v));
-    let mut live = RingLive {
-        lamp: now.lamp.unwrap_or(0.0),
-        ..RingLive::default()
-    };
+    let mut live = RingLive::default();
     match *form {
         RingForm::One { .. } => live.outer = now.output.map(wrap),
         RingForm::Two { .. } => {
@@ -228,7 +220,6 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
                 live.shift = Some([from, from + offset]);
             }
         }
-        RingForm::Trigger { .. } => live.outer = input,
         RingForm::Euclid { pattern, .. } => {
             let (count, _) = pattern(&node.params);
             let count = count.max(1) as usize;
@@ -248,7 +239,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
     (live, shift_handles(node, input))
 }
 
-/// The settings a ring says on focus: Phase Scale's ratio, Phase Shift's
+/// The settings a ring says on focus: Phase Ratio's ratio, Phase Shift's
 /// offset, and Euclidean Rhythm's rotation when it is not 0.
 fn settings(d: &ModuleDescriptor, node: &Node) -> Vec<String> {
     let rotation = param!(gate::EUCLID, "rotation");
@@ -297,9 +288,6 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
             words.extend(meeting(node, now.from_bar));
             words
         }
-        RingForm::Trigger { .. } => input(now)
-            .map(|input| vec![format!("{input}, fires at the wrap.")])
-            .unwrap_or_default(),
         RingForm::Euclid { pattern, .. } => {
             let (count, bits) = pattern(&node.params);
             let hits = bits.count_ones();
@@ -319,13 +307,13 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// True when the transport drives the ring at `widget` of module `id`:
 /// Clock's ring, a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
-/// directly or through a chain of Phase Reset, Reverse, Scale, and Shift,
+/// directly or through a chain of Phase Generator, Phase Ratio, and Phase Shift,
 /// each of which keeps the transport's timing and the wrap that shows it.
 /// Phase Mirror and Phase Warp are not in the chain: Mirror's phase never
 /// wraps, and a bent phase can be near 1 too briefly to be read there, so a
 /// ring after them could not tell how long its cycle is (module-faces.md,
 /// Reduced motion). Euclidean Rhythm in Clock mode with no phase cable
-/// counts a clock, not a phase, so it is never driven. Phase's own ring runs at its own frequency.
+/// counts a clock, not a phase, so it is never driven. Phase Generator's own ring runs at its own frequency.
 pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) -> bool {
     let graph = controller.graph();
     let Some(node) = graph.node(id) else {
@@ -347,9 +335,8 @@ pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) 
 fn input_is_driven(controller: &Controller, id: ModuleId, name: &str, depth: usize) -> bool {
     // The phase modules a ring follows back to the transport, by their
     // phase input.
-    const CHAIN: [InputKey; 4] = [
-        input!(phase::RESET, "phase"),
-        input!(phase::REVERSE, "phase"),
+    const CHAIN: [InputKey; 3] = [
+        input!(phase::PHASE, "phase"),
         input!(phase::SCALE, "phase"),
         input!(phase::SHIFT, "phase"),
     ];
@@ -367,11 +354,15 @@ fn input_is_driven(controller: &Controller, id: ModuleId, name: &str, depth: usi
         return false;
     };
     let d = source.descriptor;
+    // A trigger beside the phase is not a phase.
+    if d.outputs
+        .get(from.port)
+        .is_none_or(|p| p.signal != kudelma_core::SignalType::Phase)
+    {
+        return false;
+    }
     if d.id == kudelma_core::TRANSPORT_MODULE || d.id == clock::CLOCK.id {
-        return d
-            .outputs
-            .get(from.port)
-            .is_some_and(|p| p.signal == kudelma_core::SignalType::Phase);
+        return true;
     }
     depth < 16
         && CHAIN
@@ -458,10 +449,8 @@ impl RingSteps {
     /// a beat lasts at least the 250 ms step; on every other ring, every
     /// ring while the transport is stopped, and every ring when beats are
     /// faster than the step, the reading at each 250 ms boundary
-    /// (`boundary`). The ring's cycle is judged again at each of its wraps. Phase Trigger's lamp is never
-    /// held with the phases: it is the light thread's, which already holds
-    /// a firing 250 ms, so a firing mid-beat shows at once.
-    /// Whether the phase runs is never held either: a stop is said at once.
+    /// (`boundary`). The ring's cycle is judged again at each of its wraps.
+    /// Whether the phase runs is never held: a stop is said at once.
     pub(crate) fn step(
         &mut self,
         key: (u32, usize),
@@ -472,13 +461,13 @@ impl RingSteps {
         now: std::time::Instant,
     ) -> RingInputs {
         let beat_length = self.beat_length;
-        let (lamp, phase_runs) = (now_inputs.lamp, now_inputs.running);
+        let phase_runs = now_inputs.running;
         let held = self.rings.entry(key).or_insert_with(|| Held {
             shown: now_inputs.clone(),
             ..Held::default()
         });
-        // The ring's own phase: its input's, or the one ring's. A reversed
-        // phase wraps upward, so a wrap is a jump either way.
+        // The ring's own phase: its input's, or the one ring's. A phase that
+        // falls wraps upward, so a wrap is a jump either way.
         let phase = now_inputs.input.map(|(v, _)| wrap(v)).or(now_inputs.output.map(wrap));
         if let (Some(last), Some(phase)) = (held.last, phase)
             && (phase - last).abs() > 0.5
@@ -502,7 +491,6 @@ impl RingSteps {
             held.shown = now_inputs;
         }
         RingInputs {
-            lamp,
             running: phase_runs,
             ..held.shown.clone()
         }

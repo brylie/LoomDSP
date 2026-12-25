@@ -1,4 +1,4 @@
-# Quantise to Clock
+# Clock Quantise
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
@@ -47,7 +47,7 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time. 
 
 ## When to use it
 
-Use Quantise to Clock when an event arrives at any moment but should land on the beat or the bar: a button pressed by hand, a gate from another patch, a random trigger. The event waits, the Waiting light shows it, and it goes out on the next grid point.
+Use Clock Quantise when an event arrives at any moment but should land on the beat or the bar: a button pressed by hand, a gate from another patch, a random trigger. The event waits, the Waiting light shows it, and it goes out on the next grid point.
 
 With no cable in Phase the grid is the bar line, split into Steps parts: Steps 4 in 4/4 is each beat. Patch a phase to use its cycle instead. In Clock mode each clock is a grid point. A cable in Phase always wins over Source: it sets the grid in both modes, and Source and Clock are not used while it is connected. A gate keeps its length in whole grid steps: it rises on the grid point after it rises, and falls on the grid point after it falls. Reset drops an event that is waiting.
 

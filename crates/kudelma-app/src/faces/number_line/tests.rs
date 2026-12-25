@@ -167,13 +167,13 @@ fn each_number_line_says_its_line() {
         &mut c,
         &level::SCALE,
         &[
-            (param!(level::SCALE, "factor"), 0.5),
+            (param!(level::SCALE, "depth"), 0.5),
             (param!(level::SCALE, "offset"), 0.1),
         ],
     );
     assert_eq!(
         line(&c, id, &[0.4], 0.3, None),
-        "Scale number line. Factor 0.50, offset 0.10. In 0.40, out 0.30."
+        "Depth and Offset number line. Depth 0.50, offset 0.10. In 0.40, out 0.30."
     );
     let id = add(&mut c, &level::REMAP, &[]);
     assert_eq!(
@@ -226,7 +226,7 @@ fn remaps_rulers_are_its_own_range_ends() {
 }
 
 /// Scale's two rulers follow the offset's chosen range, so an offset on its
-/// wide range stays on the face, and never the factor's; they share that
+/// wide range stays on the face, and never the depth's; they share that
 /// one scale, so only the lower ruler labels its ticks (module-faces.md,
 /// G26; ADR-0072).
 #[test]
@@ -252,12 +252,12 @@ fn scales_rulers_follow_the_offsets_chosen_range() {
     assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
     c.set_range(id, offset, ParamRange::new(-1.0, 1.0)).unwrap();
     assert_eq!(ranges(&c), [[-1.0, 1.0]; 2], "back on the default range");
-    let factor = param!(level::SCALE, "factor").index();
-    c.set_range(id, factor, ParamRange::new(-10.0, 10.0)).unwrap();
+    let depth = param!(level::SCALE, "depth").index();
+    c.set_range(id, depth, ParamRange::new(-10.0, 10.0)).unwrap();
     assert_eq!(
         ranges(&c),
         [[-1.0, 1.0]; 2],
-        "the factor's range leaves the rulers alone"
+        "the depth's range leaves the rulers alone"
     );
 }
 
@@ -275,7 +275,7 @@ fn a_face_says_minus_and_never_minus_zero() {
 #[test]
 fn a_number_line_says_its_settings_with_and_without_a_reading() {
     let mut c = controller();
-    for setting in [param!(level::SCALE, "offset"), param!(level::SCALE, "factor")] {
+    for setting in [param!(level::SCALE, "offset"), param!(level::SCALE, "depth")] {
         let kind = setting.descriptor();
         let id = add(&mut c, kind, &[(setting, 0.1)]);
         let node = c.graph().node(id).unwrap();
@@ -288,7 +288,8 @@ fn a_number_line_says_its_settings_with_and_without_a_reading() {
             };
             let mut parts = value(node.descriptor, node.descriptor.face().unwrap().1, &form, node, 0).parts;
             parts.extend(live_words(node.descriptor, &form, node, &now));
-            let line = parts.join(" ").to_lowercase();
+            // The name of Depth and Offset has both settings' words in it.
+            let line = parts.join(" ").replace(node.descriptor.name, "").to_lowercase();
             assert_eq!(line.matches(setting.name()).count(), 1, "{kind}: {line}");
             assert!(line.contains("0.10"), "{kind}: {line}");
         }
@@ -587,7 +588,7 @@ fn param(ui: &Ui, id: u32, name: &str) -> f32 {
 }
 
 /// A number line's handle moves with every arrow as an arrow on its twin
-/// does, Shift finer: Scale's Offset (one handle), and Clamp's Low and High
+/// does, Shift finer: Depth and Offset's Offset (one handle), and Clamp's Low and High
 /// inside the face, which Enter enters (module-faces.md, Handles on the
 /// number line and the phase ring; ADR-0055).
 #[test]
@@ -636,7 +637,7 @@ fn a_number_lines_handles_move_as_their_twins_arrows() {
 const SCALE_TILE: u32 = 7;
 
 /// The example patch of number lines at 100%, the Full step, where a
-/// handle takes a press, with the pointer over Scale's face.
+/// handle takes a press, with the pointer over Depth and Offset's face.
 fn scale_at_full() -> (Ui, u32, crate::snapshot::Rect) {
     let mut ui = Ui::open("../../examples/dev/number-lines.ron");
     let scale = SCALE_TILE;
@@ -675,14 +676,14 @@ fn a_drag_on_scales_handle_moves_its_offset_and_not_the_tile() {
     let centre = kudelma_ui_core::Point::new(handle.x + handle.width / 2.0, handle.y + handle.height / 2.0);
     let at = super::super::tests::on_screen(&mut ui, centre);
     let place = ui.app().session.positions[&scale];
-    let (factor, before) = (param(&ui, scale, "factor"), param(&ui, scale, "offset"));
+    let (depth, before) = (param(&ui, scale, "depth"), param(&ui, scale, "offset"));
     ui.drag(at, kudelma_ui_core::Point::new(at.x - 30.0, at.y), 8);
     assert!(param(&ui, scale, "offset") < before, "left lowers the offset");
-    assert_eq!(param(&ui, scale, "factor"), factor, "the factor stays");
+    assert_eq!(param(&ui, scale, "depth"), depth, "the depth stays");
     assert_eq!(ui.app().session.positions[&scale], place, "the tile stays");
 }
 
-/// A drag on Scale's face away from its handle moves the tile and no
+/// A drag on Depth and Offset's face away from its handle moves the tile and no
 /// parameter.
 #[test]
 fn a_drag_on_scales_face_away_from_the_handle_moves_the_tile() {

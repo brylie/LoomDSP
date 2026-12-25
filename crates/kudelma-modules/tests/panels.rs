@@ -239,9 +239,9 @@ fn a_level_meter_on_the_filter_output_shows_the_drone() {
     }
 }
 
-/// A Clock Divide and a Phase Trigger fed by a MIDI Note gate, with the
+/// A Clock Divide and a Phase Wrap and Fold fed by a MIDI Note gate, with the
 /// divide firing on every trigger. The gate's rise is a one-sample trigger
-/// out of both, and its fall is one more out of the Phase Trigger.
+/// out of both, and its fall is one more out of the second.
 fn trigger_lights() -> (EngineParts, ModuleId, ModuleId) {
     let mut parts = kudelma_core::create_engine(
         kudelma_modules::registry(),
@@ -250,7 +250,7 @@ fn trigger_lights() -> (EngineParts, ModuleId, ModuleId) {
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
     let divide = c.add_module(&logic::DIVIDE).unwrap();
-    let phase = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let phase = c.add_module(&phase::WRAP).unwrap();
     c.set(divide, param!(logic::DIVIDE, "division"), 1.0).unwrap();
     c.connect_ports(
         note,
@@ -259,13 +259,8 @@ fn trigger_lights() -> (EngineParts, ModuleId, ModuleId) {
         input!(logic::DIVIDE, "clock"),
     )
     .unwrap();
-    c.connect_ports(
-        note,
-        output!(midi::NOTE_IN, "gate"),
-        phase,
-        input!(phase::PHASE_TRIGGER, "phase"),
-    )
-    .unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "gate"), phase, input!(phase::WRAP, "in"))
+        .unwrap();
     c.commit().unwrap();
     (parts, divide, phase)
 }
@@ -308,12 +303,11 @@ fn one_sample_triggers_light_trigger_lights() {
             block,
             &note(),
             phase,
-            display!(phase::PHASE_TRIGGER, "fired"),
+            display!(phase::WRAP, "fired"),
         );
-        // The first frame reads phase 0, which counts as a wrap. Then the
-        // gate's rise and fall.
+        // The gate's rise and fall each pass a whole number.
         let seen = lit(&fired);
-        assert_eq!(seen.len(), 3, "block {block}: {seen:?}");
-        assert!(seen[1] > NOTE_ON && seen[2] > NOTE_OFF, "block {block}: {seen:?}");
+        assert_eq!(seen.len(), 2, "block {block}: {seen:?}");
+        assert!(seen[0] > NOTE_ON && seen[1] > NOTE_OFF, "block {block}: {seen:?}");
     }
 }

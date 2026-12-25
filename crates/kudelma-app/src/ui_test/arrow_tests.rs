@@ -44,7 +44,7 @@ fn cutoff(ui: &Ui) -> f32 {
 fn cutoff_index(ui: &Ui) -> usize {
     let cutoff = param!(filter::SVF, "cutoff");
     let node = ui.app().session.controller.graph().node(ModuleId(FILTER)).unwrap();
-    assert!(cutoff.is_of(node.descriptor), "module {FILTER} is the SVF");
+    assert!(cutoff.is_of(node.descriptor), "module {FILTER} is the Multimode Filter");
     cutoff.index()
 }
 

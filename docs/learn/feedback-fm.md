@@ -5,11 +5,11 @@ Why a sine that modulates its own pitch is a clean, bright tone at low depth and
 - **Kind:** explainer.
 - **Used by:** [control ranges specification](../design/control-ranges.md), the example patch `patch-library/patches/fm-feedback.ron`.
 - **Related:** [Feedback loops and the unit delay](feedback-loops.md), [ADR-0002](../adr/0002-graph-execution-and-feedback.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md), [Pitch at 0.1 per octave](pitch.md), [Phase modulation and FM](phase-modulation.md).
-- **Code:** `core.osc.sine` (its own phase comes from the same code as `core.phase.generator`), `core.level.factor-offset`.
+- **Code:** `core.osc.sine` (its own phase comes from the same code as `core.phase.generator`), `core.level.depth-offset`.
 
 ## The patch
 
-In `fm-feedback.ron` the output of a sine goes through Scale and back into the same sine's pitch. The sine runs its own phase from that pitch, so the loop changes how fast its own phase turns. Scale's factor is the **feedback depth**.
+In `fm-feedback.ron` the output of a sine goes through Scale and back into the same sine's pitch. The sine runs its own phase from that pitch, so the loop changes how fast its own phase turns. Depth and Offset's depth is the **feedback depth**.
 
 ```
 note pitch ---> Add ---> Sine ---> out
@@ -31,7 +31,7 @@ Pitch on a cable is 0.1 per octave ([pitch explainer](pitch.md)). The sine's out
 | 1 | 1 | 10 |
 | 10 | 10 | 100 |
 
-A depth of 1 looks small on a knob. It sends the frequency of middle C (261.6 Hz) as low as 0.26 Hz and as high as 268 kHz. A depth of 10 asks for 100 octaves, which is a frequency no `f32` can hold. The sine's own phase, like a Phase module's, limits its step to 0.49 of a cycle per sample, so that the phase stays a number ([phase explainer](phase-and-cycles.md#why-more-than-05)). The limit protects the patch. It does not make the sound gentler.
+A depth of 1 looks small on a knob. It sends the frequency of middle C (261.6 Hz) as low as 0.26 Hz and as high as 268 kHz. A depth of 10 asks for 100 octaves, which is a frequency no `f32` can hold. The sine's own phase, like a Phase Generator's, limits its step to 0.49 of a cycle per sample, so that the phase stays a number ([phase explainer](phase-and-cycles.md#why-more-than-05)). The limit protects the patch. It does not make the sound gentler.
 
 ## 2. The loop has a one-sample delay
 
@@ -73,7 +73,7 @@ The other way to build feedback FM is to add the output to the **phase**, not th
 
 Phase feedback still gets brighter as depth rises, and at high depth it also turns rough. But its growth is linear, so a knob works over its whole range. Tomisawa's feedback FM patent (Yamaha, 1981) describes this method, and it is why a feedback knob on a classic FM synth is useful across its whole range.
 
-To build phase feedback in Kudelma, patch the sine's output through Scale into its own `phase_mod` input. The compiler puts the one-sample delay in the loop, as it does here. [Phase modulation and FM](phase-modulation.md) explains the `phase_mod` input.
+To build phase feedback in Kudelma, patch the sine's output through Depth and Offset into its own `phase_mod` input. The compiler puts the one-sample delay in the loop, as it does here. [Phase modulation and FM](phase-modulation.md) explains the `phase_mod` input.
 
 ## What to do about it
 

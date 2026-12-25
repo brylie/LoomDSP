@@ -74,15 +74,24 @@ impl CanvasModel<'_> {
             };
             // A turned grid says so at the tile's top right, where a POLY
             // badge would stand: "↻ 1" (panel-widgets.md, Crossing grid,
-            // Rotation).
+            // Rotation). On a surface, which has no module header over
+            // the grid, it goes in the grid's empty top left corner,
+            // right-aligned against the row headings, level with the column
+            // headings (Exposed on a surface).
             if value.turn.rotation > 0 {
                 let pad = style.canvas.header_pad;
-                let tile = module.bounds();
-                let anchor = Point::new(tile.x + tile.width - pad, tile.y + crate::scene::HEADER * 0.5);
+                let (anchor, width) = if view.on_surface {
+                    let corner = f32::from(HEADING_COLUMNS) * GRID;
+                    (Point::new(rect.x + corner - pad, rect.y + GRID * 0.5), corner * 0.5)
+                } else {
+                    let tile = module.bounds();
+                    let anchor = Point::new(tile.x + tile.width - pad, tile.y + crate::scene::HEADER * 0.5);
+                    (anchor, tile.width * 0.5)
+                };
                 painter.text(&one_line(
                     &turned_mark(value.turn.rotation),
                     crate::tile_text::BADGE_SIZE * zoom,
-                    tile.width * 0.5 * zoom,
+                    width * zoom,
                     Align::Right,
                     to_screen(anchor),
                     style.surfaces.text_dim,

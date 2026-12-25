@@ -53,7 +53,7 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 
 ## What it does
 
-Drive is a finished drive in one module: a low cut, a filter before the curve, the curve, filters after it, and level match, all set by one Mode list. It uses the [Shaper](core.distort.shaper.md)'s curves and anti-aliasing. The [design](../design/shapers.md#drive-mt-fx-14) has every rule, and [Distortion and aliasing](../learn/distortion-and-aliasing.md) explains the ideas.
+Drive is a finished drive in one module: a low cut, a filter before the curve, the curve, filters after it, and level match, all set by one Mode list. It uses the [Wave Shaper](core.distort.wave-shaper.md)'s curves and anti-aliasing. The [design](../design/shapers.md#drive-mt-fx-14) has every rule, and [Distortion and aliasing](../learn/distortion-and-aliasing.md) explains the ideas.
 
 ## Modes
 
@@ -78,7 +78,7 @@ Gentle to harsh. Each mode is a curve, a tilt off its centre, how hard it can be
 
 ## Aliasing
 
-A high tone at high drive folds back as tones that are not harmonics of the note, most in Tape, Warm, and Tube, whose smooth curves are driven far. Drive uses the Shaper's anti-aliasing, which lessens it; Mix below 100% lessens it more.
+A high tone at high drive folds back as tones that are not harmonics of the note, most in Tape, Warm, and Tube, whose smooth curves are driven far. Drive uses the Wave Shaper's anti-aliasing, which lessens it; Mix below 100% lessens it more.
 
 ## At low sample rates
 
@@ -111,5 +111,5 @@ Patch(
 
 ## See also
 
-- [Shaper](core.distort.shaper.md), for one curve with every setting open
+- [Wave Shaper](core.distort.wave-shaper.md), for one curve with every setting open
 - [Distortion and aliasing](../learn/distortion-and-aliasing.md)

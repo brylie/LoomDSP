@@ -3,17 +3,17 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser. Agreed, M3, for Multi-lane sequencer (2026-11-01; its rate per lane, outputs, length control, steps past the length, and line-up readout agreed with the navigator on Brylie's handover of 2026-12-13), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase shift, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser. Agreed, M3, for Multi-lane sequencer (2026-11-01; its rate per lane, outputs, length control, steps past the length, and line-up readout agreed with the navigator on Brylie's handover of 2026-12-13), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-13, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md), [Voices and polyphony](../learn/voices-and-polyphony.md), [Chords and voicings](../learn/chords-and-voicings.md).
 - **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby). Chord's shapes, inversions, and common tones between chords are standard tonal harmony: E. Aldwell, C. Schachter, and A. Cadwallader, *Harmony and Voice Leading*, 5th edition (2019); S. Kostka, D. Payne, and B. Almén, *Tonal Harmony*, 8th edition (2018), chapter 3.
-- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#679](https://github.com/brylie/LoomDSP/issues/679) (Chord), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
+- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#679](https://github.com/brylie/LoomDSP/issues/679) (Chord), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
 - **Code:** `crates/kudelma-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
 
 ## Goal
 
-> A steady clock drives my patch. A Chance module lets three of every four hats through, a Random module picks a new filter cutoff on each bar, and a Phase reset restarts my bar-length LFO when the chorus starts. When I reload the patch, the "random" parts play exactly as before.
+> A steady clock drives my patch. A Chance module lets three of every four hats through, a Random module picks a new filter cutoff on each bar, and a reset restarts my bar-length LFO when the chorus starts. When I reload the patch, the "random" parts play exactly as before.
 
 ## Rules for all modules here
 
@@ -66,23 +66,6 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Modulation** of the chance is through assignments (ADR-0014), not extra inputs.
 - **Reset** (rule 2) restarts the stream from the seed, so a bar or section trigger replays the same choices (kept, agreed with the maintainer, 2026-12-12). In Latch it also sets both outputs to 0 until the next rising edge.
 
-## Phase reset (MT-PHASE-04)
-
-`core.phase.reset`: restarts a phase at zero on a trigger.
-
-| | |
-|---|---|
-| Inputs | `phase` (phase, default **bar phase**), `reset` (trigger, default 0) |
-| Output | `phase` |
-| Parameters | none |
-| Panel | empty |
-
-- The output is `fract(input − offset)`. The offset starts at 0, so the input passes through unchanged. On a reset, the offset becomes the input's value on that frame, so the output is 0 there.
-- **After a reset, the output moves at the input's speed** (settled). *Why:* the module changes where a phase starts, not how fast it runs. A phase with its own rate is the Phasor's job (MT-PHASE-01).
-- A reset that is high on the first frame counts (rule 3).
-- With nothing on `phase`, the module restarts the transport's bar phase from a trigger, and holds when the transport stops, as the bar phase does ([clock](clock.md#default-inputs)).
-- A jump in the input moves the output by the same amount.
-
 ## Euclidean rhythm (MT-GATE-02)
 
 `core.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
@@ -96,7 +79,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 - **The pattern.** Step `i` (from 0) of the unrotated pattern is a hit when `(i × hits) mod steps < hits`. `hits` above `steps` counts as `steps`. Rotation moves the pattern later: step `i` plays pattern step `(i − rotation) mod steps`. *Why this rule:* it is a closed form of the Euclidean spread. It gives the published patterns up to rotation (3 in 8 is `x..x..x.`), and it fixes which rotation is 0, so tests are exact.
 - **Source** picks where the steps come from while `phase` is unplugged. **A cable in `phase` drives the module in either mode** ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)), by the Phase rule below, and `clock` and `reset` are then ignored. A voice past a narrower phase cable counts as unplugged, so it keeps its mode: in Clock mode it still uses `clock`, and the "Not used" line below describes the module as a whole. *Why:* a patched jack always does something, as on the LFO ([M1 modules](p1-modules.md#lfo-mt-mod-01)). The `phase` input has a default, so the cable cannot pick the mode; it overrides it. With no cable in Clock mode, the inspector, the port's hover text, and the screen reader say "Not connected, steps on each clock.". With a cable, the port says it "drives the module in every mode", and `source`, `clock`, and `reset` say "Not used while a phase cable is connected".
-- **Phase:** the current step is `floor(phase × steps)`, clamped to `steps − 1`, after the phase is wrapped to 0 to 1. With nothing on `phase`, the pattern fills one bar and follows the transport as Phase Trigger does ([clock](clock.md#phase-trigger-details)). On a stopped frame, no step is held and every output is low. On a jump (frame 0 of a call that jumped), the step is cleared, and if the transport runs, that frame is judged as a first running frame: it fires only at bar phase exactly 0. The first running frame after a stop is judged the same way. Bar phase is exactly 0 after a reset; anywhere else the frame takes its step silently and the pattern fires from the next step boundary, so a jump into the middle of a step fires nothing. The jump frame's phase is kept, so a bar that starts on the next frame fires, and the frames after it in the same call step as usual. *Why:* a gate held while stopped would keep a note sounding, and a hit in the middle of a step is a note out of time. `clock` and `reset` are ignored, as they are in Clock mode while a cable is in `phase`. A wrap with an unchanged step number counts as entering the step, so 1 hit in 1 step fires once per cycle. A wrap and a step change on one frame are one entry. A non-finite phase holds the current step.
+- **Phase:** the current step is `floor(phase × steps)`, clamped to `steps − 1`, after the phase is wrapped to 0 to 1. With nothing on `phase`, the pattern fills one bar and follows the transport as the trigger of a phase module does ([clock](clock.md#the-trigger-of-a-phase-module)). On a stopped frame, no step is held and every output is low. On a jump (frame 0 of a call that jumped), the step is cleared, and if the transport runs, that frame is judged as a first running frame: it fires only at bar phase exactly 0. The first running frame after a stop is judged the same way. Bar phase is exactly 0 after a reset; anywhere else the frame takes its step silently and the pattern fires from the next step boundary, so a jump into the middle of a step fires nothing. The jump frame's phase is kept, so a bar that starts on the next frame fires, and the frames after it in the same call step as usual. *Why:* a gate held while stopped would keep a note sounding, and a hit in the middle of a step is a note out of time. `clock` and `reset` are ignored, as they are in Clock mode while a cable is in `phase`. A wrap with an unchanged step number counts as entering the step, so 1 hit in 1 step fires once per cycle. A wrap and a step change on one frame are one entry. A non-finite phase holds the current step.
 - **Clock:** the module starts waiting before step 0, and `reset` returns it to that wait. The next `clock` enters step 0, and each later `clock` moves one step, wrapping. If the next step is at or past a lowered `steps`, it wraps to 0: from step 14 with `steps` lowered to 8, the next step is 0. While waiting, all outputs are low. A `reset` and a `clock` on the same frame enter step 0. An unplugged `phase` is ignored. *Why:* a new engine's transport starts running, so a clock can land on frame 0, but a reset that arrives ahead of a clock, a module added during playback, and a clock patched in later do not. Without the wait, step 0 fires at the wrong moment, and the next clock moves to step 1, so the pattern runs one clock ahead. Stopping and starting the transport does not return to the wait. *The cost:* a reset alone no longer fires at once, and a Clock mode pattern is silent until its first clock.
 - **Changing Source:** Clock to Phase enters the phase's step on the next frame if it differs. With nothing on `phase`, that entry is silent, as the first running frame is, and the pattern fires from the next step boundary. Phase to Clock stays on the current step, with no wait. Plugging a phase cable in Clock mode is a change from Clock to Phase, and pulling it is a change back. Pulling it in Phase mode hands the module to the bar, silently, in the same way.
 - **Rotation** goes round the pattern, so a value at or above `steps` still plays.
@@ -159,32 +142,21 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Fade.** Each input has a gain that moves in a linear ramp toward 1 (the chosen input) or 0 (the others) over `fade` seconds. The output is the sum of each input times its gain over the sum of the gains. An input at gain 0 is left out, so an infinite one not in use cannot make NaN. At 0 the switch is instant. *Why:* an instant switch clicks on audio; a linear ramp never overshoots, so the output stays between the inputs, and dividing by the sum keeps the level steady when switches come faster than the fade.
 - **Face:** the lamp column. A cell beside each input up to `count`, lit for `picked`; during a fade the picked cell fills by `mix` and the `fading` cell by the rest. The inputs draw no names; each keeps its name as hover text. `fading` names the input with the largest gain other than the picked one, and `mix` is the picked input's share of the gains, so a new pick in the middle of a fade shows the two loudest inputs. *Why only two:* a module has at most eight display values, so a gain for each input does not fit beside `picked`. Spoken: "Selector, Step mode. 4 inputs. In 2 passes." During a fade: "Fading from In 1 to In 2."
 
-## Phase shift and Phase reverse (MT-PHASE-05)
+## Phase shift (MT-PHASE-05)
 
-Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
+A built form of the Phase warp type (ADR-0017): small, cheap, and the way to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
 
 `core.phase.shift`:
 
 | | |
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `offset` (default 0) |
-| Output | `phase` |
+| Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
 | Parameter | `offset`: −1 to 1, default 0 |
 | Panel | A knob for `offset` |
 
 - The output is `fract(phase + offset parameter + offset input)`.
-- A non-finite `offset` input reads as 0, and a non-finite `phase` gives 0, as on Phase reset. *Why:* a phase module must not pass NaN on to oscillators.
-
-`core.phase.reverse`:
-
-| | |
-|---|---|
-| Input | `phase` (phase, default **bar phase**) |
-| Output | `phase` |
-| Parameters | none |
-| Panel | empty |
-
-- The output is `fract(1 − phase)`, so an input of 0 gives 0. *Why:* Phase Trigger's first-frame rule (a phase of exactly 0 on the first frame fires) keeps working on a reversed phase.
+- A non-finite `offset` input reads as 0, and a non-finite `phase` gives 0. *Why:* a phase module must not pass NaN on to oscillators.
 
 ## Phase warp and Phase mirror (MT-PHASE-05)
 
@@ -195,14 +167,14 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | | |
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
-| Output | `phase` |
+| Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
 | Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
 | Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a select list for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
 
 - **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
 - **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
 - **Skew:** two straight lines that meet where the output is one half. With a positive amount the first half takes longer, with a negative one the second half does.
-- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror has no amount, so it is its own module.
+- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror goes back to where it began, which none of the three does, so it is its own module.
 - **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed. For Bend and S-curve the slowest runs at one eighth of it. For Skew it is 8/15: its two lines each cover half of the output, and the fast one takes 1/16 of the cycle, so the slow one takes the other 15/16. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
 - **Each shape starts at 0 and only rises,** so cycles still line up: the output wraps on the same sample as the input. This holds while the amount is steady and the input moves less than 1/16 of a cycle per sample.
 - **The opposite amount undoes Bend and S-curve,** so two in a row give the phase back, to within rounding. Skew has no such pair.
@@ -213,19 +185,22 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
 
-`core.phase.mirror`:
+`core.phase.mirror`: runs a phase to its end and back within one cycle.
 
 | | |
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
-| Output | `phase` |
-| Parameters | none |
-| Panel | A two-ring [face](module-faces.md#which-phase-ring-is-which) |
+| Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
+| Parameter | `turn` ("Turn"): 0% to 100%, saved 0 to 1, default 50%, smoothed over 5 ms |
+| Panel | A two-ring [face](module-faces.md#which-phase-ring-is-which), and a knob for `turn` |
 
-- The output is `1 − |2 × phase − 1|`: up in the first half of the cycle, back down in the second, at twice the speed.
-- **It never wraps** while its input moves smoothly. A jump of the input is still a jump. An event per cycle comes from the phase before the mirror ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)).
-- **Its first 0 fires Phase Trigger,** by the first-frame rule, and no later one does.
+- **Turn is the place in the cycle where the phase turns back.** With input `p` and turn `t`, the output is `p / t` while `p < t`, and `(1 − p) / (1 − t)` from there. Both parts always reach from end to end, so a shorter part runs faster. At 50% both run at twice the input's speed.
+- **At 100% the phase only runs forward:** the output is the input. **At 0% it only runs backward:** the output is `fract(1 − p)`. *Why `fract`:* an input of 0 then gives 0 and not 1, so the cycles still line up.
+- **Three places are exact, bit for bit.** At 50% the output is `1 − |2p − 1|`, at 100% it is the wrapped input, and at 0% it is `fract(1 − p)` in `f32`. *Why:* the general form rounds differently, and a phase that only passes through or only turns round must not change.
+- **It never wraps** between 0% and 100% while its input moves smoothly. A jump of the input is still a jump. So its trigger comes from its input ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)).
+- A steep part can move more than half a cycle in one frame, which a reader takes for a wrap. It needs a part shorter than two frames.
 - **Its top is the last value below 1.** *Why:* 1 is the place 0, so a reader would be a whole cycle wrong for a sample.
+- The curve is `kudelma_dsp::phase::warp::turn`.
 
 ## Macro (MT-UI-02)
 
@@ -313,7 +288,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 - **Gate:** `value<i>` is the cell's value, 0 to 1.
 - **Pitch:** each cell is a scale degree. Its value from 0 to 1 picks a degree over two octaves above the scale's root (rounded to the nearest of the scale's notes in those two octaves). `value<i>` is that note's pitch. A key change moves the notes with it from the next step the lane enters, as an edit does; a switch on the same frame as a step entry uses the new key. *Why degrees:* a pattern stays in key when the scale changes.
-- **Value:** each cell is a value from 0 to 1, output on `value<i>` as is. Scale it with modulation depth or a Scale module.
+- **Value:** each cell is a value from 0 to 1, output on `value<i>` as is. Scale it with modulation depth or a Depth and Offset module.
 
 **Step attributes** (settled, included now):
 
@@ -460,12 +435,6 @@ Chance:
 - [x] One clock on lane 1 drives lanes 2 to 4 when they have no cable. With the same clock cabled to lane 3, lane 3's choices are the same whether or not lane 2 has its own cable (test).
 - [x] The same seed gives the same choices at block sizes 1, 77, and 512 (reference test).
 
-Phase reset:
-
-- [x] A reset lands on the same sample at block sizes 1, 77, and 512 (test).
-- [x] After a reset, the output rises at the input's rate from 0 and wraps when it reaches 1 (test).
-- [x] A reset on the first frame counts (test).
-
 Spectrum:
 
 - [x] The output equals the input, sample for sample (test). The widget checks are in [panel widgets](panel-widgets.md#acceptance-criteria).
@@ -495,10 +464,9 @@ Selector:
 - [x] The first `step` after start or reset stays on input 1, and the second moves to input 2 (test).
 - [x] Both sides of a stereo signal make the same picks, loaded as stereo and turning stereo during playback (engine test).
 
-Phase shift and reverse:
+Phase shift:
 
-- [x] Shift by −0.3, then Phase Trigger, fires when a slow phase passes 0.3, rising and falling (test).
-- [x] Reverse turns 0 into 0 and 0.25 into 0.75 (test).
+- [x] The trigger of a shift by −0.3 fires when a slow phase passes 0.3, rising and falling (test).
 
 Phase warp and Phase mirror:
 
@@ -507,7 +475,9 @@ Phase warp and Phase mirror:
 - [x] A Warp after a Warp with the opposite amount gives the phase back, for Bend and S-curve (test).
 - [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at −1 and −0.5 among others (test).
 - [x] The amount glides over 5 ms, and the readouts follow it (test).
-- [x] Mirror goes up and back, and Phase Trigger after it fires on the first frame only (test).
+- [x] Mirror goes up and back, and its output never wraps while its input moves smoothly (test).
+- [x] At a Turn of 50% the output is `1 − |2p − 1|`, at 100% the wrapped input, and at 0% the input run backward, bit for bit (`the_ends_of_turn_are_exact`).
+- [x] The output at the turn is the top of the cycle, and it stays inside the cycle for every Turn from 0% to 100%. A turned knob glides (`turn_glides_inside_the_cycle`).
 - [x] Mirror's ring says its line, and under reduced motion its hand steps once per beat (test).
 - [x] The outputs are the same at block sizes 1, 77, and 512 (reference tests).
 

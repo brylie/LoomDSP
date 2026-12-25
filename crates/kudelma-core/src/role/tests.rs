@@ -212,8 +212,8 @@ fn a_map_onto_another_role_names_own_name_is_refused() {
     );
 }
 
-/// Filter, Shaper, and Effect are thru roles, and no other initial role
-/// is: an empty Filter, Shaper, or Effect slot passes its input through
+/// Filter, Wave Shaper, and Effect are thru roles, and no other initial role
+/// is: an empty Filter, Wave Shaper, or Effect slot passes its input through
 /// (ADR-0043, #767). Every thru role has the required audio `in` and `out`
 /// a thru needs.
 #[test]

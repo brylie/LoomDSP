@@ -1,12 +1,12 @@
-# Bars
+# Bars and Bells
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibraphone, glockenspiel, celesta, and kalimba.
+Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphone, tubular bells, kalimba, and more.
 
 | | |
 |---|---|
-| ID | `core.acoustic.bars` |
+| ID | `core.acoustic.bars-and-bells` |
 | Version | 1 |
 | Family | Sources |
 | Category | Acoustic |
@@ -29,12 +29,13 @@ Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibra
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Instrument** (`instrument`) | Marimba, Xylophone, Vibraphone, Glockenspiel, Celesta, or Kalimba | Marimba | What rings. A new one plays from the next strike, and moves no other control. |
+| **Instrument** (`instrument`) | Marimba, Xylophone, Vibraphone, Glockenspiel, Tubular bells, Singing bowl, Kalimba, or Celesta | Marimba | What rings. A new one plays from the next strike, and moves no other control. |
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | The mallet of the next strike, from soft yarn to hard plastic, or from the flesh of the thumb to the nail. 50% is the instrument's usual one. |
-| **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 84% | Where the next strike lands on a bar: 0% is its end, and 100% its middle. Only the bars free at both ends have it. |
+| **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 84% | Where the next strike lands on a bar: 0% is its end, and 100% its middle. Only instruments with bars have it. |
 | **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
 | **Resonator** (`resonator`) | 0 to 1 (shown as 0% to 100%) | 100% | How far the tube under the bar is open. An LFO here is a vibraphone's motor. |
+| **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: it stops when the gate ends. |
 
 ## Panel
@@ -46,6 +47,7 @@ Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibra
 - Toggle: **Let ring** (`let_ring`)
 - Knob: **Hardness** (`hardness`)
 - Knob: **Position** (`position`)
+- Knob: **Beats** (`beats`)
 - Knob: **Ring** (`ring`)
 - Knob: **Damp** (`damp`)
 - Knob: **Resonator** (`resonator`)
@@ -54,7 +56,7 @@ Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibra
 
 ## How it plays
 
-Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks what rings. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob. **Position** is the true place on the bar, from its end to its middle, as every bar has the same two. Bells are on their own module, [Bells](core.acoustic.bells.md).
+Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks what rings. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob. **Position** is the true place on the bar, from its end to its middle, as every bar has the same two.
 
 Nothing is recorded. A struck bar rings at a few frequencies at once, its modes, and the module calculates each of them as it dies away. **Hardness** decides how many of them wake: a soft mallet stays on the bar longer, and wakes only the low ones. A faster strike, by **Velocity**, is louder and brighter for the same reason.
 
@@ -72,8 +74,9 @@ The face shows what rings. The band around it is how far it swings, and it shrin
 
 ## Which controls show
 
-- **Position:** the marimba, the xylophone, the vibraphone, and the glockenspiel, whose bars are free at both ends. A celesta is struck in one place, and a kalimba's tine is plucked at its tip.
+- **Position:** the marimba, the xylophone, the vibraphone, and the glockenspiel, which have bars.
 - **Resonator:** the marimba, the xylophone, and the vibraphone, which have a tube under each bar.
+- **Beats:** the tubular bells and the singing bowl, whose modes come in pairs.
 
 The other controls show for every instrument.
 
@@ -81,7 +84,7 @@ The other controls show for every instrument.
 
 ## Example patch
 
-A vibraphone with its motor on. A Markov melody plays it, and an LFO at 5 Hz opens and shuts its tubes.
+A vibraphone with its motor on. A Melody Chain melody plays it, and an LFO at 5 Hz opens and shuts its tubes.
 
 ```ron example
 Patch(
@@ -89,9 +92,9 @@ Patch(
     metadata: Metadata(name: "Vibraphone Motor"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.seq.markov@1"),
+        PatchModule(id: 2, kind: "core.seq.melody-chain@1"),
         PatchModule(id: 3, kind: "core.mod.lfo@1", params: {"rate": 5.0}),
-        PatchModule(id: 4, kind: "core.acoustic.bars@1", params: {"instrument": "Vibraphone", "resonator": 0.5}),
+        PatchModule(id: 4, kind: "core.acoustic.bars-and-bells@1", params: {"instrument": "Vibraphone", "resonator": 0.5}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],
     cables: [
@@ -108,6 +111,5 @@ Patch(
 ## See also
 
 - [How struck things ring](../learn/how-struck-things-ring.md): why a bar, a bell, and a skin sound as they do.
-- [Bells](core.acoustic.bells.md): the tubular bell and the singing bowl.
-- [Modal Resonator](core.osc.modal.md)
+- [Resonant Body](core.acoustic.resonant-body.md)
 - [LFO](core.mod.lfo.md)

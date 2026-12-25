@@ -57,7 +57,7 @@ Patch(
         PatchModule(id: 1, kind: "core.mod.lfo@1", params: {"rate": 6, "shape": "Square"}),
         PatchModule(id: 2, kind: "core.osc.noise@1"),
         PatchModule(id: 3, kind: "core.mod.sample-hold@1", params: {"mode": "Sample"}),
-        PatchModule(id: 4, kind: "core.level.factor-offset@1", params: {"factor": 0.1}),
+        PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {"depth": 0.1}),
         PatchModule(id: 5, kind: "core.osc.sine@1"),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],

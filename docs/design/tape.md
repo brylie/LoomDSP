@@ -45,9 +45,9 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 | `dropouts` | Dropouts | 0 to 1, shown as 0 to 100% | 0 | Linear, not smoothed. How often the tape lifts from the head ([rule 15](#dropouts)) |
 | `mix` | Mix | 0 to 1, shown as 0 to 100% | 1 | Linear blend ([rule 18](#mix-and-output)). Smoothed 10 ms |
 | `seed` | Seed | 1 to 65,535 | 1 | Whole number. Picks the hiss, the dropouts, and the wow's drift ([rule 16](#seeds-state-and-safety)). In the inspector |
-| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | As the Shaper's |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | As the Wave Shaper's |
 
-Every parameter takes modulation (ADR-0014), the choices too, one value per frame. **Every value, saved or modulated, is clamped to its range on each frame, before any smoothing or glide,** as the Delay does: a modulated Wow of 3 is read as 1, and a modulated Head bump of 5 as 1. A modulated `speed` glides as a turned one does (rule 9), and a modulated `match` moves its weight over 10 ms, as the Shaper's does.
+Every parameter takes modulation (ADR-0014), the choices too, one value per frame. **Every value, saved or modulated, is clamped to its range on each frame, before any smoothing or glide,** as the Delay does: a modulated Wow of 3 is read as 1, and a modulated Head bump of 5 as 1. A modulated `speed` glides as a turned one does (rule 9), and a modulated `match` moves its weight over 10 ms, as the Wave Shaper's does.
 
 ### Signal path
 
@@ -114,7 +114,7 @@ For each side, every frame:
     - **Between two samples a read changes the treble a little,** as every read of [delay](delay.md) does. At 48 kHz, below 1 sample it is within 1 dB up to 15 kHz. From 1 sample up it takes up to 0.6 dB at 10 kHz and 2.6 dB at 15 kHz, halfway between two samples. The dry sound of Mix has the same small loss, and the wet sound's changes as the read moves.
 12. **The base delay follows the amounts, so at rest there is none.** `B = (a_w × 3 ms + a_f × 0.05 ms) × f_s` samples, the most each part can reach. So the read, `B` plus the offset, stays between 0 and `2B`, and never runs ahead of the write.
     - **At Wow and Flutter 0 the module adds no delay.** `B` and the offset are 0, the read is the sample just written, and the dry path's read is the input itself. A patch that uses Tape only for saturation or hiss, beside its dry signal, has no comb filter.
-    - **Turning Wow or Flutter up from 0 adds about 3 ms, gliding.** The wobble then moves the read between 0 and about 6 ms. `B` moves with the amounts, so the sound slides later and the pitch dips while it moves: from 0 to 100% Wow, `B` moves 3 ms in 0.6 s, a 0.5% dip, and the wobble's own amount rising adds as much again. With the wobble's own movement, the read's pitch change stays within about 2% while an amount moves, and within about 1% at rest. While the sines glide to a new seed's phase ([rule 16](#seeds-state-and-safety)) it stays within 1.2%. Turning them down slides it back. The help page says so.
+    - **Turning Wow up from 0 adds up to 3 ms, gliding, and Flutter up to 0.05 ms.** At full Wow the wobble then moves the read between 0 and about 6 ms, and with Flutter alone between 0 and 0.1 ms. `B` moves with the amounts, so the sound slides later and the pitch dips while it moves: from 0 to 100% Wow, `B` moves 3 ms in 0.6 s, a 0.5% dip, and the wobble's own amount rising adds as much again. With the wobble's own movement, the read's pitch change stays within about 2% while an amount moves, and within about 1% at rest. While the sines glide to a new seed's phase ([rule 16](#seeds-state-and-safety)) it stays within 1.2%. Turning them down slides it back. The help page says so.
     - *Why:* a fixed base delay would put a comb filter on every parallel patch, even with no wobble. Where wobble is wanted, the pitch movement is the point. No module adds a fixed latency yet, and latency compensation waits for #538 ([DSP algorithms, Quality, rule 3](dsp-algorithms.md#quality)).
 
 ### Hiss
@@ -147,7 +147,7 @@ For each side, every frame:
 
 ### Mix and output
 
-18. **`mix` is a linear blend.** *Why:* the wet and dry are read at the same base delay `B`, whatever the amounts, so they stay close in phase and their amplitudes add, as in the Shaper ([shapers, rule 13](shapers.md#shaper-rules)). With Wow or Flutter on, a partial mix moves the two apart and back: a slow chorus, which is a known use of tape.
+18. **`mix` is a linear blend.** *Why:* the wet and dry are read at the same base delay `B`, whatever the amounts, so they stay close in phase and their amplitudes add, as in the Wave Shaper ([shapers, rule 13](shapers.md#wave-shaper-rules)). With Wow or Flutter on, a partial mix moves the two apart and back: a slow chorus, which is a known use of tape.
     - **Beside its own dry sound there is no comb, but the treble falls.** The tape's filters turn the phase of the treble, so an even mix with the dry sound at 15 ips and 48 kHz is 0.9 dB down at 5 kHz, 2.7 dB at 8 kHz, and 4.7 dB at 10 kHz. It has one broad dip, 10.9 dB down near 14 kHz, and comes back to 6 dB down, the dry sound alone. At slower speeds the dip is lower: 7.9 dB down near 4.8 kHz at 1⅞ ips. The help page says so. At 1 kHz the tape is 0.9 samples late in phase through the stage, and 1.1 samples with the read's low-pass (rule 15). *Why not delay the dry sound to match:* the phase differs at each frequency, so no one delay matches it.
 19. **`reset` clears the buffers, the filters, the stage, and the dropout, restarts every stream from its seed, and snaps every smoother, the speed's glide, and the Wow and Flutter amounts to their knobs.** `param_glide` gives the value now of Drive, Head bump, Hiss, Mix, and Output while they glide, and the amount now of Wow and Flutter while it moves. Speed is a choice and reports nothing. `copy_state_from` is in rule 16.
 20. **A non-finite input is read as 0** before the stage, so it never reaches a filter's memory. A non-finite modulated value is read as the parameter's default before the clamp.
@@ -203,7 +203,7 @@ For each side, every frame:
 - [x] Two Tapes with different seeds hiss, drop out, and wow apart; with the same seed, identically. One mono sound with Wow, Flutter, and Dropouts at 100% comes out the same on both sides. (unit test)
 - [x] Two renders of one patch are bit-identical, and the output does not depend on the block size. (module test harness)
 - [x] No allocation in `process`; `tape` items in `crates/kudelma-dsp/tests/no_alloc.rs` and `src/static_checks.rs`. (unit test)
-- [x] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch, on the help page. The help page says that Wow and Flutter delay the sound by up to about 3 ms, gliding. (checks)
+- [x] A reference render, a help page in `docs/modules/`, a module sheet looked at before review, the catalogue status, and one example patch, on the help page. The help page says that Wow delays the sound by up to about 3 ms and Flutter by far less, gliding. (checks)
 
 ## Out of scope
 

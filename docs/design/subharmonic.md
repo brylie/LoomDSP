@@ -27,7 +27,7 @@ The Subharmonic (`MT-SHAPE-04`): a module that follows the pitch of its input an
 ## Rules
 
 1. **The tracker finds the input's period** from its upward crossings of zero.
-   - It reads a **detection copy** of the input: a one-pole high-pass at 20 Hz, then two SVF low-passes in a row at 1 kHz with Butterworth damping. *Why:* the harmonics of a bright note cross zero many times a cycle; the low-pass leaves the fundamental's crossings. The detection copy is never heard.
+   - It reads a **detection copy** of the input: a one-pole high-pass at 20 Hz, then two Multimode Filter low-passes in a row at 1 kHz with Butterworth damping. *Why:* the harmonics of a bright note cross zero many times a cycle; the low-pass leaves the fundamental's crossings. The detection copy is never heard.
    - A crossing counts only after the copy has gone below `-h` since the last one, where `h` is 10% of the copy's envelope (a peak follower with a 50 ms fall). This hysteresis stops noise near zero from adding crossings.
    - The crossing's time is found between two samples by a straight line, to a fraction of a sample.
    - The **period** is the time between two crossings, in samples. A period outside 20 Hz to 2 kHz is ignored, and the last good one stays.

@@ -161,3 +161,26 @@ fn a_nested_grid_name_that_starts_another_does_not_take_its_value() {
     assert_eq!(crossing(&controller, &hierarchy, &second, 3), 0.5);
     assert_eq!(crossing(&controller, &hierarchy, &first, 3), 0.0);
 }
+
+/// Paste opens a held grid by the copied values: with "Mix" on a missing
+/// module and "Mix A" on a Matrix, the value `Mix A in1_to_out2` belongs
+/// to Mix A, which is opened already, so Mix opens no part for it and no
+/// name is on the surface twice.
+#[test]
+fn opening_a_held_grid_skips_a_part_of_an_opened_grid() {
+    let text = two_grids(&MATRIX.kind()).replacen(
+        &format!(r#"id: 3, kind: "{}""#, MATRIX.kind()),
+        &format!(r#"id: 3, kind: "{MISSING}""#),
+        1,
+    );
+    let (controller, mut hierarchy) = load_text(&text);
+    let instance = hierarchy.id_at(&ModulePath::root(), 2).expect("the tile");
+    let names = ["Mix A in1_to_out2".to_string()];
+    hierarchy.open_held(controller.graph(), instance, names.iter());
+    let items = hierarchy.surface_items(&ModulePath::top(2));
+    let mut seen = std::collections::BTreeSet::new();
+    for item in items {
+        assert!(seen.insert(&item.name), "`{}` twice", item.name);
+    }
+    assert!(items.iter().any(|e| e.name == "Mix" && e.is_grid()), "Mix stays held");
+}

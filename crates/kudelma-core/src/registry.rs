@@ -490,6 +490,13 @@ impl Registry {
         self.iter().filter(|d| !self.is_internal(d.id))
     }
 
+    /// The modules a list offers to add: the browsable ones that are not
+    /// held back ([`ModuleDescriptor::is_held_back`]), sorted by id. A held
+    /// module stays browsable, so its help still opens from a patch.
+    pub fn offered(&self) -> impl Iterator<Item = &'static ModuleDescriptor> + '_ {
+        self.browsable().filter(|d| !d.is_held_back())
+    }
+
     /// Adds a role (sub-patches.md, Roles). A role a module declares is
     /// added when the module is. The same descriptor twice is fine; two
     /// descriptors under one id are refused, and so is a thru role without
@@ -575,14 +582,22 @@ impl Registry {
     }
 
     /// The modules that declare the role `role_id`, sorted by id, internal
-    /// ones left out: what a slot's Swap menu lists.
+    /// ones left out.
     pub fn parts_of(&self, role_id: &str) -> Vec<&'static ModuleDescriptor> {
         self.browsable().filter(|d| d.fills(role_id).is_some()).collect()
     }
 
-    /// The browsable modules that fill a role, sorted by name, then id.
+    /// The offered modules that fill a role, sorted by name, then id: what a
+    /// slot's Swap menu lists.
     pub fn parts_by_name(&self, role_id: &str) -> Vec<&'static ModuleDescriptor> {
+        self.parts_by_name_with(role_id, None)
+    }
+
+    /// As [`Self::parts_by_name`], with `now` in its place by name though it
+    /// is held back: the part a slot has already stays in its menu.
+    pub fn parts_by_name_with(&self, role_id: &str, now: Option<&ModuleDescriptor>) -> Vec<&'static ModuleDescriptor> {
         let mut parts = self.parts_of(role_id);
+        parts.retain(|d| !d.is_held_back() || now.is_some_and(|now| now.id == d.id));
         parts.sort_by_key(|d| (d.name, d.id));
         parts
     }
@@ -637,5 +652,7 @@ impl Registry {
     }
 }
 
+#[cfg(test)]
+mod held_tests;
 #[cfg(test)]
 mod tests;

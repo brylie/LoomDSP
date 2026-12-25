@@ -45,7 +45,7 @@ A few inputs do more than read a value when nothing reaches them. They are not n
 - An oscillator's `phase` runs the oscillator's own phase (ADR-0042).
 - The Dynamics sidechain keys from the module's own input.
 - A Logic input with no cable does not vote, so an And of two connected highs is high.
-- A Drum's `pitch` tunes the skin. With no cable, each drum plays its own usual note, because one number cannot suit a bass drum and a hand drum ([Drum](../design/drum.md#rules)).
+- A Drum's `pitch` tunes the skin. With no cable, each drum plays its own usual note, because one number cannot suit a bass drum and a snare drum ([Drum](../design/drum.md#rules)).
 - A switch's gate jack, a gate input with the same key as an on and off control, decides over the switch only while connected. The Transport's `run` and `reset` are the first (ADR-0076).
 - The Ring Modulator's `modulator` plays the module's own sine at Frequency, and a cable replaces the sine. Frequency says so: the inspector reads "Not connected, plays its own sine", and with a cable, Frequency is "Not used while a modulator cable is connected" (ADR-0078).
 - On a module with a source mode, the LFO and Euclidean rhythm, the mode picks what plays only while `phase` is unplugged: a free LFO runs at its rate, and Euclidean rhythm in Clock mode steps on each clock. A phase cable always drives the module, whatever the mode says (ADR-0066). The inspector says which, such as "Not connected, runs at the rate".

@@ -1,6 +1,6 @@
 # Stutter and tape stop
 
-Two live effects that play with time: a stutter repeats a short slice of the sound, and a tape stop slows the sound down to nothing. [Buffer Repeat](../design/buffer-repeat.md) does both.
+Two live effects that play with time: a stutter repeats a short slice of the sound, and a tape stop slows the sound down to nothing. [Stutter](../design/buffer-repeat.md) does both.
 
 ## A stutter is a loop of what just happened
 

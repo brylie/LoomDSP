@@ -7,7 +7,7 @@
 )]
 
 use super::{Widget, WidgetKind};
-use crate::descriptor::{DataKind, LaneKind, ModuleDescriptor};
+use crate::descriptor::{DataKind, LaneKind, ModuleDescriptor, PatternSpec};
 
 /// Most steps a step grid draws across before it scrolls sideways. At two
 /// grid units a step, 16 steps are 480 px at 100% zoom.
@@ -96,6 +96,21 @@ pub const KEYS: u8 = 12;
 /// of upper keys, three of lower keys, and a row of marks.
 pub const KEYS_UNITS: (u8, u8) = (14, 7);
 
+/// Most bars the bars layout draws: every step a pattern slot can hold.
+pub const MAX_BARS: u8 = crate::Pattern::MAX_STEPS as u8;
+
+/// The least room one bar has across, in canvas units: a bar of 4 and a gap
+/// of 2, so two bars never run together.
+const BAR_ROOM: u32 = 6;
+
+/// The room between a bars grid's well and its bars at both ends together,
+/// in canvas units, as the canvas draws it (`faces.levels.pad` twice).
+const BARS_PADDING: u32 = 24;
+
+/// The least height of the bars layout's well in grid units. Inside its
+/// padding each decibel of the 60 then has a pixel at 100% zoom.
+const BARS_LEAST_HEIGHT: u8 = 5;
+
 /// Most lanes a step grid in the ring layout draws: rings inside each
 /// other, the first lane outermost (panel-widgets.md, Step grid, Layouts).
 pub const MAX_RING_LANES: usize = 4;
@@ -117,17 +132,45 @@ pub enum GridLayout {
     /// octave of a piano. With any other number they are one row, in the same
     /// size. The first cell is the tuning's reference pitch class, C.
     Keys,
+    /// One value lane as a row of level bars on one well, every step its
+    /// slot holds, so it never scrolls. The slot holds plain gain, and a
+    /// bar's height is in decibels (panel-widgets.md, Step grid, The bars
+    /// layout).
+    Bars {
+        /// The well's width in grid units.
+        width: u8,
+        /// The well's height in grid units.
+        height: u8,
+    },
+}
+
+/// The level bar `step` of a bars grid sounds at now, as a plain gain: a
+/// pure function of the module's parameter values, the step from 0, and the
+/// gain the slot holds for it.
+pub type SoundingLevel = fn(&[f32], usize, f32) -> f32;
+
+/// What one cell along a lane of a step grid is, which its texts say:
+/// "Step 3 of 16" or "Partial 3 of 16" (panel-widgets.md, Step grid, What a
+/// cell is called).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GridUnit {
+    /// A step in time: the default.
+    #[default]
+    Step,
+    /// A partial of a tone, the first the lowest.
+    Partial,
 }
 
 /// What a step grid shows of its pattern slot. The widget's `bind` names
 /// the slot.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct GridSpec {
     /// One entry for each lane of the slot, in the slot's order.
     pub lanes: &'static [GridLane],
     /// Steps drawn across, 1 to [`MAX_ACROSS`], and no more than the slot
     /// holds. A slot with more steps scrolls sideways. On a ring, the
     /// steps of its slot, up to [`MAX_RING_STEPS`]: a ring never scrolls.
+    /// Bars do the same, up to [`MAX_BARS`].
     pub across: u8,
     /// Where the cells go: rows, or rings.
     pub layout: GridLayout,
@@ -137,6 +180,30 @@ pub struct GridSpec {
     /// What the module does while a set of notes is empty, a whole sentence
     /// the status line adds when the last note goes off. Keys layout only.
     pub empty: &'static str,
+    /// What one cell along a lane is. A keys grid's cells are notes, so it
+    /// keeps the default.
+    pub unit: GridUnit,
+    /// The level each bar sounds at now, where the module's other parameters
+    /// change it. Bars layout only.
+    pub sounding: Option<SoundingLevel>,
+}
+
+/// Two grids are the same when every field is; the level functions by their
+/// address, as a shape preview's.
+impl PartialEq for GridSpec {
+    fn eq(&self, other: &Self) -> bool {
+        let level = |spec: &Self| spec.sounding.map(|level| level as usize);
+        (self.lanes, self.across, self.layout, self.one_of, self.empty, self.unit)
+            == (
+                other.lanes,
+                other.across,
+                other.layout,
+                other.one_of,
+                other.empty,
+                other.unit,
+            )
+            && level(self) == level(other)
+    }
 }
 
 /// What says which one of its slot's lanes a step grid draws
@@ -209,12 +276,20 @@ impl GridSpec {
             layout: GridLayout::Rows,
             one_of: None,
             empty: "",
+            unit: GridUnit::Step,
+            sounding: None,
         }
     }
 
     /// This grid, drawn as rings.
     pub const fn ring(mut self) -> Self {
         self.layout = GridLayout::Ring;
+        self
+    }
+
+    /// This grid, whose cells are the partials of a tone.
+    pub const fn partials(mut self) -> Self {
+        self.unit = GridUnit::Partial;
         self
     }
 
@@ -226,7 +301,25 @@ impl GridSpec {
             layout: GridLayout::Keys,
             one_of: None,
             empty: "",
+            unit: GridUnit::Step,
+            sounding: None,
         }
+    }
+
+    /// A grid in the bars layout: one value lane of `steps` levels, all its
+    /// slot holds, on a well `width` by `height` grid units.
+    pub const fn bars(lanes: &'static [GridLane], steps: u8, (width, height): (u8, u8)) -> Self {
+        Self {
+            layout: GridLayout::Bars { width, height },
+            ..Self::new(lanes, steps)
+        }
+    }
+
+    /// This bars grid, whose bars also show the level `level` says each
+    /// sounds at now.
+    pub const fn sounding(mut self, level: SoundingLevel) -> Self {
+        self.sounding = Some(level);
+        self
     }
 
     /// This keys grid, drawing one lane of its slot at a time: the one the
@@ -290,6 +383,10 @@ impl GridSpec {
         if matches!(self.layout, GridLayout::Keys) {
             return (KEYS_UNITS.0, KEYS_UNITS.1.saturating_add(self.caption_rows()));
         }
+        if let GridLayout::Bars { width, height } = self.layout {
+            // The row under the well holds the expand mark.
+            return (width, height.saturating_add(self.caption_rows()));
+        }
         // Saturates, so a grid too big for any panel is refused by the
         // panel's bounds check, never wrapped or overflowed.
         let lanes = if self.lanes.len() > u8::MAX as usize {
@@ -330,6 +427,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -350,6 +448,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -371,6 +470,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -420,6 +520,30 @@ impl Widget {
     }
 }
 
+/// Why a bars grid's steps are refused.
+const BARS_STEPS: &str = "a bars grid draws 1 to 64 bars, and every step its slot holds";
+
+/// Checks what only the bars layout asks of its grid `spec`, on a well of
+/// `width` by `height` grid units, and of its slot `pattern`.
+fn check_bars(spec: &GridSpec, pattern: &PatternSpec, (width, height): (u8, u8)) -> Result<(), &'static str> {
+    if !matches!(pattern.lanes, [LaneKind::Values]) {
+        return Err("a bars grid shows one value lane: each bar is one level");
+    }
+    if usize::from(spec.across) != pattern.steps {
+        return Err(BARS_STEPS);
+    }
+    if pattern.attributes {
+        return Err("a bars grid has no step attributes: a level has no chance, repeat, or accent");
+    }
+    if spec.lanes.iter().any(|lane| lane.playing.is_some()) {
+        return Err("a bars grid has no playing step: its levels all sound at once");
+    }
+    if u32::from(width) * UNIT < u32::from(spec.across) * BAR_ROOM + BARS_PADDING || height < BARS_LEAST_HEIGHT {
+        return Err("a bars grid needs 6 units across for each bar beside its padding, and 5 grid units of height");
+    }
+    Ok(())
+}
+
 impl ModuleDescriptor {
     /// The number of steps the slot behind a step grid holds, when the grid
     /// is bound to a pattern slot.
@@ -456,14 +580,17 @@ impl ModuleDescriptor {
         };
         // Checked before the slot, since the panel sizes the grid by it
         // whatever the slot holds.
-        let most = if spec.layout == GridLayout::Ring {
-            MAX_RING_STEPS
-        } else {
-            MAX_ACROSS
+        let most = match spec.layout {
+            GridLayout::Ring => MAX_RING_STEPS,
+            GridLayout::Bars { .. } => MAX_BARS,
+            _ => MAX_ACROSS,
         };
         if spec.across == 0 || spec.across > most {
             if spec.layout == GridLayout::Ring {
                 return Err("a ring draws 1 to 32 steps, and every step its slot holds");
+            }
+            if matches!(spec.layout, GridLayout::Bars { .. }) {
+                return Err(BARS_STEPS);
             }
             return Err("a step grid draws 1 to 16 steps across, and no more than its slot holds");
         }
@@ -515,8 +642,16 @@ impl ModuleDescriptor {
                 return Err("a keys grid has no length: every key can be in the set");
             }
         }
+        if let GridLayout::Bars { width, height } = spec.layout {
+            check_bars(spec, &pattern, (width, height))?;
+        } else if spec.sounding.is_some() {
+            return Err("only a bars grid shows the levels as they sound");
+        }
         if spec.layout != GridLayout::Keys && (spec.one_of.is_some() || !spec.empty.is_empty()) {
             return Err("only a keys grid draws one lane at a time, or says what an empty set does");
+        }
+        if spec.layout == GridLayout::Keys && spec.unit != GridUnit::Step {
+            return Err("a keys grid's cells are notes, so they have no other name");
         }
         if let Some(choice) = spec.one_of {
             if !(self.displays.iter()).any(|d| d.name == choice.display && d.kind.is_latest()) {

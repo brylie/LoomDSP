@@ -152,11 +152,13 @@ impl From<&Input> for Input {
     }
 }
 
-/// The example patch `patch` from `patch-library/patches` in the repository.
+/// The example patch `patch` from `patch-library/patches` in the repository,
+/// or from `examples/held`, which keeps the ones the library leaves out.
 pub(crate) fn example_path(patch: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../patch-library/patches")
-        .join(patch)
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let held = root.join("examples/held").join(patch);
+    let library = root.join("patch-library/patches").join(patch);
+    if held.is_file() { held } else { library }
 }
 
 /// The name of the one folder, in the system's temporary folder, that
@@ -310,10 +312,7 @@ impl Ui {
     /// preferences file, audio, MIDI, or recovery folder. For the tests in
     /// `tests/`. A test that needs dialogs or fake devices stays in the crate.
     pub fn headless(patch: &str) -> Result<Self, String> {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../patch-library/patches")
-            .join(patch);
-        let args = <Args as clap::Parser>::parse_from([PathBuf::from("kudelma-app"), path]);
+        let args = <Args as clap::Parser>::parse_from([PathBuf::from("kudelma-app"), example_path(patch)]);
         Ok(Self::with_app(crate::snapshot::headless(&args)?))
     }
 

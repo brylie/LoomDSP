@@ -658,9 +658,114 @@ fn the_registry_refuses_each_bad_keys_grid() {
             "root is a whole-number",
         ),
         ("notes", GridSpec::new(one(NOTES.root("root")), 12), "only a keys grid"),
+        ("notes", GridSpec::keys(&[NOTES]).partials(), "cells are notes"),
     ];
     for (slot, spec, expected) in cases {
         let error = check(slot, spec).expect_err(expected);
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     }
+}
+
+/// Half of a bar's drawn level, whatever the parameters.
+fn half(_: &[f32], _: usize, drawn: f32) -> f32 {
+    drawn * 0.5
+}
+
+/// The levels of [`BAR_SLOTS`]' `levels`, on a well 14 units wide.
+static BARS: GridSpec = GridSpec::bars(&[GridLane::new("Levels").length("steps")], 32, (14, 6))
+    .partials()
+    .sounding(half);
+
+/// Slots for bars grids: one of 32 levels, one of 64, one of gates, and one
+/// of two lanes.
+static BAR_SLOTS: [DataSlotSpec; 5] = [
+    pattern("levels", &[LaneKind::Values], 32),
+    pattern("most", &[LaneKind::Values], 64),
+    pattern("gates", &[LaneKind::Gates], 32),
+    pattern("two", &[LaneKind::Values, LaneKind::Values], 32),
+    DataSlotSpec {
+        kind: DataKind::Pattern(PatternSpec {
+            lanes: &[LaneKind::Values],
+            steps: 32,
+            attributes: true,
+        }),
+        ..pattern("marked", &[LaneKind::Values], 32)
+    },
+];
+
+/// A module with [`BAR_SLOTS`] and `widgets`.
+fn bars_module(widgets: &'static [Widget]) -> ModuleDescriptor {
+    ModuleDescriptor {
+        data: &BAR_SLOTS,
+        ..module(widgets)
+    }
+}
+
+/// A bars grid is as large as its spec says, whatever the number of its
+/// bars, with a row under the well for its expand mark, and never scrolls.
+#[test]
+fn a_bars_grid_has_the_size_its_spec_says() {
+    static MOST: GridSpec = GridSpec::bars(&[GridLane::new("Levels")], 64, (28, 6));
+    static PANEL: [Widget; 1] = [Widget::grid(0, 0, "levels", &BARS)];
+    static WIDE: [Widget; 1] = [Widget::grid(0, 0, "most", &MOST)];
+    for (widgets, size) in [(&PANEL, (14, 7)), (&WIDE, (28, 7))] {
+        let module = bars_module(widgets);
+        assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+        assert_eq!(module.widget_size(&widgets[0]), size);
+        assert!(!module.grid_scrolls(&widgets[0]));
+    }
+}
+
+/// The registry refuses each bars grid that makes no sense, and a level
+/// function on a grid of another layout.
+#[test]
+fn the_registry_refuses_each_bad_bars_grid() {
+    let lanes = |lanes: Vec<GridLane>| -> &'static [GridLane] { Box::leak(lanes.into_boxed_slice()) };
+    let level = GridLane::new("Levels");
+    let one = lanes(vec![level]);
+    let cases = [
+        ("gates", GridSpec::bars(one, 32, (14, 6)), "one value lane"),
+        (
+            "two",
+            GridSpec::bars(lanes(vec![level, level]), 32, (14, 6)),
+            "one value lane",
+        ),
+        ("marked", GridSpec::bars(one, 32, (14, 6)), "no step attributes"),
+        ("levels", GridSpec::bars(one, 0, (14, 6)), "1 to 64 bars"),
+        ("levels", GridSpec::bars(one, 65, (30, 6)), "1 to 64 bars"),
+        ("levels", GridSpec::bars(one, 16, (14, 6)), "every step its slot holds"),
+        ("levels", GridSpec::bars(one, 32, (10, 6)), "6 units across"),
+        ("levels", GridSpec::bars(one, 32, (14, 4)), "5 grid units of height"),
+        (
+            "levels",
+            GridSpec::bars(lanes(vec![level.playing("step")]), 32, (14, 6)),
+            "no playing step",
+        ),
+        (
+            "levels",
+            GridSpec::bars(lanes(vec![level.length("long")]), 32, (14, 6)),
+            "a lane's length",
+        ),
+        (
+            "levels",
+            GridSpec {
+                sounding: Some(half),
+                ..GridSpec::new(one, 16)
+            },
+            "only a bars grid",
+        ),
+    ];
+    for (slot, spec, expected) in cases {
+        let error = bars_module(panel(vec![Widget::grid(0, 0, slot, kept(spec))]))
+            .check_panel()
+            .unwrap_err();
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+}
+
+/// Two bars grids are the same only when they show the same level function.
+#[test]
+fn a_grid_is_told_apart_by_its_level_function() {
+    assert_eq!(BARS, BARS);
+    assert_ne!(BARS, GridSpec { sounding: None, ..BARS });
 }

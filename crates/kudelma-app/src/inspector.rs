@@ -24,6 +24,9 @@ pub(crate) mod chooser;
 pub(crate) mod exposure;
 pub(crate) mod ids;
 pub(crate) mod panel;
+mod pick_list;
+
+pub use pick_list::PickList;
 
 /// What the inspector's controls send. The control channel sends the two that
 /// set a parameter too.
@@ -282,6 +285,9 @@ pub struct ExposedRow {
     pub row: ParamRow,
     /// True for a select's Member control, which cannot be unexposed.
     pub member: bool,
+    /// The name of the whole crossing grid the row is a part of, if any:
+    /// the rows go under its heading, each showing only its crossing.
+    pub grid: Option<String>,
 }
 
 /// What the Expose button calls the patch's own surface (panels.md, Adding
@@ -506,7 +512,7 @@ pub struct PortRow {
     /// the port's line.
     pub details: String,
     /// Where it connects, in the canvas hover's words: "From Saw Out.",
-    /// "To SVF In and Scope In.", or for an unpatched input what it reads,
+    /// "To Multimode Filter In and Scope In.", or for an unpatched input what it reads,
     /// "Not connected, reads 0." (visual-system.md, The inspector).
     pub connects: String,
     /// Its jack, drawn first on its line as on the tile: its type's shape
@@ -744,29 +750,21 @@ pub enum ParamControl {
         /// True for On.
         on: bool,
     },
-    /// A list of the choice names.
-    PickList {
-        choices: Vec<&'static str>,
-        /// Index of the current value's name.
-        selected: usize,
-    },
+    /// A list of the choice names it offers, and the current one's.
+    PickList(PickList),
 }
 
 impl ParamControl {
     /// The control for `spec`, showing `value`.
     pub fn of(spec: &kudelma_core::ParamSpec, value: f32) -> Self {
-        let choices = spec.options.choices;
-        if choices.is_empty() {
+        if spec.options.choices.is_empty() {
             return Self::Slider;
         }
         let selected = (spec.clamp(value) - spec.min).max(0.0) as usize;
         if spec.is_off_on() {
             Self::Switch { on: selected == 1 }
         } else {
-            Self::PickList {
-                choices: choices.to_vec(),
-                selected,
-            }
+            Self::PickList(PickList::of(spec, selected))
         }
     }
 }
@@ -903,7 +901,7 @@ impl App {
                     }
                 })
                 .map_or_else(own, |parent| parent.with(kind.key()).with(exposed.name.as_str())),
-            None => ids::row(tile, kind, &exposed.name),
+            None => ids::exposed_row(tile, exposed),
         })
     }
 
@@ -1631,7 +1629,7 @@ impl App {
                             self.param_row(&names, target.module.0, target.index, &target.spec, exposure, false)?;
                         // On this tile the row is the exposed item,
                         // not the inner module's parameter.
-                        row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
+                        row.ui = ids::exposed_row(id, exposed);
                         if let Some(hover) = &exposed.hover {
                             row.description = hover.clone().into();
                         }
@@ -1644,6 +1642,7 @@ impl App {
                             member,
                             module: target.module.0,
                             label,
+                            grid: exposed.grid.as_ref().map(|grid| grid.name.clone()),
                             own: ExposureRow {
                                 module: id,
                                 index,
@@ -1684,7 +1683,7 @@ impl App {
                     add: None,
                     displays: self.surface_displays(id, &ids::panel(id)),
                     resets_clip: self.resets_clip(ModuleId(id)),
-                    grid_note: exposure::grid_note(hierarchy, ModuleId(id)),
+                    grid_note: exposure::grid_note(graph, hierarchy, ModuleId(id)),
                 });
             }
             Some(kudelma_patch::Tile::Slot(_)) => {

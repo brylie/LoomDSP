@@ -62,7 +62,10 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     let mut said = Vec::new();
     let mut handles = Vec::new();
-    for (handle, &part) in face.handles.iter().zip(draw.parts) {
+    // A stage of no length lies on its neighbour's corner, so it gives way
+    // to the stage that has length (module-faces.md, Handles that meet).
+    let mut yields = Vec::new();
+    for (place, (handle, &part)) in face.handles.iter().zip(draw.parts).enumerate() {
         let Some(index) = d.param_index(handle.along) else {
             handles.push(HandlePlace::default());
             continue;
@@ -70,7 +73,15 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
         let [x, y] = contour.handle(&axis, part).unwrap_or([0.0, 0.0]);
-        handles.push(HandlePlace { x, y, shown });
+        handles.push(HandlePlace {
+            x,
+            y,
+            shown,
+            lifted: false,
+        });
+        if part != ContourPart::Sustain && params[index] <= 0.0 {
+            yields.push(place);
+        }
         // The delay and the hold are said only when they take time, so the
         // usual line stays the four stages a player knows.
         let quiet = matches!(part, ContourPart::Delay | ContourPart::Hold) && params[index] <= 0.0;
@@ -115,6 +126,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         key: hasher.finish(),
         parts,
         handles,
+        yields,
         curves: vec![FaceCurve {
             name: String::new(),
             output: 0,

@@ -132,7 +132,7 @@ class Run(unittest.TestCase):
         self.assertIn("needs approval, not written: AGENTS.md", out.getvalue())
         again = io.StringIO()
         self.assertEqual(rename_modules.run(True, MAPPING, root, again), 0)
-        self.assertIn("0 help pages to move, 0 IDs and 0 categories", again.getvalue())
+        self.assertIn("0 named files to move, 0 IDs and 0 categories", again.getvalue())
 
     def test_a_dry_run_writes_nothing_and_fails_on_an_unknown_prefix(self):
         root = self.make_repo({"docs/a.md": "core.eq.eq and core.cycle.notes\n"})
@@ -158,7 +158,20 @@ class Run(unittest.TestCase):
         out = io.StringIO()
         self.assertEqual(rename_modules.run(True, MAPPING, root, out), 1)
         self.assertEqual(read_file(os.path.join(root, "docs/modules/core.eq.eq.md")), "# old\n")
-        self.assertIn("help page not moved: docs/modules/core.eq.eq.md", out.getvalue())
+        self.assertIn("file not moved: docs/modules/core.eq.eq.md", out.getvalue())
+
+    def test_a_module_takes_its_icon_and_site_example_with_it(self):
+        """Files named after a module ID move with it, whichever folder holds them."""
+        root = self.make_repo(
+            {
+                "crates/kudelma-style/icons/core.eq.eq.svg": "<svg/>\n",
+                "site/examples/core.eq.eq.ron": "(version: 1)\n",
+            }
+        )
+        self.assertEqual(rename_modules.run(True, MAPPING, root, io.StringIO()), 0)
+        for name in ("crates/kudelma-style/icons/{}.svg", "site/examples/{}.ron"):
+            self.assertFalse(os.path.exists(os.path.join(root, name.format("core.eq.eq"))))
+            self.assertTrue(os.path.exists(os.path.join(root, name.format("core.filter.eq"))))
 
     def test_a_run_during_a_conflict_stops_before_moving_anything(self):
         root = self.make_repo({"docs/modules/core.eq.eq.md": "# EQ\n", "docs/a.md": "x\n"})

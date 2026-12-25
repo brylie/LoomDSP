@@ -1,4 +1,4 @@
-# Delay Line and All-Pass Specification
+# Simple Delay and Diffuser Specification
 
 Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, chorus, flanging, reverbs, and plucked-string models.
 
@@ -22,9 +22,9 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 
 ## Behaviour
 
-### Delay Line (`core.fx.delay-line`, `MT-DELAY-02`)
+### Simple Delay (`core.fx.simple-delay`, `MT-DELAY-02`)
 
-- **Name:** `Delay Line`
+- **Name:** `Simple Delay`
 - **Category:** `Effect`
 - **Description:** `"Interpolated delay line. The time input adds seconds to the time knob."`
 - **Panel:** `11 × 11` grid units: the taps face, `11 × 5`, at `(0, 0)`, the select list for `quality` at `(2, 5)`, right under it, and the knob for `time` at `(4, 8)`, centred.
@@ -42,14 +42,14 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 | `time` | `Time` | `0.0001` to `2.0` | `0.2` | `"s"` | Logarithmic | `0.01` s | `"How long the signal is delayed."` |
 | `quality` | `Quality` | `Standard`, `High` | `Standard` | | Choices, no modulation | 5 ms crossfade | `"How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs more CPU."` |
 
-### All-Pass (`core.filter.all-pass`, `MT-DELAY-03`)
+### Diffuser (`core.fx.diffuser`, `MT-DELAY-03`)
 
 - **Name:** `All-Pass`
 - **Category:** `Filter`
 - **Description:** `"Delay-line all-pass filter. Passes all frequencies at equal steady-state level while smearing phase, for reverbs and diffusers."`
-- **Panel:** `11 × 11` grid units: the taps face, `11 × 5`, at `(0, 0)`, the select list for `quality` at `(2, 5)`, right under the face as on the Delay Line, and the knobs for `time` at `(2, 8)` and `gain` at `(6, 8)`. The face is signed: each half of the plot has half the height. At 100 px high, the stem at gain 0 stays visible under its handle.
+- **Panel:** `11 × 11` grid units: the taps face, `11 × 5`, at `(0, 0)`, the select list for `quality` at `(2, 5)`, right under the face as on the Simple Delay, and the knobs for `time` at `(2, 8)` and `gain` at `(6, 8)`. The face is signed: each half of the plot has half the height. At 100 px high, the stem at gain 0 stays visible under its handle.
 - **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 200 ms, with the axis at the plot's middle: its impulse response as stems, the stem at 0 at the axis start, a negative stem below the axis and hollow, close stems merged into a dashed falling line, with the Time handle at the height of its first echo, `1 - gain²`, and a "Time 10.0 ms" readout, and a band while a cable or an assignment moves the time. Gain stays a knob ([module faces, The taps face](module-faces.md#the-taps-face)).
-- **Display value:** `time_now`, as the Delay Line's, after the clamp to its 2-sample floor and its longest time. Its range is 0 to 0.2 s.
+- **Display value:** `time_now`, as the Simple Delay's, after the clamp to its 2-sample floor and its longest time. Its range is 0 to 0.2 s.
 
 | Port | Direction | Label | Signal type | Polarity | Channels | Default | Description |
 |---|---|---|---|---|---|---|---|
@@ -76,8 +76,8 @@ Both modules share one circular buffer and one reader. At Quality Standard it is
    $$d = \begin{cases} d_{\min} & \text{if } d_{\text{raw}} \text{ is NaN} \\ \operatorname{clamp}(d_{\text{raw}},\; d_{\min},\; N_{\max}) & \text{otherwise} \end{cases}$$
 
    where $N_{\max} = \lceil t_{\max} \cdot f_s \rceil$, and the minimum delay is:
-   - $d_{\min} = 1$ sample for `core.fx.delay-line`,
-   - $d_{\min} = 2$ samples for `core.filter.all-pass`.
+   - $d_{\min} = 1$ sample for `core.fx.simple-delay`,
+   - $d_{\min} = 2$ samples for `core.fx.diffuser`.
 
    Split $d$ in `f64` into an integer sample offset and a fractional part in `f32`:
 
@@ -100,13 +100,13 @@ Both modules share one circular buffer and one reader. At Quality Standard it is
    $$\operatorname{read}(d) = ((c_3 \cdot t + c_2) \cdot t + c_1) \cdot t + c_0$$
 
 4. **Module step:**
-   - **Delay Line (`core.fx.delay-line`):** write the incoming sample $x[n]$ at age $0$ first, then read at $d \ge 1$, then advance the write index:
+   - **Simple Delay (`core.fx.simple-delay`):** write the incoming sample $x[n]$ at age $0$ first, then read at $d \ge 1$, then advance the write index:
 
      $$b(0) \leftarrow x[n], \qquad y[n] = \operatorname{read}(d)$$
 
      A non-finite $x[n]$ is written as $0$, so a bad input sample does not come out again one delay time later ([#127](https://github.com/brylie/LoomDSP/issues/127)).
 
-   - **All-Pass (`core.filter.all-pass`):** read $r[n] = \operatorname{read}(d)$ first (since $d \ge 2$, $k - 1 \ge 1$, so all four points $b(k - 1), \dots, b(k + 2)$ are past state samples $w[n - 1]$ or older; at High the six points $b(k - 2), \dots, b(k + 3)$ are past state too, because High reads the Lagrange polynomial only from $d \ge 3$, where $k - 2 \ge 1$), flush denormals on the feedback product, compute the new state $w[n]$ (replacing non-finite $w[n]$ with $0$ so a bad input sample cannot circulate forever) and output $y[n]$, write $w[n]$ at age $0$, and advance the write index:
+   - **Diffuser (`core.fx.diffuser`):** read $r[n] = \operatorname{read}(d)$ first (since $d \ge 2$, $k - 1 \ge 1$, so all four points $b(k - 1), \dots, b(k + 2)$ are past state samples $w[n - 1]$ or older; at High the six points $b(k - 2), \dots, b(k + 3)$ are past state too, because High reads the Lagrange polynomial only from $d \ge 3$, where $k - 2 \ge 1$), flush denormals on the feedback product, compute the new state $w[n]$ (replacing non-finite $w[n]$ with $0$ so a bad input sample cannot circulate forever) and output $y[n]$, write $w[n]$ at age $0$, and advance the write index:
 
      $$r[n] = \operatorname{read}(d)$$
 
@@ -120,11 +120,11 @@ Both modules share one circular buffer and one reader. At Quality Standard it is
 
 ### Worked example: a plucked string with a delay line in a loop
 
-When you patch `core.fx.delay-line` in a feedback loop with cables, the compiler runs the loop one sample at a time and requires a one-sample delay (`core.route.one-sample-delay`) in the cycle (ADR-0002). If you do not place one, the compiler inserts one automatically.
+When you patch `core.fx.simple-delay` in a feedback loop with cables, the compiler runs the loop one sample at a time and requires a one-sample delay (`core.route.one-sample-delay`) in the cycle (ADR-0002). If you do not place one, the compiler inserts one automatically.
 
 Suppose you build a Karplus-Strong plucked string (`patch-library/patches/plucked-string.ron`):
 1. A short noise burst from `core.osc.noise` shaped by `core.mod.envelope` excites `core.math.add`.
-2. The sum feeds `core.fx.delay-line`, then a low-pass filter (`core.filter.multimode`) to soften each echo, a `core.level.factor-offset` with `factor` just below `1.0` (for example `0.985`), and `core.route.one-sample-delay` back into `core.math.add`.
+2. The sum feeds `core.fx.simple-delay`, then a low-pass filter (`core.filter.multimode`) to soften each echo, a `core.level.depth-offset` with `factor` just below `1.0` (for example `0.985`), and `core.route.one-sample-delay` back into `core.math.add`.
 
 The total delay around the loop is the sum of three parts:
 
@@ -148,45 +148,45 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 5. **Read position, clamping, and splitting into $k$ and $t$ use `f64`; sample storage and interpolation math use `f32`.** *Why:* at `2.0 s` and `192 kHz`, the buffer index reaches `384,000`, where `f32` has a step size of `1/32` of a sample (`0.03125`). Computing the delay in `f64` keeps fractional steps smooth at every delay length and sample rate, while keeping the buffer in `f32` halves memory bandwidth.
 
-6. **Minimum delay is 1 sample for `core.fx.delay-line` and 2 samples for `core.filter.all-pass`.** Non-finite `NaN` on the `time` input maps to the minimum delay before clamping. *Why:* a 4-point cubic read centered between $k$ and $k + 1$ needs one newer sample at $k - 1$. In `core.fx.delay-line`, $x[n]$ is written at age $0$ before the read, so $k \ge 1$ has $k - 1 \ge 0$. In `core.filter.all-pass`, age $0$ will hold $w[n] = x[n] + g \cdot \operatorname{read}(d)$, which is not known until after the read; clamping to $d \ge 2$ ($k \ge 2$) guarantees $k - 1 \ge 1$, so all four points are already known state values $w[n - 1], w[n - 2], \dots$ and the filter remains a true all-pass.
+6. **Minimum delay is 1 sample for `core.fx.simple-delay` and 2 samples for `core.fx.diffuser`.** Non-finite `NaN` on the `time` input maps to the minimum delay before clamping. *Why:* a 4-point cubic read centered between $k$ and $k + 1$ needs one newer sample at $k - 1$. In `core.fx.simple-delay`, $x[n]$ is written at age $0$ before the read, so $k \ge 1$ has $k - 1 \ge 0$. In `core.fx.diffuser`, age $0$ will hold $w[n] = x[n] + g \cdot \operatorname{read}(d)$, which is not known until after the read; clamping to $d \ge 2$ ($k \ge 2$) guarantees $k - 1 \ge 1$, so all four points are already known state values $w[n - 1], w[n - 2], \dots$ and the filter remains a true all-pass.
 
 7. **Both modules are ordinary `ModuleRole::Dsp` modules.** External feedback loops made with cables must still pass through `core.route.one-sample-delay` (placed by the user or inserted by the compiler), which adds 1 sample to the loop period. The all-pass's internal feedback stays inside the module and does not form a graph cycle. *Why:* only a fixed 1-sample tap managed by the engine can break a cycle without making the schedule depend on block size or parameter values (ADR-0002, hard rule 2).
 
 8. **Turning the `time` knob glides the read head over 10 ms and bends pitch.** *Why:* sweeping the read position changes the rate at which stored samples are read, just like changing tape speed. Choice of time-change behaviour (pitch glide, crossfade, or jump) belongs to the M3 finished delay (`MT-DELAY-04`).
 
-9. **With `gain = 0`, `core.filter.all-pass` is a plain delay and is bit-identical to `core.fx.delay-line` for the same delay in samples ($d \ge 2$).** Denormals in the all-pass are flushed to `0.0` only on the feedback product $g \cdot r[n]$ when $|g \cdot r[n]| < 10^{-20}$ (matching `safety.rs`). *Why:* flushing $w[n]$ itself would zero out quiet input samples even when $g = 0$. Flushing only $g \cdot r[n]$ stops idle reverb tails from decaying into denormals while leaving $g = 0$ exact. (Because the two `time` knobs have different maximums, setting the same number of seconds on both knobs can round by 1 ULP in normalised position; the bit-identical guarantee is for the same delay $d$ in samples.) It holds for every input up to ±1000 (+60 dB), where rule 12 holds the All-Pass's input and the Delay Line's is not held.
+9. **With `gain = 0`, `core.fx.diffuser` is a plain delay and is bit-identical to `core.fx.simple-delay` for the same delay in samples ($d \ge 2$).** Denormals in the all-pass are flushed to `0.0` only on the feedback product $g \cdot r[n]$ when $|g \cdot r[n]| < 10^{-20}$ (matching `safety.rs`). *Why:* flushing $w[n]$ itself would zero out quiet input samples even when $g = 0$. Flushing only $g \cdot r[n]$ stops idle reverb tails from decaying into denormals while leaving $g = 0$ exact. (Because the two `time` knobs have different maximums, setting the same number of seconds on both knobs can round by 1 ULP in normalised position; the bit-identical guarantee is for the same delay $d$ in samples.) It holds for every input up to ±1000 (+60 dB), where rule 12 holds the Diffuser's input and the Simple Delay's is not held.
 
 10. **Fractional delays and `time` modulation colour high frequencies near Nyquist slightly.** *Why:* at an integer delay $D$ ($t = 0$), the Schroeder transfer function has $|H(e^{j\omega})| = 1$ at every frequency up to Nyquist. At fractional delays ($t \in (0, 1)$), the 4-point Catmull-Rom FIR interpolator has $|F_t(e^{j\omega})| \le 1$ across the spectrum with high-frequency attenuation near Nyquist (so the fixed-delay Schroeder all-pass never amplifies any steady-state frequency), without introducing extra filter state in the read head when `time` moves (Laakso et al., 1996).
 
-11. **Quality picks the read: Standard is the Catmull-Rom cubic, High the 6-point, 5th-order Lagrange polynomial** ([DSP algorithms, Quality](dsp-algorithms.md#quality), [ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)). High reads the six samples from $k - 2$ to $k + 3$ and keeps more of the top octave on a sweeping delay: at $t = 0.5$ it is -0.44 dB at a quarter of the sample rate where Catmull-Rom is -1.07 dB, and -5.29 dB at 0.4 of the rate where Catmull-Rom is -6.96 dB. It does not restore the top octave. Its read never gains ($|H| \le 1$ at every $t$ and frequency), so the All-Pass still never amplifies (rule 10). This is observed, not proven in general (Välimäki 1995, section 3.3.6, as Smith's *Physical Audio Signal Processing* cites it), and `neither_reader_amplifies` checks it on a grid.
-    - **One shortest delay for both levels.** High needs two samples newer than $k$, so below 3 samples it reads Catmull-Rom, and from 3 to 4 samples it blends from the Catmull-Rom read to the Lagrange read by the distance past 3. Both modules use the same 3, though the Delay Line could read one sample shorter, so rule 9 holds at both levels. Quality changes the colour, never the time: the clamps of rule 6 are the same at both levels. *Why the blend:* a plain switch at 3 samples bends a sweep as sharply as the Lagrange read bends at a whole sample; the blend keeps the read smooth where it starts.
+11. **Quality picks the read: Standard is the Catmull-Rom cubic, High the 6-point, 5th-order Lagrange polynomial** ([DSP algorithms, Quality](dsp-algorithms.md#quality), [ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)). High reads the six samples from $k - 2$ to $k + 3$ and keeps more of the top octave on a sweeping delay: at $t = 0.5$ it is -0.44 dB at a quarter of the sample rate where Catmull-Rom is -1.07 dB, and -5.29 dB at 0.4 of the rate where Catmull-Rom is -6.96 dB. It does not restore the top octave. Its read never gains ($|H| \le 1$ at every $t$ and frequency), so the Diffuser still never amplifies (rule 10). This is observed, not proven in general (Välimäki 1995, section 3.3.6, as Smith's *Physical Audio Signal Processing* cites it), and `neither_reader_amplifies` checks it on a grid.
+    - **One shortest delay for both levels.** High needs two samples newer than $k$, so below 3 samples it reads Catmull-Rom, and from 3 to 4 samples it blends from the Catmull-Rom read to the Lagrange read by the distance past 3. Both modules use the same 3, though the Simple Delay could read one sample shorter, so rule 9 holds at both levels. Quality changes the colour, never the time: the clamps of rule 6 are the same at both levels. *Why the blend:* a plain switch at 3 samples bends a sweep as sharply as the Lagrange read bends at a whole sample; the blend keeps the read smooth where it starts.
     - **The longest delay.** At $k = N_{\max}$, High reads up to $k + 3$, which the four guard samples of rule 2 hold.
-    - **A change crossfades over 5 ms** from the old read to the new, with linear gains, as the two reads are of the same samples and so correlated. A change back during a fade turns it round where it is. In the All-Pass the blended read feeds the loop. A MIDI-mapped change fades the same way as a change on the screen.
+    - **A change crossfades over 5 ms** from the old read to the new, with linear gains, as the two reads are of the same samples and so correlated. A change back during a fade turns it round where it is. In the Diffuser the blended read feeds the loop. A MIDI-mapped change fades the same way as a change on the screen.
     - **No modulation.** Quality is not a modulation target; a MIDI mapping can still drive it (`ParamOptions::unmodulated`).
     - **When High helps:** a sweeping or modulated delay where the treble matters, such as a chorus, a flanger, or a vibrato. Standard is fine for a fixed delay or a feedback comb.
 
-12. **The All-Pass holds its audio input to ±1000 (+60 dB) as it enters,** after the shared input guard, which holds a finite input at 300 dB. Below that it is exactly linear. The cable is untouched (ADR-0007), as for the long-ringing filters ([filters, rule 5](filters.md#rules)). *Why:* the loop loses only $-20 \log_{10}|g|$ dB per period, 2.2 dB a second at 95% and 200 ms, so the time a peak takes to ring down grows with its size. From +60 dB the output is back within 1 dB of a clean render in about 28 s at that setting, and in 0.14 s at the defaults; from 300 dB it would take over two minutes ([#587 measurements](../research/2026-12-12-spike-recovery-and-bell.md#587-recovery-after-a-huge-spike)). The Delay Line has no feedback, so a huge peak leaves it after one delay time and it needs no hold.
+12. **The Diffuser holds its audio input to ±1000 (+60 dB) as it enters,** after the shared input guard, which holds a finite input at 300 dB. Below that it is exactly linear. The cable is untouched (ADR-0007), as for the long-ringing filters ([filters, rule 5](filters.md#rules)). *Why:* the loop loses only $-20 \log_{10}|g|$ dB per period, 2.2 dB a second at 95% and 200 ms, so the time a peak takes to ring down grows with its size. From +60 dB the output is back within 1 dB of a clean render in about 28 s at that setting, and in 0.14 s at the defaults; from 300 dB it would take over two minutes ([#587 measurements](../research/2026-12-12-spike-recovery-and-bell.md#587-recovery-after-a-huge-spike)). The Simple Delay has no feedback, so a huge peak leaves it after one delay time and it needs no hold.
 
 ## Acceptance criteria
 
 - [x] Both modules register in `kudelma_modules::ALL`, pass `panels_follow_the_spec` and `parameters_in_hz_and_seconds_are_logarithmic`, and build for `wasm32-unknown-unknown`. (test)
-- [x] Given an impulse into `core.fx.delay-line` at an integer delay of $N$ samples, the output is `1.0` at sample $N$ and `0.0` everywhere else. (unit test)
-- [x] Given a ramp or sine into `core.fx.delay-line` at a fractional delay, the output matches the 4-point Catmull-Rom formula, and a slow sweep near 2.0 s at 192 kHz changes smoothly without `f32` stepping. (unit test)
-- [x] Given negative values, sub-sample values, `NaN`, `+inf`, and `-inf` on the `time` input, `core.fx.delay-line` clamps to $[1, N_{\max}]$, `core.filter.all-pass` clamps to $[2, N_{\max}]$, and every output sample is finite. (unit test)
-- [x] Given `gain = 0` and the same delay in samples ($d \ge 2$), `core.filter.all-pass` produces output equal (`==`) to `core.fx.delay-line`, including for quiet inputs down to $10^{-25}$. (unit test)
-- [x] Given a steady-state sine wave at several frequencies into `core.filter.all-pass` with an integer sample delay and `gain = 0.6`, after settling for several hundred echo periods, the output RMS matches the input RMS within `1e-4` relative error. (unit test)
+- [x] Given an impulse into `core.fx.simple-delay` at an integer delay of $N$ samples, the output is `1.0` at sample $N$ and `0.0` everywhere else. (unit test)
+- [x] Given a ramp or sine into `core.fx.simple-delay` at a fractional delay, the output matches the 4-point Catmull-Rom formula, and a slow sweep near 2.0 s at 192 kHz changes smoothly without `f32` stepping. (unit test)
+- [x] Given negative values, sub-sample values, `NaN`, `+inf`, and `-inf` on the `time` input, `core.fx.simple-delay` clamps to $[1, N_{\max}]$, `core.fx.diffuser` clamps to $[2, N_{\max}]$, and every output sample is finite. (unit test)
+- [x] Given `gain = 0` and the same delay in samples ($d \ge 2$), `core.fx.diffuser` produces output equal (`==`) to `core.fx.simple-delay`, including for quiet inputs down to $10^{-25}$. (unit test)
+- [x] Given a steady-state sine wave at several frequencies into `core.fx.diffuser` with an integer sample delay and `gain = 0.6`, after settling for several hundred echo periods, the output RMS matches the input RMS within `1e-4` relative error. (unit test)
 - [x] Given fractional delays ($t \in (0, 1)$) and audio-rate `time` and `gain` modulation (multi-tone, noise, square-wave sweeps, and wireless assignments) at extreme feedback gains (`±0.95`), both modules remain finite, bounded, and block-size invariant, and the all-pass tail decays after the input stops. (unit and engine tests)
 - [x] Calling `reset()` on either module clears all buffered echoes to `0.0` and settles its parameter smoothers. (unit test)
 - [x] Both modules have reference tests in `crates/kudelma-modules/tests/reference/` with audio-rate `time` modulation ($\pm 2\text{ ms}$) that pass block-size invariance across block sizes 1, 77, and 512. (test)
 - [x] `crates/kudelma-modules/tests/no_alloc.rs` runs both modules while their `time` and `gain` parameters and `time` input change during playback, with zero allocations on the audio thread. (test)
-- [x] Given `core.fx.delay-line` patched in a cable feedback loop without `core.route.one-sample-delay`, the compiler reports 1 inserted delay, the echo period is `delay_samples + 1`, and the output is bit-identical at host buffer sizes 1, 32, 77, and 1024. (engine test)
+- [x] Given `core.fx.simple-delay` patched in a cable feedback loop without `core.route.one-sample-delay`, the compiler reports 1 inserted delay, the echo period is `delay_samples + 1`, and the output is bit-identical at host buffer sizes 1, 32, 77, and 1024. (engine test)
 - [x] Both modules declare `in: PerChannel`, `time: Downmix`, and `out: PerChannel`, and independent left and right delay and all-pass paths through the engine process each channel without crosstalk. (engine test)
 - [x] Each read is exact on polynomials up to its degree (Catmull-Rom 2, Lagrange 5), exact on whole samples, matches the levels of rule 11 at $t = 0.5$ within 0.01 dB, and never gains on a grid of $t$ and frequency (`each_reader_is_exact_up_to_its_degree`, `each_reader_keeps_its_treble_halfway_between_samples`, `neither_reader_amplifies`). (unit test)
-- [x] Below 3 samples High reads Catmull-Rom; it crosses 3 and 4 samples smoothly; at 3.25 and 3.75 samples it is a quarter and three quarters of the way from the Catmull-Rom read to the Lagrange read, and at 4.5 the plain Lagrange read; a fine scan from 2 to 6 samples finds no step; a High read at the longest delay, and half a sample under it, reads the six samples it should from the buffer; and the All-Pass at `gain = 0` equals the Delay Line at both levels (`below_its_fallback_a_high_read_is_catmull_rom`, `a_high_read_crosses_its_fallback_smoothly`, `the_fallback_threshold_and_blend_are_pinned`, `a_high_read_has_no_step_from_2_to_6_samples`, `a_high_read_at_the_longest_delay_stays_inside_the_buffer`, `allpass_with_no_gain_is_a_delay_at_both_levels`). (unit test)
+- [x] Below 3 samples High reads Catmull-Rom; it crosses 3 and 4 samples smoothly; at 3.25 and 3.75 samples it is a quarter and three quarters of the way from the Catmull-Rom read to the Lagrange read, and at 4.5 the plain Lagrange read; a fine scan from 2 to 6 samples finds no step; a High read at the longest delay, and half a sample under it, reads the six samples it should from the buffer; and the Diffuser at `gain = 0` equals the Simple Delay at both levels (`below_its_fallback_a_high_read_is_catmull_rom`, `a_high_read_crosses_its_fallback_smoothly`, `the_fallback_threshold_and_blend_are_pinned`, `a_high_read_has_no_step_from_2_to_6_samples`, `a_high_read_at_the_longest_delay_stays_inside_the_buffer`, `allpass_with_no_gain_is_a_delay_at_both_levels`). (unit test)
 - [x] A Quality change on white noise crossfades over 5 ms with linear gains, at block sizes 1, 77, and 512, with no step larger than either level takes there; a change back turns the fade round; at the shortest delay a change does nothing; setting the same Quality again changes nothing; after a reset a line plays its Quality with no fade; a copy taken mid-fade plays as the original; a MIDI-mapped change plays the same as a screen change (`a_quality_change_crossfades_the_delay_lines_reads`, `a_quality_change_crossfades_the_allpass`, `a_quality_change_back_turns_the_fade_round`, `at_the_shortest_delay_quality_changes_nothing`, `a_repeated_quality_value_changes_nothing`, `a_reset_line_plays_its_quality_with_no_fade`, `a_copy_taken_mid_fade_plays_as_the_original`, `a_mapped_control_change_fades_quality_as_a_screen_edit_does`). (unit and engine tests)
-- [x] Quality is a select list in the same place on both panels, Standard by default, and a modulation assignment to it is refused, also one a stack's spread generates, before the sync changes anything (`quality_is_the_same_setting_on_both_lines`, `an_unmodulated_choice_takes_no_modulation_but_takes_midi`, `a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything`). Every reference render of the Delay Line, the All-Pass, the Delay, and the Reverb is unchanged, and `delay_high` pins the Delay Line at High. (test)
+- [x] Quality is a select list in the same place on both panels, Standard by default, and a modulation assignment to it is refused, also one a stack's spread generates, before the sync changes anything (`quality_is_the_same_setting_on_both_lines`, `an_unmodulated_choice_takes_no_modulation_but_takes_midi`, `a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything`). Every reference render of the Simple Delay, the Diffuser, the Delay, and the Reverb is unchanged, and `delay_high` pins the Simple Delay at High. (test)
 - [x] `patch-library/patches/plucked-string.ron` passes `kudelma-cli check` with no compiler-inserted delays and renders a plucked note with `kudelma-cli render`. (CLI check)
-- [x] After a spike held at 300 dB, the All-Pass is back within 1 dB of a clean render in under 0.25 s at its defaults and under 2 s at 95% feedback (`all_pass_rings_down_from_the_input_hold`), and below +60 dB its output is unchanged (`all_pass_is_unchanged_below_the_input_hold`). (test)
+- [x] After a spike held at 300 dB, the Diffuser is back within 1 dB of a clean render in under 0.25 s at its defaults and under 2 s at 95% feedback (`all_pass_rings_down_from_the_input_hold`), and below +60 dB its output is unchanged (`all_pass_is_unchanged_below_the_input_hold`). (test)
 
 ## Out of scope
 

@@ -1,5 +1,5 @@
-//! The Shaper (MT-SHAPE-01): bends a signal through a curve to add
-//! harmonics. Spec: `docs/design/shapers.md`, Shaper. The curves, the
+//! The Wave Shaper (MT-SHAPE-01): bends a signal through a curve to add
+//! harmonics. Spec: `docs/design/shapers.md`, Wave Shaper. The curves, the
 //! antiderivative method, and the match table are in [`kudelma_dsp::shaper`];
 //! Tone is [`kudelma_dsp::filter::tone`]. Explainer:
 //! `docs/learn/distortion-and-aliasing.md`.
@@ -36,11 +36,11 @@ const HARMONIC_CHOICE: &[u32] = &[6];
 /// parameters and Match's weight glide, in seconds (rules 4, 11, and 12).
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `core.distort.shaper`: one curve, driven, matched, and toned.
+/// `core.distort.wave-shaper`: one curve, driven, matched, and toned.
 pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
-    id: "core.distort.shaper",
+    id: "core.distort.wave-shaper",
     version: 2,
-    name: "Shaper",
+    name: "Wave Shaper",
     category: "Distortion",
     family: kudelma_core::Family::FiltersAndEffects,
     description: "Bends a signal through a curve to add harmonics.",
@@ -194,7 +194,7 @@ fn shape_preview(params: &[f32], x: f32) -> f32 {
     (((w + 1.0) / 2.0) as f32).clamp(0.0, 1.0)
 }
 
-/// The tile's spoken line, until its face is built: "Shaper, Saturate.
+/// The tile's spoken line, until its face is built: "Wave Shaper, Saturate.
 /// Drive +9 dB, bias 0, mix 100%." Harmonic names its harmonic, and Match
 /// off ends ", match off".
 fn spoken_line(read: &PanelRead<'_>) -> String {
@@ -214,7 +214,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     } else {
         ", match off"
     };
-    format!("Shaper, {name}. Drive {drive}, bias {bias}, mix {mix}%{matched}.")
+    format!("Wave Shaper, {name}. Drive {drive}, bias {bias}, mix {mix}%{matched}.")
 }
 
 /// One curve's running state: the method on `u`, and on the bias alone,
@@ -260,7 +260,7 @@ impl Side {
     }
 }
 
-/// State for `core.distort.shaper`: one channel.
+/// State for `core.distort.wave-shaper`: one channel.
 #[derive(Clone)]
 struct Shaper {
     sample_rate: f32,

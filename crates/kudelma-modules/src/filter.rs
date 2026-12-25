@@ -24,8 +24,8 @@ pub mod slope;
 pub(crate) mod test_support;
 
 /// The most a long-ringing filter takes in: +60 dB, far above any real signal.
-/// The Hilbert Pair's lowest poles, the Filter Bank's resonant bands, and the
-/// All-Pass's loop ring for seconds, so a peak held only at `kudelma_dsp::MOST_INPUT` (300 dB) would still
+/// The Quarter-Cycle Pair's lowest poles, the Filter Bank's resonant bands, and the
+/// Diffuser's loop ring for seconds, so a peak held only at `kudelma_dsp::MOST_INPUT` (300 dB) would still
 /// be huge long after the input returns to normal. Below this the filters are
 /// exactly linear.
 const RINGING_INPUT_LIMIT: f32 = 1_000.0;
@@ -75,10 +75,10 @@ const FILTER_RANGE_DB: [f32; 2] = [-48.0, 24.0];
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
     id: "core.filter.multimode",
     version: 2,
-    name: "SVF",
+    name: "Multimode Filter",
     category: "Filter",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
+    description: "A resonant state-variable filter (SVF) with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -180,7 +180,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     }],
 };
 
-/// SVF's face: the response of each output, with one handle for the cutoff
+/// Multimode Filter's face: the response of each output, with one handle for the cutoff
 /// and the resonance (module-faces.md, The response curve's handle).
 static SVF_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
@@ -197,7 +197,7 @@ static SVF_FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// SVF's damping for a resonance: 0 to 1 maps to `k = 2 · 100^-r`, from 2
+/// Multimode Filter's damping for a resonance: 0 to 1 maps to `k = 2 · 100^-r`, from 2
 /// to 0.02, a Q from 0.5 to 50 (ADR-0076, A-19). Each equal step of the knob
 /// multiplies the Q by the same amount, so the resonance grows evenly to the
 /// ear instead of all at the top. At the default 0.2 the Q is about 1.26: the
@@ -206,7 +206,7 @@ pub(crate) fn svf_damping(resonance: f32) -> f32 {
     2.0 * (-resonance * core::f32::consts::LN_10 * 2.0).exp()
 }
 
-/// The magnitude of SVF's response `response`, in output order, for the
+/// The magnitude of Multimode Filter's response `response`, in output order, for the
 /// face: the cutoff and resonance knobs' values, as the module uses them.
 fn svf_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
     const RESPONSES: [svf::Response; 4] = [
@@ -338,15 +338,15 @@ impl Module for Svf {
     }
 }
 
-/// `core.filter.one-pole`: a first-order filter with low-pass and high-pass
+/// `core.filter.gentle`: a first-order filter with low-pass and high-pass
 /// outputs, for smoothing and gentle tone control (MT-FILTER-03).
 pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
-    id: "core.filter.one-pole",
+    id: "core.filter.gentle",
     version: 1,
-    name: "One-Pole",
+    name: "Gentle Filter",
     category: "Filter",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
+    description: "A one-pole filter, with a gentle slope of 6 dB per octave and low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -413,7 +413,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     }],
 };
 
-/// One-Pole's face: its two responses, with one handle for the cutoff.
+/// Gentle Filter's face: its two responses, with one handle for the cutoff.
 static ONEPOLE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::along("cutoff")],
@@ -429,7 +429,7 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// The magnitude of One-Pole's response `response`, in output order.
+/// The magnitude of Gentle Filter's response `response`, in output order.
 fn onepole_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
     const RESPONSES: [one_pole::Response; 2] = [one_pole::Response::Low, one_pole::Response::High];
     let (Some(&cutoff), Some(&response)) = (params.get(OnePole::CUTOFF), RESPONSES.get(response)) else {
@@ -439,7 +439,7 @@ fn onepole_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f
     one_pole::magnitude_db(response, cutoff.clamp(0.5, sample_rate * 0.49), at_hz, sample_rate)
 }
 
-/// State for `core.filter.one-pole`: the smoothed cutoff and the filter.
+/// State for `core.filter.gentle`: the smoothed cutoff and the filter.
 #[derive(Clone)]
 struct OnePole {
     sample_rate: f32,
@@ -456,7 +456,7 @@ impl OnePole {
     fn new(config: &ModuleConfig) -> Self {
         Self {
             sample_rate: config.sample_rate,
-            // Smoothed in the pitch domain, like the SVF.
+            // Smoothed in the pitch domain, like the Multimode Filter.
             cutoff: Smoothed::new(
                 pitch::from_hz(1_000.0),
                 config.sample_rate,
@@ -539,7 +539,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
     name: "Ladder",
     category: "Filter",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
+    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, goes on singing after a sound. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -706,7 +706,7 @@ impl Ladder {
         let params = LADDER.params;
         Self {
             sample_rate: config.sample_rate,
-            // Smoothed in the pitch domain, like the SVF.
+            // Smoothed in the pitch domain, like the Multimode Filter.
             cutoff: Smoothed::new(
                 pitch::from_hz(1_000.0),
                 config.sample_rate,

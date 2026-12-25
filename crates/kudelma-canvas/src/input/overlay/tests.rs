@@ -395,6 +395,7 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
 #[test]
 fn an_armed_and_focused_list_has_a_bar_at_each_end() {
     let select = widget(WidgetViewKind::Select {
+        held: &[],
         name: crate::NameSide::Above,
         options: Vec::new(),
         app: None,

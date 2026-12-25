@@ -1,6 +1,6 @@
 //! Golden-audio tests for every example patch (#93, NFR-OSS-05).
 //!
-//! Each patch in `patch-library/patches/` runs its performance ([`performance`])
+//! Each patch in `patch-library/patches/` and `examples/held/` runs its performance ([`performance`])
 //! through the engine, and its stereo output is compared with
 //! `tests/reference/patches/<name>.wav`. A change that keeps every module
 //! correct can still change how a patch sounds, for example through the
@@ -14,7 +14,7 @@
 
 use crate::common;
 
-use common::{Note, SAMPLE_RATE, assert_parts_hold_each_case_once, in_part, in_parts, patch_path, render};
+use common::{Note, SAMPLE_RATE, assert_parts_hold_each_case_once, held_folder, in_part, in_parts, patch_path, render};
 use kudelma_core::{EngineConfig, OutputSafety, create_engine, param_index};
 use kudelma_modules::{display, level};
 use kudelma_test::check_channels;
@@ -95,16 +95,56 @@ const BUFFER_SIZES: [usize; 4] = [1, 77, 256, 1_000];
 const TOLERANCE: f32 = 1e-4;
 
 /// Every example patch, sorted by file name, so a new patch is tested as
-/// soon as it is added.
+/// soon as it is added: the library's, and the ones kept outside it because
+/// they use an instrument held back (patch-library.md, What is left out).
 fn example_patches() -> Vec<PathBuf> {
-    let folder = patch_path("");
-    let mut patches: Vec<PathBuf> = std::fs::read_dir(&folder)
+    let mut patches: Vec<PathBuf> = [patch_path(""), held_folder()].iter().flat_map(|f| ron_in(f)).collect();
+    patches.sort_by_key(|path| path.file_name().map(ToOwned::to_owned));
+    patches
+}
+
+/// The patch files in `folder`.
+fn ron_in(folder: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(folder)
         .unwrap_or_else(|e| panic!("cannot read {}: {e}", folder.display()))
         .map(|entry| entry.expect("a folder entry").path())
         .filter(|path| path.extension().is_some_and(|e| e == "ron"))
-        .collect();
-    patches.sort();
-    patches
+        .collect()
+}
+
+/// True when the patch at `path` uses something held back: a module, a
+/// choice, or an assignment that can move a parameter to a held choice.
+fn uses_what_is_held(path: &Path) -> bool {
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    common::load_patch(path)
+        .load_into(&mut parts.controller)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let graph = parts.controller.graph();
+    let holds = graph.nodes().any(|(_, node)| {
+        let mut params = node.descriptor.params.iter().zip(&node.params);
+        node.descriptor.is_held_back()
+            || params.any(|(spec, value)| spec.options.held_back.contains(&((value - spec.min).round() as u32)))
+    });
+    let moves = graph.assignments().any(|(_, assignment)| {
+        let node = graph.node(assignment.target).expect("the target is in the patch");
+        !node.descriptor.params[assignment.param].options.held_back.is_empty()
+    });
+    holds || moves
+}
+
+/// The library offers no patch with an instrument held back. Every patch
+/// kept outside it uses one, so a patch comes back with its instrument.
+#[test]
+fn the_library_uses_nothing_held_back() {
+    let app = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kudelma-app/library");
+    for path in ron_in(&patch_path("")).into_iter().chain(ron_in(&app)) {
+        assert!(!uses_what_is_held(&path), "{}", path.display());
+    }
+    let kept = ron_in(&held_folder());
+    assert!(!kept.is_empty());
+    for path in kept {
+        assert!(uses_what_is_held(&path), "{}", path.display());
+    }
 }
 
 /// Render length in frames and the MIDI notes to send.
@@ -177,7 +217,7 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // drifting against each other are checked in `tests/seq_lanes.rs`.
         Some("polymeter") => (96_000, &[]),
         // 2 s holds a bar at 120 BPM: three beats of the groove, then the
-        // last beat, where Buffer Repeat stutters a sixteenth.
+        // last beat, where Stutter stutters a sixteenth.
         Some("broken-beat") => (96_000, &[]),
         // 2 s holds the pendulum's first four strikes, from 0.5 s, and the
         // hall under them. The swing's timing is checked by its own module
@@ -215,7 +255,7 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("kalimba-machine") => (57_600, &[]),
         // 2 s holds the first half of the beat at 112 BPM, with every drum.
         Some("six-drums-and-sleigh-bells") => (96_000, &[]),
-        // 1 s holds two beats: four of Markov's eighth notes on the string.
+        // 1 s holds two beats: four of Melody Chain's eighth notes on the string.
         Some("markov-strings") => (48_000, &[]),
         // 2 s holds the first chord's 1.5 s swell. The slow moves of the
         // attractor and the Matrix's turns are checked by their modules'
@@ -358,16 +398,16 @@ fn every_patch_reference_has_its_patch() {
 /// A control range as (min, max).
 type Span = (f32, f32);
 
-/// One row of [`SCALE_RANGES`]: file, module path, factor range, offset range.
+/// One row of [`SCALE_RANGES`]: file, module path, depth range, offset range.
 type ScaleRow = (&'static str, &'static [u32], Span, Span);
 
-/// Scale's factor ranges, as (min, max), for the table below.
+/// Depth and Offset's depth ranges, as (min, max), for the table below.
 const TENTH: Span = (-0.1, 0.1);
 /// -0.01 to 0.01, for a vibrato depth.
 const HUNDREDTH: Span = (-0.01, 0.01);
 /// -1 to 1, Scale's default range for both parameters.
 const ONE: Span = (-1.0, 1.0);
-/// -5 to 5, the first listed range that holds a factor of 3 or 4.
+/// -5 to 5, the first listed range that holds a depth of 3 or 4.
 const FIVE: Span = (-5.0, 5.0);
 /// -10 to 10, the widest, for a gain of 10.
 const TEN: Span = (-10.0, 10.0);
@@ -375,7 +415,7 @@ const TEN: Span = (-10.0, 10.0);
 const UNIT: Span = (0.0, 1.0);
 
 /// The range each Scale in the shipped and dev patches should load on:
-/// (file, module path, factor range, offset range). The path is the
+/// (file, module path, depth range, offset range). The path is the
 /// module's id, after the ids of the sub-patch instances that hold it.
 /// Written by hand from the migration (ADR-0072), so a saved range that
 /// goes missing, or a value that opens on a wider range, fails.
@@ -463,11 +503,11 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/shepard-drift.ron", &[4, 14], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[4, 17], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[10], ONE, ONE),
-    ("patch-library/patches/bowed-plates.ron", &[6], TENTH, ONE),
-    ("patch-library/patches/bowed-plates.ron", &[9], TEN, ONE),
-    ("patch-library/patches/pizzicato-and-bow.ron", &[7], ONE, ONE),
-    ("patch-library/patches/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
-    ("patch-library/patches/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
+    ("examples/held/bowed-plates.ron", &[6], TENTH, ONE),
+    ("examples/held/bowed-plates.ron", &[9], TEN, ONE),
+    ("examples/held/pizzicato-and-bow.ron", &[7], ONE, ONE),
+    ("examples/held/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
+    ("examples/held/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
     ("patch-library/patches/six-plucked-strings-one-tune.ron", &[6], ONE, ONE),
 ];
 
@@ -490,7 +530,7 @@ fn every_example_scale_loads_on_its_intended_range() {
     let library = root.join("crates/kudelma-app/library/Synth voice.ron");
     let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
     files.sort();
-    let factor = param_index!(level::SCALE, "factor");
+    let depth = param_index!(level::SCALE, "depth");
     let offset = param_index!(level::SCALE, "offset");
     let mut found = Vec::new();
     for path in files {
@@ -525,9 +565,9 @@ fn every_example_scale_loads_on_its_intended_range() {
             let row = SCALE_RANGES
                 .iter()
                 .find(|(f, p, ..)| *f == file && *p == copy0.0.as_slice())
-                .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
+                .unwrap_or_else(|| panic!("{at} is a Depth and Offset with no row in SCALE_RANGES"));
             let range = |(min, max)| Some(kudelma_core::ParamRange::new(min, max));
-            assert_eq!(node.range(factor), range(row.2), "{at}: factor");
+            assert_eq!(node.range(depth), range(row.2), "{at}: depth");
             assert_eq!(node.range(offset), range(row.3), "{at}: offset");
             found.push((row.0, row.1));
         }
@@ -543,7 +583,7 @@ fn every_example_scale_loads_on_its_intended_range() {
 /// The Note Readout example names the note a key plays: while middle C is
 /// held, its first Number reads "C4" and its second "261.6 Hz", and its
 /// third shows a level above silence. Each Number has a cable, so none
-/// reads "Not connected" (panel-widgets.md, Number module).
+/// reads "Not connected" (panel-widgets.md, Number Display module).
 #[test]
 fn the_note_readout_example_names_the_played_note() {
     use kudelma_core::PanelRead;

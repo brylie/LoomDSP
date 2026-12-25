@@ -500,13 +500,13 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
             click: Some(choose(usize::from(!*on))),
             ..Item::new(id)
         },
-        ParamControl::PickList { choices, selected } => Item {
-            step: (
-                (*selected + 1 < choices.len()).then(|| choose(*selected + 1)),
-                selected.checked_sub(1).map(choose),
-            ),
-            ..Item::new(id)
-        },
+        ParamControl::PickList(list) => {
+            let (next, back) = list.beside();
+            Item {
+                step: (next.map(choose), back.map(choose)),
+                ..Item::new(id)
+            }
+        }
     }
 }
 

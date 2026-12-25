@@ -34,7 +34,7 @@ pub enum LampCells {
     Count(&'static str),
     /// Twelve keys, one for each note name from C to B, white for a
     /// natural and black for a sharp, each with its name inside. They are
-    /// always in use. Note Values (module-faces.md, The lamp column, Keys).
+    /// always in use. Notes to Gates (module-faces.md, The lamp column, Keys).
     Keys,
 }
 
@@ -92,6 +92,10 @@ pub struct LampsDraw {
     /// The words while no port is lit, as "Off: Enable is low.", or `None`
     /// for a module that always has one lit, or whose words say it.
     pub off: Option<&'static str>,
+    /// True when the ports draw their labels beside the cells, for a module
+    /// whose cells stand level with ports of another kind and would read as
+    /// theirs, as State Machine's do (module-faces.md, The lamp column).
+    pub names: bool,
 }
 
 impl LampsDraw {

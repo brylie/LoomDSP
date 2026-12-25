@@ -39,9 +39,9 @@ On the Phaser:
 
 ## 4. Feedback
 
-Take the chain's output and add some of it back to its input, one sample later. The frequencies the loop turns back in step get louder, and the notches between them get deeper and sharper. The sound starts to ring.
+Take the chain's output and add some of it back to its input, one sample later. The frequencies the loop turns back in step get louder, so sharp peaks grow between the notches, and the sound starts to ring. The notches do not get deeper. A notch is silent only where the chain is exactly as loud as the dry sound, and feedback changes the chain's level there, so the two no longer cancel in full. On the Phaser with 4 stages at 50% Mix, a notch is silent with no feedback, about 16 dB down at 50%, and about 13 dB down at 90%. It sounds deeper because the peaks beside it are louder.
 
-Each stage has full level at every frequency, so the loop's gain is just the feedback amount. Below 100% it always dies away, and the Phaser stops at 90%. Near the top, the peaks can be 20 dB above the rest, so turn Output down when you turn Feedback up. A negative feedback amount moves the peaks to where the notches were, which gives a hollower sound.
+Each stage has full level at every frequency, so the loop's gain is just the feedback amount. Below 100% it always dies away, and the Phaser stops at 90%. Near the top, the peaks can be 20 dB above the rest, so turn Output down when you turn Feedback up. A negative feedback amount raises the places where the notches were: at -50% they are only 6 dB down, and near -90% they are the peaks. This gives a hollower sound.
 
 ## 5. Stereo
 

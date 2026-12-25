@@ -52,7 +52,7 @@ A general two-pole, two-zero filter set by its five coefficients, for filters yo
 
 ## When to use it
 
-Use the Biquad to build a filter from numbers you computed or found in a book: a recipe from a filter cookbook, a filter you designed with a calculator, or an experiment with poles and zeros. For an everyday low-pass or high-pass, the SVF or the Slope Filter is easier, because their knobs are a cutoff and a resonance.
+Use the Biquad to build a filter from numbers you computed or found in a book: a recipe from a filter cookbook, a filter you designed with a calculator, or an experiment with poles and zeros. For an everyday low-pass or high-pass, the Multimode Filter or the Slope Filter is easier, because their knobs are a cutoff and a resonance.
 
 The five knobs are the five numbers of one formula:
 
@@ -106,5 +106,5 @@ Patch(
 ## See also
 
 - [Poles, zeros, and the biquad](../learn/poles-and-zeros.md)
-- [SVF](core.filter.multimode.md)
+- [Multimode Filter](core.filter.multimode.md)
 - [Slope Filter](core.filter.slope.md)

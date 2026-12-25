@@ -93,5 +93,5 @@ Turn Chaos up past 52% and the bass turns into a growl around the same note.
 - [Oscillators](../design/oscillators.md#chaotic-source)
 - [Living systems](../design/living-systems.md#at-audio-rate)
 - [Attractor](core.pattern.attractor.md)
-- [Iterated Map](core.pattern.iterated-map.md)
+- [Chaos Steps](core.pattern.chaos-steps.md)
 - [Noise](core.osc.noise.md)

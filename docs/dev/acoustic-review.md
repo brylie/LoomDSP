@@ -205,7 +205,8 @@ Compare the recorded patch and events if the inputs changed. A change to
 library music may obscure a model improvement. Other sets are fresh
 diagnostics of the current build. On a revision without `kudelma review`, use
 `compare` with separately rendered WAVs. The tour reads the library from
-`patch-library/patches`; give `--library DIR` to read another folder.
+`patch-library/patches`, and the patches with an instrument that is held back
+from `examples/held`; give `--library DIR` to read another folder.
 It reads the recordings of [the shared folder](#the-shared-folder-of-recordings)
 when `KUDELMA_REFERENCES` or `--references DIR` names it, and runs the same
 without one.

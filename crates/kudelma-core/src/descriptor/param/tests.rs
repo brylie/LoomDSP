@@ -708,7 +708,7 @@ fn mix_words_stand_alone() {
     );
 }
 
-/// A drive from 0 to 1 that reads as a gain, as the Shaper's: +36 dB at 1.
+/// A drive from 0 to 1 that reads as a gain, as the Wave Shaper's: +36 dB at 1.
 fn drive() -> ParamSpec {
     ParamSpec {
         name: "drive",
@@ -1227,4 +1227,57 @@ fn a_signed_value_runs_below_zero() {
         .integer()
         .choices(&["Down", "Off", "Up"]);
     assert!(named.signed().check_choices().is_err());
+}
+
+/// Four instruments, with the first and the third held back.
+const PICK: ParamSpec = param("pick", 0.0, 3.0, 1.0, "")
+    .integer()
+    .choices(&["A", "B", "C", "D"])
+    .held_back(&[0, 2]);
+
+/// A held choice keeps its place, its name, and its saved form. Only what is
+/// offered leaves it out.
+#[test]
+fn a_held_choice_is_a_value_that_is_not_offered() {
+    assert_eq!(PICK.offered_choices(), ["B", "D"]);
+    assert_eq!(PICK.left_out_choices(), [0, 2]);
+    assert_eq!(PICK.range_text(), "B or D");
+    assert!(!PICK.holds_every_choice());
+    assert_eq!(PICK.choice_name(2.0), Some("C"));
+    assert_eq!(PICK.read_saved(&PICK.saved(2.0)), Ok(2.0));
+    assert_eq!(PICK.clamp(0.0), 0.0);
+    assert_eq!(PICK.value_names(), ["A", "B", "C", "D"]);
+    assert_eq!(PICK.denormalize(0.0), 0.0, "a control still reaches every place");
+}
+
+/// With every choice held back, a list has nothing to leave out: whoever has
+/// the module picks from all of them.
+#[test]
+fn every_choice_held_back_leaves_none_out() {
+    let all = PICK.held_back(&[0, 1, 2, 3]);
+    assert!(all.holds_every_choice());
+    assert_eq!(all.offered_choices(), ["A", "B", "C", "D"]);
+    assert!(all.left_out_choices().is_empty());
+    assert_eq!(all.check_choices(), Ok(()));
+    assert!(!param("plain", 0.0, 1.0, 0.0, "").holds_every_choice());
+}
+
+/// A hold that names no choice, names one twice, hides the default, or
+/// meets a count filter is refused.
+#[test]
+fn a_hold_that_cannot_work_is_refused() {
+    assert_eq!(PICK.check_choices(), Ok(()));
+    for (spec, why) in [
+        (PICK.held_back(&[4]), "no choice name"),
+        (
+            param("plain", 0.0, 1.0, 0.0, "").integer().held_back(&[0]),
+            "no choice name",
+        ),
+        (PICK.held_back(&[0, 0]), "twice"),
+        (PICK.held_back(&[1]), "the default is held back"),
+        (PICK.choices_by_count("count", 2), "a count already picks"),
+    ] {
+        let refused = spec.check_choices().expect_err(why);
+        assert!(refused.contains(why), "{refused}");
+    }
 }

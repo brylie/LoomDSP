@@ -650,6 +650,27 @@ fn a_scroll_from_the_app_brings_the_cell_along() {
     assert_eq!(rig.on(), Some((GATE, 6, false)));
 }
 
+/// The scrollbar row and the thumb say what the grid's cells are.
+#[test]
+fn the_scrollbar_names_its_partials() {
+    let mut rig = Rig::new(12);
+    let mut data = rig.views.grid(TILE, GRID_WIDGET).unwrap().clone();
+    data.unit = crate::GridUnit::Partial;
+    rig.views.set(TILE, GRID_WIDGET, data);
+    let model = CanvasModel::new(&rig.scene, &rig.selected).data(&rig.views);
+    let row = rig.parts().0.bar_row(rig.parts().1.origin).unwrap().center();
+    assert_eq!(
+        model.scroll_hint_at(TILE, GRID_WIDGET, row),
+        Some("Shift and the wheel scrolls the partials.")
+    );
+    let thumb = HoverTarget::Thumb(TILE, GRID_WIDGET);
+    let (words, ..) = model.hover_content(&rig.state, thumb).unwrap();
+    assert_eq!(
+        words,
+        "Scroll to see more partials. The arrow keys reach every partial."
+    );
+}
+
 /// On a grid with somewhere to scroll, each cell's hint ends with the
 /// wheel's, and the scrollbar row and the column of names say it alone.
 #[test]
@@ -670,7 +691,10 @@ fn the_hints_on_a_grid_that_scrolls() {
     let model = CanvasModel::new(&rig.scene, &rig.selected).data(&rig.views);
     let (view, place, _) = rig.parts();
     let row = view.bar_row(place.origin).unwrap().center();
-    assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, row), Some(SCROLL_HINT));
+    assert_eq!(
+        model.scroll_hint_at(TILE, GRID_WIDGET, row),
+        Some("Shift and the wheel scrolls the steps.")
+    );
     assert_eq!(model.scroll_hint_at(TILE, GRID_WIDGET, rig.cell(GATE, 0)), None);
     let short = Rig::new(ACROSS);
     let model = CanvasModel::new(&short.scene, &short.selected).data(&short.views);

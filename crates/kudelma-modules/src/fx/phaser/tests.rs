@@ -73,6 +73,46 @@ fn a_still_sweep_cuts_at_the_notches() {
     assert!(settled_peak(&out) > 0.45, "{} between notches", settled_peak(&out));
 }
 
+/// The level in dB of a still sweep at the default Centre, Stages, and Mix,
+/// for a tone at `hz` with `feedback`.
+fn still_level_db(feedback: f32, hz: f64) -> f64 {
+    let still = [(Phaser::DEPTH, 0.0), (Phaser::FEEDBACK, feedback)];
+    let out = render(&mut phaser(&still), &sine_wave(hz, 48_000), None);
+    20.0 * f64::from(settled_peak(&out) / 0.5).max(1e-6).log10()
+}
+
+/// What the words for Feedback say (rule 6): it adds sharp peaks between
+/// the notches and makes the notches shallower, and far below 0 the peaks
+/// are where the notches were. At half Mix a notch is silent only at 0.
+#[test]
+fn feedback_adds_peaks_and_makes_the_notches_shallower() {
+    let notch = f64::from(notch_hz(0, 800.0, 4, RATE).expect("4 stages have a notch"));
+    // The loop's one-sample delay puts the peak a little below Centre.
+    let peak = |feedback| {
+        [770.0, 780.0, 790.0, 800.0]
+            .map(|hz| still_level_db(feedback, hz))
+            .into_iter()
+            .fold(f64::MIN, f64::max)
+    };
+    let (none, half, most) = (
+        still_level_db(0.0, notch),
+        still_level_db(0.5, notch),
+        still_level_db(0.9, notch),
+    );
+    assert!(none < -34.0, "{none} dB with no feedback");
+    assert!(
+        none + 10.0 < half && half + 1.0 < most,
+        "{none}, {half}, {most} dB at the notch"
+    );
+    assert!(peak(0.0) < 0.1 && peak(0.5) > 3.0, "{}, {} dB", peak(0.0), peak(0.5));
+    assert!(peak(0.9) > 14.0, "{} dB between the notches", peak(0.9));
+    let (at_notch, between) = (still_level_db(-0.9, notch), peak(-0.9));
+    assert!(
+        at_notch > 10.0 && between < 0.0,
+        "{at_notch} dB at the old notch, {between} dB between"
+    );
+}
+
 /// More stages make more notches: 12 stages cut at their sixth notch.
 #[test]
 fn twelve_stages_cut_at_the_sixth_notch() {

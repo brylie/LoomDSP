@@ -4,8 +4,8 @@ use super::super::*;
 use kudelma_core::{input, param};
 use kudelma_modules::gate;
 
-/// Why Markov's line differs after a huge input: the step is real.
-const MARKOV_STEPS: &str = "A huge clock, phase, or reset is a real step or a real start again, so Markov takes a pick from its stream early and its line runs on from another note for good: the note it is on is memory, as a sequencer's step is. With Learn on, a huge gate on Played is a real rising edge too, and the huge pitch it reads is not learned, so what it learned differs as well. Its pitch stays in its register.";
+/// Why Melody Chain's line differs after a huge input: the step is real.
+const MARKOV_STEPS: &str = "A huge clock, phase, or reset is a real step or a real start again, so Melody Chain takes a pick from its stream early and its line runs on from another note for good: the note it is on is memory, as a sequencer's step is. With Learn on, a huge gate on Played is a real rising edge too, and the huge pitch it reads is not learned, so what it learned differs as well. Its pitch stays in its register.";
 
 /// The gate set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[

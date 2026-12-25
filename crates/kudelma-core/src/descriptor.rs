@@ -42,10 +42,10 @@ pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
     BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, Crossing, CrossingSpec, CurveSnap,
-    CurveWidget, GridLane, GridLayout, GridSpec, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
-    MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan, PanelStatus, PanelText, PortSymbol, StatusLine,
-    Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL, XY_SHORTEST_TRAIL, XyTrail, closed_lines,
-    control_takes_modulation,
+    CurveWidget, DrivenBy, GridLane, GridLayout, GridSpec, GridUnit, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_BARS,
+    MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan, PanelStatus,
+    PanelText, PortSymbol, SoundingLevel, StatusLine, Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL,
+    XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
     BoundsPerChoice, Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions,
@@ -323,7 +323,7 @@ impl ModuleDescriptor {
     ///
     /// ```
     /// # static SVF: kudelma_core::ModuleDescriptor = kudelma_core::ModuleDescriptor {
-    /// #     id: "doc.svf", version: 1, name: "SVF", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
+    /// #     id: "doc.svf", version: 1, name: "Multimode Filter", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
     /// #     inputs: &[], outputs: &[], params: &[], role: kudelma_core::ModuleRole::UnitDelay,
     /// #     panel: kudelma_core::Panel::EMPTY, displays: &[], data: &[], roles: &[],
     /// # };
@@ -392,6 +392,14 @@ impl ModuleDescriptor {
             .map_or(0, |choice| self.held_choice(choice, values));
         let span = spans.get(choice).or(spans.last()).copied()?;
         Some(spec.with_db_span(span))
+    }
+
+    /// True when the whole module is held back: one of its parameters has
+    /// every choice held back ([`ParamSpec::held_back`]). It still loads,
+    /// plays, and has help, but no list offers to add it. Spec:
+    /// `docs/design/panels.md`, Choices held back.
+    pub fn is_held_back(&self) -> bool {
+        self.params.iter().any(ParamSpec::holds_every_choice)
     }
 
     /// The index of the choice that parameter `choice` holds in `values`,

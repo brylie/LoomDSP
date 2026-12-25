@@ -117,14 +117,18 @@ fn surface_widget(
             clips: exposed.item.kind == ItemKind::Output,
             strip: false,
         },
+        WidgetKind::Crossings { .. } => {
+            super::grid::grid_view(graph, hierarchy, instance, item).unwrap_or(WidgetViewKind::Knob { steps: 0 })
+        }
         kind => view_kind(kind, target.as_ref().map(|t| &t.spec)),
     };
     // The peak hold readout of a meter on an output takes its caption's row,
-    // and a scope's frame fills the widget, as on the inner tile. Hover text
-    // then has the name first.
+    // and a scope's frame fills the widget, as on the inner tile. A crossing
+    // grid has its own headings and no caption, as on its own tile. Hover
+    // text then has the name first.
     let captioned = !matches!(
         kind,
-        WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. }
+        WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. } | WidgetViewKind::Crossings(_)
     );
     // On a designed panel a control the inner mode does not use is
     // dimmed, still editable, and says why (panels.md, Designed panels, A
@@ -137,13 +141,15 @@ fn surface_widget(
         Some(why) => format!("{why}. {description}"),
         None => description,
     };
+    // A grid is named for the whole grid, not for its first part.
+    let name = exposed.grid.as_ref().map_or(&exposed.name, |grid| &grid.name).clone();
     WidgetView {
-        label: if captioned { exposed.name.clone() } else { String::new() },
+        label: if captioned { name.clone() } else { String::new() },
         kind,
         x: 0,
         y: 0,
         hover: HoverText {
-            title: if captioned { String::new() } else { exposed.name.clone() },
+            title: if captioned { String::new() } else { name },
             description,
             name: None,
             note,
@@ -307,6 +313,7 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
             name: NameSide::Above,
         },
         WidgetKind::Select => WidgetViewKind::Select {
+            held: spec.map_or(&[], ParamSpec::left_out_choices),
             app: None,
             options: spec.map_or_else(Vec::new, |spec| {
                 spec.value_names()
