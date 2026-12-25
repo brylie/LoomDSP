@@ -83,7 +83,7 @@ Patch(
             })]),
         }),
         PatchModule(id: 3, kind: "core.note.strum@1", params: {"time": 0.04, "direction": "Alternate"}),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.5, "sustain": 0.2, "release": 0.4}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 7, kind: "core.voice.merge@1"),

@@ -340,9 +340,9 @@ Rust code names a module by its descriptor, never by its ID string, and a port, 
 use kudelma_core::{input, output, param};
 use kudelma_modules::{filter, osc};
 
-let sine = controller.add_module(&osc::SINE)?;
+let oscillator = controller.add_module(&osc::OSCILLATOR)?;
 let svf = controller.add_module(&filter::SVF)?;
-controller.connect_ports(sine, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))?;
+controller.connect_ports(oscillator, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "in"))?;
 controller.set(svf, param!(filter::SVF, "cutoff"), 0.25)?;
 ```
 

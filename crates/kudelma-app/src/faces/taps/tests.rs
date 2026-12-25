@@ -190,6 +190,10 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
 #[test]
 fn the_delays_face_shows_its_repeats_and_readouts() {
     let (mut controller, id) = one(&fx::delay::DELAY);
+    // Seconds with Ping-pong Off, the settings this test was written for. A
+    // new Delay starts in Notes with Ping-pong Full.
+    controller.set(id, param!(fx::delay::DELAY, "time_mode"), 0.0).unwrap();
+    controller.set(id, param!(fx::delay::DELAY, "spread"), 0.0).unwrap();
     let face_value = |controller: &kudelma_core::Controller| {
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().expect("the Delay has a face");
@@ -988,6 +992,8 @@ fn the_face_tempo_waits_its_cap_from_the_last_move() {
 #[test]
 fn diffuse_with_four_taps_holds_the_time_and_says_where() {
     let (mut controller, id) = one(&fx::delay::DELAY);
+    // The time is in seconds here; a new Delay starts in Notes.
+    controller.set(id, param!(fx::delay::DELAY, "time_mode"), 0.0).unwrap();
     controller.set(id, param!(fx::delay::DELAY, "mode"), 2.0).unwrap();
     controller.set(id, param!(fx::delay::DELAY, "taps"), 4.0).unwrap();
     controller.set(id, param!(fx::delay::DELAY, "time"), 0.01).unwrap();
@@ -1060,7 +1066,8 @@ fn taps_shown(controller: &kudelma_core::Controller, id: kudelma_core::ModuleId)
 fn a_feedback_mark_past_8_s_sits_at_the_end_with_an_arrow() {
     for mode in [0.0, 5.0] {
         let (mut controller, id) = one(&fx::delay::DELAY);
-        for (name, value) in [("mode", mode), ("taps", 1.0), ("time", 6.0)] {
+        // The time is in seconds here; a new Delay starts in Notes.
+        for (name, value) in [("mode", mode), ("time_mode", 0.0), ("taps", 1.0), ("time", 6.0)] {
             controller.set_param_named(id, name, value).unwrap();
         }
         let node = controller.graph().node(id).unwrap();
@@ -1100,9 +1107,9 @@ fn delay_with_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, kude
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let c = &mut app.session.controller;
     let delay = c.add_module(&fx::delay::DELAY).unwrap();
-    if param == "note" {
-        c.set(delay, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
-    }
+    // Notes for the note, Seconds for the time: a new Delay starts in Notes.
+    let time_mode = if param == "note" { 1.0 } else { 0.0 };
+    c.set(delay, param!(fx::delay::DELAY, "time_mode"), time_mode).unwrap();
     if rate > 0.0 {
         let lfo = c.add_module(&lfo::LFO).unwrap();
         c.set(lfo, param!(lfo::LFO, "rate"), rate).unwrap();

@@ -2170,6 +2170,37 @@
           }
         }
       },
+      "two_way_pip": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "A two-way box's pips, in place of a list's arrow and centred where it is: each pip's diameter (panel-widgets.md, Two-way box).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "two_way_pip_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The gap between a two-way box's two pips.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "two_way_pip_ring": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ring of the pip that is not chosen.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "light": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
@@ -8145,7 +8176,7 @@
         "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
         "0": {
           "$type": "number",
-          "$value": 0.9,
+          "$value": 1,
           "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
           "$extensions": {
             "org.kudelma": {
@@ -8155,7 +8186,7 @@
         },
         "1": {
           "$type": "number",
-          "$value": 0.45,
+          "$value": 0.58,
           "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
           "$extensions": {
             "org.kudelma": {

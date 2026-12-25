@@ -72,7 +72,7 @@ Patch(
     metadata: Metadata(name: "Two Filters in Turn"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.route.distributor@1", params: {"count": 2}),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 400.0}),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 4000.0}),

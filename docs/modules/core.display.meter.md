@@ -58,7 +58,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Metered Sine"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 2, kind: "core.display.meter@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],

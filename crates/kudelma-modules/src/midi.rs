@@ -87,6 +87,18 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer(),
+        ParamSpec {
+            name: "sustain",
+            label: "Sustain pedal",
+            description: "On: a key let go while the sustain pedal (controller 64) is down keeps sounding until the pedal comes up.",
+            min: 0.0,
+            max: 1.0,
+            default: 1.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteIn::default())),
     panel: Panel::new(
@@ -121,6 +133,13 @@ struct Key {
     zone: Option<u8>,
     pressure: u8,
     serial: u64,
+    /// The pressure and timbre it had when its key was let go, while the
+    /// pedal keeps it: a lifted finger sends 0 (polyphony.md, The sustain
+    /// pedal).
+    frozen: Option<(f32, f32)>,
+    /// Whether it follows its channel's expression. A waiting note on an
+    /// MPE member channel stops once a new note starts on that channel.
+    follows: bool,
 }
 
 /// Channel expression belongs to an input, not just a MIDI channel number.
@@ -145,6 +164,13 @@ struct NoteIn {
     bend_range: f32,
     previous_range: Option<f32>,
     mode: usize,
+    /// The stored Sustain pedal setting.
+    sustain: bool,
+    /// Each input's channels whose sustain pedal is down, one bit a channel.
+    pedals: [u16; kudelma_core::MAX_MIDI_INPUTS as usize],
+    /// The notes whose keys are up while a pedal keeps them, in the order
+    /// they started waiting: Note Hold's rule, shared.
+    waiting: kudelma_dsp::voice::Waiting<16>,
     /// Whether any voice's gate was high at a frame of the block.
     lit: BlockFlag,
 }
@@ -162,6 +188,9 @@ impl Default for NoteIn {
             bend_range: 2.0,
             previous_range: None,
             mode: 2,
+            sustain: true,
+            pedals: [0; kudelma_core::MAX_MIDI_INPUTS as usize],
+            waiting: kudelma_dsp::voice::Waiting::default(),
             lit: BlockFlag::default(),
         }
     }
@@ -176,6 +205,7 @@ impl NoteIn {
     const CHANNEL: usize = param_index!(NOTE_IN, "channel");
     const BEND_RANGE: usize = param_index!(NOTE_IN, "bend_range");
     const MODE: usize = param_index!(NOTE_IN, "mode");
+    const SUSTAIN: usize = param_index!(NOTE_IN, "sustain");
     const LEVEL: usize = input_index!(NOTE_IN, "level");
     const PITCH: usize = output_index!(NOTE_IN, "pitch");
     const GATE: usize = output_index!(NOTE_IN, "gate");
@@ -209,6 +239,9 @@ impl NoteIn {
             pressure = pressure.max(manager_expression.pressure);
             timbre = timbre.max(manager_expression.timbre);
         }
+        let (pressure, timbre) = key
+            .frozen
+            .unwrap_or((f32::from(pressure) / 127.0, f32::from(timbre) / 127.0));
         kudelma_dsp::voice::Note {
             id: key.id,
             pitch: pitch::from_midi_note((key.id.0 & 127) as f32) + bend * pitch::PER_SEMITONE,
@@ -217,8 +250,8 @@ impl NoteIn {
             } else {
                 key.velocity
             },
-            pressure: f32::from(pressure) / 127.0,
-            timbre: f32::from(timbre) / 127.0,
+            pressure,
+            timbre,
         }
     }
 
@@ -244,10 +277,122 @@ impl NoteIn {
                         && ((key.id.0 >> 7) & 15) as u8 == channel
                         && key.zone != zone
                 }) {
+                    self.waiting.stop(old.id);
                     self.allocator.note_off(old.id);
                 }
             }
         }
+    }
+
+    /// The MIDI input a note came from.
+    fn input_of(id: kudelma_dsp::voice::NoteId) -> usize {
+        (id.0 >> 11) as usize
+    }
+
+    /// The MIDI channel a note came from.
+    fn channel_of(id: kudelma_dsp::voice::NoteId) -> u8 {
+        ((id.0 >> 7) & 15) as u8
+    }
+
+    /// Whether a pedal of input `input` keeps a note on `channel`: its own
+    /// channel's pedal, or its MPE zone manager's (polyphony.md, The
+    /// sustain pedal).
+    fn kept(pedals: &[u16], input: usize, channel: u8, manager: Option<u8>) -> bool {
+        let down = pedals[input];
+        down & (1 << channel) != 0 || manager.is_some_and(|manager| down & (1 << manager) != 0)
+    }
+
+    /// Ends note `id` at once: on the allocator, in the waiting list, and in
+    /// the remembered keys.
+    fn end_note(&mut self, id: kudelma_dsp::voice::NoteId) {
+        self.waiting.stop(id);
+        self.allocator.note_off(id);
+        for key in &mut self.keys {
+            if key.is_some_and(|key| key.id == id) {
+                *key = None;
+            }
+        }
+    }
+
+    /// Lets go of key `id`: its note ends, or waits while a pedal keeps it,
+    /// with the pressure and timbre it has now.
+    fn let_go(
+        &mut self,
+        id: kudelma_dsp::voice::NoteId,
+        sustain: bool,
+        ctx: &ProcessContext<'_>,
+        event_position: Option<usize>,
+        range: f32,
+    ) {
+        let (input, channel) = (Self::input_of(id), Self::channel_of(id));
+        let config = ctx.midi_config_at_event(input as u16, event_position);
+        let slot = self.keys.iter().position(|key| key.is_some_and(|key| key.id == id));
+        let sounds = slot.is_some() || self.allocator.voices_for(id).next().is_some();
+        if !(sustain && sounds && Self::kept(&self.pedals, input, channel, config.manager(channel))) {
+            self.end_note(id);
+            return;
+        }
+        if let Some(slot) = slot
+            && let Some(key) = self.keys[slot]
+        {
+            let note = self.note(key, ctx, event_position, range);
+            self.keys[slot] = Some(Key {
+                frozen: Some((note.pressure, note.timbre)),
+                ..key
+            });
+        }
+        if let Some(given_up) = self.waiting.start(id) {
+            self.end_note(given_up);
+        }
+    }
+
+    /// Ends every waiting note of input `input` that no pedal keeps now, in
+    /// the order they started waiting.
+    fn release_pedal(&mut self, input: usize, config: kudelma_core::MidiInputConfig) {
+        loop {
+            let pedals = &self.pedals;
+            let Some(id) = self.waiting.next_free(|id| {
+                let channel = Self::channel_of(id);
+                Self::input_of(id) != input || Self::kept(pedals, input, channel, config.manager(channel))
+            }) else {
+                break;
+            };
+            self.end_note(id);
+        }
+    }
+
+    /// Every note of input `input` on `channel`, or on a member channel of
+    /// the zone `channel` manages: the remembered keys, the waiting notes,
+    /// and the sounding voices, each once.
+    fn notes_on(
+        &self,
+        input: usize,
+        channel: u8,
+        config: kudelma_core::MidiInputConfig,
+    ) -> [Option<kudelma_dsp::voice::NoteId>; 48] {
+        let mut found = [None; 48];
+        let mut count = 0;
+        let candidates = self
+            .keys
+            .iter()
+            .flatten()
+            .map(|key| key.id)
+            .chain(self.waiting.iter())
+            .chain(
+                self.allocator
+                    .voices()
+                    .iter()
+                    .filter_map(|voice| voice.note.map(|note| note.id)),
+            );
+        for id in candidates {
+            let own = Self::channel_of(id);
+            let on = Self::input_of(id) == input && (own == channel || config.manager(own) == Some(channel));
+            if on && !found[..count].contains(&Some(id)) && count < found.len() {
+                found[count] = Some(id);
+                count += 1;
+            }
+        }
+        found
     }
 
     /// Refreshes held keys only. Released voices retain their last expression.
@@ -262,7 +407,7 @@ impl NoteIn {
         }
         for key in self.keys.into_iter().flatten() {
             let input = (key.id.0 >> 11) as u16;
-            if key.generation == ctx.midi_config_at_event(input, event_position).generation {
+            if key.follows && key.generation == ctx.midi_config_at_event(input, event_position).generation {
                 self.allocator.update_note(self.note(key, ctx, event_position, range));
             }
         }
@@ -276,6 +421,17 @@ impl NoteIn {
                 *key = None;
             }
         }
+        // A stolen note no longer waits, so the pedal coming up does not end
+        // the note that took its voice.
+        let mut stolen = [None; 16];
+        for (slot, id) in stolen.iter_mut().zip(self.waiting.iter()) {
+            if self.allocator.voices_for(id).next().is_none() {
+                *slot = Some(id);
+            }
+        }
+        for id in stolen.into_iter().flatten() {
+            self.waiting.stop(id);
+        }
     }
 
     /// Consumes one event. Releases do not depend on the current channel filter.
@@ -284,6 +440,7 @@ impl NoteIn {
         event: &kudelma_core::MidiEvent,
         listen: u8,
         range: f32,
+        sustain: bool,
         ctx: &ProcessContext<'_>,
         event_position: Option<usize>,
     ) {
@@ -300,6 +457,31 @@ impl NoteIn {
                 velocity,
             } if config.accepts(listen, channel) => {
                 let id = Self::identity(event.input, channel, note);
+                // A key played again no longer waits.
+                self.waiting.stop(id);
+                // On an MPE member channel, the channel's expression now
+                // belongs to the new note.
+                if config.manager(channel).is_some_and(|manager| manager != channel) {
+                    for key in self.keys.iter_mut().flatten() {
+                        if Self::input_of(key.id) == input
+                            && Self::channel_of(key.id) == channel
+                            && self.waiting.is_waiting(key.id)
+                        {
+                            key.follows = false;
+                        }
+                    }
+                }
+                // A new key never waits for room: when every key is
+                // remembered, the note that has waited longest ends.
+                if self.keys.iter().all(Option::is_some) && !self.keys.iter().flatten().any(|key| key.id == id) {
+                    let keys = &self.keys;
+                    if let Some(oldest) = self
+                        .waiting
+                        .next_free(|waiting| !keys.iter().flatten().any(|key| key.id == waiting))
+                    {
+                        self.end_note(oldest);
+                    }
+                }
                 self.mono_velocity = f32::from(velocity) / 127.0;
                 self.serial = self.serial.saturating_add(1);
                 let key = Key {
@@ -309,6 +491,8 @@ impl NoteIn {
                     zone: config.manager(channel),
                     pressure: 0,
                     serial: self.serial,
+                    frozen: None,
+                    follows: true,
                 };
                 self.allocator.note_on(self.note(key, ctx, event_position, range));
                 if self.allocator.voices().len() > 1 {
@@ -331,10 +515,52 @@ impl NoteIn {
             MidiMessage::NoteOff { channel, note } => {
                 self.refresh(ctx, event_position, range);
                 let id = Self::identity(event.input, channel, note);
-                self.allocator.note_off(id);
-                for key in &mut self.keys {
-                    if key.is_some_and(|key| key.id == id) {
-                        *key = None;
+                self.let_go(id, sustain, ctx, event_position, range);
+            }
+            // The pedal, tracked on every channel whatever the Channel
+            // setting: it decides only which notes start.
+            MidiMessage::ControlChange {
+                channel,
+                controller: 64,
+                value,
+            } if sustain => {
+                if value >= 64 {
+                    self.pedals[input] |= 1 << channel;
+                } else {
+                    self.pedals[input] &= !(1 << channel);
+                    self.release_pedal(input, config);
+                }
+            }
+            // Reset All Controllers lifts the pedal: nothing stays held.
+            MidiMessage::ControlChange {
+                channel,
+                controller: 121,
+                ..
+            } => {
+                self.pedals[input] &= !(1 << channel);
+                self.release_pedal(input, config);
+            }
+            // All Sound Off ends every note of the channel at once.
+            MidiMessage::ControlChange {
+                channel,
+                controller: 120,
+                ..
+            } => {
+                for id in self.notes_on(input, channel, config).into_iter().flatten() {
+                    self.end_note(id);
+                }
+            }
+            // All Notes Off lets go of every key down on the channel, so a
+            // pedal that is down keeps those notes, as for any note off.
+            MidiMessage::ControlChange {
+                channel,
+                controller: 123,
+                ..
+            } => {
+                self.refresh(ctx, event_position, range);
+                for id in self.notes_on(input, channel, config).into_iter().flatten() {
+                    if !self.waiting.is_waiting(id) {
+                        self.let_go(id, sustain, ctx, event_position, range);
                     }
                 }
             }
@@ -370,12 +596,21 @@ impl Module for NoteIn {
         let channel = io.param(Self::CHANNEL);
         let bend_range = io.param(Self::BEND_RANGE);
         let mode = io.param(Self::MODE);
+        let sustain = io.param(Self::SUSTAIN);
         let mut events = ctx.midi_indexed().peekable();
         let mut event_position = None;
         for frame in 0..io.frames() {
             let listen = channel.map_or(frame, self.channel, |v| v.round().clamp(0.0, 16.0) as u8);
             let range = bend_range.at_or(frame, self.bend_range);
             let mode = mode.map_or(frame, self.mode, |v| v.round().clamp(0.0, 3.0) as usize);
+            let sustain = sustain.map_or(frame, self.sustain, |v| v >= 0.5);
+            // With the setting off, no pedal is down and nothing waits.
+            if !sustain {
+                self.pedals.fill(0);
+                while let Some(id) = self.waiting.next_free(|_| false) {
+                    self.end_note(id);
+                }
+            }
             let resized = self.allocator.voices().len() != capacity;
             let mut refresh = resized || self.previous_range != Some(range);
             self.allocator
@@ -411,7 +646,7 @@ impl Module for NoteIn {
                     break;
                 }
                 event_position = Some(*index);
-                self.handle(event, listen, range, ctx, event_position);
+                self.handle(event, listen, range, sustain, ctx, event_position);
                 refresh = true;
                 events.next();
             }
@@ -436,6 +671,7 @@ impl Module for NoteIn {
             Self::CHANNEL => self.channel = value.round() as u8,
             Self::BEND_RANGE => self.bend_range = value,
             Self::MODE => self.mode = value.round() as usize,
+            Self::SUSTAIN => self.sustain = value >= 0.5,
             _ => {}
         }
     }
@@ -448,6 +684,9 @@ impl Module for NoteIn {
         self.previous_range = None;
         self.expression.fill([Expression::default(); 16]);
         self.generations.fill(0);
+        // Panic lifts every pedal, so no note waits (panic.md).
+        self.pedals.fill(0);
+        self.waiting.clear();
         // Defensive: the engine takes the flag after each block, so it is
         // almost always empty here (telemetry.md, Gate values, rule 6).
         self.lit.clear();

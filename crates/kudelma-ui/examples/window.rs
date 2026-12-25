@@ -331,6 +331,7 @@ fn main() {
     };
     let options = Options {
         size: Size::new(480.0, 240.0),
+        app_id: None,
         first: vec![Message::Start],
         reader: false,
     };

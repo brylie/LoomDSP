@@ -71,7 +71,7 @@ Patch(
         PatchModule(id: 2, kind: "core.mod.envelope-follower@1", params: {"attack": 0.005, "release": 0.2}),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.6}),
         PatchModule(id: 4, kind: "core.io.midi-note@1"),
-        PatchModule(id: 5, kind: "core.osc.saw@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 6, kind: "core.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.109482}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],

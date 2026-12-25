@@ -165,6 +165,40 @@ fn a_select_list_needs_a_whole_number_with_at_most_128_values() {
     assert!(check(spec(1.0, 4.0)).is_err(), "not a whole number");
 }
 
+/// A two-way box takes a whole-number parameter with exactly two names,
+/// neither held back, and is at least 5 units wide (panel-widgets.md,
+/// Two-way box). Two numbers, three names, a held-back name, and a
+/// continuous parameter are refused, with a message that names it.
+#[test]
+fn a_two_way_box_needs_exactly_two_names_none_held_back() {
+    static TWO_WAY: [Widget; 1] = [Widget::two_way(0, 0, "p")];
+    static NARROW: [Widget; 1] = [Widget::two_way(0, 0, "p").wide(4)];
+    let check = |param: ParamSpec, widgets: &'static [Widget]| -> Result<(), String> {
+        let params: &'static [ParamSpec] = Box::leak(Box::new([param]));
+        let descriptor = ModuleDescriptor {
+            params,
+            panel: Panel::new(6, 3, widgets),
+            ..NAMED
+        };
+        descriptor.check_panel().map_err(|error| error.to_string())
+    };
+    let spec = |max| param("p", 0.0, max, 0.0, "");
+    assert!(check(spec(1.0).integer().choices(&["Seconds", "Notes"]), &TWO_WAY).is_ok());
+    let refused = [
+        spec(1.0).integer(),
+        spec(2.0).integer().choices(&["Sine", "Triangle", "Square"]),
+        spec(1.0).integer().choices(&["Seconds", "Notes"]).held_back(&[1]),
+    ];
+    for param in refused {
+        let error = check(param, &TWO_WAY).unwrap_err();
+        assert!(error.contains("two-way box needs"), "{error}");
+    }
+    assert!(
+        check(spec(1.0).integer().choices(&["Peak", "RMS"]), &NARROW).is_err(),
+        "4 is too narrow"
+    );
+}
+
 /// A fader binds to any parameter, and the registry names it when the
 /// parameter does not exist or the fader leaves the panel.
 #[test]
@@ -1024,6 +1058,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Number { .. }
             | WidgetKind::Toggle
             | WidgetKind::Select
+            | WidgetKind::TwoWay
             | WidgetKind::XyPad { .. }
             | WidgetKind::Range { .. }
             | WidgetKind::Crossings { .. } => true,
@@ -1061,6 +1096,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
         WidgetKind::Number { symbol: None },
         WidgetKind::Toggle,
         WidgetKind::Select,
+        WidgetKind::TwoWay,
         WidgetKind::GridShow,
         WidgetKind::ChordField {
             field: crate::ChordField::Root,

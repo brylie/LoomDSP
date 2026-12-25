@@ -1,47 +1,35 @@
 ---
-import { readRelease, releasesUrl } from "../lib/releases.js";
+import { readDownloads, releasesUrl, systems } from "../lib/releases.js";
 
-const release = readRelease();
+const downloads = readDownloads();
+const { release, unreleased } = downloads;
 const repo = "https://github.com/brylie/Kudelma";
 const guide = `${repo}/blob/main/docs/guide/getting-started.md`;
-const packages = [];
-if (release?.mac) {
-  packages.push({
-    system: "macOS", processor: "Apple Silicon", file: release.mac,
-    format: release.mac.name.endsWith(".dmg") ? "DMG" : "ZIP",
-    signature: release.signature,
-  });
-}
-if (release?.linux) {
-  packages.push({
-    system: "Linux", processor: "x86_64", file: release.linux, format: "TAR.GZ",
-  });
-}
-if (release?.windows) {
-  // ADR-0102: experimental until a person has checked it on a Windows computer.
-  packages.push({
-    system: "Windows", processor: "x86_64", file: release.windows, format: "ZIP",
-    signature: "Experimental and unsigned",
-  });
-}
+const entries = systems(downloads);
+/** The archive's type, from the end of its file name. */
+const format = (name) => /\.(dmg|zip|tar\.gz)$/.exec(name)[1].toUpperCase();
 ---
 <section id="get" class="wrap" aria-labelledby="download-title">
   {release && <p class="version">{release.label} · {release.version}</p>}
-  <h2 id="download-title">Get Kudelma</h2>
+  <h2 id="download-title">Download Kudelma</h2>
   <p class="lead">Build your own instruments on desktop. Free and open source, with no account or subscription.</p>
+  <ul class="packages" role="list">
+    {entries.map(({ system, processor, file, note, experimental }) => (
+      <li class="package">
+        <h3>{system}{experimental && <span class="chip">Experimental</span>}</h3>
+        <p>{processor}</p>
+        {file && <p>{format(file.name)} · {(file.size / 1_000_000).toFixed(1)} MB</p>}
+        {note && <p class="note">{note}</p>}
+        {file && (
+          <a class="button" href={file.browser_download_url}>
+            Download for {system}<span aria-hidden="true">↓</span>
+          </a>
+        )}
+      </li>
+    ))}
+  </ul>
   {release ? (
     <>
-      <div class="packages">
-        {packages.map(({ system, processor, file, format, signature }) => (
-          <div class="package">
-            <a class="button" href={file.browser_download_url}>
-              Download for {system}<span aria-hidden="true">↓</span>
-            </a>
-            <p>{processor} · {format} · {(file.size / 1_000_000).toFixed(1)} MB</p>
-            {signature && <p>{signature}</p>}
-          </div>
-        ))}
-      </div>
       {release.windows && (
         <p class="promise">
           The Windows download is experimental: nobody on the project has a Windows computer, so
@@ -59,7 +47,10 @@ if (release?.windows) {
       </p>
     </>
   ) : (
-    <p><a class="button" href={releasesUrl}>See downloads on GitHub ↗</a></p>
+    <p class="promise">
+      {unreleased && <>The first release, 0.1, is not out yet. Until then, you can <a href={`${guide}#build-from-source`}>build Kudelma from source</a>. </>}
+      <a href={releasesUrl}>See the releases page on GitHub ↗</a>
+    </p>
   )}
   <div class="resources">
     <a href={`${guide}#install-and-run`}>Installation guide ↗</a>
@@ -72,17 +63,24 @@ if (release?.windows) {
 
 <style>
   .version { color: var(--accent); margin: 0 0 0.6rem; font-weight: 650; }
-  .packages { display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1.5rem; }
+  .packages {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem; margin: 1.5rem 0; padding: 0; list-style: none;
+  }
   .package {
-    flex: 1 1 16rem; max-width: 22rem; background: var(--card); padding: 1rem;
+    display: flex; flex-direction: column; background: var(--card); padding: 1rem;
     border-radius: 1rem; border: 1px solid var(--line);
   }
+  .package h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; font-size: 1.25rem; }
+  .package .chip { letter-spacing: 0; font-weight: 500; }
+  .package p { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.95rem; }
+  .package .note { color: var(--fg); }
+  /* The buttons line up along the bottom, however many lines are above. */
   .package .button {
     display: flex; justify-content: space-between; gap: 0.5rem; align-items: center;
-    font-size: 1rem; padding: 0.75rem 1rem;
+    margin-top: auto; font-size: 1rem; padding: 0.75rem 1rem;
   }
-  .package p { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.95rem; }
-  .package p + p { margin-top: 0.1rem; color: var(--fg); }
+  .package p:has(+ .button) { margin-bottom: 0.9rem; }
   .promise { max-width: 44rem; }
   .resources { display: flex; flex-wrap: wrap; gap: 0.55rem 1.35rem; font-size: 0.95rem; }
 </style>

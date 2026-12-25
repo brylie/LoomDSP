@@ -16,14 +16,14 @@ A module author wants to know three things before opening a pull request: the mo
 
 ```rust
 use kudelma_core::input;
-use kudelma_modules::osc::SINE;
+use kudelma_modules::osc::OSCILLATOR;
 use kudelma_test::{Harness, Signal, reference};
 
 #[test]
 fn sine() {
-    Harness::new(&SINE)
+    Harness::new(&OSCILLATOR)
         .seconds(0.05)
-        .input(input!(SINE, "phase"), Signal::phase(440.0))
+        .input(input!(OSCILLATOR, "phase"), Signal::phase(440.0))
         .check(reference!("sine"));
 }
 ```

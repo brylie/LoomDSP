@@ -49,7 +49,7 @@ Patch(
     metadata: Metadata(name: "Fixed Fifth Pitch"),
     modules: [
         PatchModule(id: 1, kind: "core.pitch.constant@1", params: {"semitones": 7}),
-        PatchModule(id: 2, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [

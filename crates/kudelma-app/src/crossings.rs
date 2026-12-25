@@ -458,7 +458,7 @@ impl crate::App {
 #[cfg(test)]
 mod input_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(test)]
 mod turn_tests;
 

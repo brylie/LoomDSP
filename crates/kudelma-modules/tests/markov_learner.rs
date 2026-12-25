@@ -33,7 +33,7 @@ fn an_edit_elsewhere_keeps_what_it_learned() {
     let mut added = false;
     let (e_left, e_right) = render_with(&mut parts, FRAMES, 64, &[], |position, parts| {
         if position >= EDIT && !added {
-            parts.controller.add_module(&osc::SINE).unwrap();
+            parts.controller.add_module(&osc::OSCILLATOR).unwrap();
             parts.controller.commit().unwrap();
             added = true;
         }

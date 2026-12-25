@@ -270,26 +270,37 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
         .unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
     c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
-    let lfo = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
-        .unwrap();
+    let lfo = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        lfo,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(svf, output!(filter::SVF, "low_pass"), join, input!(mix::JOIN, "left"))
         .unwrap();
-    c.connect_ports(lfo, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+    c.connect_ports(lfo, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
         .unwrap();
     match cutoff {
         Cutoff::Still => {}
         Cutoff::Cable => {
-            c.connect_ports(lfo, output!(osc::SINE, "out"), svf, input!(filter::SVF, "cutoff"))
+            c.connect_ports(lfo, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "cutoff"))
                 .unwrap();
         }
         Cutoff::Assigned => {
-            c.assign(lfo, output!(osc::SINE, "out"), svf, param!(filter::SVF, "cutoff"), 0.1)
-                .unwrap();
+            c.assign(
+                lfo,
+                output!(osc::OSCILLATOR, "out"),
+                svf,
+                param!(filter::SVF, "cutoff"),
+                0.1,
+            )
+            .unwrap();
         }
     }
     c.commit().unwrap();
@@ -358,19 +369,25 @@ fn modulated(
         .unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
     c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
-    let lfo = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
-        .unwrap();
+    let lfo = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        lfo,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(module, output, join, input!(mix::JOIN, "left"))
         .unwrap();
-    c.connect_ports(lfo, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+    c.connect_ports(lfo, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
         .unwrap();
     if how != Move::Still {
-        c.assign(lfo, output!(osc::SINE, "out"), module, param, 0.1).unwrap();
+        c.assign(lfo, output!(osc::OSCILLATOR, "out"), module, param, 0.1)
+            .unwrap();
     }
     c.commit().unwrap();
     (parts, module, param.index())
@@ -741,13 +758,18 @@ fn dynamics_on_a_sine() -> EngineParts {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let dynamics = c.add_module(&dynamics::DYNAMICS).unwrap();
     c.connect_ports(
         sine,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         dynamics,
         input!(dynamics::DYNAMICS, "in"),
     )
@@ -839,7 +861,7 @@ fn voice(key: &str) -> String {
             metadata: Metadata(name: "{key}"),
             modules: [
                 PatchModule(id: 1, kind: "core.phase.generator@1"),
-                PatchModule(id: 2, kind: "core.osc.saw@1"),
+                PatchModule(id: 2, kind: "core.osc.oscillator@1", params: {{"shape": "Saw"}}),
                 PatchModule(id: 3, kind: "core.filter.multimode@2", params: {{"cutoff": 800.0}}),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
