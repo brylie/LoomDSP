@@ -292,7 +292,8 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&logic::MEMORY], &["state"]),
     // Trigger lights (panels.md, Lights for one-sample triggers).
-    (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
+    (&[&logic::DIVIDE], &["fired"]),
+    (&[&phase::SPAN], &["fired", "ended"]),
     (&[&phase::PHASE, &phase::WRAP, &phase::SCALE, &phase::SHIFT], &["fired"]),
     (&[&phase::WARP, &phase::MIRROR, &phase::SPLIT], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),

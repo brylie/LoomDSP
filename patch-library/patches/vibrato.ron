@@ -24,7 +24,7 @@ Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("gate"), position: Some((0.0, 0.0))),
                 PatchModule(id: 2, kind: "core.struct.input@1", label: Some("depth"), position: Some((0.0, 380.0))),
-                PatchModule(id: 3, kind: "core.mod.envelope@1", label: Some("Delay and fade"), params: {"mode": "AR", "delay": 0.3, "attack": 0.5, "release": 0.05}, position: Some((300.0, 0.0))),
+                PatchModule(id: 3, kind: "core.mod.envelope@1", label: Some("Delay and fade"), params: {"mode": "AR", "delay": 0.3, "attack": 0.5, "release": 0.05, "curve": 0.0}, position: Some((300.0, 0.0))),
                 PatchModule(id: 4, kind: "core.mod.lfo@1", params: {"rate": 5.5}, position: Some((300.0, 380.0))),
                 PatchModule(id: 5, kind: "core.level.amplifier@1", label: Some("Fade"), position: Some((780.0, 380.0))),
                 PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Depth"), position: Some((1100.0, 380.0))),
@@ -58,7 +58,7 @@ Patch(
         PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("vibrato"), position: Some((0.0, 400.0))),
         PatchModule(id: 4, kind: "core.math.add@1", label: Some("Pitch sum"), position: Some((240.0, 0.0))),
         PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine"), position: Some((560.0, 0.0))),
-        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.02, "release": 0.3}, position: Some((560.0, 400.0))),
+        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.02, "release": 0.3, "curve": 0.0}, position: Some((560.0, 400.0))),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((860.0, 0.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((1160.0, 0.0))),
         PatchModule(id: 9, kind: "core.clock.transport@1", position: Some((-320.0, 660.0))),

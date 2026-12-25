@@ -32,6 +32,9 @@ pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(fx::reverb::REVERB, "pre_d
 pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     // The echo time now, a display; its label is what a player calls it.
     AnyKey::Display(display!(fx::delay::DELAY, "time_now")),
+    // Ping-pong: the label is the word players search for, and the key
+    // keeps the name patches already save (delay-effect.md, Parameters).
+    AnyKey::Param(param!(fx::delay::DELAY, "spread")),
 ];
 
 /// The fx set's part of [`super::INSPECTOR_ONLY`]: the Doubler's and Tape's

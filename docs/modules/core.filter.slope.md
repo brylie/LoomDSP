@@ -49,7 +49,7 @@ Use the Slope Filter when you want a plain, steep cut with no character of its o
 
 To turn the phase without a cut, use an [All-Pass Stage](core.filter.all-pass-stage.md).
 
-The cutoff input adds pitch at 0.1 per octave.
+The cutoff input adds pitch at 0.1 per octave. To open the filter with an envelope, drag the envelope's output onto the Cutoff knob, then set how far it goes in the inspector.
 
 ## Example patch
 

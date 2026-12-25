@@ -67,8 +67,8 @@ fn two_grids(kind: &str) -> String {
                 PatchModule(id: 4, kind: "{kind}"),
             ],
             exposed: [
-                Exposed(name: "Mix", module: 3, grid: "crossings"),
-                Exposed(name: "Mix A", module: 4, grid: "crossings"),
+                Exposed(name: "Mix", module: 3, control: "crossings"),
+                Exposed(name: "Mix A", module: 4, control: "crossings"),
             ],
         ),
     }},
@@ -131,19 +131,19 @@ fn a_nested_grid_name_that_starts_another_does_not_take_its_value() {
                 PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("other")),
             ],
             exposed: [
-                Exposed(name: "Mix", module: 2, grid: "Routing"),
-                Exposed(name: "Mix A", module: 5, grid: "Routing"),
+                Exposed(name: "Mix", module: 2, control: "Routing"),
+                Exposed(name: "Mix A", module: 5, control: "Routing"),
             ],
         ),
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [PatchModule(id: 3, kind: "{kind}")],
-            exposed: [Exposed(name: "Routing", module: 3, grid: "crossings")],
+            exposed: [Exposed(name: "Routing", module: 3, control: "crossings")],
         ),
         "other": SubPatch(
             metadata: Metadata(name: "Other"),
             modules: [PatchModule(id: 3, kind: "{kind}")],
-            exposed: [Exposed(name: "Routing", module: 3, grid: "crossings")],
+            exposed: [Exposed(name: "Routing", module: 3, control: "crossings")],
         ),
     }},
 )"#
@@ -182,5 +182,8 @@ fn opening_a_held_grid_skips_a_part_of_an_opened_grid() {
     for item in items {
         assert!(seen.insert(&item.name), "`{}` twice", item.name);
     }
-    assert!(items.iter().any(|e| e.name == "Mix" && e.is_grid()), "Mix stays held");
+    assert!(
+        items.iter().any(|e| e.name == "Mix" && e.is_control()),
+        "Mix stays held"
+    );
 }

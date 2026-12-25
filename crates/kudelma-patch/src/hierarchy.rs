@@ -46,6 +46,7 @@ mod arrange;
 pub use arrange::RemovedParts;
 pub mod behind;
 mod collapse;
+mod controls;
 mod exposed;
 pub(crate) mod grids;
 mod held_widgets;
@@ -63,6 +64,7 @@ pub(crate) use range::smallest_holding;
 pub use range::{ClearedRange, ItemRange, RangeChange, RangeRefusal};
 mod read;
 mod rename;
+pub use controls::{CONTROL_IN_SLOT, CONTROL_NAME, ExposedControl, control_caption};
 pub use rename::{MAX_NAME, RenameRefusal, clean_name};
 mod slots;
 mod surfaces;
@@ -298,10 +300,6 @@ impl PartialEq for SyncMark {
 
 /// The status bar text when Expose is asked on a level that is gone.
 pub const EXPOSE_NO_LEVEL: &str = "That sub-patch is gone";
-
-/// Why a whole crossing grid is not exposed from the app: the gesture
-/// comes later (sub-patches.md, Exposing a whole crossing grid).
-pub const EXPOSE_GRID_NOT_YET: &str = "A crossing grid can't be exposed yet";
 
 /// What a sentence calls the front panel, where it names another surface.
 pub(crate) const FRONT_PANEL_TEXT: &str = "the front panel";

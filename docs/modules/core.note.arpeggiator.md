@@ -68,6 +68,7 @@ Put it between a note source and a synth to turn held chords into running patter
 
 - **Pattern** is the order: Up, Down, Up and down (without repeating the top and bottom), As played (the order the keys went down), or Random. **Octaves** repeats the notes that many octaves higher before the pattern turns.
 - **Source** picks the step. Phase follows the bar with **Division** steps per bar, so 16 plays sixteenth notes in 4/4. Clock plays one note per clock pulse. A cable in Phase overrides both.
+- **For swing,** set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
 - **Gate length** is how much of each step a note lasts. At 100 % each note lasts until the next starts: on one voice in Legato they tie into a slide, and in Retrigger the next note starts after a one-sample gap.
 - With nothing in Phase, the arpeggiator plays only while the transport runs: stopping it ends the note, and no step plays until it runs again. This holds in Clock mode too, so an outside clock does not drive it while the transport is stopped. To play from an outside clock with the transport stopped, patch a phase made from that clock into Phase.
 - Adding or lifting a key does not restart the pattern; it goes on from where it is. **Reset** goes back to the first note.

@@ -49,7 +49,7 @@ A resonant state-variable filter (SVF) with low-pass, band-pass, high-pass, and 
 
 Use Multimode Filter when you want a resonant filter with several outputs. Low-pass, Band-pass, High-pass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
 
-It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the cutoff; high values ring. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it.
+It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the cutoff; high values ring, and at the top the ringing still fades. For a filter that goes on whistling by itself, use [Ladder](core.filter.ladder.md) at 24 dB. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it. To open the filter with an envelope, drag the envelope's output onto the Cutoff knob, then set how far it goes in the inspector.
 
 ## Example patch
 

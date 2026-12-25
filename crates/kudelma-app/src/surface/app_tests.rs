@@ -322,7 +322,8 @@ fn a_surface_readout_keeps_its_own_text() {
     app.run_engine(4_800);
     let kit = at(&app, &[1]);
     let outside = shown(&app, kit, "Meter");
-    assert_eq!(outside.text, "375 ms");
+    // A new Delay is in Notes, so its own text names the note too.
+    assert_eq!(outside.text, "1/8 dotted, 375 ms");
     assert_eq!(outside.position, 0.375);
 }
 

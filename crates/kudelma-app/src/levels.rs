@@ -611,8 +611,12 @@ impl App {
 
     /// Expose on a row under **Displays**: puts the display `item` of the
     /// tile `tile` on the enclosing sub-patch's surface, or on the front
-    /// panel, as one undo step.
+    /// panel, as one undo step. A whole control, the other item that is not
+    /// a parameter, goes to [`App::expose_control`].
     pub(crate) fn expose_display(&mut self, tile: u32, item: &ItemRef) {
+        if item.kind == kudelma_patch::ItemKind::Control {
+            return self.expose_control(tile, &item.name);
+        }
         if let Some((level, member, item, label)) = self.display_target(tile, item) {
             self.expose_items(&level, member, &[(item, label)]);
         }
@@ -626,7 +630,11 @@ impl App {
         let (level, member) = (hierarchy.level_of(id), hierarchy.path_of(id).last());
         let node = self.session.controller.graph().node(id);
         let label = node.and_then(|node| crate::surface::item_text(node.descriptor, item));
-        let label = label.map_or(item.name.clone(), |(label, _)| label.to_string());
+        let mut label = label.map_or(item.name.clone(), |(label, _)| label.to_string());
+        // A whole grid is called by its caption, as it is exposed.
+        if let Some(node) = node.filter(|_| item.kind == kudelma_patch::ItemKind::Control) {
+            label = kudelma_patch::control_caption(node.descriptor, &item.name).to_string();
+        }
         Some((level, member, item.clone(), label))
     }
 
@@ -684,6 +692,17 @@ impl App {
     /// [`App::unexpose`] for several surface items of one tile, as one undo
     /// step.
     pub(crate) fn unexpose_items(&mut self, tile: u32, indices: &[usize]) {
+        // A part of a whole control goes with all of its parts.
+        let item = |index: usize| {
+            self.session
+                .hierarchy
+                .exposed_item(ModuleId(tile), kudelma_patch::ItemIndex(index))
+        };
+        if let [index] = indices
+            && let Some(grid) = item(*index).and_then(|e| e.grid.clone())
+        {
+            return self.unexpose_control(tile, &grid.name);
+        }
         self.close_slider_gesture();
         let hierarchy = &self.session.hierarchy;
         let Some(inside) = hierarchy.surface_path(ModuleId(tile)).cloned() else {
@@ -1141,5 +1160,6 @@ impl App {
     }
 }
 
+pub(crate) mod controls;
 #[cfg(test)]
 mod tests;

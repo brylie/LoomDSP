@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides.
+Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and ping-pongs the repeats.
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Clean, Tape, Diffuse, Analog, Reverse, or Shimmer | Clean | What each repeat does to the sound. |
-| **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the time is set in seconds or as a note at the tempo. |
+| **Time mode** (`time_mode`) | Seconds or Notes | Notes | Whether the time is set in seconds or as a note at the tempo. |
 | **Time** (`time`) | 0.001 to 8 s, logarithmic | 0.375 s | How long until the first echo. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 dotted | How long until the first echo, as a note at the tempo. |
 | **Feedback** (`feedback`) | 0 to 1 (shown as 0% to 100%) | 40% | How much of each repeat comes back as the next. |
@@ -39,7 +39,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 | **Change** (`change`) | Fade or Glide | Fade | How the echoes move to a new time: a crossfade, or a glide that bends the pitch. |
 | **Interval** (`interval`) | Octave up, Fifth up, or Octave down | Octave up | How far each repeat moves in pitch: an octave up, a fifth up, or an octave down. |
 | **Taps** (`taps`) | 1 to 4, whole numbers | 1 | How many echoes each repeat holds, spaced evenly across the time and each quieter than the last. |
-| **Spread** (`spread`) | 0 to 1 (shown as 0% to 100%) | 0% | 0% keeps each side alone; 100% bounces the repeats from side to side. |
+| **Ping-pong** (`spread`) | 0 to 1 (shown as Off to Full) | Full | Sends the repeats from side to side. Full is ping-pong: each repeat on the other side. Off keeps each side echoing into itself. In between, the repeats gather toward the middle. |
 | **Mix** (`mix`) | 0 to 1 | 0.3 | 0 is the sound alone, and 1 is the echoes alone, at equal power. |
 | **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after the mix. |
 
@@ -59,7 +59,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 - Knob: **Tone** (`tone`)
 - Knob: **Wobble** (`wobble`)
 - Knob: **Diffusion** (`diffusion`)
-- Knob: **Spread** (`spread`)
+- Knob: **Ping-pong** (`spread`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
@@ -77,9 +77,14 @@ The Delay records what it hears and plays it back a moment later. Feedback sends
 - **Shimmer.** Interval sets how far each repeat moves: an octave up, a fifth up, or an octave down. Each repeat moves once more, so with feedback the echoes rise or fall in steps. The repeats climb once per pass and get darker as the low-pass cuts them. Octave up is darker than Fifth up, by design. The echo is a little soft. A new Interval shifts the next repeat. Repeats already in the loop keep their pitch and fade away. At 100% feedback the repeats fade slowly, as the low-pass and the shifter keep a little loss on each pass. Shimmer plays one echo and has no wobble, and its time always crossfades.
 - **Taps.** With more than one tap, each repeat holds that many echoes, spaced evenly across the time and each quieter than the last, for a short rhythm inside every repeat. Only the last tap feeds back, so Feedback sets the same tail at any number of taps. With more taps the shortest time is longer, so the first tap still has room.
 - **Tone.** Left of the middle darkens the repeats, right thins them. The change builds up on each pass.
-- **Spread.** At 0 each side echoes itself. At 100% each repeat moves to the other side, so they bounce left and right.
+- **Ping-pong.** At Off each side echoes itself. At Full each repeat moves to the other side, so they bounce left and right.
 - **Mix.** 0 is the sound alone, 1 the echoes alone. The mix keeps the loudness even across the knob.
 - **The face.** Each echo is a stem on a time line from 1 ms to 8 s, as tall as it is loud. Drag the Time handle left or right to set the time, or in Notes mode the Note handle to pick the note nearest where you let go. Drag the Feedback handle up or down to set how loud the next repeat comes back. Small ticks under the line mark the beat, and the row under the axis says the time and the feedback. [Reading a module face](../learn/reading-a-module-face.md) explains the rest.
+
+
+## Ping-pong echoes
+
+A new Delay plays ping-pong echoes: Ping-pong is at Full, and Time mode is Notes, at a dotted eighth (1/8 dotted), a classic choice. The first echo plays on the left, the next on the right, and so on, also from a mono sound. The echoes follow the tempo, so they stay on the beat when it changes. Between Off and Full, the repeats move toward the middle, which keeps them whole on a mono speaker. At Off, a stereo sound keeps its sides in every echo.
 
 ## Example patch
 

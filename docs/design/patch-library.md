@@ -3,7 +3,7 @@
 A growing set of patches, kept in this repository and published on the project site, that players browse on the web and in the app, open, and save as their own. Each patch has a picture of how it is wired and credit to the people the idea came from.
 
 - **Kind:** living specification.
-- **Status:** Agreed 2026-12-14 (Brylie). M4.
+- **Status:** Agreed 2026-12-14 (Brylie). M3.5.
 - **Decision behind it:** [ADR-0084](../adr/0084-the-patch-library-is-served-as-static-files-from-the-project-site.md) (where the library lives and how it is read), [ADR-0085](../adr/0085-a-patch-credits-where-its-idea-came-from-never-as-author.md) (credit for where an idea came from), [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md) (an icon for each module).
 - **Use case and requirements:** UC7, UC9, FR-SHARE-02, FR-SHARE-04, FR-SHARE-07, FR-SHARE-08, FR-SHARE-09.
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).

@@ -59,7 +59,7 @@ export function phrase(id, ron) {
   }
   const gate = midi ?? clock;
   extra.push(
-    `PatchModule(id: ${envelope}, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48}),`,
+    `PatchModule(id: ${envelope}, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48, "curve": 0.0}),`,
     `PatchModule(id: ${amp}, kind: "core.level.amplifier@1", params: {"gain": 0.38}),`,
   );
   cables.push(

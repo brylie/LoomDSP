@@ -89,7 +89,7 @@ Patch(
         PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("changing melody"), position: Some((0.0, 0.0))),
         PatchModule(id: 7, kind: "core.seq.melody-chain@1", params: {"learn": "On"}, position: Some((460.0, 0.0))),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine"), position: Some((860.0, 0.0))),
-        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}, position: Some((860.0, 420.0))),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2, "curve": 0.0}, position: Some((860.0, 420.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((1160.0, 0.0))),
         PatchModule(id: 5, kind: "core.io.audio-out@1", position: Some((1460.0, 0.0))),
         PatchModule(id: 6, kind: "core.clock.transport@1", position: Some((0.0, 680.0))),

@@ -72,6 +72,6 @@ Patch(
 
 ## See also
 
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Output safety](../learn/output-safety.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

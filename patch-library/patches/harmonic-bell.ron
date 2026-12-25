@@ -27,7 +27,7 @@ Patch(
         // Curve 6 is Harmonic.
         PatchModule(id: 3, kind: "core.distort.wave-shaper@2", params: {"curve": "Harmonic", "harmonic": 3.0, "drive": 0.0, "match": "Off", "mix": 0.5}, position: Some((640.0, 0.0))),
         // A bell's envelope: a quick strike and a long fall, with no sustain.
-        PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 1.5, "sustain": 0.0, "release": 1.5}, position: Some((640.0, 440.0))),
+        PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 1.5, "sustain": 0.0, "release": 1.5, "curve": 0.0}, position: Some((640.0, 440.0))),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((1140.0, 0.0))),
         PatchModule(id: 6, kind: "core.io.audio-out@1", position: Some((1440.0, 0.0))),
         // The patch transport: 120 BPM, 4/4, running.

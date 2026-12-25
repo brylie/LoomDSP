@@ -54,7 +54,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((-320.0, 0.0))),
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((120.0, 0.0))),
-        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "mode": "AD"}, position: Some((120.0, 400.0))),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "mode": "AD", "curve": 0.0}, position: Some((120.0, 400.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((420.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("effect chain"), position: Some((720.0, 0.0))),
         PatchModule(id: 6, kind: "core.io.audio-out@1", position: Some((1060.0, 0.0))),

@@ -27,8 +27,8 @@ Gives each voice its own offset from one control. On a one-voice cable it does n
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Amount** (`amount`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, -10 to 10 (default -0.1 to 0.1) | 0 | How far apart the voices are. Each voice adds its offset times this amount. |
-| **Mode** (`mode`) | Even, Series, or Random | Even | Even spreads the voices from minus to plus the amount, Series steps them from 0 up to the amount, and Random gives each voice a fixed random offset, from minus to plus the amount. |
+| **Amount** (`amount`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, -10 to 10 (default -0.01 to 0.01) | 0.0003 | How far apart the voices are. Each voice adds its offset times this amount. |
+| **Mode** (`mode`) | Even, Series, or Random | Random | Even spreads the voices from minus to plus the amount, Series steps them from 0 up to the amount, and Random gives each voice a fixed random offset, from minus to plus the amount. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the offsets in Random mode. The same seed gives the same offsets. |
 
 ## Panel
@@ -50,7 +50,12 @@ Use Voice spread where every voice of a bundle should get its own value from one
 
 On a one-voice cable it does nothing in every mode, so it can sit in a patch before the patch is polyphonic.
 
-Pitch is 0.1 per octave, so one cent is about 0.0000833. A detune of 10 cents is about 0.00083, and 0.0005 is 6 cents. Pick the range -0.01 to 0.01 in the inspector to set an amount that small; a 1% step on that knob is 2.4 cents.
+Pitch is 0.1 per octave, so one cent is about 0.0000833. Pick the range -0.01 to 0.01 in the inspector to set an amount that small; a 1% step on that knob is 2.4 cents.
+
+- 5 cents: 0.00042
+- 10 cents: 0.00083
+- 20 cents: 0.00167
+- 1 semitone: 0.00833
 
 A stereo voice gets the same offset on both sides. For a wider sound, with the sides apart, spread each side with its own Voice spread and seed, and join them.
 

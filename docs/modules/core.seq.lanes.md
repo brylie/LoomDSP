@@ -89,6 +89,8 @@ Every row has a **Gate**, a **Value**, and an **Accent** output, whatever its ty
 
 In **Phase** mode the rows follow a phase, so with no cable they count steps of the bar at **Division** steps a bar. In **Clock** mode each clock moves the shared count one step; a row at ×2 moves again halfway to the next clock, by the last interval between clocks. A cable in Phase drives the rows in every mode. A new module has every gate on in rows 2 and 3, its Pitch and Value rows, so they play until you add rests.
 
+For swing, set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
+
 ## Example patch
 
 A 5-step bass line against a kick on every beat, drifting and meeting again every 5 bars.

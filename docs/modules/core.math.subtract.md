@@ -71,5 +71,5 @@ Patch(
 ## See also
 
 - [Add](core.math.add.md)
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)
