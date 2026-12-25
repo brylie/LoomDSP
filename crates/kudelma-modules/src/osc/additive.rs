@@ -101,7 +101,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
             name: "drift",
             label: "Drift",
             description: "Lets each partial wander slowly on its own, as a real instrument's do. At 0 the wave \
-                          repeats exactly, and each note starts with the same one.",
+                          repeats exactly, and every note has the same one.",
             min: 0.0,
             max: 1.0,
             default: 0.3,

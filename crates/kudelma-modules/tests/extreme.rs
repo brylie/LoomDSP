@@ -1027,3 +1027,13 @@ fn every_finite_only_entry_is_needed() {
         );
     }
 }
+
+/// The Additive's all-input exception on busy inputs is for its Drift alone:
+/// with Drift at 0 it comes back to the clean render after every input was
+/// huge at once.
+#[test]
+fn the_additive_recovers_on_busy_inputs_with_no_drift() {
+    harness(&osc::ADDITIVE, false, true)
+        .param(param!(osc::ADDITIVE, "drift"), 0.0)
+        .check_extreme_recovery_all();
+}

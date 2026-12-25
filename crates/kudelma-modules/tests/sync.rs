@@ -237,8 +237,8 @@ fn a_falling_master_syncs_as_a_rising_one() {
     for (descriptor, shape) in sync_modules() {
         let on_a_sample = if matches!(shape, Played::Additive) { 3e-3 } else { 1e-3 };
         for (master, most) in [(201.3, 1e-4), (200.0, on_a_sample)] {
-            let rising = still(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(master));
-            let falling = still(descriptor, 200.0 * RATIO, 0.1).input(
+            let rising = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(master));
+            let falling = harness(descriptor, 200.0 * RATIO, 0.1).input(
                 key(descriptor, "sync"),
                 Signal::from_fn(move |n| {
                     let p = (master * n as f64 / RATE).fract();
@@ -405,7 +405,7 @@ fn a_moving_pitch_adds_no_false_tones_under_sync() {
             if matches!(shape, Played::Additive) {
                 continue;
             }
-            let synced = still(descriptor, MASTER * RATIO, frames as f64 / RATE)
+            let synced = harness(descriptor, MASTER * RATIO, frames as f64 / RATE)
                 .input(key(descriptor, "pitch"), Signal::from_fn(moving))
                 .input(key(descriptor, "sync"), Signal::phase(MASTER));
             let played = render(descriptor, &synced);
@@ -490,8 +490,8 @@ fn a_synced_wave_with_no_jump_passes_its_peak_only_by_the_ripple_of_a_restart() 
 #[test]
 fn the_first_wrap_puts_no_unfiltered_jump_in_the_output() {
     for (descriptor, _) in sync_modules() {
-        let free = render(descriptor, &still(descriptor, 523.0, 0.02));
-        let synced = still(descriptor, 523.0, 0.02).input(key(descriptor, "sync"), Signal::phase(220.0));
+        let free = render(descriptor, &harness(descriptor, 523.0, 0.02));
+        let synced = harness(descriptor, 523.0, 0.02).input(key(descriptor, "sync"), Signal::phase(220.0));
         let played = render(descriptor, &synced);
         let wrap = (RATE / 220.0).ceil() as usize;
         assert_eq!(played[..=wrap], free[..=wrap], "{}", descriptor.id);

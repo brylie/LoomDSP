@@ -37,7 +37,7 @@ A tone made of up to 64 sine partials. Draw how loud each one is, and shape them
 | **Slope** (`slope`) | -2 to 2 | 0 | Tilts the drawing. Up is brighter, down is darker: 1 is 6 dB for each octave. An envelope here opens and closes the tone, as on a filter. |
 | **Balance** (`balance`) | -1 to 1 | 0 | Down to -1 turns the even partials off, for a hollow, square-like tone. Up to 1 turns the odd ones off, the fundamental too, for a tone an octave up. |
 | **Stretch** (`stretch`) | 0 to 1 | 0 | Spreads the partials above the harmonics, as in a stiff string. A little sounds like a piano; a lot sounds like a bell. |
-| **Drift** (`drift`) | 0 to 1 | 0.3 | Lets each partial wander slowly on its own, as a real instrument's do. At 0 the wave repeats exactly, and each note starts with the same one. |
+| **Drift** (`drift`) | 0 to 1 | 0.3 | Lets each partial wander slowly on its own, as a real instrument's do. At 0 the wave repeats exactly, and every note has the same one. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks how the partials drift. The same seed drifts the same way. |
 
 ## Panel
@@ -60,21 +60,21 @@ A tone made of up to 64 sine partials. Draw how loud each one is, and shape them
 
 The Additive builds its tone from sines, its partials: the first at the pitch, and each next one higher. With nothing patched it plays at once, as a saw whose partials wander a little.
 
-With **Drift** at 0 it is a saw in step with the [Saw](core.osc.saw.md): layered at one pitch, the two add up. On low notes it is darker than the Saw, as it stops at 64 partials: at 7 kHz for a note at 110 Hz. With Drift at 0 and only the first partial it is a [Sine](core.osc.sine.md) upside down, so layered with a Sine at the same pitch and level it falls silent.
+With **Drift** at 0 it is a saw in step with the [Saw](core.osc.saw.md): layered at one pitch, the two add up. With Drift up, the two move in and out of step, so the bass comes and goes. On low notes it is darker than the Saw, as it stops at 64 partials: at 7 kHz for a note at 110 Hz. With Drift at 0 and only the first partial it is a [Sine](core.osc.sine.md) upside down, so layered with a Sine at the same pitch and level it falls silent.
 
 - **The bars** set how loud each partial is, the first at the left. Drag across them to draw a tone. Their sounding marks show each level after Slope and Balance.
 - **Partials** sets how many play, up to 64. The bars above that number stay as you drew them, and come back when you turn it up. Partials that would pass the top of the band fade out, so a high note has fewer.
 - **Slope** tilts your drawing. Up is brighter and down is darker. Assign an envelope to it to open and close the tone, as you would a filter.
 - **Balance** turns the odd or the even partials down. To the left it is hollow, like a square or a clarinet; all the way to the right only the even partials play, and the tone sounds an octave up.
 - **Stretch** spreads the partials above their usual places, as a stiff string does. A little sounds like a piano's upper notes; a lot sounds like a bell.
-- **Drift** lets each partial wander slowly in pitch, for a slow shimmer on long, held sounds such as pads. The partials of a real instrument are never quite steady, so a sum of perfectly still ones can sound synthetic. A slow wander brings some of that life back, so it starts at 0.3. With it up, repeated notes, as in a bass line, each start with a different wave. Turn it to 0 for notes that all start the same, and for a wave that repeats exactly, for example when you play the Additive very low as a slow modulator.
-- **Seed**, in the inspector, picks the wandering. Two Additives with the same seed drift alike, so give each its own when you layer them.
+- **Drift** lets each partial wander slowly in pitch, for a slow shimmer on long, held sounds such as pads. The partials of a real instrument are never quite steady, so a sum of perfectly still ones can sound synthetic. A slow wander brings some of that life back, so it starts at 0.3. With it up, repeated notes, as in a bass line, each start with a different wave. Turn it to 0 for notes that all have the same wave, and for a wave that repeats exactly, for example when you play the Additive very low as a slow modulator.
+- **Seed**, in the inspector, picks the wandering. Two Additives with the same seed that start together drift alike, so give each its own when you layer them.
 
 The wave above the bars is the tone with its partials in line. A loud drawing is drawn smaller, so its peaks stay in the picture. Stretch and Drift move them apart, so the shape at the output then differs, and "Partials in line" shows while it does. When you turn both back to 0, the partials take 2 seconds to glide back into line.
 
 **Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on [Sine](core.osc.sine.md). With the partials in line, a phase cable reads the tone like a table, and hard sync repeats exactly.
 
-**Mind the level.** With Drift up, the partials meet in new ways all the time. The tone stays as loud, but a new Additive's peaks, near 1.2 at first, reach about 2 after some seconds. A drawing with many high bars peaks well above 1, because all its partials meet at one point of the cycle. With every bar full it peaks near 4.8. A bright drawing also gets quieter on high notes, as the partials that fade out still count. Turn it down after the module, before anything that clips.
+**Mind the level.** With Drift up, the partials meet in new ways all the time. The tone stays as loud, but a new Additive's peaks, near 1.2 at first, are then usually about 1.3 and at times about 2. A drawing with many high bars peaks well above 1, because all its partials meet at one point of the cycle. With every bar full it peaks near 4.8 while the partials are in line. A bright drawing also gets quieter on high notes, as the partials that fade out still count. Turn it down after the module, before Audio Out or anything that clips.
 
 **Mind the load.** 64 partials with many voices is the expensive end: eight voices take about eight times the work of one. If the audio breaks up, turn Partials down first. 16 partials take about half the work of 64.
 
