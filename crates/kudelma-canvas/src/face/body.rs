@@ -306,13 +306,16 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
         }
         return;
     }
-    for pair in stations(plot, picture.shape, picture.place).windows(2) {
-        shapes.push(super::chain::segment(
-            pair[0].at,
-            pair[1].at,
-            body.line,
-            style.surfaces.text,
-        ));
+    // A plucked string bends, so the overlay draws its line, at rest too.
+    if picture.shape != BodyShape::String {
+        for pair in stations(plot, picture.shape, picture.place).windows(2) {
+            shapes.push(super::chain::segment(
+                pair[0].at,
+                pair[1].at,
+                body.line,
+                style.surfaces.text,
+            ));
+        }
     }
     if !full {
         return;
@@ -364,12 +367,12 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
             if wires {
                 shapes.extend(skin::wire_lines(plot, body.edge, style.surfaces.text_dim));
             }
-            let struck = layout.handle_centre(handle_place(picture.shape, picture.place, true));
-            shapes.extend(skin::mallet(plot, picture, struck, style));
         }
         // Drawn above.
         BodyShape::Shell { .. } => {}
     }
+    // Over the holds and the wires.
+    shapes.extend(mallet(layout, picture, style));
 }
 
 /// The beads of a shell at `shell`: heaped on its floor at rest, and each as high as
@@ -516,6 +519,13 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         }
         return shapes;
     }
+    if picture.shape == BodyShape::String {
+        let mut shapes = plucked_line(layout.plot, picture.place, if hidden { 0.0 } else { reach }, style);
+        if full {
+            shapes.extend(super::handle_marks(layout, value, style));
+        }
+        return shapes;
+    }
     if hidden {
         return Vec::new();
     }
@@ -595,6 +605,31 @@ fn swung(layout: &FaceLayout, picture: &BodyPicture, reach: f32, full: bool, sty
     }
     rings(layout, picture, full, style, &mut shapes);
     shapes
+}
+
+/// A plucked string's line, from its bridge to its nut, bent `depth` px up
+/// at `place`, where it is plucked: straight at rest, deepest just after the
+/// pluck (module-faces.md, The body form, A plucked string).
+fn plucked_line(plot: Rect, place: f32, depth: f32, style: &Style) -> Vec<Shape> {
+    let y = plot.y + plot.height * 0.5;
+    let at = |x: f32, lift: f32| Point::new(plot.x + plot.width * x, y - depth * lift);
+    // Two straight pieces, which meet at the corner, as `drawn_string` says.
+    let corner = at(place.clamp(0.0, 1.0), 1.0);
+    [at(0.0, 0.0), at(1.0, 0.0)]
+        .into_iter()
+        .map(|end| super::chain::segment(end, corner, style.faces.body.line, style.surfaces.text))
+        .collect()
+}
+
+/// The mallet's ring round the handle, for the picture's Hardness; none on
+/// a module with no mallet (module-faces.md, The body form, The mallet).
+fn mallet(layout: &FaceLayout, picture: &BodyPicture, style: &Style) -> Option<Shape> {
+    let hardness = picture.hardness?;
+    let struck = layout.handle_centre(handle_place(picture.shape, picture.place, true));
+    // It keeps clear of the handle and its gap, so it never hides under it.
+    let clear = style.faces.handle.size * 0.5 + style.faces.handle.gap;
+    let radius = super::mallet::radius(layout.plot.height, hardness, clear);
+    Some(super::mallet::ring(struck, radius, hardness, style))
 }
 
 /// The handle at `share` of `shape`, from its left end at 0 to its right end at

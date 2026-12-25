@@ -296,6 +296,26 @@ fn a_bells_stems_step_with_reduced_motion() {
     assert!(slots.windows(2).all(|pair| pair[0] < pair[1]), "{changes:?}");
 }
 
+/// With motion reduced, a plucked string's bend holds one middle depth while
+/// it sounds and goes straight when it ends: nothing between, so it does
+/// not move with the sound (module-faces.md, The body form, Reduced motion).
+#[test]
+fn a_plucked_bend_holds_still_with_reduced_motion() {
+    let mut app = opened_with(
+        crate::module_view::driven(&PLUCKED_STRING),
+        crate::preferences::ReducedMotion::On,
+    );
+    let mut tracker = crate::lights::Tracker::default();
+    let swings: Vec<f32> = (0..90).map(|_| frame(&mut app, &mut tracker).swing).collect();
+    assert!(swings.iter().all(|&swing| swing == 0.0 || swing == 0.5), "{swings:?}");
+    assert!(swings.contains(&0.5), "it sounds: {swings:?}");
+    let mut moving = opened(crate::module_view::driven(&PLUCKED_STRING));
+    let mut tracker = crate::lights::Tracker::default();
+    let mut heard: Vec<f32> = (0..90).map(|_| frame(&mut moving, &mut tracker).swing).collect();
+    heard.dedup();
+    assert!(heard.len() > 3, "with motion it follows the sound: {heard:?}");
+}
+
 /// Bells, with an LFO at `rate` Hz on its Beats, or none at 0, and motion
 /// reduced or not: the app, the module, and its face's widget.
 fn bells_under_lfo(rate: f32, reduced: bool) -> (crate::App, kudelma_core::ModuleId, usize) {

@@ -133,18 +133,24 @@ pub(super) fn fill_chain(
     }
 }
 
+/// How deep a plucked string's bend holds while it sounds with motion
+/// reduced: half its deepest (module-faces.md, The body form, Reduced motion).
+const HELD_BEND: f32 = 0.5;
+
 /// A body face's picture, and from its module's display values its words and its
-/// swing, which are live (module-faces.md, The body form).
+/// swing, which are live (module-faces.md, The body form). With motion
+/// `reduced`, a plucked string's bend holds one middle depth while it sounds.
 pub(super) fn fill_body(
     values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
+    (controller, hierarchy, reduced): (&Controller, &Hierarchy, bool),
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
     (reaches, source): (&Reaches, &mut LiveSource<'_>),
 ) {
     let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
     let face_value = crate::faces::body::value(node.descriptor, face, node);
+    let plucked = matches!(&face_value.picture, kudelma_canvas::FacePicture::Body(body)
+        if body.shape == kudelma_canvas::BodyShape::String);
     let corner = crate::faces::body::corner(face, node, now);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     description.extend(crate::faces::body::live_words(
@@ -157,8 +163,14 @@ pub(super) fn fill_body(
         face: Some(face_value),
         ..WidgetValue::default()
     };
+    // Rest is 0 already, so anything else sounds.
+    let swing = if reduced && plucked && now.swing > 0.0 {
+        HELD_BEND
+    } else {
+        now.swing
+    };
     let live = kudelma_canvas::BodyLive {
-        swing: now.swing,
+        swing,
         rattle: now.rattle,
         moves: now.moves,
         corner,
@@ -550,8 +562,7 @@ pub(super) fn fill_any_face(
         kudelma_core::FaceDraw::Body { .. } => {
             fill_body(
                 values,
-                controller,
-                hierarchy,
+                (controller, hierarchy, reduced.is_some()),
                 (id, node, index, face),
                 readings,
                 (reaches, &mut *source),

@@ -42,13 +42,13 @@ fn drawn(shape: BodyShape, swing: f32, full: bool) -> Vec<Shape> {
     )
 }
 
-/// Every body that swings. A hand moves the others.
-const SHAPES: [BodyShape; 7] = [
+/// Every body that swings in a band. A hand moves the others, and a
+/// plucked string bends in its place (`tests/plucked.rs`).
+const SHAPES: [BodyShape; 6] = [
     BodyShape::Bar,
     BodyShape::Tube,
     BodyShape::Bowl,
     BodyShape::Tine,
-    BodyShape::String,
     BodyShape::Skin { wires: false },
     BodyShape::Skin { wires: true },
 ];
@@ -296,4 +296,5 @@ fn a_string_opens_from_its_bridge() {
     assert!(top < layout().plot.height * 0.4);
 }
 
+mod plucked;
 mod skin;

@@ -2,7 +2,7 @@
 //! from the rim to the middle reads the same in every direction
 //! (module-faces.md, The body form, A struck skin).
 
-use super::{BodyLive, BodyPicture, PIECES, Station};
+use super::{BodyLive, PIECES, Station};
 use crate::face::{FaceLayout, HandlePlace};
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -57,16 +57,6 @@ pub(super) fn wire_lines(plot: Rect, width: f32, color: Color) -> [Shape; 2] {
             color,
         )
     })
-}
-
-/// The mallet's ring round the handle, at `struck`, for the picture's
-/// Hardness; none on a module with no mallet.
-pub(super) fn mallet(plot: Rect, picture: &BodyPicture, struck: Point, style: &Style) -> Option<Shape> {
-    let hardness = picture.hardness?;
-    // It keeps clear of the handle and its gap, so it never hides under it.
-    let clear = style.faces.handle.size * 0.5 + style.faces.handle.gap;
-    let radius = super::super::mallet::radius(plot.height, hardness, clear);
-    Some(super::super::mallet::ring(struck, radius, hardness, style))
 }
 
 /// The rim made smaller by `by`, from 1, round the place `struck`: at 0 it is that
