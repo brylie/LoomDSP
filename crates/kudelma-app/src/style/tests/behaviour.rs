@@ -56,11 +56,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/kudelma-app/src/module_sheet.rs",
-        "DEPTH",
-        "how deep a module sheet's test assignments go: a signal",
-    ),
-    behaviour(
-        "crates/kudelma-app/src/module_sheet.rs",
         "HEADER_SHARE",
         "how far below the Reduced step a module sheet looks: the camera",
     ),
@@ -453,6 +448,17 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how much farther in than the way out the zoom must go to leave icons view: a gesture",
     ),
     // #951: the taps face.
+    // #1350: the faces of the frequency axis group.
+    behaviour(
+        "crates/kudelma-app/src/faces/split.rs",
+        "TREMOLO_HZ",
+        "the frequency under which two tones are heard as tremolo: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/sweep.rs",
+        "APART",
+        "how far apart a sweep's ends must be to say where it is: a number tolerance",
+    ),
     behaviour(
         "crates/kudelma-app/src/faces/taps.rs",
         "THIN",

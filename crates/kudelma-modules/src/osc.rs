@@ -82,7 +82,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
     // it (module-faces.md, The slopes face).
     panel: Panel::new(11, 9, &[
             Widget::face(0, 0, 11, 6, &NOISE_FACE),
-            Widget::select(0, 6, "colour"),
+            Widget::select(2, 6, "colour").wide(7),
         ]),
     displays: &[],
     data: &[],
