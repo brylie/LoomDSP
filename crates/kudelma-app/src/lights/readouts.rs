@@ -77,7 +77,13 @@ impl Readouts {
     /// The wakes due at `now` for the modules on the list. While motion is
     /// reduced a module moves at most every [`STEP`], and the last change
     /// waits for the next step rather than being lost.
-    pub fn due(&self, list: &[Entry], now: Instant) -> Vec<Due> {
+    ///
+    /// A module that left the list is forgotten here, on every pass and not
+    /// only when something is sent, so it is new when it comes back. Else a
+    /// module that comes back after a still time would show old notes as new.
+    pub fn due(&mut self, list: &[Entry], now: Instant) -> Vec<Due> {
+        self.kept
+            .retain(|module, _| list.iter().any(|entry| entry.module == *module));
         list.iter()
             .filter_map(|entry| {
                 let writes = entry.store.writes();
@@ -106,11 +112,8 @@ impl Readouts {
             .collect()
     }
 
-    /// `due` reached the app at `now`. A module that left the list is
-    /// forgotten, so it is new when it comes back.
+    /// `due` reached the app at `now`.
     pub fn sent(&mut self, list: &[Entry], due: &[Due], now: Instant) {
-        self.kept
-            .retain(|module, _| list.iter().any(|entry| entry.module == *module));
         for due in due {
             let Some(entry) = list.iter().find(|entry| entry.module == due.module) else {
                 continue;

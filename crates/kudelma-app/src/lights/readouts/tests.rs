@@ -13,10 +13,13 @@ fn entry(reduced: bool) -> Entry {
     }
 }
 
-/// Takes what is due at `now` as sent, and gives why.
+/// One pass of the light thread at `now`: takes what is due as sent, and
+/// gives why. With nothing due it sends nothing, as the thread does.
 fn wake(readouts: &mut Readouts, list: &[Entry], now: Instant) -> Option<Wake> {
     let due = readouts.due(list, now);
-    readouts.sent(list, &due, now);
+    if !due.is_empty() {
+        readouts.sent(list, &due, now);
+    }
     due.first().map(|due| due.wake)
 }
 
@@ -75,8 +78,9 @@ fn reduced_motion_steps_and_keeps_the_last_change() {
     assert_eq!(moved.last().unwrap().1, Wake::Settled);
 }
 
-/// A module that leaves the screen and comes back is new, and so is one
-/// whose store another engine made.
+/// A module that leaves the screen and comes back is new, also when it was
+/// written while away and nothing was sent in that time. So is one whose
+/// store another engine made.
 #[test]
 fn a_module_that_comes_back_is_new() {
     let mut list = vec![entry(false)];
@@ -84,6 +88,7 @@ fn a_module_that_comes_back_is_new() {
     let t = Instant::now();
     wake(&mut readouts, &list, t);
     assert_eq!(wake(&mut readouts, &[], t), None);
+    list[0].store.publish(&[1, 2]);
     assert_eq!(wake(&mut readouts, &list, t), Some(Wake::New));
     list[0].store = Arc::new(ReadoutStore::new(2));
     assert_eq!(wake(&mut readouts, &list, t), Some(Wake::New));
