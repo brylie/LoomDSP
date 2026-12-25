@@ -53,14 +53,17 @@ pub struct XyTrace {
     state: VecDeque<(u64, [f32; 2])>,
     /// The number of the state point expected next.
     next_point: Option<u64>,
-    /// A state space face's path: a flow's pair each time the point has moved
-    /// [`kudelma_core::STATE_PATH_STEP`], or each step of a map, oldest first (module-faces.md, The
-    /// shape form, The path).
+    /// A state space face's path: a flow's place each time the point has
+    /// moved [`kudelma_core::STATE_PATH_STEP`], or each step of a map, oldest
+    /// first (module-faces.md, The shape form, The path).
     path: VecDeque<(u64, [f32; 2])>,
     /// The most pairs `path` keeps; 0 for a scope.
     path_points: usize,
     /// True when `path` is drawn as one line, so a jump starts it again.
     path_joined: bool,
+    /// The arms that turn each pair into a joint's place, for a body of them:
+    /// `path` then holds its tip and not the pair.
+    arms: Option<kudelma_core::StateArms>,
 }
 
 impl XyTrace {
@@ -79,6 +82,7 @@ impl XyTrace {
             path: VecDeque::new(),
             path_points: 0,
             path_joined: false,
+            arms: None,
         }
     }
 
@@ -113,6 +117,21 @@ impl XyTrace {
         self.path_points = most;
         self.path_joined = joined;
         self.path.drain(..self.path.len().saturating_sub(most));
+    }
+
+    /// Sets the arms the pairs are read through, before chunks arrive: the
+    /// pairs are then a body's angles, and the path is its tip's
+    /// (module-faces.md, The shape form, A body of arms).
+    pub fn set_arms(&mut self, arms: Option<kudelma_core::StateArms>) {
+        if self.arms != arms {
+            self.path.clear();
+        }
+        self.arms = arms;
+    }
+
+    /// Where a pair is on the picture: itself, or the tip its arms reach.
+    fn place(&self, pair: [f32; 2]) -> [f32; 2] {
+        self.arms.map_or(pair, |arms| (arms.joints)(pair)[2])
     }
 
     /// Adds a chunk. If chunks were lost in between, the old pairs are dropped:
@@ -297,14 +316,21 @@ impl XyTrace {
 
 impl XyTrace {
     /// Adds a chunk to the path: for a flow each pair that is far enough from
-    /// the last one kept, and for a map each new one. A kept pair never changes, so the path does not shimmer as
-    /// the point moves on. A flow that jumps, as on a reset, starts its path
+    /// the last one kept, and for a map each new one, all as places on the
+    /// picture. A kept one never changes, so the path does not shimmer as the
+    /// point moves on. A flow that jumps, as on a reset, starts its path
     /// again: a line to the new place would show a way it never went.
     fn push_path(&mut self, chunk: &PairChunk, next: u64) {
         let apart = |[ax, ay]: [f32; 2], [bx, by]: [f32; 2]| (ax - bx).hypot(ay - by);
         // The chunk is in `pairs` already, so the pair before it is under it.
-        let mut before = self.pairs.iter().rev().nth(chunk.len as usize).map(|&(_, pair)| pair);
+        let mut before = self
+            .pairs
+            .iter()
+            .rev()
+            .nth(chunk.len as usize)
+            .map(|&(_, pair)| self.place(pair));
         for (frame, pair) in (chunk.frame..).zip(chunk.pairs()) {
+            let pair = self.place(pair);
             if self.path_joined && before.is_some_and(|last| apart(pair, last) > PATH_JUMP) {
                 self.path.clear();
             }
@@ -334,21 +360,19 @@ impl XyTrace {
     /// A state space face's path: the pairs it keeps, then the newest pair,
     /// kept or not, so the dot at its end moves smoothly. A system at rest is
     /// a point and not a silence, so it still draws (module-faces.md, The
-    /// shape form).
+    /// shape form). A body of arms has its joints as they are now.
     pub fn path(&self, range: f32, centre: f32) -> kudelma_canvas::Trace {
-        let newest = self
-            .pairs
-            .iter()
-            .rev()
-            .map(|(_, pair)| pair)
-            .find(|pair| drawable(pair));
-        let points: Vec<[f32; 2]> = (self.path.iter().map(|(_, pair)| pair))
-            .chain(newest)
-            .map(|&pair| point(pair, range, centre, false))
+        let newest = self.pairs.iter().rev().map(|&(_, pair)| pair).find(drawable);
+        let draw = |place| point(place, range, centre, false);
+        let points: Vec<[f32; 2]> = (self.path.iter().map(|&(_, place)| place))
+            .chain(newest.map(|pair| self.place(pair)))
+            .map(draw)
             .collect();
+        let joints = self.arms.zip(newest).map(|(arms, pair)| (arms.joints)(pair).map(draw));
         kudelma_canvas::Trace {
             invalid: points.is_empty() && !self.pairs.is_empty(),
             points,
+            joints: joints.map_or_else(Vec::new, |joints| joints.to_vec()),
             ..kudelma_canvas::Trace::default()
         }
     }

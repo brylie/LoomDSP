@@ -9082,6 +9082,37 @@
             "kind": "size"
           }
         }
+      },
+      "arm": {
+        "$type": "dimension",
+        "$value": { "value": 4.5, "unit": "px" },
+        "$description": "The width of a body's arm.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "joint": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The width of the dot on each of its joints.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bob": {
+        "$type": "dimension",
+        "$value": { "value": 13, "unit": "px" },
+        "$description": "The width of the white dot at its tip.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "min": {

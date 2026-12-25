@@ -58,6 +58,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             y: "out",
             frame: [0.0, 1.0],
             path: StatePath::Stairs,
+            arms: None,
             cycles: STEPS,
         }],
         view: |_| 0,
@@ -66,6 +67,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         rate: "rate",
         place: |_, _| "",
         handle: Some(handle),
+        tether: None,
     }),
 };
 

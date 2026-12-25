@@ -29,6 +29,26 @@ pub enum StatePath {
     Stairs,
 }
 
+/// A body of arms hinged end to end, whose tip is the point: what the face
+/// reads to place every joint, as the tip alone does not say where the
+/// joints before it are.
+#[derive(Debug, Clone, Copy)]
+pub struct StateArms {
+    /// The two outputs it reads in place of the view's own.
+    pub reads: [&'static str; 2],
+    /// The joints from the pivot to the tip, in the view's coordinates, by
+    /// the two values read. The tip is the view's own point. It runs on the
+    /// telemetry thread, once a frame of the outputs.
+    pub joints: fn([f32; 2]) -> [[f32; 2]; 3],
+}
+
+impl PartialEq for StateArms {
+    /// Compares the visible form, as [`StateDraw`] does.
+    fn eq(&self, other: &Self) -> bool {
+        self.reads == other.reads
+    }
+}
+
 /// One way to look at a system: the outputs it draws across and up.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StateView {
@@ -40,6 +60,9 @@ pub struct StateView {
     pub frame: [f32; 2],
     /// How the path behind the point is drawn.
     pub path: StatePath,
+    /// The arms it draws from its pivot to the point, if it is a body of
+    /// them.
+    pub arms: Option<StateArms>,
     /// How many cycles of [`StateDraw::rate`] the path behind the point
     /// shows.
     pub cycles: u16,
@@ -107,6 +130,10 @@ pub struct StateDraw {
     pub place: StatePlace,
     /// Where its handles sit. `None` for a face with none.
     pub handle: Option<StateHandle>,
+    /// Where a dashed line to its first handle starts, in the view's
+    /// coordinates: the pivot of a body the handle lifts. The handle then
+    /// moves round it, so it is a disc and not a bar.
+    pub tether: Option<[f32; 2]>,
 }
 
 impl StateDraw {
@@ -132,7 +159,12 @@ impl StateDraw {
         if self.views.is_empty() {
             return Err("a state space face names at least one view".to_string());
         }
-        for port in self.views.iter().flat_map(|view| [view.x, view.y]) {
+        let arms = self
+            .views
+            .iter()
+            .filter_map(|view| view.arms)
+            .flat_map(|arms| arms.reads);
+        for port in self.views.iter().flat_map(|view| [view.x, view.y]).chain(arms) {
             if !d.outputs.iter().any(|p| p.name == port) {
                 return Err(format!("a state space face draws `{port}`: no such output"));
             }
@@ -146,11 +178,12 @@ impl StateDraw {
         if self.views.iter().any(|view| view.cycles == 0) {
             return Err("a state space face's path is at least one cycle long".to_string());
         }
-        if let Some(view) = self.views.iter().find(|view| {
-            let [low, high] = view.frame;
-            !(low.is_finite() && high.is_finite() && low < high)
-        }) {
-            return Err(format!("a state space face's frame runs up, not {:?}", view.frame));
+        let mut frames = self.views.iter().map(|view| view.frame);
+        if let Some(frame) = frames.find(|&[low, high]| !(low.is_finite() && high.is_finite() && low < high)) {
+            return Err(format!("a state space face's frame runs up, not {frame:?}"));
+        }
+        if self.tether.is_some() && self.handle.is_none() {
+            return Err("a state space face's dashed line runs to a handle".to_string());
         }
         if self.handle.is_some() == face.handles.is_empty() {
             return Err("a state space face places its handles, and has some to place".to_string());
@@ -166,7 +199,10 @@ impl PartialEq for StateDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.views == other.views && self.rate == other.rate && self.handle.is_some() == other.handle.is_some()
+        self.views == other.views
+            && self.rate == other.rate
+            && self.handle.is_some() == other.handle.is_some()
+            && self.tether == other.tether
     }
 }
 

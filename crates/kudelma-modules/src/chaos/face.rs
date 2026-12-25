@@ -212,6 +212,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
                 y: "z",
                 frame: [-1.0, 1.0],
                 path: StatePath::Line,
+                arms: None,
                 cycles: LORENZ_TRAIL,
             },
             // Hénon's map is a set of points, not a path: dots.
@@ -220,6 +221,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
                 y: "y",
                 frame: [-1.0, 1.0],
                 path: StatePath::Dots,
+                arms: None,
                 cycles: HENON_TRAIL,
             },
         ],
@@ -229,6 +231,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         rate: "rate",
         place,
         handle: None,
+        tether: None,
     }),
 };
 

@@ -217,7 +217,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// level form on Dynamics (The level form); the body form on Bars and
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold; and the shape form on
-/// Attractor and Chaos Steps. Spectrum's face draws its
+/// Attractor, Chaos Steps, and Pendulum. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
@@ -283,6 +283,7 @@ fn the_built_faces_match_their_archetype() {
         (math::MUL.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
         (kudelma_modules::chaos::ITERATED_MAP.id, StateSpace),
+        (kudelma_modules::phys::PENDULUM.id, StateSpace),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();

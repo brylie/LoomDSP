@@ -8,6 +8,25 @@ fn plot() -> Rect {
     Rect::new(Point::new(0.0, 0.0), Size::new(100.0, 100.0))
 }
 
+/// A face 240 px on each side.
+fn layout() -> FaceLayout {
+    let view = crate::face::FaceView {
+        archetype: crate::face::Archetype::StateSpace {
+            signal: SignalRole::Modulation,
+            path: PathForm::Stairs,
+        },
+        width: 12,
+        height: 12,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: String::new(),
+    };
+    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, 240.0)), &view)
+}
+
 /// The path of `points` as segments.
 fn drawn(points: &[[f32; 2]], form: PathForm) -> Vec<Segment> {
     let trace = Trace {
@@ -104,21 +123,7 @@ fn a_staircase_is_thinner_than_its_rule() {
 /// handle, its gap first, and then the point now, last of all.
 #[test]
 fn the_handle_and_then_the_point_lie_over_the_path() {
-    let view = crate::face::FaceView {
-        archetype: crate::face::Archetype::StateSpace {
-            signal: SignalRole::Modulation,
-            path: PathForm::Stairs,
-        },
-        width: 12,
-        height: 12,
-        handles: Vec::new(),
-        readout_rows: 0,
-        readout_widths: Vec::new(),
-        legend: Vec::new(),
-        measured: false,
-        name: String::new(),
-    };
-    let layout = FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, 240.0)), &view);
+    let layout = layout();
     let mut value = FaceValue {
         handles: vec![crate::face::HandlePlace {
             x: 0.5,
@@ -131,6 +136,7 @@ fn the_handle_and_then_the_point_lie_over_the_path() {
             runs: Vec::new(),
             bars: vec![true],
             live: Vec::new(),
+            tether: None,
         }),
         ..FaceValue::default()
     };
@@ -149,7 +155,82 @@ fn the_handle_and_then_the_point_lie_over_the_path() {
         [x + width * 0.5, y + height * 0.5]
     };
     assert_eq!(centre(&shapes[2]), centre(&shapes[1]), "the path's own place");
+    // A body's bob is as large as a handle, so it stays under one, and the
+    // small point shows where it is behind it.
+    let mut body = Trace {
+        joints: vec![[0.5, 0.0], [0.5, 1.0]],
+        ..trace.clone()
+    };
+    let over = marks(&layout, &value, Some(&body), &DARK);
+    assert_eq!(over[2].rect()[2..], [DARK.faces.contour.dot; 2]);
+    body.points.push([0.2, -1.0]);
+    assert_eq!(marks(&layout, &value, Some(&body), &DARK).len(), 2, "away from it");
     assert_eq!(marks(&layout, &value, None, &DARK).len(), 2, "no path yet");
     value.handles.clear();
     assert!(marks(&layout, &value, Some(&trace), &DARK).is_empty(), "no handle");
+}
+
+/// A body draws its arms and joints over its path, and its bob, larger than
+/// a point, over them.
+#[test]
+fn a_body_draws_its_arms_under_its_bob() {
+    let trace = Trace {
+        points: vec![[0.5, -1.0], [1.0, 0.0]],
+        joints: vec![[0.5, 0.0], [0.75, 0.0], [1.0, 0.0]],
+        ..Trace::default()
+    };
+    let mut segments = Vec::new();
+    let look = (SignalRole::Modulation, PathForm::Line);
+    path(plot(), plot(), &trace, look, &DARK, &mut segments);
+    assert_eq!(
+        segments.len(),
+        1 + 4 + 2,
+        "the path, two arms and joints, the bob and its edge"
+    );
+    let arms = segments.iter().filter(|s| s.colour() == packed(DARK.surfaces.text_dim));
+    assert_eq!(arms.count(), 4);
+    let bob = segments.last().expect("the bob");
+    assert_eq!(bob.width(), DARK.faces.state.bob);
+    assert_eq!(bob.ends().0, Point::new(100.0, 50.0));
+}
+
+/// At the Reduced step a body stands still where its handle holds it: one
+/// grey line from its pivot with a dot on both joints, and no handle. The
+/// line follows the handle's place, and a face with no body gets none.
+#[test]
+fn a_reduced_body_stands_where_its_handle_holds_it() {
+    let layout = layout();
+    let reduced = |tether, x| {
+        let picture = StatePicture {
+            signal: SignalRole::Modulation,
+            runs: Vec::new(),
+            bars: vec![false],
+            live: Vec::new(),
+            tether,
+        };
+        let value = FaceValue {
+            handles: vec![crate::face::HandlePlace {
+                x,
+                y: 0.9,
+                shown: true,
+                lifted: None,
+            }],
+            ..FaceValue::default()
+        };
+        let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+        let mut lists = Picture {
+            shapes: &mut shapes,
+            lines: &mut lines,
+            over: &mut over,
+        };
+        build(&layout, &value, &picture, false, &DARK, &mut lists);
+        assert!(over.is_empty(), "no handle");
+        lines
+    };
+    let lines = reduced(Some([0.5, 0.5]), 0.8);
+    assert_eq!(lines.len(), 1 + 2);
+    assert_eq!(lines[0].ends(), (layout.at(0.5, 0.5), layout.at(0.8, 0.9)));
+    assert_eq!(lines[0].width(), DARK.faces.state.arm);
+    assert_ne!(reduced(Some([0.5, 0.5]), 0.6)[0].ends(), lines[0].ends());
+    assert!(reduced(None, 0.8).is_empty());
 }

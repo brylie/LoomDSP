@@ -2139,6 +2139,9 @@ pub struct XyOutput {
     /// The most points of a state space face's path; `None` for a scope
     /// (module-faces.md, The shape form).
     pub path: Option<usize>,
+    /// The arms a state space face's body has, which read the two outputs and
+    /// give the path its points; `None` for every other display.
+    pub arms: Option<kudelma_core::StateArms>,
 }
 
 /// The path a state space face at `widget` draws: its view's two outputs,
@@ -2151,6 +2154,9 @@ fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget:
     let d = node.descriptor;
     let view = draw.view_at(&node.params);
     let trail = draw.trail(&node.params);
+    // A body's arms read their own two outputs, and the trace turns them into
+    // the path of its tip (`xy.rs`).
+    let [x, y] = view.arms.map_or([view.x, view.y], |arms| arms.reads);
     let [low, high] = view.frame;
     let module = ModuleId(widget.0);
     let output = |name: &str| {
@@ -2160,8 +2166,8 @@ fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget:
     Some(XyOutput {
         widget,
         source: crate::live::XySource::Ports {
-            x: output(view.x)?,
-            y: output(view.y)?,
+            x: output(x)?,
+            y: output(y)?,
             y_input: None,
         },
         time: d
@@ -2177,6 +2183,7 @@ fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget:
             kudelma_core::StatePath::Line => kudelma_core::STATE_PATH_POINTS,
             kudelma_core::StatePath::Dots | kudelma_core::StatePath::Stairs => usize::from(view.cycles),
         }),
+        arms: view.arms,
     })
 }
 
@@ -2258,6 +2265,7 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 dots,
                 rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
                 path: None,
+                arms: None,
             });
         }
     }

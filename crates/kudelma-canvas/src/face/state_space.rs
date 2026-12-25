@@ -62,6 +62,9 @@ pub struct StatePicture {
     /// The bright rule at the values the module plays, drawn dashed over the
     /// set one; empty where the two are the same.
     pub live: Vec<[f32; 2]>,
+    /// Where the dashed line to the first handle starts, from 0 to 1 on both
+    /// axes, if it has one.
+    pub tether: Option<[f32; 2]>,
 }
 
 /// The still picture: the shape, and the handles over it at the Full step.
@@ -106,36 +109,63 @@ pub(crate) fn build(
         );
     }
     if full {
+        // The dashed line from the pivot to where the handle holds the body.
+        if let (Some([x, y]), Some(place)) = (picture.tether, value.handles.first().filter(|place| place.shown)) {
+            let ends = [layout.at(x, y), layout.handle_centre(*place)];
+            let width = style.canvas.controls.live_shape_line;
+            out.lines.extend(
+                crate::controls::live_dashes(&ends, style)
+                    .into_iter()
+                    .map(|(from, to)| Segment::with_width(from, to, style.roles.value, layout.area, width, min_px)),
+            );
+        }
         out.over.extend(super::handle_marks(layout, value, style));
+    } else if let (Some([x, y]), Some(place)) = (picture.tether, value.handles.first()) {
+        // The Reduced step has no path and no moving arms, so the body
+        // stands in one line where its handle holds it, or the shape would
+        // look like an empty picture.
+        let ends =
+            [[x, y], [(x + place.x) * 0.5, (y + place.y) * 0.5], [place.x, place.y]].map(|[x, y]| layout.at(x, y));
+        let (state, grey) = (&faces.state, style.surfaces.text_dim);
+        let line = |from, to, width| Segment::with_width(from, to, grey, layout.area, width, min_px);
+        out.lines.push(line(ends[0], ends[2], state.arm));
+        out.lines
+            .extend(ends[..2].iter().map(|&joint| line(joint, joint, state.joint)));
     }
 }
 
 /// What the overlay draws over the path: the handles again, so a player can
 /// see one and take hold of it while it plays, then the point now over them,
-/// as it is small and passes quickly. Nothing on a face with no handles,
-/// whose path ends in its point.
+/// as it is small and passes quickly. A body's bob is as large as a handle
+/// and can rest on it, so it stays under: where its middle is behind a
+/// handle, the small point shows it there. Nothing on a face with no
+/// handles, whose path ends in its point.
 pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, trace: Option<&Trace>, style: &Style) -> Vec<Shape> {
     let mut shapes = super::handle_marks(layout, value, style);
-    let newest = trace
-        .filter(|trace| !trace.invalid)
-        .and_then(|trace| trace.points.last());
-    if let Some(&[x, y]) = newest
+    if let Some(trace) = trace.filter(|trace| !trace.invalid)
+        && let Some(&[x, y]) = trace.points.last()
         && !shapes.is_empty()
     {
-        let (size, edge) = (style.faces.contour.dot, style.faces.contour.dot_edge);
         // A trace runs from -1 to 1 up.
         let centre = layout.at(x.clamp(0.0, 1.0), (y.clamp(-1.0, 1.0) + 1.0) * 0.5);
-        let rect = Rect::new(
-            Point::new(centre.x - size * 0.5, centre.y - size * 0.5),
-            Size::new(size, size),
-        );
-        shapes.push(Shape::new(
-            rect,
-            size * 0.5,
-            style.faces.now,
-            style.surfaces.face_well,
-            edge,
-        ));
+        let behind = || {
+            let mut handles = value.handles.iter().filter(|place| place.shown);
+            handles.any(|&place| layout.handle_centre(place).distance(centre) <= style.faces.handle.size * 0.5)
+        };
+        if trace.joints.is_empty() || behind() {
+            let (size, edge) = (style.faces.contour.dot, style.faces.contour.dot_edge);
+            let rect = Rect::new(
+                Point::new(centre.x - size * 0.5, centre.y - size * 0.5),
+                Size::new(size, size),
+            );
+            shapes.push(Shape::new(
+                rect,
+                size * 0.5,
+                style.faces.now,
+                style.surfaces.face_well,
+                edge,
+            ));
+        }
     }
     shapes
 }
@@ -218,10 +248,36 @@ pub(crate) fn path(
             }
         }
     }
+    // The arms over the path, grey, each joint a dot, so the eye follows the
+    // bright tip.
+    let arm = style.surfaces.text_dim;
+    for pair in trace.joints.windows(2) {
+        segments.push(Segment::with_width(
+            at(pair[0]),
+            at(pair[1]),
+            arm,
+            area,
+            state.arm,
+            min_px,
+        ));
+        segments.push(Segment::with_width(
+            at(pair[0]),
+            at(pair[0]),
+            arm,
+            area,
+            state.joint,
+            min_px,
+        ));
+    }
     // The point now, white with an edge of the well so it reads over the
     // path: the trace buffer draws fills under lines, so both are lines of
     // no length.
-    let (centre, dot) = (at(newest), style.faces.contour.dot);
+    let dot = if trace.joints.is_empty() {
+        style.faces.contour.dot
+    } else {
+        state.bob
+    };
+    let centre = at(newest);
     let edge = dot + 2.0 * style.faces.contour.dot_edge;
     for (width, colour) in [(edge, style.surfaces.face_well), (dot, style.faces.now)] {
         segments.push(Segment::with_width(centre, centre, colour, area, width, min_px));

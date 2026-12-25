@@ -511,6 +511,12 @@ crate::group! {
         oldest_dot: Ratio,
         /// The width of a map's dot on the path.
         path_dot: Size,
+        /// The width of a body's arm.
+        arm: Stroke,
+        /// The width of the dot on each of its joints.
+        joint: Size,
+        /// The width of the white dot at its tip.
+        bob: Size,
     }
 }
 

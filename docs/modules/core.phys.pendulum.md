@@ -36,9 +36,9 @@ Two arms hinged end to end, swinging under gravity. Released low they swing almo
 
 ## Panel
 
-9 by 9 grid units.
+12 by 15 grid units.
 
-- XY scope: **X** (`x`) across, **Y** (`y`) up
+- State space face, with handles on **Lift** (`lift`)
 - Knob: **Rate** (`rate`)
 - Knob: **Lift** (`lift`)
 - Knob: **Friction** (`friction`)
@@ -49,7 +49,7 @@ Two arms hinged end to end, swinging under gravity. Released low they swing almo
 
 Two arms hinged end to end swing under gravity. **Lift** sets how high they start: a little, and they sway almost regularly; high, and the outer arm flips over the top in a pattern that never repeats. **Rate** sets how many small swings it makes each second, and **Friction** lets the swing die away.
 
-**Angle 1** and **Angle 2** are the two arms' angles as phases, with 0.5 hanging straight down, so they drive anything that takes a phase. **X** and **Y** are where the tip is, and the panel's scope draws its path.
+**Angle 1** and **Angle 2** are the two arms' angles as phases, with 0.5 hanging straight down, so they drive anything that takes a phase. **X** and **Y** are where the tip is. The picture shows the two arms as they swing, the white bob at the tip, and the path it leaves. The orange handle on the circle is where the arms are let go from: drag it up or down to change **Lift**, then release them again to hear it.
 
 With **Release** unpatched, the arms are let go when the transport starts. A clock patched to Release lets them go again on each rising edge. The same Lift always gives the same swing, so a wild melody plays the same every time ([chaos and sensitivity](../learn/chaos-and-sensitivity.md)).
 

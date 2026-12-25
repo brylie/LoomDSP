@@ -195,8 +195,12 @@ Rules:
 3. **Angles are never wrapped in the state.** They wrap only when read out as phases. *Why:* the `Stepper` reads between two steps with a straight line, so an angle wrapped in the state would sweep back round the whole circle for one step on every tumble.
 4. **A release from straight up is nudged:** the outer arm starts 2^-10 of a radian further round. *Why:* straight up is a balance point, and both arms would stand there for a long time before rounding tipped them off; the nudge tips them off at once, the same way on every machine, and Lift keeps its whole range.
 5. **Bound:** each arm's speed is held within 64 radians per unit of system time, far above the 28 a release from the top reaches. The outputs are sines, cosines, and phases, bounded by construction. A setting that is not finite moves nothing.
-6. **The panel** is 9 by 9: an XY scope of the tip (X and Y) at the top, with no caption, and Rate, Lift, and Friction in a row below. The scope shows the last 4 slow swings as a line (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), 8 s at the default Rate. *Why:* the tip's path is the pendulum's character, and a window of a few milliseconds shows only a speck; four swings show how it tumbles, and more would cover the frame. The scope already freezes to a still snapshot under reduced motion.
-7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
+6. **The panel** is 12 by 15: the face, 12 by 12; then Rate, Lift, and Friction in a row, centred under it.
+7. **Face:** a state space in its [shape form](module-faces.md#the-shape-form): the tip, X across and Y up. *Why:* the tip's path is the pendulum's character, and the arms show why it takes that path.
+   - **The circle**, grey, is as far as the arms can reach.
+   - **The arms** and the white bob show the pose now, hanging before the first release. The face reads Angle 1 and Angle 2, as the tip alone does not say where the elbow is.
+   - **The path** is the tip's last 4 slow swings (`4 / Rate` seconds), enough for a tumble to fill the circle.
+   - **The handle** is Lift: the place on the circle the arms are let go from, with a dashed line from the pivot. It is not the bob, which moves on its own.
 
 ## Attractor (MT-MOD-06)
 

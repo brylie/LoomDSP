@@ -55,6 +55,10 @@ pub struct Trace {
     /// An XY scope that draws each point as a dot, not a line through them
     /// (panel-widgets.md, XY scope, Dots).
     pub dots: bool,
+    /// A state space face's arms now, from the pivot to the point, each joint
+    /// as in [`Trace::points`] (module-faces.md, The shape form). Empty on
+    /// every other display.
+    pub joints: Vec<[f32; 2]>,
     /// A time trace's lines, lane, and marks, each with its look
     /// (module-faces.md, The time trace). Empty on every other display.
     pub paths: Vec<TracePath>,

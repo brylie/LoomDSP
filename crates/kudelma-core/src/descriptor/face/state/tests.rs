@@ -7,6 +7,7 @@ const VIEW: StateView = StateView {
     y: "high",
     frame: [-1.0, 1.0],
     path: StatePath::Line,
+    arms: None,
     cycles: 3,
 };
 
@@ -25,6 +26,7 @@ const fn face(kind: FaceKind, views: &'static [StateView], rate: &'static str) -
             rate,
             place: |_, _| "",
             handle: None,
+            tether: None,
         }),
     }
 }
@@ -89,6 +91,7 @@ fn a_view_past_the_last_is_the_last() {
         rate: "cutoff",
         place: |_, _| "",
         handle: None,
+        tether: None,
     };
     assert_eq!(draw.view_at(&[]).path, StatePath::Dots);
     assert_eq!(draw.trail(&[]).cycles, 3);

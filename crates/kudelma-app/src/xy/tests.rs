@@ -496,3 +496,44 @@ fn a_map_keeps_every_step() {
     // Ten kept, and the newest again.
     assert_eq!(trace.path(1.0, 0.0).points.len(), 11);
 }
+
+/// Pendulum's arms, as its face reads them.
+fn pendulums_arms() -> Option<kudelma_core::StateArms> {
+    let (_, face) = kudelma_modules::phys::PENDULUM.face().expect("a face");
+    face.state_space().expect("a state space face").view_at(&[]).arms
+}
+
+/// Pendulum's pairs are its two angles as phases, and its path is the way of
+/// the tip, with the arms' joints from the pivot as they are now.
+#[test]
+fn a_pendulums_angles_become_its_tip_and_arms() {
+    let mut trace = XyTrace::new(RATE);
+    trace.set_path(RATE as usize, kudelma_core::STATE_PATH_POINTS, true);
+    trace.set_arms(pendulums_arms());
+    // The inner arm points right, and the outer hangs.
+    feed(&mut trace, 0, &[[0.75, 0.5]; 10]);
+    let drawn = trace.path(1.0, 0.0);
+    let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3;
+    let [pivot, elbow, tip] = drawn.joints[..] else {
+        panic!("a pivot, an elbow, and a tip");
+    };
+    assert!(near(pivot, [0.5, 0.0]) && near(elbow, [0.75, 0.0]) && near(tip, [0.75, -0.5]));
+    assert_eq!(drawn.points.last(), Some(&tip));
+}
+
+/// An angle's phase falls from 1 to 0 as an arm goes over the top, but the
+/// tip moves on, so a tumble does not cut the path.
+#[test]
+fn a_tumble_does_not_cut_the_path() {
+    let mut trace = XyTrace::new(RATE);
+    let turn = RATE as usize;
+    trace.set_path(turn, kudelma_core::STATE_PATH_POINTS, true);
+    trace.set_arms(pendulums_arms());
+    // Both arms in one line, once round from straight down.
+    let pairs: Vec<[f32; 2]> = (0..turn).map(|i| [(0.5 + i as f32 / turn as f32).fract(); 2]).collect();
+    feed(&mut trace, 0, &pairs);
+    // The way round a circle of radius 1, in steps of the path.
+    let around = (std::f32::consts::TAU / kudelma_core::STATE_PATH_STEP) as usize;
+    let kept = trace.path(1.0, 0.0).points.len();
+    assert!(kept.abs_diff(around) < around / 20, "{kept} points, not {around}");
+}

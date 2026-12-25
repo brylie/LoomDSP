@@ -166,6 +166,9 @@ pub struct XyWant {
     /// while motion is reduced (module-faces.md, The shape form). `None` for
     /// a scope.
     pub path: Option<usize>,
+    /// The arms whose two readings the path's points come from, for a state
+    /// space face that draws a body of them.
+    pub arms: Option<kudelma_core::StateArms>,
 }
 
 impl XyWant {
@@ -372,6 +375,7 @@ impl Watcher {
         for chunk in chunks {
             if let Some(want) = watch.xy.get(&chunk.probe) {
                 let trace = self.xy.entry(chunk.probe).or_insert_with(|| XyTrace::new(sample_rate));
+                trace.set_arms(want.settings.arms);
                 match want.settings.path {
                     Some(most) => trace.set_path(want.settings.frames, most, !want.settings.dots),
                     None => trace.set_window(want.settings.frames),

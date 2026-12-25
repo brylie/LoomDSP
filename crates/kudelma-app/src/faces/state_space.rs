@@ -65,7 +65,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &StateDraw, nod
         picture: FacePicture::StateSpace(StatePicture {
             signal: crate::scene::declared_signal(d, view.x),
             runs,
-            bars: face.handles.iter().map(|handle| handle.level).collect(),
+            // A handle that lifts a body moves round its pivot, so no bar.
+            bars: (face.handles.iter())
+                .map(|handle| handle.level && draw.tether.is_none())
+                .collect(),
+            tether: draw.tether.map(|start| start.map(place)),
             live: Vec::new(),
         }),
         ..FaceValue::default()

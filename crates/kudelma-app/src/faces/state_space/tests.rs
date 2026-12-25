@@ -108,3 +108,19 @@ fn a_moved_chaos_gives_the_hump_it_plays() {
     assert!(top(&moved.live) > set + 0.01, "the played hump is higher than {set}");
     assert_eq!((moved.runs, still_bar), (still.runs, bar), "the set one stays");
 }
+
+/// Pendulum's words are where its tip is, whose place has no name.
+#[test]
+fn a_pendulums_words_are_its_tip() {
+    use kudelma_modules::phys::PENDULUM;
+    let (_, face) = PENDULUM.face().expect("a face");
+    let draw = face.state_space().expect("a state space face");
+    let trace = Trace {
+        points: vec![[0.75, -0.5]],
+        ..Trace::default()
+    };
+    assert_eq!(
+        live_words(&PENDULUM, &draw, &[], Some(&trace)),
+        ["X 0.50, Y minus 0.50."]
+    );
+}
