@@ -29,7 +29,7 @@ Patch(
         PatchModule(id: 8, kind: "core.struct.output@1", label: Some("trigger"), position: Some((1940.0, 320.0))),
     ],
     cables: [
-        PatchCable(from: (2, "trigger"), to: (3, "clock")),
+        PatchCable(from: (2, "trigger"), to: (3, "trigger")),
         PatchCable(from: (1, "out"), to: (3, "reset")),
         PatchCable(from: (3, "out1"), to: (4, "a")),
         PatchCable(from: (9, "out"), to: (4, "b")),

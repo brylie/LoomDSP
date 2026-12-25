@@ -10,6 +10,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | Version | 1 |
 | Family | Sources |
 | Category | Acoustic |
+| Held back | Yes: only patches that already use it have it |
 
 ## Inputs
 
@@ -41,11 +42,12 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 80% | From the string alone to the body alone. |
 | **Mute** (`mute`) | 0 to 1 (shown as 0% to 100%) | 0% | A weight on the bridge, which makes the sound darker and softer. |
 | **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. Not used when plucked. |
-| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the hair. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the hair and how the hand drifts. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke. |
+| **Vibrato** (`vibrato`) | 0 to 50 cents | 12 cents | How far the hand rocks the pitch up and down, about six times a second. It starts a moment after each note and drifts as a player's does. At 0 the hand is still. Harmonics have none. A patched pitch moves the note as well. |
 
 ## Panel
 
-23 by 12 grid units.
+26 by 12 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
@@ -57,6 +59,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 - Knob: **Hair** (`hair`)
 - Knob: **Body** (`body`)
 - Knob: **Mute** (`mute`)
+- Knob: **Vibrato** (`vibrato`)
 - Number: **Seed** (`seed`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

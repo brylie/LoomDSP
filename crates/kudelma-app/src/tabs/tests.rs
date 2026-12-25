@@ -24,9 +24,9 @@ fn the_filter(ui: &Ui) -> u32 {
         .structure
         .tiles
         .iter()
-        .find(|(_, tile)| tile.name == "SVF")
+        .find(|(_, tile)| tile.name == "Multimode Filter")
         .map(|(id, _)| *id)
-        .expect("the SVF tile")
+        .expect("the Multimode Filter tile")
 }
 
 /// Presses `named` with no modifier.

@@ -432,7 +432,7 @@ fn a_strike_lets_the_string_arrive() {
     let mut bowed = Bowed::new(RATE, 1);
     let mut look = |place: f32, samples: u32| {
         let Bowed { state, lines } = &mut bowed;
-        state.look(220.0, 0.2, 0.5, place, [true, true]);
+        state.look([220.0, 1.0], 0.2, 0.5, place, [true, true]);
         for _ in 0..samples {
             state.nut.read(&lines[0]);
             state.bridge.read(&lines[1]);
@@ -479,8 +479,10 @@ fn repeats(sound: &[f32], period: f32) -> f32 {
         .fold(0.0, f32::max)
 }
 
-/// A bow that presses far too hard growls, and the note is still heard in it: most of
-/// each wave repeats the last, but not all, on every instrument.
+/// A bow that presses far too hard growls, and the note is still heard in it: much of
+/// each wave repeats the last, but not all, on every instrument. The body's many
+/// small resonances spread the rough part of a growl over some 50 ms, so less of
+/// it repeats: on the violin, 0.34 where the tone filter alone gave 0.47.
 #[test]
 fn a_growl_keeps_its_note() {
     for (instrument, hz) in [
@@ -501,7 +503,7 @@ fn a_growl_keeps_its_note() {
         };
         let (usual, growl) = (at(0.4), at(1.5));
         assert!(usual > 0.99, "{instrument:?}: {usual}");
-        assert!((0.4..0.98).contains(&growl), "{instrument:?}: {growl}");
+        assert!((0.3..0.98).contains(&growl), "{instrument:?}: {growl}");
     }
 }
 

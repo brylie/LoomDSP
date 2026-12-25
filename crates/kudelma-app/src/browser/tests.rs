@@ -46,21 +46,19 @@ fn family_and_category_names_both_match() {
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
     assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
-    // "Phase", "Phase Mirror", "Phase Reset", and the others begin with
+    // "Phase Generator", "Phase Mirror", "Phase Ratio", and the others begin with
     // "phase" as a whole word, and sort after it by name. "Phaser" only
     // starts with it, so it comes after them all.
     let found = ids(&search(&modules(), "phase"));
     assert_eq!(
-        found[..9],
+        found[..7],
         [
             phase::PHASE.id,
             phase::MIRROR.id,
-            phase::RESET.id,
-            phase::REVERSE.id,
             phase::SCALE.id,
             phase::SHIFT.id,
+            phase::SPAN.id,
             phase::SPLIT.id,
-            phase::PHASE_TRIGGER.id,
             phase::WARP.id
         ]
     );
@@ -77,14 +75,14 @@ fn a_whole_word_ranks_above_a_bare_start() {
     assert_eq!(rank("Phase Mirror", "phase"), 4);
     assert_eq!(rank("Level Meter", "meter"), 3);
     assert_eq!(rank("Phaser", "phase"), 2);
-    assert_eq!(rank("Phase Trigger", "trig"), 1);
+    assert_eq!(rank("Phase Mirror", "mirr"), 1);
     assert_eq!(rank("Sine", "phase"), 0);
 }
 
 #[test]
 fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
-    // "trig" starts a word of "Phase Trigger".
-    assert_eq!(search(&modules(), "trig")[0].id, phase::PHASE_TRIGGER.id);
+    // "mirr" starts a word of "Phase Mirror".
+    assert_eq!(search(&modules(), "mirr")[0].id, phase::MIRROR.id);
     // "meter" starts a word of "Level Meter" and is in its ID.
     assert_eq!(search(&modules(), "meter")[0].id, display::METER.id);
 }
@@ -275,7 +273,7 @@ fn the_highlight_stays_on_its_row_when_the_library_arrives() {
     assert_eq!(before, list_id().with("role").with("core.role.source"));
     let _ = browser.update(Message::Library(vec![item_with_roles("Fuzz", &["core.role.shaper@1"])]));
     let after = browser.model().rows[browser.model().highlight.unwrap()].id.clone();
-    assert_eq!(after, before, "the Shaper row came in above it");
+    assert_eq!(after, before, "the Wave Shaper row came in above it");
     assert_eq!(browser.fresh_model(), *browser.model());
 }
 
@@ -315,7 +313,7 @@ fn descriptions_match_below_names() {
     let found = search(&all, "noise");
     assert_eq!(found[0].id, osc::NOISE.id);
     assert!(found[1..].iter().any(|d| d.description.contains("noise")));
-    assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "All-Pass"));
+    assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "Diffuser"));
 }
 
 /// Adding the same module twice through the toolbar gives each tile
@@ -581,4 +579,23 @@ fn page_keys_count_the_headings_and_land_on_a_row() {
         let _ = browser.update(Message::Key(Nav::Down));
     }
     assert_eq!(browser.highlight(), second);
+}
+
+/// A module held back is not in the list, and no word in its name or its
+/// description finds it. The app still has it, for the patches that use it
+/// (module-browser.md, Modules held back).
+#[test]
+fn a_module_held_back_is_never_offered() {
+    let held: Vec<_> = modules().into_iter().filter(|d| d.is_held_back()).collect();
+    assert!(!held.is_empty(), "the browser is given every module");
+    let mut browser = with_roles(Vec::new());
+    for d in &held {
+        for query in ["", d.name, d.description] {
+            let _ = browser.update(Message::Query(query.to_string()));
+            let rows = &browser.model().rows;
+            assert!(rows.iter().all(|row| row.name != d.name), "{} for {query:?}", d.name);
+        }
+    }
+    let _ = browser.update(Message::Query("String Section".to_string()));
+    assert_eq!(browser.model().rows[0].name, "String Section");
 }

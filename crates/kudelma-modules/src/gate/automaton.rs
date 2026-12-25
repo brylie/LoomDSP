@@ -1,6 +1,6 @@
-//! Automaton (MT-SEQ-09): a row of steps that grows the next row from its
+//! Growing Pattern (MT-SEQ-09): a row of steps that grows the next row from its
 //! neighbours each time round, played as gates (`docs/design/generators.md`,
-//! Automaton). Background: `docs/learn/cellular-automata.md`.
+//! Growing Pattern). Background: `docs/learn/cellular-automata.md`.
 
 use super::hit_length::HitLength;
 use super::step_follower::{StepFollower, StepFrame, StepSource};
@@ -37,16 +37,16 @@ fn row_text(read: &kudelma_core::PanelRead<'_>) -> String {
     text
 }
 
-/// `core.seq.automaton` (MT-SEQ-09): grows a row of steps from the row
+/// `core.seq.growing-pattern` (MT-SEQ-09): grows a row of steps from the row
 /// before it by a rule over each step and its two neighbours, one row each
 /// time round, and plays the newest row as gates.
 pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
-    id: "core.seq.automaton",
+    id: "core.seq.growing-pattern",
     version: 1,
-    name: "Automaton",
+    name: "Growing Pattern",
     category: "Sequencer",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Plays a row of steps as gates, and each time round grows the next row from it by a rule over each step and its two neighbours. Some rules give order, some look random, and some build moving shapes.",
+    description: "A cellular automaton: plays a row of steps as gates, and each time round grows the next row by a rule over each step and its neighbours. Some rules give order, some look random, and some build moving shapes.",
     inputs: &[
         PortSpec {
             name: "phase",
@@ -179,8 +179,8 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Automaton's streams: one lane, the random start row.
-pub(crate) const AUTOMATON_STREAMS: Streams = Streams::of(&AUTOMATON, 1);
+/// Growing Pattern's streams: one lane, the random start row.
+pub(crate) const AUTOMATON_STREAMS: Streams = Streams::of(&AUTOMATON, 1).first_named("seq.automaton");
 
 /// A whole-number parameter's value as a count.
 fn count(value: f32) -> u32 {
@@ -188,7 +188,7 @@ fn count(value: f32) -> u32 {
     value.round().max(0.0) as u32
 }
 
-/// State for `core.seq.automaton`.
+/// State for `core.seq.growing-pattern`.
 #[derive(Clone)]
 struct Automaton {
     source: bool,

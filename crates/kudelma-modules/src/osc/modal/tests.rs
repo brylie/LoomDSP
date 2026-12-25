@@ -4,7 +4,7 @@ use kudelma_core::{ParamKey, param};
 
 const RATE: f32 = 48_000.0;
 
-/// A Modal Resonator with these parameters set, and reset.
+/// A Resonant Body with these parameters set, and reset.
 fn make(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let mut m: Box<dyn Module> = Box::new(Modal::new(&ModuleConfig {
         sample_rate: RATE,

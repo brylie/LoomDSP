@@ -26,7 +26,7 @@ const HOST: &str = r#"Patch(
         PatchModule(id: 3, kind: "core.osc.saw@1", position: Some((240.0, 0.0))),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((870.0, 0.0))),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
-        PatchModule(id: 6, kind: "core.level.factor-offset@1", params: {"factor": 0.3}, position: Some((645.0, 180.0))),
+        PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.3}, position: Some((645.0, 180.0))),
         PatchModule(id: 7, kind: "core.mod.envelope@1", position: Some((240.0, 435.0))),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((1095.0, 405.0))),
         PatchModule(id: 9, kind: "core.io.audio-out@1", position: Some((1320.0, 405.0))),
@@ -209,7 +209,7 @@ fn a_selection_of_only_the_transport_saves_nothing() {
 }
 
 /// The dialog starts in the library folder, under the tile's name for one
-/// tile ("SVF") and "Group" for several.
+/// tile ("Multimode Filter") and "Group" for several.
 #[test]
 fn the_dialog_starts_in_the_library_under_a_name() {
     let dir = TempDir::new("group-dialog");
@@ -224,7 +224,7 @@ fn the_dialog_starts_in_the_library_under_a_name() {
     assert_eq!(
         fake::asked(),
         [
-            Asked::Save(Some(dir.0.join("SVF.ron"))),
+            Asked::Save(Some(dir.0.join("Multimode Filter.ron"))),
             Asked::Save(Some(dir.0.join("Group.ron")))
         ]
     );
@@ -865,7 +865,7 @@ fn a_group_holding_a_link_to_the_open_file_is_refused() {
 #[test]
 fn a_group_insert_says_a_range_that_was_not_kept() {
     let dir = TempDir::new("group-range");
-    let module = r#"PatchModule(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})"#;
+    let module = r#"PatchModule(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})"#;
     let path = dir.0.join("Wide.ron");
     std::fs::write(
         &path,

@@ -284,3 +284,34 @@ fn string_section() {
         .param(param!(acoustic::STRING_SECTION, "players"), 2.0)
         .check(reference!("string_section"));
 }
+
+/// With no wander and no lean, the section is as it was before them: this is the
+/// render `string_section` had then (bowed-string.md, rules 19 and 20).
+#[test]
+fn string_section_still() {
+    Harness::new(&acoustic::STRING_SECTION)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::STRING_SECTION, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 18_000))),
+        )
+        .param(param!(acoustic::STRING_SECTION, "players"), 2.0)
+        .param(param!(acoustic::STRING_SECTION, "wander"), 0.0)
+        .param(param!(acoustic::STRING_SECTION, "lean"), 0.0)
+        .check(reference!("string_section_still"));
+}
+
+/// A slow Legato note that leans in, and a second that comes 0.22 s after it and
+/// does not (rule 20).
+#[test]
+fn string_section_legato() {
+    Harness::new(&acoustic::STRING_SECTION)
+        .seconds(1.0)
+        .input(
+            input!(acoustic::STRING_SECTION, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 10_000 || (10_480..45_000).contains(&frame)))),
+        )
+        .param(param!(acoustic::STRING_SECTION, "technique"), 1.0)
+        .param(param!(acoustic::STRING_SECTION, "players"), 2.0)
+        .check(reference!("string_section_legato"));
+}

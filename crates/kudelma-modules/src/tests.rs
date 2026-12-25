@@ -39,7 +39,8 @@ fn module_text_follows_the_rules() {
     for d in crate::registry().iter() {
         for (i, word) in d.name.split([' ', '-']).enumerate() {
             let first = word.chars().next().unwrap_or(' ');
-            let joining = i > 0 && JOINING.contains(&word);
+            // "Sub-patch" is one word, so its second part stays small.
+            let joining = i > 0 && (JOINING.contains(&word) || d.name.starts_with("Sub-patch ") && word == "patch");
             if !(joining || first.is_uppercase() || first.is_ascii_digit()) {
                 problems.push(format!("{}: `{}` is not Title Case", d.id, d.name));
             }
@@ -254,6 +255,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "bits",
     "body",
     "bow",
+    "bump",
     "c",
     "cell",
     "code",
@@ -278,6 +280,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "hand",
     "held",
     "high",
+    "hiss",
     "hits",
     "hold",
     "in",
@@ -286,6 +289,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "key",
     "knee",
     "law",
+    "lean",
     "left",
     "let",
     "lift",
@@ -348,6 +352,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "used",
     "view",
     "walk",
+    "wow",
     "wrap",
     "x",
     "y",
@@ -431,9 +436,9 @@ fn labels_are_in_sentence_case() {
         "MIDI",
         // San Marco, a named Julia set (a place name).
         "Marco",
+        "Multimode Filter",
         "Q",
         "RMS",
-        "SVF",
         "X",
         "Y",
         "dB",

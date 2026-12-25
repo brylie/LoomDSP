@@ -193,6 +193,8 @@ pub(crate) const CLEAR_RECENT: &str = "Clear recent";
 
 /// The item on a step grid cell's menu that resets the cell.
 pub(crate) const RESET_CELL: &str = "Reset to default";
+/// The item on a bar's menu that resets every bar of its slot.
+pub(crate) const RESET_ALL: &str = "Reset all to default";
 /// The item on a value or both cell's menu that opens the typed field on
 /// it.
 pub(crate) const SET_CELL: &str = "Set value…";
@@ -220,7 +222,8 @@ impl App {
     /// A cell's own items, first on its menu. On a crossing grid's cell:
     /// Set level…, Mute or Unmute, and Reset to default. On a step grid's
     /// cell, its Set value… and Reset to default; a gate cell has no Set
-    /// value… (panel-widgets.md, Step grid, Context menu).
+    /// value…, and a bar has Reset all to default after them
+    /// (panel-widgets.md, Step grid, Context menu, The bars layout).
     fn cell_menu_items(&self, module: u32, widget: usize, (lane, step): (usize, usize)) -> Vec<MenuItem> {
         if let Some(items) = self.crossing_menu_items(module, widget, (lane, step)) {
             return items;
@@ -270,9 +273,25 @@ impl App {
                 tile: module,
                 widget,
                 lane,
-                step,
+                step: Some(step),
             }),
         });
+        if self.grid_is_bars(module, widget) {
+            items.push(MenuItem {
+                id: id.with("reset_all"),
+                label: RESET_ALL.to_string(),
+                description: None,
+                key: None,
+                checked: None,
+                parted: false,
+                message: Some(Message::GridReset {
+                    tile: module,
+                    widget,
+                    lane,
+                    step: None,
+                }),
+            });
+        }
         items
     }
 

@@ -29,9 +29,9 @@ Here is a chain, with the width of each cable:
 | Cable | Width | Why |
 |---|---|---|
 | Note input `pitch` → Saw `pitch` | 8 voices | Note input has `voices` set to 8. |
-| LFO `out` → SVF `cutoff` modulation | 1 voice | The LFO is not after a source. |
-| Saw `out` → SVF `in` | 8 voices | The saw runs as 8 copies, so its output is 8 wide. |
-| SVF `out` → Envelope `in` | 8 voices | The same. |
+| LFO `out` → Multimode Filter `cutoff` modulation | 1 voice | The LFO is not after a source. |
+| Saw `out` → Multimode Filter `in` | 8 voices | The saw runs as 8 copies, so its output is 8 wide. |
+| Multimode Filter `out` → Envelope `in` | 8 voices | The same. |
 | Envelope `out` → Voice merge `in` | 8 voices | Voice merge reads every voice itself. |
 | Voice merge `out` → Audio Out | 1 voice | Voice merge summed them. |
 
@@ -132,7 +132,7 @@ Note input only reads `level` to choose a voice to steal, so one sample of delay
 
 ## The polysynth example
 
-`patch-library/patches/polysynth.ron` puts the ideas on this page in one patch. MIDI Note hands out 8 voices in Oldest mode. Voice Spread detunes each voice by its own amount, up to about 3.6 cents sharp or flat, in Random mode. A Phase module drives a Saw, then an SVF, an Envelope, and an Amplifier, all as 8 copies. One mono LFO sweeps every voice's filter through a Scale, because a mono cable into a copied module is free. Voice Merge sums the voices into one cable for Audio Out.
+`patch-library/patches/polysynth.ron` puts the ideas on this page in one patch. MIDI Note hands out 8 voices in Oldest mode. Voice Spread detunes each voice by its own amount, up to about 3.6 cents sharp or flat, in Random mode. A Phase Generator drives a Saw, then a Multimode Filter, an Envelope, and an Amplifier, all as 8 copies. One mono LFO sweeps every voice's filter through a Depth and Offset, because a mono cable into a copied module is free. Voice Merge sums the voices into one cable for Audio Out.
 
 Hover over an output in the voice chain and it says `8 voices`; after Voice Merge the cable is one voice. To play a chord, use a MIDI keyboard, or, on macOS and Linux, run `kudelma midi-port "Kudelma Pad"` and type `on 60`, `on 64`, and `on 67`.
 

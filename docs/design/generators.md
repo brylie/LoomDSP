@@ -8,7 +8,7 @@ Modules that make melodies and rhythms from a rule and a seed, so a living patch
 - **Requirements:** FR-LIB-28, NFR-SND-04. Catalogue entries MT-SEQ-04, MT-SEQ-08, MT-SEQ-09, and MT-SEQ-10.
 - **Background:** [Cellular automata](../learn/cellular-automata.md), [Markov chains](../learn/markov-chains.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
 - **Issues:** [#998](https://github.com/brylie/LoomDSP/issues/998).
-- **Code:** `kudelma_dsp::automaton` and `kudelma_dsp::markov`; `core.seq.automaton` and `core.seq.markov` in `kudelma-modules/src/gate/`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/kudelma-app/library/`, listed in `crates/kudelma-app/src/builtin.rs`, with their behaviour tests in `crates/kudelma-modules/tests/melody_builtins.rs`.
+- **Code:** `kudelma_dsp::automaton` and `kudelma_dsp::markov`; `core.seq.growing-pattern` and `core.seq.melody-chain` in `kudelma-modules/src/gate/`, with the gate length in `gate/hit_length.rs`. The built-ins Scale melody and Changing melody in `crates/kudelma-app/library/`, listed in `crates/kudelma-app/src/builtin.rs`, with their behaviour tests in `crates/kudelma-modules/tests/melody_builtins.rs`.
 
 ## Goal
 
@@ -22,11 +22,11 @@ Each generator is one primitive with one job. Where a familiar device is a few e
 2. **No parameter is smoothed.** Each is read at an event, as the module's section says, so a turned knob changes the next event and never cuts one in half.
 3. **Every module gives the same output at every block size,** after a reset, and after a state copy (live patching, ADR-0022).
 
-## Automaton (MT-SEQ-09)
+## Growing Pattern (MT-SEQ-09)
 
 **Status:** Implemented. Agreed with the navigator on the plan for [#998](https://github.com/brylie/LoomDSP/issues/998) (2026-12-12). Brylie agreed the default rule (30) and the rule for a row that dies out (2026-12-13).
 
-`core.seq.automaton`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
+`core.seq.growing-pattern`: grows a row of steps from the row before it by a rule over each step and its two neighbours, one row each time round, and plays the newest row as gates.
 
 The module is in the gate set in the code, beside Euclidean rhythm, whose step follower and gate length it shares.
 
@@ -75,13 +75,13 @@ Acceptance criteria:
 - [x] A state copy keeps the row and the step (test).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
-## Markov (MT-SEQ-10)
+## Melody Chain (MT-SEQ-10)
 
 **Status:** Agreed with the navigator on 2026-12-13, from Brylie's direction ("start it on Western tonal music theory") and the [practitioner review](../research/2026-12-13-practitioner-review-markov-degrees.md): a chain over the patch scale's notes that starts from a style, and that learning adds to. Saving what it learns waits for a module that writes into its own data ([#311](https://github.com/brylie/LoomDSP/issues/311)). Its face reads a [module read-out](telemetry.md#module-read-outs).
 
-`core.seq.markov`: plays a line in the patch scale, one note per step, each picked from chances that depend on the note before. The chances come from a style: published statistics of how melodies move. While Learn is on, each note played into it adds to them.
+`core.seq.melody-chain`: plays a line in the patch scale, one note per step, each picked from chances that depend on the note before. The chances come from a style: published statistics of how melodies move. While Learn is on, each note played into it adds to them.
 
-The module is in the gate set in the code, beside Automaton, whose step follower and gate length it shares.
+The module is in the gate set in the code, beside Growing Pattern, whose step follower and gate length it shares.
 
 Theory: a first-order Markov chain over the notes of a register. A style weighs a move from note `a` to note `b` as the product of how well `b` fits the key, how small the move is, and how near `b` is to the middle of the register (D. Temperley, "A probabilistic model of melody perception", ISMIR 2006, and *Music and Probability*, 2007, chapter 4). The key profiles are the probe-tone ratings of C. L. Krumhansl and E. J. Kessler (*Psychological Review* 89(4), 1982). The step and range variances are those Temperley fitted to four corpora (*Music Perception* 32(1), 2014, table 2); the same paper finds that a profile of degrees times the size of the move predicts a melody nearly as well as far larger models. A learned move adds one count; the style counts as `weight` moves already learned, so the chance of `b` after `a` is `(weight × style(a, b) + count(a, b)) / (weight + all counts out of a)`, where `style(a, b)` is the style's weight of the move divided by the sum of its weights out of `a`, the posterior mean of a Dirichlet prior (A. Gelman and others, *Bayesian Data Analysis*, 3rd edition, 2013, section 5.3). C. Ames, "The Markov Process as a Compositional Model", *Leonardo* 22, 1989, describes the use for melody.
 
@@ -111,13 +111,13 @@ Theory: a first-order Markov chain over the notes of a register. A style weighs 
 
   *Why styles and not modes:* a mode is a scale, and the scale comes from the patch. Under this model major, minor, and dorian lines differ only in their notes, while the corpora differ in step size and range. Because notes are measured in cents and degrees by their nearest semitone, a style works over any tuning.
 - **`style` is an ordinary saved parameter** with a descriptor default, like any select list. [ADR-0043](../adr/0043-unpatched-means-normalled.md) is about unpatched inputs, not parameter defaults: an unpatched `pitch` and `played` mean "nothing to learn from", and the style plays.
-- **Playing.** The steps come from `phase` or `clock` by `source`, exactly as on Automaton and [Euclidean rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02): `steps` steps to a phase cycle, with nothing patched one cycle a bar. On the first step after a start, a `reset`, or a Clear, it plays the root nearest the middle of the register, or the note nearest the middle when the root is not in the scale. On each later step it picks from the moves out of the note it is on, weighted by the chances above, from the seeded stream (rule 1). The scale and the register are read at each step, so a key change or a new range moves the line at its next step, from the register note nearest the note playing. `trigger` is high for one sample on each step, and `gate` rises on each step and falls after `length` of it. `pitch` holds the note between steps.
+- **Playing.** The steps come from `phase` or `clock` by `source`, exactly as on Growing Pattern and [Euclidean rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02): `steps` steps to a phase cycle, with nothing patched one cycle a bar. On the first step after a start, a `reset`, or a Clear, it plays the root nearest the middle of the register, or the note nearest the middle when the root is not in the scale. On each later step it picks from the moves out of the note it is on, weighted by the chances above, from the seeded stream (rule 1). The scale and the register are read at each step, so a key change or a new range moves the line at its next step, from the register note nearest the note playing. `trigger` is high for one sample on each step, and `gate` rises on each step and falls after `length` of it. `pitch` holds the note between steps.
 - **Learning.** While `learn` is On, each rising edge on `played` reads `pitch` as one note: it is moved by whole periods into the register and snapped to the nearest register note, the lower on a tie, and one count is added to the move from the note learned before it in the take. A pitch more than 10 octaves from middle C, or not a number, is not learned, and the take goes on. Turning `learn` On starts a take, so no move joins two takes. A held note when Learn turns on is not learned; the next rising edge is. A count stops at 65,535.
 - **Weight** is how many moves the style counts as. At 16, sixteen learned moves out of a note weigh as much as the style; at 0, a note with learned moves plays only those, and a note with none plays the style.
 - **Learned moves belong to their register.** They are counted by place in the register, so a key change or a range moved by whole notes carries them with it. When the number of register notes changes, they are set aside, not lost: the style plays alone, the readout says "12 learned moves set aside", and they come back when the number matches again. A note learned while they are set aside starts the table again for the register now, since a take belongs to the register it is played into.
 - **Clear** forgets every learned move, on the rising edge of its press, so a held button or a modulated value forgets once. The style plays on: Clear returns the line exactly to the style. A transient parameter cannot be MIDI-learned ([transient](transient-params.md)), so Clear is pressed on the panel.
 - **Learned, not saved yet.** Learned moves live in the module's state while the patch is open. An edit elsewhere in the patch keeps them, as any module keeps its state on a new schedule. Closing the patch, reopening it, and Panic forget them, and the style plays on: Panic returns every module to its start ([module test harness](module-test-harness.md#reset-returns-a-module-to-its-start)). Saving them needs a module that writes into its own data ([#311](https://github.com/brylie/LoomDSP/issues/311)).
-- **`reset`** goes back to the first note at the next step and forgets nothing. In Clock mode it also returns to the wait, as on Automaton.
+- **`reset`** goes back to the first note at the next step and forgets nothing. In Clock mode it also returns to the wait, as on Growing Pattern.
 - **Each voice and each side is its own copy** ([polyphony](polyphony.md#the-voice-count), rule 16; [stereo](stereo.md), rule 27): `pitch` and `played` are per channel, so a polyphonic cable runs one copy per voice, and each copy learns its own voice. Learning chords is out of scope.
 - **A state copy keeps the learned moves, the note, and the stream.** A copy that runs on another channel starts that channel's stream when it first runs.
 - **No latency.** The outputs change on the frame the step does. A note learned on the frame of a step is in the table for that step's pick.

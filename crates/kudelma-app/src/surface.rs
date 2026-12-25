@@ -28,6 +28,7 @@ use kudelma_patch::{
 use std::collections::BTreeMap;
 
 mod displays;
+mod grid;
 mod layout;
 mod values;
 mod widgets;
@@ -42,9 +43,13 @@ pub(crate) mod app_tests;
 #[cfg(test)]
 mod front_tests;
 #[cfg(test)]
+mod grid_access_tests;
+#[cfg(test)]
 mod grid_table_tests;
 #[cfg(test)]
-mod grid_tests;
+pub(crate) mod grid_tests;
+#[cfg(test)]
+mod grid_turn_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

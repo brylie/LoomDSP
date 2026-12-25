@@ -43,6 +43,8 @@ mod document;
 mod documents;
 mod drafts;
 mod drawing;
+#[cfg(test)]
+mod driven_tests;
 mod editing;
 mod edits;
 #[cfg(test)]
@@ -479,12 +481,13 @@ enum Message {
     /// Reset every clip light and peak hold on a module, from the inspector.
     ResetClip(u32),
     /// Reset a step grid's cell to its default, from the cell's menu: the
-    /// tile, the grid's widget index, the lane, and the step.
+    /// tile, the grid's widget index, the lane, and the step. No step resets
+    /// every step of a bars grid's slot.
     GridReset {
         tile: u32,
         widget: usize,
         lane: usize,
-        step: usize,
+        step: Option<usize>,
     },
     /// Open the typed field on a step grid's value or both cell, from the
     /// cell's menu's "Set value…": the tile, the grid's widget index, the
@@ -1661,6 +1664,7 @@ impl App {
             self.session.grid.newest_any(),
             &self.session.lights,
         );
+        self.refresh_sounding();
         self.follow_larger_list();
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
@@ -2907,13 +2911,10 @@ impl App {
                 self.close_slider_gesture();
                 // The menu resets the part of the step its grid shows.
                 let shows = self.session.data_widgets.shown(tile, widget);
-                self.grid_edit(
-                    tile,
-                    widget,
-                    &kudelma_canvas::GridEdit::Reset { lane, step },
-                    false,
-                    shows,
-                );
+                let edit = step.map_or(kudelma_canvas::GridEdit::ResetAll { lane }, |step| {
+                    kudelma_canvas::GridEdit::Reset { lane, step }
+                });
+                self.grid_edit(tile, widget, &edit, false, shows);
             }
             Message::GridSetValue {
                 tile,

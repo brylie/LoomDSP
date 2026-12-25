@@ -1,6 +1,6 @@
-//! `core.filter.hilbert`: the Hilbert Pair (MT-FILTER-10), two outputs with
+//! `core.filter.quarter-cycle-pair`: the Quarter-Cycle Pair (MT-FILTER-10), two outputs with
 //! the same level and phases 90 degrees apart, and their envelope. Spec:
-//! `docs/design/filters.md`, Hilbert Pair, rules 41 to 45. The algorithm is
+//! `docs/design/filters.md`, Quarter-Cycle Pair, rules 41 to 45. The algorithm is
 //! [`kudelma_dsp::filter::hilbert`].
 
 use kudelma_core::{
@@ -9,14 +9,14 @@ use kudelma_core::{
 };
 use kudelma_dsp::filter::hilbert::Hilbert as Pair;
 
-/// `core.filter.hilbert`.
+/// `core.filter.quarter-cycle-pair`.
 pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
-    id: "core.filter.hilbert",
+    id: "core.filter.quarter-cycle-pair",
     version: 1,
-    name: "Hilbert Pair",
+    name: "Quarter-Cycle Pair",
     category: "Filter",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple.",
+    description: "A Hilbert pair: splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple.",
     inputs: &[PortSpec {
         name: "in",
         label: "In",
@@ -28,8 +28,8 @@ pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
     }],
     outputs: &[
         PortSpec {
-            name: "real",
-            label: "Real",
+            name: "out0",
+            label: "0°",
             signal: SignalType::Audio,
             description: "The input, with its phase moved.",
             default: PortDefault::Value(0.0),
@@ -37,10 +37,10 @@ pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "imaginary",
-            label: "Imaginary",
+            name: "out90",
+            label: "90°",
             signal: SignalType::Audio,
-            description: "The same, 90 degrees behind Real at every frequency in the band.",
+            description: "The same, 90 degrees behind the 0° output at every frequency in the band.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::PerChannel,
@@ -49,7 +49,7 @@ pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
             name: "envelope",
             label: "Envelope",
             signal: SignalType::Modulation,
-            description: "The input's amplitude, the length of Real and Imaginary together, without the ripple of a rectifier.",
+            description: "The input's amplitude, the length of the 0° and 90° outputs together, without the ripple of a rectifier.",
             default: PortDefault::Value(0.0),
             range: PortRange::Span(0.0, 1.0),
             channels: Channels::PerChannel,
@@ -63,12 +63,12 @@ pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// "Hilbert Pair. 90 degrees from 20 Hz up." (rule 45).
+/// "Quarter-Cycle Pair. 90 degrees from 20 Hz up." (rule 45).
 fn spoken_line(_read: &PanelRead<'_>) -> String {
-    "Hilbert Pair. 90 degrees from 20 Hz up.".to_string()
+    "Quarter-Cycle Pair. 90 degrees from 20 Hz up.".to_string()
 }
 
-/// State for `core.filter.hilbert`: one channel.
+/// State for `core.filter.quarter-cycle-pair`: one channel.
 #[derive(Clone)]
 struct Hilbert {
     pair: Pair,

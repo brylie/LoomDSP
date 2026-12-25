@@ -289,9 +289,9 @@ fn the_all_modules_patch_has_every_module_without_overlap() {
     }
 }
 
-/// The Shaper's Curve row closes up and centres in every curve but
+/// The Wave Shaper's Curve row closes up and centres in every curve but
 /// Harmonic, where Harmonic sits between Curve and Match, and the tile keeps
-/// its size (shapers.md, Shaper panel).
+/// its size (shapers.md, Wave Shaper panel).
 #[test]
 fn the_shaper_closes_up_without_harmonic() {
     let d = &distort::shaper::SHAPER;
@@ -472,7 +472,12 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
 fn no_tracked_patch_has_overlapping_tiles() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
-    for dir in ["patch-library/patches", "examples/dev", "crates/kudelma-app/library"] {
+    for dir in [
+        "patch-library/patches",
+        "examples/held",
+        "examples/dev",
+        "crates/kudelma-app/library",
+    ] {
         for entry in std::fs::read_dir(root.join(dir)).expect("a patch folder") {
             let path = entry.expect("an entry").path();
             if path.extension().is_some_and(|e| e == "ron") {

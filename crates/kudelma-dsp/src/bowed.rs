@@ -28,7 +28,8 @@
 //! - **A technique** is a small curve of the bow's speed and weight (M.
 //!   Demoucron, *Proc. Second Vienna Talk*, 2010), or another way to start the
 //!   string. It is picked up at the next note.
-//! - **The body** is a tone filter after the string.
+//! - **The body** is a tone filter after the string, then a network of many
+//!   small resonances, which `grain` describes.
 
 use crate::exact::{exp, exp2, ln};
 use crate::filter::flushed;
@@ -37,11 +38,15 @@ use crate::ring::heard;
 use crate::share::{Parting, per_sample, sin_cos};
 use crate::string::{Loss, Make, reading_loss, weights};
 use arm::Arm;
+use grain::Grain;
+use hand::Hand;
 use std::f32::consts::{PI, TAU};
 use std::sync::OnceLock;
 use wood::{Body, Wood};
 
 mod arm;
+mod grain;
+mod hand;
 pub mod section;
 mod wood;
 
@@ -91,7 +96,7 @@ impl Instrument {
     /// once, the first time an instrument is made.
     fn evens(self) -> &'static [f32; NOTES] {
         static ALL: [OnceLock<[f32; NOTES]>; 6] = [const { OnceLock::new() }; 6];
-        ALL[self as usize].get_or_init(|| evened(&self.kind().body))
+        ALL[self as usize].get_or_init(|| evened(self.kind()))
     }
 
     /// How long one bow lasts when it is drawn at `speed` metres a second, in
@@ -134,6 +139,10 @@ pub struct Settings {
     pub mute: f32,
     /// How rough the hair of the bow is, from 0 to 1.
     pub hair: f32,
+    /// How far the hand swings the pitch either way, in cents: its vibrato. The
+    /// swing begins a little after each note, and drifts as a player's does. At
+    /// 0 the hand is still. A harmonic has none, as the finger only touches.
+    pub vibrato: f32,
 }
 
 impl Settings {
@@ -151,6 +160,7 @@ impl Settings {
             body: USUAL_BODY,
             mute: 0.0,
             hair: 0.4,
+            vibrato: 0.0,
         }
     }
 }
@@ -175,6 +185,9 @@ pub struct Play {
 struct Kind {
     /// What its body does to the sound.
     body: Body,
+    /// How large its body is against a violin's, for its many small resonances,
+    /// and how much of them is heard, from 0 to 1.
+    grain: [f32; 2],
     /// How long its bow is, in metres of hair that can be used.
     bow: f32,
     /// How long a string rings by itself: the lowest partials, and those near
@@ -183,11 +196,14 @@ struct Kind {
 }
 
 // The lengths of the bows and how long the strings ring are our own round
-// numbers.
+// numbers. So is the size of each body against a violin's, for its small
+// resonances: how much lower its first peak is than the violin's 275 Hz. The
+// erhu's skin is not a wooden box, so it has none of them.
 
 /// The violin.
 const VIOLIN: Kind = Kind {
     body: wood::VIOLIN,
+    grain: [1.0, 1.0],
     bow: 0.65,
     rings: [1.2, 0.5],
 };
@@ -195,6 +211,7 @@ const VIOLIN: Kind = Kind {
 /// The viola.
 const VIOLA: Kind = Kind {
     body: wood::VIOLA,
+    grain: [275.0 / 245.0, 1.0],
     bow: 0.65,
     rings: [1.5, 0.5],
 };
@@ -202,6 +219,7 @@ const VIOLA: Kind = Kind {
 /// The cello.
 const CELLO: Kind = Kind {
     body: wood::CELLO,
+    grain: [275.0 / 102.0, 1.0],
     bow: 0.6,
     rings: [2.5, 0.6],
 };
@@ -209,6 +227,7 @@ const CELLO: Kind = Kind {
 /// The double bass.
 const BASS: Kind = Kind {
     body: wood::BASS,
+    grain: [275.0 / 65.0, 1.0],
     bow: 0.55,
     rings: [4.0, 0.7],
 };
@@ -216,6 +235,7 @@ const BASS: Kind = Kind {
 /// The viola da gamba. Gut rings shorter than wound steel.
 const GAMBA: Kind = Kind {
     body: wood::GAMBA,
+    grain: [275.0 / 123.0, 1.0],
     bow: 0.6,
     rings: [1.5, 0.3],
 };
@@ -223,6 +243,7 @@ const GAMBA: Kind = Kind {
 /// The erhu. Its bow is longer than a violin's.
 const ERHU: Kind = Kind {
     body: wood::ERHU,
+    grain: [1.0, 0.0],
     bow: 0.75,
     rings: [1.0, 0.4],
 };
@@ -386,8 +407,12 @@ const LOUD: f32 = 0.125;
 const USUAL: f32 = 2.0;
 
 /// The fastest a delay may move, in samples at each sample, to have its weights
-/// worked out at every fourth sample only.
+/// worked out only now and then.
 const SLOW: f32 = 0.002;
+
+/// How far a slow delay may move, in samples, before its weights are worked out
+/// again.
+const STALE: f32 = 4.0 * SLOW;
 
 /// How near a delay must come to where it is going, in samples. The sum of many
 /// small steps is not exact.
@@ -404,6 +429,8 @@ struct Half {
     to: f32,
     whole: usize,
     weights: [f32; 6],
+    /// The delay the weights were worked out for.
+    pointed: f32,
 }
 
 impl Half {
@@ -416,6 +443,7 @@ impl Half {
             to: 4.0,
             whole: 4,
             weights: weights(0.0),
+            pointed: 4.0,
         }
     }
 
@@ -440,6 +468,10 @@ impl Half {
     fn arrive(&mut self, longest: f32) {
         if (self.to - self.delay).abs() < THERE {
             self.step = 0.0;
+            // A delay that stopped between two of its slow updates reads exactly.
+            if self.pointed != self.delay {
+                self.point();
+            }
         } else {
             self.aim(self.to, longest, false);
         }
@@ -448,8 +480,15 @@ impl Half {
     /// Works out the weights of the six samples around the delay.
     #[inline]
     fn point(&mut self) {
-        self.whole = self.delay as usize;
-        self.weights = weights(self.delay - self.whole as f32);
+        self.point_at(self.delay);
+    }
+
+    /// Works out the weights for a delay of `at` samples, at the delay now.
+    #[inline]
+    fn point_at(&mut self, at: f32) {
+        self.whole = at as usize;
+        self.weights = weights(at - self.whole as f32);
+        self.pointed = self.delay;
     }
 
     /// The wave that comes back in this sample on its `line`.
@@ -457,9 +496,16 @@ impl Half {
     fn read(&mut self, line: &[f32]) -> f32 {
         if self.step != 0.0 {
             self.delay += self.step;
-            // A slow movement needs new weights only now and then.
-            if self.step.abs() > SLOW || self.write & 3 == 0 {
+            // A slow movement needs new weights only once it has gone as far as
+            // four times the fastest step that still counts as slow. A vibrato
+            // moves the delay slowly all the time, and the weights cost the most
+            // of a sample. They are for halfway to the next update, so the delay
+            // read is off by as much ahead as behind, and the pitch by nothing on
+            // average.
+            if self.step.abs() > SLOW {
                 self.point();
+            } else if (self.delay - self.pointed).abs() >= STALE {
+                self.point_at(self.delay + 0.5 * STALE.copysign(self.step));
             }
         }
         let mask = line.len() - 1;
@@ -630,10 +676,14 @@ struct State {
     /// The same for the loss filter, and how many looks ago it was made.
     lossy: [f32; 3],
     looks: u32,
+    /// How many samples the loss delays the note the hand rocks round.
+    late: f32,
     /// How much the friction varies, and its random numbers.
     rough: f32,
     roughest: f32,
     hair: Rng,
+    /// The hand on the string, and its vibrato.
+    hand: Hand,
     /// The friction now, as a share of the bow's weight.
     grip: f32,
     /// The twist that comes back to the bow from each side, and how fast it follows.
@@ -671,6 +721,11 @@ struct State {
     /// How fast the level rises.
     settle: f32,
     wood: Wood,
+    /// The body's many small resonances.
+    grain: Grain,
+    /// Whether the memory of those resonances must be cleared before the next
+    /// sample.
+    clear: bool,
     /// The sound through a bridge with a mute on it.
     muted: f32,
     heavier: f32,
@@ -758,9 +813,11 @@ impl State {
             made: [0.0; 3],
             lossy: [f32::MIN_POSITIVE, 0.0, 0.0],
             looks: 0,
+            late: 0.0,
             rough: 0.0,
             roughest: ROUGHEST * (rate / 48_000.0).sqrt(),
             hair: Rng::new(seed),
+            hand: Hand::new(seed),
             grip: STICKING,
             twist: 0.0,
             untwist: 0.0,
@@ -783,6 +840,8 @@ impl State {
             level: 0.0,
             settle: 1.0 - exp(-(LOOK as f32) / (0.03 * rate)),
             wood: Wood::new(&wood::sized(&kind.body, size), rate),
+            grain: grained(kind, size, rate),
+            clear: false,
             muted: 0.0,
             heavier: 1.0 - exp(-TAU * MUTED / rate),
             parting: Parting::new(rate),
@@ -805,6 +864,8 @@ impl State {
         let kind = instrument.kind();
         self.parting.cut();
         self.wood = Wood::new(&wood::sized(&kind.body, self.size), self.rate);
+        self.grain = grained(kind, self.size, self.rate);
+        self.clear = true;
         self.muted = 0.0;
         self.rings = kind.rings;
         self.arm.take(kind.bow);
@@ -813,8 +874,11 @@ impl State {
         self.wait = 0;
     }
 
-    /// Follows the note, the place, and the weight, once in a while.
-    fn look(&mut self, hz: f32, speed: f32, weight: f32, place: f32, [playing, bowed]: [bool; 2]) {
+    /// Follows the note, the place, and the weight, once in a while. The note
+    /// `hz` is what the hand has `swung` it to.
+    fn look(&mut self, [hz, swung]: [f32; 2], speed: f32, weight: f32, place: f32, [playing, bowed]: [bool; 2]) {
+        // The note the hand rocks round.
+        let note = hz / swung;
         let new = self.hz == 0.0;
         self.hz = if new { hz } else { self.hz + self.glide * (hz - self.hz) };
         if (self.hz / hz - 1.0).abs() < 1e-5 {
@@ -837,7 +901,7 @@ impl State {
         } else {
             self.rings
         };
-        if self.made != asked || self.lossy != asked {
+        if self.made != asked || self.lossy != [if swung == 1.0 { hz } else { note }, place, held] {
             self.made = asked;
             let late = if bowed {
                 (LATE[0] - LATE[1] * hz + held * held * (LATER[0] + LATER[1] / hz)) * self.rate
@@ -845,28 +909,47 @@ impl State {
                 0.0
             };
             let period = self.rate / hz - late;
-            let split = |loss: &Loss| {
-                let late = loss.does(TAU * hz / self.rate).1;
+            let late_at = |loss: &Loss, at: f32| loss.does(TAU * at / self.rate).1;
+            let split = |late: f32| {
                 let near = (period * place - late).max(3.0);
                 (near, period - late - near)
             };
             // The loss costs the most to work out. While things move a little it
-            // gets a new one at every eighth look. The pitch is right at each.
+            // gets a new one at every eighth look. The pitch is right at each. It is
+            // made for the note the hand rocks round, so a vibrato alone never
+            // asks for a new one: across its few cents the loss hardly changes.
             self.looks += 1;
-            let jumped = (hz / self.lossy[0] - 1.0).abs() > 0.01;
-            if self.looks >= 8 || jumped {
-                (self.looks, self.lossy) = (0, asked);
-                self.untwist = per_sample(TWIST_PERIODS / hz, self.rate);
+            let centre = if swung == 1.0 { hz } else { note };
+            let rocked = [centre, place, held];
+            let jumped = (centre / self.lossy[0] - 1.0).abs() > 0.01;
+            // Rocked round the same note, and the weight that follows the pitch
+            // within a percent: kept.
+            let kept = swung != 1.0
+                && (centre / self.lossy[0] - 1.0).abs() < 2e-3
+                && (place / self.lossy[1] - 1.0).abs() < 1e-2
+                && (held - self.lossy[2]).abs() <= 1e-2 * self.lossy[2].abs();
+            if (self.looks >= 8 && !kept) || jumped {
+                (self.looks, self.lossy) = (0, rocked);
+                self.untwist = per_sample(TWIST_PERIODS / centre, self.rate);
                 // The loss depends on where the waves are read, and that on the
                 // loss. After a jump the last one says little, so it goes twice.
                 for _ in 0..if jumped { 2 } else { 1 } {
-                    let (near, far) = split(&self.loss);
+                    let (near, far) = split(late_at(&self.loss, hz));
                     let (near, far) = (weights(near.fract()), weights(far.fract()));
                     let read = |turn: f32| reading_loss(&near, turn) + reading_loss(&far, turn);
-                    (self.loss, self.keep) = make(hz, rings).losses(self.rate, &read);
+                    (self.loss, self.keep) = make(centre, rings).losses(self.rate, &read);
                 }
+                self.late = late_at(&self.loss, centre);
             }
-            let (near, far) = split(&self.loss);
+            // While the hand rocks, the loss delays every swing as it does the
+            // note. On E6 the pitch differs by a fifth of a cent at most at 12
+            // cents, and by a cent and a half, 3% of the swing, at 50.
+            let late = if swung == 1.0 {
+                late_at(&self.loss, hz)
+            } else {
+                self.late
+            };
+            let (near, far) = split(late);
             self.bridge.aim(near, self.longest, new);
             self.nut.aim(far, self.longest, new);
         } else {
@@ -882,8 +965,8 @@ impl State {
             return;
         }
         // Half of the loudness that a faster or nearer bow gives is evened out.
-        let semitone =
-            (12.0 * core::f32::consts::LOG2_E * ln(f64::from(hz / LOWEST_HZ)) as f32).clamp(0.0, NOTES as f32 - 1.001);
+        let semitone = (12.0 * core::f32::consts::LOG2_E * ln(f64::from(hz / swung / LOWEST_HZ)) as f32)
+            .clamp(0.0, NOTES as f32 - 1.001);
         let below = semitone as usize;
         let way = semitone - below as f32;
         let evens = self.instrument.evens();
@@ -989,14 +1072,19 @@ impl State {
 
     /// The next sample, with the waves on `lines`.
     #[inline]
-    fn tick(&mut self, [nut, bridge]: &mut [Box<[f32]>; 2], settings: &Settings, play: Play) -> f32 {
+    fn tick(&mut self, [nut, bridge, memory]: &mut [Box<[f32]>; 3], settings: &Settings, play: Play) -> f32 {
         let &Settings { speed, place, .. } = settings;
         if self.instrument != settings.instrument {
             self.become_one(settings.instrument);
         }
+        if self.clear {
+            memory.fill(0.0);
+            self.clear = false;
+        }
         self.rough = settings.hair * self.roughest;
         if let Some(pull) = play.strike {
             self.start(settings, pull, play.hz);
+            self.hand.lands();
         }
         self.over = if play.gate {
             0.0
@@ -1022,6 +1110,7 @@ impl State {
             self.wait = LOOK;
             self.arm.rest();
             self.twist = flushed(self.twist);
+            self.grain.rest();
             self.swing = flushed(self.highest.max(self.swing * self.swing_keeps));
             self.highest = 0.0;
             let moved = self.arm.moved.abs();
@@ -1038,6 +1127,10 @@ impl State {
                 0.0
             };
             let fastest = fastest.max(moved).max(self.arm.speed.abs());
+            let vibrato = match self.technique {
+                Technique::Harmonic | Technique::HighHarmonic => 0.0,
+                _ => settings.vibrato,
+            };
             let octave = match self.technique {
                 Technique::Harmonic => 2.0,
                 Technique::HighHarmonic => 4.0,
@@ -1056,7 +1149,10 @@ impl State {
             } else {
                 settings.weight * stroke.weight
             };
-            self.look(hz, fastest, weight, place, [playing, bowed]);
+            // The table that evens the notes is read at the note, not at the swing.
+            let swung = self.hand.moves(vibrato, LOOK as f32 / self.rate);
+            let hz = (hz * swung).min(HIGHEST_HZ.min(0.1 * self.rate));
+            self.look([hz, swung], fastest, weight, place, [playing, bowed]);
         }
         self.wait -= 1;
         let most = match self.technique {
@@ -1090,15 +1186,24 @@ impl State {
         self.bridge.write(bridge, from_nut + adds);
         self.highest = self.highest.max(at_bridge.abs());
         let sound = self.wood.mixed(at_bridge * self.level, settings.body);
+        let sound = self.grain.tick(memory, sound, settings.body);
         // A heavy bridge passes less of what is fast.
         self.muted = flushed(self.muted + self.heavier * (sound - self.muted));
         self.parting.tick(sound + settings.mute * (self.muted - sound))
     }
 }
 
+/// The small resonances of `kind`'s body, `size` times as large as usual.
+fn grained(kind: &Kind, size: f32, rate: f32) -> Grain {
+    let [larger, heard] = kind.grain;
+    Grain::new(rate, larger * size, heard)
+}
+
 /// How loud a usual note at `hz` is, as the ear hears it: the partials of a saw
 /// through the body.
-fn loudness(body: &Body, hz: f32) -> f32 {
+fn loudness(kind: &Kind, hz: f32) -> f32 {
+    let body = &kind.body;
+    let grain = grained(kind, 1.0, 96_000.0);
     let mut sum = 0.0;
     for n in 1..=60 {
         let at = hz * n as f32;
@@ -1107,15 +1212,26 @@ fn loudness(body: &Body, hz: f32) -> f32 {
         }
         // The corner of the wave is round, so high partials are weaker.
         let height = 2.0 / (n as f32 * PI) / (1.0 + (at / 4000.0).powi(2));
-        sum += (height * wood::answer(body, at, USUAL_BODY) * heard(at)).powi(2);
+        // The small resonances, as the notes within a semitone of this one meet
+        // them on average: the table is read between semitones too.
+        let grained = (0..5)
+            .map(|k| {
+                grain
+                    .exact(at * exp2((k as f32 - 2.0) / 60.0), USUAL_BODY, 96_000.0)
+                    .powi(2)
+            })
+            .sum::<f32>()
+            / 5.0;
+        let answer = wood::answer(body, at, USUAL_BODY);
+        sum += (height * answer * heard(at)).powi(2) * grained;
     }
     (0.5 * sum).sqrt().max(1e-3)
 }
 
 /// What each note of `body` is multiplied with to be as loud as the others, from
 /// [`LOWEST_HZ`] up by semitones.
-fn evened(body: &Body) -> [f32; NOTES] {
-    let loud: [f32; NOTES] = std::array::from_fn(|k| loudness(body, LOWEST_HZ * exp2(k as f32 / 12.0)));
+fn evened(kind: &Kind) -> [f32; NOTES] {
+    let loud: [f32; NOTES] = std::array::from_fn(|k| loudness(kind, LOWEST_HZ * exp2(k as f32 / 12.0)));
     std::array::from_fn(|k| {
         let (below, above) = (loud[k.saturating_sub(1)], loud[(k + 1).min(NOTES - 1)]);
         LOUD / (0.25 * below + 0.5 * loud[k] + 0.25 * above)
@@ -1140,8 +1256,9 @@ fn evened(body: &Body) -> [f32; NOTES] {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Bowed {
     state: State,
-    /// The waves between the bow and the nut, and between it and the bridge.
-    lines: [Box<[f32]>; 2],
+    /// The waves between the bow and the nut, and between it and the bridge, and
+    /// the memory of the body's small resonances.
+    lines: [Box<[f32]>; 3],
 }
 
 impl Bowed {
@@ -1164,7 +1281,11 @@ impl Bowed {
         let length = ((1.05 / LOWEST_HZ * rate) as usize + 8).next_power_of_two();
         Self {
             state: State::new(rate, seed, size, length),
-            lines: [vec![0.0; length].into(), vec![0.0; length].into()],
+            lines: [
+                vec![0.0; length].into(),
+                vec![0.0; length].into(),
+                vec![0.0; grain::capacity(rate)].into(),
+            ],
         }
     }
 
@@ -1186,6 +1307,7 @@ impl Bowed {
     pub fn reseed(&mut self, seed: u32) {
         self.state.seed = seed;
         self.state.hair = Rng::new(seed);
+        self.state.hand.reseed(seed);
     }
 
     /// Takes over `other`'s state, with no allocation. False, with nothing
@@ -1260,6 +1382,8 @@ impl Bowed {
             state.rate,
             &state.wood,
         );
+        state.grain = grained(state.instrument.kind(), size, state.rate);
+        state.clear = true;
         state.muted = 0.0;
     }
 

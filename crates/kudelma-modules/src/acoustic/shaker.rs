@@ -59,8 +59,8 @@ pub static SHAKER: ModuleDescriptor = ModuleDescriptor {
     name: "Shaker",
     category: "Acoustic",
     family: kudelma_core::Family::Sources,
-    description: "Many small hits, calculated as you play: maracas, shaker, tambourine, and sleigh bells. A moving \
-                  hand plays them.",
+    description: "Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand \
+                  plays them.",
     inputs: &[
         PortSpec {
             name: "motion",
@@ -86,7 +86,7 @@ pub static SHAKER: ModuleDescriptor = ModuleDescriptor {
             label: "Velocity",
             signal: SignalType::Modulation,
             description: "How hard the stroke of the gate is, from 0 to 1, read when it starts. A harder one is \
-                          brighter, and on the tambourine it meets the palm.",
+                          brighter.",
             default: PortDefault::Value(1.0),
             range: PortRange::Span(0.0, 1.0),
             channels: Channels::Downmix,
@@ -113,11 +113,12 @@ pub static SHAKER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Maracas", "Shaker", "Tambourine", "Sleigh bells"]),
+        .choices(&["Maracas", "Shaker", "Tambourine", "Sleigh bells"])
+        .held_back(&[2]),
         ParamSpec {
             name: "beads",
             label: "Beads",
-            description: "How many seeds, jingles, or bells. 50% is the instrument's usual number.",
+            description: "How many seeds, grains, or bells. 50% is the instrument's usual number.",
             min: 0.0,
             max: 1.0,
             default: 0.5,

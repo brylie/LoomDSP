@@ -70,7 +70,7 @@ fn each_phase_ring_says_its_line() {
         "Clock phase ring, 1/4 note length. Cycle phase 0.50, from the transport."
     );
     let phase = add(&mut c, &phase::PHASE, &[]);
-    assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");
+    assert_eq!(line(&c, phase, &out(0.37)), "Phase Generator phase ring. Phase 0.37.");
     let scale = add(
         &mut c,
         &phase::SCALE,
@@ -81,31 +81,21 @@ fn each_phase_ring_says_its_line() {
     );
     assert_eq!(
         line(&c, scale, &both(0.37, true, 0.56)),
-        "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
+        "Phase Ratio phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
     );
     let shift = add(&mut c, &phase::SHIFT, &[(param!(phase::SHIFT, "offset"), 0.1)]);
     assert_eq!(
         line(&c, shift, &both(0.37, true, 0.47)),
         "Phase Shift phase ring. Offset 0.10. Input: bar phase 0.37, output 0.47."
     );
-    let reset = add(&mut c, &phase::RESET, &[]);
-    assert_eq!(
-        line(&c, reset, &both(0.37, false, 0.12)),
-        "Phase Reset phase ring. Input 0.37, output 0.12."
-    );
     let mirror = add(&mut c, &phase::MIRROR, &[]);
     assert_eq!(
         line(&c, mirror, &both(0.37, true, 0.74)),
         "Phase Mirror phase ring. Input: bar phase 0.37, output 0.74."
     );
-    let trigger = add(&mut c, &phase::PHASE_TRIGGER, &[]);
-    let input = RingInputs {
-        input: Some((0.8, true)),
-        ..RingInputs::default()
-    };
     assert_eq!(
-        line(&c, trigger, &input),
-        "Phase Trigger phase ring. Input: bar phase 0.80, fires at the wrap."
+        line(&c, mirror, &both(0.37, false, 0.74)),
+        "Phase Mirror phase ring. Input 0.37, output 0.74."
     );
     let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     let step = RingInputs {
@@ -253,8 +243,9 @@ fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
 
 /// The transport drives Clock's ring, an unpatched phase
 /// input, and one cabled from Clock or Transport, directly or through
-/// Phase Reset, Reverse, Scale, and Shift; not Phase's own ring, a ring
-/// after Phase Mirror or Phase Warp, a ring cabled from another output, nor
+/// Phase Generator, Phase Ratio, and Phase Shift; not Phase Generator's own ring, a ring
+/// after Phase Mirror or Phase Warp, a ring cabled from a trigger or another
+/// output, nor
 /// Euclidean Rhythm in Clock mode with no phase cable. A phase cable from
 /// Clock drives a Clock mode Euclid's ring as it would in Phase mode
 /// (ADR-0066; module-faces.md, Reduced motion).
@@ -266,11 +257,15 @@ fn which_rings_the_transport_drives() {
     let phase = add(&mut c, &phase::PHASE, &[]);
     let shift = add(&mut c, &phase::SHIFT, &[]);
     let scale = add(&mut c, &phase::SCALE, &[]);
-    let reverse = add(&mut c, &phase::REVERSE, &[]);
+    let on_lfo = add(&mut c, &phase::SHIFT, &[]);
+    let after_free = add(&mut c, &phase::SHIFT, &[]);
+    let follower = add(&mut c, &phase::PHASE, &[]);
+    let after_follower = add(&mut c, &phase::SHIFT, &[]);
+    let on_a_trigger = add(&mut c, &phase::SHIFT, &[]);
     let lfo = add(&mut c, &lfo::LFO, &[]);
     let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
     let cabled_euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
-    let unpatched = add(&mut c, &phase::RESET, &[]);
+    let unpatched = add(&mut c, &phase::SHIFT, &[]);
     c.connect_ports(
         clock,
         output!(clock::CLOCK, "phase"),
@@ -294,8 +289,8 @@ fn which_rings_the_transport_drives() {
     .unwrap();
     let warp = add(&mut c, &phase::WARP, &[]);
     let mirror = add(&mut c, &phase::MIRROR, &[]);
-    let after_warp = add(&mut c, &phase::RESET, &[]);
-    let after_mirror = add(&mut c, &phase::RESET, &[]);
+    let after_warp = add(&mut c, &phase::SHIFT, &[]);
+    let after_mirror = add(&mut c, &phase::SHIFT, &[]);
     c.connect_ports(
         clock,
         output!(clock::CLOCK, "phase"),
@@ -307,7 +302,7 @@ fn which_rings_the_transport_drives() {
         warp,
         output!(phase::WARP, "phase"),
         after_warp,
-        input!(phase::RESET, "phase"),
+        input!(phase::SHIFT, "phase"),
     )
     .unwrap();
     c.connect_ports(
@@ -321,10 +316,24 @@ fn which_rings_the_transport_drives() {
         mirror,
         output!(phase::MIRROR, "phase"),
         after_mirror,
-        input!(phase::RESET, "phase"),
+        input!(phase::SHIFT, "phase"),
     )
     .unwrap();
-    c.connect_ports(lfo, output!(lfo::LFO, "out"), reverse, input!(phase::REVERSE, "phase"))
+    let to_shift = input!(phase::SHIFT, "phase");
+    c.connect_ports(lfo, output!(lfo::LFO, "out"), on_lfo, to_shift)
+        .unwrap();
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), after_free, to_shift)
+        .unwrap();
+    c.connect_ports(
+        clock,
+        output!(clock::CLOCK, "phase"),
+        follower,
+        input!(phase::PHASE, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(follower, output!(phase::PHASE, "phase"), after_follower, to_shift)
+        .unwrap();
+    c.connect_ports(shift, output!(phase::SHIFT, "trigger"), on_a_trigger, to_shift)
         .unwrap();
     let driven = |c: &Controller, id| is_driven(c, id, &form_of(c, id));
     assert!(driven(&c, clock), "Clock");
@@ -333,8 +342,17 @@ fn which_rings_the_transport_drives() {
     assert!(driven(&c, mirror), "Mirror's own ring, on Clock");
     assert!(!driven(&c, after_warp), "a ring after Phase Warp");
     assert!(!driven(&c, after_mirror), "a ring after Phase Mirror");
-    assert!(!driven(&c, phase), "Phase's own ring");
-    assert!(!driven(&c, reverse), "a ring cabled from an LFO");
+    assert!(!driven(&c, phase), "Phase Generator's own ring");
+    assert!(!driven(&c, on_lfo), "a ring cabled from an LFO");
+    assert!(
+        !driven(&c, after_free),
+        "a ring after a Phase Generator that runs by itself"
+    );
+    assert!(
+        driven(&c, after_follower),
+        "a ring after a Phase Generator that follows Clock"
+    );
+    assert!(!driven(&c, on_a_trigger), "a trigger is not a phase");
     assert!(!driven(&c, euclid), "Euclidean Rhythm in Clock mode");
     assert!(driven(&c, cabled_euclid), "Clock mode, with a cable from Clock");
 }
@@ -476,31 +494,6 @@ fn with_reduced_motion_a_driven_ring_steps_once_per_beat() {
     assert_eq!((held.input, held.output), (Some((0.2, true)), Some(0.7)));
 }
 
-/// Phase Trigger's lamp is never held with the phases: a driven Trigger
-/// that fires mid-beat lights at once, as the light thread holds it, while
-/// its hand waits for the beat (#947 Checkpoint B review, item 2).
-#[test]
-fn a_driven_trigger_that_fires_mid_beat_lights_at_once() {
-    let mut rings = RingSteps::default();
-    let now = Instant::now();
-    let at = |phase: f32, lamp: f32| RingInputs {
-        input: Some((phase, true)),
-        lamp: Some(lamp),
-        ..RingInputs::default()
-    };
-    let first = rings.step((1, 0), at(0.1, 0.0), true, (false, true), false, now);
-    let fired = rings.step(
-        (1, 0),
-        at(0.3, 1.0),
-        true,
-        (false, true),
-        false,
-        now + Duration::from_millis(40),
-    );
-    assert_eq!(fired.lamp, Some(1.0), "lit within the reading");
-    assert_eq!(fired.input, first.input, "the hand waits for the beat");
-}
-
 /// A step past a smaller Steps setting is not shown, and the hand stays on
 /// the ring (#947 Checkpoint B review, item 12).
 #[test]
@@ -590,19 +583,19 @@ fn phase_shifts_handle_moves_as_its_twins_arrows() {
 #[test]
 fn a_polyphonic_ring_says_voice_1() {
     let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
-    let reset = ModuleId(6);
+    let shift = ModuleId(6);
     let words = |ui: &crate::ui_test::Ui| {
         ui.app()
             .session
             .values
-            .face_text(reset.0, 0)
+            .face_text(shift.0, 0)
             .unwrap_or_default()
             .to_string()
     };
     let _ = ui
         .app_mut()
         .send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(
-            vec![reset.0],
+            vec![shift.0],
         )));
     ui.app_mut().refresh_values();
     assert!(
@@ -618,14 +611,14 @@ fn a_polyphonic_ring_says_voice_1() {
         .unwrap();
     app.session
         .controller
-        .connect_named(note, "pitch", reset, "phase")
+        .connect_named(note, "pitch", shift, "phase")
         .unwrap();
     app.commit();
     app.refresh_values();
     assert!(words(&ui).contains(crate::faces::VOICE_ONE), "{}", words(&ui));
 }
 
-/// Phase Scale says where its two rings meet at 0, always, from the
+/// Phase Ratio says where its two rings meet at 0, always, from the
 /// divisor over the greatest common divisor: in bars when its input is the
 /// bar phase, in input cycles when a cable brings another phase, and with
 /// no reading yet (module-faces.md, the phase ring's row; #947 Checkpoint B
@@ -694,7 +687,7 @@ fn transport_probe(ui: &crate::ui_test::Ui, target: kudelma_core::ProbeTarget) -
 fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
     use kudelma_core::ProbeTarget;
     let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
-    let reset = ModuleId(6);
+    let shift = ModuleId(6);
     let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {
         let _ = ui
             .app_mut()
@@ -702,7 +695,7 @@ fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
                 ids,
             )));
     };
-    show(&mut ui, vec![reset.0]);
+    show(&mut ui, vec![shift.0]);
     assert!(
         transport_probe(&ui, ProbeTarget::BarPhase).is_some(),
         "a bar probe while it shows"
@@ -713,7 +706,7 @@ fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
         .app()
         .session
         .values
-        .face_text(reset.0, 0)
+        .face_text(shift.0, 0)
         .unwrap_or_default()
         .to_string();
     assert!(words.contains("Input: bar phase 0."), "{words}");
@@ -727,7 +720,7 @@ fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
 
 /// The beat phase's probe exists only while motion is reduced and a ring
 /// the transport drives is on screen; and with motion reduced, an unpatched
-/// Phase Reset's ring, driven by the running engine through the bar phase,
+/// Phase Shift's ring, driven by the running engine through the bar phase,
 /// shows a new phase once per beat
 /// (module-faces.md, Reduced motion; #947 Checkpoint B review, item 10).
 #[test]
@@ -741,7 +734,7 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
                 ids,
             )));
     };
-    // An unpatched Phase Reset reads the bar phase: driven.
+    // An unpatched Phase Shift reads the bar phase: driven.
     show(&mut ui, vec![6]);
     assert!(
         transport_probe(&ui, ProbeTarget::BeatPhase).is_none(),
@@ -754,7 +747,7 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
         transport_probe(&ui, ProbeTarget::BeatPhase).is_some(),
         "reduced, driven ring shown"
     );
-    // Phase's own ring is not driven.
+    // Phase Generator's own ring is not driven.
     show(&mut ui, vec![2]);
     assert!(
         transport_probe(&ui, ProbeTarget::BeatPhase).is_none(),
@@ -820,17 +813,6 @@ fn with_reduced_motion_phase_mirrors_hand_steps_per_beat() {
 fn with_reduced_motion_a_ring_after_phase_mirror_steps_every_250_ms() {
     let mut ui = reduced_rings(vec![14]);
     assert_steps_apart(&mut ui, 14, 0, 220..=280);
-}
-
-/// With motion reduced, a ring after Phase Reverse finds its cycle too, though
-/// its phase falls and wraps upward. On a Clock at 1/4 the cycle is one beat, so
-/// it steps every 250 ms and does not stand still (module-faces.md, Reduced
-/// motion).
-#[test]
-fn with_reduced_motion_a_reversed_ring_finds_its_cycle() {
-    let mut ui = reduced_rings(vec![15]);
-    // Two wraps tell it the cycle's length.
-    assert_steps_apart(&mut ui, 15, 1_200, 220..=280);
 }
 
 /// Plays and checks that the hand of module `ring` moves once per beat.

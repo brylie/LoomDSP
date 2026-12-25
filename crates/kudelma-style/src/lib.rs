@@ -96,8 +96,10 @@ pub fn dark() -> &'static Style {
 
 /// [`DARK`] as it draws when the system asks for more contrast: each tile
 /// has its outline back, in `surfaces.tile_edge`, over 3:1 on the canvas
-/// and the tile (visual-system.md, Surfaces; ADR-0093). Every other token
-/// is the same, so nothing moves.
+/// and the tile (visual-system.md, Surfaces; ADR-0093), and a level bar is
+/// one solid shape in the value colour, with no dim body (panel-widgets.md,
+/// Step grid, The bars layout). Every other token is the same, so nothing
+/// moves.
 pub fn more_contrast() -> &'static Style {
     static SHARED: Style = Style {
         canvas: Canvas {
@@ -106,6 +108,13 @@ pub fn more_contrast() -> &'static Style {
                 ..DARK.canvas.tile
             },
             ..DARK.canvas
+        },
+        faces: Faces {
+            levels: FaceLevels {
+                body: DARK.roles.value,
+                ..DARK.faces.levels
+            },
+            ..DARK.faces
         },
         ..DARK
     };

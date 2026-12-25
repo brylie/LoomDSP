@@ -39,7 +39,7 @@ Patch(
         PatchModule(id: 9, kind: "core.io.audio-out@1", position: Some((700.0, -100.0))),
     ],
     cables: [
-        PatchCable(from: (1, "on_bar"), to: (2, "clock")),
+        PatchCable(from: (1, "on_bar"), to: (2, "trigger")),
         PatchCable(from: (1, "jump"), to: (2, "reset")),
         PatchCable(from: (1, "on_beat"), to: (3, "trigger")),
         PatchCable(from: (1, "jump"), to: (3, "reset")),

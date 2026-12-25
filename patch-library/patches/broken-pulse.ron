@@ -4,7 +4,7 @@
 // which opens the Amplifier briefly even when the trigger is one sample long.
 //
 // Random takes a new value on every hit, including those Chance skips. Its
-// assignment moves SVF Cutoff, so successive plucks can have different
+// assignment moves Multimode Filter Cutoff, so successive plucks can have different
 // brightness. Click the pink badge on Random to trace the assignment.
 // Try Hits, Rotation, and the Chance knob. Transport Reset sends
 // Jump to both random modules so the pattern starts from their seeds.

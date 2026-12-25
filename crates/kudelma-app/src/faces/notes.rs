@@ -1,11 +1,6 @@
 //! A note picture's bars and words, from its module's own functions
 //! (module-faces.md, The note picture).
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
-)]
-
 use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LEVELS, NoteMark, NotesPicture};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::{
@@ -195,6 +190,7 @@ pub(crate) fn value(
                 x: along(place.at),
                 y: if draw.rows { 0.0 } else { height(place.pitch) },
                 shown,
+                lifted: draw.lifted,
             })
         })
         .collect();

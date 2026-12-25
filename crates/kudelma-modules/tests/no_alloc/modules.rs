@@ -144,7 +144,7 @@ fn a_gate_shaper_burst_never_allocates() {
     assert_eq!(dropped, 0, "the queue was never full");
 }
 
-/// Checks that `core.fx.delay-line` and `core.filter.all-pass` never allocate on the
+/// Checks that `core.fx.simple-delay` and `core.fx.diffuser` never allocate on the
 /// audio thread while their `time` and `gain` parameters and `time` input
 /// cables change during playback.
 #[test]
@@ -168,7 +168,7 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
     let lfo_scale = c.add_module(&level::SCALE).unwrap();
     let delay = c.add_module(&time::DELAY).unwrap();
     let allpass = c.add_module(&time::ALLPASS).unwrap();
-    c.set(lfo_scale, param!(level::SCALE, "factor"), 0.005).unwrap();
+    c.set(lfo_scale, param!(level::SCALE, "depth"), 0.005).unwrap();
     c.connect_ports(
         lfo_phase,
         output!(phase::PHASE, "phase"),
@@ -467,7 +467,7 @@ fn divide_counting_never_allocates() {
     c.set(shift, param!(level::SCALE, "offset"), 1.0).unwrap();
     c.set_range(scale, 0, kudelma_core::ParamRange::new(-10.0, 10.0))
         .unwrap();
-    c.set(scale, param!(level::SCALE, "factor"), 10.0).unwrap();
+    c.set(scale, param!(level::SCALE, "depth"), 10.0).unwrap();
     c.connect_ports(shift, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
         .unwrap();
     c.connect_ports(scale, output!(level::SCALE, "out"), shift, input!(level::SCALE, "in"))
@@ -790,16 +790,16 @@ fn switching_scales_never_allocates() {
     c.set_tempo(300.0).unwrap();
     c.set_running(true).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     let follower = c.add_module(&test_modules::FOLLOW).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 8.0).unwrap();
     c.set(scale, param!(pitch::SCALE, "root2"), 7.0).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     // A quantiser following the patch scale, and one on its own scale in On
@@ -824,7 +824,7 @@ fn switching_scales_never_allocates() {
     .unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         own,
         input!(pitch::QUANTISE, "trigger"),
     )
@@ -917,12 +917,12 @@ fn chord_changes_never_allocate() {
     c.set_running(true).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 3.0).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     let player = c.add_module(&note::CHORD).unwrap();
@@ -986,12 +986,12 @@ fn sequencer_lanes_never_allocate() {
     c.set_running(true).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 3.0).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     let player = c.add_module(&seq::LANES).unwrap();

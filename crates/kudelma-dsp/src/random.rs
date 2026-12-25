@@ -66,6 +66,15 @@ impl Rng {
     pub fn draw(&mut self) -> f32 {
         (xorshift32(&mut self.0) >> 8) as f32 / (1u32 << 24) as f32
     }
+
+    /// The next value as a whole 32-bit number, never 0. For a chance too
+    /// small for [`draw`](Self::draw), whose steps are 1 / 2^24: an event of
+    /// chance p happens when the word is below `p × 2^32`, to within 1 /
+    /// 2^32.
+    #[inline]
+    pub fn word(&mut self) -> u32 {
+        xorshift32(&mut self.0)
+    }
 }
 
 /// The 64-bit finaliser of MurmurHash3 (A. Appleby, public domain): a
@@ -135,6 +144,15 @@ impl Drift {
         self.along = 0.0;
         self.from = self.draw();
         self.to = self.draw();
+    }
+
+    /// Takes a new seed and keeps the place: the motion goes on to the value
+    /// it was moving to, and the values after that come from `seed`. So a
+    /// seed changed while it plays makes no step.
+    #[inline]
+    pub fn reseed(&mut self, seed: u32) {
+        self.seed = seed;
+        self.rng = Rng::new(seed);
     }
 
     /// A random value from -1 to 1.

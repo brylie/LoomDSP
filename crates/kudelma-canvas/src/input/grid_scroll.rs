@@ -16,15 +16,8 @@ use event::GridEdit;
 use focus::GridFocus;
 use grid_input::GridDrag;
 
-/// What the status line says over a grid's scrollbar row and its column of
-/// lane names, on a grid that has somewhere to scroll.
-pub const SCROLL_HINT: &str = "Shift and the wheel scrolls the steps.";
-
 /// What a cell's status line adds on a grid that has somewhere to scroll.
 pub const SCROLLS_TAIL: &str = "Shift and the wheel scrolls.";
-
-/// The hover text of a scrollbar's thumb.
-pub const THUMB_HOVER: &str = "Scroll to see more steps. The arrow keys reach every step.";
 
 /// How long a step arrow held down waits before it repeats, as a
 /// platform's scrollbar arrow does.
@@ -542,7 +535,7 @@ impl CanvasModel<'_> {
         }
         let over_bar = view.bar_row(place.origin).is_some_and(|row| row.contains(world));
         let over_name = view.name_at(place.origin, world).is_some();
-        (over_bar || over_name).then_some(SCROLL_HINT)
+        (over_bar || over_name).then_some(data.unit.scroll_hint())
     }
 
     /// True when the grid at widget `widget` of tile `module` has somewhere

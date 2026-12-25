@@ -12,8 +12,12 @@
 //!   as far above the pitch as below it would beat in step with every other such
 //!   pair, and the whole section would swell and sink.
 //! - **A player who joins or leaves** fades in or out, so the change is no click.
+//! - **Each player drifts** inside a held note: the bow's speed, weight, and
+//!   place, and the pitch, each to a new chance value about once a second.
+//! - **A slow Legato note leans in:** the bow starts slower and lighter, and the
+//!   players come in further apart. A note that comes soon after the last does not.
 
-use super::{Bowed, Play};
+use super::{Bowed, Play, Technique};
 use crate::exact::exp2;
 use crate::random::Rng;
 use crate::share::{power, sin_cos};
@@ -80,6 +84,31 @@ fn bent(x: f32) -> f32 {
 /// How long a player takes to join or to leave, in seconds.
 const JOINS: f32 = 0.02;
 
+/// How far each player's bow speed, weight, and place, and pitch in cents, drift
+/// either way at Wander 1. Our own sizes, inside the movement of the Iowa violin
+/// takes (0.7 to 4.4 dB, 2 to 8 cents).
+const WANDER: [f32; 4] = [0.15, 0.15, 0.1, 3.0];
+/// How long one drift lasts, in seconds, at the middle pace, and how far a
+/// player's pace is from it, either way.
+const WANDER_SPAN: f32 = 0.9;
+const WANDER_APART: f32 = 0.2;
+/// The lots of the drift come from the hair's seed, mixed with this word, so the
+/// two never follow each other.
+const WANDER_WORD: u32 = 0x57A2_D3E1;
+
+/// How much players who drift fully differ, for their level, as a share of
+/// what the Difference control gives at its most.
+const WANDERED_APART: f32 = 0.3;
+
+/// How long a note that leans fully takes to come to its whole bow, in seconds,
+/// from the least to the most late player.
+const LEAN: [f32; 2] = [0.2, 0.4];
+/// Where a note that leans fully starts: its share of the bow's speed and weight.
+const LEAN_FROM: [f32; 2] = [0.25, 0.6];
+/// A Legato note this soon after the last one, in seconds, does not lean, and one
+/// this long after leans fully. Our own numbers.
+const LEAN_GAP: [f32; 2] = [0.25, 0.75];
+
 /// Samples between two looks at what moves slowly.
 const LOOK: u32 = 32;
 
@@ -94,6 +123,10 @@ pub struct Settings {
     pub difference: f32,
     /// How far each hand rocks, in cents.
     pub vibrato: f32,
+    /// How far each player's bow and pitch drift inside a held note, from 0 to 1.
+    pub wander: f32,
+    /// How softly a slow Legato note begins, from 0 to 1.
+    pub lean: f32,
 }
 
 impl Settings {
@@ -106,6 +139,8 @@ impl Settings {
             players: 8,
             difference: 0.5,
             vibrato: 12.0,
+            wander: 1.0,
+            lean: 1.0,
         }
     }
 }
@@ -119,6 +154,8 @@ struct Told {
     /// a player whose lateness changes never misses a note.
     notes: u32,
     pull: f32,
+    /// How deep the last note leans, from 0 to 1.
+    deep: f32,
 }
 
 /// How one player differs, each about from -1 to 1, and what moves for them.
@@ -145,6 +182,94 @@ struct Own {
     here: f32,
     /// How many notes they have started.
     notes: u32,
+    /// How many samples late they hear what is told now. It may shrink at once,
+    /// but grows by at most a sample in each sample, so they never hear a moment
+    /// twice: a wider spread holds what they hear until it is wide enough.
+    lag: f32,
+}
+
+/// What drifts slowly in one player, and how far into a lean they are.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Wander {
+    lots: Rng,
+    /// The drift of speed, weight, place, and pitch, each from -1 to 1: where it
+    /// comes from and goes to, how far it is, from 0 to 1, and how much a look takes.
+    from: [f32; 4],
+    to: [f32; 4],
+    at: f32,
+    pace: f32,
+    /// How far into the lean, from 0 to 1, how much a look takes, and how deep
+    /// this note leans.
+    lean: f32,
+    leans: f32,
+    deep: f32,
+}
+
+impl Wander {
+    /// A player's drift, drawn from `seed`. `late` is how late they are, from 0 to 1.
+    fn new(seed: u32, late: f32, rate: f32) -> Self {
+        let mut lots = Rng::new(seed ^ WANDER_WORD);
+        let from = core::array::from_fn(|_| 2.0 * lots.draw() - 1.0);
+        let to = core::array::from_fn(|_| 2.0 * lots.draw() - 1.0);
+        let at = lots.draw();
+        let span = WANDER_SPAN * (1.0 + WANDER_APART * (2.0 * lots.draw() - 1.0));
+        Self {
+            lots,
+            from,
+            to,
+            at,
+            pace: LOOK as f32 / rate / span,
+            lean: 1.0,
+            leans: LOOK as f32 / rate / (LEAN[0] + (LEAN[1] - LEAN[0]) * late),
+            deep: 0.0,
+        }
+    }
+
+    /// Drifts as `other` does from now on, from where it is.
+    fn become_like(&mut self, other: Self) {
+        *self = Self {
+            from: self.from,
+            to: self.to,
+            at: self.at,
+            lean: self.lean,
+            deep: self.deep,
+            ..other
+        };
+    }
+
+    /// Moves on by one look.
+    #[inline]
+    fn look(&mut self) {
+        self.at += self.pace;
+        if self.at >= 1.0 {
+            self.at -= 1.0;
+            self.from = self.to;
+            self.to = core::array::from_fn(|_| 2.0 * self.lots.draw() - 1.0);
+        }
+        self.lean = (self.lean + self.leans).min(1.0);
+    }
+
+    /// The drift now, `k` of speed, weight, place, and pitch, from -1 to 1.
+    #[inline]
+    fn now(&self, k: usize) -> f32 {
+        let t = self.at * self.at * (3.0 - 2.0 * self.at);
+        self.from[k] + (self.to[k] - self.from[k]) * t
+    }
+
+    /// How much of the bow's speed and weight, from what the note starts with to 1.
+    /// Exactly 1 when the note does not lean.
+    #[inline]
+    fn leaned(&self) -> [f32; 2] {
+        let short = 1.0 - self.lean * self.lean * (3.0 - 2.0 * self.lean);
+        LEAN_FROM.map(|from| 1.0 - self.deep * (1.0 - from) * short)
+    }
+}
+
+/// How deep a Legato note leans that starts `gap` seconds after the last one.
+#[inline]
+fn deep_for(gap: f32) -> f32 {
+    let t = ((gap - LEAN_GAP[0]) / (LEAN_GAP[1] - LEAN_GAP[0])).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// One player.
@@ -152,6 +277,7 @@ struct Own {
 struct Player {
     string: Bowed,
     own: Own,
+    wander: Wander,
 }
 
 /// Everything else that moves.
@@ -169,6 +295,9 @@ struct State {
     joins: f32,
     /// What was told last.
     now: Told,
+    /// Samples since the last note started, and how many seconds a sample is.
+    since: u32,
+    second: f32,
     /// Whether nothing was told yet.
     new: bool,
 }
@@ -224,6 +353,7 @@ impl Own {
             step: 0.0,
             here: 0.0,
             notes: 0,
+            lag: 0.0,
         }
     }
 
@@ -236,6 +366,7 @@ impl Own {
             step: self.step,
             here: self.here,
             notes: self.notes,
+            lag: self.lag,
             ..other
         };
     }
@@ -243,10 +374,10 @@ impl Own {
     /// Rocks the hand on, and tunes towards where it is by the next look. `mean` is
     /// the tuning of all who play.
     #[inline]
-    fn look(&mut self, difference: f32, vibrato: f32, mean: f32) {
+    fn look(&mut self, difference: f32, vibrato: f32, mean: f32, drift: f32) {
         self.turn = (self.turn + self.rocks).fract();
         let rocks = vibrato * (1.0 + ROCKED * difference * self.wide) * sin_cos(TAU * self.turn).0;
-        let cents = TUNED * difference * (self.tuning - mean) + rocks;
+        let cents = TUNED * difference * (self.tuning - mean) + rocks + drift;
         self.step = (exp2(cents / 1200.0) - self.bend) / LOOK as f32;
     }
 }
@@ -262,6 +393,9 @@ impl State {
             part_step: 0.0,
             joins: 1.0 / (JOINS * rate),
             now: Told::default(),
+            // The first note comes long after any other.
+            since: u32::MAX,
+            second: 1.0 / rate,
             new: true,
         }
     }
@@ -304,10 +438,12 @@ impl Section {
                     let own = Own::new(person, rate);
                     let mut string = Bowed::sized(rate, seeds[1 + number], own.size);
                     string.pace(own.trembles);
-                    Player { string, own }
+                    let wander = Wander::new(seeds[1 + number], own.late, rate);
+                    Player { string, own, wander }
                 })
                 .collect(),
-            told: vec![Told::default(); ((LATEST * rate) as usize + 2).next_power_of_two()].into(),
+            // A note that leans spreads the players up to twice as far.
+            told: vec![Told::default(); ((2.0 * LATEST * rate) as usize + 2).next_power_of_two()].into(),
             state: State::new(rate),
             rate,
         }
@@ -318,6 +454,7 @@ impl Section {
     pub fn reset(&mut self, seeds: &[u32; SEEDS]) {
         for ((player, person), &hair) in self.players.iter_mut().zip(people(seeds[0])).zip(&seeds[1..]) {
             player.own = Own::new(person, self.rate);
+            player.wander = Wander::new(hair, player.own.late, self.rate);
             player.string.renew(hair, player.own.size);
             player.string.pace(player.own.trembles);
         }
@@ -338,6 +475,7 @@ impl Section {
         }
         for ((player, person), &hair) in self.players.iter_mut().zip(people(seeds[0])).zip(&seeds[1..]) {
             player.own.become_like(Own::new(person, self.rate));
+            player.wander.become_like(Wander::new(hair, player.own.late, self.rate));
             player.string.size(player.own.size);
             player.string.reseed(hair);
             player.string.pace(player.own.trembles);
@@ -362,6 +500,7 @@ impl Section {
             // The rate is the same, so this always copies.
             let _ = player.string.copy_from(&from.string);
             player.own = from.own;
+            player.wander = from.wander;
         }
         self.told.copy_from_slice(&other.told);
         self.state = other.state;
@@ -407,12 +546,22 @@ impl Section {
             players: count,
             difference,
             vibrato,
+            wander,
+            lean,
         } = settings;
         let state = &mut self.state;
         if let Some(pull) = play.strike {
             state.now.notes = state.now.notes.wrapping_add(1);
             state.now.pull = pull;
+            // Only a Legato note leans, and only when it comes slowly.
+            state.now.deep = if each.technique == Technique::Legato {
+                lean * deep_for(state.since as f32 * state.second)
+            } else {
+                0.0
+            };
+            state.since = 0;
         }
+        state.since = state.since.saturating_add(1);
         state.now.hz = play.hz;
         state.now.gate = play.gate;
         self.told[state.write] = state.now;
@@ -427,7 +576,7 @@ impl Section {
             // Players who differ add up as noises do, and players who hardly do
             // add up as one louder player. Hands that rock apart make them differ
             // too.
-            let apart = difference + vibrato / ROCKED_APART;
+            let apart = difference + vibrato / ROCKED_APART + WANDERED_APART * wander;
             let alike = 1.0 - 0.5 * apart / (apart + ALIKE);
             // Whoever still fades counts as much as they are heard.
             let heard = if new {
@@ -447,12 +596,23 @@ impl Section {
         let first = self.players[0].string.bowing();
         let mut sum = 0.0;
         for (number, player) in self.players.iter_mut().enumerate() {
-            let Player { string, own } = player;
+            let Player {
+                string,
+                own,
+                wander: drift,
+            } = player;
             let wanted = number < count;
             if !wanted && own.here == 0.0 {
                 continue;
             }
-            let late = (state.latest * difference * own.late) as usize;
+            // A note that leans spreads the players further, up to twice as far.
+            let lag = state.latest * (1.0 + state.now.deep) * difference * own.late;
+            own.lag = if new || own.here == 0.0 || lag <= own.lag {
+                lag
+            } else {
+                (own.lag + 1.0).min(lag)
+            };
+            let late = own.lag as usize;
             let told = self.told[state.write.wrapping_sub(late) & mask];
             if own.here == 0.0 && !new {
                 // Whoever joins takes their seat with a still string, and hears
@@ -469,15 +629,26 @@ impl Section {
             } else {
                 (own.here - state.joins).max(0.0)
             };
+            // A note is new if it is ahead of the last one they started.
+            let ahead = told.notes.wrapping_sub(own.notes) as i32;
+            if ahead > 0 {
+                drift.deep = told.deep;
+                drift.lean = 0.0;
+            }
             if look {
-                own.look(difference, vibrato, mean);
+                drift.look();
+                own.look(difference, vibrato, mean, wander * WANDER[3] * drift.now(3));
             }
             own.bend += own.step;
             let mut each = each;
             each.speed *= 1.0 + BOWED * difference * own.speed;
             each.weight *= 1.0 + BOWED * difference * own.weight;
-            // A note is new if it is ahead of the last one they started.
-            let ahead = told.notes.wrapping_sub(own.notes) as i32;
+            each.speed *= 1.0 + wander * WANDER[0] * drift.now(0);
+            each.weight *= 1.0 + wander * WANDER[1] * drift.now(1);
+            each.place *= 1.0 + wander * WANDER[2] * drift.now(2);
+            let [speed, weight] = drift.leaned();
+            each.speed *= speed;
+            each.weight *= weight;
             let strike = (ahead > 0).then_some(told.pull);
             own.notes = own.notes.wrapping_add(ahead.max(0) as u32);
             let play = Play {

@@ -19,9 +19,18 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+pub(crate) mod bars;
+mod chord;
 pub(crate) mod keys;
 pub(crate) mod ring;
+mod unit;
+pub use bars::{
+    BAR_NOT_A_NUMBER, BAR_STEP, BARS_DB, bar_decibels, bar_field_text, bar_field_value, bar_gain, bar_height,
+    bar_height_at, bar_says, bar_words,
+};
+pub use chord::{CHORD_LISTS_HINT, ChordMark, chord_prompt, chord_text_room};
 pub use keys::{GridNotes, NOTES_ACROSS, NoteSet, ROOT_WORD, step_number};
+pub use unit::GridUnit;
 #[cfg(test)]
 mod tests;
 
@@ -133,6 +142,25 @@ pub enum GridLayout {
     /// [`NOTES_ACROSS`] cells with its scrollbar, in the keys' size. Its
     /// larger view is a ring or blocks.
     NoteRow,
+    /// One lane of levels as bars on one well, each step of its slot in a
+    /// place of its own, so it never scrolls. A cell's value is its bar's
+    /// height ([`bar_height`]).
+    Bars {
+        /// The well's width on a tile, in grid units.
+        width: u8,
+        /// The well's height, in grid units.
+        height: u8,
+    },
+}
+
+impl GridLayout {
+    /// The well's size in grid units, on the bars layout alone.
+    pub const fn well(self) -> Option<(u8, u8)> {
+        match self {
+            Self::Bars { width, height } => Some((width, height)),
+            _ => None,
+        }
+    }
 }
 
 /// Steps in one block of a rows grid's larger view, which wraps a longer
@@ -280,11 +308,8 @@ impl GridView {
     /// The steps in one row of cells: a block's in the larger view, else
     /// the steps drawn across.
     pub fn columns(&self) -> usize {
-        let most = if self.larger && self.layout == GridLayout::Rows {
-            BLOCK_STEPS
-        } else {
-            u8::MAX
-        };
+        let wraps = matches!(self.layout, GridLayout::Rows | GridLayout::Bars { .. });
+        let most = if self.larger && wraps { BLOCK_STEPS } else { u8::MAX };
         usize::from(self.across.min(most)).max(1)
     }
 
@@ -316,6 +341,9 @@ impl GridView {
         if self.layout == GridLayout::Keys {
             let (width, height) = keys::KEYS_UNITS;
             return Some(Size::new(f32::from(width) * GRID, f32::from(height) * GRID));
+        }
+        if let Some((_, height)) = self.layout.well() {
+            return Some(bars::larger_size(self, height));
         }
         if self.layout == GridLayout::Ring {
             let side = f32::from(self.ring_half_units()) * 2.0 * GRID;
@@ -369,6 +397,7 @@ impl GridView {
                 }
                 bottom += self.under_notes();
             }
+            GridLayout::Bars { .. } => top -= GRID,
             _ => {}
         }
         Rect::new(Point::new(cell.x, top), Size::new(cell.width, bottom - top))
@@ -438,6 +467,9 @@ impl GridView {
         if matches!(self.layout, GridLayout::Keys | GridLayout::NoteRow) {
             let (width, height) = keys::KEYS_UNITS;
             return (width, height + 1);
+        }
+        if let Some((width, height)) = self.layout.well() {
+            return (width, height.saturating_add(1));
         }
         if self.layout == GridLayout::Ring {
             let side = self.ring_half_units().saturating_mul(2);
@@ -518,6 +550,9 @@ impl GridView {
         if self.layout == GridLayout::Keys {
             return keys::key_rect(place.origin, step);
         }
+        if let Some(size) = self.layout.well() {
+            return bars::place(self, place.origin, size, step);
+        }
         let row = f32::from(CELL_UNITS) * GRID;
         let (block, step) = self.in_block(step);
         let start = self.lane_origin(place.origin, lane, block);
@@ -579,6 +614,10 @@ impl GridView {
             let key = keys::key_at(place.origin, point)?;
             return self.in_view(place, data, 0).contains(&key).then_some((0, key));
         }
+        if let Some(size) = self.layout.well() {
+            let bar = bars::bar_at(self, place.origin, size, point)?;
+            return self.in_view(place, data, 0).contains(&bar).then_some((0, bar));
+        }
         let side = f32::from(CELL_UNITS) * GRID;
         let block = ((point.y - place.origin.y) / self.block_pitch()).max(0.0) as usize;
         let block = block.min(self.blocks() - 1);
@@ -610,7 +649,7 @@ impl GridView {
     ) -> Option<usize> {
         let mut view = self.in_view(place, data, lane);
         let (block, _) = self.in_block(from);
-        if self.larger && self.layout == GridLayout::Rows {
+        if self.larger && matches!(self.layout, GridLayout::Rows | GridLayout::Bars { .. }) {
             let start = block * self.columns();
             view = start.min(view.end)..view.end.min(start + self.columns());
         }
@@ -623,6 +662,11 @@ impl GridView {
             // Keys next to each other in pitch are in different rows, so a
             // drag off the keys has no nearest one: it stays where it was.
             return Some(keys::key_at(place.origin, point).unwrap_or(from).min(last));
+        }
+        if self.layout.well().is_some() {
+            // The last place that starts at or before the pointer.
+            let starts = |step: usize| self.cell_rect(place, lane, step).x <= point.x;
+            return Some(view.rev().find(|&step| starts(step)).unwrap_or(block * self.columns()));
         }
         let along = point.x - self.lane_origin(place.origin, lane, block).x;
         Some(if along < 0.0 {
@@ -637,8 +681,11 @@ impl GridView {
     /// Autoscroll steps that way while it is not 0 (panel-widgets.md, Step
     /// grid, Scrolling).
     pub fn beside(&self, place: GridPlace, x: f32) -> i8 {
-        // A ring and keys show every step, so they never scroll.
-        if matches!(self.layout, GridLayout::Ring | GridLayout::Keys) {
+        // A ring, keys, and bars show every step, so they never scroll.
+        if matches!(
+            self.layout,
+            GridLayout::Ring | GridLayout::Keys | GridLayout::Bars { .. }
+        ) {
             return 0;
         }
         let start = self.lane_origin(place.origin, 0, 0).x;
@@ -735,71 +782,13 @@ impl GridView {
     /// clamped there, so drawing above or below the lane gives its ends.
     pub fn value_at(&self, place: GridPlace, (lane, step): (usize, usize), y: f32, inset: f32) -> f32 {
         let cell = self.cell_rect(place, lane, step);
+        if self.layout.well().is_some() {
+            return bars::height_at(cell, y);
+        }
         let top = cell.y + inset;
         let height = (cell.height - 2.0 * inset).max(f32::EPSILON);
         (1.0 - (y - top) / height).clamp(0.0, 1.0)
     }
-}
-
-/// What a grid with chord lists shows while its lane has no entry, in the
-/// empty row under its cells, with `step` the selected cell's, from 0: the
-/// root comes first (p2-modules.md, The chord picker).
-pub fn chord_prompt(step: usize) -> String {
-    format!("Pick a root for step {}", step + 1)
-}
-
-/// What the description of a grid with chord lists adds while its lane has
-/// no entry: where a chord is chosen.
-pub const CHORD_LISTS_HINT: &str = "Tab to the lists below, choose a root.";
-
-/// What a cell of a chord lane draws (panel-widgets.md, Step grid, Cells).
-#[derive(Debug, Clone, PartialEq)]
-pub enum ChordMark {
-    /// A chord: filled, with its short symbol ("Am", "G7") where it fits
-    /// the cell, else its root alone ("F", "Bb", "4").
-    Chord {
-        /// The chord's short symbol.
-        symbol: String,
-        /// Its root alone, which shows where the symbol does not fit.
-        root: String,
-    },
-    /// A Rest: an outline with a short centred bar, so it never looks like
-    /// an empty step.
-    Rest,
-    /// An empty cell that goes on with the chord before it: an outline with
-    /// a thin line through its middle, the tie. A chord this build does not
-    /// know plays as one, so it draws as one.
-    Tie,
-    /// An empty cell that plays nothing: the outline alone.
-    Empty,
-}
-
-impl ChordMark {
-    /// The text a chord's cell shows in a cell `room` world units wide at
-    /// the cell text's size: the symbol where it fits, else the root alone
-    /// where it fits, never cut with "…". `None` for a mark with no text,
-    /// and where not even the root fits, as on the focused tile, which
-    /// draws at Full below the Full step's zoom.
-    pub fn text(&self, room: f32) -> Option<&str> {
-        let fits = |text: &str| crate::scene::text_width(text, crate::tile_text::LABEL_SIZE) <= room;
-        match self {
-            Self::Chord { symbol, .. } if fits(symbol) => Some(symbol.as_str()),
-            Self::Chord { root, .. } if fits(root) => Some(root.as_str()),
-            _ => None,
-        }
-    }
-}
-
-/// The room a chord cell's text has, in world units, where one screen
-/// pixel is `px` world units: the cell's inside, less the selected-cell mark
-/// and its band on each side, which keep their width in screen pixels as
-/// the mark does (the canvas input's `selected_marks`). So every cell shows
-/// the same text whether or not the mark is on it, and the text never
-/// touches the mark at any zoom.
-pub fn chord_text_room(style: &Style, px: f32) -> f32 {
-    let controls = &style.canvas.controls;
-    let side = f32::from(CELL_UNITS) * GRID;
-    side - 2.0 * (controls.cell_inset + (style.canvas.selection.edge + controls.edge) * px)
 }
 
 /// One cell of a step grid.
@@ -898,11 +887,21 @@ pub struct GridData {
     /// says: Value on a grid with none.
     pub shows: crate::GridAttribute,
     /// The names and the root of a keys grid's notes; `None` in any other
-    /// layout, whose cells are steps.
+    /// layout, whose cells are its [`GridUnit`].
     pub notes: Option<GridNotes>,
+    /// What one cell along a lane is called.
+    pub unit: GridUnit,
+    /// The plain gain of each drawn bar, which its words say; empty in any
+    /// other layout, whose cells hold their value itself.
+    pub gains: Vec<f32>,
 }
 
 impl GridData {
+    /// True for a row of level bars, whose cells hold a height in decibels.
+    pub fn is_bars(&self) -> bool {
+        !self.gains.is_empty()
+    }
+
     /// The number step `step` has on this grid, as [`step_number`] says.
     pub fn number(&self, step: usize) -> usize {
         step_number(step, self.notes.is_some())
@@ -1258,6 +1257,12 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
             lines: Vec::new(),
         };
     }
+    if let Some(size) = view.layout.well() {
+        return GridPicture {
+            shapes: bars::shapes(view, data, place, size, style),
+            ..GridPicture::default()
+        };
+    }
     let controls = &style.canvas.controls;
     let inset = controls.cell_inset;
     let mut shapes = Vec::new();
@@ -1267,7 +1272,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
             let inner = view.cell_rect(place, lane, step).expand(-inset);
             let mark = marks.and_then(|marks| marks.get(step));
             match mark {
-                Some(mark) => shapes.extend(chord_shapes(mark, inner, style)),
+                Some(mark) => shapes.extend(chord::shapes(mark, inner, style)),
                 None => shapes.extend(cell_shapes(form, data.shows, cells[step], inner, style)),
             }
             let empty = match mark {
@@ -1427,31 +1432,6 @@ fn tick_shapes(inner: Rect, style: &Style) -> [Shape; 2] {
         Shape::new(band, 0.0, tile, tile, 0.0),
         Shape::new(tick, 0.0, controls.cell_tick, controls.cell_tick, 0.0),
     ]
-}
-
-/// The shapes of one chord cell inside `inner` (panel-widgets.md, Step
-/// grid, Cells): a chord filled in `value`; a Rest, a tie, and an empty
-/// cell outlined in `control_edge`, the Rest with a short centred bar and
-/// the tie with a thin line through its middle, so the three differ by
-/// shape. The marks are in `control_edge`, 3:1 on the tile (`Floor::Mark`).
-fn chord_shapes(mark: &ChordMark, inner: Rect, style: &Style) -> Vec<Shape> {
-    let controls = &style.canvas.controls;
-    let (value, edge) = (style.roles.value, style.surfaces.control_edge);
-    let frame = |fill: Color, border: Color| Shape::new(inner, controls.cell_radius, fill, border, controls.body_edge);
-    let centre = inner.center();
-    let line = |width: f32, height: f32| {
-        let rect = Rect::new(
-            Point::new(centre.x - width / 2.0, centre.y - height / 2.0),
-            Size::new(width, height),
-        );
-        Shape::new(rect, 0.0, edge, edge, 0.0)
-    };
-    match mark {
-        ChordMark::Chord { .. } => vec![frame(value, value)],
-        ChordMark::Rest => vec![empty_cell(inner, style), line(inner.width / 2.0, controls.cell_strip)],
-        ChordMark::Tie => vec![empty_cell(inner, style), line(inner.width, controls.edge)],
-        ChordMark::Empty => vec![empty_cell(inner, style)],
-    }
 }
 
 /// True when `cell` of a lane of `form` draws as a bare slot in the view

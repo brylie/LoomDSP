@@ -205,7 +205,8 @@ Compare the recorded patch and events if the inputs changed. A change to
 library music may obscure a model improvement. Other sets are fresh
 diagnostics of the current build. On a revision without `kudelma review`, use
 `compare` with separately rendered WAVs. The tour reads the library from
-`patch-library/patches`; give `--library DIR` to read another folder.
+`patch-library/patches`, and the patches with an instrument that is held back
+from `examples/held`; give `--library DIR` to read another folder.
 It reads the recordings of [the shared folder](#the-shared-folder-of-recordings)
 when `KUDELMA_REFERENCES` or `--references DIR` names it, and runs the same
 without one.
@@ -426,6 +427,9 @@ only measured.
 |---|---|---|
 | [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/mis.html), Electronic Music Studios, University of Iowa | The collection's own grant of free use in any project | Marimba, fortissimo, played by Andrew Thierauf: C4, E4, G4 and C5 with rubber mallets, C2, C3, C4, C5 and C6 with yarn mallets, and C4 with cord mallets. Violin, arco, fortissimo: E5, G5, A5 and C6 on the E string and E5 on the A string, played by Leonid Iogansen. |
 | [Versilian Community Sample Library](https://versilian-studios.com/vcsl/), Versilian Studios | CC0 | Marimba, struck soft, medium and loud: the files named F1, C2, G2, F3, C4, G4 and F5, which sound an octave higher. They set how the marimba's mallet follows the speed of a blow ([bars and bells](../design/bars-and-bells.md#the-marimba-against-recordings)). They are not in the Iowa list, and no lab command reads them. |
+| [CNSM Dataset](https://doi.org/10.5281/zenodo.18696785), Hugo Pauget Ballesteros | CC BY 4.0 | The bridge admittance of three violins: how fast the body's resonances above 1 kHz die, which sets the decay of the bowed body's small resonances. Its scales and pieces are measured too: how much a held note moves, and the pace and width of the players' vibrato ([bowed string](../design/bowed-string.md)). |
+| [Dataset to: "A Comparative Study of 3D-Printed Cello Bridges. Which One Comes Closest to the Original?"](https://doi.org/10.5281/zenodo.20797149), Montserrat Pàmies-Vilà and Alexander Mayer | CC BY 4.0 | Nothing yet. Kept to measure the cello's bridge later. |
+| [Dataset for the assessment of presence and performance in an augmented reality environment for motor imitation learning: a case-study on violinists](https://doi.org/10.5281/zenodo.8147435), Adriaan Campo, Aleksandra Michałko, Bavo Van Kerrebroeck and Marc Leman | CC BY 4.0 | Nothing yet. Only the labelled motion capture, the analysed data and the scores are kept, to measure how fast the bow moves through strokes and bow changes. |
 
 The tour reads and plays the left channel of each reference.
 

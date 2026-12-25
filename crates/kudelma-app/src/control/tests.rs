@@ -279,7 +279,7 @@ fn a_scripted_bracket_follows_a_cable() {
             .map(|(id, _)| *id)
             .expect("a tile with that name")
     };
-    let (saw, filter) = (named(&ui, "Saw"), named(&ui, "SVF"));
+    let (saw, filter) = (named(&ui, "Saw"), named(&ui, "Multimode Filter"));
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![saw])));
     ui.redraw();
     run_ui(&mut ui, r#"{"cmd": "key", "key": "]"}"#).unwrap();
@@ -1784,7 +1784,7 @@ fn a_script_reads_the_typed_field_from_the_snapshot() {
         .app_mut()
         .send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
     ui.redraw();
-    // The SVF's tile is tall with its face: its knob may be below the view.
+    // The Multimode Filter's tile is tall with its face: its knob may be below the view.
     ui.centre_on(id.0);
     ui.redraw();
     let at = ui.control(id.0, "cutoff");
@@ -3097,7 +3097,7 @@ fn open_keeps_load_notes_in_the_status_line() {
     let noted = dir.join("noted.ron");
     std::fs::write(
         &noted,
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})])"#,
     )
     .unwrap();
     let line = serde_json::json!({ "cmd": "open", "path": noted }).to_string();

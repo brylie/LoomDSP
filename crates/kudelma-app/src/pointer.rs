@@ -584,8 +584,11 @@ impl App {
         };
         let target = crate::targets::name(self.session.controller.graph(), &self.session.hierarchy, part)?;
         // A step grid's cell is checked as the canvas checks it: a number
-        // from 0 to 1, not a parameter's value.
+        // from 0 to 1, or decibels on a bar, not a parameter's value.
         let reason = match grid_cell {
+            Some(_) if self.grid_is_bars(typed.module, typed.widget) => {
+                kudelma_canvas::bar_field_value(&typed.text).err().map(str::to_string)
+            }
             Some(_) => kudelma_canvas::cell_value(&typed.text).err().map(str::to_string),
             None => self.typed_check(typed.module, typed.widget, &typed.text).err(),
         };

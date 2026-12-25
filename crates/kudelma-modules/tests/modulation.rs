@@ -718,19 +718,10 @@ fn divide_returns_to_base_n_and_offset() {
         );
         let controller = &mut rig.parts.controller;
         let phase = controller.add_module(&phase::PHASE).unwrap();
-        let triggers = controller.add_module(&phase::PHASE_TRIGGER).unwrap();
         controller
             .connect_ports(
                 phase,
-                output!(phase::PHASE, "phase"),
-                triggers,
-                input!(phase::PHASE_TRIGGER, "phase"),
-            )
-            .unwrap();
-        controller
-            .connect_ports(
-                triggers,
-                output!(phase::PHASE_TRIGGER, "trigger"),
+                output!(phase::PHASE, "trigger"),
                 rig.sink,
                 input!(logic::DIVIDE, "clock"),
             )
@@ -1491,7 +1482,7 @@ fn a_full_queue_leaves_the_assignment_unchanged() {
     assert_eq!(*parts.controller.graph().assignment(id).unwrap(), before);
 }
 
-/// Phase Scale reads a modulated `multiply` per frame: a depth of 1 on a
+/// Phase Ratio reads a modulated `multiply` per frame: a depth of 1 on a
 /// source of 1 takes `multiply` from its base of 1 to its top of 16.
 #[test]
 fn phase_scale_follows_a_modulated_multiply() {

@@ -7,11 +7,10 @@
 // and has two throws in each wave. No gate is used.
 //
 // Try Shape at Sine: the hand swings evenly, and the throws are soft. A faster hand is
-// louder, as a real one is. Try Instrument: the same hand shakes a tambourine or
-// sleigh bells.
+// louder, as a real one is. Try Instrument: the same hand shakes sleigh bells.
 //
-// A hand on an LFO has no accents. For a rhythm with light and strong strokes, see
-// Shaken groove.
+// A hand on an LFO has no accents. For a rhythm with light and strong strokes, play
+// the shaker with a gate and a Velocity from a sequencer.
 Patch(
     version: 1,
     metadata: Metadata(

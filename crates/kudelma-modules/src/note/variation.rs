@@ -150,7 +150,7 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
             "velocity",
             "Velocity",
             "Lowers each note's velocity by up to this share.",
-            0.0,
+            0.25,
         ),
         ParamSpec {
             name: "scale_steps",
@@ -170,15 +170,15 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Variation::new(config.sample_rate))),
     panel: Panel::new(
-        18,
+        19,
         9,
         &[
-            Widget::face(0, 0, 18, 6, &picture::VARIATION_FACE),
+            Widget::face(0, 0, 19, 6, &picture::VARIATION_FACE),
             Widget::knob(0, 6, "chance"),
             Widget::knob(3, 6, "delay"),
             Widget::knob(6, 6, "velocity"),
-            Widget::number(9, 6, "scale_steps").wide(4),
-            Widget::number(13, 6, "seed"),
+            Widget::number(9, 6, "scale_steps").wide(5),
+            Widget::number(14, 6, "seed"),
         ],
     ),
     displays: &[],

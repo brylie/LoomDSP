@@ -1,8 +1,9 @@
 // Run from site/ with a built kudelma-app. The app draws the same panel it opens
 // in a new patch, at twice the resolution for high-density screens.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { helpFiles } from "../src/lib/help-files.js";
 
 const app = process.argv[2] ?? "../target/debug/kudelma-app";
 const output = "public/images/modules";
@@ -19,8 +20,8 @@ function render(id) {
     "--screenshot", join(output, `${id}.png`)], { stdio: "inherit" });
 }
 
-for (const file of readdirSync("../docs/modules")) {
-  if (!file.startsWith("core.") || !file.endsWith(".md") || file.startsWith("core.role.")) continue;
+for (const file of helpFiles("../docs/modules")) {
+  if (file.startsWith("core.role.")) continue;
   const id = file.slice(0, -3);
   console.log(`Drawing ${id}`);
   render(id);

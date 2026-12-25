@@ -210,7 +210,7 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// the fall as a reset does, and a clock on it would drop the ball again
 /// before it lands, so it keeps its normal: the Transport starting drops it once.
 /// Pendulum's release is the same: the Transport starting lets the arms go
-/// once, and they swing. Attractor's and Iterated Map's phases keep their
+/// once, and they swing. Attractor's and Chaos Steps's phases keep their
 /// normal too: their own phase at Rate moves them steadily, where a driven
 /// phase would jump back and forth.
 /// The Chaotic Source keeps its own phase and leaves Sync unpatched: a slow

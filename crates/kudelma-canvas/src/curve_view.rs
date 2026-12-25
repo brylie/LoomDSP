@@ -3,6 +3,7 @@
 //! draw them. The geometry takes a rectangle, not a tile, so the editor host
 //! and pointer code can place a curve anywhere with the same mapping.
 
+use crate::face::handle::Outline;
 use crate::scene::GRID;
 use crate::stats::{Counter, count};
 use crate::trace::Segment;
@@ -413,37 +414,22 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
         lines.extend(expand_mark(mark, style));
     }
     let side = controls.curve_point;
-    // A handle's edge is drawn inside its square, so a handle is wider by
-    // its edge on each side, and its fill is as wide as a dot.
-    let handle = side + 2.0 * controls.handle_edge_width;
-    let gaps = data.points.len().saturating_sub(1).max(1) as f32;
-    let roomy = layout.area.width / gaps >= controls.curve_point_room;
-    let square = |centre: Point, side: f32| {
-        Rect::new(
-            Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
-            Size::new(side, side),
-        )
+    let roomy = shows_points(data, layout, style);
+    let points = data.points.iter().filter(|_| roomy).map(|&at| layout.to_world(at));
+    let mut over: Vec<Shape> = if signal.is_some() {
+        // A point the module plays is a handle: square, in the value colour,
+        // with a handle's gap.
+        points
+            .flat_map(|centre| point_outline(centre, style).mark(style.surfaces.well, style))
+            .collect()
+    } else {
+        points
+            .map(|centre| {
+                let dot = Outline::centred(centre, [side; 2], side * 0.5);
+                Shape::new(dot.rect, dot.radius, colour, colour, 0.0)
+            })
+            .collect()
     };
-    let mut over: Vec<Shape> = data
-        .points
-        .iter()
-        .filter(|_| roomy)
-        .map(|&at| {
-            let centre = layout.to_world(at);
-            match signal {
-                // A point the module plays is a handle: square, in the value
-                // colour, with a handle's edge.
-                Some(_) => Shape::new(
-                    square(centre, handle),
-                    0.0,
-                    style.roles.value,
-                    controls.handle_edge,
-                    controls.handle_edge_width,
-                ),
-                None => Shape::new(square(centre, side), side * 0.5, colour, colour, 0.0),
-            }
-        })
-        .collect();
     // Each marker's flag on its stem, in the dim text colour, over the line.
     let dim = style.surfaces.text_dim;
     for place in flag_places(data, layout, style) {
@@ -455,6 +441,18 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
         }
     }
     CurvePicture { shapes, lines, over }
+}
+
+/// True while a curve's points lie far enough apart to be drawn.
+pub(crate) fn shows_points(data: &CurveData, layout: &CurveLayout, style: &Style) -> bool {
+    let gaps = data.points.len().saturating_sub(1).max(1) as f32;
+    layout.area.width / gaps >= style.canvas.controls.curve_point_room
+}
+
+/// The shape of a point the module plays, at `centre`: a square, as each is
+/// a corner of the line.
+pub(crate) fn point_outline(centre: Point, style: &Style) -> Outline {
+    Outline::centred(centre, [style.canvas.controls.curve_point; 2], 0.0)
 }
 
 /// The expand mark in square `mark`: two arrows from the middle out to

@@ -5,6 +5,28 @@ use super::{DbSpan, ParamSpec};
 use crate::descriptor::lint::is_blank;
 
 impl ParamSpec {
+    /// Checks the choices held back ([`ParamSpec::held_back`]): each is a
+    /// place the parameter has, given once, no count filters the choices,
+    /// and the default is offered unless nothing is.
+    fn check_held_back(&self) -> Result<(), String> {
+        let held = self.options.held_back;
+        let count = self.options.choices.len();
+        let why = if held.is_empty() {
+            return Ok(());
+        } else if self.options.count_choices.is_some() {
+            "a count already picks which choices it offers"
+        } else if held.iter().any(|&place| place as usize >= count) {
+            "a place held back has no choice name"
+        } else if (1..held.len()).any(|at| held[..at].contains(&held[at])) {
+            "a place is held back twice"
+        } else if !self.offered_choices().contains(&self.default_text().as_str()) {
+            "the default is held back while another choice is offered"
+        } else {
+            return Ok(());
+        };
+        Err(format!("parameter `{}`: {why}", self.name))
+    }
+
     /// Checks the choice names: only on a whole-number parameter, one per
     /// value, and none empty. Checks centred words too: only on a range from
     /// below 0 to above it, with no names, and no word empty. Checks a value
@@ -13,23 +35,27 @@ impl ParamSpec {
     /// words, percent, or decibel mapping beside it. Checks a value that
     /// reads in whole units ([`ParamSpec::reads_whole`]): it has a unit and
     /// a word for one, none of the other kinds of text, and no names. The
-    /// registry runs this check.
+    /// registry runs this check. Checks the choices held back too.
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
+        self.check_held_back()?;
+        let decibels = self.options.mapping.reads_in_decibels();
         let other_text = self.options.centred.is_some()
             || self.options.mix_words.is_some()
             || self.options.db_span.is_some()
             || self.options.whole_one.is_some()
             || self.reads_as_percent()
-            || self.options.mapping.reads_in_decibels()
             || !self.options.choices.is_empty();
-        if self.options.note_name && other_text {
+        if self.options.note_name && (other_text || decibels) {
             return problem("a value that reads as a note has no other kind of text or names");
         }
+        // A gain in decibels may have a word for 0, in place of its "−∞ dB".
         if let Some(word) = self.options.zero_word
             && (is_blank(word) || !(self.min <= 0.0 && self.max >= 0.0) || self.options.note_name || other_text)
         {
-            return problem("a word for 0 needs a range that holds 0, no other kind of text, and no names");
+            return problem(
+                "a word for 0 needs a range that holds 0, no other kind of text but decibels, and no names",
+            );
         }
         if let Some(one) = self.options.whole_one {
             if is_blank(self.unit) || is_blank(one) {

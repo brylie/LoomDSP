@@ -2,19 +2,20 @@
 // version can become the patch behind a Start button.
 import { phrase } from "./phrases.mjs";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { helpFiles } from "../src/lib/help-files.js";
 
 const cli = process.argv[2] ?? "../target/debug/kudelma";
 const shared = {
   "core.struct.input": "ports",
   "core.struct.output": "ports",
-  "core.mix.join": "stereo",
-  "core.mix.split": "stereo",
+  "core.mix.stereo-join": "stereo",
+  "core.mix.stereo-split": "stereo",
 };
 mkdirSync("public/examples", { recursive: true });
 
-for (const file of readdirSync("../docs/modules")) {
-  if (!file.startsWith("core.") || !file.endsWith(".md") || file.startsWith("core.role.")) continue;
+for (const file of helpFiles("../docs/modules")) {
+  if (file.startsWith("core.role.")) continue;
   const id = file.slice(0, -3);
   const md = readFileSync(`../docs/modules/${file}`, "utf8").replaceAll("\r\n", "\n");
   const source = md.match(/^```ron example\n([\s\S]+?)^```$/m)?.[1];

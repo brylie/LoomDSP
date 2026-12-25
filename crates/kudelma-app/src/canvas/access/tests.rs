@@ -31,6 +31,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
             data,
             spoken: Vec::new(),
             first: 0,
+            sounding: None,
         },
     )
 }
@@ -139,4 +140,36 @@ fn a_readout_adds_only_the_attributes_that_are_set() {
     assert!(set.starts_with("Snare, step 6 of 16, off, chance 50%, accent"), "{set}");
     assert!(!set.contains("repeat"), "{set}");
     assert_eq!(said(16), None, "no such step");
+}
+
+/// A grid whose cells are partials never says "step": not in a cell's name,
+/// the readout, a lane's summary, what is in view, or its scrollbar.
+#[test]
+fn a_grid_of_partials_never_says_step() {
+    let cells = |form, count| {
+        let (mut view, mut cells) = one_lane("Level", form, vec![GridCell::new(true, 0.75); count]);
+        view.scrolls = true;
+        cells.data.unit = kudelma_canvas::GridUnit::Partial;
+        (view, cells)
+    };
+    let (view, mut values) = cells(LaneForm::Values, 64);
+    values.first = 16;
+    assert_eq!(cell_name("Level", &values.data, 0, 2), "Level, partial 3 of 64");
+    assert_eq!(
+        cell_readout(&view, &values, 0, 2).as_deref(),
+        Some("Level, partial 3 of 64, 0.75")
+    );
+    assert_eq!(grid_text(&view, &values), "Level: Values set on 64 of 64 partials.");
+    assert_eq!(
+        showing(&values, 16, 0).as_deref(),
+        Some("Showing partials 17 to 32 of 64")
+    );
+    assert_eq!(bar_words(&values, 16), "Partials 17 to 32 of 64");
+    assert_eq!(bar_name("Levels", values.data.unit), "Levels partials");
+    values.first = 64;
+    assert_eq!(showing(&values, 16, 0).as_deref(), Some("No partials in view"));
+    let (_, few) = cells(LaneForm::Gates, 2);
+    assert_eq!(lane_summary(LaneForm::Gates, &few, 0), "Partials on: 1, 2 of 2");
+    let (_, many) = cells(LaneForm::Gates, 12);
+    assert_eq!(lane_summary(LaneForm::Gates, &many, 0), "12 of 12 partials on");
 }

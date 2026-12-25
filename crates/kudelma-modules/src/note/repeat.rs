@@ -94,8 +94,8 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
         .shown_when("time_mode", &[1]),
         whole("repeats", "Repeats", "How many repeats each note gets.", 1.0, 16.0, 4.0).shown_when("pattern", &[0, 2]),
         ParamSpec {
-            name: "velocity",
-            label: "Velocity",
+            name: "repeat_velocity",
+            label: "Repeat velocity",
             description: "Each repeat's velocity, as a share of the one before.",
             min: 0.0,
             max: 1.0,
@@ -155,9 +155,11 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
             // (module-faces.md, A choice as a handle's twin).
             Widget::knob(0, 12, "time"),
             Widget::select(0, 12, "note").wide(7).captioned("Time"),
-            Widget::knob(7, 12, "velocity"),
-            Widget::knob(11, 12, "ratio"),
-            Widget::knob(15, 12, "gate_length"),
+            // Repeat velocity stands last, with room for its long name when
+            // Ratio is hidden and the row closes up.
+            Widget::knob(7, 12, "gate_length"),
+            Widget::knob(10, 12, "ratio"),
+            Widget::knob(15, 12, "repeat_velocity"),
         ]),
     displays: &[],
     data: &[own_scale_slot(
@@ -313,7 +315,7 @@ impl Repeat {
     const TIME: usize = param_index!(REPEAT, "time");
     const NOTE: usize = param_index!(REPEAT, "note");
     const REPEATS: usize = param_index!(REPEAT, "repeats");
-    const VELOCITY: usize = param_index!(REPEAT, "velocity");
+    const VELOCITY: usize = param_index!(REPEAT, "repeat_velocity");
     const RATIO: usize = param_index!(REPEAT, "ratio");
     const SCALE_STEPS: usize = param_index!(REPEAT, "scale_steps");
     const GATE_LENGTH: usize = param_index!(REPEAT, "gate_length");

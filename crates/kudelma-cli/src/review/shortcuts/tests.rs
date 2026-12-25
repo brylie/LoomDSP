@@ -61,16 +61,16 @@ fn a_control_edit_needs_its_exact_text() {
     assert!(report.cases.is_empty());
 }
 
-/// The two library patches the tour edits hold the text of their edit
+/// The two patches the tour edits hold the text of their edit
 /// exactly once, so the trial versions are made.
 #[test]
 fn the_library_patches_hold_the_text_to_edit() {
-    let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/held");
     for (file, text) in [
         ("six-bowed-strings-one-tune.ron", "\"instrument\": \"Violin\""),
         ("shaken-groove.ron", "\"level3\": 0.8"),
     ] {
-        let patch = std::fs::read_to_string(library.join(file)).unwrap();
+        let patch = std::fs::read_to_string(folder.join(file)).unwrap();
         assert_eq!(patch.matches(text).count(), 1, "{file}");
     }
 }

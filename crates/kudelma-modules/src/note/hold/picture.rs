@@ -101,5 +101,6 @@ pub(super) static HOLD_FACE: FaceSpec = FaceSpec {
         choice_place: Some(note_place),
         own_scale: None,
         rows: true,
+        lifted: true,
     }),
 };

@@ -400,6 +400,80 @@ class ArchiveTests(StoreTestCase):
         self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], first)
         self.assertEqual(first, 5)
 
+    def add_lines(self, *uuids, end="\n"):
+        """Append one user record per UUID to the transcript."""
+        with open(self.transcript, "a", encoding="utf-8") as handle:
+            for uuid in uuids:
+                handle.write(json.dumps({"sessionId": SESSION, "type": "user", "uuid": uuid,
+                                         "timestamp": iso(time.time()), "message": {"role": "user", "content": "x"}}) + end)
+
+    def test_import_reads_only_what_was_added(self):
+        """A second import reads the new lines of a grown transcript, and nothing of an old one."""
+        devtel.import_all(quiet=True)
+        read = []
+        real = devtel.new_lines
+
+        def spy(path, offset, limit):
+            for data, position in real(path, offset, limit):
+                read.append((path, data))
+                yield data, position
+
+        self.add_lines("n1", "n2")
+        with mock.patch.object(devtel, "new_lines", spy):
+            devtel.import_all(quiet=True)
+            grown = [data for path, data in read if path == self.transcript]
+            self.assertEqual(len(grown), 1)
+            self.assertEqual([json.loads(line)["uuid"] for line in grown[0].splitlines()], ["n1", "n2"])
+            read.clear()
+            devtel.import_all(quiet=True)
+            self.assertEqual([path for path, _data in read if path == self.transcript], [])
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 7)
+        rows = self.query("select distinct source_file as path from claude_records")
+        self.assertEqual(rows, [{"path": self.transcript}])
+
+    def test_a_touched_transcript_is_looked_at_once(self):
+        """A file with a new time and no new lines adds nothing, and the next import does not open it."""
+        devtel.import_all(quiet=True)
+        os.utime(self.transcript, (1, 1))
+        devtel.import_all(quiet=True)
+        self.assertEqual(devtel.changed_files("claude", [self.transcript]), [])
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 5)
+
+    def test_import_takes_a_half_written_line_once_it_is_whole(self):
+        """A last line that is still being written waits for the next import, and is not lost."""
+        devtel.import_all(quiet=True)
+        self.add_lines("n1")
+        record = json.dumps({"sessionId": SESSION, "type": "user", "uuid": "n2", "message": {"role": "user", "content": "x"}})
+        with open(self.transcript, "a", encoding="utf-8") as handle:
+            handle.write(record[:40])
+        devtel.import_all(quiet=True)
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 6)
+        with open(self.transcript, "a", encoding="utf-8") as handle:
+            handle.write(record[40:])
+        devtel.import_all(quiet=True)
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 7)
+        with open(self.transcript, "a", encoding="utf-8") as handle:
+            handle.write("\n")
+        self.add_lines("n3")
+        devtel.import_all(quiet=True)
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 8)
+
+    def test_small_batches_give_the_same_rows(self):
+        """Reading a transcript in many batches loses no line and leaves no copy behind."""
+        self.add_lines("n1", "n2", "n3")
+        with mock.patch.object(devtel, "IMPORT_BATCH_BYTES", 300):
+            devtel.import_all(quiet=True)
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 8)
+        self.assertFalse(os.path.exists(os.path.join(devtel.store_dir(), "import-batch")))
+
+    def test_a_shorter_transcript_is_read_from_its_start(self):
+        """A file written again gives its new records, and the old rows stay."""
+        devtel.import_all(quiet=True)
+        os.truncate(self.transcript, 0)
+        self.add_lines("n1")
+        devtel.import_all(quiet=True)
+        self.assertEqual(self.query("select count(*) as n from claude_records")[0]["n"], 6)
+
     def test_archive_keeps_metadata_not_content(self):
         """Prompts, replies, and tool output are not stored (ADR-0048)."""
         devtel.import_all(quiet=True)

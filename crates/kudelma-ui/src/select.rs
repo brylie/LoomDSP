@@ -101,6 +101,9 @@ pub struct Select {
     /// The option with a rule above it in the open list, or none
     /// ([`Select::separator_before`]).
     pub(crate) separator: Option<usize>,
+    /// What each option stands for, told to the app in place of its row, or
+    /// empty for the row itself ([`Select::standing_for`]).
+    pub(crate) places: Arc<[usize]>,
 }
 
 /// The lines under the options' labels in an open list ([`Select::notes`]).
@@ -138,7 +141,17 @@ impl Select {
             notes: None,
             prompt: None,
             separator: None,
+            places: Arc::new([]),
         }
+    }
+
+    /// Tells the app `places[row]` when row `row` is chosen, in place of the
+    /// row. For a list that leaves some choices out: a pick means what its row
+    /// says, even when the app's value has moved since the list was laid out.
+    #[must_use]
+    pub fn standing_for(mut self, places: &[usize]) -> Self {
+        self.places = places.into();
+        self
     }
 
     /// Makes it a cell of a grid (ui-layer.md, section 6, rule 12, In a
@@ -661,7 +674,7 @@ impl<A: crate::App> crate::Panels<'_, A> {
     /// after another failed (section 5, rule 18, the step's start).
     pub(crate) fn choose_option(&self, id: &UiId, select: &Select, index: usize) {
         if (select.chosen != Some(index) || select.from.is_some())
-            && let Some(message) = self.app.chose(id, index)
+            && let Some(message) = self.app.chose(id, select.places.get(index).copied().unwrap_or(index))
         {
             self.waker.send(message);
         }
