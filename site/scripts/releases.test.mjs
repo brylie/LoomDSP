@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { readRelease, releasesUrl, selectRelease } from "../src/lib/releases.js";
+import { readDownloads, releasesUrl, selectRelease, systems } from "../src/lib/releases.js";
 
 const marker = "<!-- kudelma-downloads: written by the release workflow -->";
 
@@ -85,12 +87,53 @@ test("only workflow notes supply signing status", () => {
   }
 });
 
+/** The page names every system, in one order, whatever the release holds. */
+test("each system has an entry, and one without a file says why", () => {
+  const names = (downloads) => systems(downloads).map((entry) => entry.system);
+  const notes = (downloads) => systems(downloads).map((entry) => entry.note);
+  const partial = { release: selectRelease([release("0.1.0")]), unreleased: false };
+  for (const downloads of [partial, { unreleased: true }, { unreleased: false }]) {
+    assert.deepEqual(names(downloads), ["macOS", "Linux", "Windows"]);
+    assert.deepEqual(systems(downloads).map((entry) => Boolean(entry.experimental)), [false, false, true]);
+  }
+  assert.equal(notes(partial)[2], "Not in this release");
+  assert.deepEqual(notes({ unreleased: true }), Array(3).fill("Coming with 0.1"));
+  assert.deepEqual(notes({ unreleased: false }), Array(3).fill("See the releases page"));
+});
+
+/** A list that cannot be read must not say that the first release is still to come. */
+test("only an empty list means that nothing is released", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "releases-")), "list.json");
+  const read = (text) => {
+    writeFileSync(path, text);
+    return readDownloads(path);
+  };
+  assert.equal(read("[]").unreleased, true);
+  assert.equal(read(JSON.stringify([{ ...release("0.1.0"), draft: true }])).unreleased, true);
+  assert.equal(read(JSON.stringify([{ ...release("0.1.0"), assets: [] }])).unreleased, false);
+  assert.equal(read("null").unreleased, false);
+  assert.equal(read("not json").unreleased, false);
+  assert.equal(readDownloads("").unreleased, false);
+});
+
 /** Check the static HTML that Pages serves, including the offline build. */
-test("Get Kudelma offers the published files or the releases page", () => {
+test("the download section offers the published files or the releases page", () => {
   const html = readFileSync("dist/index.html", "utf8");
   const section = html.split('id="get"')[1].split("</section>")[0];
-  const current = readRelease();
+  const downloads = readDownloads();
+  const current = downloads.release;
   assert.ok(section.includes("#install-and-run") && section.includes("#build-from-source"));
+  // One entry per system, in order. An entry without a file has no button.
+  const entries = section.split("<li").slice(1);
+  assert.equal(entries.length, 3);
+  for (const [i, { system, file, note }] of systems(downloads).entries()) {
+    assert.ok(entries[i].includes(system));
+    assert.equal(entries[i].includes("Download for"), Boolean(file), system);
+    if (note) assert.ok(entries[i].includes(note), `${system}: ${note}`);
+  }
+  assert.ok(entries[2].includes("Experimental"));
+  assert.ok(html.split("</nav>")[0].includes('href="/Kudelma/#get"'), "the main menu links to the downloads");
+  assert.ok(html.split('id="play"')[1].split("</section>")[0].includes("macOS and Linux"));
   if (!current) {
     assert.ok(section.includes(`href="${releasesUrl}"`));
     assert.ok(!section.includes("/releases/download/"));
@@ -102,7 +145,5 @@ test("Get Kudelma offers the published files or the releases page", () => {
     assert.ok(section.includes(`href="${file.browser_download_url}"`));
     assert.ok(section.includes((file.size / 1_000_000).toFixed(1) + " MB"));
   }
-  for (const words of ["The Windows download is experimental", "Experimental and unsigned"]) {
-    assert.equal(section.includes(words), Boolean(current.windows), words);
-  }
+  assert.equal(section.includes("The Windows download is experimental"), Boolean(current.windows));
 });
