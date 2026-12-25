@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Kudelma
+GenericName=Modular Synthesizer
+Comment=Build instruments and effects from modules, and play them live
+Icon=io.github.brylie.kudelma
+TryExec=@TRYEXEC@
+Exec=@EXEC@
+Terminal=false
+Categories=AudioVideo;Audio;Midi;Music;
+Keywords=synth;synthesizer;modular;patch;sound;MIDI;
+StartupWMClass=io.github.brylie.kudelma

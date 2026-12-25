@@ -57,12 +57,39 @@ export function selectRelease(releases) {
   })[0];
 }
 
-/** Local builds can work offline. Pages supplies a snapshot outside the public directory. */
-export function readRelease(path = process.env.KUDELMA_RELEASES_FILE) {
-  if (!path) return;
+/**
+ * Read the release to offer, and whether the project has published any.
+ * Only a list that was read and is empty means "nothing yet": a missing or
+ * broken list must never announce a first release that is already out.
+ * Local builds can work offline. Pages supplies a snapshot outside the public directory.
+ */
+export function readDownloads(path = process.env.KUDELMA_RELEASES_FILE) {
+  if (!path) return { unreleased: false };
   try {
-    return selectRelease(JSON.parse(readFileSync(path, "utf8")));
+    const releases = JSON.parse(readFileSync(path, "utf8"));
+    return {
+      release: selectRelease(releases),
+      unreleased: Array.isArray(releases) && !releases.some((item) => item?.draft === false),
+    };
   } catch (error) {
     console.warn("Cannot read the release list. Linking to GitHub Releases.", error.message);
+    return { unreleased: false };
   }
+}
+
+/**
+ * The systems the page always names, in this order. An entry without a file
+ * says why in words, so the page never shows a button that does nothing.
+ */
+export function systems({ release, unreleased }) {
+  const missing = release ? "Not in this release" : unreleased ? "Coming with 0.1" : "See the releases page";
+  return [
+    { system: "macOS", processor: "Apple silicon (M1 or newer)", file: release?.mac, note: release?.signature },
+    { system: "Linux", processor: "64-bit Intel or AMD", file: release?.linux },
+    // ADR-0102: experimental until a person has checked it on a Windows computer.
+    {
+      system: "Windows", processor: "64-bit Intel or AMD", file: release?.windows, experimental: true,
+      note: "Unsigned",
+    },
+  ].map((entry) => ({ ...entry, note: entry.file ? entry.note : missing }));
 }
