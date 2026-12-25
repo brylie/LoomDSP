@@ -29,9 +29,9 @@ ID `core.role.filter` · Version 1
 
 ## Modules that fill this role
 
+- [Gentle Filter](core.filter.gentle.md)
 - [Ladder](core.filter.ladder.md)
-- [One-Pole](core.filter.one-pole.md)
-- [SVF](core.filter.multimode.md)
+- [Multimode Filter](core.filter.multimode.md)
 - [Slope Filter](core.filter.slope.md)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

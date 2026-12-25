@@ -91,5 +91,5 @@ Euclidean Rhythm's face is a ring of steps: a hit is a filled yellow mark, a res
 
 - [Euclidean rhythms](../learn/euclidean-rhythms.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

@@ -43,7 +43,7 @@ Patch(
     metadata: Metadata(name: "Feedback Loop"),
     modules: [
         PatchModule(id: 1, kind: "core.osc.sine@1"),
-        PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {"factor": 0.15}),
+        PatchModule(id: 2, kind: "core.level.depth-offset@1", params: {"depth": 0.15}),
         PatchModule(id: 3, kind: "core.route.one-sample-delay@1"),
         PatchModule(id: 4, kind: "core.math.add@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),

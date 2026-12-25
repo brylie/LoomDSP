@@ -4,7 +4,7 @@ use super::*;
 use kudelma_core::param;
 use kudelma_modules::filter;
 
-/// A patch with one filter, SVF, at the top, and `extra` fields.
+/// A patch with one filter, Multimode Filter, at the top, and `extra` fields.
 fn flat(params: &str, extra: &str) -> Patch {
     Patch::from_ron(&format!(
         r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
@@ -37,7 +37,10 @@ fn the_front_panel_exposes_as_a_sub_patch_does() {
     let file = flat("", "");
     let (mut controller, mut hierarchy) = load(&file);
     assert_eq!(expose(&controller, &mut hierarchy, 1, "cutoff"), "Cutoff");
-    assert_eq!(expose(&controller, &mut hierarchy, 2, "cutoff"), "SVF 2 Cutoff");
+    assert_eq!(
+        expose(&controller, &mut hierarchy, 2, "cutoff"),
+        "Multimode Filter 2 Cutoff"
+    );
     hierarchy.sync(&mut controller).unwrap();
     for read in [true, false] {
         if !read {
@@ -66,10 +69,10 @@ fn the_front_panel_exposes_as_a_sub_patch_does() {
     assert_eq!(hierarchy.surface_tile(&ModulePath::root()), Some(FRONT_PANEL));
     let saved = written(&hierarchy, &controller, &file.metadata);
     let (_, again) = load(&Patch::from_ron(&text(&saved)).unwrap());
-    assert_eq!(names(&again), ["Cutoff", "SVF 2 Cutoff"]);
+    assert_eq!(names(&again), ["Cutoff", "Multimode Filter 2 Cutoff"]);
     assert!(hierarchy.unexpose(&ModulePath::root(), 1, &ItemRef::param("cutoff")));
     assert!(!hierarchy.unexpose(&ModulePath::root(), 1, &ItemRef::param("cutoff")));
-    assert_eq!(names(&hierarchy), ["SVF 2 Cutoff"]);
+    assert_eq!(names(&hierarchy), ["Multimode Filter 2 Cutoff"]);
 }
 
 /// A file can put one parameter on the front panel under two names. Taking

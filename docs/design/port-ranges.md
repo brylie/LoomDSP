@@ -19,7 +19,7 @@ Each port says what range of values it usually carries, so the app can tell the 
 
 > My Constant feeds the oscillator's pitch input, and the sound jumped ten octaves. I want the inspector to tell me that the cable carries 0 to 10 while the input expects about -0.5 to 0.5, and to offer a one-click fix. I do not want the module to change itself behind my back.
 
-Every cable is `f32` and polymorphic (ADR-0007). That freedom is the point, but today the only way to see what a cable carries is a scope. The signal type gives a convention ("audio is about -1 to 1"), and many outputs do not follow it: a Constant set to 5 sends 5, and a Scale with a factor of 4 sends -4 to 4.
+Every cable is `f32` and polymorphic (ADR-0007). That freedom is the point, but today the only way to see what a cable carries is a scope. The signal type gives a convention ("audio is about -1 to 1"), and many outputs do not follow it: a Constant set to 5 sends 5, and a Depth and Offset with a depth of 4 sends -4 to 4.
 
 During the control ranges discussion ([#122](https://github.com/brylie/LoomDSP/issues/122)), the question came up: could modules publish their output ranges, so connected modules configure themselves? This spec answers: publish ranges as hints (Tier 1), estimate them through the graph for information (Tier 2), and offer suggestions the player accepts with a click (Tier 3). Never reconfigure a module automatically. Rule 13 explains why.
 

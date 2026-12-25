@@ -42,6 +42,7 @@ fn a_tracked_handle_stays_under_the_pointer() {
         x: 0.4,
         y: 0.5,
         shown: true,
+        lifted: false,
     };
     let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
     let selected = BTreeSet::from([1]);

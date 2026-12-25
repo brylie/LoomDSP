@@ -98,6 +98,7 @@ pub fn handle_place(hz: f32, shown: bool) -> HandlePlace {
         x: from + (to - from) * seconds / SECONDS,
         y: 1.0 - beat_y(hz, seconds),
         shown,
+        lifted: false,
     }
 }
 

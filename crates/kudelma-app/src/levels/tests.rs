@@ -927,7 +927,7 @@ fn surface_and_inner_controls_move_together_and_undo_as_one() {
 }
 
 /// The nested example with the Filter's exposed cutoff range narrowed to
-/// 200 to 2000 Hz, inside the SVF's own 20 to 20000 Hz.
+/// 200 to 2000 Hz, inside the Multimode Filter's own 20 to 20000 Hz.
 fn narrowed_nested() -> App {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
@@ -1476,8 +1476,8 @@ fn the_range_note_names_the_span_midi_sweeps() {
             subpatches: {
                 "amp": SubPatch(
                     metadata: Metadata(name: "Amp"),
-                    modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1")],
-                    exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-1.0, 1.0)))],
+                    modules: [PatchModule(id: 1, kind: "core.level.depth-offset@1")],
+                    exposed: [Exposed(name: "gain", module: 1, param: "depth", range: Some((-1.0, 1.0)))],
                 ),
             },
             modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("amp"))],
@@ -1490,7 +1490,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
         .nodes()
         .find(|(_, n)| n.descriptor.id == level::SCALE.id)
         .unwrap();
-    let gain = param!(level::SCALE, "factor").index();
+    let gain = param!(level::SCALE, "depth").index();
     let spec = node.descriptor.params[gain];
     let control = kudelma_core::MidiControl {
         channel: 0,
@@ -1981,7 +1981,7 @@ fn listed(ui: &mut Ui) -> Vec<&'static str> {
 #[test]
 fn the_browser_leaves_out_what_adding_refuses() {
     let mut ui = Ui::with_app(nested_app());
-    let all = ui.app().modules.len();
+    let all = ui.app().modules.iter().filter(|d| !d.is_held_back()).count();
     let scale = ui
         .app()
         .modules

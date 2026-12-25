@@ -105,7 +105,7 @@ fn a_click_on_a_row_focuses_it() {
 #[test]
 fn the_jump_list_is_a_list_box_the_focus_enters_from_the_tree() {
     let mut ui = outline_open();
-    let filter = tile(&ui, "SVF");
+    let filter = tile(&ui, "Multimode Filter");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
     ui.send(Message::OutlineRow(crate::outline::row_id(format!("module-{filter}"))));
     let _ = ui.redraw();
@@ -147,9 +147,8 @@ fn the_jump_list_is_a_list_box_the_focus_enters_from_the_tree() {
 #[test]
 fn no_two_outline_rows_share_a_key_in_any_example() {
     let mut checked = 0;
-    for entry in
-        std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../patch-library/patches")).expect("examples")
-    {
+    let folders = ["../../patch-library/patches", "../../examples/held"];
+    for entry in folders.iter().flat_map(|f| std::fs::read_dir(f).expect("examples")) {
         let path = entry.expect("an entry").path();
         if path.extension().and_then(|ext| ext.to_str()) != Some("ron") {
             continue;

@@ -9,15 +9,15 @@ use kudelma_core::{ModuleId, param};
 use kudelma_modules::level;
 use kudelma_ui_core::{Key, Modifiers};
 
-/// A sub-patch, Amp, whose Scale factor of 0.00041 is exposed at -0.01 to
-/// 0.01. Inside, the factor keeps its default range of -1 to 1.
+/// A sub-patch, Amp, whose Scale depth of 0.00041 is exposed at -0.01 to
+/// 0.01. Inside, the depth keeps its default range of -1 to 1.
 const FINE_AMP: &str = r#"Patch(
     version: 1,
     subpatches: {
         "amp": SubPatch(
             metadata: Metadata(name: "Amp"),
-            modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 0.00041})],
-            exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-0.01, 0.01)))],
+            modules: [PatchModule(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 0.00041})],
+            exposed: [Exposed(name: "gain", module: 1, param: "depth", range: Some((-0.01, 0.01)))],
         ),
     },
     modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("amp"), position: Some((0.0, 0.0)))],
@@ -26,7 +26,7 @@ const FINE_AMP: &str = r#"Patch(
 /// The Amp tile's id in [`FINE_AMP`].
 const AMP: u32 = 2;
 
-/// [`FINE_AMP`] open, with the inner Scale's id and its factor's index.
+/// [`FINE_AMP`] open, with the inner Scale's id and its depth's index.
 fn fine_amp() -> (App, ModuleId, usize) {
     let app = crate::tests::app_with_text(FINE_AMP);
     let (inner, _) = app
@@ -36,7 +36,7 @@ fn fine_amp() -> (App, ModuleId, usize) {
         .nodes()
         .find(|(_, n)| n.descriptor.id == level::SCALE.id)
         .expect("the Scale inside Amp");
-    let gain = param!(level::SCALE, "factor").index();
+    let gain = param!(level::SCALE, "depth").index();
     (app, inner, gain)
 }
 

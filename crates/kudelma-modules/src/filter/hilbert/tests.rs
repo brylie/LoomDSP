@@ -37,5 +37,8 @@ fn block_size_does_not_change_the_output() {
 /// The spoken line (rule 45).
 #[test]
 fn the_spoken_line() {
-    assert_eq!(spoken(spoken_line, &[]), "Hilbert Pair. 90 degrees from 20 Hz up.");
+    assert_eq!(
+        spoken(spoken_line, &[]),
+        "Quarter-Cycle Pair. 90 degrees from 20 Hz up."
+    );
 }

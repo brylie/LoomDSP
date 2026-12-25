@@ -75,7 +75,7 @@ fn names_find_parameters_ports_then_lights_and_meters() {
 
 /// Every port, control, light, meter, and badge of every module has a
 /// name that finds it again, with a prefix only where the plain name
-/// finds something else: the SVF's `cutoff` input shares its name with
+/// finds something else: the Multimode Filter's `cutoff` input shares its name with
 /// the `cutoff` parameter, so it is `input:cutoff`.
 #[test]
 fn every_part_of_every_module_round_trips_through_its_name() {

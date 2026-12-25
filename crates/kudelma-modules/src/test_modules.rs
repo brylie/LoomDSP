@@ -21,6 +21,7 @@
 //! - [`SEQUENCE`] (`test.sequence`) reads its curves and patterns.
 //! - [`RINGS`] (`test.rings`) draws its pattern as rings.
 //! - [`KEYS`] (`test.keys`) draws its set of notes as piano keys.
+//! - [`BARS`] (`test.bars`) draws its levels as bars.
 //! - [`FOLLOW`] (`test.follow`) follows the patch scale, or its own, and
 //!   writes the root it reads: the pitch quantiser's stand-in.
 //! - [`MODULATOR`] (`test.modulator`) fills the Modulator role, so slot
@@ -34,6 +35,7 @@ use kudelma_core::{
 };
 use kudelma_rt::Smoothed;
 
+mod bars;
 mod follow;
 mod keys;
 mod modulator;
@@ -41,6 +43,7 @@ mod rings;
 mod sequence;
 mod wavetable;
 use crate::{math, sample};
+pub use bars::BARS;
 pub use follow::FOLLOW;
 pub use keys::KEYS;
 pub use modulator::MODULATOR;
@@ -63,6 +66,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &SEQUENCE,
     &RINGS,
     &KEYS,
+    &BARS,
     &FOLLOW,
     &MODULATOR,
     &sample::READER,

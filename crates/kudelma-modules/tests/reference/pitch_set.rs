@@ -15,7 +15,7 @@ fn pitch_scale() {
         .param(param!(pitch::SCALE, "root3"), 5.0)
         .param(param!(pitch::SCALE, "root4"), 2.0)
         .input(
-            input!(pitch::SCALE, "clock"),
+            input!(pitch::SCALE, "trigger"),
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 200 < 10)),
         )
         .input(

@@ -102,6 +102,12 @@ pub struct ParamOptions {
     /// steps of 1, or empty. Set with [`ParamSpec::choices`].
     /// Spec: `docs/design/panels.md`, Choice names.
     pub choices: &'static [&'static str],
+    /// The choices held back, as places in `choices` counted from 0, or
+    /// empty. A held choice is a valid value with its own name and place,
+    /// so a patch that holds it plays, but no list offers it. Set with
+    /// [`ParamSpec::held_back`]. Spec: `docs/design/panels.md`, Choices
+    /// held back.
+    pub held_back: &'static [u32],
     /// Narrow choice filtering by an integer count of one or more than one.
     pub count_choices: Option<CountChoices>,
     /// The ranges a player can pick for this parameter's control, from the
@@ -142,7 +148,7 @@ pub struct ParamOptions {
     /// and "Ring", or `None`. Set with [`ParamSpec::mix_words`].
     pub mix_words: Option<&'static MixWords>,
     /// The gain in dB that the parameter's top stands for, when a value
-    /// from 0 to 1 reads as a gain in whole dB, such as the Shaper's Drive,
+    /// from 0 to 1 reads as a gain in whole dB, such as the Wave Shaper's Drive,
     /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
     /// [`ParamSpec::reads_in_db`] and [`ParamSpec::reads_in_db_per`].
     pub db_span: Option<DbSpan>,
@@ -228,7 +234,7 @@ pub struct MixWords {
 /// ([`ParamSpec::reads_in_db`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DbSpan {
-    /// The same span always, such as the Shaper's Drive, +36 dB.
+    /// The same span always, such as the Wave Shaper's Drive, +36 dB.
     Fixed(f32),
     /// One span for each choice of another parameter of the same module,
     /// such as Drive's, +30 dB in Overdrive and +48 dB in Fuzz
@@ -340,6 +346,7 @@ impl ParamOptions {
         mapping: ParamMapping::Linear,
         smooth_seconds: 0.0,
         choices: &[],
+        held_back: &[],
         count_choices: None,
         ranges: &[],
         default_range: None,
@@ -798,8 +805,8 @@ impl ParamSpec {
 
     /// The parameter's range in words, with its unit and options, such as
     /// "0.0005 to 10 s, logarithmic", for help text. A choice parameter's
-    /// range is its choices, such as "ADSR or AD" (port-and-parameter-text.md,
-    /// Module names and summaries).
+    /// range is the choices it offers, such as "ADSR or AD"
+    /// (port-and-parameter-text.md, Module names and summaries).
     pub fn range_text(&self) -> String {
         let mut text = if self.options.choices.is_empty() {
             let lowest = if self.options.mapping.reads_in_decibels() && self.options.zero_word.is_none() {
@@ -849,7 +856,7 @@ impl ParamSpec {
             }
             text
         } else {
-            list_text(self.options.choices)
+            list_text(&self.offered_choices())
         };
         if let Some(default) = self.default_range() {
             let names: Vec<String> = self.options.ranges.iter().map(ToString::to_string).collect();
@@ -1090,6 +1097,46 @@ impl ParamSpec {
     pub const fn choices(mut self, names: &'static [&'static str]) -> Self {
         self.options.choices = names;
         self
+    }
+
+    /// Holds back the choices at `places`, counted from 0: every list skips
+    /// them, and a value that is already there still plays and shows its
+    /// name. The registry refuses a place the parameter does not have, a
+    /// place given twice, a parameter without choice names, one filtered by
+    /// a count, and a default that is held back while another choice is
+    /// offered. Spec: `docs/design/panels.md`, Choices held back.
+    pub const fn held_back(mut self, places: &'static [u32]) -> Self {
+        self.options.held_back = places;
+        self
+    }
+
+    /// True when every choice is held back, which holds back the whole
+    /// module ([`ModuleDescriptor::is_held_back`](super::ModuleDescriptor::is_held_back)).
+    pub fn holds_every_choice(&self) -> bool {
+        let choices = self.options.choices.len();
+        choices > 0 && (0..choices).all(|place| self.options.held_back.contains(&(place as u32)))
+    }
+
+    /// The places in the choices that a list leaves out while the value is
+    /// at another place. Empty when every choice is held back: a player who
+    /// has such a module picks from all of them, since a list of one would
+    /// be of no use.
+    pub fn left_out_choices(&self) -> &'static [u32] {
+        if self.holds_every_choice() {
+            &[]
+        } else {
+            self.options.held_back
+        }
+    }
+
+    /// The names a list offers, whatever the value is now.
+    pub fn offered_choices(&self) -> Vec<&'static str> {
+        let left_out = self.left_out_choices();
+        let choices = self.options.choices.iter().enumerate();
+        choices
+            .filter(|(place, _)| !left_out.contains(&(*place as u32)))
+            .map(|(_, name)| *name)
+            .collect()
     }
 
     /// True for a whole number from 0 to 1 whose names are exactly Off and

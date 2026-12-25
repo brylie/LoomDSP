@@ -77,12 +77,12 @@ fn remove_part_fades_a_thru_slot_and_lets_any_other_go_at_once() {
     hierarchy.sync(&mut controller).expect("syncs");
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).expect("syncs");
-    let svf = hierarchy.part_of_slot(filter).expect("the SVF is in");
+    let svf = hierarchy.part_of_slot(filter).expect("the Multimode Filter is in");
 
     let emptied = hierarchy
         .swap_to_empty(&mut controller, &layout, filter)
         .expect("Remove part");
-    assert_eq!(emptied.part_name, "SVF");
+    assert_eq!(emptied.part_name, "Multimode Filter");
     assert!(emptied.gone.is_empty(), "a thru slot fades the part out");
     let state = hierarchy.slot(filter).unwrap();
     assert_eq!(state.part, None);
@@ -184,7 +184,7 @@ fn the_hierarchy_follows_a_long_chain_of_empty_thru_slots() {
 }
 
 /// A sine into a stack of four copies of a Voice that holds a Filter slot
-/// with an SVF, with a spread on the slot's cutoff, into the output.
+/// with a Multimode Filter, with a spread on the slot's cutoff, into the output.
 pub(super) fn stacked_slot(copies: u32) -> String {
     format!(
         r#"Patch(
@@ -246,7 +246,7 @@ fn a_swap_inside_a_stack_fades_every_copy() {
     let svfs: Vec<ModuleId> = std::iter::once(svf0)
         .chain(hierarchy.copies_of(svf0).iter().map(|(id, _)| *id))
         .collect();
-    assert_eq!(svfs.len(), 4, "four copies of the SVF");
+    assert_eq!(svfs.len(), 4, "four copies of the Multimode Filter");
     let spreads: Vec<_> = svfs.iter().map(|id| assignments_onto(&controller, *id)).collect();
     assert!(
         spreads.iter().all(|s| s.len() == 1),
@@ -355,7 +355,7 @@ fn part_cutoff(controller: &Controller, hierarchy: &Hierarchy, slot: ModuleId) -
 
 /// Role values carry through an empty slot: Remove part keeps the Ladder's
 /// cutoff with the slot, the file saves it as the slot's `values`, and the
-/// SVF swapped in after a reload takes it (FR-ENCAP-08; sub-patches.md,
+/// Multimode Filter swapped in after a reload takes it (FR-ENCAP-08; sub-patches.md,
 /// Empty slots).
 #[test]
 fn role_values_carry_through_an_empty_slot_and_a_reload() {

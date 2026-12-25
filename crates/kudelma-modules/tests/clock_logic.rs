@@ -89,7 +89,7 @@ fn play_with(
     samples
 }
 
-/// Clock to Phase, then Phase Scale ×4 and Phase Trigger, fires four times per
+/// Clock to Phase, then the trigger of a Phase Ratio ×4, fires four times per
 /// clock trigger, on the clock's own frames and at the quarters between (spec,
 /// clock.md acceptance).
 #[test]
@@ -100,7 +100,6 @@ fn a_clock_is_multiplied_by_four() {
         let out = play(block, &input, |c, source| {
             let phase = c.add_module(&phase::FROM_CLOCK).unwrap();
             let scale = c.add_module(&phase::SCALE).unwrap();
-            let fire = c.add_module(&phase::PHASE_TRIGGER).unwrap();
             c.set(scale, param!(phase::SCALE, "multiply"), 4.0).unwrap();
             c.connect_ports(
                 source,
@@ -116,15 +115,8 @@ fn a_clock_is_multiplied_by_four() {
                 input!(phase::SCALE, "phase"),
             )
             .unwrap();
-            c.connect_ports(
-                scale,
-                output!(phase::SCALE, "phase"),
-                fire,
-                input!(phase::PHASE_TRIGGER, "phase"),
-            )
-            .unwrap();
             vec![
-                (fire, output!(phase::PHASE_TRIGGER, "trigger")),
+                (scale, output!(phase::SCALE, "trigger")),
                 (phase, output!(phase::FROM_CLOCK, "running")),
             ]
         });
@@ -155,7 +147,7 @@ fn spans(gate: &[f32]) -> Vec<(usize, usize)> {
 }
 
 /// Three steps that follow each other in a loop: each step's gate starts a Gate
-/// Shaper, whose end moves the Counter that Step Select follows. The feedback
+/// Wave Shaper, whose end moves the Counter that Step Select follows. The feedback
 /// takes one sample, so a step lasts its gate and one sample more (#175, #49,
 /// #521). The Transport's start is the Counter's first clock, which plays
 /// step 1.
@@ -192,7 +184,7 @@ fn steps_follow_each_other_in_a_loop() {
                 delay,
                 output!(io::UNIT_DELAY, "out"),
                 counter,
-                input!(logic::COUNTER, "clock"),
+                input!(logic::COUNTER, "trigger"),
             )
             .unwrap();
             // The first clock is the start, so step 1 plays first, and its
@@ -296,7 +288,7 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
         step,
         output!(logic::LOGIC, "out"),
         counter,
-        input!(logic::COUNTER, "clock"),
+        input!(logic::COUNTER, "trigger"),
     )
     .unwrap();
     c.connect_ports(
@@ -316,7 +308,7 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
     // The part starts from its first loop each time (arrangement.md, rule 6).
     // The restart is also the Counter's first clock: the reset comes first on
     // that frame, so the clock plays loop 1. The restart is a gate, so a Gate
-    // Shaper's Start makes the clock a trigger, and the Divide's triggers
+    // Wave Shaper's Start makes the clock a trigger, and the Divide's triggers
     // still reach the Counter while the part plays.
     let restart = add(c, &io::UNIT_DELAY, &[]);
     let start = add(c, &gate::SHAPER, &[]);
@@ -379,7 +371,7 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
         done,
         output!(logic::LOGIC, "out"),
         song,
-        input!(logic::COUNTER, "clock"),
+        input!(logic::COUNTER, "trigger"),
     )
     .unwrap();
     // The song's first clock is its start: the Transport's Playing,

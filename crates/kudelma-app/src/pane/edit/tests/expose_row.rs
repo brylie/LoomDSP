@@ -11,7 +11,7 @@ use kudelma_patch::ModulePath;
 use kudelma_patch::arrange::PanelPart;
 use kudelma_ui_core::Cursor;
 
-/// The SVF tile: its Cutoff and Resonance are exposed.
+/// The Multimode Filter tile: its Cutoff and Resonance are exposed.
 const SVF: u32 = 2;
 /// The button tile: its On is exposed, and its Mode and Hold have no
 /// widget on its tile.

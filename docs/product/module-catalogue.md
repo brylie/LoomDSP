@@ -93,7 +93,7 @@ Shared parts seen in several of the ideas above. A proposed trait has no ID. It 
 |---|---|---|
 | Push | An input that disturbs the state: a kick, a drop, a gust. | Driven oscillator, Ripple surface, Mass chain, Flock |
 | Energy | One main control from calm to wild. Where a system has several real controls, they stay visible. | Iterated map, Driven oscillator, Bounce |
-| Reading point | Where in a field the outputs read from, as X and Y inputs. | Voronoi field, Pattern field, Ripple surface, Reaction field |
+| Reading point | Where in a field the outputs read from, as X and Y inputs. | Drifting Cells, Pattern field, Ripple surface, Reaction field |
 | Coupling | How strongly the parts pull on each other. | Coupled phases, Flock, Cell network, Voices that lean |
 | Damping | How fast it settles after a push. | Spring, Mass chain, Bounce |
 | Count | How many bodies, cells, or walkers, up to a fixed limit. | Flock, Orbits, Cell network, Trail walkers |
@@ -109,8 +109,8 @@ A role is a contract: a set of port names and core parameter names that a module
 | Role | Inputs | Outputs | Core parameters | Declared on |
 |---|---|---|---|---|
 | Sound source `core.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `phase_mod` (modulation, optional) | `out` (audio) | `tune` (st, optional), `octave` (oct, whole, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
-| Filter `core.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
-| Shaper `core.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
+| Filter `core.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | Multimode Filter, One-pole, Ladder. Later: Comb filter, Formant filter |
+| Wave Shaper `core.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Wave Shaper, Drive |
 | Envelope `core.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. The Segment envelope and the Function generator do not take it: they have no `attack` and `release` |
 | Modulator `core.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO, Curve |
 | Effect `core.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |

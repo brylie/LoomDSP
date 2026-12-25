@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, hand drum, and the kick drum of a drum kit.
+A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick drum of a drum kit.
 
 | | |
 |---|---|
@@ -15,7 +15,7 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Pitch** (`pitch`) | pitch | 0 | The note the skin settles on, followed while it rings, as a pedal tunes a timpani. 0 is middle C, and +0.1 is one octave up. With no cable, the drum plays its own usual note. |
+| **Pitch** (`pitch`) | pitch | 0 | The note the skin settles on, followed while it rings. 0 is middle C, and +0.1 is one octave up. With no cable, the drum plays its own usual note. |
 | **Gate** (`gate`) | gate | 0 | A rising edge strikes. The end of the gate does nothing. |
 | **Velocity** (`velocity`) | modulation | 1 | How hard the stroke is, from 0 to 1, read when it lands. Harder is louder and brighter, and falls farther in pitch. |
 
@@ -29,8 +29,8 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Instrument** (`instrument`) | Timpani, Tom, Bass drum, Snare drum, Frame drum, Hand drum, or Kick drum | Tom | Which drum plays. A new one plays from the next stroke, and moves no other control. |
-| **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What strikes next, from felt to wood, from the palm to the fingers, or on the kick drum from a felt to a plastic beater. 50% is the drum's usual one. |
+| **Instrument** (`instrument`) | Tom, Bass drum, Snare drum, or Kick drum | Tom | Which drum plays. A new one plays from the next stroke, and moves no other control. |
+| **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | What strikes next, from felt to wood, or on the kick drum from a felt to a plastic beater. 50% is the drum's usual one. |
 | **Position** (`position`) | 0 to 1 (shown as 0% to 100%) | 50% | Where the next stroke lands: 0% at the rim, and 100% in the middle of the skin. 50% is the drum's usual place. On the snare drum, the stick catches the hoop near 0%: a rimshot. |
 | **Pitch drop** (`pitch_drop`) | 0 to 3 | 1 | How far a hard stroke falls to its note: 0 is not at all, 1 is as far as the real drum, and 2 is twice as far. |
 | **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long the main tone rings. At 2 it lasts twice as long. Try 3 for a long concert bass drum. |
@@ -62,7 +62,7 @@ A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, fram
 
 Cable a rhythm into **Gate**, and it plays. **Instrument** picks the drum. **Hardness** and **Position** start from what is usual for that drum: 50% is its usual stick in its usual place, so a new Instrument moves no knob.
 
-With no cable in **Pitch**, each drum plays its own usual note. A cable tunes it, so the timpani plays a melody.
+With no cable in **Pitch**, each drum plays its own usual note. A cable tunes it, so a few toms play a melody.
 
 Nothing is recorded. A round skin swings in a few shapes at once, each with its own pitch, and the place that is struck chooses how much of each sounds. A hard stroke stretches the skin, so the note starts sharp and falls to its pitch.
 
@@ -72,8 +72,7 @@ The face shows the skin from above, at a slant. The dot is the place where it is
 
 - **A stick that wanders:** send the same trigger to **Gate** and to a [Random](core.mod.random.md), and assign the Random to **Position**. No two strokes are alike.
 - **A falling tom:** turn **Pitch drop** up, and play hard. A soft stroke hardly falls.
-- **A pedal:** the skin follows **Pitch** while it rings, so a slow slew slides a timpani from one note to the next.
-- **A bass stroke and a slap:** on the hand drum, a low **Hardness** in the middle is the first, and a high one near the rim is the second.
+- **A sliding note:** the skin follows **Pitch** while it rings, so a slow slew slides a tom from one note to the next.
 - For a short bass drum, set **Damp** to 50%. The hand weakens the lowest tone, so the thump stands out.
 - For a long concert bass drum, turn **Damp** down to zero and **Ring** up to 3. Raise Damp while the drum rings to cut the tail short.
 - **Ghost notes:** a very soft stroke on the snare drum leaves the wires still. **Snare tension** sets how hard a stroke must be.
@@ -90,7 +89,7 @@ The face shows the skin from above, at a slant. The dot is the place where it is
 
 ## Where the numbers come from
 
-The low tones come from measurements of real drums. The blows, the wires and the high tones of the tom, snare and bass drum are [our own fit to recordings](../design/drum.md#strikes-against-recordings). The hand drum joins a measured goblet drum's skin to the deep tone of another drum's shell, so it is named after neither.
+The low tones come from measurements of real drums. The blows, the wires and the high tones of the tom, snare and bass drum are [our own fit to recordings](../design/drum.md#strikes-against-recordings).
 
 ## Example patch
 

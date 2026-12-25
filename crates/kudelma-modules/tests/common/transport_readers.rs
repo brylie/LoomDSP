@@ -10,7 +10,7 @@
 //! complete.
 
 use kudelma_core::{ModuleDescriptor, ModuleRole, PortDefault};
-use kudelma_modules::{clock, env, fx, gate, note, phase, seq, transport};
+use kudelma_modules::{clock, env, fx, gate, lfo, note, phase, seq, transport};
 
 /// Every module source file under `crates/kudelma-modules/src` that calls
 /// `ctx.transport()`, with the name of each module descriptor it declares
@@ -36,20 +36,27 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("gate/markov.rs", &[("MARKOV", &gate::MARKOV)]),
     ("gate/repeater.rs", &[("REPEATER", &gate::REPEATER)]),
     ("gate/shaper.rs", &[("SHAPER", &gate::SHAPER)]),
+    ("lfo.rs", &[("LFO", &lfo::LFO)]),
     ("note/arpeggiator.rs", &[("ARPEGGIATOR", &note::ARPEGGIATOR)]),
     ("note/chord.rs", &[("CHORD", &note::CHORD)]),
     ("note/hold.rs", &[("HOLD", &note::HOLD)]),
     ("note/repeat.rs", &[("REPEAT", &note::REPEAT)]),
     (
+        "phase/cycle.rs",
+        &[
+            ("SCALE", &phase::SCALE),
+            ("SHIFT", &phase::SHIFT),
+            ("WARP", &phase::WARP),
+            ("MIRROR", &phase::MIRROR),
+            ("SPLIT", &phase::SPLIT),
+        ],
+    ),
+    (
         "phase.rs",
         &[
-            ("PHASE", &phase::PHASE),
-            ("PHASE_TRIGGER", &phase::PHASE_TRIGGER),
             ("WRAP", &phase::WRAP),
             ("SCALE", &phase::SCALE),
-            ("RESET", &phase::RESET),
             ("SHIFT", &phase::SHIFT),
-            ("REVERSE", &phase::REVERSE),
         ],
     ),
     ("phase/span.rs", &[("SPAN", &phase::SPAN)]),

@@ -1,5 +1,5 @@
 //! Shift Register (MT-LOGIC-06): gates or values passed down a chain of
-//! stages on each clock, looped with a chance of change or fed from an input
+//! stages on each trigger, looped with a chance of change or fed from an input
 //! (docs/design/logic-and-gate-tools.md, Shift Register).
 
 use crate::rand::{Streams, seed_from, seed_param};
@@ -56,25 +56,25 @@ fn stages_text(read: &kudelma_core::PanelRead<'_>) -> String {
     format!("{high} {low}")
 }
 
-/// `core.logic.shift-register`: a chain of 16 stages, shifted on each clock.
+/// `core.logic.shift-register`: a chain of 16 stages, shifted on each trigger.
 pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
     id: "core.logic.shift-register",
     version: 1,
     name: "Shift Register",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Passes gates or values down a chain of stages on each clock, and adds the first eight into a stepped value. In a loop the last stage feeds the first, and Change sets the chance that it changes on the way round.",
+    description: "Passes gates or values down a chain of stages on each trigger, and adds the first eight into a stepped value. In a loop the last stage feeds the first, and Change sets the chance that it changes on the way round.",
     inputs: &[
         PortSpec {
             name: "in",
             label: "In",
             signal: SignalType::Modulation,
-            description: "When Source is Input, the value stage 1 takes on each clock: read as a gate in Gates mode. Not used when Source is Loop.",
+            description: "When Source is Input, the value stage 1 takes on each trigger: read as a gate in Gates mode. Not used when Source is Loop.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::PerChannel,
         },
-        gate_input("clock", "Clock", "Each rising edge moves every stage one step down the chain."),
+        gate_input("trigger", "Trigger", "Each rising edge moves every stage one step down the chain."),
         gate_input(
             "reset",
             "Reset",
@@ -191,7 +191,7 @@ struct ShiftRegister {
     /// or for a new seed. In Input mode the next frame fills them with the
     /// input's value instead.
     refilled: bool,
-    clock: EdgeDetector,
+    trigger: EdgeDetector,
     reset_in: EdgeDetector,
     /// Reads `in` as a gate in Gates mode (ADR-0068).
     gate: GateReader,
@@ -219,7 +219,7 @@ impl ShiftRegister {
             channel: Some(0),
             rng: SHIFT_REGISTER_STREAMS.rng(1, 0, 0),
             refilled: false,
-            clock: EdgeDetector::new(),
+            trigger: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
             gate: GateReader::new(),
         };
@@ -256,8 +256,8 @@ impl ShiftRegister {
     }
 
     /// The value stage 1 takes from the loop: the loop's last stage, changed
-    /// with a chance of `change`. One draw decides every clock, so the
-    /// stream moves with the clocks and not with the knob.
+    /// with a chance of `change`. One draw decides every trigger, so the
+    /// stream moves with the triggers and not with the knob.
     fn round_the_loop(&mut self, values: bool, length: usize, change: f32) -> f32 {
         let last = self.stages[length - 1];
         if self.rng.draw() >= change {
@@ -317,8 +317,8 @@ impl Module for ShiftRegister {
                 self.restart(mode.map_or(0, self.values, |v| v >= 0.5));
             }
         }
-        let ([input, clock, reset], mut outs) = io.split::<3, { OUTPUTS + 1 }>();
-        for i in 0..clock.len() {
+        let ([input, trigger, reset], mut outs) = io.split::<3, { OUTPUTS + 1 }>();
+        for i in 0..trigger.len() {
             let values = mode.map_or(i, self.values, |v| v >= 0.5);
             let next = seed.map_or(i, self.seed, seed_from);
             if next != self.active {
@@ -328,7 +328,7 @@ impl Module for ShiftRegister {
             // The gate reader keeps up with the input on every frame, so
             // its thresholds hold across a change of mode.
             let gate = self.gate.read(input[i]);
-            // A reset comes before a clock on the same frame, so the clock
+            // A reset comes before a trigger on the same frame, so the trigger
             // shifts the new stages.
             if self.reset_in.rising(reset[i]) {
                 self.restart(values);
@@ -340,7 +340,7 @@ impl Module for ShiftRegister {
                 let fill = if values { input[i] } else { gate_value(gate) };
                 self.stages = [fill; STAGES];
             }
-            if self.clock.rising(clock[i]) {
+            if self.trigger.rising(trigger[i]) {
                 let first = if from_input {
                     if values { input[i] } else { gate_value(gate) }
                 } else {
@@ -384,7 +384,7 @@ impl Module for ShiftRegister {
     /// The stages filled again from the seed, and the inputs' edges forgotten
     /// (live patching spec, rule 7).
     fn reset(&mut self) {
-        self.clock.reset();
+        self.trigger.reset();
         self.reset_in.reset();
         self.gate.reset();
         self.restart(self.values);

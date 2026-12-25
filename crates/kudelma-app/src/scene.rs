@@ -14,23 +14,28 @@ use kudelma_canvas::{
 use kudelma_core::ModuleNames;
 use kudelma_core::{
     Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, PanelSpan, ParamKey,
-    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, display, param,
+    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, param,
 };
-use kudelma_modules::{display, transport};
+use kudelma_modules::display;
 use kudelma_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
 use kudelma_patch::{Direction, End, Hierarchy, ItemRef, ModulePath, Tile};
 use kudelma_style::SignalRole;
 use kudelma_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod driven;
 mod face_fill;
 mod live_positions;
 mod live_shape;
 mod port_view;
+mod sounding;
+use driven::{driven_run, driven_tiles};
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
+pub(crate) use driven::{driven_ports, driven_toggle};
 pub(crate) use live_positions::{HeldPositions, LiveSource};
+pub(crate) use sounding::update_sounding;
 
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
@@ -378,9 +383,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // A step grid of one lane has its lane's name as its
                 // caption; one of more lanes names them in a column and has
                 // none. A curve's caption is its slot's label. Its hover
-                // text is its slot's.
+                // text is its slot's. Bars are read as one picture, whose
+                // words name the lane, so they have none either.
                 let slot = d.data.iter().find(|s| s.name == slot);
                 let caption = match w.kind {
+                    WidgetKind::Grid { spec } if matches!(spec.layout, kudelma_core::GridLayout::Bars { .. }) => "",
                     WidgetKind::Grid { spec } if spec.lanes.len() == 1 => spec.lanes[0].label,
                     WidgetKind::Curve { .. } => slot.map_or("", |s| s.label),
                     _ => "",
@@ -1470,25 +1477,7 @@ pub fn update_panel_values_dragging(
                 continue;
             }
             let value = if let WidgetKind::Crossings { spec } = w.kind {
-                WidgetValue {
-                    crossings: Some(crate::crossings::value(d, node, spec, &mut |p, gain| {
-                        let all = reaches.get(&(id, p)).map_or(&[][..], Vec::as_slice);
-                        let modulated = all.iter().any(|r| r.enabled);
-                        let reach = match crate::modulation::mark(WidgetKind::Knob, &d.params[p], gain, all) {
-                            kudelma_canvas::ModulationMark::Range { low, high } => Some((low, high)),
-                            _ => None,
-                        };
-                        let live = modulated.then(|| source.position(controller, id, p)).flatten();
-                        let assignments_off = !all.is_empty() && !modulated;
-                        crate::crossings::Modulation {
-                            modulated,
-                            assignments_off,
-                            reach,
-                            live,
-                        }
-                    })),
-                    ..WidgetValue::default()
-                }
+                crate::crossings::grid_value(controller, &reaches, source, (id, node), spec)
             } else if let WidgetKind::Shape { sample, .. } = w.kind {
                 let shape = live_shape::samples(sample, &node.params, sample_rate);
                 let moved = (0..node.params.len())
@@ -1555,6 +1544,10 @@ pub fn update_panel_values_dragging(
                         } else {
                             driven_run(controller, id, w).unwrap_or(value)
                         };
+                        // A cable that decides over a toggle sets what it
+                        // shows (panel-widgets.md, A toggle a cable drives).
+                        let driven = driven_toggle(controller, id, w);
+                        let value = driven.as_ref().map_or(value, |(state, _)| *state);
                         WidgetValue {
                             position: control_position(w.kind, spec, value),
                             peak: 0.0,
@@ -1565,6 +1558,7 @@ pub fn update_panel_values_dragging(
                             ghost: None,
                             shape: Vec::new(),
                             second,
+                            driven: driven.map(|(_, why)| why),
                             origin: arc_origin(spec),
                             ..WidgetValue::default()
                         }
@@ -1710,28 +1704,6 @@ fn both_values_text(kind: WidgetKind, first: String, second: Option<&PartValue>)
         (Some(second), _) => format!("{first}, {}", second.text),
         (None, _) => first,
     }
-}
-
-/// For the Transport's Run toggle while a cable drives its `run` input:
-/// 1 or 0, from the module's `running` display value. `None` otherwise.
-fn driven_run(controller: &Controller, id: ModuleId, w: &kudelma_core::Widget) -> Option<f32> {
-    if controller.transport_module() != Some(id) || !w.binds(crate::TRANSPORT_RUN.name()) {
-        return None;
-    }
-    let driven = controller
-        .graph()
-        .cables()
-        .any(|(_, to)| to == InputRef { module: id, port: 0 });
-    if !driven && !controller.follows_midi_clock() {
-        return None;
-    }
-    let running = controller.display(
-        id,
-        controller
-            .display_slot(id, display!(transport::TRANSPORT, "running"))
-            .ok()?,
-    )?;
-    Some(if running >= 0.5 { 1.0 } else { 0.0 })
 }
 
 /// The one number a meter's text says, with the range the meter draws, or
@@ -2874,10 +2846,12 @@ pub fn build_with_clock(
         .iter()
         .flat_map(|module| non_live_controls(graph, hierarchy, module))
         .collect();
+    let driven = driven_tiles(graph, hierarchy, &modules);
     describe_connections(&mut modules, &cables, graph);
     Scene::new(modules, cables)
         .with_modulations(modulations)
         .with_non_live_controls(non_live)
+        .with_driven_tiles(driven)
 }
 
 /// The controls of a tile that change how the graph is built, which take no
@@ -2920,7 +2894,10 @@ pub(crate) fn panel_scene(controller: &Controller, hierarchy: &Hierarchy, tile: 
         panel,
     };
     let non_live = non_live_controls(graph, hierarchy, &view);
-    Scene::panel(view).with_non_live_controls(non_live)
+    let driven = driven_tiles(graph, hierarchy, std::slice::from_ref(&view));
+    Scene::panel(view)
+        .with_non_live_controls(non_live)
+        .with_driven_tiles(driven)
 }
 
 #[cfg(test)]

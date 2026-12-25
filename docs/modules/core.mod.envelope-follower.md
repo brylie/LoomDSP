@@ -60,7 +60,7 @@ Peak follows each sample, so it catches a sharp hit. RMS follows the power, whic
 
 ## Example patch
 
-The level of the audio input opens a filter on a saw played from MIDI. Factor and Offset scales the level, so a loud input opens the filter about three octaves.
+The level of the audio input opens a filter on a saw played from MIDI. Depth and Offset scales the level, so a loud input opens the filter about three octaves.
 
 ```ron example
 Patch(
@@ -69,7 +69,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.audio-in@1"),
         PatchModule(id: 2, kind: "core.mod.envelope-follower@1", params: {"attack": 0.005, "release": 0.2}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.6}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.6}),
         PatchModule(id: 4, kind: "core.io.midi-note@1"),
         PatchModule(id: 5, kind: "core.osc.saw@1"),
         PatchModule(id: 6, kind: "core.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.109482}),

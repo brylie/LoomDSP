@@ -5,7 +5,7 @@ use kudelma_core::testing::{output_high, run};
 
 const RATE: f32 = 48_000.0;
 
-/// A Voronoi Field with these parameters set and reset.
+/// Drifting Cells with these parameters set and reset.
 fn make(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = VORONOI.role else {
         unreachable!()

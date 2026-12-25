@@ -1,43 +1,17 @@
 use super::*;
-use crate::phase::{PHASE_TRIGGER, REVERSE};
-use kudelma_core::testing::{output_high, run};
+use crate::phase::test_support::{backward, outputs, ramp, wraps};
+use kudelma_core::testing::run;
 use kudelma_dsp::phase::LAST;
 
-/// Runs a module of `descriptor` over `phase` in one block, with its parameters
-/// at `params`, and returns its output.
-fn process(descriptor: &ModuleDescriptor, params: &[(usize, f32)], phase: &[f32]) -> Vec<f32> {
-    let ModuleRole::Dsp(create) = descriptor.role else {
-        unreachable!()
-    };
-    let mut module = create(&ModuleConfig {
-        sample_rate: 48_000.0,
-        max_block: phase.len(),
-    });
-    for &(index, value) in params {
-        module.set_param(index, value);
-    }
-    module.reset();
-    let mut out = vec![0.0; phase.len()];
-    run(module.as_mut(), 48_000.0, &[phase], &[true], &mut [&mut out], &[]);
-    out
+/// The first output of `descriptor` over `phase`, with its parameters at
+/// `params`.
+fn process(descriptor: &'static ModuleDescriptor, params: &[(usize, f32)], phase: &[f32]) -> Vec<f32> {
+    outputs(descriptor, params, &[(0, phase)]).swap_remove(0)
 }
 
 /// Phase Warp over `phase`.
 fn warped(shape: f32, amount: f32, phase: &[f32]) -> Vec<f32> {
     process(&WARP, &[(PhaseWarp::SHAPE, shape), (PhaseWarp::AMOUNT, amount)], phase)
-}
-
-/// `cycles` cycles of a rising phase, `frames` each.
-fn ramp(frames: usize, cycles: usize) -> Vec<f32> {
-    (0..frames * cycles)
-        .map(|i| (i % frames) as f32 / frames as f32)
-        .collect()
-}
-
-/// The frames where Phase Trigger fires on `phase`.
-fn fires(phase: &[f32]) -> Vec<usize> {
-    let out = process(&PHASE_TRIGGER, &[], phase);
-    (0..out.len()).filter(|&i| output_high(out[i])).collect()
 }
 
 /// Each choice plays its own curve, by the theory of kudelma-dsp.
@@ -71,13 +45,13 @@ fn amount_zero_passes_the_phase() {
 fn the_wraps_stay_where_they_were() {
     for frames in [17, 100, 4_801] {
         let rising = ramp(frames, 5);
-        let falling = process(&REVERSE, &[], &rising);
+        let falling = backward(&rising);
         for phase in [&rising, &falling] {
             for shape in [0.0, 1.0, 2.0] {
                 for amount in [-1.0, -0.5, 0.5, 1.0] {
                     assert_eq!(
-                        fires(&warped(shape, amount, phase)),
-                        fires(phase),
+                        wraps(&warped(shape, amount, phase)),
+                        wraps(phase),
                         "shape {shape} at {amount}, {frames} frames"
                     );
                 }
@@ -142,7 +116,15 @@ fn the_amount_glides() {
     module.set_param(PhaseWarp::AMOUNT, 1.0);
     let phase = [0.5; 512];
     let mut out = [0.0; 512];
-    run(&mut module, 48_000.0, &[&phase], &[true], &mut [&mut out], &[]);
+    let mut fired = [0.0; 512];
+    run(
+        &mut module,
+        48_000.0,
+        &[&phase],
+        &[true],
+        &mut [&mut out, &mut fired],
+        &[],
+    );
     let step = out.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
     assert!(step < 0.01, "a step of {step}");
     assert!((out[511] - warp::bend(0.5, 1.0)).abs() < 1e-3);
@@ -156,18 +138,26 @@ fn the_readouts_and_the_picture_show_the_curve() {
         sample_rate: 48_000.0,
         max_block: 512,
     });
-    let mut shown = [9.0; 2];
+    let mut shown = [9.0; 3];
     module.displays(&mut shown);
-    assert_eq!(shown, [0.25, 0.75]);
+    assert_eq!(shown, [0.25, 0.75, 0.0]);
     module.set_param(PhaseWarp::SHAPE, 2.0);
     module.set_param(PhaseWarp::AMOUNT, 1.0);
     module.reset();
     module.displays(&mut shown);
-    assert_eq!(shown, [warp::skew(0.25, 1.0), warp::skew(0.75, 1.0)]);
+    assert_eq!(shown[..2], [warp::skew(0.25, 1.0), warp::skew(0.75, 1.0)]);
     // Part way through a glide they show where it is, not where it goes.
     module.set_param(PhaseWarp::AMOUNT, -1.0);
     let mut out = [0.0; 48];
-    run(&mut module, 48_000.0, &[&[0.25; 48]], &[true], &mut [&mut out], &[]);
+    let mut fired = [0.0; 48];
+    run(
+        &mut module,
+        48_000.0,
+        &[&[0.25; 48]],
+        &[true],
+        &mut [&mut out, &mut fired],
+        &[],
+    );
     module.displays(&mut shown);
     assert_eq!(shown[0], out[47]);
     assert!(shown[0] > warp::skew(0.25, 1.0) && shown[0] < warp::skew(0.25, -1.0));
@@ -187,16 +177,61 @@ fn a_mirror_goes_up_and_back() {
     );
 }
 
-/// A mirrored phase never wraps while its input moves smoothly, so Phase
-/// Trigger fires on its first frame only, where it starts at 0. A jump of the
+/// A mirrored phase never wraps while its input moves smoothly, so a wrap
+/// detector fires on its first frame only, where it starts at 0. A jump of the
 /// input is still a jump.
 #[test]
 fn a_mirror_does_not_wrap() {
     for frames in [17, 1_000] {
-        assert_eq!(fires(&process(&MIRROR, &[], &ramp(frames, 3))), [0]);
+        assert_eq!(wraps(&process(&MIRROR, &[], &ramp(frames, 3))), [0]);
     }
     let mut jumps = ramp(1_000, 1);
     jumps.truncate(450);
     jumps.extend(ramp(1_000, 1));
-    assert_eq!(fires(&process(&MIRROR, &[], &jumps)), [0, 450]);
+    assert_eq!(wraps(&process(&MIRROR, &[], &jumps)), [0, 450]);
+}
+
+/// Turn at 100% passes the wrapped phase and at 0% runs it backward, bit for
+/// bit, and at the default it is the plain mirror.
+#[test]
+fn the_ends_of_turn_are_exact() {
+    let mut phase = ramp(977, 2);
+    phase.extend([1.25, -0.25, 1000.75, f32::NAN, f32::INFINITY, -1e-9]);
+    let clean: Vec<f32> = phase
+        .iter()
+        .map(|&p| if p.is_finite() { wrap(p) } else { 0.0 })
+        .collect();
+    let turned = |turn| process(&MIRROR, &[(PhaseMirror::TURN, turn)], &phase);
+    assert_eq!(turned(1.0), clean);
+    assert_eq!(turned(0.0), backward(&clean));
+    let mirrored: Vec<f32> = phase.iter().map(|&p| warp::mirror(p)).collect();
+    assert_eq!(turned(0.5), mirrored);
+    assert_eq!(process(&MIRROR, &[], &phase), mirrored);
+}
+
+/// A Turn that sweeps while the phase runs keeps the output inside the cycle,
+/// and it glides, so a turned knob does not jump the phase.
+#[test]
+fn turn_glides_inside_the_cycle() {
+    let mut player = crate::phase::test_support::Player::new(&MIRROR, &[], 64);
+    let still = [0.3; 1_024];
+    player.play(&[(0, &still[..64])]);
+    player.set(PhaseMirror::TURN, 1.0);
+    player.play(&[(0, &still)]);
+    let out = &player.outputs[0];
+    let step = out.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+    assert!(step < 0.02, "a step of {step}");
+    assert!((out[1_087] - 0.3).abs() < 1e-3);
+    for (turn, phase) in (0..=100).zip(ramp(101, 1)) {
+        for p in ramp(97, 1).into_iter().chain([phase, LAST]) {
+            let out = warp::turn(p, turn as f32 / 100.0);
+            assert!((0.0..1.0).contains(&out), "turn {turn}, phase {p}: {out}");
+        }
+        if turn > 0 {
+            assert!(
+                warp::turn((turn as f32 / 100.0).min(LAST), turn as f32 / 100.0) > 0.999,
+                "turn {turn}"
+            );
+        }
+    }
 }

@@ -57,7 +57,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.mod.fractal-noise@1", params: {"rate": 0.5, "layers": 5}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.3}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.3}),
         PatchModule(id: 4, kind: "core.osc.noise@1"),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.195737}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.3}),

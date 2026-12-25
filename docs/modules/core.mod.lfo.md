@@ -17,7 +17,7 @@ A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | bar phase | The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase. For a different phase per voice, take a free LFO's Phase through Phase Shift, with Voice Spread on its Offset. |
-| **Reset** (`reset`) | gate | 0 | A rising gate restarts the wave from phase 0. It acts only in Free mode, with no cable on Phase. |
+| **Reset** (`reset`) | gate | 0 | A rising gate restarts the wave from phase 0. While the LFO follows the bar or a cable, only its own copy restarts, and it goes on at the same speed. |
 
 ## Outputs
 
@@ -66,7 +66,7 @@ In free mode it runs at Rate, in waves per second. In synced mode it follows a p
 
 The Wavetable shape reads a table from the LFO's Table list, the same tables as the Wavetable oscillator, one cycle per wave. Position chooses the frame, and the panel's readout names the table and the frames it reads between. Use it for a movement no other shape gives, such as a wave that changes as it repeats when Position is modulated.
 
-A rising gate on Reset starts the wave again from phase 0 on that frame, so each note meets the wave at the same place. It works in free mode with no cable on Phase, where the LFO makes its own phase. In a polyphonic patch, cable MIDI Note's gate to Reset and each voice restarts on its own note.
+A rising gate on Reset starts the wave again from phase 0 on that frame, so each note meets the wave at the same place. It works in every mode. While the LFO follows the bar or a cable, the wave starts on the reset and goes on at that speed, and the phase it follows does not move. When the song returns to bar 1, a synced LFO is in line with the bar again. In a polyphonic patch, cable MIDI Note's gate to Reset and each voice restarts on its own note.
 
 To give each voice its own place in the cycle, run a second LFO from this one's phase:
 
@@ -79,7 +79,7 @@ Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one.
 
 ## Example patch
 
-Applies slow sine modulation to filter cutoff. A Scale sets the depth first: the cutoff input adds pitch, 0.1 per octave, so a factor of 0.05 sweeps half an octave each way.
+Applies slow sine modulation to filter cutoff. A Depth and Offset sets the depth first: the cutoff input adds pitch, 0.1 per octave, so a depth of 0.05 sweeps half an octave each way.
 
 ```ron example
 Patch(
@@ -90,7 +90,7 @@ Patch(
         PatchModule(id: 2, kind: "core.osc.saw@1"),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 1200, "resonance": 0.0765223}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
-        PatchModule(id: 5, kind: "core.level.factor-offset@1", params: {"factor": 0.05}),
+        PatchModule(id: 5, kind: "core.level.depth-offset@1", params: {"depth": 0.05}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (5, "in")),

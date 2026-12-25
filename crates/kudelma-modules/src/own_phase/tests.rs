@@ -133,7 +133,7 @@ fn of_finds_pitch_phase_and_pm_in_order() {
             descriptor.id
         );
     }
-    // Phase has a pitch at input 0 but no phase or phase_mod input, so it fails.
+    // Phase has a pitch and a phase input but no phase_mod input, so it fails.
     let refused = std::panic::catch_unwind(|| OwnPhasePorts::of(&phase::PHASE));
     assert!(refused.is_err(), "Phase is no own-phase oscillator");
 }

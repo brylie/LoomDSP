@@ -3,6 +3,7 @@
 use super::AnyKey;
 use crate::logic;
 use kudelma_core::{ParamKey, display, param};
+
 /// The logic set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(logic::SHIFT_REGISTER, "seed")];
 

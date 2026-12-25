@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Adds two signals. To add a fixed amount, use Scale's offset or a Constant.
+Adds two signals. To add a fixed amount, use Depth and Offset's offset or a Constant.
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ None.
 
 Use Add to sum two signals: mix two control signals, or add a vibrato to a pitch. With one input connected, Add passes it unchanged.
 
-Add has no knob. To add a fixed amount, use Scale's offset, or a Constant into B. To move a pitch by a set interval, use a Pitch Constant into B.
+Add has no knob. To add a fixed amount, use Depth and Offset's offset, or a Constant into B. To move a pitch by a set interval, use a Pitch Constant into B.
 
 ## Example patch
 
@@ -53,7 +53,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate": 5}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.01}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.01}),
         PatchModule(id: 4, kind: "core.math.add@1"),
         PatchModule(id: 5, kind: "core.osc.triangle@1"),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
@@ -72,5 +72,5 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Subtract](core.math.subtract.md)
-- [Scale](core.level.factor-offset.md)
+- [Scale](core.level.depth-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

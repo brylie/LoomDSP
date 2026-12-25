@@ -482,7 +482,7 @@ fn the_spoken_line_names_the_open_crossings() {
             .graph()
             .node(ModuleId(id))
             .expect("the Matrix");
-        super::spoken_line(&MATRIX, node, spec, rotation)
+        super::spoken_line(MATRIX.name, &MATRIX, node, spec, rotation)
     };
     assert_eq!(
         line(&ui, 0),

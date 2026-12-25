@@ -1,6 +1,6 @@
-//! `core.logic.value-stack` (MT-LOGIC-08): stores values and gives them back,
+//! `core.logic.value-queue` (MT-LOGIC-08): stores values and gives them back,
 //! oldest first or newest first. Spec: `docs/design/control-modules.md`,
-//! Value Stack.
+//! Value Queue.
 
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
@@ -8,10 +8,10 @@ use kudelma_core::{
     ProcessContext, SignalType, Widget, param_index,
 };
 
-/// The most values a Value Stack holds: the top of `size`.
+/// The most values a Value Queue holds: the top of `size`.
 const CAPACITY: usize = 64;
 
-/// One trigger input of the Value Stack.
+/// One trigger input of the Value Queue.
 const fn trigger_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
@@ -24,7 +24,7 @@ const fn trigger_input(name: &'static str, label: &'static str, description: &'s
     }
 }
 
-/// One gate output of the Value Stack.
+/// One gate output of the Value Queue.
 const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
@@ -37,14 +37,14 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
     }
 }
 
-/// `core.logic.value-stack` (MT-LOGIC-08): a queue or a stack of values.
+/// `core.logic.value-queue` (MT-LOGIC-08): a queue or a stack of values.
 pub static VALUE_STACK: ModuleDescriptor = ModuleDescriptor {
-    id: "core.logic.value-stack",
+    id: "core.logic.value-queue",
     version: 1,
-    name: "Value Stack",
+    name: "Value Queue",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Stores values on a trigger and gives them back on another, oldest first or newest first. On one frame it clears, then pops, then pushes.",
+    description: "A queue or a stack of values: stores them on a trigger and gives them back on another, oldest first or newest first. On one frame it clears, then pops, then pushes.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -107,7 +107,7 @@ pub static VALUE_STACK: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `core.logic.value-stack`: a ring of values, whose oldest is at
+/// State for `core.logic.value-queue`: a ring of values, whose oldest is at
 /// `head`, and the value at the output.
 #[derive(Clone)]
 pub(crate) struct ValueStack {

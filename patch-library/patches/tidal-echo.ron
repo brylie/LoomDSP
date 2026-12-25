@@ -4,7 +4,7 @@
 // the tempo, set Time by ear. Feedback sets how long the repeats last.
 //
 // Open the Tidal Echo tile to follow the loop. The band-pass signal goes
-// into Mixer In 1. The mixer sends a copy to Delay Line, which returns to
+// into Mixer In 1. The mixer sends a copy to Simple Delay, which returns to
 // In 2. Each trip repeats the sound at a lower level. The Feedback control
 // tops out below unity. Kudelma inserts one sample of delay on the dashed
 // return cable to schedule the loop. Use kudelma check to locate it in text.
@@ -33,7 +33,7 @@ Patch(
             modules: [
                 PatchModule(id: 7, kind: "core.filter.multimode@2", params: {"cutoff": 1000.0, "resonance": 0.15704}, position: Some((240.0, -140.0))),
                 PatchModule(id: 8, kind: "core.mix.mixer@1", params: {"level1": 0.68, "level2": 0.39}, position: Some((560.0, -140.0))),
-                PatchModule(id: 9, kind: "core.fx.delay-line@1", params: {"time": 0.278}, position: Some((240.0, 300.0))),
+                PatchModule(id: 9, kind: "core.fx.simple-delay@1", params: {"time": 0.278}, position: Some((240.0, 300.0))),
                 PatchModule(id: 10, kind: "core.struct.input@1", label: Some("In"), position: Some((-60.0, -140.0))),
                 PatchModule(id: 11, kind: "core.struct.output@1", label: Some("Out"), position: Some((900.0, -140.0))),
             ],

@@ -302,3 +302,13 @@ fn a_non_finite_length_keeps_the_last_good_one() {
     assert!(first.iter().chain(&rest).all(|v| v.is_finite()));
     assert_eq!(ends(&end), vec![10], "the curve ends on frame 100, at full speed");
 }
+
+/// The panel's curve takes the colour of the output it shapes, as Curve's
+/// does, so its line and points read as a control and not as plain text
+/// (`docs/design/modulation-sources.md`, Segment envelope, Panel).
+#[test]
+fn the_curve_has_its_output_s_colour() {
+    let out = &SEGMENT_ENVELOPE.outputs[0];
+    assert_eq!(out.name, "out");
+    assert_eq!(SHAPE_CURVE.signal_of, Some(out.name));
+}

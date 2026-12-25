@@ -110,7 +110,7 @@ pub(crate) fn build(
         );
     }
     if full {
-        pictures.over.extend(handle_marks(layout, value, picture, style));
+        pictures.over.extend(super::handle_marks(layout, value, style));
     }
 }
 
@@ -155,42 +155,6 @@ fn clip_height(a: [f32; 2], b: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
     let from = if t0 == 0.0 { a } else { at(t0) };
     let to = if t1 == 1.0 { b } else { at(t1) };
     Some((from, to))
-}
-
-/// Each shown handle's mark.
-pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, picture: &WavePicture, style: &Style) -> Vec<Shape> {
-    (0..value.handles.len())
-        .filter_map(|handle| handle_mark(layout, value, picture, handle, style))
-        .collect()
-}
-
-/// Handle `handle`'s mark: a level bar or an upright bar, in the value
-/// colour. `None` for a handle not shown.
-pub(crate) fn handle_mark(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &WavePicture,
-    handle: usize,
-    style: &Style,
-) -> Option<Shape> {
-    let place = value.handles.get(handle).filter(|place| place.shown)?;
-    let [wide, high] = style.faces.handle.bar;
-    let [wide, high] = match picture.marks.get(handle).copied().unwrap_or_default() {
-        WaveMark::Level => [wide, high],
-        WaveMark::Sideways => [high, wide],
-    };
-    let centre = handle_centre(layout, *place);
-    let rect = Rect::new(
-        Point::new(centre.x - wide * 0.5, centre.y - high * 0.5),
-        Size::new(wide, high),
-    );
-    Some(Shape::new(
-        rect,
-        style.canvas.controls.handle_radius,
-        style.roles.value,
-        style.canvas.controls.handle_edge,
-        style.canvas.controls.handle_edge_width,
-    ))
 }
 
 #[cfg(test)]

@@ -77,7 +77,7 @@ fn bounce_light_flashes_on_a_landing() {
     assert_eq!(values[0], 1.0);
 }
 
-/// Brownian: the position stays from -1 to 1 and moves; the same seed gives
+/// Wandering Particle: the position stays from -1 to 1 and moves; the same seed gives
 /// the same path at every block size, and another seed another path.
 #[test]
 fn brownian_wanders_inside_the_walls() {
@@ -104,7 +104,7 @@ fn brownian_wanders_inside_the_walls() {
     assert_ne!(position, other);
 }
 
-/// Brownian: a reset puts the particle back in the middle and replays the
+/// Wandering Particle: a reset puts the particle back in the middle and replays the
 /// same path.
 #[test]
 fn brownian_reset_replays_the_path() {
@@ -182,4 +182,20 @@ fn pendulum_reset_hangs_it() {
     m.reset();
     let [a1, _, _, y] = render::<4>(m.as_mut(), &vec![0.0; 64], 64);
     assert_eq!((a1[63], y[63]), (0.5, -1.0));
+}
+
+/// The scope shows the last swings of the tip, not a speck: its window is
+/// [`SCOPE_SWINGS`] slow swings at any rate (living-systems.md, Pendulum,
+/// rule 6).
+#[test]
+fn the_pendulum_s_scope_shows_several_swings() {
+    let trail = PENDULUM.panel.widgets.iter().find_map(|w| match w.kind {
+        kudelma_core::WidgetKind::XyScope { trail, .. } => trail,
+        _ => None,
+    });
+    let trail = trail.expect("the scope keeps a trail of its own");
+    let rate = &PENDULUM.params[Pendulum::RATE];
+    assert_eq!(trail.rate, rate.name);
+    let swings = trail.seconds(rate.default) * rate.default;
+    assert_eq!(swings, f32::from(SCOPE_SWINGS));
 }
