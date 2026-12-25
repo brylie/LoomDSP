@@ -647,7 +647,7 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     params: &[ParamSpec {
         name: "mode",
         label: "Mode",
-        description: "What the two inputs do, and their labels. Modulation changes only what they do. Changing it keeps the state.",
+        description: "What the two inputs do, and their labels. Modulation changes what they do, not their labels. A change keeps the stored state.",
         min: 0.0,
         max: 2.0,
         default: 0.0,

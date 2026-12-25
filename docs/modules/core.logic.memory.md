@@ -28,7 +28,7 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes Data on
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mode** (`mode`) | Set/Reset, Toggle, or Data | Set/Reset | What the two inputs do, and their labels. Modulation changes only what they do. Changing it keeps the state. |
+| **Mode** (`mode`) | Set/Reset, Toggle, or Data | Set/Reset | What the two inputs do, and their labels. Modulation changes what they do, not their labels. A change keeps the stored state. |
 
 ## Panel
 
