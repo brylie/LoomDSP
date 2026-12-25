@@ -340,6 +340,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
             out: "out",
             always: reads_table,
         }),
+        stack: None,
     }),
 };
 

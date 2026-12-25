@@ -145,9 +145,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
-        // One row for the voices' notes, on a face that writes them
-        // (module-faces.md, The Waveform face).
-        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
+        // One row for the voices' notes, or for the wave of a table, on a
+        // face that writes them (module-faces.md, The Waveform face).
+        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.has_row())),
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
@@ -1340,11 +1340,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::Waveform(_) => {
-                let readings = self.face_readings();
-                let words = wave::words(controller, (id, node, widget, face), &readings);
-                let line = wave::value(d, face, node, &words, None).line;
-                let now = wave::now_words(id, widget, face, &readings);
-                return Some(line + now.map(|now| format!(" {now}")).as_deref().unwrap_or_default());
+                return Some(wave::line(controller, (id, node, widget, face), &self.face_readings()));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

@@ -1165,7 +1165,7 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
-                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                if let Some(points) = face_fill::modulated(face, (id, node), controller, live) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;

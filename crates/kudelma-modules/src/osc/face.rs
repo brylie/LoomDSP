@@ -51,6 +51,7 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
         words: None,
         said: &["width"],
         capture: None,
+        stack: None,
     }),
 };
 

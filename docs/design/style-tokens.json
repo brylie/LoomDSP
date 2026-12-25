@@ -9389,6 +9389,70 @@
         }
       }
     },
+    "stack": {
+      "$description": "A table's waves, one behind another (module-faces.md, A table's waves).",
+      "faint": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How much of the colour the waves that do not play keep: the least that stays a mark on the well.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "faint_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The line width of the waves that do not play.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "left": {
+        "$type": "number",
+        "$value": 0.16,
+        "$description": "Where the last wave starts, as a share of the plot's width. The rail stands left of it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "wave": {
+        "$type": "number",
+        "$value": 0.44,
+        "$description": "A wave's width, as a share of the plot's.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "height": {
+        "$type": "number",
+        "$value": 0.21,
+        "$description": "A wave's height above or below its middle, at a level of 1, as a share of the plot's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "rail": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The width of the rail that the handle moves on.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {

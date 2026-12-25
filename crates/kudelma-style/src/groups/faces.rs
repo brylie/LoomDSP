@@ -78,6 +78,9 @@ crate::group! {
         /// A state space face's shape and path (module-faces.md, The shape
         /// form).
         state: (FaceState),
+        /// A table's waves, one behind another (module-faces.md, A table's
+        /// waves).
+        stack: (FaceStack),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -585,6 +588,28 @@ crate::group! {
         oldest_dot: Ratio,
         /// The width of a map's dot on the path.
         path_dot: Size,
+    }
+}
+
+crate::group! {
+    /// A waveform face that draws a table's waves one behind another
+    /// (module-faces.md, A table's waves). The shares are of the plot.
+    pub struct FaceStack {
+        /// How much of the colour the waves that do not play keep: the least
+        /// that stays a mark on the well.
+        faint: Ratio,
+        /// The line width of the waves that do not play.
+        faint_width: Stroke,
+        /// Where the last wave starts, as a share of the plot's width. The
+        /// rail stands left of it.
+        left: Ratio,
+        /// A wave's width, as a share of the plot's.
+        wave: Ratio,
+        /// A wave's height above or below its middle, at a level of 1, as a
+        /// share of the plot's height.
+        height: Ratio,
+        /// The width of the rail that the handle moves on.
+        rail: Size,
     }
 }
 

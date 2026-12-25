@@ -4,6 +4,8 @@
 //! face's one curve, heights from 0 at the axis's bottom to 1 at its top;
 //! the dot is live, drawn by the overlay as a contour's is.
 
+pub mod stack;
+
 use super::{FaceLayout, FaceValue, HandlePlace, Picture};
 use crate::trace::Segment;
 use kudelma_style::{SignalRole, Style};
@@ -41,6 +43,10 @@ pub struct WavePicture {
     /// The cycle at the modulated values, dashed over the set one in the
     /// assignment colour, as a contour's; empty while it lies on it.
     pub live: Vec<[f32; 2]>,
+    /// A table's waves and its words, for a face that draws them one behind
+    /// another; its one curve is then the wave that plays. `None` for a face
+    /// that draws one cycle.
+    pub stack: Option<stack::StackPicture>,
 }
 
 impl Default for WavePicture {
@@ -52,6 +58,19 @@ impl Default for WavePicture {
             top: None,
             notes: String::new(),
             live: Vec::new(),
+            stack: None,
+        }
+    }
+}
+
+impl WavePicture {
+    /// The colour of the face's one curve: its output's signal colour, or
+    /// among a table's waves, white, for the one that plays.
+    pub(crate) fn colour(&self, style: &Style) -> Color {
+        if self.stack.is_some() {
+            style.faces.now
+        } else {
+            style.signal(self.signal)
         }
     }
 }
@@ -68,14 +87,19 @@ pub(crate) fn build(
 ) {
     let plot = layout.plot;
     let width = style.faces.grid_width;
-    let zero = layout.at(0.0, picture.zero).y;
-    pictures.shapes.push(Shape::new(
-        Rect::new(Point::new(plot.x, zero - width * 0.5), Size::new(plot.width, width)),
-        0.0,
-        style.faces.grid,
-        Color::TRANSPARENT,
-        0.0,
-    ));
+    match &picture.stack {
+        Some(waves) => stack::build(layout, waves, picture.signal, full, style, pictures),
+        None => {
+            let zero = layout.at(0.0, picture.zero).y;
+            pictures.shapes.push(Shape::new(
+                Rect::new(Point::new(plot.x, zero - width * 0.5), Size::new(plot.width, width)),
+                0.0,
+                style.faces.grid,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        }
+    }
     if full && let Some(top) = picture.top {
         let a = layout.at(0.0, top);
         let b = layout.at(1.0, top);
@@ -86,7 +110,7 @@ pub(crate) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, style.faces.grid, layout.area, width, min_px)),
         );
     }
-    let colour = style.signal(picture.signal);
+    let colour = picture.colour(style);
     let (line, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
     for curve in &value.curves {
         for run in inside_runs(&curve.points) {

@@ -2,6 +2,8 @@
 //! phase display value, and each voice's pitch (module-faces.md, The
 //! Waveform face).
 
+pub(crate) mod stack;
+
 use super::FaceReadings;
 use super::contour::VOICE_READS;
 use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, WaveMark, WavePicture};
@@ -147,6 +149,7 @@ pub(crate) fn value(
         top,
         notes: notes.to_string(),
         live: Vec::new(),
+        stack: None,
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -267,6 +270,22 @@ pub(crate) fn words(
             crate::scene::panel_text(controller, (id, node), words, None)
         }
         _ => notes,
+    }
+}
+
+/// The whole spoken line of the face now: its name and settings, its words,
+/// the table it shows, and what goes in and out.
+pub(crate) fn line(
+    controller: &kudelma_core::Controller,
+    (id, node, widget, face): (ModuleId, &Node, usize, &FaceSpec),
+    readings: &FaceReadings,
+) -> String {
+    let words = words(controller, (id, node, widget, face), readings);
+    let mut value = value(node.descriptor, face, node, &words, None);
+    stack::put_waves(controller, (id, node, face), &mut value);
+    match now_words(id, widget, face, readings) {
+        Some(now) => format!("{} {now}", value.line),
+        None => value.line,
     }
 }
 

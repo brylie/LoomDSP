@@ -2,8 +2,8 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
-    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceState, FaceTaps, FaceTrace, FaceWell,
-    Faces,
+    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceStack, FaceState, FaceTaps, FaceTrace,
+    FaceWell, Faces,
 };
 
 use super::hex;
@@ -195,6 +195,14 @@ pub(crate) const FACES: Faces = Faces {
         fadest: 0.30,
         oldest_dot: 0.45,
         path_dot: 7.0,
+    },
+    stack: FaceStack {
+        faint: 0.45,
+        faint_width: 1.5,
+        left: 0.16,
+        wave: 0.44,
+        height: 0.21,
+        rail: 5.0,
     },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],

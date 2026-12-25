@@ -19,6 +19,10 @@ impl CanvasModel<'_> {
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
+        if let Some(stack) = &picture.stack {
+            self.paint_stack_words(stack, layout, (label_px, zoom, clip), to_screen, painter);
+            return;
+        }
         if picture.notes.is_empty() {
             return;
         }
@@ -44,6 +48,35 @@ impl CanvasModel<'_> {
             self.style.surfaces.text_dim,
             clip,
         ));
+    }
+
+    /// The words of a table's waves, in the row under them: which wave plays
+    /// at the left, and the table's name at the right (module-faces.md, A
+    /// table's waves).
+    fn paint_stack_words(
+        &self,
+        stack: &crate::face::wave::stack::StackPicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some([left, right]) = crate::face::wave::stack::words_at(layout) else {
+            return;
+        };
+        let width = right.x - left.x;
+        let lines = [(&stack.words, Align::Left, left), (&stack.name, Align::Right, right)];
+        for (text, align, at) in lines.into_iter().filter(|(text, ..)| !text.is_empty()) {
+            painter.text(&one_line(
+                text,
+                label_px,
+                width * zoom,
+                align,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
     }
 
     /// A note picture's words: what it shows at the left of the row under

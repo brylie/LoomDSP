@@ -282,7 +282,8 @@ pub(super) fn fill_wave(
 ) {
     let notes = crate::faces::wave::words(controller, (id, node, index, face), readings);
     let captured = readings.captures.get(&(id.0, index)).map(Vec::as_slice);
-    let face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
+    let mut face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
+    crate::faces::wave::stack::put_waves(controller, (id, node, face), &mut face_value);
     let live = crate::faces::wave::live(id, index, face, node, readings, captured);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     // A cycle the LFO captures on its own, on the Wavetable shape, follows
@@ -569,12 +570,27 @@ pub(super) fn live_note_words(
     }
 }
 
+/// A waveform face's cycle at the `live` parameter values: its table's wave
+/// there, for a face that draws a table's waves, else the cycle the
+/// parameters give. Empty when it lies on the set one.
+fn wave_points(
+    controller: &Controller,
+    (id, node): (ModuleId, &Node),
+    draw: kudelma_core::WaveformDraw,
+    live: &[f32],
+) -> Vec<[f32; 2]> {
+    match draw.stack {
+        Some(stack) => crate::faces::wave::stack::live_points(controller, (id, node), &stack, live),
+        None => crate::faces::wave::live_points(draw, &node.params, live),
+    }
+}
+
 /// The modulated curve of a face drawn with a dashed one, at the live
 /// parameters `live`: a contour's, a transfer face's, a waveform's, and a
 /// taps face's tail; and where a note picture's handle would stand. `None` for every other face.
 pub(super) fn modulated(
     face: &kudelma_core::FaceSpec,
-    node: &Node,
+    (id, node): (ModuleId, &Node),
     controller: &Controller,
     live: &[f32],
 ) -> Option<Vec<[f32; 2]>> {
@@ -582,7 +598,7 @@ pub(super) fn modulated(
     Some(match face.draws {
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
-        kudelma_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, set, live),
+        kudelma_core::FaceDraw::Waveform(draw) => wave_points(controller, (id, node), draw, live),
         kudelma_core::FaceDraw::Notes(draw) => {
             let around = crate::faces::notes::Around::now(controller, tempo_now(controller));
             crate::faces::notes::live_points(&draw, node, live, &around)
@@ -690,7 +706,7 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Waveform(draw) => {
             fill_wave(values, controller, hierarchy, (id, node, index, face), readings);
-            let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live);
+            let modulated = |live: &[f32]| wave_points(controller, (id, node), draw, live);
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
             return;
@@ -714,7 +730,7 @@ pub(super) fn fill_any_face(
                 tempo,
                 (held, ramped),
             );
-            let points = |live: &[f32]| modulated(face, node, controller, live).unwrap_or_default();
+            let points = |live: &[f32]| modulated(face, (id, node), controller, live).unwrap_or_default();
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
             return;
@@ -740,7 +756,7 @@ pub(super) fn fill_any_face(
     set_running_edge(values, hierarchy, face, readings);
     // A taps face's tail at the modulated values, dashed over it.
     if matches!(spec.draws, kudelma_core::FaceDraw::Taps { .. }) {
-        let modulated = |live: &[f32]| modulated(spec, node, controller, live).unwrap_or_default();
+        let modulated = |live: &[f32]| modulated(spec, (id, node), controller, live).unwrap_or_default();
         dashed_curve(
             values,
             hierarchy,

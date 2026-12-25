@@ -865,6 +865,29 @@ pub struct WaveformDraw {
     /// cannot say it, as when a cable bends the phase; `None` draws from
     /// the parameters always.
     pub capture: Option<WaveCapture>,
+    /// A table's waves, standing one behind another, in place of the one
+    /// cycle `wave` gives: the parameters cannot say what a table holds, so
+    /// the face reads it as the module does. `None` for every other face.
+    pub stack: Option<WaveStack>,
+}
+
+impl WaveformDraw {
+    /// True for a face with a row of words under its picture: its voices'
+    /// notes, or which wave of its table plays.
+    pub const fn has_row(&self) -> bool {
+        self.notes.is_some() || self.stack.is_some()
+    }
+}
+
+/// What a waveform face draws as a stack of waves (module-faces.md, A
+/// table's waves).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaveStack {
+    /// The data slot of the wavetable.
+    pub table: &'static str,
+    /// The parameter, from 0 to 1, that picks the wave: 0 the first, 1 the
+    /// last. The face's one handle moves it.
+    pub position: &'static str,
 }
 
 /// Where a waveform face captures its cycle from: a pair probe on the
@@ -1138,6 +1161,7 @@ impl PartialEq for FaceDraw {
                 a.range == b.range
                     && a.phase == b.phase
                     && a.notes == b.notes
+                    && a.stack == b.stack
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,

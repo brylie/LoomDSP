@@ -248,7 +248,7 @@ pub use descriptor::{PanelStatus, PanelText, StatusLine};
 pub use descriptor::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use descriptor::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
-pub use descriptor::{WaveCapture, WaveformDraw};
+pub use descriptor::{WaveCapture, WaveStack, WaveformDraw};
 pub use descriptor::{minus_signs, note_text, percent_text, shown_number};
 pub use display::BlockFlag;
 pub use display::DisplayReader;

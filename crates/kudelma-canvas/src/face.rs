@@ -1371,7 +1371,7 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
     // A contour's line keeps its own signal colour when it thickens.
     let audio = match &value.picture {
         FacePicture::Contour(picture) => style.signal(picture.signal),
-        FacePicture::Wave(picture) => style.signal(picture.signal),
+        FacePicture::Wave(picture) => picture.colour(style),
         _ => style.signal(kudelma_style::SignalRole::Audio),
     };
     // A contour's line past the plot's edge is cut there, as its picture

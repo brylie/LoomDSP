@@ -397,6 +397,14 @@ const OSCILLATOR: &[Case] = &[
     .control("width"),
 ];
 
+/// Wavetable's cases: Position between two waves, at the last one with the
+/// keys on its handle, and moved by an LFO, whose wave now is dashed.
+const WAVETABLE: &[Case] = &[
+    Case::of("Position 0.5, between two waves", &[("position", Number(0.5))]),
+    Case::of("Position 1, focused", &[("position", Number(1.0))]).focused("position"),
+    Case::of("Position moved by an LFO", &[("position", Number(0.5))]).assigned("position"),
+];
+
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
 /// of the Reduced step (68%), where the panel's text is smallest, so a look review sees whether a
 /// long number fits its readout.
@@ -525,7 +533,7 @@ const PITCH_QUANTISER: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 41] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
@@ -554,6 +562,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 41] = [
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
     (&osc::OSCILLATOR, OSCILLATOR),
+    (&osc::WAVETABLE, WAVETABLE),
     (&phase::PHASE, PHASE),
     (&phase::SCALE, PHASE_SCALE),
     (&phase::SPLIT, PHASE_SPLIT),

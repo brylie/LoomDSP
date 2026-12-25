@@ -109,3 +109,78 @@ fn a_bar_of_pulses_has_handles_for_its_count_and_the_one_through() {
     let error = check(&ELSEWHERE).unwrap_err();
     assert!(error.contains("a bar face's handles are its count"), "{error}");
 }
+
+/// A stack of waves reads a wavetable slot, and its one handle is a level
+/// one on the parameter from 0 to 1 that places it (module-faces.md, A
+/// table's waves).
+#[test]
+fn a_stack_of_waves_has_a_table_and_a_level_handle_on_its_position() {
+    static PLACES: [ParamSpec; 2] = [
+        param("position", 0.0, 1.0, 0.0, ""),
+        param("tune", -12.0, 12.0, 0.0, ""),
+    ];
+    static TABLES: [DataSlotSpec; 1] = [DataSlotSpec {
+        name: "table",
+        label: "Table",
+        description: "The table.",
+        kind: DataKind::Buffer(BufferSpec {
+            channels: 1,
+            max_seconds: 1.0,
+            frame_length: Some(crate::WAVETABLE_FRAME),
+            wavetable: true,
+            files: false,
+        }),
+        saved: true,
+        default: DataDefault::Builtin(crate::Builtin::Basic),
+        shown_when: None,
+    }];
+    /// A face that stacks `table` at `position`, with `handles`.
+    const fn stack(table: &'static str, position: &'static str, handles: &'static [Handle]) -> FaceSpec {
+        FaceSpec {
+            kind: FaceKind::Waveform,
+            handles,
+            reads: &[],
+            mode: None,
+            draws: FaceDraw::Waveform(WaveformDraw {
+                wave: |_, _| 0.0,
+                handle: |_, _| [0.0; 2],
+                start: |_| 0.0,
+                range: [-1.0, 1.0],
+                phase: None,
+                out: None,
+                notes: None,
+                words: None,
+                said: &[],
+                capture: None,
+                stack: Some(WaveStack { table, position }),
+            }),
+        }
+    }
+    static GOOD: FaceSpec = stack("table", "position", &[Handle::level("position")]);
+    static NO_TABLE: FaceSpec = stack("curve", "position", &[Handle::level("position")]);
+    static NO_PLACE: FaceSpec = stack("table", "tune", &[Handle::level("tune")]);
+    static NO_HANDLE: FaceSpec = stack("table", "position", &[]);
+    let check = |face: &'static FaceSpec| {
+        let widgets: &'static [Widget] = Box::leak(Box::new([
+            Widget::face(0, 0, 12, 7, face),
+            Widget::knob(0, 7, "position"),
+            Widget::knob(3, 7, "tune"),
+        ]));
+        ModuleDescriptor {
+            params: &PLACES,
+            data: &TABLES,
+            panel: Panel::new(12, 10, widgets),
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&GOOD), Ok(()));
+    for (face, why) in [
+        (&NO_TABLE, "no such wavetable slot"),
+        (&NO_PLACE, "no such parameter from 0 to 1"),
+        (&NO_HANDLE, "one level handle, on its position"),
+    ] {
+        let error = check(face).unwrap_err();
+        assert!(error.contains(why), "{error}");
+    }
+}
