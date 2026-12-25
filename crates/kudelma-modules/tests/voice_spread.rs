@@ -266,6 +266,42 @@ fn each_voice_wanders_its_own_seeded_path() {
     assert_ne!(path(3, 7.0), path(3, 8.0));
 }
 
+/// Two seeds wander apart from the first second, not only after the first
+/// 2 s step: a voice's wander starts from the seed in force, not from the
+/// seed a new module holds before its parameters arrive.
+#[test]
+fn two_seeds_wander_apart_within_the_first_second() {
+    let first_second = |seed| -> Vec<f32> {
+        let place = random_offset(3, 8, seed);
+        wandering(3, 8, 1.0, seed)[..48_000].iter().map(|v| v - place).collect()
+    };
+    // Rounding alone leaves paths a millionth apart, so ask for a real gap.
+    let gap = first_second(7.0)
+        .iter()
+        .zip(first_second(9.0))
+        .fold(0.0_f32, |most, (a, b)| most.max((a - b).abs()));
+    assert!(
+        gap > 0.05,
+        "Seeds 7 and 9 wander together for the first second: at most {gap} apart"
+    );
+}
+
+/// A reset starts the wander again as a new module starts it, at the seed in
+/// force, so a patch plays the same first seconds after a load and after a
+/// Panic.
+#[test]
+fn a_reset_starts_the_wander_as_a_new_module_does() {
+    let harness = Harness::new(&SPREAD)
+        .frames(WANDER_FRAMES)
+        .voice(3, 8)
+        .param(param!(SPREAD, "mode"), 2.0)
+        .param(param!(SPREAD, "amount"), 1.0)
+        .param(param!(SPREAD, "seed"), 7.0)
+        .param(param!(SPREAD, "drift"), 1.0);
+    harness.check_block_sizes();
+    harness.check_reset();
+}
+
 /// The wander has no step: from one frame to the next the offset moves by
 /// at most the steepest part of a raised cosine across the whole room, from
 /// -1 to 1 over one 2 s step: `π / (2 × 48000)` per frame.

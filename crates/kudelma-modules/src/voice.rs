@@ -738,16 +738,23 @@ impl Module for Spread {
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (voice, count) = (ctx.voice(), ctx.voice_count());
+        let seed_param = io.param(Self::SEED);
+        // The seed of this call's first frame, so a voice's first offsets and
+        // its wander start from the seed in force, as after a reset.
+        let first = if io.frames() == 0 {
+            self.seed
+        } else {
+            seed_param.map_or(0, self.seed, seed_from)
+        };
         if voice != self.offsets.voice {
             // A new voice wanders on its own path, from its start.
-            self.wander = Self::wander(voice.saturating_sub(1), self.offsets.seed, self.rate);
+            self.wander = Self::wander(voice.saturating_sub(1), first, self.rate);
         }
         if voice != self.offsets.voice || count != self.offsets.count {
-            self.offsets = Offsets::new(voice, count, self.offsets.seed);
+            self.offsets = Offsets::new(voice, count, first);
         }
         let amount_param = io.param(Self::AMOUNT);
         let mode_param = io.param(Self::MODE);
-        let seed_param = io.param(Self::SEED);
         let drift_param = io.param(Self::DRIFT);
         let ([input], [out]) = io.split::<1, 1>();
         for (i, (out, &x)) in out.iter_mut().zip(input.iter()).enumerate() {

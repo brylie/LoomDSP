@@ -132,12 +132,13 @@ fn voice_spread() {
 
 /// Voice spread's Drift as voice 3 of 8, in Random at Amount 0.05 and Drift
 /// 100%, on a silent input, so the output is the offset alone. It wanders
-/// around its random place for 1 s, and the seed changes from 7 to 9 halfway,
-/// which reseeds the wander in place with no step.
+/// around its random place for 3 s, and the seed changes from 7 to 9 at
+/// 0.5 s, which reseeds the wander in place with no step. The 2.5 s after the
+/// change hold more than one 2 s step of the new seed's path.
 #[test]
 fn voice_spread_drift() {
     Harness::new(&voice::SPREAD)
-        .seconds(1.0)
+        .seconds(3.0)
         .voice(3, 8)
         .input(input!(voice::SPREAD, "in"), Signal::from_fn(|_| 0.0))
         .param(param!(voice::SPREAD, "mode"), 2.0)
