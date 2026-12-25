@@ -67,6 +67,8 @@ crate::group! {
         levels: (FaceLevels),
         /// A lamp column's cells (module-faces.md, The lamp column).
         lamp: (FaceLamp),
+        /// The voice cells (module-faces.md, The voice cells).
+        voices: (FaceVoices),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -400,6 +402,32 @@ crate::group! {
 }
 
 crate::group! {
+    /// The voice cells (module-faces.md, The voice cells). A held voice is
+    /// `roles.gate`, one let go its outline, and one not used yet
+    /// `surfaces.slot`; the ring on a new note is `faces.now`.
+    pub struct FaceVoices {
+        /// A cell's height.
+        cell: Size,
+        /// The room between two cells in a row.
+        gap: Size,
+        /// The room between two rows, which holds the bars.
+        row_gap: Size,
+        /// The width of a released voice's outline.
+        edge: Size,
+        /// The height of the bar under a voice that goes to the output.
+        bar: Size,
+        /// The room between a cell and its bar.
+        bar_gap: Size,
+        /// The width of the ring round a new note's cell, all outside it.
+        ring: Size,
+        /// The room before a number at the left of its cell.
+        pad: Size,
+        /// A held voice's number, dark on the gate colour.
+        text: Colour,
+    }
+}
+
+crate::group! {
     /// A key column's keys (module-faces.md, The lamp column, Keys): a
     /// lamp cell drawn as a key, white for a natural note and black for a
     /// sharp, `surfaces.slot` as an unlit cell is, with the note's name
@@ -522,6 +550,8 @@ crate::group! {
         waveform: [Size; 2],
         /// A bar face: width and height.
         bar: [Size; 2],
+        /// The voice cells: width and height.
+        voices: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
         /// little larger than a response curve.
         time_trace: [Size; 2],

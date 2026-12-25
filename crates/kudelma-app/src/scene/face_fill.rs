@@ -133,6 +133,38 @@ pub(super) fn fill_chain(
     }
 }
 
+/// The voice cells' picture, words, and live marks, from their module's
+/// read-out (module-faces.md, The voice cells). The light thread says when
+/// to read it, and the voices are kept with their rings; before it has, as
+/// in a picture drawn with no window, they are read here.
+pub(super) fn fill_voices(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    use crate::faces::voice_cells;
+    let shown = readings
+        .voices
+        .get(&id.0)
+        .copied()
+        .unwrap_or_else(|| voice_cells::Shown::first(voice_cells::read_now(controller, id, face)));
+    let name = crate::faces::name(node.descriptor, face, &node.params);
+    let text = [&voice_cells::live_words(&shown.cells), crate::faces::PRESS_S].join(" ");
+    let value = WidgetValue {
+        face: Some(voice_cells::value(name, shown.cells.count)),
+        ..WidgetValue::default()
+    };
+    let live = voice_cells::live(&shown);
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_voices_live(tile, index, live.clone());
+    }
+}
+
 /// A body face's picture, and from its module's display values its words and its
 /// swing, which are live (module-faces.md, The body form).
 pub(super) fn fill_body(
@@ -525,6 +557,10 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Chain { .. } => {
             fill_chain(values, controller, hierarchy, (id, node, index, face));
+            return;
+        }
+        kudelma_core::FaceDraw::Voices(_) => {
+            fill_voices(values, controller, hierarchy, (id, node, index, face), readings);
             return;
         }
         kudelma_core::FaceDraw::Body { .. } => {

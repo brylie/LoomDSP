@@ -7,12 +7,14 @@
 mod contour;
 mod lamps;
 mod trace;
+mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
 };
+pub use voices::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 
 /// Which of the face archetypes a face is. The others join as they are
 /// built.
@@ -49,6 +51,9 @@ pub enum FaceKind {
     /// port of a routed group, lit for the one in use (module-faces.md,
     /// The lamp column).
     Lamps,
+    /// The Event lanes archetype in its voice form: a cell for each voice a
+    /// module sees (module-faces.md, The voice cells).
+    Voices,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -75,6 +80,7 @@ impl FaceKind {
             Self::Contour => "contour",
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
+            Self::Voices => "voice cells",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -588,6 +594,9 @@ pub enum FaceDraw {
     /// A lamp beside each port of a routed group, lit for the one in use
     /// (module-faces.md, The lamp column).
     Lamps(LampsDraw),
+    /// A cell for each voice the module sees: which are held, and which go
+    /// to its output (module-faces.md, The voice cells).
+    Voices(VoicesDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -928,6 +937,7 @@ impl PartialEq for FaceDraw {
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
+            (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range_db == b.range_db && a.level == b.level && a.reduction == b.reduction && a.band == b.band
             }
@@ -951,6 +961,7 @@ impl PartialEq for FaceDraw {
                 | Self::Contour(_)
                 | Self::Bar(_)
                 | Self::Lamps(_)
+                | Self::Voices(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_),
@@ -979,6 +990,7 @@ impl FaceDraw {
             | Self::Body { .. }
             | Self::Bar(_)
             | Self::Lamps(_)
+            | Self::Voices(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_) => 0,
         }
@@ -999,6 +1011,7 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Voices(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => None,
@@ -1034,6 +1047,7 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Voices(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => &[],

@@ -26,6 +26,7 @@ mod ring;
 pub(crate) mod taps;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
+pub(crate) mod voice_cells;
 pub(crate) mod wave;
 pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz};
 pub(crate) use ring::BandRing;
@@ -95,6 +96,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         ),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
+        // One row: what goes to the output (module-faces.md, The voice cells).
+        FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
         // One row: where it is struck, on a body that shows a handle for it now
         // (module-faces.md, The body form).
         FaceDraw::Body { .. } => {
@@ -415,6 +418,8 @@ pub(crate) fn value(
                 chain::words(&kudelma_core::ChainState::default(), 1),
             );
         }
+        // Its voices live in the read-out, as a chain's notes do.
+        FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
@@ -803,6 +808,9 @@ pub(crate) struct FaceReadings {
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,
+    /// What each face of voice cells shows, by module, as the light thread
+    /// last woke it: with its rings (module-faces.md, The voice cells).
+    pub(crate) voices: std::collections::BTreeMap<u32, voice_cells::Shown>,
 }
 
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or
@@ -916,6 +924,43 @@ impl crate::App {
             held_axes: self.session.gestures.held_axes().clone(),
             captures: self.session.wave_captures.clone(),
             reduced: self.motion_reduced(),
+            voices: self.session.voice_cells.clone(),
+        }
+    }
+
+    /// Reads the voices of each face of voice cells that the light thread
+    /// woke, and starts or takes off its rings (module-faces.md, The voice
+    /// cells).
+    pub(crate) fn take_voices(&mut self, woken: &[(u32, crate::lights::readouts::Wake)]) {
+        use crate::lights::readouts::Wake;
+        if woken.is_empty() {
+            return;
+        }
+        let now = self.clock.now();
+        let hold = if self.motion_reduced() {
+            crate::motion::STEP
+        } else {
+            crate::lights::FADE
+        };
+        let controller = &self.session.controller;
+        let shown = &mut self.session.voice_cells;
+        shown.retain(|id, _| controller.graph().node(ModuleId(*id)).is_some());
+        for &(module, wake) in woken {
+            let id = ModuleId(module);
+            let face = controller.graph().node(id).and_then(|node| {
+                let mut faces = node.descriptor.panel.widgets.iter().filter_map(|w| w.face_spec());
+                faces.find(|face| matches!(face.draws, FaceDraw::Voices(_)))
+            });
+            let Some(face) = face else {
+                continue;
+            };
+            let cells = voice_cells::read_now(controller, id, face);
+            match shown.get_mut(&module).filter(|_| wake != Wake::New) {
+                Some(shown) => shown.step(cells, now, hold, wake == Wake::Settled),
+                None => {
+                    shown.insert(module, voice_cells::Shown::first(cells));
+                }
+            }
         }
     }
 
@@ -1051,6 +1096,7 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
+                | FaceDraw::Voices(_)
                 | FaceDraw::TimeTrace(_) => false,
             })
     }
@@ -1310,6 +1356,10 @@ impl crate::App {
                     chain::words(&state, voices(controller, id)),
                 );
                 return Some(value.line);
+            }
+            FaceDraw::Voices(_) => {
+                let cells = voice_cells::read_now(controller, id, face);
+                return Some(format!("{}. {}", value.line, voice_cells::live_words(&cells)));
             }
             FaceDraw::Body { .. } => {
                 let now = body::now(id, widget, d, face, &self.face_readings());

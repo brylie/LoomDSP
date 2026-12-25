@@ -160,7 +160,7 @@ fn a_still_patch_wakes_nothing() {
         assert!(woken.is_empty(), "{}: {woken:?}", d.id);
         checked += 1;
     }
-    assert!(checked >= 1, "Melody Chain has a read-out");
+    assert!(checked >= 2, "Melody Chain and Voice Merge have a read-out");
 }
 
 /// A module off screen, or with its face closed, is not watched at all.

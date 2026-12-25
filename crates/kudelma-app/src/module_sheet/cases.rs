@@ -58,6 +58,10 @@ pub(super) struct Case {
     /// True to play the case as the Driven cell is played, with its
     /// sources cabled in, so a moving picture shows.
     pub(super) driven: bool,
+    /// This many voices for a module that shows each one: the case has a
+    /// source of so many gates, some held, some let go, and some not
+    /// started yet, and is played.
+    pub(super) voices: Option<f32>,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -80,6 +84,7 @@ impl Case {
             zoom: None,
             companions: &[],
             driven: false,
+            voices: None,
             in_major: false,
         }
     }
@@ -99,6 +104,12 @@ impl Case {
     /// The case played in C major, from a Scale and Tuning module.
     const fn in_major(mut self) -> Self {
         self.in_major = true;
+        self
+    }
+
+    /// The case with this many voices, played.
+    const fn of_voices(mut self, voices: f32) -> Self {
+        self.voices = Some(voices);
         self
     }
 
@@ -156,7 +167,7 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, route, seq,
-    time, transport,
+    time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -381,7 +392,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 30] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
@@ -411,6 +422,20 @@ const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
+    (&voice::MERGE, VOICE_MERGE),
+];
+
+/// Voice Merge's cells at the counts a player meets: one voice, one row of
+/// cells, two rows, the most that fit four across, and all 16
+/// (module-faces.md, The voice cells).
+const VOICE_MERGE: &[Case] = &[
+    Case::of("One voice", &[]).of_voices(1.0),
+    Case::of("4 voices, Average", &[("mode", Choice("Average"))]).of_voices(4.0),
+    Case::of("6 voices, Highest", &[("mode", Choice("Highest"))]).of_voices(6.0),
+    Case::of("8 voices, Sum", &[]).of_voices(8.0),
+    Case::of("9 voices, Lowest", &[("mode", Choice("Lowest"))]).of_voices(9.0),
+    Case::of("16 voices, Last", &[("mode", Choice("Last"))]).of_voices(16.0),
+    Case::of("16 voices, Sum", &[]).of_voices(16.0),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way

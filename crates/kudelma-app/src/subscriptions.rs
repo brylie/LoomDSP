@@ -156,6 +156,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Contour(_)
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
+        | kudelma_core::FaceDraw::Voices(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::TimeTrace(_) => false,
@@ -450,6 +451,7 @@ impl App {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }
+        self.take_voices(&readings.readouts);
         let mut watched = None;
         for (light, value) in readings.values {
             if self.is_trigger_light(light) && !watched.get_or_insert_with(|| self.watched_triggers()).contains(&light)

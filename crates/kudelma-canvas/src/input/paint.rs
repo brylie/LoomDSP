@@ -623,6 +623,15 @@ impl CanvasModel<'_> {
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                // Each voice's number and what goes to the output
+                // (module-faces.md, The voice cells).
+                crate::face::FacePicture::Voices(picture) => {
+                    let live = state
+                        .faces
+                        .voices((module.id, widget))
+                        .or_else(|| values.voices_live(module.id, widget));
+                    self.paint_voice_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
             }
             // The legend's names, each after its line sample, in its output's

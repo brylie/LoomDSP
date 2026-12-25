@@ -24,6 +24,7 @@ pub mod phase_ring;
 pub mod taps;
 pub mod time_trace;
 pub mod transfer;
+pub mod voices;
 pub mod wave;
 
 use crate::trace::Segment;
@@ -95,6 +96,9 @@ pub enum Archetype {
         /// Loop stand.
         band: u8,
     },
+    /// A cell for each voice a module sees (module-faces.md, The voice
+    /// cells).
+    Voices,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
@@ -147,6 +151,7 @@ impl Archetype {
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
+            Self::Voices => DARK.faces.min.voices,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Waveform => DARK.faces.min.waveform,
@@ -167,6 +172,7 @@ impl Archetype {
             | Self::Body
             | Self::Bar
             | Self::Lamps { .. }
+            | Self::Voices
             | Self::Waveform
             | Self::TimeTrace { .. } => 0,
         }
@@ -350,6 +356,8 @@ pub enum FacePicture {
     Bar(bar::BarPicture),
     /// A lamp column's cells, one for each port in use.
     Lamps(lamps::LampPicture),
+    /// The voice cells: how many voices there are.
+    Voices(voices::VoicesPicture),
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -562,6 +570,7 @@ impl FaceLayout {
             Archetype::NumberLine
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Voices
             | Archetype::TimeTrace { .. }
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
@@ -665,6 +674,7 @@ impl FaceLayout {
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Voices
             | Archetype::TimeTrace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
@@ -913,6 +923,10 @@ pub(crate) fn build(
             lamps::build(layout, picture, style, shapes);
             return;
         }
+        FacePicture::Voices(picture) => {
+            voices::build(layout, picture, style, shapes);
+            return;
+        }
         FacePicture::TimeTrace => return,
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
@@ -1145,6 +1159,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Chain(_)
         | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
+        | FacePicture::Voices(_)
         | FacePicture::TimeTrace => Vec::new(),
     }
 }

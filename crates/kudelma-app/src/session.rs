@@ -142,6 +142,9 @@ pub(crate) struct PatchSession {
     /// While motion is reduced, each face's range over the last second, by
     /// module, widget, and handle parameter (module-faces.md, The band).
     pub(crate) face_ranges: crate::scene::FaceRanges,
+    /// What each face of voice cells shows, by module, as the light thread
+    /// last woke it (module-faces.md, The voice cells).
+    pub(crate) voice_cells: BTreeMap<u32, crate::faces::voice_cells::Shown>,
     /// While motion is reduced, the last second of the faces whose band
     /// follows a modulated parameter, which no light reading brings: EQ's
     /// and Crossover's. A face that reads a display value keeps its ring on
@@ -363,6 +366,7 @@ impl PatchSession {
             chord_lists: crate::chord_lists::ChordLists::default(),
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
+            voice_cells: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_positions: scene::HeldPositions::default(),
             wave_captures: BTreeMap::new(),

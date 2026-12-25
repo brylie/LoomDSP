@@ -1,10 +1,10 @@
 //! Unit tests for the voice modules: value conversions, shared parameter
 //! specs, and the assigner's port builders.
 
-use super::rows::{self, Followed, VoiceCells};
+use super::rows;
 use super::{Assign, Merge};
 use kudelma_core::testing::{BundleLayout, run_bundles};
-use kudelma_core::{Module, ProcessContext, Width, input, param};
+use kudelma_core::{Followed, Module, ProcessContext, VoiceCells, Width, input, param};
 
 /// `unison` becomes a voice count from 1 to 4 for any value, including the
 /// non-finite ones a direct `set_param` can send. The harness clamps a
@@ -129,7 +129,7 @@ fn merge_plays(merge: &mut dyn Module, gates: &[Vec<f32>], block: usize) {
 fn cells(merge: &dyn Module) -> VoiceCells {
     let mut words = [0; rows::VOICE_WORDS];
     merge.readout(&mut words);
-    VoiceCells::read(&words)
+    (rows::VOICES.read)(&words)
 }
 
 /// A gate of 40 frames that is high in `high`.
@@ -141,7 +141,7 @@ fn gate(high: std::ops::Range<usize>) -> Vec<f32> {
 
 /// Voice Merge reads out all 16 voices, which are held, each start, even of
 /// a note shorter than a block, and the voice Out follows. It is the same
-/// in blocks of any size (polyphony.md, Every voice on one tile).
+/// in blocks of any size (module-faces.md, The voice cells).
 #[test]
 fn merge_reads_out_every_voice() {
     let gates: Vec<Vec<f32>> = (0..16)
@@ -157,16 +157,19 @@ fn merge_reads_out_every_voice() {
         merge.set_param(Merge::MODE, 2.0);
         merge_plays(&mut merge, &gates, block);
         let read = cells(&merge);
-        assert_eq!(read.voices.len(), 16);
-        let held: Vec<usize> = (0..16).filter(|&voice| read.voices[voice].held).collect();
+        assert_eq!(read.count, 16);
+        let held: Vec<usize> = (0..16).filter(|&voice| read.cells[voice].held).collect();
         assert_eq!(held, [9, 15], "blocks of {block}");
-        let starts: Vec<u32> = read.voices.iter().map(|voice| voice.starts).collect();
+        let starts: Vec<u32> = read.voices().iter().map(|voice| voice.starts).collect();
         assert_eq!(starts, [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1]);
         assert_eq!(read.followed, Followed::One(15), "the last to start");
-        assert!(read.voices.iter().all(|voice| voice.pitch.is_none()), "In is no pitch");
+        assert!(
+            read.voices().iter().all(|voice| voice.pitch.is_none()),
+            "In is no pitch"
+        );
         merge.set_param(Merge::MODE, 0.0);
         merge_plays(&mut merge, &gates, block);
-        assert_eq!(cells(&merge).followed, Followed::Every, "Sum");
+        assert_eq!(cells(&merge).followed, Followed::Sum);
     }
 }
 
@@ -186,8 +189,8 @@ fn merge_reads_out_only_what_changed() {
     merge_plays(&mut swapped, &held[..2], 40);
     assert_ne!(swapped.readout_version(), version);
     let read = cells(&swapped);
-    assert_eq!(read.voices.len(), 2);
-    assert!(read.voices.iter().all(|voice| voice.held && voice.starts == 1));
+    assert_eq!(read.count, 2);
+    assert!(read.voices().iter().all(|voice| voice.held && voice.starts == 1));
     let version = swapped.readout_version();
     swapped.reset();
     assert_ne!(swapped.readout_version(), version);

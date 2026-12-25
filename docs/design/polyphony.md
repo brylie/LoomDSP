@@ -44,6 +44,7 @@ What the player sees.
 | Sets Voices from 8 to 4 while playing | Voices 1 to 4 keep sounding. Notes on voices 5 to 8 stop at the swap. |
 | Sets Voices to 1 | The module is a mono source again, with last-note priority, and the **Mode** control shows Legato and Retrigger instead of the stealing rules. |
 | Opens the inspector on a polyphonic module | The module has one set of controls, as a stereo module does. Displays and lights show voice 1. |
+| Looks at a Voice merge | A cell for each voice says which are held, and a bar under a cell says that Out carries it ([module faces](module-faces.md#the-voice-cells)). |
 
 ## Rules
 
@@ -74,7 +75,7 @@ What the player sees.
 
 8. **Widths are found with the stereo work queue, to a fixed point.** Start with every module at one voice, queue every module with a `Voices` output, and apply rules 4 and 5 outward until nothing changes. A module's voice count only grows, so each module is queued at most 16 times in theory and once in practice. *Why:* [stereo](stereo.md), rule 8, for the same reason: inside a feedback loop the widths depend on each other.
 
-9. **Audio Out sums the voices** of a bundle on each side, before the output safety stage. Probes, scopes, meters, lights, displays, and modulation live values read voice 1, as they read stereo copy 0 ([stereo](stereo.md), rule 16). The one exception is a face that shows every voice: it watches one display value from each voice ([telemetry](telemetry.md#voice-values), Agreed, Brylie 2026-12-18). Hover text on a port names the width (`8 voices`, `8 voices, stereo`). *Why sum:* a chord played into the output should be a chord. The mean would make one note of eight 18 dB quiet. *Why voice 1:* the module has one panel, and voice 1 always exists.
+9. **Audio Out sums the voices** of a bundle on each side, before the output safety stage. Probes, scopes, meters, lights, displays, and modulation live values read voice 1, as they read stereo copy 0 ([stereo](stereo.md), rule 16). The one exception is a face that shows every voice. In a module with a copy for each voice, it watches one display value from each ([telemetry](telemetry.md#voice-values), Agreed, Brylie 2026-12-18). A module that sees every voice itself, such as Voice merge, reads them all out ([telemetry](telemetry.md#module-read-outs)). Hover text on a port names the width (`8 voices`, `8 voices, stereo`). *Why sum:* a chord played into the output should be a chord. The mean would make one note of eight 18 dB quiet. *Why voice 1:* the module has one panel, and voice 1 always exists.
 
 10. **Unit delays and inserted delays take the width of the cable they break,** with state per voice and side, carried across swaps by key, voice, and side ([stereo](stereo.md), rule 9).
 

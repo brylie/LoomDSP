@@ -1,10 +1,11 @@
 //! What a module that sees every voice reads out about them: which voices
 //! there are, which are held, how often each has started, its pitch, and
-//! which one the module follows (polyphony.md, Every voice on one tile).
+//! which one the module follows (module-faces.md, The voice cells).
 //!
 //! The audio thread keeps a [`VoiceRows`] and writes it as words when it
 //! changed. The control thread reads the words back as [`VoiceCells`].
 
+use kudelma_core::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 use kudelma_dsp::voice::MAX_VOICES;
 
 /// The words before the voices: how many there are, and which one the
@@ -14,22 +15,17 @@ const HEAD: usize = 2;
 /// plus one while it is held.
 const EACH: usize = 2;
 /// How many words the read-out has.
-pub const VOICE_WORDS: usize = HEAD + EACH * MAX_VOICES;
-/// The word that says the module follows every voice. A voice is its number,
-/// from 1, and 0 is none.
-const EVERY: u32 = MAX_VOICES as u32 + 1;
+pub(crate) const VOICE_WORDS: usize = HEAD + EACH * MAX_VOICES;
+/// The words that say the module adds up every voice, or averages them. A
+/// voice is its number, from 1, and 0 is none.
+const SUM: u32 = MAX_VOICES as u32 + 1;
+const AVERAGE: u32 = SUM + 1;
 
-/// Which voices go to a module's output.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Followed {
-    /// None, or a module that follows none.
-    #[default]
-    None,
-    /// The voice of this index, from 0.
-    One(usize),
-    /// All of them.
-    Every,
-}
+/// The voice cells of a module that keeps a [`VoiceRows`].
+pub(crate) const VOICES: VoicesDraw = VoicesDraw {
+    words: VOICE_WORDS,
+    read,
+};
 
 /// The rows as the audio thread keeps them: a fixed size, so nothing here
 /// allocates.
@@ -126,7 +122,8 @@ impl VoiceRows {
         words[1] = match self.followed {
             Followed::None => 0,
             Followed::One(voice) => voice as u32 + 1,
-            Followed::Every => EVERY,
+            Followed::Sum => SUM,
+            Followed::Average => AVERAGE,
         };
         for (voice, word) in words[HEAD..]
             .as_chunks_mut::<EACH>()
@@ -141,54 +138,31 @@ impl VoiceRows {
     }
 }
 
-/// One voice, as the control thread reads it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct VoiceCell {
-    /// Whether it is held.
-    pub held: bool,
-    /// How many times it started: a new number is a new note.
-    pub starts: u32,
-    /// Its pitch: the note held, or the last one. `None` before its first
-    /// note, and for a module that reads no pitch.
-    pub pitch: Option<f32>,
-}
-
-/// Every voice, as the control thread reads them.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct VoiceCells {
-    /// The voices, first to last.
-    pub voices: Vec<VoiceCell>,
-    /// Which of them go to the output.
-    pub followed: Followed,
-}
-
-impl VoiceCells {
-    /// The rows in `words`, which [`VoiceRows::write`] wrote. Words that are
-    /// too few, or all 0 before the module has run, give no voices.
-    pub fn read(words: &[u32]) -> Self {
-        let &[count, followed, ref rows @ ..] = words else {
-            return Self::default();
+/// The voices in `words`, which [`VoiceRows::write`] wrote. Words that are
+/// too few, or all 0 before the module has run, give no voices.
+fn read(words: &[u32]) -> VoiceCells {
+    let &[count, followed, ref rows @ ..] = words else {
+        return VoiceCells::default();
+    };
+    let rows = rows.as_chunks::<EACH>().0;
+    let mut read = VoiceCells {
+        count: (count as usize).min(MAX_VOICES).min(rows.len()),
+        ..VoiceCells::default()
+    };
+    for (cell, word) in read.cells.iter_mut().zip(rows).take(read.count) {
+        *cell = VoiceCell {
+            held: word[1] & 1 == 1,
+            starts: word[1] >> 1,
+            pitch: Some(f32::from_bits(word[0])).filter(|pitch| pitch.is_finite()),
         };
-        let voices: Vec<VoiceCell> = (rows.as_chunks::<EACH>().0.iter())
-            .take((count as usize).min(MAX_VOICES))
-            .map(|word| VoiceCell {
-                held: word[1] & 1 == 1,
-                starts: word[1] >> 1,
-                pitch: Some(f32::from_bits(word[0])).filter(|pitch| pitch.is_finite()),
-            })
-            .collect();
-        let followed = match followed {
-            EVERY => Followed::Every,
-            voice @ 1.. if voice as usize <= voices.len() => Followed::One(voice as usize - 1),
-            _ => Followed::None,
-        };
-        Self { voices, followed }
     }
-
-    /// How many voices are held.
-    pub fn held(&self) -> usize {
-        self.voices.iter().filter(|voice| voice.held).count()
-    }
+    read.followed = match followed {
+        SUM => Followed::Sum,
+        AVERAGE => Followed::Average,
+        voice @ 1.. if voice as usize <= read.count => Followed::One(voice as usize - 1),
+        _ => Followed::None,
+    };
+    read
 }
 
 #[cfg(test)]

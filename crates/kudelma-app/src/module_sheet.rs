@@ -908,7 +908,13 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.driven || case.in_major {
+            let patch = if case.voices.is_some() {
+                let patch = self.add_played(patch, frames)?;
+                // A short second run, so a note that starts in it shows as
+                // new.
+                self.patches[patch].run_engine(NEW_NOTE_FRAMES);
+                patch
+            } else if case.assigned.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -1139,6 +1145,29 @@ const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), 
     }),
 ])"#;
 
+/// Sources of many voices for [`cases::Case::voices`]: one slow square
+/// wave for each voice, spread over its cycle, so a voice may be held, let
+/// go, or not started yet when the run ends. Its first module, MIDI Note,
+/// sets the count.
+const VOICES: &str = r#"Patch(version: 1, metadata: Metadata(name: "Voices"), modules: [
+    PatchModule(id: 200, kind: "core.io.midi-note@1"),
+    PatchModule(id: 201, kind: "core.voice.spread@1", params: {"mode": "Series", "amount": 0.9}, ranges: {"amount": (-1.0, 1.0)}),
+    PatchModule(id: 202, kind: "core.mod.lfo@1", params: {"rate": 0.245}),
+    PatchModule(id: 203, kind: "core.phase.shift@1"),
+    PatchModule(id: 204, kind: "core.mod.lfo@1"),
+], cables: [
+    PatchCable(from: (200, "pitch"), to: (201, "in")),
+    PatchCable(from: (201, "out"), to: (203, "offset")),
+    PatchCable(from: (202, "phase"), to: (203, "phase")),
+    PatchCable(from: (203, "phase"), to: (204, "phase")),
+    PatchCable(from: (204, "out"), to: (1, "gate")),
+    PatchCable(from: (201, "out"), to: (1, "in")),
+])"#;
+
+/// How long the second run of a case with voices is, in frames: about as
+/// long as a new note's ring shows.
+const NEW_NOTE_FRAMES: usize = 4_800;
+
 /// The module with a case's values, tempo, and assignment.
 fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
     let unknown = |what: &str| format!("{}: case \"{}\": {what}", module.id, case.label);
@@ -1206,6 +1235,17 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if let Some(voices) = case.voices {
+        let sources = Patch::from_ron(VOICES).expect("the voices' sources read");
+        for (at, mut source) in sources.modules.into_iter().enumerate() {
+            if at == 0 {
+                source.params.insert("voices".to_owned(), voices.into());
+            }
+            source.position = Some((module_view::sources::FAR, at as f32 * module_view::sources::APART));
+            patch.modules.push(source);
+        }
+        patch.cables.extend(sources.cables);
     }
     if case.in_major {
         let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");

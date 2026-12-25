@@ -125,6 +125,15 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::lamps::marks(layout, picture, live, self.style));
                 }
             }
+            (crate::face::FacePicture::Voices(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .voices((module, widget))
+                    .or_else(|| values.voices_live(module, widget))
+                {
+                    shapes.extend(crate::face::voices::marks(layout, picture, live, self.style));
+                }
+            }
             // A waveform's dot is a contour's one dot, drawn the same way.
             (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
                 if let Some(live) = state
@@ -166,6 +175,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Contour(_)
                 | crate::face::FacePicture::Bar(_)
                 | crate::face::FacePicture::Lamps(_)
+                | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Wave(_),

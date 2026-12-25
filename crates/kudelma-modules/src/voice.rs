@@ -4,7 +4,7 @@ pub mod rows;
 #[cfg(test)]
 mod tests;
 
-use self::rows::{Followed, VoiceRows};
+use self::rows::VoiceRows;
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{GateReader, hold_finite};
@@ -84,6 +84,16 @@ pub(crate) fn stereo_mean(io: &PortIo<'_>, port: usize, voice: usize, frame: usi
     }
 }
 
+/// Voice Merge's face: which voices are held, and which of them Out
+/// carries (module-faces.md, The voice cells).
+static MERGE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    kind: kudelma_core::FaceKind::Voices,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: kudelma_core::FaceDraw::Voices(rows::VOICES),
+};
+
 /// `core.voice.merge`: sums, averages, or selects a voice from a bundle.
 pub static MERGE: ModuleDescriptor = ModuleDescriptor {
     id: "core.voice.merge",
@@ -160,9 +170,10 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[2, 3, 4]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(12, 3, &[
-            Widget::select(0, 0, "mode"),
-            Widget::select(6, 0, "hand_off"),
+    panel: Panel::new(12, 8, &[
+            Widget::face(0, 0, 12, 5, &MERGE_FACE),
+            Widget::select(0, 5, "mode"),
+            Widget::select(6, 5, "hand_off"),
         ]),
     displays: &[],
     data: &[],
@@ -273,10 +284,10 @@ impl Module for Merge {
                     self.selected = picked;
                 }
             }
-            self.rows.set_followed(if mode <= 1 {
-                Followed::Every
-            } else {
-                Followed::One(self.selected)
+            self.rows.set_followed(match mode {
+                0 => kudelma_core::Followed::Sum,
+                1 => kudelma_core::Followed::Average,
+                _ => kudelma_core::Followed::One(self.selected),
             });
             for side in 0..sides {
                 let value = if mode <= 1 {

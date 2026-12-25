@@ -23,13 +23,19 @@ fn what_is_written_is_read_back() {
             rows.end(voice);
         }
     }
-    for followed in [Followed::None, Followed::One(0), Followed::One(15), Followed::Every] {
+    for followed in [
+        Followed::None,
+        Followed::One(0),
+        Followed::One(15),
+        Followed::Sum,
+        Followed::Average,
+    ] {
         rows.set_followed(followed);
-        let cells = VoiceCells::read(&words(&rows));
+        let cells = read(&words(&rows));
         assert_eq!(cells.followed, followed);
         assert_eq!(cells.held(), MAX_VOICES / 2);
-        assert_eq!(cells.voices.len(), MAX_VOICES);
-        for (voice, cell) in cells.voices.iter().enumerate() {
+        assert_eq!(cells.count, MAX_VOICES);
+        for (voice, cell) in cells.voices().iter().enumerate() {
             let expected = VoiceCell {
                 held: voice % 2 == 0,
                 starts: voice as u32 + 1,
@@ -46,14 +52,14 @@ fn what_is_written_is_read_back() {
 fn a_short_note_is_not_missed() {
     let mut rows = VoiceRows::default();
     rows.set_count(1);
-    let (before, version) = (VoiceCells::read(&words(&rows)), rows.version());
+    let (before, version) = (read(&words(&rows)), rows.version());
     rows.start(0, f32::NAN);
     rows.end(0);
-    let after = VoiceCells::read(&words(&rows));
+    let after = read(&words(&rows));
     assert_ne!(rows.version(), version);
-    assert!(!after.voices[0].held);
-    assert_eq!(after.voices[0].pitch, None);
-    assert_eq!(after.voices[0].starts, before.voices[0].starts + 1);
+    assert!(!after.cells[0].held);
+    assert_eq!(after.cells[0].pitch, None);
+    assert_eq!(after.cells[0].starts, before.cells[0].starts + 1);
 }
 
 /// The version moves only on a change, and a voice that goes and comes back
@@ -62,26 +68,26 @@ fn a_short_note_is_not_missed() {
 fn only_a_change_is_new() {
     let mut rows = VoiceRows::default();
     rows.set_count(2);
-    rows.set_followed(Followed::Every);
+    rows.set_followed(Followed::Sum);
     rows.start(1, 0.0);
     let version = rows.version();
     rows.set_count(2);
-    rows.set_followed(Followed::Every);
+    rows.set_followed(Followed::Sum);
     assert_eq!(rows.version(), version);
     rows.set_count(1);
     rows.set_count(2);
-    let fresh = VoiceCells::read(&words(&rows)).voices[1];
+    let fresh = read(&words(&rows)).cells[1];
     assert_eq!((fresh.held, fresh.starts, fresh.pitch), (false, 0, None));
     let version = rows.version();
     rows.clear();
     assert_ne!(rows.version(), version, "a reset is read");
-    assert_eq!(VoiceCells::read(&words(&rows)), VoiceCells::default());
+    assert_eq!(read(&words(&rows)), VoiceCells::default());
 }
 
 /// Words from before the module ran, or too few of them, give no voices.
 #[test]
 fn no_words_are_no_voices() {
-    assert_eq!(VoiceCells::read(&[0; VOICE_WORDS]), VoiceCells::default());
-    assert_eq!(VoiceCells::read(&[]), VoiceCells::default());
-    assert_eq!(VoiceCells::read(&[4, 1]), VoiceCells::default());
+    assert_eq!(read(&[0; VOICE_WORDS]), VoiceCells::default());
+    assert_eq!(read(&[]), VoiceCells::default());
+    assert_eq!(read(&[4, 1]), VoiceCells::default());
 }

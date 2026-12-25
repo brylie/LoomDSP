@@ -39,6 +39,18 @@ impl ModuleDescriptor {
                     return Err("a body face has one handle at most, along the body".to_string());
                 }
             }
+            FaceDraw::Voices(draw) => {
+                if draw.words == 0 || draw.words > crate::MAX_READOUT {
+                    return Err(format!(
+                        "voice cells read 1 to {} words, not {}",
+                        crate::MAX_READOUT,
+                        draw.words
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("voice cells have no handles: the voices come from inputs".to_string());
+                }
+            }
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(

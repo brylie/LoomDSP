@@ -236,6 +236,7 @@ pub use descriptor::{BarDraw, BodyShape, BodyWords, Contour, ContourAxis, Contou
 pub use descriptor::{CURVE_SNAP, CurveSnap, CurveWidget};
 pub use descriptor::{Crossing, CrossingSpec, Turns};
 pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
+pub use descriptor::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 pub use descriptor::{LampCells, LampLit, LampWords, LampsDraw};
 pub use descriptor::{LinkEnd, ModuleRole};
 pub use descriptor::{MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook};
