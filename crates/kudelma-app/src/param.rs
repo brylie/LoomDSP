@@ -356,7 +356,9 @@ fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
 
 /// A time with every digit it has: in milliseconds below 1 s, as the one
 /// format for seconds writes it, with the fewest decimals that type back to
-/// the very value, and in seconds from 1 s. Zero is "0 ms".
+/// the very value, and in seconds from 1 s. From a minute it is the knob's
+/// text, "3 h 20 min", where that types back to the very value. Zero is
+/// "0 ms".
 fn seconds_exact(value: f32) -> String {
     let value = value + 0.0;
     if value.abs() < 1.0 {
@@ -368,6 +370,12 @@ fn seconds_exact(value: f32) -> String {
             if text.parse::<f64>().is_ok_and(|typed| (typed * 0.001) as f32 == value) {
                 return format!("{text} ms");
             }
+        }
+    }
+    if value >= 60.0 {
+        let text = kudelma_core::seconds_text(f64::from(value), None);
+        if kudelma_core::read_long_time(&text).is_some_and(|typed| typed as f32 == value) {
+            return text;
         }
     }
     format!("{} s", decimal(value))

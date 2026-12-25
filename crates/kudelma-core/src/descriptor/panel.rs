@@ -2037,6 +2037,15 @@ impl ModuleDescriptor {
                     return problem("names a choice the parameter does not have");
                 }
             }
+            if let Some(now) = param.options.now {
+                let problem = |text: &str| Err(format!("parameter `{}`: set to now `{now}`: {text}", param.name));
+                if !self.displays.iter().any(|d| d.name == now) {
+                    return problem("no such display value");
+                }
+                if param.options.integer {
+                    return problem("needs a smooth value, not a whole number");
+                }
+            }
             if let Some(unplugged) = param.options.unplugged {
                 let problem = |text: &str| {
                     Err(format!(

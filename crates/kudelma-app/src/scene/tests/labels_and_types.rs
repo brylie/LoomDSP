@@ -166,11 +166,11 @@ fn tiles_show_labels_not_names() {
 fn choice_widgets_show_the_parameter_choice_names() {
     let lfo = &lfo::LFO;
     let view = panel_view(lfo);
-    // The face comes first, so the sync list is the second widget.
+    // The face comes first, so the rate mode is the second widget.
     let WidgetViewKind::Select { options, .. } = &view.widgets[1].kind else {
-        panic!("the sync mode is a select list");
+        panic!("the rate mode is a select list");
     };
-    let shape = &lfo.params[param_index!(lfo::LFO, "sync")];
+    let shape = &lfo.params[param_index!(lfo::LFO, "rate_mode")];
     assert_eq!(
         options,
         &shape.options.choices.iter().map(|o| o.to_string()).collect::<Vec<_>>()

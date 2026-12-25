@@ -93,10 +93,10 @@ A module can declare a **default** for any input. The default is used while noth
 - Connecting a cable replaces the default for that module. Removing the cable brings it back.
 - An input that is following the transport shows a small clock mark next to the port ([the mark](panels.md#clock-mark-on-transport-inputs)). *Why:* behaviour without a cable must still be visible.
 - The engine computes each transport signal once per block into a shared buffer, and points unconnected inputs at it. *Why:* hundreds of synced modules cost one buffer, not hundreds.
-- The default is part of the module's static descriptor. It does not change with the module's parameters. A module whose mode picks another source, such as the LFO's Free mode, ignores the default in that mode; a cable in that input still drives the module in every mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the compiler binds inputs when the patch changes, not when a parameter moves, so binding stays off the audio thread.
+- The default is part of the module's static descriptor. It does not change with the module's parameters. A module whose mode picks another source, such as Euclidean Rhythm's Clock mode, ignores the default in that mode; a cable in that input still drives the module in every mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the compiler binds inputs when the patch changes, not when a parameter moves, so binding stays off the audio thread.
 - `PortIo::is_connected` still reports cables only. An input that follows its default reports false. *Why:* a module can still tell whether the user patched something, for example to show it or to pick a different behaviour.
 
-Examples: the LFO's phase input defaults to bar phase, which it follows in Synced mode, `cycles` waves to a bar. Note Cycle and Audio Cycle default their bar phase input to the transport (FR-LIB-20). Phase Ratio defaults its phase input to bar phase (see Phase Ratio details).
+Examples: Note Cycle and Audio Cycle default their bar phase input to the transport (FR-LIB-20). Phase Ratio defaults its phase input to bar phase (see Phase Ratio details).
 
 ## Modules
 
@@ -114,7 +114,7 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 | **Phase Span** `core.phase.span` | start | phase, trigger, end, bar | mode (Repeat, Once), bars (1 to 64) | A phase over a number of bars, again and again from bar 1, or once from a trigger, with a trigger at each start and end and the bar inside the span. See Phase Span details. |
 | **Start and Reset Hub** `core.clock.start-reset` | run (play gate), reset (transport reset) | run, start, stop, reset | delay (0 to 10 s) | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after it starts. See Start and Reset Hub details. |
 
-*The `phase` input of Phase Ratio reads the bar phase when unpatched, as the LFO does in sync mode.* Why: a phase input held at 0 never wraps, so the module would do nothing on its own. On the bar phase, it makes a cycle locked to the bar, and its Trigger gives several triggers per bar.
+*The `phase` input of Phase Ratio reads the bar phase when unpatched.* Why: a phase input held at 0 never wraps, so the module would do nothing on its own. On the bar phase, it makes a cycle locked to the bar, and its Trigger gives several triggers per bar.
 
 *Why both Clock Divide and Phase Ratio:* triggers are events, for counting and arrangement logic (ADR-0012). Phases are continuous, for anything that should move smoothly and in sync: LFOs, sequencers, cycles. Each domain needs its own divider. Phase Ratio also gives polyrhythm: multiply 3, divide 2 plays three against two.
 

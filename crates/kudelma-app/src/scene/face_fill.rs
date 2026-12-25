@@ -282,12 +282,11 @@ pub(super) fn fill_wave(
 ) {
     let notes = crate::faces::wave::words(controller, (id, node, index, face), readings);
     let captured = readings.captures.get(&(id.0, index)).map(Vec::as_slice);
-    let face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
+    let place = crate::faces::wave::place(controller, (id, node, index, face), readings);
+    let face_value = crate::faces::wave::value(node.descriptor, face, node, (&notes, &place), captured);
     let live = crate::faces::wave::live(id, index, face, node, readings, captured);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    // A cycle the LFO captures on its own, on the Wavetable shape, follows
-    // no input.
-    if captured.is_some() && crate::wave_capture::phase_cabled(controller, (id, node.descriptor)) {
+    if captured.is_some() {
         description.push(crate::faces::wave::FOLLOWING.to_string());
     }
     if crate::faces::voices(controller, id) > 1 && face_value.parts.len() < 3 && notes.is_empty() {
@@ -582,7 +581,7 @@ pub(super) fn modulated(
     Some(match face.draws {
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
-        kudelma_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, set, live),
+        kudelma_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, node, live),
         kudelma_core::FaceDraw::Notes(draw) => {
             let around = crate::faces::notes::Around::now(controller, tempo_now(controller));
             crate::faces::notes::live_points(&draw, node, live, &around)
@@ -690,7 +689,7 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Waveform(draw) => {
             fill_wave(values, controller, hierarchy, (id, node, index, face), readings);
-            let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live);
+            let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, node, live);
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
             return;

@@ -174,6 +174,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     (
         &[
             param!(lfo::LFO, "rate"),
+            param!(lfo::LFO, "time"),
             param!(lfo::LFO, "amount"),
             param!(lfo::LFO, "offset"),
             param!(lfo::LFO, "skew"),
@@ -720,6 +721,7 @@ fn each_symbol_is_the_one_its_parameter_names() {
         (env::FUNCTION_GENERATOR.id, "fall", SYMBOL_FALL),
         (env::FUNCTION_GENERATOR.id, "curve", SYMBOL_CURVE),
         (crate::lfo::LFO.id, "rate", SYMBOL_RATE),
+        (crate::lfo::LFO.id, "time", SYMBOL_RATE),
         (crate::lfo::LFO.id, "cycles", SYMBOL_RATE),
         (crate::lfo::LFO.id, "amount", SYMBOL_AMOUNT),
         (crate::lfo::LFO.id, "offset", SYMBOL_OFFSET),

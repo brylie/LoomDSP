@@ -377,11 +377,30 @@ const COUPLED: &[Case] = &[
     .holding("reset", 0.0),
 ];
 
-/// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
-/// place, and Amount and Offset at their main use, upside down, flat, and
+/// The LFO's cases: Notes, where Cycles takes Rate's place and the note
+/// length shows, Time at its longest texts, and Amount and Offset at their main use, upside down, flat, and
 /// pushed past 1, where the preview draws the part past 1 at its edge.
 const LFO: &[Case] = &[
-    Case::of("Synced", &[("sync", Choice("Synced"))]),
+    Case::of("Hertz, Sine", &[]),
+    Case::of(
+        "Time, Wavetable: a row of words",
+        &[
+            ("rate_mode", Choice("Time")),
+            ("time", Number(86_340.0)),
+            ("shape", Choice("Wavetable")),
+            ("position", Number(0.5)),
+        ],
+    ),
+    Case::of("Notes", &[("rate_mode", Choice("Notes"))]),
+    Case::of(
+        "Notes, 4 bars triplet",
+        &[("rate_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    ),
+    Case::of("Time", &[("rate_mode", Choice("Time"))]),
+    Case::of(
+        "Time, 23 h 59 min",
+        &[("rate_mode", Choice("Time")), ("time", Number(86_340.0))],
+    ),
     Case::of("0 to 1", &[("amount", Number(0.5)), ("offset", Number(0.5))]),
     Case::of(
         "Upside down, 0 to 1",

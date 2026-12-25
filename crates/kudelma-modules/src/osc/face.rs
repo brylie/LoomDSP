@@ -2,8 +2,8 @@
 //! cycle of the chosen wave, with each voice's note as text.
 
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, WaveformDraw, Widget,
-    param_index,
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData,
+    WaveformDraw, Widget, param_index,
 };
 use kudelma_dsp::oscillator::{self, Basic};
 
@@ -33,6 +33,12 @@ fn from_zero(_: &[f32]) -> f32 {
     0.0
 }
 
+/// An oscillator's face always keeps the row for its notes, so the wave
+/// stands still when a note starts.
+fn always(_: &[f32]) -> bool {
+    true
+}
+
 /// The Oscillator's face: one cycle of the chosen shape, whose name the
 /// face's name ends with, and Width as a handle on the pulse's falling edge.
 pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
@@ -48,7 +54,9 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
         phase: None,
         out: None,
         notes: Some("note"),
+        row: always,
         words: None,
+        place: None,
         said: &["width"],
         capture: None,
     }),
@@ -81,7 +89,7 @@ fn width_now(params: &[f32]) -> f32 {
 
 /// The chosen shape at `t`, as the Oscillator plays it at a low note,
 /// without the ripple beside a jump.
-fn shape_cycle(params: &[f32], t: f32) -> f32 {
+fn shape_cycle(params: &[f32], _data: &[SlotData], t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     let shape = super::basic::shape_number(param_at(params, param_index!(super::OSCILLATOR, "shape")));
     match Basic::from_index(shape) {

@@ -2,6 +2,7 @@ use super::*;
 
 mod fixed_voices;
 mod pattern_slots;
+mod set_to_now;
 
 /// A port for test descriptors.
 const fn port(name: &'static str, signal: crate::SignalType) -> crate::PortSpec {
