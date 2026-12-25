@@ -149,6 +149,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [1-Sample Delay](core.route.one-sample-delay.md) | `core.route.one-sample-delay` | Delays the input by one sample. Marks where a feedback loop is broken. |
 | [Amplifier](core.level.amplifier.md) | `core.level.amplifier` | Scales a signal by a control signal, with a linear or exponential response. |
+| [Chord Parts](core.voice.parts.md) | `core.voice.parts` | Gives each note of a chord its own cable, from the bass up, so the bass, the inner notes and the top can each go their own way. |
 | [Clamp](core.level.clamp.md) | `core.level.clamp` | Limits a signal to the range between two limits. NaN becomes 0 first, so Clamp makes a signal safe. |
 | [Crossfade](core.mix.crossfade.md) | `core.mix.crossfade` | Blends two signals. Equal power keeps the loudness of audio steady; linear is exact for control signals. |
 | [Depth and Offset](core.level.depth-offset.md) | `core.level.depth-offset` | Scales a signal by a depth and adds an offset: an attenuverter, which can also flip the signal. To map one range onto another, use Remap. |

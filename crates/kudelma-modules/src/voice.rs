@@ -1,7 +1,10 @@
 //! Bundle routing. Spec: `docs/design/polyphony.md`.
 
+mod parts;
 #[cfg(test)]
 mod tests;
+
+pub use parts::PARTS;
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
@@ -1068,4 +1071,5 @@ pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &SPLIT,
     &SPREAD,
     &ASSIGN,
+    &PARTS,
 ];

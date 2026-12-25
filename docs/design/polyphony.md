@@ -493,6 +493,29 @@ How it is tested (technical design, 2026-11-15, [#676](https://github.com/brylie
 - **Lists the build extends:** `crates/kudelma-modules/src/tests/lists/voice.rs` adds `("core.voice.assign", "mode")` to its choice widgets, `voices` and `unison` to its number widgets, and `&["gate"]` to its display list.
 - **Help page** `docs/modules/core.voice.assign.md` from `mise run help-pages`.
 
+### Chord Parts (MT-VOICE-05)
+
+`core.voice.parts`: sorts the notes of a bundle by pitch, lowest first, and gives each its own output. It reads a bundle as Voice split does, but by pitch, not by voice number. "Parts" is the arranger's word for the lines of a chord.
+
+| | |
+|---|---|
+| Inputs | `pitch` (pitch, `Channels::Voices`, default 0), `gate` (gate, `Channels::Voices`, default 1) |
+| Outputs | `part4`, `part4_gate`, `part3`, `part3_gate`, `part2`, `part2_gate`, `bass`, `bass_gate`: pitch and gate, one voice each |
+| Parameters | none |
+| Panel | The parts face, one cell a part, beside its two jacks. |
+
+- **A voice counts while its `gate` is above 0.** With no cable in `gate`, every voice counts. A stereo gate counts by the larger of its two sides, as Voice merge reads it. *Why:* Chord's `gate` output goes there, and a keyboard's gate drops the notes that are not held.
+- **The counted voices are sorted by pitch,** lowest first: the lowest is `bass`, the next `part2`, and so on. Two equal pitches keep the order of their voices, so a doubled note never swaps parts. A pitch that is not a finite number is no note. A stereo pitch is ranked by the mean of its sides, and each output keeps both sides.
+- **Each part's gate** is the gate of its note's voice, so a velocity on the gate passes through.
+- **A part with no note** keeps its last pitch, and its gate is 0. Before its first note it holds `pitch`'s default, 0. *Why keep the pitch:* an envelope's release then ends on the note it had, not on a jump to middle C.
+- **More notes than parts:** the lowest four are given out, and the rest are not. The top note of a big chord is Voice merge's Highest.
+- **Each frame is sorted on its own,** so a note that changes rank on a frame moves its part on that frame. The sort of at most 16 voices uses a fixed store and allocates nothing.
+- **Four parts,** matching Chord's width and four-part writing. *Why not a setting:* the outputs would then change with it.
+- **The outputs are declared from the top part down,** as the tile draws them, so Tab and a screen reader follow the picture. The bass is at the bottom, where it is in pitch.
+- **State:** the four last pitches, handed over on a schedule swap. `reset` returns them to 0.
+
+**The face** is the Voice lanes archetype ([module faces](module-faces.md)): its cells show notes, so they take pitch orange, as a lamp never does. It reads the notes from the read-out Voice merge's face reads. One cell a part, 44 by 50 px, 6 px apart, spans the part's two rows beside its jacks, placed on the output rows by the same rule the lamp column uses. A part with a note is filled in `roles.pitch` with the note's name in dark text (6.86:1), named as the Note Monitor names notes (`note_text`, sharps only), with no cents: those are in the hover text. A part with no note is the sunk slot, with no name and no outline: an outline means "released, may ring" on Voice merge's cells, and a name would read as a held note. Its hover text says "No note. Last pitch A#4." With more than four notes held, "2 more notes" stands in `text_dim` in the empty half on the left. A cell changes with its note and holds at least 100 ms; with reduced motion, at most every 250 ms, to the newest state. No handles: everything on it comes from inputs. The tile is 12 units wide. The spoken line is "Chord Parts. Bass C4, Part 2 E4, Part 3 G4, Part 4 no note.", and with more notes, "2 more notes not sent."
+
 ## Chords
 
 A chord is not a value on a cable. On a cable it is V pitches in a bundle with their gates. Stored, it is a symbol: a root, a shape, and a voicing, in a chord lane of a pattern ([module data](module-data.md#chords)). The Chord module (MT-NOTE-02, M3) turns a symbol into pitches when the patch plays, against the patch scale when the root is a scale step or the shape follows the scale ([scale and tuning](scale-and-tuning.md)). Inversion and octave spread are Chord's parameters. A step that stores its own replaces the parameter while it plays, 0 too; a step that stores none follows it. *Why a symbol:* a step written as "the fifth chord of the scale" must follow a scale change (UC10, step 6), and only a symbol can. *Why pitches on the cable:* then a chord is nothing new to the rest of the patch.
@@ -710,6 +733,9 @@ Voice modules:
 - [x] Voice spread in Random: raising the voice count from 4 to 8 leaves the offsets of voices 1 to 4 unchanged (test).
 - [x] Voice split: a modulated `first` moves the outputs on the sample; a stereo bundle gives stereo outputs (test).
 - [x] Voice split: a mono cable gives `out1` only, `first` at 2 on a mono cable gives the default on every output, and `first` at 16 on a 16-voice bundle gives voice 16 on `out1` (test).
+- [x] Chord Parts: C4, E4, G4 and Bb4 on voices 4, 2, 1 and 3 come out with C4 on `bass` and Bb4 on `part4` (test).
+- [x] Chord Parts: a voice with its gate at 0 is left out and the parts above move down; a part with no note keeps its last pitch with its gate at 0; equal pitches keep their voice order; a NaN pitch is no note (test).
+- [x] Chord Parts: a note that crosses another moves its part on that frame, and the output is the same at block sizes 1, 77 and 512 (test).
 - [x] Voice spread: given one 8-voice source fed into both inputs of Stereo Join, so each voice is stereo with equal sides, into Voice spread in Random mode, which then runs as one copy per side of each voice, and then Voice split, then for each voice `out - in` is the same on the left and right sides, is not zero, and differs from the other voices' (engine test, ADR-0045).
 - [x] Voice assigner: a mono gate and pitch into 8 voices gives overlapping release tails on distinct voices (reference test).
 - [x] Voice merge `gate`: in Last, Lowest, and Highest it follows the chosen voice's gate, stays high with no retrigger when the choice moves between held voices, and is low when every voice is low; in Sum and Average it is the largest gate value; with `gate` unconnected it is 1 in every mode; a one-voice bundle passes its gate through (reference tests at block sizes 1, 77, and 512).

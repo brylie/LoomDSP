@@ -177,6 +177,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::ui::XY_PAD, &["joystick", "vector"]),
     (&crate::voice::ASSIGN, &["polyphony", "allocator", "unison detune", "voice stealing"]),
     (&crate::voice::MERGE, &["poly to mono", "mixdown", "sum"]),
+    (&crate::voice::PARTS, &["voice sort", "split by pitch", "bass note", "lowest note", "top note", "satb"]),
     (&crate::voice::SPLIT, &["poly to mono"]),
     (&crate::voice::SPREAD, &["detune", "unison", "thicken"]),
     // keep-sorted end
