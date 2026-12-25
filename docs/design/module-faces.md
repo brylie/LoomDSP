@@ -1039,7 +1039,7 @@ A light may stand beside one output's jack (`Widget::light(..).beside(port)`) in
 
 #### Voice numbers in the lamps
 
-**Status:** Agreed, from the module designer's drawing of 2026-12-24 and the go-ahead to build the agreed drawings (ruling 192). Brylie looks at the built tile before it merges.
+**Status:** Agreed.
 
 Voice Split draws a lamp column beside its eight outputs, and each lamp that carries a voice shows that voice's number. *Why:* First and the number of voices in the cable together decide what an output carries, and a player cannot see that from the jacks.
 
@@ -1147,22 +1147,23 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
 ### The voice fan
 
-**Status:** Agreed, from the module designer's drawing of 2026-12-24 and the go-ahead to build the agreed drawings (ruling 192). Brylie looks at the built tile before it merges.
+**Status:** Agreed.
 
 A form of the Voice lanes archetype for Voice Spread: one dot for each voice, at the offset the module adds to it.
 
 - **The axis** is a straight line over Amount's chosen range, with a short upright mark at 0. It has the same ends as the knob, so a step of the knob moves the handle by the same share of the line. An amount past the range, as after a smaller range is chosen, sits at the end with an arrow, as on [the number line](#the-number-line).
-- **The fan** is a line in `roles.modulation` over every place an offset can have: from minus Amount to Amount in Even and Random, and from 0 to Amount in Series. An upright tick stands at Amount.
+- **The fan** is a line in `roles.modulation` over every place an offset can have: from minus Amount to Amount in Even and Random, and from 0 to Amount in Series. In Random it goes on past Amount where a wander line does. An upright tick stands at Amount.
+- **The wander lines** show Drift. In Random with Drift above 0, each dot has a thin line to both sides, as long as Drift times Amount: how far that voice wanders from its place. The dot stays at its place, and nothing moves with the sound. A line that passes the end of the axis is cut there. Even, Series and one voice have none, since the module does not wander there. *Why not move the dots:* the wander is slow and small, and the picture says where a voice can be, not where it is.
 - **The dots** are filled `roles.modulation`, one a voice, at Amount times the voice's offset. The offsets come from the function that the module itself uses, for the same Mode, Seed and number of voices.
 - **The numbers** stand under the dots, in a row of their own, where neighbouring dots are at least 12 px apart. Of dots closer than that, the one with the lower voice number keeps its number. *Why 12 px:* two digits fit in it.
 - **The handle** is Amount's. It stands above the tick, lifted, so it hides no dot, and moves along the line. A negative Amount puts it left of the middle, and voice 1 and the last voice change sides.
-- **The readout** has a row of its own under the numbers: "4 voices, +0.0003", with the seed in Random: "4 voices, +0.0003, seed 3". Mode is on its own control, so the readout does not repeat it.
+- **The readout** has a row of its own under the numbers: "4 voices, +0.0003", with the seed in Random: "4 voices, +0.0003, seed 3", and then "wanders by 30%" where the wander lines show and the row has room for it. Mode is on its own control, so the readout does not repeat it. Amount reads exactly as its own control does in the chosen range, from the same formatter.
 - **One voice.** The module adds nothing to a one-voice cable. The face draws one dot at 0, keeps the fan and the handle, and the readout says "One voice: no offset".
 - **Every voice is shown,** though the module runs one copy for each. The face never says "voice 1" as other faces do ([One voice](#one-voice)), because the offsets come from the settings and not from one copy.
 - **Under an assignment** on Amount, a dashed line stands at the value that plays now, and the dots keep the places of the set value. An assignment can give each voice its own amount, and the picture does not claim to know them.
 - **Redraw.** On a change of a setting, of the chosen range, or of the cable's number of voices. Never because the module plays.
 - **Reduced zoom (68%).** The line, the fan and the dots stay. The numbers, the readout and the handle drop.
-- **Screen reader.** "Voice Spread voice fan, Even mode. 4 voices, amount +0.0003." For one voice: "One voice, no offset."
+- **Screen reader.** "Voice Spread voice fan, Even mode. 4 voices, amount +0.0003." In Random with Drift above 0 it always adds "Each wanders by 30%." For one voice: "One voice, no offset."
 
 ### The Waveform face
 
@@ -1441,6 +1442,8 @@ The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/iss
 - [ ] Every number in Voice Split's lamps is the voice that its output sends, for each First from 1 to 16 and for cables of 1, 4, 8 and 16 voices, and an output that sends the default has no number.
 - [ ] An assignment on First moves the numbers, and the face follows a cable that changes its number of voices.
 - [ ] Voice Spread's dots are at the offsets that the module adds, in each mode, for two seeds, for a negative Amount, and for 1, 2, 3, 8 and 16 voices.
+- [ ] In Random the wander lines are as long as Drift times Amount on each side, and the fan reaches the widest of them. Drift at 0, Even, Series and one voice show none. The spoken line names Drift whenever the lines show.
+- [ ] Amount reads the same in the readout, in the spoken line and on its control, in every control range.
 - [ ] No two numbers under the dots overlap at 16 voices in any mode.
 - [ ] Voice Spread's handle moves Amount as its knob's arrow keys do, and is reached by keys alone.
 - [ ] While Voice Spread plays, its picture is not built again.
