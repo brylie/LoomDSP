@@ -54,6 +54,8 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 
 Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks a tubular bell or a singing bowl. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob.
 
+One voice is one bell: a strike at a new pitch ends the old ring. To let notes ring over each other, as on the real instrument, set **Voices** on MIDI Note to more than 1.
+
 Nothing is recorded. A bell rings at many frequencies at once, its modes, and the module calculates each of them as it dies away. A bell is never quite round, so each of its modes is a pair a little apart, and the two beat: the sound swells and fades as it dies. **Beats** sets how fast the lowest pair beats, and the higher pairs beat faster. At 0 every pair stands still.
 
 A tubular bell's pitch is heard where no mode is. The ear finds it from the modes above it, as it does on a church bell.

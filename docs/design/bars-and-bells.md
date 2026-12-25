@@ -82,7 +82,7 @@ A bell is struck in one place, so Bells has no Position. It has no tube under it
 1. **Controls are relative to the instrument.** *Why:* a new Instrument then moves no knob, and sounds right at the defaults. Position is the one exception: it is the true place on the bar. *Why:* every bar has the same end and the same middle, so one number means the same place on each.
 2. **A control that an instrument does not have is hidden** (ADR-0030). A control that no instrument of a module has is not on that module.
 3. **A new Instrument, Pitch, Hardness, or Position acts at the next strike.** The other controls act at once, with no click. *Why:* a bar that rings cannot become another bar.
-4. **A strike adds to what rings, and takes half of it first.** *Why:* the mallet rests on the moving bar. So a roll builds up a little, and stays bounded.
+4. **A strike adds to what rings, and takes half of it first.** *Why:* the mallet rests on the moving bar. So a roll builds up a little, and stays bounded. This holds at the same pitch. A strike at a new pitch ends the old ring, with a short fade: one voice is one bar or one bell, and it has one pitch. Notes ring over each other on several voices, as on the real instrument, so a player who wants that gives the note source more voices, as MIDI Note's **Voices**.
 5. **Every note is equally loud at the defaults,** to the ear and over the instrument's range. Notes outside that range still play.
 6. **Techniques are the controls,** with no list: a damped stroke is Damp, mallets are Hardness, a roll is repeated gates, and a pedal is Let ring.
 7. **The vibraphone's motor is an LFO assigned to Resonator.** *Why:* the real motor opens and shuts the tubes. An example patch shows it.
