@@ -621,11 +621,14 @@ const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
 
-/// Noise's cases: each colour (module-faces.md, The slopes face).
+/// Noise's cases: each colour, and a modulated one (module-faces.md, The
+/// slopes face).
 const NOISE: &[Case] = &[
     Case::of("White", &[("colour", Choice("White"))]),
     Case::of("Pink", &[("colour", Choice("Pink"))]),
     Case::of("Brown", &[("colour", Choice("Brown"))]),
+    Case::of("Pink at the default zoom", &[("colour", Choice("Pink"))]).zoomed(kudelma_canvas::DEFAULT_ZOOM),
+    Case::of("Colour modulated, Brown in use", &[("colour", Choice("Pink"))]).assigned("colour"),
 ];
 
 /// The Ring Modulator's cases: each end of Mix and its middle, a spacing

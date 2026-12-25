@@ -1019,9 +1019,10 @@ A module whose list picks how much low and high sound it makes shows each choice
 - **The lines.** Every line starts at the top on the left. The steepest ends at the bottom on the right, and the others fall in proportion. On Noise, White is flat, Pink falls 3 dB per octave, and Brown 6 dB (`SlopesDraw::slopes`).
 - **The chosen line** is bright, at the response curve's width. The others are faint, thin, and dashed, and stand behind it.
 - **The words** stand under the plot: "Low" and "High" at its ends, and what the chosen line sounds like between them: "even", "softer highs", or "deep". Those middle words are in `surfaces.text` and the ends in `surfaces.text_dim`: one is the answer, the other the scale. *Why not in the list:* a patch file saves a choice by its name ([Choices go by name](port-and-parameter-text.md#choices-go-by-name)), so the list keeps the short names.
-- **No handle, and nothing moves.** The list under the face picks the line. A click on a line does nothing, and the hover text says where to go: "Choose the colour in the list." The face shows the list's own choice: it does not follow a modulated Colour.
+- **No handle, and nothing moves.** The list under the face picks the line. A click on a line does nothing, and the hover text says where to go: "Choose the colour in the list."
+- **A modulated choice.** While the module plays another choice than the list says, that choice's line is also solid, in the assignment colour, at the same width. The chosen line stays bright, and the words between "Low" and "High" stay with it, since they name what the list says. The line reads voice 1 ([polyphony](polyphony.md), rule 9). With reduced motion it changes at most every 250 ms, as every live curve does.
 - **Reduced zoom (68%).** The words are dropped. The lines stay.
-- **Screen reader.** The name, then the choice and its words: "Noise spectrum slope. Colour Pink, softer highs."
+- **Screen reader.** The name, then the choice and its words: "Noise spectrum slope. Colour Pink, softer highs." While another choice plays, one more sentence says so: "Now Brown."
 
 ### One voice
 
@@ -1202,6 +1203,7 @@ The slopes face:
 
 - [x] Each of Noise's colours has its own slope, bright when chosen with the other two behind it (`each_colour_has_its_own_slope`, `the_chosen_line_is_solid_over_dashes`). The generator's own slopes are checked in `kudelma-dsp`.
 - [x] The words stand under the plot, clear of the lines, and the spoken line says the colour and its words (`the_words_stand_under_the_plot`, `the_line_says_what_the_colour_sounds_like`), and the hover text points at the list (`the_hover_text_points_at_the_list`).
+- [x] A modulated choice draws and says the one that plays, only while it differs from the list's (`a_modulated_colour_shows_the_one_that_plays`, `the_playing_line_is_solid_over_the_rest`).
 - [x] The registry refuses a slopes face whose lines do not match the list's choices, that has a line that rises, or that has a handle (`the_registry_refuses_each_bad_slopes_face`).
 
 The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):

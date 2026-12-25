@@ -51,3 +51,24 @@ fn the_line_says_what_the_colour_sounds_like() {
     assert_eq!(line(1), "Noise spectrum slope. Colour Pink, softer highs.");
     assert_eq!(line(2), "Noise spectrum slope. Colour Brown, deep.");
 }
+
+/// While Colour is modulated, the line of the colour that plays is drawn and
+/// said, and neither while the list's own colour plays.
+#[test]
+fn a_modulated_colour_shows_the_one_that_plays() {
+    let FaceDraw::Slopes(draw) = NOISE.face().unwrap().1.draws else {
+        panic!("a slopes face");
+    };
+    let (controller, id) = crate::faces::tests::one(&NOISE);
+    let mut node = controller.graph().node(id).unwrap().clone();
+    let colour = param!(NOISE, "colour").index();
+    node.params[colour] = 1.0;
+    let mut live = node.params.clone();
+    assert!(live_points(&NOISE, draw, &node.params, &live).is_empty());
+    live[colour] = 2.0;
+    assert_eq!(live_points(&NOISE, draw, &node.params, &live), [[0.0, 1.0], [1.0, 0.0]]);
+    let words = |position| live_words(&NOISE, draw, &node, position);
+    assert_eq!(words(Some(1.0)).as_deref(), Some("Now Brown."));
+    assert_eq!(words(Some(0.5)), None, "the list's own colour");
+    assert_eq!(words(None), None, "no modulation");
+}

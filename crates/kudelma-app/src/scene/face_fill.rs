@@ -477,7 +477,7 @@ pub(super) fn fill_split(
 
 /// The modulated curve of a face drawn with a dashed one, at the live
 /// parameters `live`: a contour's, a transfer face's, a waveform's, a taps
-/// face's tail, and a split face's sum. `None` for every other face.
+/// face's tail, a split face's sum, and a slopes face's playing line. `None` for every other face.
 pub(super) fn modulated(
     face: &kudelma_core::FaceSpec,
     node: &Node,
@@ -490,6 +490,7 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
         kudelma_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, set, live),
         kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
+        kudelma_core::FaceDraw::Slopes(draw) => crate::faces::slopes::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
@@ -624,8 +625,12 @@ pub(super) fn fill_any_face(
         reduced,
     );
     set_running_edge(values, hierarchy, face, readings);
-    // A taps face's tail at the modulated values, dashed over it.
-    if matches!(spec.draws, kudelma_core::FaceDraw::Taps { .. }) {
+    // A taps face's tail at the modulated values, dashed over it, and a
+    // slopes face's line for the choice that plays.
+    if matches!(
+        spec.draws,
+        kudelma_core::FaceDraw::Taps { .. } | kudelma_core::FaceDraw::Slopes(_)
+    ) {
         let modulated = |live: &[f32]| modulated(spec, node, controller, live).unwrap_or_default();
         dashed_curve(
             values,

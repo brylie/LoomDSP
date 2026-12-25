@@ -44,8 +44,6 @@ const RUN: usize = 52_800;
 /// With no run at all, nothing is measured, so a ring has no hand and a face
 /// says no reading, which the running app never shows.
 const STILL: usize = 12_000;
-/// How deep each assignment of the Modulated cell goes.
-const DEPTH: f32 = 0.25;
 /// How far below the Reduced step's edge the Header and jacks cell is.
 const HEADER_SHARE: f32 = 0.75;
 /// How many even steps each parameter's text is tried at.
@@ -1181,7 +1179,7 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
         module
             .param_index(target)
             .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
-        with_lfo(&mut patch, [target]);
+        with_lfo(module, &mut patch, [target]);
     }
     // Companions sit far off, in no cell, with ids no other module of the
     // patch takes.
@@ -1247,26 +1245,31 @@ fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
         return None;
     }
     let mut patch = module_view::hollow(module);
-    with_lfo(&mut patch, targets);
+    with_lfo(module, &mut patch, targets);
     Some(patch)
 }
 
-/// Adds an LFO far from the module, assigned to each of these parameters
-/// of it at depth [`DEPTH`].
-fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
+/// Adds an LFO far from `module`, assigned to each of these parameters of
+/// it at the depth a dropped cable gives it, so a list's reaches its next
+/// choice.
+fn with_lfo<'a>(module: &ModuleDescriptor, patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
     let source = sources::FIRST;
     let mut lfo = PatchModule::new(source, LFO.kind());
     lfo.position = Some((-sources::FAR, sources::APART));
     patch.modules.push(lfo);
-    patch
-        .modulation
-        .extend(targets.into_iter().map(|target| PatchModulation {
+    patch.modulation.extend(targets.into_iter().map(|target| {
+        PatchModulation {
             source: (source, output!(LFO, "out").name().to_owned()),
             target: (MODULE, target.to_owned()),
-            depth: DEPTH,
+            depth: module
+                .params
+                .iter()
+                .find(|spec| spec.name == target)
+                .map_or(crate::modulation::DEFAULT_DEPTH, crate::modulation::default_depth),
             polarity: None,
             enabled: true,
-        }));
+        }
+    }));
 }
 
 /// The parameters that decide which controls, choices, or graph show, or

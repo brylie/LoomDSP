@@ -28,6 +28,7 @@ fn picture() -> SlopesPicture {
         others: vec![vec![[0.0, 1.0], [1.0, 1.0]], vec![[0.0, 1.0], [1.0, 0.0]]],
         ends: ["Low", "High"].map(String::from),
         words: "softer highs".to_string(),
+        live: Vec::new(),
     }
 }
 
@@ -60,6 +61,43 @@ fn the_chosen_line_is_solid_over_dashes() {
         DARK.canvas.trace.min_px,
     );
     assert_eq!(lines.last(), Some(&chosen));
+}
+
+/// The line a modulation plays now is one solid piece in the assignment
+/// colour, and the chosen line stays.
+#[test]
+fn the_playing_line_is_solid_over_the_rest() {
+    let layout = layout(11);
+    let value = FaceValue {
+        curves: vec![FaceCurve {
+            name: String::new(),
+            output: 0,
+            points: vec![[0.0, 1.0], [1.0, 0.5]],
+        }],
+        ..FaceValue::default()
+    };
+    let count = |live: Vec<[f32; 2]>| {
+        let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+        let mut out = Picture {
+            shapes: &mut shapes,
+            lines: &mut lines,
+            over: &mut over,
+        };
+        build(&layout, &value, &SlopesPicture { live, ..picture() }, &DARK, &mut out);
+        (lines.len(), lines.last().copied())
+    };
+    let (still, _) = count(Vec::new());
+    let (moved, last) = count(vec![[0.0, 1.0], [1.0, 0.0]]);
+    assert_eq!(moved, still + 1);
+    let playing = Segment::with_width(
+        layout.at(0.0, 1.0),
+        layout.at(1.0, 0.0),
+        DARK.roles.assignment,
+        layout.area,
+        DARK.faces.curve.width,
+        DARK.canvas.trace.min_px,
+    );
+    assert_eq!(last, Some(playing));
 }
 
 /// The words stand under the plot, inside the face, and the middle one is

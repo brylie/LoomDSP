@@ -28,6 +28,35 @@ pub(super) fn hover_how(d: &ModuleDescriptor, draw: SlopesDraw) -> String {
     })
 }
 
+/// Which choice the parameters `params` pick, by its place in the list, and
+/// its name.
+fn choice(d: &ModuleDescriptor, draw: SlopesDraw, params: &[f32]) -> Option<(usize, &'static str)> {
+    let index = d.param_index(draw.choice)?;
+    let spec = &d.params[index];
+    let name = spec.choice_name(params[index])?;
+    let place = spec.options.choices.iter().position(|&choice| choice == name)?;
+    Some((place, name))
+}
+
+/// The line of the choice the module plays now, at the parameters `live`.
+/// Empty while it is the one the list says, at `set`.
+pub(crate) fn live_points(d: &ModuleDescriptor, draw: SlopesDraw, set: &[f32], live: &[f32]) -> Vec<[f32; 2]> {
+    match choice(d, draw, live) {
+        Some(playing) if Some(playing) != choice(d, draw, set) => line(draw, draw.slopes[playing.0]),
+        _ => Vec::new(),
+    }
+}
+
+/// "Now Brown.", while the module plays another choice than the list says:
+/// `position` is the live position of the list's parameter, from 0 to 1.
+pub(crate) fn live_words(d: &ModuleDescriptor, draw: SlopesDraw, node: &Node, position: Option<f32>) -> Option<String> {
+    let index = d.param_index(draw.choice)?;
+    let mut live = node.params.clone();
+    live[index] = node.spec(index)?.denormalize(position?);
+    let playing = choice(d, draw, &live)?;
+    (Some(playing) != choice(d, draw, &node.params)).then(|| format!("Now {}.", playing.1))
+}
+
 /// The still picture and its words: the choice, then what it sounds like,
 /// "Colour Pink, softer highs."
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
@@ -35,17 +64,14 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     let FaceDraw::Slopes(draw) = face.draws else {
         return FaceValue::default();
     };
-    let Some(index) = d.param_index(draw.choice) else {
+    let Some((chosen, name)) = choice(d, draw, &node.params) else {
         return FaceValue::default();
     };
-    let spec = &d.params[index];
-    let name = spec.choice_name(node.params[index]).unwrap_or_default();
-    let place = spec.options.choices.iter().position(|&choice| choice == name);
-    let chosen = place.unwrap_or(0);
+    let label = d.param_index(draw.choice).map_or("", |i| d.params[i].label);
     let words = draw.slopes[chosen].words;
     let parts = vec![
         format!("{}.", super::name(d, face, &node.params)),
-        format!("{} {name}, {words}.", spec.label),
+        format!("{label} {name}, {words}."),
     ];
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -63,6 +89,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             others: others.map(|(_, &slope)| line(draw, slope)).collect(),
             ends: ENDS.map(String::from),
             words: words.to_string(),
+            live: Vec::new(),
         }),
         ..FaceValue::default()
     }

@@ -1104,6 +1104,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {

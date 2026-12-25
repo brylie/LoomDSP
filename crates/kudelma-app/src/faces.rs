@@ -1360,7 +1360,17 @@ impl crate::App {
             FaceDraw::Split(_) => {
                 return Some(split::value(d, face, node, split::cabled(graph, id, d, face), None).line);
             }
-            FaceDraw::Slopes(_) => return Some(slopes::value(d, face, node).line),
+            FaceDraw::Slopes(draw) => {
+                let mut words = vec![slopes::value(d, face, node).line];
+                let position = d.param_index(draw.choice).and_then(|i| controller.modulated(id, i));
+                if let Some(now) = slopes::live_words(d, draw, node, position) {
+                    words.push(now);
+                    if voices(controller, id) > 1 {
+                        words.push(VOICE_ONE.to_string());
+                    }
+                }
+                return Some(words.join(" "));
+            }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();

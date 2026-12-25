@@ -25,10 +25,14 @@ pub struct SlopesPicture {
     pub ends: [String; 2],
     /// What the chosen line sounds like, written between them.
     pub words: String,
+    /// The line of the choice the module plays now, on the same axes, while
+    /// a modulation has moved it off the chosen one; empty for none.
+    pub live: Vec<[f32; 2]>,
 }
 
 /// The still picture: the lines not chosen, faint and dashed, then the
-/// chosen one over them. The words are the tile's labels ([`labels`]).
+/// chosen one, then the one a modulation plays now, solid in the assignment
+/// colour. The words are the tile's labels ([`labels`]).
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -61,6 +65,17 @@ pub(crate) fn build(
                 min_px,
             ));
         }
+    }
+    let playing = style.roles.assignment;
+    for pair in place(&picture.live).windows(2) {
+        out.lines.push(Segment::with_width(
+            pair[0],
+            pair[1],
+            playing,
+            layout.area,
+            width,
+            min_px,
+        ));
     }
 }
 
