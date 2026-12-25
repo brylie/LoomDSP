@@ -211,3 +211,20 @@ fn the_mallet_ring_stands_clear_round_the_handle() {
         assert!(soft.border()[3] < hard.border()[3], "a soft ring is fainter");
     }
 }
+
+/// A place across the world reads back as the handle's share of the skin,
+/// the inverse of where the handle stands, so a dragged dot with a track
+/// stays under the pointer; a flat body reads a share of the plot.
+#[test]
+fn a_skin_reads_the_pointer_along_its_handle() {
+    let shape = BodyShape::Skin { wires: false };
+    for layout in layouts() {
+        for share in [0.0, 0.2, 0.5] {
+            let at = layout.handle_centre(handle_place(shape, share, true));
+            assert!((layout.handle_share(at.x) - share).abs() < 1e-4, "{share}");
+        }
+    }
+    let flat = super::layout();
+    let plot = flat.plot;
+    assert!((flat.handle_share(plot.x + plot.width * 0.3) - 0.3).abs() < 1e-6);
+}

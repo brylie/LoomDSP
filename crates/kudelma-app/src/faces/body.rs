@@ -124,6 +124,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     let shape = shape(of(params));
     let mut handles = Vec::new();
     let mut readouts = Vec::new();
+    let mut tracks = Vec::new();
     for handle in face.handles {
         let Some(index) = d.param_index(handle.along) else {
             continue;
@@ -131,6 +132,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
         handles.push(kudelma_canvas::body_handle_place(shape, place(params), shown));
+        // A skin's dot stays under the pointer (module-faces.md, The body
+        // form, The place it is struck).
+        if let kudelma_canvas::BodyShape::Skin { .. } = shape {
+            tracks.push(place_track(spec, (index, params), place));
+        }
         let words = super::value_words(spec, params[index]);
         if shown {
             parts.push(format!("{} {words}.", spec.label));
@@ -159,9 +165,47 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         parts,
         handles,
         readouts,
+        tracks,
         picture: FacePicture::Body(picture),
         ..FaceValue::default()
     }
+}
+
+/// The knob position of parameter `index`, `spec`, that stands a handle at
+/// each of [`TRACK`] places across a body, from 0 to 1, by the module's
+/// `place` at the other `params`: so a drag keeps the dot under the
+/// pointer. A place past the last one a position reaches, beyond the
+/// middle, holds the knob at its end, so a quick drag there still reaches
+/// 100%; one before the first holds it at 0. The place grows with the
+/// position, as on every body, so one sweep finds each.
+fn place_track(spec: &kudelma_core::ParamSpec, (index, params): (usize, &[f32]), place: fn(&[f32]) -> f32) -> Vec<f32> {
+    let mut at = params.to_vec();
+    let samples: Vec<(f32, f32)> = (0..=TRACK)
+        .map(|step| {
+            let position = step as f32 / TRACK as f32;
+            at[index] = spec.denormalize(position);
+            (place(&at), position)
+        })
+        .collect();
+    let mut low = 0;
+    (0..=TRACK)
+        .map(|step| {
+            let x = step as f32 / TRACK as f32;
+            while low + 1 < samples.len() && samples[low + 1].0 < x {
+                low += 1;
+            }
+            let [(a, from), (b, to)] = [samples[low], samples[(low + 1).min(TRACK)]];
+            if x <= samples[0].0 {
+                0.0
+            } else if x >= samples[TRACK].0 {
+                1.0
+            } else if b == a {
+                from
+            } else {
+                from + (to - from) * (x - a) / (b - a)
+            }
+        })
+        .collect()
 }
 
 /// On a bell, how many times a second its slowest pair beats at the Beats of
@@ -182,8 +226,9 @@ pub(crate) fn played_rate(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<
     ((played - set).abs() > 1e-3 * set.max(1.0)).then_some(played)
 }
 
-/// How many places a bell's track has across the plot: enough that the handle
-/// stays under the pointer to within a pixel at the largest face.
+/// How many places a bell's or a skin's track has along its handle's axis:
+/// enough that the handle stays under the pointer to within a pixel at the
+/// largest face.
 const TRACK: usize = 256;
 
 /// The rate one hears from the slowest pair of `tones`, with one decimal:

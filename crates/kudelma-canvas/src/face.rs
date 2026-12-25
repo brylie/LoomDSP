@@ -690,6 +690,19 @@ impl FaceLayout {
         }
     }
 
+    /// Where `x`, a place across the world, stands along the axis that a
+    /// handle's `x` is read on: a share of the plot's width, or on a round
+    /// skin of the skin's width from its left rim. The inverse of
+    /// [`Self::handle_point`] across, so a handle with a track stays under
+    /// the pointer.
+    pub fn handle_share(&self, x: f32) -> f32 {
+        let (from, width) = match self.archetype {
+            Archetype::Body { round: true } => body::handle_span(self),
+            _ => (self.plot.x, self.plot.width),
+        };
+        (x - from) / width.max(f32::EPSILON)
+    }
+
     /// Slot `index` of the legend: two to a row, by rows, in output order.
     pub fn legend_slot(&self, index: usize) -> Option<Rect> {
         let legend = self.legend?;

@@ -43,6 +43,13 @@ pub(crate) fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
     Point::new(middle.x + radius * (2.0 * place.x - 1.0), middle.y)
 }
 
+/// Where a skin's handle axis starts, at its left rim, and how wide it is,
+/// across its middle, in `layout`.
+pub(crate) fn handle_span(layout: &FaceLayout) -> (f32, f32) {
+    let (middle, radius) = circle(layout.plot);
+    (middle.x - radius, 2.0 * radius)
+}
+
 /// The wires under a skin, `width` wide: two straight lines across it, below
 /// its middle.
 pub(super) fn wire_lines(plot: Rect, width: f32, color: Color) -> [Shape; 2] {

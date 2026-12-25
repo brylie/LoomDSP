@@ -39,7 +39,8 @@ pub(super) struct ChoiceDrag {
 }
 
 /// A drag of a handle that has a track: it keeps where the handle and the
-/// pointer were across the plot at the press, as shares of its width, so
+/// pointer were along the handles' axis at the press, as shares of it
+/// ([`FaceLayout::handle_share`]), so
 /// the handle moves as far as the pointer does and a press alone changes
 /// nothing (module-faces.md, The bells form, The handle).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -449,7 +450,7 @@ impl CanvasModel<'_> {
                 widget,
                 handle,
                 from: place.x,
-                pointer: (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON),
+                pointer: layout.handle_share(world.x),
                 value: self.part_position(module, twin, part),
             })
         });
@@ -531,7 +532,7 @@ impl CanvasModel<'_> {
         let Some(track) = value.tracks.get(drag.handle) else {
             return;
         };
-        let now = (pointer.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON);
+        let now = layout.handle_share(pointer.x);
         // At the press's place, by a move straight up or down or a drag
         // back, the value is the press's: the track is read between its
         // places, so that place may read a hair off it.

@@ -118,6 +118,48 @@ fn the_beats_dot_stays_under_the_pointer() {
     }
 }
 
+/// On every drum, the value a drag's track gives at a place across the skin
+/// puts the dot back at that place, so it stays under the pointer; past the
+/// middle it holds the knob at its end (module-faces.md, The body form, The
+/// place it is struck).
+#[test]
+fn a_drums_dot_stays_under_the_pointer() {
+    use kudelma_modules::acoustic::DRUM;
+    let (instrument, position) = (param!(DRUM, "instrument"), param!(DRUM, "position"));
+    let spec = &DRUM.params[kudelma_core::param_index!(DRUM, "position")];
+    let face = DRUM.face().unwrap().1;
+    for kind in 0..spec_choices(&DRUM, "instrument") {
+        let (mut controller, id) = one(&DRUM);
+        controller.set(id, instrument, kind as f32).unwrap();
+        let track = value(&DRUM, face, controller.graph().node(id).unwrap())
+            .tracks
+            .remove(0);
+        let mut followed = 0;
+        for (step, &at) in track.iter().enumerate() {
+            let x = step as f32 / (track.len() - 1) as f32;
+            if x >= 0.5 {
+                assert_eq!(at, 1.0, "{kind}: past the middle at {x}");
+                continue;
+            }
+            controller.set(id, position, spec.denormalize(at)).unwrap();
+            let place = value(&DRUM, face, controller.graph().node(id).unwrap()).handles[0];
+            assert!((place.x - x).abs() < 1e-3, "{kind}: {x} came back at {}", place.x);
+            followed += 1;
+        }
+        assert!(followed > 120, "{kind}: only {followed} places follow");
+    }
+}
+
+/// How many choices parameter `name` of `module` has.
+fn spec_choices(module: &ModuleDescriptor, name: &str) -> usize {
+    let spec = module
+        .params
+        .iter()
+        .find(|spec| spec.name == name)
+        .expect("the parameter");
+    spec.options.choices.len()
+}
+
 /// Each instrument draws what it is.
 #[test]
 fn each_instrument_has_its_shape() {

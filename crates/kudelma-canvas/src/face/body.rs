@@ -663,7 +663,7 @@ pub fn corner(layout: &FaceLayout) -> Point {
 
 mod skin;
 
-pub(crate) use skin::handle_centre;
+pub(crate) use skin::{handle_centre, handle_span};
 
 #[cfg(test)]
 mod tests;
