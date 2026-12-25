@@ -1007,7 +1007,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
 **Screen reader**
 
-- Arpeggiator: "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%." The steps are how many the pattern takes before it starts again, and in Random how many notes it picks from. While keys are down: "Held: C4, E4, G4. Plays E4."
+- Arpeggiator: "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%." The steps are how many the pattern takes before it starts again, and in Random how many notes it picks from. While keys are down: "Held: C4, E4, G4. Plays E4." The pattern and the octaves are then the ones that play, also where an assignment moves them, so the words match the steps.
 - Note Hold: "Note Hold, Scaled. Each note lasts 3 times its key." With Latch on: "Latched: each note lasts until the next key."
 - Note Repeat: "Note Repeat, Echo. 4 repeats, 250 ms apart, each at 70% of the one before." Where Scale steps is not 0: "Each moves 2 scale steps up."
 - Strum: "Strum, Up. 30.0 ms between notes." In Random, Strum and the Arpeggiator add "Random, seeded."
@@ -1270,7 +1270,7 @@ The note picture (Agreed):
 - [x] Each handle moves its twin as the twin's own arrow keys do, and is reached by keys alone.
 - [x] The span does not change during a drag.
 - [x] The Arpeggiator's read-out allocates nothing on the audio thread (`note_sources_never_allocate_with_full_lists`).
-- [x] While keys are down the Arpeggiator draws them, the notes that its steps played, and the ones to come; the page turns after eight steps, and a new chord starts a page (`the_arpeggiator_reports_what_it_plays`, `the_arpeggiator_follows_the_keys`, `a_long_pattern_is_shown_in_pages`).
+- [x] While keys are down the Arpeggiator draws them, the notes that its steps played, and the ones to come; the page turns after eight steps, and a new chord starts a page; As played keeps the player's order, and the spoken line names the pattern that plays (`as_played_draws_the_order_of_the_keys`, `the_words_name_the_pattern_that_plays`, `the_arpeggiator_reports_what_it_plays`, `the_arpeggiator_follows_the_keys`, `a_long_pattern_is_shown_in_pages`).
 - [ ] Each of the five sheets is looked at by the module designer, at rest, driven, at Reduced zoom and with reduced motion.
 
 ## Decisions made for this spec

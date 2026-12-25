@@ -40,8 +40,13 @@ pub(super) mod words {
     pub const PAGES: usize = 3;
     /// How many steps the page has.
     pub const SHOWN: usize = 4;
+    /// The pattern that plays, by its choice's number. An assignment can make
+    /// it another one than is set.
+    pub const PATTERN: usize = 5;
+    /// How many octaves it plays over, which an assignment can change too.
+    pub const OCTAVES: usize = 6;
     /// The keys, in the order the pattern takes them.
-    pub const KEYS: usize = 5;
+    pub const KEYS: usize = 7;
     /// The steps of the page.
     pub const NOTES: usize = KEYS + 2 * MAX_VOICES;
     /// The read-out's length.
@@ -53,6 +58,9 @@ type Sounds = (f32, f32);
 
 /// The keys and the page of steps that the picture draws.
 struct Report {
+    /// The pattern that plays, by its choice's number, and its octaves.
+    pattern: f32,
+    octaves: usize,
     keys: Vec<Sounds>,
     steps: Vec<Sounds>,
     /// The step that plays, from 0.
@@ -80,6 +88,8 @@ impl Report {
         let shown = (words[words::SHOWN] as usize).clamp(1, STEPS);
         let page = (words[words::PAGE] as usize, words[words::PAGES] as usize);
         Some(Self {
+            pattern: words[words::PATTERN] as f32,
+            octaves: words[words::OCTAVES] as usize,
             keys: notes(words::KEYS, held),
             steps: notes(words::NOTES, shown),
             page: Some(page).filter(|&(page, pages)| page > 0 && pages > 1),
@@ -90,7 +100,8 @@ impl Report {
     /// The example chord and its first eight steps after a reset.
     fn example(input: &NotesInput<'_>) -> Self {
         let value = |index: usize| input.value(&ARPEGGIATOR.params[index], index);
-        let pattern = Pattern::from_value(value(Arpeggiator::PATTERN));
+        let stored = value(Arpeggiator::PATTERN);
+        let pattern = Pattern::from_value(stored);
         let octaves = value(Arpeggiator::OCTAVES) as usize;
         let period = (input.tuning.period_cents() / CENTS_PER_PITCH) as f32;
         let mut keys: [Key; EXAMPLE_KEYS] = std::array::from_fn(|key| Key {
@@ -101,6 +112,8 @@ impl Report {
         order_keys(&mut keys, pattern);
         let mut rng = ARPEGGIATOR_STREAMS.rng(seed_from(value(Arpeggiator::SEED)), 0, 0);
         Self {
+            pattern: stored,
+            octaves,
             keys: keys.iter().map(|key| (key.pitch, key.velocity)).collect(),
             steps: (0..STEPS as u64)
                 .filter_map(|count| pattern_note(&keys, pattern, octaves, period, count, &mut rng))
@@ -165,18 +178,19 @@ fn name(pitch: f32) -> String {
 }
 
 /// "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%.", and while keys are
-/// down which they are and what plays: "Held: C4, E4, G4. Plays E4."
+/// down which they are and what plays: "Held: C4, E4, G4. Plays E4." The
+/// pattern and the octaves are then the ones that play, as the steps are.
 fn arpeggiator_words(input: &NotesInput<'_>, picture: &NotePicture) -> NoteWords {
-    let value = |index: usize| input.value(&ARPEGGIATOR.params[index], index);
-    let stored = value(Arpeggiator::PATTERN);
-    let pattern = Pattern::from_value(stored);
+    let report = Report::of(input);
+    let pattern = Pattern::from_value(report.pattern);
     let choice = ARPEGGIATOR.params[Arpeggiator::PATTERN]
-        .choice_name(stored)
+        .choice_name(report.pattern)
         .unwrap_or_default();
-    let octaves = value(Arpeggiator::OCTAVES) as usize;
+    let octaves = report.octaves;
     let keys = picture.notes_in.len();
     let steps = pattern.cycle(keys * octaves);
-    let gate = (value(Arpeggiator::GATE_LENGTH) * 100.0).round();
+    let gate = input.value(&ARPEGGIATOR.params[Arpeggiator::GATE_LENGTH], Arpeggiator::GATE_LENGTH);
+    let gate = (gate * 100.0).round();
     let mut line = format!(
         "Arpeggiator, {choice}. {}, {}. Gate length {gate}%.",
         many(octaves, "octave"),
@@ -188,7 +202,7 @@ fn arpeggiator_words(input: &NotesInput<'_>, picture: &NotePicture) -> NoteWords
     // "Page" starts the readout only without "Example:" in front of it.
     let playing = Report::read(input.readout).is_some();
     let page_word = if playing { "Page" } else { "page" };
-    let shown = match Report::of(input).page {
+    let shown = match report.page {
         Some((page, pages)) => format!("{page_word} {page} of {pages}"),
         None => format!("{} shown", many(picture.notes_out.len(), "step")),
     };

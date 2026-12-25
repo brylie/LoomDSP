@@ -430,6 +430,7 @@ fn arpeggiators_picture_is_what_it_plays() {
 struct Played {
     parts: kudelma_core::EngineParts,
     arpeggiator: kudelma_core::ModuleId,
+    pitch: kudelma_core::ProbeId,
     set: &'static [(ParamKey, f32)],
 }
 
@@ -457,11 +458,14 @@ impl Played {
         // Heard, so the engine runs it.
         let gate = c.output(arpeggiator, output!(ARPEGGIATOR, "gate")).unwrap();
         c.add_probe(gate, kudelma_core::ProbeKind::MeterAndScope).unwrap();
+        let pitch = c.output(arpeggiator, ARPEGGIATOR_PICTURE.outputs.pitch).unwrap();
+        let pitch = c.add_probe(pitch, kudelma_core::ProbeKind::Scope).unwrap();
         c.set_running(true).unwrap();
         c.commit().unwrap();
         Self {
             parts,
             arpeggiator,
+            pitch,
             set,
         }
     }
@@ -483,6 +487,14 @@ impl Played {
     fn half_step(&mut self) {
         let (mut left, mut right) = ([0.0; 3_000], [0.0; 3_000]);
         self.parts.engine.process(&mut left, &mut right);
+    }
+
+    /// The pitch the module sent last, in semitones from C4, since the last
+    /// call.
+    fn sent(&mut self) -> i32 {
+        let chunks = self.parts.telemetry.scope();
+        let last = chunks.filter(|chunk| chunk.probe == self.pitch).last().unwrap();
+        (last.samples().last().unwrap() * 120.0).round() as i32
     }
 
     /// What the module reports now.
@@ -553,6 +565,65 @@ fn the_arpeggiator_reports_what_it_plays() {
     assert_eq!(semitones(&next.notes_in), [2]);
     assert_eq!(semitones(&next.notes_out), [2; 8], "no note of the old chord is left");
     assert_eq!(next.steps.unwrap().now, Some(0), "a new chord starts a page");
+}
+
+/// As played keeps the order in which the player pressed the keys: the page
+/// drawn is the notes that the module then sends.
+#[test]
+fn as_played_draws_the_order_of_the_keys() {
+    let mut played = Played::new(set!(ARPEGGIATOR, "pattern" = 3.0));
+    for key in [69, 62, 65] {
+        played.press(&[key], true);
+        played.half_step();
+    }
+    // To the start of the next page, with every key down.
+    let mut before = None;
+    let page = loop {
+        played.half_step();
+        let picture = played.picture();
+        let now = picture.steps.unwrap().now;
+        if now == Some(0) && before == Some(7) {
+            break picture;
+        }
+        before = now;
+    };
+    let drawn: Vec<i32> = page
+        .notes_out
+        .iter()
+        .map(|bar| (bar.pitch * 120.0).round() as i32)
+        .collect();
+    let mut sent = vec![played.sent()];
+    for _ in 1..8 {
+        played.half_step();
+        played.half_step();
+        sent.push(played.sent());
+    }
+    assert_eq!(sent, drawn);
+    assert!(sent.windows(3).any(|notes| notes == [9, 2, 5]), "{sent:?}");
+}
+
+/// While an assignment moves Pattern and Octaves, the words name the ones
+/// that play, as the steps do, and not the ones that are set.
+#[test]
+fn the_words_name_the_pattern_that_plays() {
+    let kudelma_core::FaceDraw::Notes(draw) = ARPEGGIATOR.face().unwrap().1.draws else {
+        panic!("it draws notes");
+    };
+    let mut played = Played::new(set!(ARPEGGIATOR, "pattern" = 1.0, "octaves" = 2.0));
+    played.press(&[60, 64, 67], true);
+    played.half_step();
+    let line = |report: &[u32]| {
+        ARPEGGIATOR_PICTURE.with_input(set!(ARPEGGIATOR), report, |input| {
+            (draw.words)(input, &(draw.picture)(input)).line
+        })
+    };
+    let playing = line(&played.report());
+    assert!(
+        playing.starts_with("Arpeggiator, Down. 2 octaves, 6 steps."),
+        "{playing}"
+    );
+    let rest = line(&[]);
+    assert!(rest.starts_with("Arpeggiator, Up. 1 octave, 3 steps."), "{rest}");
 }
 
 /// A pattern of more than eight steps says which page it shows, and its last

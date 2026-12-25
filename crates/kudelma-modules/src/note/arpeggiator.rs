@@ -842,6 +842,8 @@ impl Module for Arpeggiator {
         let (held, n) = self.held(pattern);
         let keys = &held[..n];
         put(words::HELD, n as u32);
+        put(words::PATTERN, pattern as u32);
+        put(words::OCTAVES, octaves.clamp(1, 4) as u32);
         put(words::NOW, if self.stepping { self.paged as u32 } else { 0 });
         for (at, key) in keys.iter().enumerate() {
             put(words::KEYS + 2 * at, key.pitch.to_bits());
