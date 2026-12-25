@@ -100,6 +100,13 @@ impl NotesInput<'_> {
             .find(|&span| span >= frames)
             .unwrap_or(spans[NOTE_SPANS.len() - 1])
     }
+
+    /// Where keys that stay down for the whole picture come up, on a picture
+    /// that would span `span` by itself. While a drag holds a longer axis
+    /// they stay down to its end, so the picture never stops short of it.
+    pub fn keys_end(&self, span: u64) -> u64 {
+        self.held.map_or(span, |held| held.max(span))
+    }
 }
 
 /// One note of a note picture.

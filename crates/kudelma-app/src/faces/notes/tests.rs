@@ -163,6 +163,35 @@ fn a_held_axis_keeps_its_span() {
     assert!((seconds(&draw(&STRUM), &node, &around()) - 1.0).abs() < 1e-6);
 }
 
+/// While a drag holds a long axis and Time gets short, the keys of Strum and
+/// Roll stay down to the axis's end, and Roll's copies go on to it, in a
+/// number that is quick to draw. On a short axis no note ends before it
+/// starts.
+#[test]
+fn a_held_axis_is_full_when_time_gets_short() {
+    let bars = |module: &'static ModuleDescriptor, params: &[(&str, f32)], held: f32| {
+        let held = value(module, face(module), &node(module, params), &around(), Some(held));
+        let FacePicture::Notes(picture) = held.picture else {
+            panic!("a note picture");
+        };
+        (picture.notes_in, picture.notes_out)
+    };
+    let (keys, notes) = bars(&STRUM, &[("time", 0.02)], 1.0);
+    assert!(keys.iter().chain(&notes).all(|note| note.to == Some(1.0)), "{notes:?}");
+    for time in [0.05, 0.01] {
+        let (keys, notes) = bars(&REPEAT, &[("pattern", 1.0), ("time", time)], 10.0);
+        assert_eq!(keys[0].to, Some(1.0));
+        assert!(notes.last().unwrap().from > 0.98, "Roll at {time} s goes on to the end");
+        assert!(notes.len() <= 130, "Roll at {time} s draws {} bars", notes.len());
+        assert!(
+            (notes[1].from - time / 10.0).abs() < 1e-5,
+            "the first copy is the handle's"
+        );
+    }
+    let (_, notes) = bars(&STRUM, &[("time", 0.2)], 0.25);
+    assert!(notes.iter().all(|note| note.to.unwrap() > note.from), "{notes:?}");
+}
+
 /// The live line stands where the handle would, in seconds, and only while
 /// that is not where it is set. The spoken line says the value then.
 #[test]
