@@ -9114,6 +9114,102 @@
         }
       }
     },
+    "voices": {
+      "$description": "The voice cells (module-faces.md, The voice cells).",
+      "cell": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "A cell's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between two cells in a row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "row_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room between two rows, which holds the bars.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a released voice's outline.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bar": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The height of the bar under a voice that goes to the output.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bar_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The room between a cell and its bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the ring round a new note's cell, all outside it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room before a number at the left of its cell.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "text": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0824, 0.0902, 0.1059], "alpha": 1.0000, "hex": "#15171b" },
+        "$description": "A held voice's number, dark on the gate colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "text",
+            "checked_on": [{ "surface": "roles.gate", "floor": "text 4.5:1", "contrast": 13.27 }],
+            "nearest_role": { "role": "roles.warning", "delta_e": 44.3, "vision": "protanopia" }
+          }
+        }
+      }
+    },
     "keys": {
       "$description": "A key column's keys (module-faces.md, The lamp column, Keys).",
       "natural": {
@@ -9657,6 +9753,29 @@
           "$type": "dimension",
           "$value": { "value": 64, "unit": "px" },
           "$description": "A bar face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "voices": {
+        "$description": "The voice cells: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 200, "unit": "px" },
+          "$description": "The voice cells: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 98, "unit": "px" },
+          "$description": "The voice cells: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

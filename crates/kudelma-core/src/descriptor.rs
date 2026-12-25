@@ -32,15 +32,17 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
-    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords, LampsDraw,
-    LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace,
-    NoteRun, NoteWords, NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, RUNNERS,
-    ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm,
+    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Followed, Handle, LampCells, LampLit, LampWords,
+    LampsDraw, LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture,
+    NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput,
+    RUNNERS, ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm,
     StateDraw, StatePlace, StateShape, StateView, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems,
     TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw,
-    TransferForm, WaveCapture, WaveformDraw, no_marks,
+    TransferForm, VoiceCell, VoiceCells, VoicesDraw, WaveCapture, WaveformDraw, no_marks,
 };
-pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
+pub use format::{
+    decibel_text, minus_signs, near_note_text, note_text, number_text, percent_points, percent_text, shown_number,
+};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
@@ -312,7 +314,7 @@ impl ModuleDescriptor {
             .widgets
             .iter()
             .find_map(|widget| match widget.face_spec()?.draws {
-                FaceDraw::Chain { words, .. } => Some(words),
+                FaceDraw::Chain { words, .. } | FaceDraw::Voices(crate::VoicesDraw { words, .. }) => Some(words),
                 _ => None,
             })
             .unwrap_or(0)

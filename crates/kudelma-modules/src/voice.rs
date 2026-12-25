@@ -1,8 +1,10 @@
 //! Bundle routing. Spec: `docs/design/polyphony.md`.
 
+pub mod rows;
 #[cfg(test)]
 mod tests;
 
+use self::rows::VoiceRows;
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{GateReader, hold_finite};
@@ -83,6 +85,16 @@ pub(crate) fn stereo_mean(io: &PortIo<'_>, port: usize, voice: usize, frame: usi
     }
 }
 
+/// Voice Merge's face: which voices are held, and which of them Out
+/// carries (module-faces.md, The voice cells).
+static MERGE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    kind: kudelma_core::FaceKind::Voices,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: kudelma_core::FaceDraw::Voices(rows::VOICES),
+};
+
 /// `core.voice.merge`: sums, averages, or selects a voice from a bundle.
 pub static MERGE: ModuleDescriptor = ModuleDescriptor {
     id: "core.voice.merge",
@@ -159,9 +171,10 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", &[2, 3, 4]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(12, 3, &[
-            Widget::select(0, 0, "mode"),
-            Widget::select(6, 0, "hand_off"),
+    panel: Panel::new(12, 8, &[
+            Widget::face(0, 0, 12, 5, &MERGE_FACE),
+            Widget::select(0, 5, "mode"),
+            Widget::select(6, 5, "hand_off"),
         ]),
     displays: &[],
     data: &[],
@@ -185,6 +198,8 @@ struct Merge {
     /// those settings establishes it: after a reset, from Sum or Average,
     /// and in Legato (polyphony.md, Retrigger on a voice hand-off).
     previous_choice: Option<(usize, bool)>,
+    /// What the tile's picture reads: each voice, and which go to `out`.
+    rows: VoiceRows,
 }
 
 impl Merge {
@@ -231,6 +246,7 @@ impl Module for Merge {
         // Removed voices have no gate history if the bundle later grows again.
         self.gates[voices..].fill(GateReader::new());
         self.order[voices..].fill(0);
+        self.rows.set_count(voices);
         for frame in 0..io.frames() {
             let mode = mode.map_or(frame, self.mode, |value| value.round().clamp(0.0, 4.0) as usize);
             let retrigger = handoff.map_or(frame, self.handoff, |value| value.round().clamp(0.0, 1.0) as usize) == 1;
@@ -245,6 +261,9 @@ impl Module for Merge {
                     edge = true;
                     if high {
                         self.order[voice] = self.clock;
+                        self.rows.start(voice, f32::NAN);
+                    } else {
+                        self.rows.end(voice);
                     }
                 }
             }
@@ -266,6 +285,11 @@ impl Module for Merge {
                     self.selected = picked;
                 }
             }
+            self.rows.set_followed(match mode {
+                0 => kudelma_core::Followed::Sum,
+                1 => kudelma_core::Followed::Average,
+                _ => kudelma_core::Followed::One(self.selected),
+            });
             for side in 0..sides {
                 let value = if mode <= 1 {
                     let mut sum = 0.0;
@@ -313,15 +337,25 @@ impl Module for Merge {
     }
 
     fn reset(&mut self) {
+        self.rows.clear();
         *self = Self {
             mode: self.mode,
             handoff: self.handoff,
+            rows: self.rows,
             ..Self::default()
         };
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
         kudelma_core::copy_state(self, other)
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.rows.version()
+    }
+
+    fn readout(&self, words: &mut [u32]) {
+        self.rows.write(words);
     }
 }
 

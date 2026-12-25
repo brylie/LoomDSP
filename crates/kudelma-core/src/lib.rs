@@ -237,6 +237,7 @@ pub use descriptor::{BarDraw, BodyShape, BodyWords, Contour, ContourAxis, Contou
 pub use descriptor::{CURVE_SNAP, CurveSnap, CurveWidget};
 pub use descriptor::{Crossing, CrossingSpec, Turns};
 pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
+pub use descriptor::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 pub use descriptor::{LampCells, LampLit, LampWords, LampsDraw};
 pub use descriptor::{LevelForm, SignalForm, TransferDraw, TransferForm};
 pub use descriptor::{LinkEnd, ModuleRole};
@@ -249,7 +250,7 @@ pub use descriptor::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use descriptor::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
 pub use descriptor::{WaveCapture, WaveformDraw};
-pub use descriptor::{minus_signs, note_text, percent_text, shown_number};
+pub use descriptor::{minus_signs, near_note_text, note_text, percent_text, shown_number};
 pub use display::BlockFlag;
 pub use display::DisplayReader;
 pub use display::DisplaySource;
