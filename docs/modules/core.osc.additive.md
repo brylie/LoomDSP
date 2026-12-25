@@ -65,7 +65,7 @@ The Additive builds its tone from sines, its partials: the first at the pitch, a
 - **Slope** tilts your drawing. Up is brighter and down is darker. Assign an envelope to it to open and close the tone, as you would a filter.
 - **Balance** turns the odd or the even partials down. To the left it is hollow, like a square or a clarinet; all the way to the right only the even partials play, and the tone sounds an octave up.
 - **Stretch** spreads the partials above their usual places, as a stiff string does. A little sounds like a piano's upper notes; a lot sounds like a bell.
-- **Drift** lets each partial wander slowly in pitch, for a slow shimmer on long, held sounds such as pads. It starts at 0. With it up, repeated notes, as in a bass line, each start with a different wave. **Seed**, in the inspector, picks the wandering: the same seed drifts the same way.
+- **Drift** lets each partial wander slowly in pitch, for a slow shimmer on long, held sounds such as pads. The partials of a real instrument are never quite steady, so a sum of perfectly still ones can sound synthetic. A slow wander brings some of that life back: try about 0.3 on a pad. It starts at 0. With it up, repeated notes, as in a bass line, each start with a different wave. **Seed**, in the inspector, picks the wandering: the same seed drifts the same way.
 
 The wave above the bars is the tone with its partials in line. A loud drawing is drawn smaller, so its peaks stay in the picture. Stretch and Drift move them apart, so the shape at the output then differs, and "Partials in line" shows while it does. When you turn both back to 0, the partials take 2 seconds to glide back into line.
 
