@@ -88,6 +88,7 @@ fn comb() {
             input!(filter::comb::COMB, "in"),
             Signal::from_fn(|frame| if frame < 20 { 0.5 } else { 0.0 }),
         )
+        .param(param!(filter::comb::COMB, "frequency"), 220.0)
         .param(param!(filter::comb::COMB, "feedback"), 0.98)
         .param(param!(filter::comb::COMB, "damping"), 0.4)
         .check(reference!("comb"));
@@ -824,6 +825,7 @@ fn delay_effect() {
             .seconds(0.25)
             .stereo_input(input!(fx::delay::DELAY, "in"), [burst(0.05), burst(0.07)])
             .param(param!(fx::delay::DELAY, "mode"), mode)
+            .param(param!(fx::delay::DELAY, "time_mode"), 0.0)
             .param(param!(fx::delay::DELAY, "time"), 0.05)
             .param(param!(fx::delay::DELAY, "feedback"), 0.6)
             .param(param!(fx::delay::DELAY, "tone"), -0.3)

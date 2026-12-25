@@ -7,6 +7,7 @@ use crate::scene::{CableView, ModuleView, PanelView, PortShape, PortView, Widget
 
 mod driven;
 mod range_below;
+mod two_way;
 
 /// Shift alone.
 const SHIFT: Modifiers = Modifiers {

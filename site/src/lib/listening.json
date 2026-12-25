@@ -42,7 +42,7 @@
   "core.filter.slope": "Follow the slow sweep that opens and closes the filter. Lower [Cutoff] until only the brightest part of each sweep gets through.",
   "core.fx.stutter": "Listen for a quick stutter at the start of each bar. Lower [Mix] to hear the steady eighth notes underneath.",
   "core.fx.simple-delay": "Listen for a quieter copy of each note. Move [Time] down from 250 ms until the two attacks sound like one.",
-  "core.fx.delay": "Use headphones and raise [Spread] to hear the echoes bounce between your ears. Lower [Feedback] to leave just the first repeat.",
+  "core.fx.delay": "Use headphones: with [Ping-pong] at Full, the echoes bounce between your ears, and lowering it brings them to the middle. Lower [Feedback] to leave just the first repeat.",
   "core.fx.dynamics": "Listen for the saw to dip and swell back with each note. Reduce [Range] to make the dips shallower, then increase [Hold] to make them last longer.",
   "core.fx.modulated-delay": "Bring [Depth] down to hear the flanger hold still. Raise it again and follow the sweeping sound through the notes.",
   "core.fx.phaser": "Listen for the slow, hollow swirl. Raise [Feedback] to sharpen it, then move [Centre] to hear it sweep through a different part of the sound.",

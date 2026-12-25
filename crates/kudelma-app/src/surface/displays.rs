@@ -272,7 +272,7 @@ pub fn surface_display<'a>(
     let name = match shown.kind {
         ItemKind::Display => d.displays.iter().map(|v| v.name).find(|name| *name == shown.name)?,
         ItemKind::Output => d.outputs.iter().map(|p| p.name).find(|name| *name == shown.name)?,
-        ItemKind::Param | ItemKind::Grid => return None,
+        ItemKind::Param | ItemKind::Control => return None,
     };
     let widget = match hierarchy.shown_kind(graph, instance, item) {
         WidgetKind::Light => Widget::light(0, 0, name),

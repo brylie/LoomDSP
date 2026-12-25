@@ -85,7 +85,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((-320.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("cross-modulated pair"), params: {"Ratio": 19.0, "FM A to B": 0.3, "Sync": "On"}, position: Some((20.0, 0.0))),
-        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}, position: Some((20.0, 260.0))),
+        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3, "curve": 0.0}, position: Some((20.0, 260.0))),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((400.0, 0.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((700.0, 0.0))),
         PatchModule(id: 9, kind: "core.clock.transport@1", position: Some((20.0, 640.0))),

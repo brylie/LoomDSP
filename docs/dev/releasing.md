@@ -30,7 +30,7 @@ The workflow stops before building, and signs nothing, when:
 
 ## Make a release candidate
 
-1. Check that `main` is green and `Cargo.toml` has the version you want. If not, fix it in a pull request first.
+1. Check that `main` is green and `Cargo.toml` has the version you want. If not, fix it in a pull request first. Before the first candidate of a version, run the [Tasks check](../../.agents/skills/review-modules/references/tasks.md) of the `review-modules` skill, and decide which gaps can wait. *Why:* a missing basic, or a common word the module browser does not know, is what an experienced player meets first.
 2. Optional: a dry run of the build, from `main`. It builds unsigned and uploads artifacts only.
 
    ```bash

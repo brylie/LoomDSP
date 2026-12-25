@@ -12,9 +12,11 @@ impl Widget {
             // A select twins a handle on a choice, which only a face that
             // places each choice may have (module-faces.md, A choice as a
             // handle's twin).
-            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number { .. } | WidgetKind::Select => {
-                self.bind == param
-            }
+            WidgetKind::Knob
+            | WidgetKind::Fader { .. }
+            | WidgetKind::Number { .. }
+            | WidgetKind::Select
+            | WidgetKind::TwoWay => self.bind == param,
             WidgetKind::Range { .. } => self.binds(param),
             _ => false,
         }

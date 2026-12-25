@@ -700,7 +700,8 @@ fn spread_under_a_gate(mode: f32, param: kudelma_core::ParamKey, depth: f32) -> 
     let c = &mut parts.controller;
     let voices = module(c, &test_modules::VOICES, param!(test_modules::VOICES, "voices"), 8.0);
     let spread = module(c, &voice::SPREAD, param!(voice::SPREAD, "mode"), mode);
-    c.set(spread, param!(voice::SPREAD, "amount"), 0.1).unwrap();
+    // 0.1 is past the range a new Spread starts on, so widen it first.
+    crate::common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 0.1);
     let split = module(c, &voice::SPLIT, param!(voice::SPLIT, "first"), 2.0);
     let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let compare = c.add_module(&logic::COMPARE).unwrap();

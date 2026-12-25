@@ -7,6 +7,7 @@ use lists::{
 
 mod mappings;
 mod panels;
+mod search_words;
 mod shared_names;
 mod signed;
 mod streams;

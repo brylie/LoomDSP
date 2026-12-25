@@ -4,6 +4,8 @@
 
 Kudelma is an open-source modular audio environment written in Rust. It is a desktop application for musical experimentation and live performance. Users build instruments and effects by connecting small DSP modules on a visual canvas. They hide the wiring behind a custom front panel and play the result on stage with MIDI controllers.
 
+Kudelma is built for Linux from day one, alongside the Mac. Windows support is experimental.
+
 Kudelma is not a DAW. It is a grid for building **living musical systems**: patches that play, evolve, and arrange themselves through modulation, randomness, texture, sequencing, looping, and logic. Many of its ideas come from natural systems: growth, drift, populations, and the rules of cellular automata and chaos. Everything is a module, connected the same way: synths and effects, modulators, note effects, sequencers, loopers, and even arrangement (ADR-0011). Small modules each do one job, and larger devices are open sub-patches built from them.
 
 Kudelma is also a place to learn modular sound design, and it is built to be played by everyone, including musicians who use a screen reader. The leanings behind these choices, such as creativity by constraint, are in the [design philosophy](philosophy.md).
@@ -58,6 +60,7 @@ Each principle includes its reason, so we can judge trade-offs later.
 16. **A module does one job, once.** More of something comes from copies or a sub-patch, and a familiar device ships as an open sub-patch of small modules. Reason: small modules are easier to learn, combine in more ways, and have no fixed count the player cannot change. See ADR-0017 and ADR-0081.
 17. **Everyone's modular environment.** Kudelma aims to be capable, reliable, beautiful, and free, with no licence, paid tier, or pro version between a player and any module. We build in two steps. First comes a solid foundation of single-purpose modules that combine. Then come higher-order tools built on it: instruments and processors that join many capabilities behind one designed panel, which a player can often open to see how they work. Ideas come from the whole world of music tools. We learn what a kind of tool does by trying it and by reading what people say about it, then describe its purpose in plain terms and design our own from that and from published theory. We never read another tool's code, and we never copy its text, layout, control names, parameter set, or presets. Reason: modular sound design should be open to everyone, and respect for the people who make other tools means taking inspiration, not their work. See ADR-0018.
 18. **Made for flow.** Kudelma helps a player get into a state of flow and stay there. A module shows what it does by shape, place, and movement, which the eye takes in at once. A link is drawn, not numbered. Progress shows on the thing that plays. A symbol that is a picture of its effect, or an exact value such as 19 ms, comes before a word, and a word stays where no symbol is clear. The full name is always in the hover text, at the focus, and for a screen reader. Reason: each label to read and each number to match takes attention from the music. Shapes also speak to players who do not read English. See ADR-0093.
+19. **Linux is a first-class home.** Kudelma is built and tested on Linux from day one, and each release has a Linux download beside the Mac one. A feature is not finished if it works only on the Mac. Windows is experimental until someone has checked it on a real computer (ADR-0102). Reason: new sound software often leaves Linux musicians out, or reaches them last. They deserve new, playful and beautiful instruments as much as anyone.
 
 ## Goals (version 1.0)
 
@@ -68,6 +71,7 @@ Each principle includes its reason, so we can judge trade-offs later.
 - G5. Provide a documented module SDK so others can add DSP modules in Rust.
 - G6. Publish reusable primitives (for example real-time helpers, DSP algorithms, and the canvas) as standalone crates.
 - G7. Build the module library planned in the [module catalogue](module-catalogue.md): our own list of module types, from primitives to open abstractions, all as modules in one grid. Its breadth matches the best modular environments, but it is measured against our plan, not against another product.
+- G8. Give musicians on Linux the same instrument as musicians on the Mac, in the same release.
 
 Later goals, not scheduled: export patches as CLAP and VST3 plugins and standalone apps (ADR-0004), and run in the browser with WAM2 export. The strongest case for the browser is education: a teacher shares a link, and students start patching with no install.
 

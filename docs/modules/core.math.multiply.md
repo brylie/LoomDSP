@@ -69,5 +69,5 @@ Patch(
 ## See also
 
 - [Amplifier](core.level.amplifier.md)
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Divide](core.math.divide.md)

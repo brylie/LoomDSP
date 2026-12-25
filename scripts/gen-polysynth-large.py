@@ -210,11 +210,13 @@ def build():
         lfo = p.add(row, 5, "core.mod.lfo")
         slew = p.add(row, 6, "core.level.slew", {"rise": 0.1, "fall": 0.1})
         lfo_depth = p.add(row, 7, "core.level.depth-offset", {"depth": 0.03}, {"depth": (-0.1, 0.1)})
-        filter_env = p.add(row, 8, "core.mod.envelope", layer["filter_env"])
+        # Curve 0, the straight shape these voices were made with; a new
+        # Envelope starts at 0.5.
+        filter_env = p.add(row, 8, "core.mod.envelope", {**layer["filter_env"], "curve": 0.0})
         env_depth = p.add(row, 9, "core.level.depth-offset", {"depth": 0.2})
         cutoff = p.add(row, 10, "core.math.add")
         filt = p.add(row, 11, layer["filter"], layer["filter_params"])
-        amp_env = p.add(row, 12, "core.mod.envelope", layer["amp_env"])
+        amp_env = p.add(row, 12, "core.mod.envelope", {**layer["amp_env"], "curve": 0.0})
         amp = p.add(row, 13, "core.level.amplifier")
         p.cable(vibrato_pitch, "out", spread, "in")
         p.cable(spread, "out", phase, "pitch")
@@ -264,15 +266,15 @@ def build():
     fx = 7
     merge = p.add(fx, 0, "core.voice.merge", comment="Voice Merge (Sum), then the stereo effects.")
     echo_left = p.add(fx, 1, "core.fx.simple-delay", {"time": 0.3})
-    mix_left = p.add(fx, 2, "core.mix.crossfade", {"mix": 0.25})
+    mix_left = p.add(fx, 2, "core.mix.crossfade", {"mix": 0.25, "curve": "Equal power"})
     echo_right = p.add(fx, 3, "core.fx.simple-delay", {"time": 0.45})
-    mix_right = p.add(fx, 4, "core.mix.crossfade", {"mix": 0.25})
+    mix_right = p.add(fx, 4, "core.mix.crossfade", {"mix": 0.25, "curve": "Equal power"})
     join = p.add(fx, 5, "core.mix.stereo-join")
     diffusion = [p.add(fx, 6 + i, "core.fx.diffuser", {"time": t, "feedback": 0.5})
                  for i, t in enumerate([0.0047, 0.0061, 0.0083, 0.0109, 0.0137, 0.0171])]
     eq = p.add(fx, 12, "core.filter.eq", {"low_cut": 60.0, "high_gain": -2.0})
     dynamics = p.add(fx, 13, "core.fx.dynamics", {"threshold": -12.0, "ratio": 3.0})
-    wet_dry = p.add(fx, 14, "core.mix.crossfade", {"mix": 0.5})
+    wet_dry = p.add(fx, 14, "core.mix.crossfade", {"mix": 0.5, "curve": "Equal power"})
     master = p.add(fx, 15, "core.level.amplifier", {"gain": MASTER_GAIN},
                    comment="The master gain keeps 8 held notes under -1 dBFS.")
     out = p.add(fx, 16, "core.io.audio-out")

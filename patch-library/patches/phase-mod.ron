@@ -27,7 +27,7 @@ Patch(
         // The depth, in cycles: the modulator's peak becomes the pm peak.
         PatchModule(id: 5, kind: "core.level.depth-offset@1", label: Some("PM depth"), params: {"depth": 0.1}, ranges: {"depth": (0.0, 1.0)}, position: Some((1060.0, 300.0))),
         PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Carrier"), position: Some((1380.0, 0.0))),
-        PatchModule(id: 7, kind: "core.mod.envelope@1", position: Some((1380.0, 380.0))),
+        PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"curve": 0.0}, position: Some((1380.0, 380.0))),
         PatchModule(id: 8, kind: "core.level.amplifier@1", label: Some("Level"), params: {"gain": 0.5}, position: Some((1820.0, 0.0))),
         PatchModule(id: 9, kind: "core.io.audio-out@1", position: Some((2120.0, 0.0))),
         // The patch transport: 120 BPM, 4/4, running.

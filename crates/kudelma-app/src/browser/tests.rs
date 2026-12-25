@@ -1,6 +1,8 @@
 use super::*;
 use kudelma_modules::{display, fx, osc, phase, time};
 
+mod words;
+
 fn modules() -> Vec<&'static ModuleDescriptor> {
     kudelma_modules::registry().iter().collect()
 }
@@ -95,6 +97,18 @@ fn every_query_word_must_match() {
     // "noise", so the second word must be one only Noise has.
     let found = search(&modules(), "oscillator pink");
     assert_eq!(ids(&found), [osc::NOISE.id]);
+}
+
+/// A player looking for ping-pong finds the Delay, whose Ping-pong knob
+/// bounces the repeats between the sides.
+#[test]
+fn ping_pong_finds_the_delay() {
+    for query in ["ping", "ping-pong", "Ping-pong"] {
+        assert!(
+            ids(&search(&modules(), query)).contains(&fx::delay::DELAY.id),
+            "{query}"
+        );
+    }
 }
 
 #[test]

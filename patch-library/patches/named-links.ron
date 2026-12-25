@@ -18,7 +18,7 @@ Patch(
         PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 7, kind: "core.mix.mixer@1"),
-        PatchModule(id: 8, kind: "core.mod.envelope@1"),
+        PatchModule(id: 8, kind: "core.mod.envelope@1", params: {"curve": 0.0}),
         PatchModule(id: 9, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 10, kind: "core.io.audio-out@1"),
         // The patch transport: 120 BPM, 4/4, running.

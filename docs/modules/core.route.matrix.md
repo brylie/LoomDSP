@@ -105,6 +105,14 @@ Three example patches show its common set-ups:
 - `patch-library/patches/matrix-mutable-multiple.ron`: the same, with a mute at each copy.
 - `patch-library/patches/matrix-rotating-router.ron`: four notes of a chord, one heard at a time, turned on each beat.
 
+## On a panel
+
+The grid goes on a sub-patch's panel, or on the front panel, as one control. Inside the sub-patch, choose **Expose Crossings** from the grid's menu, press the Expose pin of the **Crossings** row at the top of the Matrix's parameters in the inspector, or Cmd-drag (Ctrl-drag on Windows and Linux) the grid onto the panel editor. Each way exposes the whole grid. To put one crossing on the panel alone, use the Expose pin on that crossing's own row in the inspector.
+
+If you exposed some crossings one by one first, exposing the whole grid takes them over. Their values, modulation, and MIDI mappings stay on the same crossings. A crossing that had a narrower range gets the full range, and its value does not change. A MIDI control mapped to that crossing then sweeps the full range, so the same turn of the control changes the level more, and the level can jump the next time you move it.
+
+Unexpose and Delete take the whole grid off the panel, and Rename renames it. To keep one crossing, unexpose the grid, then expose that crossing from its row.
+
 ## Example patch
 
 Four sines of a chord, with only Out 1 heard. The rotation on each beat brings the next note to Out 1, so the chord plays as an arpeggio.

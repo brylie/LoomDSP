@@ -35,6 +35,8 @@ None.
 
 ## Using it
 
+A Send is a cable you cannot see, so it has no level of its own. To send part of a sound to an effect, use a [Matrix](core.route.matrix.md), where each crossing has its own level.
+
 Type the name in the inspector's **Name** field and press Enter or **Apply**. A new Send and a new Receive are both named "send", so they join at once.
 
 - A link joins a Send and a Receive of the same name on the same level of the patch. It never reaches into or out of a sub-patch: use the sub-patch's ports for that.

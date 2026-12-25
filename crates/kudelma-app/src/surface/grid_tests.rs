@@ -20,7 +20,7 @@ pub(crate) const GRID: &str = r#"Patch(
                 PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),
             ],
             exposed: [
-                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Routing", module: 3, control: "crossings"),
             ],
         ),
     },
@@ -40,9 +40,9 @@ pub(crate) fn designed_grid() -> String {
                 PatchModule(id: 4, kind: "core.filter.multimode@2", position: Some((0.0, 400.0))),"#,
     )
     .replace(
-        r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+        r#"                Exposed(name: "Routing", module: 3, control: "crossings"),
             ],"#,
-        r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+        r#"                Exposed(name: "Routing", module: 3, control: "crossings"),
                 Exposed(name: "Cutoff", module: 4, param: "cutoff"),
             ],
             panel: Some(Panel(size: (6, 4), widgets: [Widget(kind: Knob, at: (3, 1), bind: "Cutoff")])),"#,
@@ -60,7 +60,7 @@ pub(crate) fn front_grid() -> String {
         PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 400.0))),
     ],
     exposed: [
-        Exposed(name: "Routing", module: 3, grid: "crossings"),
+        Exposed(name: "Routing", module: 3, control: "crossings"),
     ],
 )"#
     .to_string()
@@ -90,7 +90,7 @@ fn a_file_with_a_grid_opens_plays_and_saves_its_entry() {
         tile.widgets.iter().map(|w| &w.label).collect::<Vec<_>>()
     );
     let saved = app.current_patch().to_ron().expect("the patch saves");
-    assert_eq!(saved.matches(r#"grid: "crossings""#).count(), 1, "{saved}");
+    assert_eq!(saved.matches(r#"control: "crossings""#).count(), 1, "{saved}");
     assert!(!saved.contains(r#"param: "in1_to_out2""#), "{saved}");
 }
 
@@ -165,7 +165,7 @@ fn levels(app: &App) -> Vec<f32> {
 /// writes `grids` grid entries and plays `values` on its Matrices.
 fn saves_and_reopens(app: &App, grids: usize, values: &[f32]) {
     let saved = app.current_patch().to_ron().expect("the patch saves");
-    assert_eq!(saved.matches(r#"grid: "crossings""#).count(), grids, "{saved}");
+    assert_eq!(saved.matches(r#"control: "crossings""#).count(), grids, "{saved}");
     let again = app_of(&saved);
     assert_eq!(levels(&again), values, "{saved}");
     let resaved = again.current_patch().to_ron().expect("it saves again");
@@ -231,7 +231,7 @@ fn edits_on_a_tile_with_a_grid_save_and_open_again() {
     app.show_level(&ModulePath::top(1));
     let _ = app.send(crate::Message::MakeSubPatch(inner.0));
     let saved = app.current_patch().to_ron().expect("the patch saves");
-    assert!(saved.contains(r#"grid: "Routing")"#), "{saved}");
+    assert!(saved.contains(r#"control: "Routing")"#), "{saved}");
     assert!(saved.contains(r#""Routing in1_to_out2": 0.5"#), "{saved}");
     saves_and_reopens(&app, 1, &[0.5]);
     // Delete the Matrix inside: the whole grid goes with it, and Undo
@@ -271,11 +271,11 @@ fn a_grid_on_the_front_panel_opens_and_saves_its_entry() {
     let _ = made.send(crate::Message::MakeSubPatch(3));
     let saved = made.current_patch().to_ron().expect("the patch saves");
     assert!(
-        saved.contains(r#"Exposed(name: "Routing", module: 3, grid: "crossings")"#),
+        saved.contains(r#"Exposed(name: "Routing", module: 3, control: "crossings")"#),
         "{saved}"
     );
     assert!(
-        saved.contains(r#"Exposed(name: "Routing", module: 4, grid: "Routing")"#),
+        saved.contains(r#"Exposed(name: "Routing", module: 4, control: "Routing")"#),
         "{saved}"
     );
     saves_and_reopens(&made, 1, &[0.5]);
@@ -300,7 +300,7 @@ fn dissolving_inside_points_the_grid_outside_at_the_matrix() {
                 PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
             ],
             exposed: [
-                Exposed(name: "Mixer", module: 2, grid: "Routing"),
+                Exposed(name: "Mixer", module: 2, control: "Routing"),
             ],
         ),
         "voice": SubPatch(
@@ -309,7 +309,7 @@ fn dissolving_inside_points_the_grid_outside_at_the_matrix() {
                 PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),
             ],
             exposed: [
-                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Routing", module: 3, control: "crossings"),
             ],
         ),
     },
@@ -329,7 +329,7 @@ fn dissolving_inside_points_the_grid_outside_at_the_matrix() {
     let _ = app.send(crate::Message::DissolveSubPatch(voice.0));
     let saved = app.current_patch().to_ron().expect("the patch saves");
     assert!(
-        saved.contains(r#"Exposed(name: "Mixer", module: 3, grid: "crossings")"#),
+        saved.contains(r#"Exposed(name: "Mixer", module: 3, control: "crossings")"#),
         "{saved}"
     );
     saves_and_reopens(&app, 1, &[0.25]);
@@ -373,7 +373,7 @@ fn a_layer_or_a_select_keeps_the_grid_whole() {
             "{kind:?}: one widget for the grid"
         );
         let saved = app.current_patch().to_ron().expect("the patch saves");
-        assert!(saved.contains(r#"grid: "Routing")"#), "{kind:?}: {saved}");
+        assert!(saved.contains(r#"control: "Routing")"#), "{kind:?}: {saved}");
         let _ = grid_kept(&app);
         let _ = app.send(crate::Message::Mode(Mode::AddMember(1)));
         assert_eq!(levels(&app).len(), 2, "{kind:?}: two members");
@@ -386,7 +386,7 @@ fn a_layer_or_a_select_keeps_the_grid_whole() {
         }));
         let saved = back.current_patch().to_ron().expect("the patch saves");
         assert!(
-            saved.contains(r#"Exposed(name: "Routing", module: 3, grid: "crossings")"#),
+            saved.contains(r#"Exposed(name: "Routing", module: 3, control: "crossings")"#),
             "{kind:?}: {saved}"
         );
         assert_eq!(levels(&back), [0.5]);
@@ -631,5 +631,5 @@ fn a_cell_on_the_surface_sets_and_resets_the_instances_values() {
     assert_eq!((inner(&ui, level), inner(&ui, mute)), (default(level), default(mute)));
     assert_eq!(ui.app().session.edits.history.len(), before + 1, "one undo step");
     let saved = ui.app().current_patch().to_ron().expect("the patch saves");
-    assert_eq!(saved.matches(r#"grid: "crossings""#).count(), 1, "{saved}");
+    assert_eq!(saved.matches(r#"control: "crossings""#).count(), 1, "{saved}");
 }

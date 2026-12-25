@@ -40,7 +40,7 @@ Passes gates or values down a chain of stages on each trigger, and adds the firs
 | **Mode** (`mode`) | Gates or Values | Gates | Gates: each stage is high or low. Values: each stage holds a value. |
 | **Source** (`source`) | Loop or Input | Loop | Loop: stage 1 takes the last stage of the loop, which may change on the way. Input: stage 1 takes the input. |
 | **Length** (`length`) | 1 to 16, whole numbers | 8 | How many stages the loop has. Its last stage feeds stage 1 when Source is Loop. |
-| **Change** (`change`) | 0 to 1 (shown as 0% to 100%) | 0% | The chance that the stage coming round the loop changes: it flips in Gates mode, and takes a new random value in Values mode. 0 gives a fixed loop. |
+| **Change** (`change`) | 0 to 1 (shown as 0% to 100%) | 10% | The chance that the stage coming round the loop changes: it flips in Gates mode, and takes a new random value in Values mode. 0 gives a fixed loop. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the starting stages and the changes. The same seed gives the same pattern. |
 
 ## Panel
