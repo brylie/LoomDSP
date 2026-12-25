@@ -98,7 +98,8 @@ pub fn dark() -> &'static Style {
 /// has its outline back, in `surfaces.tile_edge`, over 3:1 on the canvas
 /// and the tile (visual-system.md, Surfaces; ADR-0093), and a level bar is
 /// one solid shape in the value colour, with no dim body (panel-widgets.md,
-/// Step grid, The bars layout). Every other token is the same, so nothing
+/// Step grid, The bars layout), and a mallet ring shows whole at every
+/// hardness (module-faces.md, The bells form). Every other token is the same, so nothing
 /// moves.
 pub fn more_contrast() -> &'static Style {
     static SHARED: Style = Style {
@@ -113,6 +114,10 @@ pub fn more_contrast() -> &'static Style {
             levels: FaceLevels {
                 body: DARK.roles.value,
                 ..DARK.faces.levels
+            },
+            body: FaceBody {
+                mallet: 1.0,
+                ..DARK.faces.body
             },
             ..DARK.faces
         },

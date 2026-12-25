@@ -6,10 +6,6 @@ use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point};
 
-/// How strongly the ring shows for the softest mallet, as a share of its
-/// colour; the hardest shows it whole.
-const MALLET: f32 = 0.45;
-
 /// The ring's radius for `hardness`, from 0, the softest, to 1, the hardest,
 /// on a face `span` high.
 pub(crate) fn radius(span: f32, hardness: f32) -> f32 {
@@ -19,6 +15,7 @@ pub(crate) fn radius(span: f32, hardness: f32) -> f32 {
 /// The ring round `centre`, `radius` wide, for `hardness`.
 pub(crate) fn ring(centre: Point, radius: f32, hardness: f32, style: &Style) -> Shape {
     let hard = hardness.clamp(0.0, 1.0);
-    let edge = style.surfaces.text_dim.faded(MALLET + (1.0 - MALLET) * hard);
+    let soft = style.faces.body.mallet;
+    let edge = style.surfaces.text_dim.faded(soft + (1.0 - soft) * hard);
     super::chain::dot(centre, radius, Color::TRANSPARENT, edge, style.faces.body.edge)
 }
