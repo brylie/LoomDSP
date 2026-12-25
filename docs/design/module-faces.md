@@ -1037,6 +1037,22 @@ A light may stand beside one output's jack (`Widget::light(..).beside(port)`) in
 - **Built for** Memory's Out (`state`, a level), the Counter's Wrap (`wrapped`, a trigger), and State Machine's Changed (`changed`, a trigger); and, with batch 7b, the trigger lamps of Clock and Clock Divide (Trigger), Clock Quantise (Trigger, while Waiting stays on the panel), the Start and Reset Hub (Start, Stop, Reset), Repeater (Trigger), Phase Span (Trigger), Coupled Phases (Fire 1 to Fire 4, one lamp per jack, since each is its own output), Swept Sine (Done), Bounce (Bounce), Drifting Cells (Cross), Attractor and Chaos Steps (Step), and Escape-Time Fractal (Escape); and the level lamps of Clock to Phase (Running) and the hub's Run, which has its own `run` display. Each panel loses the widget it held, and is laid out again with its rows centred. Phase Span's panel is 2 units wider, so "Bar number" is not cut beside the lamp. And the gate lamps, of the Gate kind: Gate Shaper (Gate), Key State (Held and Any), MIDI Note, Voice Assigner, and Arpeggiator (Gate, lit while any voice's gate is high), and Envelope Follower (Gate). Chord's gate light stays on the panel, since it names four states ("Lane is empty", "Waiting for play", "Off", "On") and a lamp only says on or off.
 - **A light that stays on the panel.** A light that does not say "this output is on now" keeps its own place: Clock Quantise's Waiting, as no output is high while an event waits, and Audio In's Active, whose output is audio.
 
+#### Voice numbers in the lamps
+
+**Status:** Agreed, from the module designer's drawing of 2026-12-24 and the go-ahead to build the agreed drawings (ruling 192). Brylie looks at the built tile before it merges.
+
+Voice Split draws a lamp column beside its eight outputs, and each lamp that carries a voice shows that voice's number. *Why:* First and the number of voices in the cable together decide what an output carries, and a player cannot see that from the jacks.
+
+- **The cells.** Eight, always, one beside each output, at the lamp column's places. An output that carries a voice has its cell filled `roles.gate`, with the voice's number in dark text. An output past the cable's last voice has the sunk slot and no number. *Why not the light colour:* the cell does not say that a gate is high. It says that a voice is there, as a held voice cell on Voice Merge does, so it takes that cell's colours.
+- **Not by colour alone.** The number is there or it is not.
+- **Names.** The outputs draw their labels, "Out 1" to "Out 8", beside the cells. *Why:* a lit 3 on the first output must not read as "Out 3".
+- **The words.** Two lines stand in a well on the panel: "In: 4 voices", then "Out 1 and 2 carry 3 and 4". Three outputs or more read as a run: "Out 1 to 4 carry 3 to 6". One reads "Out 1 carries 4". None reads "No voice on any output".
+- **Where it comes from.** The number of voices is the width of the cable into In, 1 for a mono cable or none. The first voice is the module's `first` display: the one it used on the last sample, so an assignment on First moves the numbers. No audio value is read.
+- **No handle.** First is a whole number with its own number field.
+- **Redraw.** When the width or the first voice changes. The signal never redraws it. With reduced motion the numbers change at most every 250 ms.
+- **Reduced zoom (68%).** The cells and their numbers stay. The words drop.
+- **Screen reader.** "Voice Split lamp column. 4 voices in. Outputs 1 and 2 carry voices 3 and 4." For one: "Output 1 carries voice 4." For none: "No output carries a voice."
+
 ### The note picture
 
 The Voice lanes archetype, for a module that takes notes in and sends other notes out. A player checks first what happens to a note, so the face draws the note that comes in and the notes that go out on one picture. Its kind of face is "note picture", so its accessible name is, for example, "Strum note picture, Up direction".
@@ -1128,6 +1144,25 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 **Reduced motion.** The picture is still except for the Arpeggiator's note now, which moves at most every 250 ms.
 
 **Reduced zoom.** The bars, the strokes and the columns stay. The span, the readouts, the handle and its line drop.
+
+### The voice fan
+
+**Status:** Agreed, from the module designer's drawing of 2026-12-24 and the go-ahead to build the agreed drawings (ruling 192). Brylie looks at the built tile before it merges.
+
+A form of the Voice lanes archetype for Voice Spread: one dot for each voice, at the offset the module adds to it.
+
+- **The axis** is a straight line over Amount's chosen range, with a short upright mark at 0. It has the same ends as the knob, so a step of the knob moves the handle by the same share of the line. An amount past the range, as after a smaller range is chosen, sits at the end with an arrow, as on [the number line](#the-number-line).
+- **The fan** is a line in `roles.modulation` over every place an offset can have: from minus Amount to Amount in Even and Random, and from 0 to Amount in Series. An upright tick stands at Amount.
+- **The dots** are filled `roles.modulation`, one a voice, at Amount times the voice's offset. The offsets come from the function that the module itself uses, for the same Mode, Seed and number of voices.
+- **The numbers** stand under the dots, in a row of their own, where neighbouring dots are at least 12 px apart. Of dots closer than that, the one with the lower voice number keeps its number. *Why 12 px:* two digits fit in it.
+- **The handle** is Amount's. It stands above the tick, lifted, so it hides no dot, and moves along the line. A negative Amount puts it left of the middle, and voice 1 and the last voice change sides.
+- **The readout** has a row of its own under the numbers: "4 voices, +0.0003", with the seed in Random: "4 voices, +0.0003, seed 3". Mode is on its own control, so the readout does not repeat it.
+- **One voice.** The module adds nothing to a one-voice cable. The face draws one dot at 0, keeps the fan and the handle, and the readout says "One voice: no offset".
+- **Every voice is shown,** though the module runs one copy for each. The face never says "voice 1" as other faces do ([One voice](#one-voice)), because the offsets come from the settings and not from one copy.
+- **Under an assignment** on Amount, a dashed line stands at the value that plays now, and the dots keep the places of the set value. An assignment can give each voice its own amount, and the picture does not claim to know them.
+- **Redraw.** On a change of a setting, of the chosen range, or of the cable's number of voices. Never because the module plays.
+- **Reduced zoom (68%).** The line, the fan and the dots stay. The numbers, the readout and the handle drop.
+- **Screen reader.** "Voice Spread voice fan, Even mode. 4 voices, amount +0.0003." For one voice: "One voice, no offset."
 
 ### The Waveform face
 
@@ -1400,6 +1435,16 @@ The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/iss
 - [x] The still shape is the module's own arithmetic: both lobes and their mirror for Lorenz, round at their tips, and the points it lands on for Hénon (`lorenz_draws_both_lobes_and_their_mirror`, `the_lobes_are_round`, `henon_draws_the_points_it_lands_on`).
 - [x] The path stays inside the well at both ends of Chaos and between them, for both systems (`the_point_never_reaches_the_edge`).
 - [x] The still shape stands alone at the Reduced step (manual, on the module sheet).
+
+**Voice Split and Voice Spread, with [#1352](https://github.com/brylie/Kudelma/issues/1352) (Agreed)**
+
+- [ ] Every number in Voice Split's lamps is the voice that its output sends, for each First from 1 to 16 and for cables of 1, 4, 8 and 16 voices, and an output that sends the default has no number.
+- [ ] An assignment on First moves the numbers, and the face follows a cable that changes its number of voices.
+- [ ] Voice Spread's dots are at the offsets that the module adds, in each mode, for two seeds, for a negative Amount, and for 1, 2, 3, 8 and 16 voices.
+- [ ] No two numbers under the dots overlap at 16 voices in any mode.
+- [ ] Voice Spread's handle moves Amount as its knob's arrow keys do, and is reached by keys alone.
+- [ ] While Voice Spread plays, its picture is not built again.
+- [ ] The dark numbers on the lit lamps, the numbers under the dots, and both readouts pass 4.5:1 on the drawn sheets.
 
 ## Decisions made for this spec
 
