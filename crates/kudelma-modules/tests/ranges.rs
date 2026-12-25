@@ -4,7 +4,7 @@
 
 use kudelma_core::{
     EngineConfig, EngineParts, KudelmaError, MidiControl, MidiEvent, ModuleId, OutputRef, OutputSafety, ParamRange,
-    create_engine, input, output,
+    create_engine, input, output, param,
 };
 use kudelma_modules::{io, level, lfo, math};
 
@@ -78,7 +78,7 @@ fn modulation_stays_inside_the_selected_range() {
     let mut parts = engine();
     let c = &mut parts.controller;
     let one = c.add_module(&math::CONSTANT).unwrap();
-    c.set_param(one, 0, 1.0).unwrap();
+    c.set(one, param!(math::CONSTANT, "value"), 1.0).unwrap();
     let scale = c.add_module(&level::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.connect_ports(one, output!(math::CONSTANT, "out"), scale, input!(level::SCALE, "in"))
@@ -296,14 +296,15 @@ fn a_renewed_mapping_plays_what_the_graph_holds() {
         channel: 0,
         controller: 22,
     };
+    let value = param!(math::CONSTANT, "value").index();
     let mut parts = engine();
     let c = &mut parts.controller;
     let one = c.add_module(&math::CONSTANT).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.connect_ports(one, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
-    c.set_limits([(one, 0, ParamRange::new(0.0, 0.5))]).unwrap();
-    c.map_midi(CC, one, 0).unwrap();
+    c.set_limits([(one, value, ParamRange::new(0.0, 0.5))]).unwrap();
+    c.map_midi(CC, one, value).unwrap();
     c.commit().unwrap();
     let send = |parts: &mut EngineParts, value: u8| {
         assert!(
@@ -316,19 +317,19 @@ fn a_renewed_mapping_plays_what_the_graph_holds() {
     assert!((send(&mut parts, 127) - 0.5).abs() < 1e-6);
     assert!(send(&mut parts, 0).abs() < 1e-6);
     parts.controller.sync_midi();
-    let held = parts.controller.graph().node(one).unwrap().params[0];
+    let held = parts.controller.graph().node(one).unwrap().params[value];
     assert!(held.abs() < 1e-6, "the graph holds 0: {held}");
 
     // Played, but not synced yet, when the range narrows.
     assert!((send(&mut parts, 127) - 0.5).abs() < 1e-6);
     parts
         .controller
-        .set_limits([(one, 0, ParamRange::new(0.1, 0.2))])
+        .set_limits([(one, value, ParamRange::new(0.1, 0.2))])
         .unwrap();
     parts.controller.commit().unwrap();
     let playing = *render(&mut parts, 4_800).last().unwrap();
     parts.controller.sync_midi();
-    let shown = parts.controller.graph().node(one).unwrap().params[0];
+    let shown = parts.controller.graph().node(one).unwrap().params[value];
     assert_eq!(shown, held, "the stale control change is not copied into the graph");
     assert_eq!(playing, shown, "the engine plays what the graph holds");
 }

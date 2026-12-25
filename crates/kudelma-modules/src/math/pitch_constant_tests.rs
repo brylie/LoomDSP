@@ -1,4 +1,5 @@
 use super::*;
+use kudelma_core::ModuleConfig;
 use kudelma_core::testing::run;
 
 /// 12 semitones output 0.1, one octave in the pitch signal.

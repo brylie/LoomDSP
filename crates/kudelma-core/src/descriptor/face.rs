@@ -222,7 +222,7 @@ pub enum LineForm {
         output: &'static str,
     },
     /// One value set by a parameter: the output's dot is the handle
-    /// (Constant, Level Constant, Pitch Constant, Macro). `value` gives the
+    /// (Constant, Pitch Constant, Macro). `value` gives the
     /// output from the parameters, so the handle sits where the value is
     /// set, not where the last reading was.
     Constant {

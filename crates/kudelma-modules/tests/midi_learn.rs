@@ -624,7 +624,7 @@ fn changing_options_makes_a_pickup_wait() {
 fn a_range_change_makes_a_pickup_wait() {
     let mut parts = engine();
     let id = parts.controller.add_module(&math::CONSTANT).unwrap();
-    let index = 0;
+    let index = param!(math::CONSTANT, "value").index();
     let spec = parts.controller.graph().node(id).unwrap().descriptor.params[index];
     let ranges: &[ParamRange] = spec.options.ranges;
     assert!(ranges.len() > 1, "constant offers ranges");
@@ -673,7 +673,7 @@ fn a_range_change_makes_a_pickup_wait() {
 fn a_relative_step_after_a_range_change_uses_the_new_range() {
     let mut parts = engine();
     let id = parts.controller.add_module(&math::CONSTANT).unwrap();
-    let index = 0;
+    let index = param!(math::CONSTANT, "value").index();
     let ranges = parts.controller.graph().node(id).unwrap().descriptor.params[index]
         .options
         .ranges;

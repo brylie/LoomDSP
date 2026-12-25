@@ -65,12 +65,14 @@ fn remap() {
         .check(reference!("remap"));
 }
 
-/// Reference render for `core.level.constant`: -6 dB.
+/// Reference render for `core.math.constant` on Decibels: -6 dB, the same
+/// samples as the module that made only levels.
 #[test]
 fn level_constant() {
-    Harness::new(&level::CONSTANT)
+    Harness::new(&math::CONSTANT)
         .seconds(0.01)
-        .param(param!(level::CONSTANT, "level"), -6.0)
+        .param(param!(math::CONSTANT, "unit"), 1.0)
+        .param(param!(math::CONSTANT, "level"), -6.0)
         .check(reference!("level_constant"));
 }
 

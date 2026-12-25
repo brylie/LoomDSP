@@ -62,7 +62,6 @@
   "core.io.midi-note": "Listen to the end of the repeating phrase. Raise [Voices] from one to two to hear two pitches overlap on the last beat.",
   "core.level.amplifier": "Follow the rise and fall in volume across the melody. Lower [Gain] and listen for the same pulse at a quieter level.",
   "core.level.clamp": "Listen for the filter to open and then linger on a duller sound. The clamp holds the bottom of the sweep still.",
-  "core.level.constant": "Move [Level] from −6 dB toward zero. Listen for every note to get louder by the same amount.",
   "core.level.depth-offset": "Ease [Depth] toward zero to narrow the sweep. Move [Offset] up a little to brighten the whole phrase.",
   "core.level.remap": "Listen for the saw to swell and recede. Lower [Out low] from 0.3 toward zero to bring the quietest moments closer to silence.",
   "core.level.slew": "Turn [Rise] down and leave [Fall] high. Listen for quick jumps up and slow slides back down.",

@@ -129,7 +129,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Add](core.math.add.md) | `core.math.add` | Adds two signals. To add a fixed amount, use Depth and Offset's offset or a Constant. |
 | [Bits to Number](core.logic.from-bits.md) | `core.logic.from-bits` | Turns one gate per bit into a number from 0 to 1: the code of the high bits, divided by 2 to the power of the bits. |
 | [Compare](core.logic.compare.md) | `core.logic.compare` | Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter. |
-| [Constant](core.math.constant.md) | `core.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
+| [Constant](core.math.constant.md) | `core.math.constant` | Outputs a fixed value: a number, or a level in decibels (dB). Useful for gains, pitch offsets, gates, and testing. |
 | [Convert](core.math.convert.md) | `core.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](core.math.divide.md) | `core.math.divide` | Divides signal A by signal B. Outputs 0 while B is near zero. |
 | [Function](core.math.function.md) | `core.math.function` | Applies one chosen function to A, and to B where it takes two values: power, root, exponential, logarithm, rounding, absolute value, sign, minimum, maximum, mean, sine, or cosine. |
@@ -152,7 +152,6 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Crossfade](core.mix.crossfade.md) | `core.mix.crossfade` | Blends two signals. Equal power keeps the loudness of audio steady; linear is exact for control signals. |
 | [Depth and Offset](core.level.depth-offset.md) | `core.level.depth-offset` | Scales a signal by a depth and adds an offset: an attenuverter, which can also flip the signal. To map one range onto another, use Remap. |
 | [Distributor](core.route.distributor.md) | `core.route.distributor` | Sends one input to one of up to eight outputs: the next on a trigger, the one a value points at, or one at random. |
-| [Level Constant](core.level.constant.md) | `core.level.constant` | Outputs a fixed level, set in decibels. 0 dB is a factor of 1. |
 | [Matrix](core.route.matrix.md) | `core.route.matrix` | Connects four inputs to four outputs, with a level and a mute at each crossing. A trigger turns every input one output on. |
 | [Mid/Side Join](core.mix.mid-side-join.md) | `core.mix.mid-side-join` | Makes a stereo cable from a mid part and a side part: left is mid plus side, right is mid minus side. |
 | [Mid/Side Split](core.mix.mid-side-split.md) | `core.mix.mid-side-split` | Turns a stereo cable into its mid part, what both sides share, and its side part, how they differ. |

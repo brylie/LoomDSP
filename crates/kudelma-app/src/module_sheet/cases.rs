@@ -155,8 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, osc, route, seq, time,
-    transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, math, mix, note, osc, route, seq,
+    time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -233,6 +233,12 @@ const ALL_PASS: &[Case] = &[
 const FORMANT: &[Case] = &[Case::of(
     "Peaks 3, Depth 0 dB",
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
+)];
+
+/// The Constant's cases: a level at the widest text its box holds.
+const CONSTANT: &[Case] = &[Case::of(
+    "-60 dB",
+    &[("unit", Choice("Decibels")), ("level", Number(-60.0))],
 )];
 
 /// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
@@ -381,7 +387,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -403,6 +409,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
+    (&math::CONSTANT, CONSTANT),
     (&osc::OSCILLATOR, OSCILLATOR),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),

@@ -2,7 +2,7 @@
 
 use super::*;
 use kudelma_core::param;
-use kudelma_modules::structure;
+use kudelma_modules::{math, structure};
 
 /// [`VOICE`] with `fields` added to the `voice` definition.
 fn voice_with(fields: &str) -> String {
@@ -179,7 +179,7 @@ fn spread_is_modulation_from_a_hidden_constant() {
     let (flat, ids) = flatten(&voice_with(r#"mode: Stack, copies: 3, spread: {"cutoff": 0.3},"#));
     let source = module(&flat, &[7, ADDED_STEP + SPREAD_STEP]);
     assert_eq!(source.module.descriptor.kind(), SPREAD_SOURCE_KIND);
-    assert_eq!(source.module.params[0], 1.0);
+    assert_eq!(source.module.params[param!(math::CONSTANT, "value").index()], 1.0);
     let spread: Vec<(u32, f32)> = flat
         .modulation
         .iter()

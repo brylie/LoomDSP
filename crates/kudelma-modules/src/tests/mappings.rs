@@ -261,7 +261,7 @@ fn literal_shares_and_trims_are_in_their_saved_unit() {
 /// parameter labelled Gain, Level, or Output reads in dB, with the decibel
 /// mapping or as a number of dB. A number of dB is allowed only where the
 /// value is itself a boost or a level of a made signal: an EQ band's gain
-/// and Level Constant's level.
+/// and Constant's level.
 #[test]
 fn saved_values_follow_their_unit() {
     let mut problems = Vec::new();

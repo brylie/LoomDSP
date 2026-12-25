@@ -22,7 +22,7 @@ Ask these of a whole module, or a whole view, not of one part:
 
 ## Show, don't tell
 
-- **The value is the control.** Where the exact number matters, show the value, its unit, and a symbol that pictures what it changes, as Constant, Level Constant, and Pitch Constant do. Drag it, or click it to type. A value is played, modulated, MIDI-mapped, and automated like any knob ([ADR-0094](../adr/0094-a-plain-value-may-be-played-and-modulated.md)).
+- **The value is the control.** Where the exact number matters, show the value, its unit, and a symbol that pictures what it changes, as Constant and Pitch Constant do. Drag it, or click it to type. A value is played, modulated, MIDI-mapped, and automated like any knob ([ADR-0094](../adr/0094-a-plain-value-may-be-played-and-modulated.md)).
 - **A knob or a value, whichever reads best.** A knob or a fader suits a control whose position says something at a glance among others. A value suits one whose number matters ([Shared measures](../design/visual-system.md#shared-measures)).
 - **The picture can be the control.** Where a picture shows what a number cannot, draw it, and let the player drag it, as a response curve's handle moves its filter ([module faces](../design/module-faces.md)). Not built yet: dragging an envelope's points or a reverb's tail.
 - **Symbols where they are clear, words where none is.** A symbol can stand for a word inside a repeated group, such as a sequencer row's gate, value, and accent outputs, with the word on hover. Where no symbol is clear, the word stays. A screen reader always hears the full name.

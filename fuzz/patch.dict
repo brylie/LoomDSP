@@ -247,7 +247,6 @@
 "core.io.midi-note@1"
 "core.level.amplifier@1"
 "core.level.clamp@1"
-"core.level.constant@1"
 "core.level.depth-offset@1"
 "core.level.slew@1"
 "core.logic.compare@1"

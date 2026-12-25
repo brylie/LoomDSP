@@ -155,4 +155,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0102](0102-windows-gets-an-experimental-download.md) | Windows gets an experimental download | Accepted |
 | [0103](0103-one-oscillator-with-a-shape-list.md) | One Oscillator with a Shape list | Accepted |
 | [0104](0104-module-names-say-what-a-player-hears-or-does.md) | Module names say what a player hears or does | Accepted |
+| [0109](0109-one-constant-for-a-number-or-a-level.md) | One Constant for a number or a level | Accepted |
 <!-- adr-index end -->

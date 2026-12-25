@@ -90,7 +90,7 @@ A module's display values (the lights and step positions of [panels](panels.md#d
 A module's name and one-line summary are the first text a user meets: in the browser, hover text, the inspector, and help. They speak to a musician.
 
 1. **Names are Title Case.** Every major word starts with a capital, including the part after a hyphen: Diffuser, Gentle Filter, 1-Sample Delay, Phase Wrap and Fold, Sample and Hold. Short joining words (and, or, of, the, a, to, in) stay lower case unless they come first. Acronyms keep their capitals (Multimode Filter, LFO, MIDI). *Why:* one rule, so names read as names and sort predictably.
-2. **The kind of value comes first in a name.** Constant, Level Constant, Pitch Constant. *Why:* parentheses read as an afterthought, and "Level Constant" says what it makes.
+2. **The kind of value comes first in a name.** Constant, Pitch Constant. *Why:* parentheses read as an afterthought, and "Pitch Constant" says what it makes.
 3. **A summary is at most two sentences, and the first says what the module does for the user.** "A filter that keeps the low, band, high, or notch part of a sound", not "State variable filter (trapezoidal integration)". *Why:* the summary shows in a tooltip and the browser's description line.
 4. **No internal method names, no requirement IDs, no claims of sound quality** in a summary or any descriptor text. How it is built (polyBLEP, trapezoidal integration, cubic interpolation) goes in the hand-written notes, with an explainer link where a term needs one. Words like warm, rich, classic, pristine, or ideal are left out: the user can hear the sound. *Why:* the plain style in AGENTS.md, and readers with English as a second language.
 5. **A choice parameter's range is its choices,** such as "ADSR or AD", in help and the generated pages. It leaves out [choices held back](panels.md#choices-held-back). A parameter with several control ranges gives its full range, then the control ranges as their own sentence.
@@ -182,7 +182,7 @@ For the parameters of modules a player can add, the label says what the control 
 | Label | The control reads | Saved as | Used for |
 |---|---|---|---|
 | **Gain** | dB | a linear factor, with the decibel mapping | A fixed trim on a signal that passes through: Amplifier, Audio In. An EQ band's boost or cut ("Low gain") is a number of dB, saved as dB. |
-| **Level** | dB | a linear factor, with the decibel mapping; dB on Level Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Level Constant. |
+| **Level** | dB | a linear factor, with the decibel mapping; dB on Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Constant. |
 | **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because Dynamics' make-up gain can be set by hand here, and Auto make-up stops at +24 dB too. |
 | **Factor** | a plain number, which may be negative | the number | A multiplier: Sum, Hold, Dynamics' Factor output. Depth and Offset's is Depth, as its name says. |
 | **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, Diffuser. |
@@ -195,7 +195,7 @@ For the parameters of modules a player can add, the label says what the control 
 
 1. **A share of a whole is saved 0 to 1, or -1 to 1 where it has a sign.** `.percent()` shows it as the value times 100: 0.55 reads "55%", and a typed "55%" sets 0.55. A parameter never has the unit "%". A percent past 100 is allowed only for a factor whose usual display is a percent, as a stereo width saved 0 to 2 would be shown 0 to 200%; the registry test lists each by module and key, and none is built yet. *Why:* a saved 0.5 then means half on every module (audit A-02).
 2. **A trim on a signal is saved as a linear factor** and uses the decibel mapping ([modulation](modulation.md#parameter-mapping)), so its knob reaches silence at the bottom. *Why:* the gain modules multiply, and one form for every trim means `"output": 0.5` is −6 dB everywhere (audit A-03).
-3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Level Constant's level. It is read as written.
+3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Constant's level. It is read as written.
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
 5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `kudelma check` fails, instead of loading a wrong number in silence.
 6. **The help page gives the saved range, then how it reads,** such as "0 to 3.981072 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0% to 100%)". `ParamSpec::range_text` writes it from the descriptor.
