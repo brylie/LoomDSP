@@ -245,7 +245,7 @@ pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
 pub use descriptor::{WaveCapture, WaveformDraw};
-pub use descriptor::{minus_signs, note_text, percent_text, shown_number};
+pub use descriptor::{minus_signs, near_note_text, note_text, percent_text, shown_number};
 pub use display::BlockFlag;
 pub use display::DisplayReader;
 pub use display::DisplaySource;
