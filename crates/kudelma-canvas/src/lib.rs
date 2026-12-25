@@ -88,6 +88,7 @@ pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width a
 pub use face::notes::{LEVELS, NoteMark, NotesPicture};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
 pub use face::phase_ring::{RingLive, RingPicture};
+pub use face::state_space::StatePicture;
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::wave::{WaveMark, WavePicture};

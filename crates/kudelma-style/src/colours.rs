@@ -306,6 +306,13 @@ impl Style {
         mix(self.surfaces.face_well, self.signal(role), share)
     }
 
+    /// A signal's colour at `share` of its strength over a face's well: a
+    /// state space's still shape, and its path as it ages (module-faces.md,
+    /// The shape form).
+    pub fn face_fade(&self, role: SignalRole, share: f32) -> Color {
+        mix(self.surfaces.face_well, self.signal(role), share)
+    }
+
     /// An XY scope's line fading with its `age`, from the canvas (0) to its
     /// signal's colour (1).
     pub fn trace_fade(&self, role: SignalRole, age: f32) -> Color {

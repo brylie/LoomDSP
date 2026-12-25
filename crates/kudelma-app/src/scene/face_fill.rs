@@ -83,7 +83,9 @@ pub(super) fn fill_face(
         ..WidgetValue::default()
     };
     let text = description.join(" ");
-    if !measured || values.face_text(id.0, index).is_none() {
+    // So do a state space's, with its path (module-faces.md, The shape form).
+    let traced = measured || face.state_space().is_some();
+    if !traced || values.face_text(id.0, index).is_none() {
         if let Some(slot) = slot {
             values.set_face_text(slot.0, index, text.clone());
         }
@@ -663,7 +665,8 @@ pub(super) fn fill_any_face(
         kudelma_core::FaceDraw::ResponseCurve { .. }
         | kudelma_core::FaceDraw::Measured { .. }
         | kudelma_core::FaceDraw::Taps { .. }
-        | kudelma_core::FaceDraw::TimeTrace(_) => {}
+        | kudelma_core::FaceDraw::TimeTrace(_)
+        | kudelma_core::FaceDraw::StateSpace(_) => {}
     }
     let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
     let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));

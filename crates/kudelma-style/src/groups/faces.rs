@@ -75,6 +75,9 @@ crate::group! {
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
         /// The time trace).
         trace: (FaceTrace),
+        /// A state space face's shape and path (module-faces.md, The shape
+        /// form).
+        state: (FaceState),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -541,6 +544,25 @@ crate::group! {
 }
 
 crate::group! {
+    /// A state space face in its shape form (module-faces.md, The shape
+    /// form): each part is its signal's colour mixed toward the well.
+    pub struct FaceState {
+        /// How much of the colour the still shape keeps: decoration under
+        /// the path, whose lines lie close together, so it stays low.
+        shape: Ratio,
+        /// The still shape's line width.
+        shape_width: Stroke,
+        /// How much of the colour the oldest piece of the path keeps.
+        fadest: Ratio,
+        /// The same for a map's oldest dot, which has no line to lead the eye
+        /// to it.
+        oldest_dot: Ratio,
+        /// The width of a map's dot on the path.
+        path_dot: Size,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -580,5 +602,7 @@ crate::group! {
         time_trace: [Size; 2],
         /// A time trace with a lane under its plot: width and height.
         time_trace_lane: [Size; 2],
+        /// A state space face in its shape form: across and down.
+        state_space: Size,
     }
 }

@@ -7,10 +7,12 @@
 mod contour;
 mod lamps;
 mod notes;
+mod state;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
+pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -65,6 +67,10 @@ pub enum FaceKind {
     /// in and the notes that come out, on one picture (module-faces.md, The
     /// note picture).
     Notes,
+    /// The State space archetype in its shape form: the still shape a
+    /// system moves on, the last stretch of its path, and where it is now
+    /// (module-faces.md, The shape form).
+    StateSpace,
 }
 
 impl FaceKind {
@@ -85,6 +91,7 @@ impl FaceKind {
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
             Self::Notes => "note picture",
+            Self::StateSpace => "state space",
         }
     }
 }
@@ -607,6 +614,10 @@ pub enum FaceDraw {
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
+    /// The still shape a system moves on, the last stretch of its path, and
+    /// where it is now (module-faces.md, The shape form). The path comes
+    /// from a paired probe on two of its outputs.
+    StateSpace(StateDraw),
 }
 
 /// What a transfer face needs from its module: a level's curve in dB, or a
@@ -1020,6 +1031,7 @@ impl PartialEq for FaceDraw {
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
+            (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
             (Self::Notes(a), Self::Notes(b)) => {
                 a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
             }
@@ -1039,7 +1051,8 @@ impl PartialEq for FaceDraw {
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_)
-                | Self::Notes(_),
+                | Self::Notes(_)
+                | Self::StateSpace(_),
                 _,
             ) => false,
         }
@@ -1067,7 +1080,8 @@ impl FaceDraw {
             | Self::Lamps(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
-            | Self::Notes(_) => 0,
+            | Self::Notes(_)
+            | Self::StateSpace(_) => 0,
         }
     }
 }
@@ -1089,7 +1103,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
-            | FaceDraw::Notes(_) => None,
+            | FaceDraw::Notes(_)
+            | FaceDraw::StateSpace(_) => None,
         }
     }
 
@@ -1097,6 +1112,14 @@ impl FaceSpec {
     pub const fn time_trace(&self) -> Option<TraceDraw> {
         match self.draws {
             FaceDraw::TimeTrace(draw) => Some(draw),
+            _ => None,
+        }
+    }
+
+    /// What a state space face draws in its shape form, if it is one.
+    pub const fn state_space(&self) -> Option<StateDraw> {
+        match self.draws {
+            FaceDraw::StateSpace(draw) => Some(draw),
             _ => None,
         }
     }
@@ -1125,7 +1148,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
-            | FaceDraw::Notes(_) => &[],
+            | FaceDraw::StateSpace(_) => &[],
+            FaceDraw::Notes(_) => &[],
         }
     }
 

@@ -263,6 +263,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // Step boundaries, as for the live dots and the time traces' words.
         line_step: _,
         trace_words: _,
+        path_words: _,
         // The taps faces' tempo, set again from the new patch's Transport on its first refresh.
         face_tempo: _,
         // The rings' held steps, rebuilt from the readings.

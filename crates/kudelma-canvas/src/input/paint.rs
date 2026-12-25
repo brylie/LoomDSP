@@ -651,7 +651,9 @@ impl CanvasModel<'_> {
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::StateSpace(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).

@@ -831,7 +831,7 @@ impl<'a> CanvasModel<'a> {
                     .values
                     .and_then(|v| v.get(module.id, widget))
                     .and_then(|v| v.face.as_ref());
-                let newest = if face.measured {
+                let newest = if face.draws_a_trace() {
                     self.newest
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)

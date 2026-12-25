@@ -9243,6 +9243,60 @@
         }
       }
     },
+    "state": {
+      "$description": "A state space face's shape and path (module-faces.md, The shape form).",
+      "shape": {
+        "$type": "number",
+        "$value": 0.25,
+        "$description": "How much of the colour the still shape keeps: decoration under the path, whose lines lie close together, so it stays low.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "shape_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The still shape's line width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "fadest": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "How much of the colour the oldest piece of the path keeps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "oldest_dot": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "The same for a map's oldest dot, which has no line to lead the eye to it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "path_dot": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The width of a map's dot on the path.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -9561,6 +9615,16 @@
             "org.kudelma": {
               "kind": "size"
             }
+          }
+        }
+      },
+      "state_space": {
+        "$type": "dimension",
+        "$value": { "value": 96, "unit": "px" },
+        "$description": "A state space face in its shape form: across and down.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       }

@@ -558,6 +558,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::TimeTrace => (kudelma_style::DARK.faces.min.time_trace, 9),
             kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
             kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
+            kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 12),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -590,6 +591,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
     );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
+    assert_eq!(faces[12], 1, "the Attractor");
     assert_eq!(
         faces[11], 7,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"

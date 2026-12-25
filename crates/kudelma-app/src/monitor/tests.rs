@@ -738,6 +738,7 @@ fn xy_watch() -> WatchList {
             ProbeId(1),
             TraceWant {
                 settings: XyWant {
+                    path: None,
                     frames: 480,
                     range: 1.0,
                     centre: 0.0,
@@ -1088,4 +1089,58 @@ fn a_captured_cycle_not_sent_goes_out_later() {
     assert_eq!(update.waves.len(), 1, "still pending after a drop");
     watcher.sent(&update);
     assert!(watcher.take_waves(&watch).is_empty(), "sent once");
+}
+
+/// With reduced motion on, a state space face's path steps every 250 ms,
+/// where a scope of the same signal waits a second (module-faces.md, The
+/// shape form).
+#[test]
+fn with_reduced_motion_a_path_steps_four_times_a_second() {
+    let times = |path: bool| {
+        let mut watch = xy_watch();
+        watch.reduced_motion = true;
+        for want in watch.xy.values_mut() {
+            want.settings.path = path.then_some(kudelma_core::STATE_PATH_POINTS);
+        }
+        let mut watcher = Watcher::default();
+        let start = Instant::now();
+        let mut sent = 0;
+        for call in 0..60_u64 {
+            let first = call * kudelma_core::PAIR_CHUNK as u64;
+            let circle = |n: u64| {
+                let at = n as f32 * 0.003;
+                [0.5 * at.sin(), 0.5 * at.cos()]
+            };
+            let now = start + Duration::from_millis(33 * call);
+            let mut update = Update {
+                xy: watcher.take_pairs(&watch, [pair_chunk(ProbeId(1), first, circle)], 48_000.0),
+                ..Update::default()
+            };
+            watcher.hold_snapshots(&watch, &mut update, now);
+            sent += usize::from(!update.xy.is_empty());
+            watcher.sent(&update);
+        }
+        sent
+    };
+    // 60 reads of 33 ms are 1.95 s.
+    assert_eq!(times(false), 2, "a scope's snapshots");
+    assert!((7..=8).contains(&times(true)), "{} steps", times(true));
+}
+
+/// A path's dot that moves along its own line still goes out: the line is
+/// the same, and where the point is has changed.
+#[test]
+fn a_dot_on_a_closed_path_still_moves() {
+    let mut watch = xy_watch();
+    for want in watch.xy.values_mut() {
+        want.settings.path = Some(kudelma_core::STATE_PATH_POINTS);
+    }
+    // One turn in 240 frames, so the 480 frame window holds the whole circle.
+    let circle = |n: u64| {
+        let at = std::f32::consts::TAU * n as f32 / 240.0;
+        [0.5 * at.sin(), 0.5 * at.cos()]
+    };
+    let (mut watcher, mut frame) = (Watcher::default(), 0);
+    xy_sends(&mut watcher, &watch, &mut frame, 20, circle);
+    assert!(xy_sends(&mut watcher, &watch, &mut frame, 10, circle) > 5);
 }

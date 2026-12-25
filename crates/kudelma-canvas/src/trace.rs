@@ -288,7 +288,7 @@ pub(crate) fn over_age_row(mut area: Rect, aged: bool) -> Rect {
 /// The largest centred square in `area`, an XY scope's trace. Both axes then
 /// have the same scale at any tile size, so a circle stays a circle
 /// (panel-widgets.md, XY scope).
-fn square_in(area: Rect) -> Rect {
+pub(crate) fn square_in(area: Rect) -> Rect {
     let side = area.width.min(area.height);
     Rect::new(
         Point::new(area.center_x() - side * 0.5, area.center_y() - side * 0.5),
@@ -358,6 +358,26 @@ fn invalid_cross(area: Rect, style: &kudelma_style::Style) -> impl Iterator<Item
     })
 }
 
+/// A level history's columns in `area`: one flat column per point, because
+/// a capsule has a round top. The columns meet, so they read as one shape.
+fn history_columns(area: Rect, points: &[[f32; 2]], colour: Color) -> impl Iterator<Item = Shape> + '_ {
+    let step = match points {
+        [first, next, ..] => next[0] - first[0],
+        _ => 0.0,
+    };
+    let column = area.width * step;
+    points.iter().filter_map(move |&[x, y]| {
+        let left = area.x + x * area.width;
+        let top = area.center_y() - y.clamp(-1.0, 1.0) * area.height * 0.5;
+        let height = area.y + area.height - top;
+        // A little wider, so the soft edges of two columns do not leave a
+        // seam between them.
+        let width = (column + SEAM).min(area.x + area.width - left);
+        let rect = Rect::new(Point::new(left, top), Size::new(width, height));
+        (height > 0.0).then(|| Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0))
+    })
+}
+
 impl TraceGeometry {
     /// Builds the traces, each tile's at its step in `steps`. At Full,
     /// each is a line through its points. At Reduced, each is a flat line
@@ -410,25 +430,7 @@ impl TraceGeometry {
                 if trace.invalid {
                     segments.extend(invalid_cross(area, style));
                 } else if widget.kind == WidgetViewKind::LevelHistory {
-                    // One flat column per point, because a capsule has a
-                    // round top. The columns meet, so they read as one shape.
-                    let step = match trace.points.as_slice() {
-                        [first, next, ..] => next[0] - first[0],
-                        _ => 0.0,
-                    };
-                    let column = area.width * step;
-                    let colour = style.trace_dim();
-                    for &point in &trace.points {
-                        let top = at(point);
-                        let height = area.y + area.height - top.y;
-                        if height > 0.0 {
-                            // A little wider, so the soft edges of two columns
-                            // do not leave a seam between them.
-                            let width = (column + SEAM).min(area.x + area.width - top.x);
-                            let rect = Rect::new(top, Size::new(width, height));
-                            fills.push(Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0));
-                        }
-                    }
+                    fills.extend(history_columns(area, &trace.points, style.trace_dim()));
                     if full {
                         segments.extend(second_line());
                     }
@@ -466,6 +468,14 @@ impl TraceGeometry {
                     && matches!(face.archetype, crate::face::Archetype::TimeTrace { .. })
                 {
                     crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
+                } else if let WidgetViewKind::Face(face) = &widget.kind
+                    && let crate::face::Archetype::StateSpace { signal } = face.archetype
+                {
+                    // At the Reduced step the still shape stands alone, and
+                    // a face too small for its picture shows its words.
+                    if full && crate::face::FaceLayout::new(rect, face).fits {
+                        crate::face::state_space::path(area, rect, trace, signal, style, &mut segments);
+                    }
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
                     // A face draws its own grid with its well.
                     let grid = widget.kind == WidgetViewKind::Spectrum;
