@@ -35,9 +35,6 @@ pub struct TransferPicture {
     /// A cross on the curve, from 0 to 1 on the axes: the point the signal
     /// rests on, which Bias moves. `None` for none.
     pub cross: Option<[f32; 2]>,
-    /// The cross at the values the module plays now, while `live` is drawn.
-    /// `None` for none.
-    pub live_cross: Option<[f32; 2]>,
     /// The words beside the plot, one fact a line: the handles' values in
     /// their knobs' words, and the signal form's curve (module-faces.md,
     /// rule G8 on a transfer face). Empty for none.
@@ -52,16 +49,6 @@ impl TransferPicture {
             set.iter().map(|curve| curve.points.as_slice()).collect()
         } else {
             vec![self.live.as_slice()]
-        }
-    }
-
-    /// The cross now: on the live curve while it is drawn, else at the
-    /// knobs' values (module-faces.md, The signal form).
-    fn cross_now(&self) -> Option<[f32; 2]> {
-        if self.live.is_empty() {
-            self.cross
-        } else {
-            self.live_cross
         }
     }
 }
@@ -136,7 +123,7 @@ pub(crate) fn build(
         );
     }
     if full {
-        if let Some([x, y]) = picture.cross_now() {
+        if let Some([x, y]) = picture.cross {
             out.over.extend(cross(layout.at(x, y), style));
         }
         out.over.extend(super::handle_marks(layout, value, style));
@@ -257,7 +244,8 @@ fn between(points: &[[f32; 2]], [from, to]: [f32; 2]) -> Vec<[f32; 2]> {
 
 /// The signal form's live marks: the part of the curve the sound uses, in
 /// white over the line, and its span on the plot's floor. While a setting
-/// is modulated that is the live curve, the one the sound plays. The handles are
+/// is modulated that is the live curve, the one the sound plays. The cross
+/// stays on the solid curve, at the knobs' values. The handles are
 /// drawn over it again, so the white never hides one.
 pub(crate) fn reach_marks(
     layout: &FaceLayout,
@@ -287,7 +275,7 @@ pub(crate) fn reach_marks(
     let [from, to] = ends.map(|x| layout.at(x, 0.0));
     shapes.push(super::capsule(from, to, width, style.faces.now));
     if full {
-        if let Some([x, y]) = picture.cross_now() {
+        if let Some([x, y]) = picture.cross {
             shapes.extend(cross(layout.at(x, y), style));
         }
         shapes.extend(super::handle_marks(layout, value, style));

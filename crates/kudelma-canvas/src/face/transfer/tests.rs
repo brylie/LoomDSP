@@ -296,16 +296,16 @@ fn close_turns_are_one_band() {
     assert_eq!(lines.len(), wide.len() - 1);
 }
 
-/// While a setting is modulated, the white part and the cross lie on the
-/// live curve, the one the sound plays, not on the curve at the knobs'
-/// values (module-faces.md, The signal form).
+/// While a setting is modulated, the white part lies on the live curve,
+/// the one the sound plays, and the cross stays at the knobs' values,
+/// under Bias's handle, as a handle never follows the modulation
+/// (module-faces.md, The signal form).
 #[test]
-fn the_reach_and_the_cross_follow_the_live_curve() {
+fn the_reach_follows_the_live_curve_and_the_cross_stays() {
     let layout = layout();
     let picture = TransferPicture {
         live: vec![[0.0, 0.0], [1.0, 1.0]],
-        cross: Some([0.5, 0.5]),
-        live_cross: Some([0.5, 0.9]),
+        cross: Some([0.5, 0.1]),
         ..TransferPicture::default()
     };
     let value = FaceValue {
@@ -333,20 +333,9 @@ fn the_reach_and_the_cross_follow_the_live_curve() {
         live.y,
         set.y
     );
-    // The cross's two bars are centred on the live cross.
-    let at = layout.at(0.5, 0.9);
+    // The cross's two bars are centred on the set curve, where the knobs
+    // put it, not on the live curve.
+    let at = layout.at(0.5, 0.1);
     let [x, y, width, height] = shapes[2].rect();
     assert!((x + width * 0.5 - at.x).abs() < 0.01 && (y + height * 0.5 - at.y).abs() < 0.01);
-}
-
-/// With no live curve the white part and the cross keep the knobs' curve,
-/// so a face with nothing modulated draws as before.
-#[test]
-fn with_no_live_curve_the_cross_keeps_the_knobs_values() {
-    let picture = TransferPicture {
-        cross: Some([0.5, 0.5]),
-        live_cross: Some([0.5, 0.9]),
-        ..TransferPicture::default()
-    };
-    assert_eq!(picture.cross_now(), Some([0.5, 0.5]));
 }

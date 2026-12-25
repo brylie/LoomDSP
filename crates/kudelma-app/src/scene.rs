@@ -1166,8 +1166,7 @@ fn update_live_shapes(
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
                 if let Some(points) = face_fill::modulated(face, node, controller, live) {
-                    let cross = face_fill::live_cross(face, live);
-                    set_contour_live_shape(values, hierarchy, (id, index), (points, cross), true);
+                    set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;
             }
@@ -1197,13 +1196,13 @@ fn update_live_shapes(
 
 /// Puts `live`, the curve at the modulated values, into the contour or
 /// transfer face `index` of module `id`, and of the slot that holds it,
-/// when it changed, with a transfer face's cross at those values.
+/// when it changed.
 /// `as_live` sets it as a live value, which a frame's refresh does.
 fn set_contour_live_shape(
     values: &mut PanelValues,
     hierarchy: &Hierarchy,
     (id, index): (ModuleId, usize),
-    (live, cross): (Vec<[f32; 2]>, Option<[f32; 2]>),
+    live: Vec<[f32; 2]>,
     as_live: bool,
 ) {
     let Some(value) = values.get(id.0, index) else {
@@ -1211,23 +1210,16 @@ fn set_contour_live_shape(
     };
     let mut next = value.clone();
     // A contour's, a transfer face's, and a waveform's modulated curve,
-    // dashed over it. The cross stands on the live curve only while it is
-    // drawn, and a new cross alone is a change too.
-    let mut moved = false;
+    // dashed over it.
     let shown = match next.face.as_mut().map(|f| &mut f.picture) {
         Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Transfer(picture)) => {
-            let cross = cross.filter(|_| !live.is_empty());
-            moved = picture.live_cross != cross;
-            picture.live_cross = cross;
-            &mut picture.live
-        }
+        Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         _ => return,
     };
-    if *shown == live && !moved {
+    if *shown == live {
         return;
     }
     *shown = live;
