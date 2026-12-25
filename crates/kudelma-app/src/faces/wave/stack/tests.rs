@@ -85,20 +85,31 @@ fn the_handle_goes_up_as_position_rises() {
     assert!(first.falls.is_empty());
 }
 
-/// The words name the table and count the wave nearest Position from 1, on
-/// the face and in the spoken line.
+/// The words name the table and count the wave at Position from 1, on the
+/// face and in the spoken line.
 #[test]
 fn the_words_name_the_table_and_the_wave() {
     let (_, _, value) = shown(Builtin::Harmonics, 0.37);
     let stack = stack_of(&value);
     assert_eq!(
         (stack.name.as_str(), stack.words.as_str()),
-        ("Harmonics", "Position 24 of 64")
+        ("Harmonics", "Wave 24.3 of 64")
     );
     assert_eq!(
         value.line,
-        "Wavetable waveform. Position 0.37. Harmonics, wave 24 of 64."
+        "Wavetable waveform. Position 0.37. Harmonics, wave 24.3 of 64."
     );
+}
+
+/// The number has a decimal between two waves, and none on a wave, also
+/// where Position cannot hold the wave's place exactly.
+#[test]
+fn the_words_count_between_two_waves() {
+    let words = |table, position| stack_of(&shown(table, position).2).words.clone();
+    assert_eq!(words(Builtin::Basic, 0.5), "Wave 2.5 of 4");
+    assert_eq!(words(Builtin::Basic, 1.0 / 3.0), "Wave 2 of 4");
+    assert_eq!(words(Builtin::Basic, 1.0), "Wave 4 of 4");
+    assert_eq!(words(Builtin::Harmonics, 0.4), "Wave 26.2 of 64");
 }
 
 /// A new table changes the picture's key, so the face is drawn again.

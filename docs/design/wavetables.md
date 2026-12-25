@@ -152,7 +152,7 @@ The Table row's words, which are also the slot node's value for a screen reader:
 It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets.md#shared-rules), rules 4 and 5.
 
 - **The Table list and the Frame length list** are combo boxes, as every select is (section 7, rules 15 and 32), named `Table` and `Frame length`. Their values read as their choices, such as `Basic`, `2,048 samples`, or `One cycle`. They work by keyboard alone, as every select list does, and the Frame length list can still be used while a build runs.
-- **The oscillator's face** reads as one line: `Wavetable waveform. Position 0.37. Harmonics, wave 24 of 64.` The position is the base value, not the live one. The frame number counts from 1: `round(position × (frames - 1)) + 1`. The live read position is never announced.
+- **The oscillator's face** reads as one line: `Wavetable waveform. Position 0.37. Harmonics, wave 24.3 of 64.` The position is the base value, not the live one. The wave's number counts from 1: `position × (frames - 1) + 1`, with one decimal, and none where that is 0. The live read position is never announced.
 - **The face has one handle,** Position. The handle and the Position knob are one parameter, and a step on either steps both ([ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md)).
 - **Reduced motion:** the dashed wave at a modulated Position moves only at 250 ms steps, as a live shape does ([module faces](module-faces.md#reduced-motion)). The other waves never move by themselves.
 - **Focus:** after a Table choice, focus stays on the Table list, also when the Frame length list goes away. When an undo or a redo takes the Frame length list away while it has focus, focus moves to the Table list. When the LFO's shape changes and Position goes away while it has focus, focus moves to the Shape list. When Wavetable is chosen, focus stays on the Shape list, and Position follows it in reading order.
@@ -346,7 +346,7 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 Each is tested through `ui.a11y_tree()` and `ui.a11y_action`, except the contrast, which the floors test checks.
 
 - [x] The Table list is a combo box named `Table`, whose value is `Basic` in an empty slot and `From file` with a file loaded. The Frame length list is a combo box named `Frame length`, whose value is `2,048 samples` for a table of 32 frames of 2,048 and `One cycle` for a file of 600 samples. Each works by keyboard alone.
-- [x] The oscillator's face reads `Wavetable waveform. Position 0.37. Harmonics, wave 24 of 64.` from the base position (`the_words_name_the_table_and_the_wave`).
+- [x] The oscillator's face reads `Wavetable waveform. Position 0.37. Harmonics, wave 24.3 of 64.` from the base position (`the_words_name_the_table_and_the_wave`).
 - [x] The Position knob and the face's handle are one parameter, checked for every face by the registry.
 - [x] A build or a failure is announced as the Words table says; a change of the row's words is not.
 - [x] After a Table choice, focus is on the Table list, and after an undo that takes the focused Frame length list away, too. After the LFO's shape changes away from Wavetable while its Table list has focus, focus is on the Shape list (`the_focus_moves_to_the_shape_list`). A Position knob that hides on the panel hands its focus to the nearest control, as any control a mode hides does ([panels](panels.md)).

@@ -1160,11 +1160,11 @@ Wavetable's face shows the waves of its table, and which of them plays. A module
 - **The wave that Position sets** is white (`faces.now`) and `faces.curve.width` wide, at its own place among the others. Between two waves of the table it is their blend, as the sound is, and stands between them.
 - **A long table** shows 8 of its waves, evenly spread, always with the first and the last. *Why:* the 64 waves of Harmonics would run together into one shape. The bright wave still stands at its true place.
 - **The handle** is Position's: a short level bar on an upright rail left of the waves, level with the middle of the wave that Position sets. It moves up through the stack as Position rises, for a drag and for the Up key alike.
-- **The words.** The row under the waves says at its left which wave is nearest to Position, counted from 1: "Position 24 of 64". The table's name stands at its right. *Why under the waves:* the waves of a long table reach under a name at the top right, and cross it. The Position knob under the face shows the exact value.
+- **The words.** The row under the waves says at its left which wave plays at the set Position, counted from 1: "Wave 24.3 of 64". It has one decimal between two waves, as the sound is then their blend, and none on a wave. *Why not "Position":* the knob's Position goes from 0 to 1, and one name must not have two numbers. The table's name stands at its right. *Why under the waves:* the waves of a long table reach under a name at the top right, and cross it. The Position knob under the face shows the exact value.
 - **Where the waves come from.** The face reads the table that the module plays now, with the reader the sound uses, at a low note. While a new table's levels are built, the old table still sounds, and the face still shows it ([wavetables](wavetables.md), rule 14). While nothing plays, the face shows the rail and its handle alone.
 - **A modulated Position** follows the rule above: the set wave and the handle stay, and the wave at the value the engine plays now is dashed in the assignment colour, at its own place.
 - **Size.** 11 × 7 grid units, with the row of words, over Tune, Octave, and Position.
-- **Screen reader.** "Wavetable waveform. Position 0.37. Harmonics, wave 24 of 64." Position is the set value. The wave now is never announced.
+- **Screen reader.** "Wavetable waveform. Position 0.37. Harmonics, wave 24.3 of 64." Position is the set value. The wave now is never announced.
 - **Reduced zoom (68%).** The rail, the handle, and the words go. The waves stay.
 
 ### The time trace
@@ -1381,7 +1381,7 @@ The taps face's Tape form (Agreed, not built yet):
 - [x] The spoken lines: "LFO waveform, Sine shape. Rate 1.00 Hz, amount +1.00, offset +0.00, skew +0%." and "Oscillator waveform, Sine shape. C4, E4, G4." (test: `the_lines_say_the_settings_then_the_notes`).
 - [x] A table's waves rise from the bottom right to the top left, 8 of a longer table with the first and the last, each a mark at 3:1 (tests: `the_waves_rise_from_the_bottom_right_to_the_top_left`, `a_long_table_shows_eight_of_its_waves`, `a_faint_wave_is_a_mark_on_the_well`).
 - [x] The bright wave is what the table plays at Position, blended between two waves, and its handle is level with it and goes up as Position rises (tests: `the_bright_wave_is_the_one_the_table_plays`, `between_two_waves_the_bright_line_is_the_blend`, `the_handle_is_level_with_its_wave`, `the_handle_goes_up_as_position_rises`).
-- [x] Wavetable's face names its table and the wave nearest to Position, on the face and in its spoken line, and a new table draws it again (tests: `the_words_name_the_table_and_the_wave`, `a_new_table_is_a_new_picture`).
+- [x] Wavetable's face names its table and counts the wave at Position, with a decimal between two waves, on the face and in its spoken line, and a new table draws it again (tests: `the_words_name_the_table_and_the_wave`, `the_words_count_between_two_waves`, `a_new_table_is_a_new_picture`).
 - [x] A modulated Position draws the wave it plays now dashed, at its own place (test: `a_modulated_position_draws_its_own_wave`).
 - [ ] The LFO's four phase outputs are one band with phase symbols, and its Shape list draws each shape before its name. Not built yet.
 

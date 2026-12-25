@@ -63,10 +63,12 @@ fn playing<'a>(
     Some((table.table(), table.view()?))
 }
 
-/// The number of the wave nearest `position` in a table of `frames`, counted
-/// from 1 (wavetables.md, Accessibility).
-fn frame_number(position: f32, frames: usize) -> usize {
-    (position * frames.saturating_sub(1) as f32).round() as usize + 1
+/// The number of the wave at `position` in a table of `frames`, counted from
+/// 1: "2.5" halfway between the second and the third. It has one decimal,
+/// and none where that is 0 (wavetables.md, Accessibility).
+fn wave_number(position: f32, frames: usize) -> String {
+    let number = format!("{:.1}", position * frames.saturating_sub(1) as f32 + 1.0);
+    number.strip_suffix(".0").map_or(number.clone(), str::to_string)
 }
 
 /// Puts the table's waves into `value`, for a face that draws them, and the
@@ -95,12 +97,12 @@ pub(crate) fn put_waves(
     value.key.hash(&mut hasher);
     at.to_bits().hash(&mut hasher);
     if let Some((data, table)) = playing(controller, (id, node), &spec) {
-        let (frames, number) = (table.frames(), frame_number(at, table.frames()));
+        let (frames, number) = (table.frames(), wave_number(at, table.frames()));
         shown.name = match data {
             SlotData::Builtin(table) => table.name().to_string(),
             _ => "From file".to_string(),
         };
-        shown.words = format!("Position {number} of {frames}");
+        shown.words = format!("Wave {number} of {frames}");
         shown.waves = places(frames).into_iter().map(|place| wave(&table, place)).collect();
         if let Some(curve) = value.curves.first_mut() {
             curve.points = wave(&table, at);

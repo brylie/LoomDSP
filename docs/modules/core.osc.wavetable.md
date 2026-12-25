@@ -32,7 +32,7 @@ Plays a wavetable from its list at the pitch, clean on high notes, with Position
 |---|---|---|---|
 | **Tune** (`tune`) | -48 to 48 st | 0 st | Shifts the pitch in semitones. Ignored while a phase cable is connected. |
 | **Octave** (`octave`) | -10 to 10 oct, whole numbers | 0 oct | Shifts the pitch in octaves. Ignored while a phase cable is connected. |
-| **Position** (`position`) | 0 to 1 | 0 | Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed. |
+| **Position** (`position`) | 0 to 1 | 0 | Which wave of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed. |
 
 ## Panel
 
