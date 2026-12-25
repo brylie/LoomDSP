@@ -23,6 +23,7 @@ pub(crate) mod lamps;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
+pub(crate) mod split;
 pub(crate) mod taps;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
@@ -130,6 +131,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -422,6 +424,7 @@ pub(crate) fn value(
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
+        FaceDraw::Split(_) => return split::value(d, face, node, false, None),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -487,18 +490,8 @@ pub(crate) fn value(
         })
         .collect();
     let parts = spoken(d, face, node, &curves);
-    // Each handle axis's readout, in the face's fixed formats, in the
-    // order of the face's axes.
-    let readouts = face
-        .handle_params()
-        .filter_map(|p| d.param_index(p))
-        .filter_map(|i| {
-            let spec = node.spec(i)?;
-            Some((spec.label.to_string(), value_words(&spec, node.params[i])))
-        })
-        .collect();
     FaceValue {
-        readouts,
+        readouts: handle_readouts(d, face, node),
         key: value_key(d, node, sample_rate, patched),
         curves,
         handles,
@@ -509,8 +502,21 @@ pub(crate) fn value(
         handle_meanings: Vec::new(),
         falls: Vec::new(),
         yields: Vec::new(),
+        still: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
     }
+}
+
+/// Each handle axis's readout, its label and its value, in the face's fixed
+/// formats and in the order of the face's axes (module-faces.md, G8).
+fn handle_readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<(String, String)> {
+    face.handle_params()
+        .filter_map(|p| d.param_index(p))
+        .filter_map(|i| {
+            let spec = node.spec(i)?;
+            Some((spec.label.to_string(), value_words(&spec, node.params[i])))
+        })
+        .collect()
 }
 
 /// A level's height on a face whose axis is `range_db`, from 0 at its floor
@@ -674,6 +680,10 @@ fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
     if !spec.options.choices.is_empty() {
         return crate::param::format(spec, value);
     }
+    // A mix with a named middle reads its knob's words, "70% ring".
+    if spec.options.mix_words.is_some() {
+        return crate::param::format(spec, value);
+    }
     if spec.options.percent {
         return kudelma_core::percent_text(value);
     }
@@ -791,8 +801,8 @@ pub(crate) struct FaceReadings {
     /// screen reader gets its words at most every 250 ms (module-faces.md,
     /// rule 2).
     pub(crate) ramped_from: Option<kudelma_core::Tempo>,
-    /// The span each contour face's axis is held at during a drag, by
-    /// (module, widget) (module-faces.md, The contour form).
+    /// The span each contour face's and split face's axis is held at during
+    /// a drag, by (module, widget) (module-faces.md, The contour form).
     pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), f32>,
     /// Each waveform face's last whole captured cycle, as heights on its
     /// axis, by (module, widget), while it captures (module-faces.md, The
@@ -917,19 +927,21 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour face of tile `module` where it is
+    /// Holds the axis of each contour or split face of tile `module` where it is
     /// now, for the rest of the drag, so a handle stays under the pointer
     /// (module-faces.md, The contour form). The first edit of the drag
     /// holds it, before it moves anything.
-    pub(crate) fn hold_contour_axes(&mut self, module: ModuleId) {
+    pub(crate) fn hold_face_axes(&mut self, module: ModuleId) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
-            if let Some(FaceDraw::Contour(draw)) = w.face_spec().map(|face| face.draws) {
-                let seconds = (draw.contour)(&node.params).seconds();
-                self.session.gestures.hold_axis((module.0, widget), seconds);
-            }
+            let span = match w.face_spec().map(|face| face.draws) {
+                Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
+                Some(FaceDraw::Split(draw)) => split::axis_end(node, draw),
+                _ => continue,
+            };
+            self.session.gestures.hold_axis((module.0, widget), span);
         }
     }
 
@@ -1025,6 +1037,7 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
+                | FaceDraw::Split(_)
                 | FaceDraw::TimeTrace(_) => false,
             })
     }
@@ -1324,6 +1337,10 @@ impl crate::App {
                     line.push(transfer::SIDECHAIN_WORDS.to_string());
                 }
                 return Some(line.join(" "));
+            }
+            // With a cable its words name no Frequency.
+            FaceDraw::Split(_) => {
+                return Some(split::value(d, face, node, split::cabled(graph, id, d, face), None).line);
             }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }

@@ -438,9 +438,46 @@ pub(super) fn fill_ring(
     }
 }
 
+/// Sets a split face's picture and its words, from the parameters and
+/// whether a cable takes its own sine's place (module-faces.md, The split
+/// face).
+pub(super) fn fill_split(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let d = node.descriptor;
+    let cabled = crate::faces::split::cabled(controller.graph(), id, d, face);
+    let held = readings.held_axes.get(&(id.0, index)).copied();
+    let mut face_value = crate::faces::split::value(d, face, node, cabled, held);
+    // The modulated sum is a live value, set apart, as a transfer face's
+    // curve is: keep the one shown.
+    if let (Some(kudelma_canvas::FacePicture::Split(old)), kudelma_canvas::FacePicture::Split(new)) = (
+        values
+            .get(id.0, index)
+            .and_then(|v| v.face.as_ref())
+            .map(|f| &f.picture),
+        &mut face_value.picture,
+    ) {
+        new.live.clone_from(&old.live);
+    }
+    let text = face_value.parts[1..].join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+    }
+}
+
 /// The modulated curve of a face drawn with a dashed one, at the live
-/// parameters `live`: a contour's, a transfer face's, a waveform's, and a
-/// taps face's tail. `None` for every other face.
+/// parameters `live`: a contour's, a transfer face's, a waveform's, a taps
+/// face's tail, and a split face's sum. `None` for every other face.
 pub(super) fn modulated(
     face: &kudelma_core::FaceSpec,
     node: &Node,
@@ -452,6 +489,7 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
         kudelma_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, set, live),
+        kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
@@ -551,6 +589,13 @@ pub(super) fn fill_any_face(
             let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
+            return;
+        }
+        kudelma_core::FaceDraw::Split(draw) => {
+            fill_split(values, controller, hierarchy, (id, node, index, face), readings);
+            let modulated = |live: &[f32]| crate::faces::split::live_points(node.descriptor, draw, &node.params, live);
+            let modulation = (controller, reaches, &mut *source);
+            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
             return;
         }
         kudelma_core::FaceDraw::Contour(draw) => {

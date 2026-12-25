@@ -314,7 +314,7 @@ impl App {
                 self.begin_edit();
             }
             CanvasEvent::GestureEnd => {
-                // A contour's axis rescales when the drag ends
+                // A contour's or a split face's axis rescales when the drag ends
                 // (module-faces.md, The contour form).
                 let axes = self.session.gestures.end_axes();
                 if self.session.gestures.end_depth() || axes {
@@ -489,7 +489,7 @@ impl App {
                     let known = self.known_values(target.module, target.index, &target.spec);
                     let value = scene::control_value(target.kind, &target.spec, position, &known);
                     if self.session.edits.gesture_open() {
-                        self.hold_contour_axes(target.module);
+                        self.hold_face_axes(target.module);
                     }
                     self.set_param(target.module.0, target.index, value);
                 }

@@ -6,9 +6,11 @@
 
 mod contour;
 mod lamps;
+mod split;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use split::SplitDraw;
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -59,6 +61,9 @@ pub enum FaceKind {
     /// The last seconds of what goes in and what comes out: inputs faint,
     /// outputs bright, thresholds dashed (module-faces.md, The time trace).
     TimeTrace,
+    /// An example tone and the difference and the sum it splits into, on a
+    /// linear frequency axis (module-faces.md, The split face).
+    Split,
 }
 
 impl FaceKind {
@@ -78,6 +83,7 @@ impl FaceKind {
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
+            Self::Split => "sum and difference",
         }
     }
 }
@@ -597,6 +603,9 @@ pub enum FaceDraw {
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
+    /// An example tone and the difference and the sum it splits into
+    /// (module-faces.md, The split face).
+    Split(SplitDraw),
 }
 
 /// What a level-form transfer face needs from its module (module-faces.md,
@@ -938,6 +947,7 @@ impl PartialEq for FaceDraw {
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
+            (Self::Split(a), Self::Split(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -953,7 +963,8 @@ impl PartialEq for FaceDraw {
                 | Self::Lamps(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
-                | Self::TimeTrace(_),
+                | Self::TimeTrace(_)
+                | Self::Split(_),
                 _,
             ) => false,
         }
@@ -980,7 +991,8 @@ impl FaceDraw {
             | Self::Bar(_)
             | Self::Lamps(_)
             | Self::Waveform(_)
-            | Self::TimeTrace(_) => 0,
+            | Self::TimeTrace(_)
+            | Self::Split(_) => 0,
         }
     }
 }
@@ -1001,7 +1013,8 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
-            | FaceDraw::TimeTrace(_) => None,
+            | FaceDraw::TimeTrace(_)
+            | FaceDraw::Split(_) => None,
         }
     }
 
@@ -1036,7 +1049,8 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
-            | FaceDraw::TimeTrace(_) => &[],
+            | FaceDraw::TimeTrace(_)
+            | FaceDraw::Split(_) => &[],
         }
     }
 

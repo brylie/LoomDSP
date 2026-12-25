@@ -21,6 +21,7 @@ pub(crate) mod handle;
 pub mod lamps;
 pub mod number_line;
 pub mod phase_ring;
+pub mod split;
 pub mod taps;
 pub mod time_trace;
 pub mod transfer;
@@ -131,6 +132,9 @@ pub enum Archetype {
         /// the face taller at its smallest.
         lane: bool,
     },
+    /// An example tone and the difference and the sum it splits into
+    /// (module-faces.md, The split face).
+    Split,
 }
 
 impl Archetype {
@@ -142,7 +146,7 @@ impl Archetype {
             Self::NumberLine => DARK.faces.min.number_line,
             Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
-            Self::Taps { .. } => DARK.faces.min.taps,
+            Self::Taps { .. } | Self::Split => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
@@ -168,7 +172,8 @@ impl Archetype {
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Waveform
-            | Self::TimeTrace { .. } => 0,
+            | Self::TimeTrace { .. }
+            | Self::Split => 0,
         }
     }
 }
@@ -317,6 +322,11 @@ pub struct FaceValue {
     /// no length, whose handle lies on its neighbour's corner. Empty for
     /// most faces (module-faces.md, Handles that overlap).
     pub yields: Vec<usize>,
+    /// The handles whose axis across the face sets nothing now, by index: a
+    /// drag or an arrow moves them up and down only, as the Ring
+    /// Modulator's with a cable in Modulator. Empty for most faces
+    /// (module-faces.md, The split face).
+    pub still: Vec<usize>,
     /// Places along a response curve's axis, from 0 at its start to 1 at
     /// its end, of a tick under the foot of the plot: one at each of
     /// Formant's peaks, so the count reads even where close peaks merge
@@ -359,6 +369,8 @@ pub enum FacePicture {
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
     /// in the trace buffer, so the still picture is the well alone.
     TimeTrace,
+    /// A split face's axis, stems, and names.
+    Split(split::SplitPicture),
 }
 
 /// One response curve.
@@ -487,9 +499,15 @@ impl FaceLayout {
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
             Archetype::Transfer { .. } => transfer::LABEL_BAND,
+            Archetype::Split => split::LABEL_BAND,
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
+        // A split face keeps a row over its plot too, for the tone's name.
+        if matches!(face.archetype, Archetype::Split) {
+            layout.plot.y += split::TOP_BAND;
+            layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
+        }
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as
@@ -551,7 +569,8 @@ impl FaceLayout {
             | Archetype::Body
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
-            | Archetype::Waveform => Self::new(rect, face),
+            | Archetype::Waveform
+            | Archetype::Split => Self::new(rect, face),
         }
     }
 
@@ -646,6 +665,7 @@ impl FaceLayout {
             | Archetype::Chain
             | Archetype::Body
             | Archetype::Contour { .. }
+            | Archetype::Split
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }
@@ -769,7 +789,8 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
     let axes: Vec<usize> = handles
         .into_iter()
         .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
-        .flat_map(|h| starts[h]..starts[h] + face.handles[h].axes.len())
+        // An axis that sets nothing now has no readout.
+        .flat_map(|h| starts[h] + usize::from(value.still.contains(&h))..starts[h] + face.handles[h].axes.len())
         .filter(|&a| a < value.readouts.len())
         .collect();
     if rows > 1 {
@@ -881,6 +902,17 @@ pub(crate) fn build(
             return;
         }
         FacePicture::TimeTrace => return,
+        FacePicture::Split(picture) => {
+            split::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+            return;
+        }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
@@ -1072,6 +1104,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> 
     match picture {
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
+        FacePicture::Split(picture) => split::labels(layout, picture),
         _ => Vec::new(),
     }
 }
@@ -1083,10 +1116,10 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
-    // on its curve, a wave's on its cycle, and a lifted one has its own line.
+    // on its curve, a wave's on its cycle, a split face's on its stem, and a lifted one has its own line.
     let lined = !matches!(
         value.picture,
-        FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)
+        FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_) | FacePicture::Split(_)
     );
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
         if lined && !place.lifted {
@@ -1110,6 +1143,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Wave(_)
         | FacePicture::Response
         | FacePicture::Body(_)
+        | FacePicture::Split(_)
         | FacePicture::Transfer(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::NumberLine(_)

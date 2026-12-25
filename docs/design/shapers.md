@@ -255,17 +255,17 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 31. **`frequency` stays shown with a cable in `modulator`.** A panel cannot hide a control by a cable's presence (ADR-0030 hides only by a mode). The inspector, the hover, and the spoken line say it is not used.
 32. **Bound:** `|out| ≤ |in| × (|1 - mix| + mix × |m|)`. With the own sine it is at most `|in|`.
 33. **No anti-aliasing.** A product of two signals has the sum of their frequencies. If `f_in + f_mod` passes `f_s / 2`, it folds back. With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds. *Why:* the fix is oversampling, which waits for #538 ([rule 1](#rules-for-all-four)).
-34. **Spoken line:** "Ring Modulator, ring mix. Own sine 100 Hz." The words after the name are the mix's value text in lower case, with "AM" kept as a name, then "mix": "AM mix", "ring mix", or "70% ring mix". At mix 0 the line is "Ring Modulator, dry mix.", with no own sine, which is not heard there. With a cable in `modulator`: "Ring Modulator, AM mix. Modulated by a cable. Frequency not used." The line reads the cable from `PanelRead::inputs_cabled`, which the app fills from the graph. Its face is the [time trace](module-faces.md#the-time-trace), as Multiply's: the input faint and the output bright, each the band it fills, with the own sine left out. The face's spoken line follows the time trace's rule; the tile's description carries this line after its neighbours.
+34. **Spoken line:** "Ring Modulator, ring mix. Own sine 100 Hz." The words after the name are the mix's value text in lower case, with "AM" kept as a name, then "mix": "AM mix", "ring mix", or "70% ring mix". At mix 0 the line is "Ring Modulator, dry mix.", with no own sine, which is not heard there. With a cable in `modulator`: "Ring Modulator, AM mix. Modulated by a cable. Frequency not used." The line reads the cable from `PanelRead::inputs_cabled`, which the app fills from the graph. Its face is the [split face](module-faces.md#the-split-face), which has a spoken line of its own; the tile's description carries this line after its neighbours.
 
 ### Ring Modulator panel
 
-**Sibling: Multiply** (`core.math.multiply`), whose job it shares, and Multimode Filter, for two knobs on one row. The panel is **11 × 8**: the [time trace](module-faces.md#the-time-trace) across the top, the two knobs centred under it.
+**Sibling: Multiply** (`core.math.multiply`), whose job it shares, and Multimode Filter, for two knobs on one row. The panel is **13 × 10**: the [split face](module-faces.md#the-split-face) across the top, the two knobs centred under it.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
-| Face | time trace | (0, 0) | 11 × 5 |
-| Frequency | knob | (2, 5) | 3 × 3 |
-| Mix | knob | (6, 5) | 3 × 3 |
+| Face | split | (0, 0) | 13 × 7 |
+| Frequency | knob | (3, 7) | 3 × 3 |
+| Mix | knob | (7, 7) | 3 × 3 |
 
 - The ports `in` and `modulator` are on the left edge, in that order, and `out` on the right.
 - **Knobs are 4 units apart,** so "Frequency" fits beside "Mix".
@@ -356,7 +356,7 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 The answers to the [checklist for a new module](visual-system.md#checklist-for-a-new-module), for all four:
 
 1. **Anatomy:** header, ports, a shape preview where the module has one, then controls, as each panel table gives them.
-2. **Face:** the Ring Modulator has its [time trace](module-faces.md#the-time-trace). The Wave Shaper and Drive take the Transfer curve, and the Bit Reducer the Time trace, none built yet. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
+2. **Face:** the Ring Modulator has its [split face](module-faces.md#the-split-face). The Wave Shaper and Drive take the Transfer curve, and the Bit Reducer the Time trace, none built yet. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
 3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Wave Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effect, with the Delay.
 4. **Spoken line:** written first, in each module's rules, and carried in the tile's description until the face is built.
 5. **Handles:** none until the faces are built.

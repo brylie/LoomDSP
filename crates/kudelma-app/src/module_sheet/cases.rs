@@ -381,7 +381,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -398,6 +398,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&gate::MARKOV, MARKOV),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
+    (&fx::ring::RING, RING_MODULATOR),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
@@ -618,6 +619,26 @@ const HOLD: &[Case] = &[
 const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
+
+/// The Ring Modulator's cases: each end of Mix and its middle, a spacing
+/// too slow to draw, a folded difference, the two ends of Frequency, a cable
+/// in Modulator, and the handle with the keys (module-faces.md, The split
+/// face).
+const RING_MODULATOR: &[Case] = &[
+    Case::of("Dry", &[("mix", Number(0.0))]),
+    Case::of("AM", &[("mix", Number(0.5))]),
+    Case::of(
+        "70% ring at 250 Hz",
+        &[("mix", Number(0.7)), ("frequency", Number(250.0))],
+    ),
+    Case::of("Tremolo, 5 Hz", &[("mix", Number(0.5)), ("frequency", Number(5.0))]),
+    Case::of("At the tone, 440 Hz", &[("frequency", Number(440.0))]),
+    Case::of("Folded, 700 Hz", &[("frequency", Number(700.0))]),
+    Case::of("Folded, 2 kHz", &[("frequency", Number(2_000.0))]),
+    Case::of("Highest, 20 kHz", &[("frequency", Number(20_000.0))]),
+    Case::of("A cable in Modulator", &[("mix", Number(0.7))]).holding("modulator", 0.5),
+    Case::of("Handle focused", &[("mix", Number(0.7))]).focused("frequency"),
+];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value
 /// both times, so the picture shows that the button shows what sounds.

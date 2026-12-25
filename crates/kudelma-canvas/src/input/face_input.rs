@@ -167,7 +167,18 @@ impl CanvasModel<'_> {
             Axis::Along => view.axes.first(),
             Axis::Across => view.axes.get(1).or(view.axes.first()),
         }?;
+        // An axis that sets nothing now does not move, as Frequency with a
+        // cable in Modulator (module-faces.md, The split face).
+        if matches!(axis, Axis::Along) && self.is_still(module, widget, handle) {
+            return None;
+        }
         self.twin_shown(module, pick.twin).then_some(pick.twin)
+    }
+
+    /// True while handle `handle`'s axis across the face sets nothing.
+    fn is_still(&self, module: u32, widget: usize, handle: usize) -> bool {
+        let value = self.values.and_then(|values| values.get(module, widget)?.face.as_ref());
+        value.is_some_and(|face| face.still.contains(&handle))
     }
 
     /// Moves a handle's axis as an arrow on its knob twin does: the twin's

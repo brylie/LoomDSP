@@ -143,6 +143,18 @@ const GAIN_WORDS: &str = "Gain against the sidechain level.";
 /// `faces.handle.apart`. The plot is square, so one share serves both
 /// axes. 0 where the panel has no such face.
 fn handle_room(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> f32 {
+    let side = own_plot_width(d, face, params);
+    let handle = kudelma_style::DARK.faces.handle;
+    if side > 0.0 {
+        (handle.size + handle.apart) / side
+    } else {
+        0.0
+    }
+}
+
+/// The width of `face`'s plot at its own size on its module's panel, in
+/// world units; 0 where the panel has no such face.
+pub(super) fn own_plot_width(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> f32 {
     let Some(widget) = d
         .panel
         .widgets
@@ -158,13 +170,7 @@ fn handle_room(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> f32 {
         kudelma_ui_core::Point::new(0.0, 0.0),
         kudelma_ui_core::Size::new(f32::from(width) * grid, f32::from(height) * grid),
     );
-    let side = kudelma_canvas::FaceLayout::new(rect, &view).plot.width;
-    let handle = kudelma_style::DARK.faces.handle;
-    if side > 0.0 {
-        (handle.size + handle.apart) / side
-    } else {
-        0.0
-    }
+    kudelma_canvas::FaceLayout::new(rect, &view).plot.width
 }
 
 /// The point on `points`, walked from `from`'s place across, rightward or
