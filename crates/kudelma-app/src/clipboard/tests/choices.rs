@@ -111,7 +111,7 @@ fn a_name_for_a_member_is_refused() {
         }}, modules: [
             PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("pick"), params: {{"member": "Second"}}),
         ])"#,
-        osc::SINE.kind()
+        osc::OSCILLATOR.kind()
     )
     .replace("\"member\"", &format!("{:?}", kudelma_patch::modes::MEMBER_PARAM));
     let refused = pasted(&text).unwrap_err();

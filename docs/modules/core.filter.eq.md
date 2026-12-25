@@ -81,7 +81,7 @@ Patch(
     metadata: Metadata(name: "EQ on a Saw"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.eq@1", params: {"low_slope": "24", "low_cut": 80, "mid_freq": 500, "mid_gain": -6, "high_gain": 4}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
     ],

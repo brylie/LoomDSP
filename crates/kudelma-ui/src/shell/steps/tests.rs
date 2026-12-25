@@ -368,13 +368,24 @@ fn the_window_starts_hidden_at_its_size() {
         title: "Kudelma".to_string(),
         min_size: Some(Size::new(400.0, 300.0)),
     };
-    let made = attributes(&spec, Size::new(1280.0, 800.0));
+    let made = attributes(&spec, Size::new(1280.0, 800.0), None);
     assert_eq!(made.title, "Kudelma");
     assert!(!made.visible);
     assert_eq!(made.inner_size, Some(LogicalSize::new(1280.0, 800.0).into()));
     assert_eq!(made.min_inner_size, Some(LogicalSize::new(400.0, 300.0).into()));
     let plain = WindowSpec { min_size: None, ..spec };
-    assert_eq!(attributes(&plain, Size::new(10.0, 10.0)).min_inner_size, None);
+    assert_eq!(attributes(&plain, Size::new(10.0, 10.0), None).min_inner_size, None);
+}
+
+/// On Linux the window carries the app's ID. winit keeps it private, so
+/// this reads its debug text; the release workflow checks the real window
+/// (`scripts/check-linux-install.sh`).
+#[cfg(target_os = "linux")]
+#[test]
+fn the_window_carries_the_app_id_on_linux() {
+    let text = |id| format!("{:?}", attributes(&WindowSpec::default(), Size::new(10.0, 10.0), id));
+    assert!(text(Some("org.example.app")).contains("org.example.app"));
+    assert!(!text(None).contains("org.example.app"));
 }
 
 /// A frame the system asks for starts with `RedrawRequested`, an animation

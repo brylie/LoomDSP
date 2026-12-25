@@ -194,6 +194,34 @@ fn phase_split() {
         .check(reference!("phase_split"));
 }
 
+/// Reference render for `core.phase.span` in Once: runs of 1 bar at 300 BPM
+/// from triggers in the middle of a bar, one during a run and one after it.
+#[test]
+fn span_once() {
+    let harness = Harness::new(&phase::SPAN)
+        .sample_rate(16_000.0)
+        .seconds(3.0)
+        .transport(TransportSettings {
+            tempo: 300.0,
+            ..TransportSettings::default()
+        })
+        .param(param!(phase::SPAN, "mode"), 1.0)
+        .param(param!(phase::SPAN, "bars"), 1.0)
+        .input(
+            input!(phase::SPAN, "start"),
+            Signal::from_fn(|frame| {
+                if [1_000, 9_000, 30_000].contains(&frame) {
+                    1.0
+                } else {
+                    0.0
+                }
+            }),
+        );
+    harness.check_reset();
+    assert!(harness.check_copy_state(12_000));
+    harness.check(reference!("span_once"));
+}
+
 /// Reference render for `core.phase.span`: spans of 1 bar at 300 BPM, a
 /// tempo change to 240, a stop and a start, and a change to 3/4, which is a
 /// jump. At 16 kHz, so the file stays small.
@@ -207,7 +235,14 @@ fn span_phase() {
         .sample_rate(16_000.0)
         .seconds(3.0)
         .transport(running)
-        .param(param!(phase::SPAN, "bars"), 1.0);
+        .param(param!(phase::SPAN, "bars"), 1.0)
+        // The file is from before the End jack, whose own tests are in
+        // `phase/span/tests.rs`.
+        .reference_outputs(&[
+            output!(phase::SPAN, "phase"),
+            output!(phase::SPAN, "trigger"),
+            output!(phase::SPAN, "bar_number"),
+        ]);
     // A reset or a copy cannot replay a schedule of changes, so they are
     // checked on the steady transport.
     steady.check_reset();

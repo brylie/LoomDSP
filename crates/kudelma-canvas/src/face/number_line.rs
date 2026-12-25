@@ -11,7 +11,7 @@
 //! value past an end sits at that end with an arrow pointing out (G23).
 
 use super::handle::Outline;
-use super::{FaceLayout, HandlePlace};
+use super::{FaceLayout, HANDLE_SIZE, HandlePlace, Lift};
 use kudelma_style::{DARK, FaceLine, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -169,13 +169,15 @@ pub fn level(ruler: usize, rulers: usize, shared: bool) -> f32 {
 }
 
 /// A handle's place on ruler `ruler` of `rulers`, at `at` along it, with
-/// `shared` as [`LinePicture::shared`].
+/// `shared` as [`LinePicture::shared`]. It hangs under its point, in the
+/// row of the tick labels, so it stays in view under the output's dot and at
+/// its true place across (module-faces.md, The number line).
 pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> HandlePlace {
     HandlePlace {
         x: at,
         y: level(ruler, rulers, shared),
         shown: true,
-        lifted: false,
+        lifted: Some(Lift::Below),
     }
 }
 
@@ -380,8 +382,23 @@ pub(crate) fn marks(
                 End::Low => -1.0,
                 End::High => 1.0,
             };
-            // Below the axis, past the end: apart from a walk's head.
-            let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y + lane);
+            // Below the axis, past the end: apart from a walk's head, and
+            // clear of the edge of the well as it is drawn.
+            let (well, inset) = (layout.well(), line.arrow_width * 0.5 + line.tick_width);
+            let out = at.x + direction * line.arrow_head * 2.0;
+            let mut x = out.clamp(well.x + inset, (well.x + well.width - inset).max(well.x + inset));
+            // A handle that hangs there keeps its place: the arrow stands
+            // on its inner side.
+            let room = HANDLE_SIZE * 0.5 + style.faces.handle.gap + inset;
+            if let Some(handle) = hanging(layout, picture, ruler)
+                && (handle - x).abs() < room + line.arrow_head
+            {
+                x = handle - direction * room;
+            }
+            // Under the output's ring, or as low as the well has room.
+            let under = at.y + line.output_dot * 0.5 + inset + line.arrow_head;
+            let lowest = well.y + well.height - inset - line.arrow_head;
+            let tip = Point::new(x, under.min(lowest));
             head(tip, direction, colour, &mut shapes);
         }
     }
@@ -436,10 +453,7 @@ pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark
     if low > high {
         return None;
     }
-    let handle = picture
-        .offset
-        .filter(|(on, _)| usize::from(*on) == ruler)
-        .map(|(on, [_, to])| point(layout, picture, usize::from(on), to).x);
+    let handle = hanging(layout, picture, ruler);
     let right_first = match handle {
         Some(handle) => handle <= at.x,
         None => out.at <= 0.5,
@@ -449,11 +463,36 @@ pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark
     } else {
         [at.x - reach, at.x + reach]
     };
+    // The handle hangs in the same row, so the label keeps clear of it too:
+    // with no room beside the dot, on the other side of the handle.
+    let apart = half + label_gap() + HANDLE_SIZE * 0.5;
+    let clear = |x: &f32| (low..=high).contains(x) && handle.is_none_or(|handle| (handle - x).abs() >= apart - 1e-3);
+    let nearest = at.x.clamp(low, high);
+    let past = handle.map(|handle| [handle - apart, handle + apart]);
     let x = sides
         .into_iter()
-        .find(|x| (low..=high).contains(x))
-        .unwrap_or_else(|| at.x.clamp(low, high));
+        .chain([nearest])
+        .chain(past.into_iter().flatten())
+        .find(clear)?;
     Some(Point::new(x, label_row(at)))
+}
+
+/// Where across the offset's handle hangs in the label row of ruler `ruler`,
+/// for a ruler that has one.
+fn hanging(layout: &FaceLayout, picture: &LinePicture, ruler: usize) -> Option<f32> {
+    let (on, [_, to]) = picture.offset?;
+    (usize::from(on) == ruler).then(|| point(layout, picture, ruler, to).x)
+}
+
+/// Whether the offset's handle hangs over the tick label `width` wide
+/// centred at `anchor`, or closer to it than a label gap.
+fn under_handle(layout: &FaceLayout, picture: &LinePicture, anchor: Point, width: f32) -> bool {
+    let Some((on, [_, to])) = picture.offset else {
+        return false;
+    };
+    let at = point(layout, picture, usize::from(on), to);
+    let reach = (width + HANDLE_SIZE) * 0.5 + label_gap();
+    (anchor.y - label_row(at)).abs() < crate::tile_text::LABEL_SIZE && (anchor.x - at.x).abs() < reach
 }
 
 /// The least room between two labels in a row: half the label size, about
@@ -471,7 +510,8 @@ fn label_gap() -> f32 {
 ///   input's dot covers: its centre within one label width of the dot's,
 ///   or of where the link crosses its row, or the mark's round closer than
 ///   a label gap to its box. The dot's place stands for it
-///   (D3a look review, navigator, 2026-12-06).
+///   (D3a look review, navigator, 2026-12-06);
+/// - any one the offset's handle hangs over, in the same way.
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
@@ -489,7 +529,7 @@ pub fn shown_tick_labels<'a>(
         })
         .filter(move |(text, anchor, _)| {
             let width = crate::scene::text_width(text, size);
-            !covers(layout, picture, marks, *anchor, width)
+            !covers(layout, picture, marks, *anchor, width) && !under_handle(layout, picture, *anchor, width)
         })
         .map(|(text, anchor, _)| (text, anchor))
 }

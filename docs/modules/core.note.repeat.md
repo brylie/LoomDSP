@@ -88,7 +88,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.note.repeat@1", params: {"pattern": "Bounce", "time": 0.3, "repeats": 8, "ratio": 0.75, "repeat_velocity": 0.8, "scale_steps": 1, "gate_length": 0.3}),
-        PatchModule(id: 3, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.2, "sustain": 0.0, "release": 0.1}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 6, kind: "core.voice.merge@1"),

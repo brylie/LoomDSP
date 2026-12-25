@@ -1114,6 +1114,62 @@ fn note_values_and_zero_words_are_checked() {
     assert!(above.check_choices().unwrap_err().contains("a word for 0"));
 }
 
+/// A share whose ends are settings of their own: "Off" at 0 and "Full"
+/// at 1, as the Delay's Ping-pong reads.
+const BOUNCE: ParamSpec = param("bounce", 0.0, 1.0, 1.0, "")
+    .percent()
+    .reads_zero_as("Off")
+    .reads_one_as("Full");
+
+/// A percent with words for its ends reads them only at exactly 0 and 1,
+/// and its percent between, takes the words and the percents typed, says
+/// the words in its range and default, and on a narrowed range reads
+/// "Full" only at the saved 1, not at the narrowed top.
+#[test]
+fn a_percent_can_have_words_for_its_ends() {
+    assert!(BOUNCE.check_choices().is_ok());
+    assert_eq!(BOUNCE.value_text(0.0), "Off");
+    assert_eq!(BOUNCE.value_text(0.5), "50%");
+    assert_eq!(BOUNCE.value_text(0.996), "100%");
+    assert_eq!(BOUNCE.value_text(1.0), "Full");
+    assert_eq!(BOUNCE.default_text(), "Full");
+    assert_eq!(BOUNCE.range_text(), "0 to 1 (shown as Off to Full)");
+    for (text, value) in [
+        ("off", 0.0),
+        ("FULL", 1.0),
+        (" full ", 1.0),
+        ("0%", 0.0),
+        ("100%", 1.0),
+        ("50%", 0.5),
+    ] {
+        assert_eq!(BOUNCE.parse_value_text(text), Ok(value), "{text}");
+    }
+    let narrow = BOUNCE.in_range(ParamRange::new(0.0, 0.5)).as_share(&BOUNCE);
+    assert_eq!(narrow.value_text(0.5), "50%");
+    assert_eq!(narrow.value_text(0.0), "Off");
+}
+
+/// The registry refuses a word for 1 off a percent, empty, outside the
+/// range, or beside other words.
+#[test]
+fn words_for_one_are_checked() {
+    let error = param("bounce", 0.0, 1.0, 1.0, "")
+        .reads_one_as("Full")
+        .check_choices()
+        .unwrap_err();
+    assert!(error.contains("a word for 1"), "{error}");
+    let error = BOUNCE.reads_one_as(" ").check_choices().unwrap_err();
+    assert!(error.contains("a word for 1"), "{error}");
+    let low = ParamSpec {
+        max: 0.5,
+        default: 0.0,
+        ..BOUNCE
+    };
+    assert!(low.check_choices().unwrap_err().contains("a word for 1"));
+    let worded = BOUNCE.reads_whole("bit");
+    assert!(worded.check_choices().is_err());
+}
+
 /// A noise level in decibels that 0 turns off.
 const NOISE_LEVEL: ParamSpec = param("noise", 0.0, 0.015_848_932, 0.0, "")
     .decibels_from(-84.0)

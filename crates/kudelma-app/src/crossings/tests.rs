@@ -21,10 +21,10 @@ fn the_number_is_whole_decibels_with_its_sign() {
 }
 
 /// The grid's widget index on the Matrix.
-pub(super) const GRID: usize = 0;
+pub(crate) const GRID: usize = 0;
 
 /// A window on `sine.ron` with a new Matrix, and the Matrix's ID.
-pub(super) fn with_matrix() -> (Ui, u32) {
+pub(crate) fn with_matrix() -> (Ui, u32) {
     let mut ui = Ui::open("sine.ron");
     let id = ui
         .app_mut()
@@ -38,7 +38,7 @@ pub(super) fn with_matrix() -> (Ui, u32) {
 }
 
 /// The stored value of `key` on the Matrix.
-pub(super) fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
+pub(crate) fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
     ui.app()
         .session
         .controller
@@ -49,7 +49,7 @@ pub(super) fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
 }
 
 /// How many undo steps the app holds.
-pub(super) fn steps(ui: &Ui) -> usize {
+pub(crate) fn steps(ui: &Ui) -> usize {
     ui.app().session.edits.history.len()
 }
 
@@ -338,8 +338,8 @@ fn a_screen_reader_opens_a_crossing_s_menu() {
 }
 
 /// The inspector exposes one crossing's level or mute by itself, by a
-/// pointer's click on its Expose button and by the keys on it. The grid
-/// has no Cmd-drag of its own yet (panel-widgets.md, Crossing grid).
+/// pointer's click on its Expose button and by the keys on it. The grid's
+/// own gestures expose the whole grid (panel-widgets.md, Crossing grid).
 #[test]
 fn the_inspector_exposes_one_crossing_by_pointer_and_by_keys() {
     use crate::inspector::ids;
@@ -530,40 +530,6 @@ fn the_spoken_line_names_the_open_crossings() {
     }
     assert_eq!(line(&ui, 0), "Matrix. Nothing passes.");
     assert_eq!(line(&ui, 2), "Matrix. Turned 2. Nothing passes.");
-}
-
-/// The grid's menu has its Expose for the whole grid, named for it and
-/// dimmed with the reason and the way that works. Before this, it exposed
-/// In 1 to out 1 alone (sub-patches.md, Exposing a whole crossing grid).
-#[test]
-fn the_grids_menu_expose_is_dimmed_with_its_reason() {
-    let (mut ui, matrix) = with_matrix();
-    ui.send(Message::Canvas(CanvasEvent::TileMenu {
-        module: matrix,
-        widget: Some(GRID),
-        at: kudelma_ui_core::Point::new(100.0, 100.0),
-        area: kudelma_ui_core::Rect::new(
-            kudelma_ui_core::Point::ORIGIN,
-            kudelma_ui_core::Size::new(1200.0, 800.0),
-        ),
-        cell: None,
-        point: None,
-        by_key: true,
-    }));
-    let menu = ui.app().menu_model().expect("the tile menu");
-    let first = &menu.items[0];
-    assert_eq!(first.label, "Expose Crossings on front panel");
-    assert!(first.message.is_none(), "dimmed");
-    assert_eq!(
-        first.description.as_deref(),
-        Some(crate::inspector::exposure::GRID_NOT_YET)
-    );
-    let surface = ui
-        .app()
-        .session
-        .hierarchy
-        .surface_items(&kudelma_patch::ModulePath::root());
-    assert!(surface.is_empty(), "nothing is exposed");
 }
 
 /// With one crossing exposed from its row, the grid is not marked exposed:

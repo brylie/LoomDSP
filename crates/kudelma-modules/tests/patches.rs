@@ -167,6 +167,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1 s includes the first pluck, its three taps across a quarter
         // note (0.55 s at 110 BPM), and the first two taps of its repeat.
         Some("analog-taps") => (48_000, &[]),
+        // 1.5 s holds the first pluck, its first echo on the left a dotted
+        // eighth later (0.47 s at 96 BPM), and its second on the right. The
+        // next pluck, a half note later, comes at 1.25 s.
+        Some("ping-pong-tape") => (72_000, &[]),
         // 1.2 s holds the chord for half a second and three echoes 0.3 s
         // apart, each an octave above the last.
         Some("shimmer-pad") => (57_600, &SLOW_CHORD),

@@ -56,6 +56,8 @@ Use it for rhythms that feel musical with very little setting up. Choose how man
 
 In **Phase** mode the pattern follows a phase, so with no cable it fills one bar and waits for the transport: it is silent while stopped, and after a stop or a jump it plays from the next step boundary, so no hit lands out of time. In **Clock** mode each clock moves one step. The module waits for its first clock, and **Reset** returns it to that wait, so the next clock always plays the first step.
 
+For swing, set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
+
 **Trigger** fires on each hit, **Gate** rises on each hit and stays high for **Length** of the step (the whole step at the default 100%), and **Accent** fires on the first hit of the pattern. A change of the knobs is heard at the next step.
 
 ## Example patch

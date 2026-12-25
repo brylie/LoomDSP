@@ -252,3 +252,50 @@ fn a_short_note_lights_the_lamp_in_a_feedback_loop() {
     assert_eq!(block(&short), 1.0, "high for two frames early in the block");
     assert_eq!(block(&|_| Vec::new()), 0.0, "the next block is dark");
 }
+
+/// Panic resets every module, and a reset lifts MIDI Note's pedal: the
+/// waiting note ends, and the next key let go ends with no pedal message
+/// (panic.md, What panic keeps; polyphony.md, The sustain pedal).
+#[test]
+fn a_reset_lifts_the_pedal() {
+    let ModuleRole::Dsp(create) = NOTE_IN.role else {
+        unreachable!()
+    };
+    let mut note_in = create(&ModuleConfig {
+        sample_rate: 1_000.0,
+        max_block: 64,
+    });
+    for (i, p) in NOTE_IN.params.iter().enumerate() {
+        note_in.set_param(i, p.default);
+    }
+    let (mut pitch, mut gate, mut velocity, mut pressure, mut timbre) =
+        ([0.0; 64], [0.0; 64], [0.0; 64], [0.0; 64], [0.0; 64]);
+    let level = [0.0; 64];
+    let mut block = |module: &mut dyn Module, events: &[MidiEvent]| {
+        run(
+            module,
+            1_000.0,
+            &[&level],
+            &[false],
+            &mut [&mut pitch, &mut gate, &mut velocity, &mut pressure, &mut timbre],
+            events,
+        );
+        gate[63]
+    };
+    let held = block(
+        note_in.as_mut(),
+        &[
+            MidiEvent::note_on(0, 0, 60, 100),
+            MidiEvent::control_change(1, 0, 64, 127),
+            MidiEvent::note_off(2, 0, 60),
+        ],
+    );
+    assert_eq!(held, 1.0, "the note waits on the pedal");
+    note_in.reset();
+    assert_eq!(block(note_in.as_mut(), &[]), 0.0, "the reset ends it");
+    let after = block(
+        note_in.as_mut(),
+        &[MidiEvent::note_on(0, 0, 62, 100), MidiEvent::note_off(2, 0, 62)],
+    );
+    assert_eq!(after, 0.0, "no pedal is down after the reset");
+}

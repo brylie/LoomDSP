@@ -192,6 +192,7 @@ fn mode_and_seed_changes_land_on_their_frame() {
     let out = Harness::new(&SPREAD)
         .frames(FRAMES)
         .voice(1, 8)
+        .param(param!(SPREAD, "mode"), 0.0)
         .param(param!(SPREAD, "amount"), 1.0)
         .param_at(200.0 / 48_000.0, param!(SPREAD, "mode"), 1.0)
         .param_at(400.0 / 48_000.0, param!(SPREAD, "mode"), 2.0)

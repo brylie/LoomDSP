@@ -4,7 +4,7 @@
 //! over it or drags it. Every face draws its handles through here, and so
 //! does a curve for the points a player drags.
 
-use super::{FaceLayout, FacePicture, FaceValue, HandlePlace, wave::WaveMark};
+use super::{FaceLayout, FacePicture, FaceValue, HandlePlace, Lift, wave::WaveMark};
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -79,18 +79,46 @@ impl Outline {
     }
 }
 
-/// Where a lifted handle's centre is, for the point it moves: straight over
-/// it. Within two lifts of the plot's top, the dot swings to the right round
-/// its point, at the same distance, until it stands beside a point at the
-/// top. It never changes sides, and it moves no faster than the point does,
-/// so a drag at a limit cannot make it jump. In the plot's top right corner
-/// it comes nearer to its point instead of leaving the plot.
-pub(crate) fn lifted(point: Point, plot: Rect) -> Point {
+/// The side an upright handle stands on for the point it moves: over it, or
+/// under it where the plot has no room for a whole lift above. On a plot too
+/// low for either, the side with more room. Every other lift is itself.
+pub(crate) fn side(point: Point, plot: Rect, lift: Lift) -> Lift {
+    if lift != Lift::Upright {
+        return lift;
+    }
+    let (above, below) = (point.y - plot.y, plot.y + plot.height - point.y);
+    if above >= DARK.faces.handle.lift.min(below) {
+        Lift::Above
+    } else {
+        Lift::Below
+    }
+}
+
+/// Where a lifted handle's centre is, for the point it moves.
+///
+/// - The swing stands straight over it. Within two lifts of the plot's top,
+///   the dot swings to the right round its point, at the same distance,
+///   until it stands beside a point at the top. It never changes sides, and
+///   it moves no faster than the point does, so a drag at a limit cannot make
+///   it jump. In the plot's top right corner it comes nearer to its point
+///   instead of leaving the plot.
+/// - The others stand straight over it or under it, and come nearer to it at
+///   the plot's edge.
+pub(crate) fn lifted(point: Point, plot: Rect, way: Lift) -> Point {
     let lift = DARK.faces.handle.lift;
-    let room = ((point.y - plot.y) / (2.0 * lift)).clamp(0.0, 1.0);
-    let (across, up) = ((1.0 - room) * std::f32::consts::FRAC_PI_2).sin_cos();
-    let right = (plot.x + plot.width).max(point.x);
-    Point::new((point.x + lift * across).min(right), point.y - lift * up)
+    match side(point, plot, way) {
+        Lift::Below => {
+            let bottom = (plot.y + plot.height).max(point.y);
+            Point::new(point.x, (point.y + lift).min(bottom))
+        }
+        Lift::Above => Point::new(point.x, (point.y - lift).max(plot.y.min(point.y))),
+        Lift::Swing | Lift::Upright => {
+            let room = ((point.y - plot.y) / (2.0 * lift)).clamp(0.0, 1.0);
+            let (across, up) = ((1.0 - room) * std::f32::consts::FRAC_PI_2).sin_cos();
+            let right = (plot.x + plot.width).max(point.x);
+            Point::new((point.x + lift * across).min(right), point.y - lift * up)
+        }
+    }
 }
 
 /// Handle `index`'s shape at `place`: a short bar for one that moves one way
@@ -123,7 +151,7 @@ pub(crate) fn tie(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Opt
     let line = Outline::centred(middle, [length, width], 0.0);
     place
         .lifted
-        .then(|| Shape::new(line.rect, 0.0, style.roles.value, Color::TRANSPARENT, 0.0).turned(along.y.atan2(along.x)))
+        .map(|_| Shape::new(line.rect, 0.0, style.roles.value, Color::TRANSPARENT, 0.0).turned(along.y.atan2(along.x)))
 }
 
 /// Handle `index`'s mark: its tie, its gap, and its solid part. Nothing for

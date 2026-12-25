@@ -210,13 +210,18 @@ fn render_changing(
     left
 }
 
-/// A sine at middle C, from a Phase Generator into a Sine module.
+/// A sine at middle C, from a Phase Generator into an Oscillator.
 fn sine(parts: &mut kudelma_core::EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     sine
 }
 
@@ -251,7 +256,7 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         let bias = c.add_module(&level::SCALE).unwrap();
         c.set(bias, param!(level::SCALE, "offset"), 1.0).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), vca, input!(level::AMP, "in"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), vca, input!(level::AMP, "in"))
             .unwrap();
         c.connect_ports(vca, output!(level::AMP, "out"), scale, input!(level::SCALE, "in"))
             .unwrap();
@@ -311,7 +316,7 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
         let scale = c.add_module(&level::SCALE).unwrap();
         c.set(scale, param!(level::SCALE, "depth"), 0.5).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), mix, input!(math::ADD, "a"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), mix, input!(math::ADD, "a"))
             .unwrap();
         c.connect_ports(mix, output!(math::ADD, "out"), scale, input!(level::SCALE, "in"))
             .unwrap();
@@ -377,7 +382,7 @@ fn a_delay_that_moves_to_another_cable_does_not_click() {
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), front, input!(math::ADD, "b"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), front, input!(math::ADD, "b"))
             .unwrap();
         c.connect_ports(silent, output!(level::SCALE, "out"), front, input!(math::ADD, "a"))
             .unwrap();
@@ -438,7 +443,7 @@ fn an_unrelated_edit_keeps_a_running_loop_bit_identical() {
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), mix, input!(math::ADD, "a"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), mix, input!(math::ADD, "a"))
             .unwrap();
         c.connect_ports(mix, output!(math::ADD, "out"), feedback, input!(level::SCALE, "in"))
             .unwrap();

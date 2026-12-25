@@ -92,7 +92,9 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
             description: "The fundamental of the harmonic series.",
             min: LOWEST_HZ,
             max: 5_000.0,
-            default: 220.0,
+            // Middle C to within 0.03 cents, so a new comb is in tune with a
+            // new oscillator, and its text reads "261.63 Hz".
+            default: 261.63,
             unit: "Hz",
             options: ParamOptions::DEFAULT,
         }
@@ -153,7 +155,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// "Comb Filter, peaks at 220 Hz. Feedback 90%." (rule 20). Notches name
+/// "Comb Filter, peaks at 261.63 Hz. Feedback 90%." (rule 20). Notches name
 /// the depth, and a damping above 0 is added.
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;

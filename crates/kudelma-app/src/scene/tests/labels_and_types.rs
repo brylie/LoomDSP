@@ -12,7 +12,7 @@ use kudelma_modules::{distort, dynamics, env, eq, io, lfo, logic, osc, structure
 fn headers_show_their_family() {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
     let cases = [
-        (&osc::SINE, kudelma_core::Family::Sources),
+        (&osc::OSCILLATOR, kudelma_core::Family::Sources),
         (&lfo::LFO, kudelma_core::Family::Modulation),
         (&logic::DIVIDE, kudelma_core::Family::TimeAndRhythm),
         (&io::UNIT_DELAY, kudelma_core::Family::LevelAndRouting),
@@ -58,7 +58,7 @@ fn an_empty_slot_and_an_unknown_module_have_no_icon() {
     assert_eq!(unknown.icon, None, "an unknown module");
 
     let text = "Patch(version: 1, metadata: Metadata(name: \"Slot\"), modules: [\
-        PatchModule(id: 1, kind: \"core.osc.sine@1\"), \
+        PatchModule(id: 1, kind: \"core.osc.oscillator@1\"), \
         PatchModule(id: 2, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))), \
         PatchModule(id: 3, kind: \"core.io.audio-out@1\")], \
         cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\")), PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
@@ -226,7 +226,7 @@ fn the_shaper_s_inspector_says_why_harmonic_is_hidden() {
 fn a_long_chain_of_empty_slots_builds_its_scene_with_one_walk() {
     const SLOTS: usize = 10_000;
     let mut modules = String::from(
-        "PatchModule(id: 1, kind: \"core.osc.sine@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
+        "PatchModule(id: 1, kind: \"core.osc.oscillator@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
     );
     let mut cables = String::new();
     let mut from = 1;

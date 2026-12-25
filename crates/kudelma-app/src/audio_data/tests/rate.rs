@@ -221,7 +221,7 @@ fn a_held_part_keeps_its_room() {
     let slot = app.session.hierarchy.slot_of_part(part).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
         slot: slot.0,
-        to: crate::slots::SwapTarget::Module(osc::SINE.kind()),
+        to: crate::slots::SwapTarget::Module(osc::OSCILLATOR.kind()),
     });
     app.finish_all_fades();
     let held = app.audio_count().amounts;
@@ -503,7 +503,7 @@ fn what_was_made_for_another_rate_is_let_go() {
     let slot = app.session.hierarchy.slot_of_part(second).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
         slot: slot.0,
-        to: crate::slots::SwapTarget::Module(osc::SINE.kind()),
+        to: crate::slots::SwapTarget::Module(osc::OSCILLATOR.kind()),
     });
     // Audio that fades out of its slot is held already, so it counts once.
     let fading = app.session.audio.counted.as_ref().unwrap().count.clone();
@@ -612,7 +612,7 @@ fn held_at_another_rate(dir: &Path) -> (App, ModuleId, Arc<Buffer>) {
         role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(part).unwrap();
-    swap_to(&mut app, slot, crate::slots::SwapTarget::Module(osc::SINE.kind()));
+    swap_to(&mut app, slot, crate::slots::SwapTarget::Module(osc::OSCILLATOR.kind()));
     let held = held_audio(&app);
     assert!(held.is_converted());
     (app, part, held)
@@ -624,7 +624,7 @@ fn held_at_another_rate(dir: &Path) -> (App, ModuleId, Arc<Buffer>) {
 fn an_undo_leaves_what_a_held_part_has() {
     let dir = TempDir::new("audio-rate-held-undo");
     let (mut app, _, held) = held_at_another_rate(&dir);
-    let pair = [&osc::SINE, &osc::SAW].map(|kind| app.session.new_module(kind).unwrap());
+    let pair = [&osc::OSCILLATOR, &osc::OSCILLATOR].map(|kind| app.session.new_module(kind).unwrap());
     app.commit();
     app.session.selection = pair.iter().map(|module| module.0).collect();
     app.make_subpatch();
@@ -686,7 +686,7 @@ fn parts_with_a_core(app: &mut App, dir: &Path) {
 
 /// A slot for a sound source.
 fn source_slot(app: &mut App) -> ModuleId {
-    let module = app.session.new_module(&osc::SINE).unwrap();
+    let module = app.session.new_module(&osc::OSCILLATOR).unwrap();
     app.commit();
     let _ = app.send(AppMessage::MakeSlot {
         module: module.0,
@@ -722,7 +722,7 @@ fn a_held_part_silences_nothing_of_the_same_key() {
     let part = swap_to(&mut app, slot, SwapTarget::Library("Choir.ron".to_string()));
     let held = core_of(&app, part);
     load(&mut app, held, 0, &kick(&dir));
-    swap_to(&mut app, slot, SwapTarget::Module(osc::SINE.kind()));
+    swap_to(&mut app, slot, SwapTarget::Module(osc::OSCILLATOR.kind()));
     let items = crate::browser::library_items(&dir.join("library"));
     let choir = items.iter().find(|item| item.name == "Choir").unwrap();
     app.insert_library_item(choir, false, kudelma_ui_core::Point::new(0.0, 0.0).into());
@@ -763,7 +763,7 @@ fn held_parts_with_one_key_are_both_saved() {
                 .unwrap(),
         };
         load(&mut app, module, 0, &kick(&dir));
-        swap_to(&mut app, slot, SwapTarget::Module(osc::SINE.kind()));
+        swap_to(&mut app, slot, SwapTarget::Module(osc::OSCILLATOR.kind()));
     }
     assert_eq!(app.audio_count().amounts.places, 2);
     let patch = app.current_patch();

@@ -90,7 +90,7 @@ fn the_colour_knob_selects_the_generator_colour() {
     }
 }
 
-/// Every colour has about the same loudness as white (within 3 dB), and
+/// Every colour has about the same RMS level as white (within 3 dB), and
 /// brown stays near zero over a minute.
 #[test]
 fn colours_match_white_in_level_and_brown_does_not_drift() {
@@ -117,7 +117,7 @@ fn same_seed_same_output_at_any_block_size() {
 }
 
 /// What the output text says about peaks holds: over 4 s, white stays
-/// within -1 to 1, and pink and brown, matched to white in loudness, pass 1
+/// within -1 to 1, and pink and brown, matched to white in RMS level, pass 1
 /// and stay below 3 (module audit A-27). The peak depends on the seed's
 /// stream: over seeds 1 to 40 it reaches 2.92, and at seed 1 it is 2.66.
 #[test]

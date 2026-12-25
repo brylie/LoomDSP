@@ -96,9 +96,31 @@ https://github.com/brylie/Kudelma/issues"
     ;;
 linux)
     cp "$target/kudelma-app" "$target/kudelma" "$stage/"
-    chmod +x "$stage/kudelma-app" "$stage/kudelma"
-    first_launch="Run ./kudelma-app from a terminal in this folder.
-If it does not start, run: chmod +x kudelma-app"
+    cp packaging/linux/install.sh "$stage/"
+    chmod +x "$stage/kudelma-app" "$stage/kudelma" "$stage/install.sh"
+    # The menu entry and the icon for install.sh. The macOS icon's pictures
+    # serve here too. It has no 48 pixel one, which many Linux desktops use.
+    desktop="$stage/desktop"
+    mkdir -p "$desktop/icons"
+    cp packaging/linux/io.github.brylie.kudelma.desktop "$desktop/"
+    iconset=packaging/macos/AppIcon.iconset
+    cp "$iconset/icon_16x16.png" "$desktop/icons/16x16.png"
+    cp "$iconset/icon_32x32.png" "$desktop/icons/32x32.png"
+    cp packaging/linux/icon-48.png "$desktop/icons/48x48.png"
+    cp "$iconset/icon_32x32@2x.png" "$desktop/icons/64x64.png"
+    cp "$iconset/icon_128x128.png" "$desktop/icons/128x128.png"
+    cp "$iconset/icon_256x256.png" "$desktop/icons/256x256.png"
+    cp "$iconset/icon_512x512.png" "$desktop/icons/512x512.png"
+    first_launch="Put this folder where you want to keep it. Then open a terminal in it and
+run: ./install.sh
+
+Kudelma is then in your applications menu. It needs no sudo, and changes
+only your own folders. If you move the folder, or unpack a newer version,
+run ./install.sh again from the new place. To take Kudelma out of the menu,
+run: ./install.sh --uninstall
+
+You can also start it without installing: ./kudelma-app
+If that does not start, run: chmod +x kudelma-app install.sh"
     ;;
 *)
     echo "package-release.sh: unknown OS '$os' (use macos, windows, or linux)" >&2

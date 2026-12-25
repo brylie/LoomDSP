@@ -8,7 +8,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Simple sine"),
     modules: [
-        (id: 3, kind: "core.osc.sine@1"),
+        (id: 3, kind: "core.osc.oscillator@1"),
         (id: 1, kind: "core.io.midi-note@1"),
         (id: 2, kind: "core.phase.generator@1", params: {"tune": 12.0}),
         (id: 4, kind: "core.io.audio-out@1"),
@@ -385,7 +385,7 @@ fn unknown_module_preserves_named_links_and_settings() {
 fn unknown_version_and_malformed_kind() {
     // Kept as text (ADR-0080): a version no module has, on purpose.
     // ast-grep-ignore: module-id-literal
-    let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), "core.osc.sine@2")).unwrap();
+    let patch = Patch::from_ron(&SIMPLE.replace(&osc::OSCILLATOR.kind(), "core.osc.oscillator@2")).unwrap();
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     patch.load_into(&mut parts.controller).unwrap();
     assert_eq!(
@@ -400,10 +400,10 @@ fn unknown_version_and_malformed_kind() {
             .kind,
         // Kept as text (ADR-0080): a version no module has, on purpose.
         // ast-grep-ignore: module-id-literal
-        "core.osc.sine@2"
+        "core.osc.oscillator@2"
     );
-    for kind in [osc::SINE.id, "@2", "unknown@bad"] {
-        let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), kind)).unwrap();
+    for kind in [osc::OSCILLATOR.id, "@2", "unknown@bad"] {
+        let patch = Patch::from_ron(&SIMPLE.replace(&osc::OSCILLATOR.kind(), kind)).unwrap();
         let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
         assert!(patch.load_into(&mut parts.controller).is_err(), "{kind}");
     }
@@ -699,9 +699,9 @@ fn bad_mapping_options_do_not_load() {
 fn labels_survive_load_and_save_exactly() {
     let text = r#"Patch(version: 1, modules: [
         (id: 1, kind: "core.math.multiply@1", label: Some("Bass filter")),
-        (id: 2, kind: "core.osc.sine@1", label: Some(" ")),
+        (id: 2, kind: "core.osc.oscillator@1", label: Some(" ")),
         (id: 3, kind: "future.effect@9", label: Some("Shimmer")),
-        (id: 4, kind: "core.osc.sine@1"),
+        (id: 4, kind: "core.osc.oscillator@1"),
         (id: 5, kind: "core.clock.transport@1"),
     ])"#;
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
@@ -732,7 +732,7 @@ fn labels_survive_load_and_save_exactly() {
 #[test]
 fn an_empty_label_loads_as_no_label() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 1, kind: "core.osc.sine@1", label: Some("")),
+        (id: 1, kind: "core.osc.oscillator@1", label: Some("")),
         (id: 2, kind: "future.effect@9", label: Some("")),
         (id: 3, kind: "core.clock.transport@1"),
     ])"#;

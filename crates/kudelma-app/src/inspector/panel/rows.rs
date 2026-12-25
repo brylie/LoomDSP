@@ -132,13 +132,19 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     }
     if !m.params.is_empty() {
         parts.push(section("Parameters", looks));
-        let pins = m
-            .params
-            .iter()
+        let grid_pins = m.grids.iter().map(|g| pin_count(None, g.exposure.as_ref()));
+        let pins = (m.params.iter())
             .map(|p| pin_count(None, p.exposure.as_ref()))
+            .chain(grid_pins)
             .max()
             .unwrap_or(0);
         let shown = Shown { pins, ..shown };
+        // A whole grid's row comes first (sub-patches.md, Without a drag).
+        if !m.grids.is_empty() {
+            let rows = m.grids.iter().map(|row| display_line(row, pins, looks));
+            let rows = col(rows).spacing(style::SPACE_GAP).width(Length::FILL);
+            parts.push(rows.key(super::super::ids::GRIDS));
+        }
         let rows = m
             .params
             .iter()
@@ -523,22 +529,7 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
     for row in rows {
         let keys = row.ui.keys();
         let kind = keys[keys.len() - 2].clone();
-        let drags = row.exposure.is_some();
-        let mut line = vec![label(
-            &row.label,
-            &row.label,
-            row.description.clone(),
-            drags,
-            row.drag_tip,
-            looks,
-        )];
-        line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
-        let element = Element::row(line)
-            .spacing(style::SPACE_GAP)
-            .align_y(Align::Center)
-            .width(Length::FILL)
-            .key(last(&row.ui))
-            .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()));
+        let element = display_line(row, count, looks);
         match groups.iter_mut().find(|(key, _)| *key == kind) {
             Some((_, rows)) => rows.push(element),
             None => groups.push((kind, vec![element])),
@@ -555,6 +546,21 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
             .key(super::super::ids::DISPLAYS)
             .access(Access::new(Role::Group, "Displays")),
     )
+}
+
+/// One row of display kind: its label, then its pins, `count` buttons wide,
+/// as a group named by the label.
+fn display_line(row: &DisplayRow, count: usize, looks: Looks) -> Element {
+    let drags = row.exposure.is_some();
+    let description = row.description.clone();
+    let mut line = vec![label(&row.label, &row.label, description, drags, row.drag_tip, looks)];
+    line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
+    Element::row(line)
+        .spacing(style::SPACE_GAP)
+        .align_y(Align::Center)
+        .width(Length::FILL)
+        .key(last(&row.ui))
+        .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()))
 }
 
 /// A row's pin column, keyed `expose`, for the end of its label line: the

@@ -92,7 +92,7 @@ fn a_chain_sits_on_one_row() {
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let saw = c.add_module(&osc::SAW).unwrap();
+    let saw = c.add_module(&osc::OSCILLATOR).unwrap();
     let svf = c.add_module(&filter::SVF).unwrap();
     c.connect_ports(
         note,
@@ -101,9 +101,14 @@ fn a_chain_sits_on_one_row() {
         input!(phase::PHASE, "pitch"),
     )
     .unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
-        .unwrap();
-    c.connect_ports(saw, output!(osc::SAW, "out"), svf, input!(filter::SVF, "in"))
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        saw,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(saw, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "in"))
         .unwrap();
     c.commit().unwrap();
     let p = place(c);
@@ -148,7 +153,7 @@ fn the_audio_output_goes_last() {
     let note = c.add_module(&midi::NOTE_IN).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let saw = c.add_module(&osc::SAW).unwrap();
+    let saw = c.add_module(&osc::OSCILLATOR).unwrap();
     c.connect_ports(note, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(
@@ -158,8 +163,13 @@ fn the_audio_output_goes_last() {
         input!(phase::PHASE, "pitch"),
     )
     .unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
-        .unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        saw,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let p = place(c);
     for id in [note, phase, saw] {
@@ -287,7 +297,7 @@ fn a_tile_with_no_target_goes_last() {
     let transport = c.add_module(&transport::TRANSPORT).unwrap();
     let note = c.add_module(&midi::NOTE_IN).unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let saw = c.add_module(&osc::SAW).unwrap();
+    let saw = c.add_module(&osc::OSCILLATOR).unwrap();
     c.connect_ports(
         note,
         output!(midi::NOTE_IN, "pitch"),
@@ -295,8 +305,13 @@ fn a_tile_with_no_target_goes_last() {
         input!(phase::PHASE, "pitch"),
     )
     .unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
-        .unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        saw,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     c.commit().unwrap();
     let p = place(c);
     assert!(transport.0 < note.0);
