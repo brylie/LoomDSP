@@ -310,19 +310,28 @@ fn the_reach_and_the_cross_follow_the_live_curve() {
     };
     let value = FaceValue {
         curves: vec![crate::face::FaceCurve {
-            points: vec![[0.0, 0.5], [1.0, 0.5]],
+            points: vec![[0.0, 0.1], [1.0, 0.1]],
             ..Default::default()
         }],
         picture: crate::face::FacePicture::Transfer(picture),
         ..FaceValue::default()
     };
     let shapes = reach_marks(&layout, &value, [0.25, 0.75], true, &DARK);
-    // The white piece climbs with the live curve, from 0.25 up to 0.75.
-    let [_, _, _, height] = shapes[0].rect();
-    let rise = (layout.at(0.25, 0.25).y - layout.at(0.75, 0.75).y).abs();
+    // The white piece runs along the live curve, from (0.25, 0.25) to
+    // (0.75, 0.75), so its middle is the live curve's at 0.5, well above
+    // the set curve's, at 0.1.
+    let [x, y, width, height] = shapes[0].rect();
+    let (middle, live, set) = (y + height * 0.5, layout.at(0.5, 0.5), layout.at(0.5, 0.1));
     assert!(
-        height >= rise,
-        "the white lies on the flat set curve: {height} < {rise}"
+        (x + width * 0.5 - live.x).abs() < 0.01,
+        "{x} {width} against {}",
+        live.x
+    );
+    assert!(
+        (middle - live.y).abs() < 0.01,
+        "the white is at {middle}, not on the live curve at {}; the set curve is at {}",
+        live.y,
+        set.y
     );
     // The cross's two bars are centred on the live cross.
     let at = layout.at(0.5, 0.9);
