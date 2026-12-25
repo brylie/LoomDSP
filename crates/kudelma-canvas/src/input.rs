@@ -1638,9 +1638,8 @@ enum Interaction {
         /// and the choices' places (module-faces.md, A choice as a
         /// handle's twin).
         choice: Option<face_input::ChoiceDrag>,
-        /// For a handle with a track: where the handle and the pointer
-        /// were across the plot at the press (module-faces.md, The bells
-        /// form).
+        /// For a handle with a track: where it and the pointer were at the
+        /// press, across the plot (module-faces.md, The bells form).
         track: Option<face_input::TrackDrag>,
     },
     Turning {
