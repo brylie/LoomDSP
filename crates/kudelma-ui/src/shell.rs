@@ -256,6 +256,11 @@ impl<M> Services<M> for NoServices {
 pub struct Options<M> {
     /// Its inside, in logical pixels.
     pub size: Size,
+    /// The app's ID on a Linux desktop, which sets the Wayland app ID and
+    /// the X11 window class. It must be the name of the app's `.desktop`
+    /// file, or the desktop shows the window as a second app with no icon.
+    /// Other systems take the ID from the app's own file and ignore this.
+    pub app_id: Option<&'static str>,
     /// The messages of the first turn, in order: the app's way to start
     /// work before anything else happens, since there is no waker before
     /// the window exists.
@@ -410,7 +415,7 @@ where
         let Some(app) = self.start.take() else {
             return Ok(());
         };
-        let attributes = steps::attributes(&app.window(), self.options.size);
+        let attributes = steps::attributes(&app.window(), self.options.size, self.options.app_id);
         let window = Arc::new(
             event_loop
                 .create_window(attributes)

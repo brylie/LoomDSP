@@ -12,7 +12,7 @@ use kudelma_ui_core::{Key, Modifiers};
 fn changed() -> Ui {
     let mut app = app();
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     assert!(app.unsaved());
@@ -187,7 +187,7 @@ fn a_failed_save_stays_and_says_why() {
 fn a_question_that_replaces_another_takes_the_focus() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     // The patch's own file is now a folder, so the save cannot write it.
@@ -482,7 +482,7 @@ fn rows_still_reach_a_browser_under_the_question() {
     let _ = app.rig.store.save(preferences);
     let _ = app.send(AppMessage::File(FileAction::Browse));
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     let _ = app.send(AppMessage::File(FileAction::Close));
@@ -639,7 +639,7 @@ fn a_draft_is_in_the_file_the_questions_save_writes() {
 fn a_question_holds_presses_on_the_toolbar_and_the_canvas() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     ui.send(AppMessage::File(FileAction::Close));

@@ -155,7 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, route, seq, time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, route, seq,
+    time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -193,7 +194,7 @@ const DELAY: &[Case] = &[
         &[("mode", Choice("Shimmer")), ("feedback", Number(0.5))],
     )
     .focused("feedback"),
-    Case::of("Spread 100%", &[("spread", Number(1.0))]),
+    Case::of("Ping-pong Off", &[("spread", Number(0.0))]),
     Case::of("60 BPM", &[]).at(60.0),
     Case::of("180 BPM", &[]).at(180.0),
     Case::of(
@@ -249,6 +250,20 @@ const LFO: &[Case] = &[
     // The 4-unit boxes keep their units (designer, 2026-12-21).
     Case::of("Rate 0.95 Hz focused", &[("rate", Number(0.95))]).control("rate"),
     Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
+];
+
+/// The Oscillator's cases: Pulse with Width moved, and at its end. The sheet
+/// draws each shape by itself. Width hides on all but Pulse.
+const OSCILLATOR: &[Case] = &[
+    Case::of(
+        "Pulse, Width 25%",
+        &[("shape", Choice("Pulse")), ("width", Number(0.25))],
+    ),
+    Case::of(
+        "Pulse, Width focused",
+        &[("shape", Choice("Pulse")), ("width", Number(0.99))],
+    )
+    .control("width"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -366,7 +381,8 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
+    (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -388,6 +404,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
+    (&osc::OSCILLATOR, OSCILLATOR),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
@@ -602,6 +619,23 @@ const HOLD: &[Case] = &[
 const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
+
+/// Scale's cases: its handle near 0 and at both ends, then with an
+/// output past the end, whose arrow keeps clear of the handle, and off it
+/// (module-faces.md, The number line's handles).
+const SCALE: &[Case] = &[
+    Case::of("Offset 0.1", &[("offset", Number(0.1))]),
+    Case::of("Offset \u{2212}1", &[("offset", Number(-1.0))]),
+    Case::of("Offset 1", &[("offset", Number(1.0))]),
+    Case::of(
+        "Offset 1, input 0.5: the output is past the end",
+        &[("offset", Number(1.0))],
+    )
+    .holding("in", 0.5),
+    Case::of("Offset 0.3, input 0.5", &[("offset", Number(0.3))]).holding("in", 0.5),
+    Case::of("Depth 0.1, input \u{2212}0.9", &[("depth", Number(0.1))]).holding("in", -0.9),
+    Case::of("Depth 0.1, input 0.9", &[("depth", Number(0.1))]).holding("in", 0.9),
+];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value
 /// both times, so the picture shows that the button shows what sounds.

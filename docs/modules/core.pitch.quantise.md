@@ -47,7 +47,7 @@ Snaps a pitch to the nearest note of a scale, and pulses when the note changes.
 Put a pitch through it to keep it in key. A slow random walk, an LFO, or a hand on a knob becomes a melody that only plays notes of the scale.
 
 - **Scale**: Patch follows the patch's [Scale and Tuning](core.pitch.scale.md) module, and changes key on the same sample it does. Own keeps a scale of its own, which ignores the patch's key but still uses the patch tuning. A patch with no Scale and Tuning module is 12 equal, with every note in.
-  The keys grid to edit Own's notes is not built yet, so they are set in the patch file. A new Own scale has every note on, so it snaps to every step of the tuning until its notes are edited.
+  With Own, the tile shows a keys grid. Click a note there to turn it on or off. A new Own scale has every note on, so it snaps to every step of the tuning until its notes are edited.
 - **Continuous** mode follows the input. A note changes only once the input has passed the midpoint to the next note by a tenth of the gap, so a pitch that wobbles on a midpoint does not flutter between two notes.
 - **On trigger** mode snaps the input on each rising edge of **Trigger** and holds it until the next. A key change between edges does not move the held note.
 - **Changed** fires when the output moves to another note. Cable it to an envelope's gate, and each new note plays. Notes then fall where the input crosses into a new note, not on the beat.
@@ -74,7 +74,7 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.random@1", params: {"mode": "Walk", "walk_size": 0.3, "glide": 0.4, "low": 0, "high": 0.1}),
         PatchModule(id: 4, kind: "core.pitch.quantise@1"),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.4}),
-        PatchModule(id: 6, kind: "core.osc.saw@1"),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 7, kind: "core.filter.multimode@2", params: {"cutoff": 1200, "resonance": 0.0765223}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.4}),
         PatchModule(id: 9, kind: "core.io.audio-out@1"),

@@ -11,7 +11,7 @@ second run changes nothing. A branch that merges main runs it again to type
 the calls that main brought.
 
 What it rewrites, in Rust files under `crates/`:
-- `c.add_module("core.osc.sine")` -> `c.add_module(&kudelma_modules::osc::SINE)`, and
+- `c.add_module("core.osc.oscillator")` -> `c.add_module(&kudelma_modules::osc::OSCILLATOR)`, and
   the same for `add_module_with_id(id, "…")`, `new_module("…")`, and
   `add_module(SINE.id)`.
 - `c.connect_named(a, "out", b, "in")` -> `c.connect_ports(a, output!(A, "out"), b, input!(B, "in"))`.
@@ -901,7 +901,7 @@ class File:
             out.append((im.start(), end, new))
             report.typed(self, f"{im.group(2)}_index")
 
-        # A module ID literal anywhere else: `"core.osc.sine"` -> `SINE.id`,
+        # A module ID literal anywhere else: `"core.osc.oscillator"` -> `OSCILLATOR.id`,
         # the same `&'static str`, now named through the descriptor.
         if can_name_modules(self.path):
             for lm in ID_LITERAL.finditer(self.text):

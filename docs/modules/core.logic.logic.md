@@ -61,7 +61,7 @@ Patch(
         PatchModule(id: 2, kind: "core.io.midi-note@1"),
         PatchModule(id: 3, kind: "core.logic.logic@1", params: {"mode": "And", "invert": "Off"}),
         PatchModule(id: 4, kind: "core.mod.envelope@1"),
-        PatchModule(id: 5, kind: "core.osc.sine@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 6, kind: "core.level.amplifier@1"),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],

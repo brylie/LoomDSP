@@ -221,6 +221,18 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: sh scripts/package-release.sh "$OS" "$ARCH"
 
+      # Installs the packed download into a temporary home, starts the app
+      # from its menu entry on a virtual screen, and uninstalls it.
+      - name: Check the Linux install
+        if: matrix.os == 'linux'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          sh scripts/ci-apt-install.sh desktop-file-utils libglib2.0-bin xvfb x11-utils \
+            mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6
+          sh scripts/check-linux-install.sh "dist/Kudelma-$VERSION-linux-$ARCH.tar.gz"
+
       # With the secrets set, the disk image and the app in it must both be
       # signed, notarised, and stapled. This catches a packaging script that
       # skipped a step, so a release never says "signed" about one that is not.

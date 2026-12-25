@@ -7,7 +7,7 @@
 //! [`kudelma_dsp::tape`].
 //!
 //! Each side's loop reads its buffer before it writes. What it reads is the
-//! wet signal and, crossed by Spread, the repeat that feeds back. Most modes
+//! wet signal and, crossed by Ping-pong, the repeat that feeds back. Most modes
 //! read with the main heads; Reverse reads with two heads that run backward,
 //! and Shimmer passes the main head's read through a pitch shifter. The write is
 //! the loop's input plus the feedback, through the mode's colour stage, then
@@ -169,7 +169,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     name: "Delay",
     category: "Effect",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides.",
+    description: "Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and ping-pongs the repeats.",
     inputs: &[stereo_port("in", "In", "The sound to echo.", Channels::Stereo)],
     outputs: &[stereo_port(
         "out",
@@ -184,7 +184,8 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             "Time mode",
             "Whether the time is set in seconds or as a note at the tempo.",
             &["Seconds", "Notes"],
-            0.0,
+            // Notes, so a new delay echoes in time with the transport.
+            1.0,
         ),
         ParamSpec {
             name: "time",
@@ -271,11 +272,17 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         .shown_when("mode", TAPPED),
         percent(
             "spread",
-            "Spread",
-            "0% keeps each side alone; 100% bounces the repeats from side to side.",
-            0.0,
+            "Ping-pong",
+            "Sends the repeats from side to side. Full is ping-pong: each repeat on the other side. \
+             Off keeps each side echoing into itself. In between, the repeats gather toward the middle.",
+            // Full, so a new delay's repeats bounce from side to side (rule 27).
+            1.0,
             0.01,
-        ),
+        )
+        // The ends are the two settings players use, so they read as words
+        // (delay-effect.md, rule 27).
+        .reads_zero_as("Off")
+        .reads_one_as("Full"),
         ParamSpec {
             name: "mix",
             label: "Mix",

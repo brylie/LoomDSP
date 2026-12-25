@@ -2,19 +2,17 @@
 //! 17): phase modulation in cycles, added after the own phase or a phase
 //! cable is chosen.
 
+use super::tests::{SHAPES, shape};
 use super::*;
 use crate::phase::PHASE;
 use crate::{level, phase};
 use kudelma_core::input;
 use kudelma_core::param;
 use kudelma_core::testing::run;
-use kudelma_dsp::oscillator as shape;
+use kudelma_dsp::oscillator as waves;
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 4_800;
-
-/// The four oscillators, which all take `phase_mod`.
-const OSCILLATORS: [&ModuleDescriptor; 4] = [&SINE, &SAW, &PULSE, &TRIANGLE];
 
 /// A new instance of `descriptor` at `RATE`, reset as the controller does.
 fn create(
@@ -37,11 +35,11 @@ fn create(
     module
 }
 
-/// Renders an oscillator in one call. `phase` and `phase_mod` are on cables when
+/// Renders the shape called `name` in one call. `phase` and `phase_mod` are on cables when
 /// given; otherwise they read their defaults: the own phase and 0.
-fn render(descriptor: &ModuleDescriptor, pitch: &[f32], phase: Option<&[f32]>, pm: Option<&[f32]>) -> Vec<f32> {
+fn render(name: &str, pitch: &[f32], phase: Option<&[f32]>, pm: Option<&[f32]>) -> Vec<f32> {
     let frames = pitch.len();
-    let mut module = create(descriptor, &[], frames);
+    let mut module = create(&OSCILLATOR, &[shape(name)], frames);
     let zeros = vec![0.0; frames];
     let mut out = vec![0.0; frames];
     run(
@@ -61,24 +59,25 @@ fn phase_of(pitch: &[f32]) -> Vec<f32> {
     process(&PHASE, &[], &[(input!(PHASE, "pitch"), pitch)], pitch.len())
 }
 
-/// The raw `kudelma_dsp` shape of `descriptor` read at `phases`, as the
+/// The raw `kudelma_dsp` shape called `name` read at `phases`, as the
 /// module reads it with nothing added: no `shift`, no `phase_mod`.
-fn raw_shape(descriptor: &ModuleDescriptor, phases: &[f32]) -> Vec<f32> {
-    let is = |oscillator: &ModuleDescriptor| core::ptr::eq(descriptor, oscillator);
-    if is(&SINE) {
-        phases.iter().map(|&p| shape::sine(p)).collect()
-    } else if is(&SAW) {
-        let mut saw = shape::Saw::new();
-        phases.iter().map(|&p| saw.tick(saw_table(), p)).collect()
-    } else if is(&PULSE) {
-        let mut pulse = shape::Pulse::new();
-        pulse.reset(0.5);
-        phases.iter().map(|&p| pulse.tick(saw_table(), p, 0.5)).collect()
-    } else if is(&TRIANGLE) {
-        let mut triangle = shape::Triangle::new();
-        phases.iter().map(|&p| triangle.tick(p)).collect()
-    } else {
-        unreachable!("not an oscillator: {}", descriptor.id)
+fn raw_shape(name: &str, phases: &[f32]) -> Vec<f32> {
+    match name {
+        "Sine" => phases.iter().map(|&p| waves::sine(p)).collect(),
+        "Triangle" => {
+            let mut triangle = waves::Triangle::new();
+            phases.iter().map(|&p| triangle.tick(p)).collect()
+        }
+        "Saw" => {
+            let mut saw = waves::Saw::new();
+            phases.iter().map(|&p| saw.tick(saw_table(), p)).collect()
+        }
+        "Pulse" => {
+            let mut pulse = waves::Pulse::new();
+            pulse.reset(0.5);
+            phases.iter().map(|&p| pulse.tick(saw_table(), p, 0.5)).collect()
+        }
+        _ => unreachable!("not a shape: {name}"),
     }
 }
 
@@ -106,16 +105,16 @@ fn unplugged_pm_changes_no_bit() {
     let pitch = gliding_pitch();
     let own = phase_of(&pitch);
     let cable: Vec<f32> = (0..FRAMES).map(|i| 2.5 - i as f32 * 0.0137).collect();
-    for descriptor in OSCILLATORS {
+    for name in SHAPES {
         assert_bits(
-            &format!("{} on its own phase", descriptor.id),
-            &render(descriptor, &pitch, None, None),
-            &raw_shape(descriptor, &own),
+            &format!("{name} on its own phase"),
+            &render(name, &pitch, None, None),
+            &raw_shape(name, &own),
         );
         assert_bits(
-            &format!("{} on a phase cable", descriptor.id),
-            &render(descriptor, &pitch, Some(&cable), None),
-            &raw_shape(descriptor, &cable),
+            &format!("{name} on a phase cable"),
+            &render(name, &pitch, Some(&cable), None),
+            &raw_shape(name, &cable),
         );
     }
 }
@@ -196,8 +195,8 @@ fn level_scaled(signal: &[f32], factor: f32) -> Vec<f32> {
 #[test]
 fn a_quarter_cycle_of_pm_reads_the_top_and_the_bottom() {
     let pitch = vec![0.0; 8];
-    let up = render(&SINE, &pitch, None, Some(&[0.25; 8]));
-    let down = render(&SINE, &pitch, None, Some(&[-0.25; 8]));
+    let up = render("Sine", &pitch, None, Some(&[0.25; 8]));
+    let down = render("Sine", &pitch, None, Some(&[-0.25; 8]));
     assert!(up[0] > 0.9999, "phase_mod 0.25 at frame 0: {}", up[0]);
     assert!(down[0] < -0.9999, "phase_mod -0.25 at frame 0: {}", down[0]);
 }
@@ -224,11 +223,11 @@ fn pm_is_a_phase_shift_in_front_bit_for_bit() {
         ],
         FRAMES,
     );
-    for descriptor in OSCILLATORS {
+    for name in SHAPES {
         assert_bits(
-            descriptor.id,
-            &render(descriptor, &pitch, None, Some(&pm)),
-            &render(descriptor, &pitch, Some(&shifted), None),
+            name,
+            &render(name, &pitch, None, Some(&pm)),
+            &render(name, &pitch, Some(&shifted), None),
         );
     }
 }
@@ -247,20 +246,20 @@ fn edges_are_smoothed_at_the_net_speed() {
     let forward = scaled(&phase, 3.0);
     let backward_pm = reversed(&scaled(&phase, 4.0));
     let backward = reversed(&scaled(&phase, 3.0));
-    for descriptor in [&SAW, &PULSE, &TRIANGLE] {
-        for (name, pm, cable) in [
+    for name in ["Saw", "Pulse", "Triangle"] {
+        for (way, pm, cable) in [
             ("forward", &forward_pm, &forward),
             ("backward", &backward_pm, &backward),
         ] {
-            let got = render(descriptor, &pitch, None, Some(pm));
-            let want = render(descriptor, &pitch, Some(cable), None);
+            let got = render(name, &pitch, None, Some(pm));
+            let want = render(name, &pitch, Some(cable), None);
             let (worst, at) = got
                 .iter()
                 .zip(&want)
                 .enumerate()
                 .map(|(i, (g, w))| ((g - w).abs(), i))
                 .fold((0.0f32, 0), |a, b| if b.0 > a.0 { b } else { a });
-            assert!(worst < 1e-4, "{} {name}: {worst} at frame {at}", descriptor.id);
+            assert!(worst < 1e-4, "{name} {way}: {worst} at frame {at}");
         }
     }
 }
@@ -301,9 +300,9 @@ fn a_sine_under_pm_has_bessel_sidebands() {
     let frames = PERIOD * 10;
     let exact = |k: usize| -> Vec<f32> { (0..frames).map(|n| ((n * k) % PERIOD) as f32 / PERIOD as f32).collect() };
     let pitch = vec![0.0; frames];
-    let modulator = render(&SINE, &pitch, Some(&exact(1)), None);
+    let modulator = render("Sine", &pitch, Some(&exact(1)), None);
     let pm = level_scaled(&modulator, 0.1);
-    let carrier = render(&SINE, &pitch, Some(&exact(4)), Some(&pm));
+    let carrier = render("Sine", &pitch, Some(&exact(4)), Some(&pm));
     // 1,200 Hz is bin 40 of 1,600 frames, and 300 Hz is bin 10.
     let index = std::f64::consts::TAU * 0.1;
     for (k, bins) in [(0, vec![40]), (1, vec![30, 50]), (2, vec![20, 60])] {
@@ -326,7 +325,7 @@ fn a_sine_under_pm_has_bessel_sidebands() {
 /// and Scale.
 fn modulator_at_four_times(pitch: &[f32]) -> Vec<f32> {
     let four = scaled(&phase_of(pitch), 4.0);
-    level_scaled(&render(&SINE, pitch, Some(&four), None), 0.3)
+    level_scaled(&render("Sine", pitch, Some(&four), None), 0.3)
 }
 
 /// The pitch holds under deep PM: at 48 kHz, a Sine at 300 Hz with a `phase_mod`
@@ -337,13 +336,13 @@ fn pm_keeps_the_period() {
     const PERIOD: usize = 160;
     let pitch = vec![pitch_of(300.0); FRAMES];
     let modulator = modulator_at_four_times(&pitch);
-    let modulated = render(&SINE, &pitch, None, Some(&modulator));
+    let modulated = render("Sine", &pitch, None, Some(&modulator));
     for n in PERIOD..FRAMES {
         let step = (modulated[n] - modulated[n - PERIOD]).abs();
         assert!(step < 1e-4, "frame {n}: {step} from the period before");
     }
     let wobbled: Vec<f32> = pitch.iter().zip(&modulator).map(|(p, m)| p + m).collect();
-    let fm = render(&SINE, &wobbled, None, None);
+    let fm = render("Sine", &wobbled, None, None);
     assert!(
         (PERIOD..FRAMES).any(|n| (fm[n] - fm[n - PERIOD]).abs() > 0.1),
         "into pitch, the period breaks"
@@ -363,8 +362,8 @@ fn a_dc_pm_keeps_the_count_of_cycles() {
     const PERIOD: usize = 160;
     let pitch = vec![pitch_of(300.0); FRAMES];
     let (from, to) = (PERIOD / 2, PERIOD / 2 + PERIOD * 25);
-    let plain = render(&SINE, &pitch, None, None);
-    let turned = render(&SINE, &pitch, None, Some(&vec![0.3; FRAMES]));
+    let plain = render("Sine", &pitch, None, None);
+    let turned = render("Sine", &pitch, None, Some(&vec![0.3; FRAMES]));
     assert_eq!(upward_crossings(&plain, from, to), 25);
     assert_eq!(upward_crossings(&turned, from, to), 25);
 }
@@ -377,7 +376,7 @@ fn a_dc_pm_keeps_the_count_of_cycles() {
 fn values_that_are_not_finite() {
     let pitch = vec![0.0; FRAMES];
     for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-        let out = render(&SINE, &pitch, Some(&vec![bad; FRAMES]), Some(&vec![0.25; FRAMES]));
+        let out = render("Sine", &pitch, Some(&vec![bad; FRAMES]), Some(&vec![0.25; FRAMES]));
         assert!(out.iter().all(|&v| v == 0.0), "a phase cable of {bad}");
     }
     let pm: Vec<f32> = (0..FRAMES)
@@ -389,15 +388,11 @@ fn values_that_are_not_finite() {
         })
         .collect();
     let pitch = gliding_pitch();
-    for descriptor in OSCILLATORS {
-        let out = render(descriptor, &pitch, None, Some(&pm));
-        assert!(out.iter().all(|v| v.is_finite()), "{}: finite", descriptor.id);
-        let plain = render(descriptor, &pitch, None, None);
-        assert_bits(
-            &format!("{} after the bad values", descriptor.id),
-            &out[1_304..],
-            &plain[1_304..],
-        );
+    for name in SHAPES {
+        let out = render(name, &pitch, None, Some(&pm));
+        assert!(out.iter().all(|v| v.is_finite()), "{name}: finite");
+        let plain = render(name, &pitch, None, None);
+        assert_bits(&format!("{name} after the bad values"), &out[1_304..], &plain[1_304..]);
     }
 }
 
@@ -433,18 +428,17 @@ fn skipping_a_zero_pm_changes_no_bit() {
     at_the_end[FRAMES - 1] = 0.125;
     let mut at_the_start = zeros.clone();
     at_the_start[0] = 0.125;
-    for descriptor in OSCILLATORS {
+    for name in SHAPES {
         for phase in [None, Some(cable.as_slice())] {
-            let name = format!(
-                "{} on {}",
-                descriptor.id,
+            let label = format!(
+                "{name} on {}",
                 if phase.is_some() { "a cable" } else { "its own phase" }
             );
-            let skipped = render(descriptor, &pitch, phase, Some(&zeros));
-            let summed = render(descriptor, &pitch, phase, Some(&at_the_end));
-            assert_bits(&name, &skipped[..FRAMES - 1], &summed[..FRAMES - 1]);
-            let summed = render(descriptor, &pitch, phase, Some(&at_the_start));
-            assert_bits(&name, &skipped[2..], &summed[2..]);
+            let skipped = render(name, &pitch, phase, Some(&zeros));
+            let summed = render(name, &pitch, phase, Some(&at_the_end));
+            assert_bits(&label, &skipped[..FRAMES - 1], &summed[..FRAMES - 1]);
+            let summed = render(name, &pitch, phase, Some(&at_the_start));
+            assert_bits(&label, &skipped[2..], &summed[2..]);
         }
     }
 }
@@ -464,24 +458,18 @@ fn the_skip_is_the_same_at_every_block_size() {
             _ => -0.0,
         })
     };
-    /// The pitch, phase, and phase modulation inputs of oscillator `$d`.
-    macro_rules! osc {
-        ($d:path) => {
-            (
-                &$d,
-                kudelma_core::input!($d, "pitch"),
-                kudelma_core::input!($d, "phase"),
-                kudelma_core::input!($d, "phase_mod"),
-            )
-        };
-    }
-    for (descriptor, pitch, phase, phase_mod) in [osc!(SINE), osc!(SAW), osc!(PULSE), osc!(TRIANGLE)] {
-        Harness::new(descriptor)
+    let (pitch, phase) = (input!(OSCILLATOR, "pitch"), input!(OSCILLATOR, "phase"));
+    let phase_mod = input!(OSCILLATOR, "phase_mod");
+    for name in SHAPES {
+        let (key, number) = shape(name);
+        Harness::new(&OSCILLATOR)
+            .param(key, number)
             .frames(2_000)
             .input(pitch, Signal::constant(0.05))
             .input(phase_mod, pm())
             .check_block_sizes();
-        Harness::new(descriptor)
+        Harness::new(&OSCILLATOR)
+            .param(key, number)
             .frames(2_000)
             .input(phase, Signal::from_fn(|frame| 2.5 - frame as f32 * 0.0137))
             .input(phase_mod, pm())

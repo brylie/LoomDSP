@@ -34,9 +34,14 @@ fn with_library() -> Ui {
     ui
 }
 
-/// The UI ID of the library row for `path`.
+/// The UI ID of the library row for `path`, whose name holds the query.
 fn library_row(path: &str) -> UiId {
     list_id().with("library").with(path)
+}
+
+/// The UI ID of the library row for `path`, whose whole name is the query.
+fn exact_row(path: &str) -> UiId {
+    list_id().with("library-exact").with(path)
 }
 
 /// The browser's model.
@@ -190,7 +195,7 @@ fn the_highlighted_row_scrolls_into_view() {
 #[test]
 fn a_right_press_opens_a_library_rows_menu() {
     let mut ui = with_library();
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     let at = centre(&mut ui, &row);
     ui.move_to(at);
     click(&mut ui, kudelma_ui_core::PointerButton::Right);
@@ -260,7 +265,7 @@ fn typing_closes_the_menu_and_reaches_the_field() {
 fn the_menu_is_under_its_row_and_hover_keeps_the_focus() {
     let mut ui = with_library();
     tap(&mut ui, Key::ContextMenu);
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     let under = bounds(&mut ui, &row);
     let menu = bounds(&mut ui, &menu_id(&row));
     assert_eq!((menu.x, menu.y), (under.x, under.y + under.height));
@@ -283,7 +288,7 @@ fn a_screen_reader_finds_the_dialog_the_field_and_the_list_box() {
     let field = tree.node_by_id(&search_id());
     assert_eq!(field.role(), accesskit::Role::TextInput);
     assert!(field.is_focused());
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     assert_eq!(field.active_descendant(), Some(&row));
     let list = tree.node_by_id(&list_id());
     assert_eq!(list.role(), accesskit::Role::ListBox);
@@ -300,7 +305,7 @@ fn a_screen_reader_finds_the_dialog_the_field_and_the_list_box() {
 #[test]
 fn show_context_menu_opens_the_menu_on_its_item() {
     let mut ui = with_library();
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     ui.a11y_action(&row, accesskit::Action::ShowContextMenu);
     assert_eq!((model(&ui).menu, model(&ui).menu_highlight), (Some(0), Some(0)));
     let tree = ui.a11y_tree();

@@ -18,7 +18,7 @@ use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
-use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
+use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId, Waiting};
 
 /// The most notes the list keeps (note effects, Note hold).
 pub(crate) const HELD: usize = 32;
@@ -165,12 +165,11 @@ struct Held {
     end: Option<u64>,
     /// Its `factor`, read on its rise, for Scaled.
     factor: f64,
-    /// Its end has come, and `hold` or `latch` keeps it.
+    /// Its end has come, and `hold` or `latch` keeps it: a copy of whether
+    /// `waiting` holds it, so the check each frame reads one bool.
     waiting: bool,
     /// It is kept by `latch`, not only by `hold`.
     latched: bool,
-    /// When it started waiting, so held notes end in that order.
-    serial: u64,
 }
 
 /// Note hold's state, all fixed-size (hard rule 1).
@@ -191,8 +190,10 @@ struct Hold {
     notes: [Option<Held>; HELD],
     /// The frames since the module started.
     now: u64,
-    /// Counts the notes that start waiting.
-    serial: u64,
+    /// The notes whose end has come while `hold` or `latch` keeps them, in
+    /// the order they started waiting: the rule MIDI Note's sustain pedal
+    /// shares (polyphony.md, The sustain pedal).
+    waiting: Waiting<HELD>,
 }
 
 impl Hold {
@@ -270,7 +271,7 @@ impl Hold {
             mode: Self::default_of(Self::MODE) as usize,
             notes: [None; HELD],
             now: 0,
-            serial: 0,
+            waiting: Waiting::default(),
         }
     }
 
@@ -300,6 +301,7 @@ impl Hold {
     /// Ends note `slot` on the allocator and forgets it.
     fn end(&mut self, slot: usize) {
         if let Some(held) = self.notes[slot].take() {
+            self.waiting.stop(held.id);
             self.writer.allocator().note_off(held.id);
         }
     }
@@ -310,17 +312,17 @@ impl Hold {
         if hold {
             return;
         }
-        let mut order = [0usize; HELD];
-        let mut count = 0;
-        for (slot, held) in self.notes.iter().enumerate() {
-            if held.is_some_and(|h| h.waiting && !h.latched) {
-                order[count] = slot;
-                count += 1;
+        loop {
+            let notes = &self.notes;
+            let Some(id) = self
+                .waiting
+                .next_free(|id| notes.iter().flatten().any(|h| h.id == id && h.latched))
+            else {
+                break;
+            };
+            if let Some(slot) = self.notes.iter().position(|h| h.is_some_and(|h| h.id == id)) {
+                self.end(slot);
             }
-        }
-        order[..count].sort_unstable_by_key(|&slot| self.notes[slot].map_or(0, |h| h.serial));
-        for &slot in &order[..count] {
-            self.end(slot);
         }
     }
 
@@ -393,13 +395,15 @@ impl Module for Hold {
                     continue;
                 }
                 if hold || latch_on {
-                    self.serial += 1;
                     self.notes[slot] = Some(Held {
                         waiting: true,
                         latched: latch_on,
-                        serial: self.serial,
                         ..held
                     });
+                    // The list is as long as `notes`, and each note waits
+                    // once, so no note gives its place.
+                    let given_up = self.waiting.start(held.id);
+                    debug_assert!(given_up.is_none());
                 } else {
                     self.end(slot);
                 }
@@ -448,6 +452,8 @@ impl Module for Hold {
                 for voice in (0..inputs).filter(|&v| edges.rises[v]) {
                     let id = NoteId(u64::from(self.reader.note(voice).pitch.to_bits()));
                     let slot = self.slot_for(id);
+                    // A note played again no longer waits.
+                    self.waiting.stop(id);
                     self.notes[slot] = Some(Held {
                         id,
                         input: Some(voice),
@@ -456,7 +462,6 @@ impl Module for Hold {
                         factor,
                         waiting: false,
                         latched: false,
-                        serial: 0,
                     });
                     let note = self.note_of(id, voice);
                     self.writer.allocator().note_on(note);
@@ -492,7 +497,7 @@ impl Module for Hold {
         self.hold = GateReader::new();
         self.notes = [None; HELD];
         self.now = 0;
-        self.serial = 0;
+        self.waiting.clear();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {

@@ -1256,10 +1256,13 @@ impl CanvasModel<'_> {
                         .last_click
                         .is_some_and(|(at, m, w, p)| m == module && w == widget && p == part && now - at < DOUBLE_CLICK)
                 });
-                // A button's second press is another press. Other controls
-                // reset to the default (panels.md, Interaction).
+                // A button's second press is another press, and a two-way
+                // box's second click another flip, so a double-click ends
+                // where it began (panel-widgets.md, Two-way box). Other
+                // controls reset to the default (panels.md, Interaction).
                 let button = matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Button));
-                if double && !button {
+                let flips = matches!(self.widget_kind(module, widget), Some(WidgetViewKind::TwoWay { .. }));
+                if double && !button && !flips {
                     state.last_click = None;
                     self.emit(
                         out,
@@ -1354,6 +1357,11 @@ impl CanvasModel<'_> {
                         Some(ChoiceClick::Set(module, widget, if position > 0.5 { 0.0 } else { 1.0 }))
                     }
                     Some(WidgetViewKind::Select { .. }) => Some(ChoiceClick::Open(module, widget)),
+                    // The other choice, with no list (panel-widgets.md,
+                    // Two-way box).
+                    Some(WidgetViewKind::TwoWay { .. }) => {
+                        Some(ChoiceClick::Set(module, widget, if position > 0.5 { 0.0 } else { 1.0 }))
+                    }
                     _ => None,
                 };
                 // Choice controls act on release, so a drag that starts on

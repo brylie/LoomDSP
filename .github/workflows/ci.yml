@@ -110,6 +110,10 @@ jobs:
       - name: Release tags
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s scripts/tests -p test_release_version.py
+      # install.sh writes into a player's own folders.
+      - name: Linux install script
+        if: ${{ !cancelled() }}
+        run: python -m unittest discover -s scripts/tests -p test_linux_install.py
       # Hard rule 6: the portable crates use no files, processes, threads,
       # or clocks.
       - name: Portable crates

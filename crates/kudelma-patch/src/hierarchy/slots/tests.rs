@@ -58,7 +58,7 @@ const EMPTY_SLOTS: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Empty slots"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1"))),
         PatchModule(id: 10, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.envelope@1"))),

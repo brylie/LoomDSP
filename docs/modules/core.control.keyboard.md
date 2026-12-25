@@ -74,7 +74,7 @@ Patch(
     metadata: Metadata(name: "Keys to Saw"),
     modules: [
         PatchModule(id: 1, kind: "core.control.keyboard@1", params: {"voices": 4, "mode": "Oldest"}),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),

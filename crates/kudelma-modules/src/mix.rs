@@ -572,10 +572,14 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "curve",
             label: "Curve",
-            description: "How the two signals share the mix: equal power, or linear.",
+            description: "How the two signals share the mix. Linear keeps the level of a sound blended with its own copy, \
+                          such as a dry sound and an effect. Equal power keeps the level of two unrelated sounds, or of \
+                          a dry sound and a long echo.",
             min: 0.0,
             max: 1.0,
-            default: 0.0,
+            // Linear: most crossfades blend a sound with its own processed
+            // copy, where equal power would rise 3 dB at the middle.
+            default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }

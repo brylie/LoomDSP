@@ -261,7 +261,7 @@ const MEMBERS: &str = r#"
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "core.phase.generator@1"),
                 PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
-                PatchModule(id: 4, kind: "core.osc.sine@1"),
+                PatchModule(id: 4, kind: "core.osc.oscillator@1"),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (2, "pitch")),

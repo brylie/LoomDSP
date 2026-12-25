@@ -5,7 +5,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Gallery panel"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 5000.0}, position: Some((320.0, 0.0))),
         PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((720.0, 0.0))),
         PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((720.0, 280.0))),

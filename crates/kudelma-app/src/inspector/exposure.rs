@@ -17,9 +17,6 @@ use kudelma_patch::{Hierarchy, ItemRef, Tile};
 #[cfg(test)]
 mod tests;
 
-/// A crossing grid's name where its panel gives it no caption.
-const GRID_NAME: &str = "Crossings";
-
 /// Why the buttons of a whole grid's part are off on its sub-patch tile
 /// (sub-patches.md, Exposing a whole crossing grid).
 pub(crate) const PART_OF_GRID: &str = "Part of a crossing grid";
@@ -123,10 +120,6 @@ impl App {
     }
 }
 
-/// Why a crossing grid's Expose is off, and what works instead.
-pub(crate) const GRID_NOT_YET: &str =
-    "A crossing grid can't be exposed yet. Expose one crossing from its row in the inspector";
-
 /// Expose or Unexpose for one widget, on one surface: one button for each
 /// item the widget shows, so two for an XY pad or a range.
 #[derive(Debug, Clone, PartialEq)]
@@ -221,8 +214,9 @@ impl App {
         };
         // A crossing grid is exposed whole or not at all, never as its
         // first level (sub-patches.md, Exposing a whole crossing grid).
-        if w.crossing_spec().is_some() {
-            return self.grid_exposure(tile, w.caption.filter(|c| !c.is_empty()).unwrap_or(GRID_NAME));
+        if let Some(spec) = w.crossing_spec() {
+            let caption = kudelma_patch::control_caption(d, spec.key);
+            return self.grid_exposure(tile, spec.key, caption, in_slot);
         }
         let rows = if let Some(main) = d.control_param(w, &node.params) {
             let second = w.second().and_then(|name| d.param_index(name));
@@ -275,20 +269,57 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// The grid's Expose, named for it and off, with the reason and the way
-    /// that works: one crossing from its own row. A tile with no surface
-    /// around it has none.
-    fn grid_exposure(&self, tile: u32, name: &str) -> Vec<WidgetExposure> {
-        let Some(mut row) = self.item_exposure(tile, 0, &ItemRef::param(name)) else {
+    /// The Expose or Unexpose of the whole grid `key`, captioned `caption`,
+    /// of the module tile `tile`, named for the grid: "Expose Crossings on
+    /// Voice". Its Unexpose names the grid's first part, which takes the
+    /// whole grid off. Off inside a slot. A tile with no surface around it
+    /// has none.
+    pub(super) fn grid_exposure(&self, tile: u32, key: &str, caption: &str, in_slot: bool) -> Vec<WidgetExposure> {
+        let hierarchy = &self.session.hierarchy;
+        let Some(mut row) = self.item_exposure(tile, 0, &ItemRef::control(key)) else {
             return Vec::new();
         };
-        row.name = None;
-        row.off = Some(GRID_NOT_YET);
+        if let Some(name) = &row.name {
+            let part = |(_, e): &(kudelma_patch::ItemIndex, &kudelma_patch::Exposed)| {
+                e.grid.as_ref().is_some_and(|g| g.name == *name)
+            };
+            let mut items = hierarchy.exposed_items(ModuleId(row.module));
+            row.index = items.find(part).map_or(row.index, |(at, _)| at.0);
+        }
+        if in_slot {
+            row.off = Some(kudelma_patch::CONTROL_IN_SLOT);
+        }
+        let named = row.name.clone().unwrap_or_else(|| caption.to_string());
         vec![WidgetExposure {
             rows: vec![row],
             own: false,
-            named: Some(name.to_string()),
+            named: Some(named),
         }]
+    }
+
+    /// [`App::widget_exposures`] for the whole grid `name` on the surface of
+    /// the sub-patch tile `tile`, whose part `part` the widget shows: its
+    /// Expose on the enclosing surface, then its Unexpose from the tile's
+    /// own, each for the whole grid. No grid is reached through a slot.
+    fn surface_grid_exposures(&self, tile: u32, part: usize, name: &str) -> Vec<WidgetExposure> {
+        let hierarchy = &self.session.hierarchy;
+        let mut outer = self.grid_exposure(tile, name, name, false);
+        let row = outer.first_mut().and_then(|exposure| exposure.rows.first_mut());
+        let surface = surface_names(hierarchy, ModuleId(tile), row);
+        let own = ExposureRow {
+            module: tile,
+            index: part,
+            name: Some(name.to_string()),
+            surface,
+            display: Some(ItemRef::control(name)),
+            off: None,
+        };
+        outer.push(WidgetExposure {
+            rows: vec![own],
+            own: true,
+            named: Some(name.to_string()),
+        });
+        outer
     }
 
     /// [`App::widget_exposures`] for a widget on a sub-patch tile's surface:
@@ -304,6 +335,9 @@ impl App {
         let Some(exposed) = hierarchy.exposed_item(instance, item) else {
             return Vec::new();
         };
+        if let Some(grid) = &exposed.grid {
+            return self.surface_grid_exposures(tile, item.0, &grid.name);
+        }
         let param = exposed.item.as_param().is_some();
         let mut outer = if param {
             self.exposure_row(tile, item.0, &exposed.name)

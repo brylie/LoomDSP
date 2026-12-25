@@ -116,7 +116,7 @@ fn one_module(fields: &str) -> String {
 /// clash, references to nothing, very large and very deep input.
 #[test]
 fn edge_cases_load_safely() {
-    let sine = "kind: \"core.osc.sine@1\"";
+    let sine = "kind: \"core.osc.oscillator@1\"";
     let mut cases: Vec<(String, bool)> = vec![
         (String::new(), false),
         ("Patch()".into(), false),
@@ -127,10 +127,10 @@ fn edge_cases_load_safely() {
         (one_module(&format!("id: 4294967295, {sine}")), false),
         (one_module(&format!("id: 4294967296, {sine}")), false),
         (one_module(&format!("id: 1, {sine}, params: {{\"level\": 1.0}}")), false),
-        (one_module("id: 1, kind: \"core.osc.sine\""), false),
+        (one_module("id: 1, kind: \"core.osc.oscillator\""), false),
         (one_module("id: 1, kind: \"@1\""), false),
-        (one_module("id: 1, kind: \"core.osc.sine@99999999999\""), false),
-        (one_module("id: 1, kind: \"core.osc.sine@0\""), true),
+        (one_module("id: 1, kind: \"core.osc.oscillator@99999999999\""), false),
+        (one_module("id: 1, kind: \"core.osc.oscillator@0\""), true),
         (
             one_module("id: 1, kind: \"core.filter.multimode@2\", params: {\"cutoff\": NaN, \"resonance\": inf}"),
             true,
@@ -251,7 +251,7 @@ const TOKENS: &[&str] = &[
     "true",
     "\"core.route.one-sample-delay@1\"",
     "\"core.io.audio-out@1\"",
-    "PatchModule(id: 4294967295, kind: \"core.osc.sine@1\"),",
+    "PatchModule(id: 4294967295, kind: \"core.osc.oscillator@1\"),",
     "PatchCable(from: (1, \"out\"), to: (1, \"in\")),",
 ];
 
