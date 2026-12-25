@@ -23,6 +23,7 @@ pub(crate) mod lamps;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
+pub(crate) mod state_space;
 pub(crate) mod taps;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
@@ -130,6 +131,14 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        // No readouts: the controls under it show every value
+        // (module-faces.md, The shape form).
+        FaceDraw::StateSpace(draw) => (
+            kudelma_canvas::Archetype::StateSpace {
+                signal: crate::scene::declared_signal(d, draw.view_at(values).x),
+            },
+            0,
+        ),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -309,6 +318,11 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
     }
 }
 
+/// What the state space face at `widget` of a module draws, if it is one.
+fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::StateDraw> {
+    d.panel.widgets.get(widget)?.face_spec()?.state_space()
+}
+
 /// The responses a face draws, by index in its responses: each patched
 /// output's, or the first when none is patched; or every response the mode
 /// has, for a face that draws them all (module-faces.md, Multimode Filter's responses).
@@ -422,6 +436,9 @@ pub(crate) fn value(
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
+        FaceDraw::StateSpace(draw) => {
+            return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
+        }
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -1025,7 +1042,8 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
-                | FaceDraw::TimeTrace(_) => false,
+                | FaceDraw::TimeTrace(_)
+                | FaceDraw::StateSpace(_) => false,
             })
     }
 
@@ -1151,17 +1169,20 @@ impl crate::App {
             .module(module)
             .and_then(|m| m.panel.widgets.get(widget))
             .and_then(|w| w.face())
-            .is_some_and(|face| face.measured)
+            .is_some_and(|face| face.draws_a_trace())
     }
 
-    /// A measured face's words, from its trace now: a time trace's lines'
-    /// readings, or a spectrum's peak.
+    /// The words of a face drawn from a trace, as it stands now: a time
+    /// trace's lines' readings, a state space's point, or a spectrum's peak.
     pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let d = node.descriptor;
         if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
             let mut words = time_trace::lines_words(d, draw.lines);
-            words.extend(self.time_trace_live_words(module, widget, node));
+            words.extend(self.trace_live_words(module, widget, node));
             return words;
+        }
+        if state_space_at(d, widget).is_some() {
+            return self.trace_live_words(module, widget, node);
         }
         let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
         spectrum_words(
@@ -1171,10 +1192,14 @@ impl crate::App {
         )
     }
 
-    /// A time trace's live words, from its trace now: each line's value or
-    /// peak and each lane's state (module-faces.md, The time trace).
-    pub(crate) fn time_trace_live_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
+    /// A time trace's or a state space's live words, from its trace now:
+    /// each line's value or peak and each lane's state, or where the point is
+    /// (module-faces.md, The time trace, The shape form).
+    pub(crate) fn trace_live_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let d = node.descriptor;
+        if let Some(draw) = state_space_at(d, widget) {
+            return state_space::live_words(d, &draw, &node.params, self.face_trace(module, widget));
+        }
         let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) else {
             return Vec::new();
         };
@@ -1192,7 +1217,8 @@ impl crate::App {
     /// second while motion is reduced.
     pub(crate) fn measured_text(&self, module: u32, widget: usize, node: &Node) -> String {
         let mut words = self.measured_words(module, widget, node);
-        if self.motion_reduced() {
+        // A state space's point steps, so it is no snapshot with an age.
+        if self.motion_reduced() && state_space_at(node.descriptor, widget).is_none() {
             words.push(format!("{}.", kudelma_canvas::Trace::SNAPSHOT_AGE));
             words.push(kudelma_canvas::Trace::REDUCED_MOTION.to_string());
         }
@@ -1270,8 +1296,8 @@ impl crate::App {
                 line.extend(self.measured_words(module, widget, node));
                 return Some(line.join(" "));
             }
-            FaceDraw::TimeTrace(_) => {
-                line.extend(self.time_trace_live_words(module, widget, node));
+            FaceDraw::TimeTrace(_) | FaceDraw::StateSpace(_) => {
+                line.extend(self.trace_live_words(module, widget, node));
                 if voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }

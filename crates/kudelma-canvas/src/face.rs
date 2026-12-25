@@ -21,6 +21,7 @@ pub(crate) mod handle;
 pub mod lamps;
 pub mod number_line;
 pub mod phase_ring;
+pub mod state_space;
 pub mod taps;
 pub mod time_trace;
 pub mod transfer;
@@ -131,6 +132,12 @@ pub enum Archetype {
         /// the face taller at its smallest.
         lane: bool,
     },
+    /// The still shape a system moves on, its path, and where it is now
+    /// (module-faces.md, The shape form).
+    StateSpace {
+        /// The colour of the output it draws across.
+        signal: kudelma_style::SignalRole,
+    },
 }
 
 impl Archetype {
@@ -152,6 +159,7 @@ impl Archetype {
             Self::Waveform => DARK.faces.min.waveform,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
+            Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
         }
     }
 
@@ -168,7 +176,8 @@ impl Archetype {
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Waveform
-            | Self::TimeTrace { .. } => 0,
+            | Self::TimeTrace { .. }
+            | Self::StateSpace { .. } => 0,
         }
     }
 }
@@ -215,6 +224,14 @@ pub struct FaceView {
 }
 
 impl FaceView {
+    /// True for a face whose picture, or the moving part of it, is a trace
+    /// the app sends from a probe: one that measures, and a state space's
+    /// path. A path is no snapshot of a measurement, so it never shows an
+    /// age or the no-signal words (module-faces.md, The shape form).
+    pub fn draws_a_trace(&self) -> bool {
+        self.measured || matches!(self.archetype, Archetype::StateSpace { .. })
+    }
+
     /// How many rows the legend takes.
     pub fn legend_rows(&self) -> u8 {
         u8::try_from(self.legend.len().div_ceil(LEGEND_COLUMNS)).unwrap_or(u8::MAX)
@@ -359,6 +376,9 @@ pub enum FacePicture {
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
     /// in the trace buffer, so the still picture is the well alone.
     TimeTrace,
+    /// A state space face's still shape; its path and its dot are in its
+    /// trace.
+    StateSpace(state_space::StatePicture),
 }
 
 /// One response curve.
@@ -506,6 +526,11 @@ impl FaceLayout {
                 layout.fits = false;
             }
         }
+        // A state space's two coordinates share one scale, so it is square,
+        // in the middle of its room (module-faces.md, The shape form).
+        if matches!(face.archetype, Archetype::StateSpace { .. }) {
+            layout.plot = crate::trace::square_in(layout.plot);
+        }
         // A transfer plot is read by its slopes, so it is square: the same
         // px per dB across and up, the 1:1 line at 45 degrees. The width
         // left over goes to equal margins (module-faces.md, The level form).
@@ -545,6 +570,7 @@ impl FaceLayout {
             | Archetype::Bar
             | Archetype::Lamps { .. }
             | Archetype::TimeTrace { .. }
+            | Archetype::StateSpace { .. }
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
             | Archetype::Chain
@@ -642,6 +668,7 @@ impl FaceLayout {
             | Archetype::Bar
             | Archetype::Lamps { .. }
             | Archetype::TimeTrace { .. }
+            | Archetype::StateSpace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::Body
@@ -881,6 +908,10 @@ pub(crate) fn build(
             return;
         }
         FacePicture::TimeTrace => return,
+        FacePicture::StateSpace(picture) => {
+            state_space::build(layout, picture, style, &mut Picture { shapes, lines, over });
+            return;
+        }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
@@ -1117,7 +1148,8 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Chain(_)
         | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
-        | FacePicture::TimeTrace => Vec::new(),
+        | FacePicture::TimeTrace
+        | FacePicture::StateSpace(_) => Vec::new(),
     }
 }
 

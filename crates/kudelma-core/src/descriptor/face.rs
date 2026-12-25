@@ -6,9 +6,11 @@
 
 mod contour;
 mod lamps;
+mod state;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -59,6 +61,10 @@ pub enum FaceKind {
     /// The last seconds of what goes in and what comes out: inputs faint,
     /// outputs bright, thresholds dashed (module-faces.md, The time trace).
     TimeTrace,
+    /// The State space archetype in its shape form: the still shape a
+    /// system moves on, the last stretch of its path, and where it is now
+    /// (module-faces.md, The shape form).
+    StateSpace,
 }
 
 impl FaceKind {
@@ -78,6 +84,7 @@ impl FaceKind {
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
+            Self::StateSpace => "state space",
         }
     }
 }
@@ -597,6 +604,10 @@ pub enum FaceDraw {
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
+    /// The still shape a system moves on, the last stretch of its path, and
+    /// where it is now (module-faces.md, The shape form). The path comes
+    /// from a paired probe on two of its outputs.
+    StateSpace(StateDraw),
 }
 
 /// What a level-form transfer face needs from its module (module-faces.md,
@@ -938,6 +949,7 @@ impl PartialEq for FaceDraw {
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
+            (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -953,7 +965,8 @@ impl PartialEq for FaceDraw {
                 | Self::Lamps(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
-                | Self::TimeTrace(_),
+                | Self::TimeTrace(_)
+                | Self::StateSpace(_),
                 _,
             ) => false,
         }
@@ -980,7 +993,8 @@ impl FaceDraw {
             | Self::Bar(_)
             | Self::Lamps(_)
             | Self::Waveform(_)
-            | Self::TimeTrace(_) => 0,
+            | Self::TimeTrace(_)
+            | Self::StateSpace(_) => 0,
         }
     }
 }
@@ -1001,7 +1015,8 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
-            | FaceDraw::TimeTrace(_) => None,
+            | FaceDraw::TimeTrace(_)
+            | FaceDraw::StateSpace(_) => None,
         }
     }
 
@@ -1009,6 +1024,14 @@ impl FaceSpec {
     pub const fn time_trace(&self) -> Option<TraceDraw> {
         match self.draws {
             FaceDraw::TimeTrace(draw) => Some(draw),
+            _ => None,
+        }
+    }
+
+    /// What a state space face draws in its shape form, if it is one.
+    pub const fn state_space(&self) -> Option<StateDraw> {
+        match self.draws {
+            FaceDraw::StateSpace(draw) => Some(draw),
             _ => None,
         }
     }
@@ -1036,7 +1059,8 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
-            | FaceDraw::TimeTrace(_) => &[],
+            | FaceDraw::TimeTrace(_)
+            | FaceDraw::StateSpace(_) => &[],
         }
     }
 

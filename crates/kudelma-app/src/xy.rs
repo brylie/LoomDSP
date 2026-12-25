@@ -48,6 +48,12 @@ pub struct XyTrace {
     state: VecDeque<(u64, [f32; 2])>,
     /// The number of the state point expected next.
     next_point: Option<u64>,
+    /// A state space face's path: a pair each time the point has moved
+    /// [`kudelma_core::STATE_PATH_STEP`], oldest first (module-faces.md, The
+    /// shape form, The path).
+    path: VecDeque<(u64, [f32; 2])>,
+    /// The most pairs `path` keeps; 0 for a scope.
+    path_points: usize,
 }
 
 impl XyTrace {
@@ -63,6 +69,8 @@ impl XyTrace {
             next: None,
             state: VecDeque::with_capacity(MAX_POINTS),
             next_point: None,
+            path: VecDeque::new(),
+            path_points: 0,
         }
     }
 
@@ -87,6 +95,16 @@ impl XyTrace {
         self.stride = stride;
     }
 
+    /// Sets a state space face's path before chunks arrive: the window it
+    /// covers, in frames, and the most points it keeps.
+    pub fn set_path(&mut self, frames: usize, most: usize) {
+        self.window = frames as u64;
+        self.stride = 0;
+        self.long.clear();
+        self.path_points = most;
+        self.path.drain(..self.path.len().saturating_sub(most));
+    }
+
     /// Adds a chunk. If chunks were lost in between, the old pairs are dropped:
     /// a line across the gap would show a shape that is not in the signal.
     pub fn push(&mut self, chunk: &PairChunk) {
@@ -97,12 +115,16 @@ impl XyTrace {
         if self.next.is_some_and(|next| next != chunk.frame) {
             self.pairs.clear();
             self.long.clear();
+            self.path.clear();
         }
         let next = chunk.frame + u64::from(chunk.len);
         self.next = Some(next);
         self.pairs.extend((chunk.frame..).zip(chunk.pairs()));
         let excess = self.pairs.len().saturating_sub(self.capacity);
         self.pairs.drain(..excess);
+        if self.path_points > 0 {
+            self.push_path(chunk, next);
+        }
         if self.stride > 0 {
             for kept in (chunk.frame..)
                 .zip(chunk.pairs())
@@ -157,7 +179,6 @@ impl XyTrace {
         // wake the UI for a still signal.
         let newest = self.next.unwrap_or(0).saturating_sub(1) / every * every;
         let since = newest.saturating_sub((frames / every - 1) * every);
-        let drawable = |pair: &[f32; 2]| !pair[0].is_nan() && !pair[1].is_nan();
         let window_start = self.next.unwrap_or(0).saturating_sub(frames);
         if !self.pairs.is_empty()
             && self
@@ -215,7 +236,6 @@ impl XyTrace {
     fn state_trace(&self, frames: u64, range: f32, centre: f32, rotate: bool, full: bool) -> kudelma_canvas::Trace {
         let newest = self.state.back().map_or(0, |(frame, _)| *frame);
         let start = newest.saturating_sub(frames);
-        let drawable = |pair: &[f32; 2]| !pair[0].is_nan() && !pair[1].is_nan();
         let window = || self.state.iter().filter(|(frame, _)| *frame >= start);
         if window().next().is_some() && window().all(|(_, pair)| !drawable(pair)) {
             return kudelma_canvas::Trace {
@@ -240,7 +260,6 @@ impl XyTrace {
     /// store's pairs in the window, at most [`MAX_POINTS`] of the newest.
     fn long_trace(&self, frames: u64, range: f32, centre: f32, rotate: bool, full: bool) -> kudelma_canvas::Trace {
         let start = self.next.unwrap_or(0).saturating_sub(frames);
-        let drawable = |pair: &[f32; 2]| !pair[0].is_nan() && !pair[1].is_nan();
         let window = || self.long.iter().filter(|(frame, _)| *frame >= start);
         if window().next().is_some() && window().all(|(_, pair)| !drawable(pair)) {
             return kudelma_canvas::Trace {
@@ -264,6 +283,57 @@ impl XyTrace {
             ..kudelma_canvas::Trace::default()
         }
     }
+}
+
+impl XyTrace {
+    /// Adds a chunk to the path: each pair that is far enough from the last
+    /// one kept. A kept pair never changes, so the path does not shimmer as
+    /// the point moves on.
+    fn push_path(&mut self, chunk: &PairChunk, next: u64) {
+        for (frame, pair) in (chunk.frame..).zip(chunk.pairs()) {
+            let far = self
+                .path
+                .back()
+                .is_none_or(|&(_, [x, y])| (pair[0] - x).hypot(pair[1] - y) >= kudelma_core::STATE_PATH_STEP);
+            if drawable(&pair) && far {
+                if self.path.len() >= self.path_points {
+                    self.path.pop_front();
+                }
+                self.path.push_back((frame, pair));
+            }
+        }
+        let start = next.saturating_sub(self.window);
+        while self.path.front().is_some_and(|(frame, _)| *frame < start) {
+            self.path.pop_front();
+        }
+    }
+
+    /// A state space face's path: the pairs it keeps, then the newest pair,
+    /// kept or not, so the dot at its end moves smoothly. A system at rest is
+    /// a point and not a silence, so it still draws (module-faces.md, The
+    /// shape form).
+    pub fn path(&self, range: f32, centre: f32) -> kudelma_canvas::Trace {
+        let newest = self
+            .pairs
+            .iter()
+            .rev()
+            .map(|(_, pair)| pair)
+            .find(|pair| drawable(pair));
+        let points: Vec<[f32; 2]> = (self.path.iter().map(|(_, pair)| pair))
+            .chain(newest)
+            .map(|&pair| point(pair, range, centre, false))
+            .collect();
+        kudelma_canvas::Trace {
+            invalid: points.is_empty() && !self.pairs.is_empty(),
+            points,
+            ..kudelma_canvas::Trace::default()
+        }
+    }
+}
+
+/// False for a pair that is not a number, which has no place in the frame.
+fn drawable(pair: &[f32; 2]) -> bool {
+    !pair[0].is_nan() && !pair[1].is_nan()
 }
 
 /// One pair as a point on the frame. Rotation comes before clamping, so a

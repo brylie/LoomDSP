@@ -545,7 +545,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
 }
 
 /// The signal a module's output declares, or audio for one it does not have.
-fn declared_signal(d: &ModuleDescriptor, output: &str) -> SignalRole {
+pub(crate) fn declared_signal(d: &ModuleDescriptor, output: &str) -> SignalRole {
     d.outputs
         .iter()
         .find(|port| port.name == output)
@@ -1246,7 +1246,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
-                    | kudelma_core::FaceDraw::TimeTrace(_),
+                    | kudelma_core::FaceDraw::TimeTrace(_)
+                    | kudelma_core::FaceDraw::StateSpace(_),
                 )
                 | None => {
                     continue;
@@ -2127,20 +2128,61 @@ pub struct XyOutput {
     pub time: f32,
     /// The value at each edge of the frame.
     pub range: f32,
-    /// True to turn the trace by 45 degrees.
     /// The value at the middle of the frame: 0, or 0.5 for a unipolar
     /// scope.
     pub centre: f32,
     /// True to draw each point as a dot, not a line through them.
     pub dots: bool,
+    /// True to turn the trace by 45 degrees.
     pub rotate: bool,
+    /// The most points of a state space face's path; `None` for a scope
+    /// (module-faces.md, The shape form).
+    pub path: Option<usize>,
+}
+
+/// The path a state space face at `widget` draws: its view's two outputs,
+/// from -1 to 1, over the time its cycles take at the rate the module is
+/// set to. A cable on the phase or the rate can move the point much faster,
+/// and the path then ends at its most points, so it is about as long as at
+/// the set rate. A map keeps a point for each cycle. `None` if the module lacks an output.
+fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget: (u32, usize)) -> Option<XyOutput> {
+    let d = node.descriptor;
+    let view = draw.view_at(&node.params);
+    let trail = draw.trail(&node.params);
+    let module = ModuleId(widget.0);
+    let output = |name: &str| {
+        let port = d.outputs.iter().position(|p| p.name == name)?;
+        Some(OutputRef { module, port })
+    };
+    Some(XyOutput {
+        widget,
+        source: crate::live::XySource::Ports {
+            x: output(view.x)?,
+            y: output(view.y)?,
+            y_input: None,
+        },
+        time: d
+            .param_index(trail.rate)
+            .and_then(|index| node.params.get(index).copied())
+            .map_or(kudelma_core::XY_LONGEST_TRAIL, |hz| trail.seconds(hz)),
+        range: 1.0,
+        centre: 0.0,
+        dots: view.dots,
+        rotate: false,
+        path: Some(if view.dots {
+            usize::from(view.cycles)
+        } else {
+            kudelma_core::STATE_PATH_POINTS
+        }),
+    })
 }
 
 /// The hover text of an XY scope of a module's state.
 const STATE_SCOPE_HOVER: &str =
     "The system's own state, before the sound is shaped: a dot for each step of a map, a line through a flow.";
 
-/// The XY scopes on these modules (panel-widgets.md, XY scope).
+/// The XY scopes on these modules, and the paths of their state space faces
+/// (panel-widgets.md, XY scope; module-faces.md, The shape form).
 pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
     let mut scopes = Vec::new();
     for &id in modules {
@@ -2151,6 +2193,10 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
         let param = |key: ParamKey, default: f32| key_value(node, key).unwrap_or(default);
         let module = ModuleId(id);
         for (index, w) in d.panel.widgets.iter().enumerate() {
+            if let Some(draw) = w.face_spec().and_then(|face| face.state_space()) {
+                scopes.extend(state_path(node, &draw, (id, index)));
+                continue;
+            }
             let WidgetKind::XyScope {
                 y,
                 trail,
@@ -2208,6 +2254,7 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 centre: if unipolar { 0.5 } else { 0.0 },
                 dots,
                 rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
+                path: None,
             });
         }
     }

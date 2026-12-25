@@ -488,9 +488,9 @@ impl Sheet {
                 ..driven.clone()
             });
         }
-        // A display shown only for some choices, such as Attractor's scope
-        // for Hénon, is seen at work too: one driven cell for each choice
-        // that shows a display the default hides.
+        // A display shown only for some choices, and a state space of
+        // another system, such as Attractor's Hénon, are seen at work too:
+        // one driven cell for each choice the default does not draw.
         for (param, value) in shown_choices(self.module) {
             let spec = &self.module.params[param];
             let mut patch = module_view::driven(self.module);
@@ -1106,7 +1106,8 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
 }
 
 /// The choices, other than the default, that show a display widget the
-/// default hides: each as its parameter's index and the choice's value.
+/// default hides, or another system on a state space face: each as its
+/// parameter's index and the choice's value.
 fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
     let mut found: Vec<(usize, f32)> = Vec::new();
     for shown in module.panel.widgets.iter().filter_map(|widget| widget.shown_when) {
@@ -1123,6 +1124,18 @@ fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
                 found.push((index, value));
             }
         }
+    }
+    let system = module
+        .face()
+        .filter(|(_, face)| face.state_space().is_some())
+        .and_then(|(_, face)| module.param_index(face.mode?));
+    if let Some(index) = system {
+        let spec = &module.params[index];
+        found.extend(
+            choices(spec)
+                .filter(|&value| value != spec.default)
+                .map(|value| (index, value)),
+        );
     }
     found
 }

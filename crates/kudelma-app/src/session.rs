@@ -172,6 +172,8 @@ pub(crate) struct PatchSession {
     pub(crate) line_step: crate::motion::Gate,
     /// The 250 ms boundaries the time traces' live words are said on.
     pub(crate) trace_words: crate::motion::Gate,
+    /// The 250 ms boundaries the state space faces' live words are said on.
+    pub(crate) path_words: crate::motion::Gate,
     /// The tempo the taps faces draw at, which a live change moves at most
     /// every 100 ms (module-faces.md, The taps face, Drawing).
     pub(crate) face_tempo: crate::faces::FaceTempo,
@@ -372,6 +374,7 @@ impl PatchSession {
             line_lasts: BTreeMap::new(),
             line_step: crate::motion::Gate::default(),
             trace_words: crate::motion::Gate::default(),
+            path_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             traces: kudelma_canvas::ScopeTraces::new(),

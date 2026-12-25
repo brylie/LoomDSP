@@ -38,10 +38,9 @@ A point that moves on a strange attractor, Lorenz's or Hénon's, and never repea
 
 ## Panel
 
-18 by 6 grid units.
+12 by 18 grid units.
 
-- XY scope: **X** (`x`) across, **Z** (`z`) up
-- XY scope: **X** (`x`) across, **Y** (`y`) up
+- State space face
 - Select: **System** (`system`)
 - Knob: **Rate** (`rate`)
 - Knob: **Chaos** (`chaos`)
@@ -54,6 +53,8 @@ A point that moves on a strange attractor, Lorenz's or Hénon's, and never repea
 A point moves on a strange attractor: a shape it circles for ever without ever taking the same path twice. **System** picks the shape. **Lorenz** is a flow in three coordinates with two lobes, like a figure of eight seen from above, and the point swaps lobes at moments no one can foretell. **Hénon** is a map in two coordinates: it jumps to a new point once per cycle of the phase, so it suits stepped melodies.
 
 **Chaos** is the main control. Low, the point settles and stays still. Raise it and it settles into a repeating cycle (Hénon passes through cycles of 2, 4, and 8), then into chaos. At 100% each system runs with the settings from its author's paper.
+
+The picture shows the shape itself, faint, with the last stretch of the point's path bright over it and a white dot where the point is now. Turn **Chaos** and watch the shape change with it.
 
 **X**, **Y**, and **Z** are the point's coordinates. Hénon has only two, so its **Z** is 0. **Side** is high while the point is on the right-hand lobe or half. **Step** fires at each peak of Lorenz's Z, or at each Hénon step: a rhythm that never repeats.
 

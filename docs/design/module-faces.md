@@ -53,7 +53,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Levels** | Mixer, Stereo Mixer, Level Meter, Audio In, Audio Out, Stereo Join, Stereo Split, MIDI Controller | Peak and average meters in dB; on a mixer, each fader's slot is its strip's meter ([The Levels face](#the-levels-face)); mute and solo state | Faders; a click mutes or solos | Continuous for the meters; the fader is On change | "Mixer. Saw minus 3 dB, Pad minus 6 dB muted, Drums 0 dB. Out peak minus 9 dB." Fader values on focus; meter values on request. | Meters keep their ballistics, as on every panel: a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)). A level history beside one takes the still snapshot. Faders and mutes move only when set. |
 | **Taps** | Simple Delay, Diffuser, Delay, Reverb | Stems on a fixed log time axis, at their linear levels; faded stems for feedback repeats, and one falling line where they crowd; a band when modulation moves the time. Reverb: the pre-delay gap, early reflections as stems, the tail as an envelope falling to -60 dB at the decay and dimming by Damping, and a white edge that runs down it while sound comes in ([reverb](reverb.md#the-taps-face-for-the-reverb)). Agreed with #951: [The taps face](#the-taps-face). In the Delay's Tape mode, a loop of tape on a linear time axis, with a write head, a read head for each tap that glides and wobbles with the module, and echoes that travel along the tape and fade by the feedback ([The Tape form](#the-tape-form)) | Time along the axis; Feedback up and down; on Reverb, the decay point and the end of the pre-delay | On change. The band While playing, when modulation moves the time. The Tape form is Continuous while echoes are on its tape, its heads glide, or they wobble while the output sounds. | "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." ([delay](delay-effect.md#the-taps-face)). "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%." On focus and on change, the live part at most every 250 ms. | The band steps every 250 ms, as the response curve's does; a tempo ramp redraws at most every 250 ms; an edit redraws at once. The Tape form's tape is a still snapshot each second, labelled with its age; its heads hold still with no wobble, and a glide steps every 250 ms. |
 | **Structure** | Sub-patch Input, Sub-patch Output, the seven slot roles, a closed sub-patch | Boundary rails with port names; dashed slots with their role; a small map of what is inside | A module from the browser into a slot | Never | "Voice sub-patch. Inputs Pitch, Gate. Output Out. Filter slot: Ladder. Envelope slot: empty, passes through." On focus. | No change needed. |
-| **State space** | Attractor, Pendulum, Wandering Particle, Drifting Cells, Chaos Steps, Escape-time fractal, XY Scope, Melody Chain, Bars and Bells, Drum, Plucked String, Shaker, Bowed String, String Section | The system's state as a point in a plane, with a trail or the shape it lives on. Melody Chain: its register's notes on a line, its moves as arcs, and the note it plays now ([The chain form](#the-chain-form)). Bars and Bells, Drum, Plucked String, Shaker, Bowed String, and String Section: what rings or moves, and how far it swings ([The body form](#the-body-form)) | The probe or the start point | Continuous. A fixed trail length; still backgrounds (a fractal, an attractor's cloud) are cached and redrawn On change. | "Lorenz attractor, left wing. X minus 0.40, Z 0.53." Wing or cell changes while focused; values on request. | Trail frozen; the point steps every 250 ms over the cached shape. |
+| **State space** | Attractor ([The shape form](#the-shape-form)), Pendulum, Wandering Particle, Drifting Cells, Chaos Steps, Escape-time fractal, XY Scope, Melody Chain, Bars and Bells, Drum, Plucked String, Shaker, Bowed String, String Section | The system's state as a point in a plane, with a trail or the shape it lives on. Melody Chain: its register's notes on a line, its moves as arcs, and the note it plays now ([The chain form](#the-chain-form)). Bars and Bells, Drum, Plucked String, Shaker, Bowed String, and String Section: what rings or moves, and how far it swings ([The body form](#the-body-form)) | The probe or the start point | Continuous. A fixed trail length; still backgrounds (a fractal, an attractor's cloud) are cached and redrawn On change. | "Attractor state space, Lorenz system. Left wing. X minus 0.40, Z 0.53." The place and the values at most every 250 ms. | The point and its path step every 250 ms over the cached shape. |
 
 ### Choosing a face for a new module
 
@@ -98,6 +98,7 @@ These steps are part of the [checklist for a new module](visual-system.md#checkl
   | Contour | 160 × 64 px |
   | Waveform | 165 × 60 px: an oscillator's picture, 11 × 4 grid units with its row of notes |
   | Time trace | 165 × 75 px; 165 × 90 px with a lane |
+  | State space, the shape form | 96 × 96 px |
   | Lamp column | Its port rows: one cell beside each jack, so it has no smaller form |
 
 - **Given less room than its minimum,** a face shows its spoken line as text in its area instead of its picture. *Why:* a picture too small to read still costs drawing, and the words say the same. The text:
@@ -119,8 +120,9 @@ Which built modules use each of the faces M2.5 builds:
 | Event lanes, the bar form in rows | Counter |
 | Event lanes, the lamp column | Step Select, Selector, Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates |
 | Time trace | Compare, Slew, Sample and Hold, Random, Ring Modulator, Multiply |
+| State space, the shape form | Attractor |
 
-That is 43 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 44 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -436,7 +438,7 @@ One of a module's eight display values (`MAX_DISPLAYS`) is enough. It is the las
   - the Spectrum widget, on any panel that has one ([panel widgets](panel-widgets.md#spectrum));
   - a step grid's playing step, which moves at most once every 250 ms, so at a fast tempo it skips steps rather than flash ([panel widgets](panel-widgets.md#step-grid)).
 
-  **The four displays,** the scope, the level history, the XY Scope, and the Spectrum widget, each show a still snapshot of what they draw, refreshed once a second and labelled with its age ("1 s ago"), as the time trace does. The snapshot is the display's own picture at that moment, so it reads as it does with motion; only its movement stops. The XY Scope keeps its trace as a still shape; the State space face's stepping point is the form of the later face ([#951](https://github.com/brylie/LoomDSP/issues/951)), not of this widget.
+  **The four displays,** the scope, the level history, the XY Scope, and the Spectrum widget, each show a still snapshot of what they draw, refreshed once a second and labelled with its age ("1 s ago"), as the time trace does. The snapshot is the display's own picture at that moment, so it reads as it does with motion; only its movement stops. The XY Scope keeps its trace as a still shape; the State space face's point and path step instead ([The shape form](#the-shape-form)).
 
   **The age label.** It is the fixed text "1 s ago": a snapshot is never more than a second behind what the display would draw, so the label does not count up. A snapshot is redrawn only when what the display would draw changed, at most once a second, so a silent display, which draws no frames, keeps its last snapshot and its label.
 
@@ -762,6 +764,23 @@ A module that calculates a ringing body draws the State space archetype in a for
 - **Reduced motion.** The band steps every 250 ms, as a light does.
 - **Voices.** Voice 1, as every face ([One voice](#one-voice)).
 - **Tokens.** `faces.body.band` and `faces.body.glow`, decorations, and three sizes: `faces.body.line`, `faces.body.edge`, and `faces.body.hold`, a cord's radius.
+
+### The shape form
+
+**Status:** Agreed (Brylie, 2026-12, from the pictures in [#1351](https://github.com/brylie/Kudelma/issues/1351)). Code: `FaceDraw::StateSpace` and `StateDraw` in `kudelma-core`, `kudelma-canvas/src/face/state_space.rs`, `kudelma-app/src/faces/state_space.rs`, and `XyTrace::path` in `kudelma-app/src/xy.rs`. Built on Attractor.
+
+A module built on a mathematical system draws the State space archetype in this form: the shape the system lives on, with its point moving over it. A player checks first what the system does at this setting, and then where the point is. *Why the shape and not the path alone:* a path long enough to show the shape hides where the point is, and one short enough to follow hides the shape.
+
+- **The well** is 12 by 12 grid units, with the controls under it. The plot is the largest square in it, so both coordinates have one scale. *Why so large:* the shape is what the module is about, and its detail is lost on a small face.
+- **The coordinates.** Two of the module's outputs, one across and one up, each from -1 to 1. A module with more than one system names a view for each (`StateView`), and its mode picks the view.
+- **The still shape.** Lines, or dots for a map, `faces.state.shape_width` wide, in the signal colour of the output drawn across, mixed toward the well at `faces.state.shape` (0.25). The module gives it from the same arithmetic it plays (`StateDraw::shape`), on the control thread, so the picture and the sound cannot differ. It is built again only when a setting changes. Its lines leave room between them, so the shape stays a drawing and does not fill in. It follows the knobs, not a cable on them: while Chaos is modulated, the faint shape stays as the knob has it and the path shows what the system really does. *Why:* a shape built again many times a second costs much more than a path, and the knob's shape is the still ground that shows how far the cable moves the system. The path stays inside the well at every value a cable can reach.
+- **The path.** The last stretch the point moved over, `faces.curve.width` wide, in the full signal colour at its newest end and fading to `faces.state.fadest` at its oldest. A map's points are dots, `faces.state.path_dot` (7 px) wide, and none are joined. The newest has the full colour and the oldest `faces.state.oldest_dot` (0.45) of it, and the newest four pass 3:1 against the well. Its length is fixed, with no setting: each view gives it as a number of cycles of the module's rate, held from 0.02 s to 60 s as an XY scope's window is. A point of the path is kept each time the system has moved 1/40 (`STATE_PATH_STEP`) on a picture 2 wide, about 3 px at 100%, and then stays still, so the path is as smooth where the point is fast as where it is slow. The newest point is always drawn, so the dot moves smoothly. It keeps at most 400 points (`STATE_PATH_POINTS`), or one for each cycle for a map. *Why a distance and not a time:* a cable on the phase or on the rate can move the point many times faster than its knob says. Points a set time apart would then draw a tangle of long straight lines; points a set distance apart leave a path of about the same length at any speed. *Why 400:* that is about 3 turns of Lorenz's system, and about a tenth of the time all moving faces share.
+- **The point now** is a white dot (`faces.now`) with an edge in the well's colour, as every live point is. A system at rest still has its point.
+- **Drawing.** The shape is the tile's picture, built on change. The path and the dot are the face's trace, built on the telemetry thread from a paired probe and drawn in the trace buffer, so a moving point builds no tile again. They wait for the frame budget's tick, as every moving face does.
+- **Reduced motion.** The path and the dot step together every 250 ms, and the path keeps its length. *Why together:* a point that leaves its path behind would show something that never happens. There is no age label: the picture is never more than one step old, as other moving marks are.
+- **Reduced zoom (the Reduced step).** The still shape alone.
+- **Screen reader.** The name is the module, "state space", and its system: "Attractor state space, Lorenz system". The description says where the point is: the name the module gives the place, then both coordinates, "Left wing. X minus 0.40, Z 0.53." It changes at most every 250 ms, never through a live region, and S reads the whole line.
+- **Voices.** Voice 1, as every face ([One voice](#one-voice)).
 
 ### The Levels face
 
@@ -1160,6 +1179,18 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] Every role's input line keeps 3:1 on the well (`every_trace_input_line_keeps_three_to_one`).
 - [x] At the Reduced step only the module's own outputs go (`reduced_sends_the_outputs_only`).
 - [x] The words name the plot's lines and the lane, then each line's value or peak, and each lane's state and rises (`compare_names_its_inputs_and_its_gate`, `compare_says_its_values_and_its_gate`, `no_rise_says_it_did_not_rise`, `with_reduced_motion_a_time_trace_says_its_age_and_why`, `audio_says_its_peak_and_an_empty_line_says_nothing`, `each_line_reports_what_it_reads_now`).
+
+The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/issues/1351) (Agreed):
+
+- [x] The registry refuses a state space with no views, with a port or a rate its module does not have, with an empty path, or of another kind (`a_state_space_draws_outputs_and_counts_cycles`).
+- [x] Attractor names the shape form, and the table of built modules matches it (`the_built_faces_match_their_archetype`).
+- [x] The path ends at the newest pair, keeps its points a set distance apart, has the same length at any speed, and a system at rest still has its point (`a_path_ends_at_the_newest_pair`, `a_fast_point_leaves_a_path_of_the_same_length`, `a_path_at_rest_still_has_its_point`).
+- [x] The path brightens to the white dot, and a map's points are never joined (`a_path_brightens_to_the_white_dot`, `a_maps_points_are_never_joined`).
+- [x] With reduced motion on, the path steps every 250 ms while a scope waits a second (`with_reduced_motion_a_path_steps_four_times_a_second`).
+- [x] The words name the place, then both coordinates, and say nothing before the module has run (`the_words_say_the_wing_and_the_point`, `no_trace_says_nothing`).
+- [x] The still shape is the module's own arithmetic: both lobes and their mirror for Lorenz, round at their tips, and the points it lands on for Hénon (`lorenz_draws_both_lobes_and_their_mirror`, `the_lobes_are_round`, `henon_draws_the_points_it_lands_on`).
+- [x] The path stays inside the well at both ends of Chaos and between them, for both systems (`the_point_never_reaches_the_edge`).
+- [x] The still shape stands alone at the Reduced step (manual, on the module sheet).
 
 ## Decisions made for this spec
 
