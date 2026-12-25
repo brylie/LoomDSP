@@ -411,9 +411,7 @@ pub(crate) fn marks(
                 }
             }
             MarkKind::Small => {
-                // Its edge parts it from the result's ring behind it.
-                let well = style.surfaces.face_well;
-                shapes.push(round(at, line.small_dot, colour, well, line.tick_width));
+                shapes.push(round(at, line.small_dot, colour, Color::TRANSPARENT, 0.0));
             }
             MarkKind::Link { from } => {
                 let start = point(layout, picture, 0, from);
@@ -443,9 +441,14 @@ pub(crate) fn marks(
             // Under the output's ring, or as low as the well has room.
             let under = at.y + line.output_dot * 0.5 + inset + line.arrow_head;
             let lowest = well.y + well.height - inset - line.arrow_head;
-            // A raised dot's arrow stands beside it, over the line.
-            let y = if raised { at.y - RAISED } else { under.min(lowest) };
-            let tip = Point::new(x, y);
+            let tip = if raised {
+                // A raised dot stands over the end itself, so its arrow is
+                // beside it on the inner side, as for a handle.
+                let beside = line.dot * 0.5 + style.faces.handle.gap + line.arrow_width * 0.5;
+                Point::new(at.x - direction * beside, at.y - RAISED)
+            } else {
+                Point::new(x, under.min(lowest))
+            };
             head(tip, direction, colour, &mut shapes);
         }
     }

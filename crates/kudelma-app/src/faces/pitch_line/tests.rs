@@ -78,3 +78,43 @@ fn a_pitch_past_the_axis_sits_at_its_end() {
     let main = marks.iter().find(|mark| mark.main).expect("the output");
     assert_eq!((main.at, main.past), (1.0, Some(kudelma_canvas::End::High)));
 }
+
+/// The marks of a Pitch Math with `spread` that sends `output` for C4.
+fn spread(spread: f32, output: f32) -> Vec<LineMark> {
+    let (draw, node) = line_of(&MATH);
+    let mut params = node.params.clone();
+    params[MATH.param_index("spread").unwrap()] = spread;
+    let now = LineInputs {
+        inputs: vec![Some(0.0)],
+        output: Some(output),
+        counts: None,
+    };
+    shown(&draw, &node, &params, &plain_scale(), &now, None).1.marks
+}
+
+/// Low and High come before the result, so its dot is drawn over them.
+#[test]
+fn the_pair_is_under_the_result() {
+    let marks = spread(1000.0, 0.0);
+    let main = marks.iter().position(|mark| mark.main).expect("the output");
+    let small = |mark: &LineMark| mark.kind == MarkKind::Small;
+    assert_eq!(marks.iter().filter(|mark| small(mark)).count(), 2);
+    assert!(marks[..main].iter().any(small) && !marks[main..].iter().any(small));
+}
+
+/// Low or High past the end of the line is left out, so nothing stands on
+/// the result there.
+#[test]
+fn a_pair_past_the_end_is_left_out() {
+    let small = |output: f32| -> Vec<f32> {
+        spread(1000.0, output)
+            .iter()
+            .filter(|mark| mark.kind == MarkKind::Small)
+            .map(|mark| mark.at)
+            .collect()
+    };
+    assert!(small(0.3).is_empty(), "both are past the end");
+    let at_end = small(0.1);
+    assert_eq!(at_end.len(), 1, "only Low is on the line");
+    assert!(at_end[0] < 0.9, "{at_end:?}");
+}

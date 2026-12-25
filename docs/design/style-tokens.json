@@ -8076,8 +8076,8 @@
       },
       "small_dot": {
         "$type": "dimension",
-        "$value": { "value": 5, "unit": "px" },
-        "$description": "The side of a small dot beside the result, as Pitch Math's pair.",
+        "$value": { "value": 6.5, "unit": "px" },
+        "$description": "The side of a small dot beside the result, as Pitch Math's pair: smaller than the result's own dot, and wider than a tick.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

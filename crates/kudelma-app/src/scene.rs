@@ -781,7 +781,11 @@ fn gap_for_names(a: &WidgetView, b: &WidgetView) -> u8 {
     // Two names that both reach out get half the gap each, so the longer one
     // sets it.
     let reach = if a > 0.0 && b > 0.0 { 2.0 * a.max(b) } else { a + b };
-    let space = kudelma_style::DARK.chrome.space.gap;
+    // The room a caption may give up in any row (panels.md, Captions): a
+    // small shift off its knob, and a hair of the space beside it. The row
+    // does not widen for that.
+    let chrome = &kudelma_style::DARK.chrome.space;
+    let space = chrome.gap - chrome.tight - chrome.hair;
     ((reach + space) / kudelma_canvas::GRID).ceil().max(0.0) as u8
 }
 

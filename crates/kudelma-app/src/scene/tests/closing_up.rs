@@ -634,3 +634,25 @@ fn note_repeats_names_stand_centred_under_their_knobs() {
     }
     assert_eq!(seen.len(), names.len(), "{seen:?}");
 }
+
+/// A row does not widen for a name that is only a little too long for its
+/// knob: "Feedback" keeps its place beside the knobs of its group.
+#[test]
+fn a_row_does_not_widen_for_a_small_shift() {
+    use kudelma_modules::fx::{modulated_delay::MODULATED_DELAY, phaser::PHASER};
+    for d in [&PHASER, &MODULATED_DELAY] {
+        for values in mode_values(d) {
+            let panel = panel_for(d, &values);
+            let mut knobs: Vec<_> = panel
+                .widgets
+                .iter()
+                .filter(|w| !w.hidden && w.size() == (3, 3))
+                .collect();
+            knobs.sort_by_key(|w| w.x);
+            let Some(place) = knobs.iter().position(|w| w.label == "Feedback") else {
+                continue;
+            };
+            assert_eq!(knobs[place + 1].x - knobs[place].x, 3, "{} at {values:?}", d.id);
+        }
+    }
+}

@@ -155,17 +155,19 @@ fn marks(ruler: &Ruler, line: &PitchLine, input: Option<f32>, output: Option<f32
         });
     }
     if let Some(to) = output {
-        marks.push(LineMark {
-            main: true,
-            ..mark(MarkKind::Dot, to)
-        });
-        // Over the result, so a narrow pair still shows on its ring.
+        // Under the result, so its dot always reads as filled. One past an
+        // end is left out: held there, it would stand at a wrong pitch.
         marks.extend(
             line.pair
                 .into_iter()
                 .flatten()
-                .map(|pitch| mark(MarkKind::Small, pitch)),
+                .map(|pitch| mark(MarkKind::Small, pitch))
+                .filter(|mark| mark.past.is_none()),
         );
+        marks.push(LineMark {
+            main: true,
+            ..mark(MarkKind::Dot, to)
+        });
     }
     marks
 }
