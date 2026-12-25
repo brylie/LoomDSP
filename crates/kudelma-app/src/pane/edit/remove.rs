@@ -6,11 +6,6 @@ use crate::outline::count;
 use kudelma_core::ModuleId;
 use kudelma_patch::arrange::{PanelPart, Refusal};
 
-/// Why Delete and Unexpose leave a crossing grid on its panel: a whole grid
-/// is taken off with its Matrix for now (panels.md, A crossing grid on a
-/// designed panel).
-pub(super) const GRID_STAYS: &str = "A crossing grid can't be unexposed yet.";
-
 /// What was taken off: "Removed from the panel: 3 controls, 1 label."
 fn removed_text(controls: usize, labels: usize, frames: usize) -> String {
     let kinds = [(controls, "control"), (labels, "label"), (frames, "frame")];
@@ -29,9 +24,6 @@ impl App {
         if parts.is_empty() {
             return self.alerts.warn(Refusal::SelectItem.to_string());
         }
-        if parts.iter().any(|part| self.is_grid_widget(part)) {
-            return self.alerts.warn(GRID_STAYS);
-        }
         let session = &self.session;
         let (graph, hierarchy, level) = (session.controller.graph(), &session.hierarchy, session.level.clone());
         let mut removed = hierarchy.clone().remove_parts(graph, &level, &parts);
@@ -39,8 +31,14 @@ impl App {
             return self.alerts.warn("Member stays on the panel of a select.");
         }
         let tile = hierarchy.surface_tile(&level);
+        // A whole grid's widget is bound to the grid's name, and takes all
+        // of its parts off.
+        let named = |item: &kudelma_patch::Exposed| {
+            let grid = item.grid.as_ref().map(|g| PanelPart::Widget(g.name.clone()));
+            parts.contains(&PanelPart::Widget(item.name.clone())) || grid.is_some_and(|g| parts.contains(&g))
+        };
         let targets: Vec<(ModuleId, usize)> = (hierarchy.surface_items(&level).iter().enumerate())
-            .filter(|(_, item)| parts.contains(&PanelPart::Widget(item.name.clone())))
+            .filter(|(_, item)| named(item))
             .filter_map(|(at, _)| {
                 let item = kudelma_patch::ItemIndex(at);
                 crate::surface::item_target(graph, hierarchy, tile?, item)
@@ -72,19 +70,5 @@ impl App {
             text = format!("{text} {} moved to fit.", count(removed.moved, "control"));
         }
         self.say_with(&text, words);
-    }
-}
-
-impl App {
-    /// True when `part` is the widget of a whole crossing grid on the panel
-    /// being edited: it is bound to the grid's own name.
-    pub(super) fn is_grid_widget(&self, part: &PanelPart) -> bool {
-        let PanelPart::Widget(name) = part else {
-            return false;
-        };
-        let items = self.session.hierarchy.surface_items(&self.session.level);
-        items
-            .iter()
-            .any(|e| e.grid.as_ref().is_some_and(|grid| grid.name == *name))
     }
 }

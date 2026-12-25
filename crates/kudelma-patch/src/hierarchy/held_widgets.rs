@@ -16,6 +16,11 @@ use panels::LiveKinds;
 
 /// The widgets set aside, by the key of their panel's definition (`None`
 /// for the front panel), each with its place in the panel's list of widgets.
+/// An entry is never dropped, also when its definition goes, as on
+/// Dissolve: an Undo can bring the definition back, and its widget with it.
+/// A definition that is gone writes nothing, so its entry is never written.
+/// A copy is written through [`Hierarchy::with_held_widgets`], so a pasted
+/// definition sets the widget aside again under its own key.
 pub(super) type HeldWidgets = BTreeMap<Option<String>, Vec<(usize, PanelWidget)>>;
 
 impl Hierarchy {
@@ -85,7 +90,7 @@ impl Hierarchy {
         };
         let mut back: Vec<&(usize, PanelWidget)> = stored
             .iter()
-            .filter(|(_, widget)| exposed.iter().any(|e| e.is_grid() && e.name == widget.bind))
+            .filter(|(_, widget)| exposed.iter().any(|e| e.is_control() && e.name == widget.bind))
             .filter(|(_, widget)| !panel.widgets.iter().any(|w| w.bind == widget.bind))
             .collect();
         back.sort_by_key(|(at, _)| *at);

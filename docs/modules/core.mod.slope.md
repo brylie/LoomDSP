@@ -59,7 +59,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.mod.lfo@1", params: {"rate": 0.5}),
         PatchModule(id: 2, kind: "core.mod.slope@1"),
-        PatchModule(id: 3, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

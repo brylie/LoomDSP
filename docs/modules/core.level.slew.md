@@ -57,7 +57,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.level.slew@1", params: {"rise": 1.0, "fall": 1.0}),
-        PatchModule(id: 3, kind: "core.osc.triangle@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
     ],
     cables: [

@@ -11,7 +11,7 @@ const WITH_METADATA: &str = r#"Patch(
         tags: ["drone", "ambient", "fm"],
         license: "CC-BY-SA-4.0",
     ),
-    modules: [(id: 1, kind: "core.osc.sine@1")],
+    modules: [(id: 1, kind: "core.osc.oscillator@1")],
 )
 "#;
 
@@ -333,7 +333,7 @@ const WITH_CREDITS: &str = r#"Patch(
         ],
         license: "CC0-1.0",
     ),
-    modules: [(id: 1, kind: "core.osc.sine@1")],
+    modules: [(id: 1, kind: "core.osc.oscillator@1")],
 )
 "#;
 

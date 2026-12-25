@@ -52,9 +52,9 @@ fn bias_patch(curve: f32, harmonic: f32, drive: f32, patched: bool, assigned: bo
     let mut parts = engine();
     let controller = &mut parts.controller;
     // Middle C up an octave and 7.35 semitones: about 1 kHz.
-    let sine = controller.add_module(&osc::SINE).unwrap();
-    controller.set(sine, param!(osc::SINE, "octave"), 1.0).unwrap();
-    controller.set(sine, param!(osc::SINE, "tune"), 7.35).unwrap();
+    let sine = controller.add_module(&osc::OSCILLATOR).unwrap();
+    controller.set(sine, param!(osc::OSCILLATOR, "octave"), 1.0).unwrap();
+    controller.set(sine, param!(osc::OSCILLATOR, "tune"), 7.35).unwrap();
     let shaper = controller.add_module(&distort::shaper::SHAPER).unwrap();
     controller
         .set(shaper, param!(distort::shaper::SHAPER, "curve"), curve)
@@ -69,7 +69,7 @@ fn bias_patch(curve: f32, harmonic: f32, drive: f32, patched: bool, assigned: bo
         controller
             .connect_ports(
                 sine,
-                output!(osc::SINE, "out"),
+                output!(osc::OSCILLATOR, "out"),
                 shaper,
                 input!(distort::shaper::SHAPER, "in"),
             )
@@ -79,7 +79,7 @@ fn bias_patch(curve: f32, harmonic: f32, drive: f32, patched: bool, assigned: bo
         controller
             .assign(
                 sine,
-                output!(osc::SINE, "out"),
+                output!(osc::OSCILLATOR, "out"),
                 shaper,
                 param!(distort::shaper::SHAPER, "bias"),
                 1.0,

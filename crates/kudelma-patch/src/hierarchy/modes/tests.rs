@@ -16,7 +16,7 @@ const VOICE: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "core.phase.generator@1"),
-                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 3, kind: "core.osc.oscillator@1"),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
                 PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
             ],
@@ -132,14 +132,14 @@ fn copies_follow_the_mode_the_count_and_edits_inside() {
     // A module added inside copy 0 reaches every copy.
     let level = ModulePath(vec![7]);
     let (_, added) = hierarchy.new_module(&level).unwrap();
-    controller.add_module_with_id(added, &osc::SAW).unwrap();
+    controller.add_module_with_id(added, &osc::NOISE).unwrap();
     commit(&mut hierarchy, &mut controller);
-    let saws = controller
+    let noises = controller
         .graph()
         .nodes()
-        .filter(|(_, n)| n.descriptor.id == osc::SAW.id)
+        .filter(|(_, n)| n.descriptor.id == osc::NOISE.id)
         .count();
-    assert_eq!(saws, 4);
+    assert_eq!(noises, 4);
     hierarchy.set_copies(instance, 2).unwrap();
     commit(&mut hierarchy, &mut controller);
     assert_eq!(id(&hierarchy, &[7, COPY_STEP + 1, 5]), copy1);

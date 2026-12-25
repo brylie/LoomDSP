@@ -77,7 +77,7 @@ fn each_way_in_asks_last() {
 #[test]
 fn an_example_from_help_asks_last() {
     let (dir, _, mut ui) = changed("last-example");
-    let descriptor = &osc::SINE;
+    let descriptor = &osc::OSCILLATOR;
     let ask = |ui: &mut Ui| {
         ui.app_mut().overlays.help = Some(crate::help::Help::new(descriptor));
         ui.send(AppMessage::HelpExample);
@@ -97,7 +97,7 @@ fn an_example_from_help_asks_last() {
     assert!(!ui.app().unsaved());
     let modules = ui.app().current_patch().modules;
     assert!(
-        modules.iter().any(|module| module.kind.starts_with(osc::SINE.id)),
+        modules.iter().any(|module| module.kind.starts_with(osc::OSCILLATOR.id)),
         "{modules:?}"
     );
 }

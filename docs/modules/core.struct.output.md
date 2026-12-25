@@ -42,7 +42,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Sub-patch Output"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
     ],
     cables: [

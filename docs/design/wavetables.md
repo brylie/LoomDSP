@@ -24,7 +24,7 @@ Loading a table of one's own waits until each audio file can state its rights. U
 
 ### The Wavetable oscillator
 
-`core.osc.wavetable` ("Wavetable") is one more module of the Oscillator type (ADR-0017), beside Sine, Saw, Pulse, and Triangle. It has their knobs and their rules ([oscillators](oscillators.md#rules)): an own phase with no cable, a phase cable that replaces it, a `phase_mod` input that moves where the table is read, and the Sound source role.
+`core.osc.wavetable` ("Wavetable") is one more module of the Oscillator type (ADR-0017), beside the Oscillator. It has the Oscillator's Tune and Octave and its rules ([oscillators](oscillators.md#rules)): an own phase with no cable, a phase cable that replaces it, a `phase_mod` input that moves where the table is read, and the Sound source role.
 
 - **No `sync` input.** It has the other oscillators' ports except hard sync's. A Phase Generator ahead of the `phase` input restarts the wave on a trigger instead. *Why:* hard sync smooths the jump at each restart by the shape of the wave ([hard sync](oscillators.md#hard-sync)), and a loaded table has no known shape. A restart from a phase is a phase's job, which the Phase Generator already does.
 - **Built-in tables only, for now.** It ships in the module list with its help page. Its `table` slot takes no audio file until each audio file can state its rights: it plays Basic, Harmonics, or Pulse width ([module data](module-data.md#built-in-tables-only)).
@@ -244,11 +244,11 @@ It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets
 17. **A built-in table's levels are made from its harmonic sums,** each cut at the level's top, in `f64`, then rounded to `f32`. The sines come from one table of the level's length, read at `h × n mod length`. There is no FFT. *Why:* no rounding of a transform touches them, and the sum is the definition.
 18. **Every built-in frame rises through its middle at phase 0.** The sine, the triangle, the ramp, and the Harmonics frames cross 0 going up there, and the square and the pulses jump up there.
     - *Why:* frames that morph then line up (rule 2). The LFO's own shapes are at their middle at phase 0 too, though its Ramp down falls there.
-    - The ramp and the last Harmonics frame rise, as the Saw oscillator's ramp does. But they jump at the half cycle, half a cycle away from the Saw, which jumps at phase 0. The Saw follows the convention of an oscillator's ramp, and a table follows the LFO's.
+    - The ramp and the last Harmonics frame rise, as the Oscillator's Saw does. But they jump at the half cycle, half a cycle away from the Saw, which jumps at phase 0. The Saw follows the convention of an oscillator's ramp, and a table follows the LFO's.
 19. **The samples of each frame's level 0 peak at 1:** its harmonic sum is scaled by one factor, the same for all its levels. A higher level, and the cubic between samples, can pass 1: the square's top level is a sine of 1.08.
     - *Why:* at slow rates an LFO reads these tables at level 0, so a target it drives stays near ±1.
     - The cost: frames differ in loudness. In RMS, Basic and Harmonics stay from 3.2 dB below a sine to 1.6 dB above it (the square). Pulse width falls from 1.6 dB above a sine to 12.7 dB below it at its narrowest pulse, as a narrow pulse holds little energy.
-20. **The frames of Pulse width have their mean removed.** The Pulse oscillator keeps its DC; these frames do not. *Why:* a position sweep would move the DC with the width, and under audio-rate modulation of position that is a loud sub-bass.
+20. **The frames of Pulse width have their mean removed.** The Oscillator's Pulse keeps its DC; these frames do not. *Why:* a position sweep would move the DC with the width, and under audio-rate modulation of position that is a loud sub-bass.
 21. **The formulas,** for a phase `p` from 0 to 1 and harmonics up to 1,023, before the scale of rule 19:
 
     | Frame | Sum |
