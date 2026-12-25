@@ -2396,18 +2396,6 @@ impl CanvasInput {
         })
     }
 
-    /// The control whose value shows in place of its label: the one being
-    /// turned, the box twin of a face handle being dragged, so the box the
-    /// hand moves lights with it (module-faces.md, The contour form,
-    /// Handles), or else the one with keyboard focus.
-    fn value_shown(&self) -> Option<(u32, usize)> {
-        match self.interaction {
-            Interaction::Turning { module, widget, .. } => Some((module, widget)),
-            Interaction::Handle { module, axes, .. } => axes.iter().flatten().next().map(|(twin, ..)| (module, *twin)),
-            _ => self.focus.control(),
-        }
-    }
-
     /// The tile drawn at Full at every zoom: the one the keyboard focus is
     /// on, the one whose port the keys follow, or the one whose control has
     /// the focus (visual-system.md, Level of detail, F4).

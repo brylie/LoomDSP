@@ -936,8 +936,8 @@ impl CanvasModel<'_> {
             let s = state.camera.to_screen(world);
             Point::new(bounds.x + s.x, bounds.y + s.y)
         };
-        // The control whose value shows instead of its label.
-        let active = state.value_shown();
+        // The controls whose values show instead of their labels.
+        let shown = state.values_shown();
         // A port label brightens on its row's hover and focus
         // (visual-system.md, Jacks).
         let bright = |port: PortRef| Self::hovered_port(state) == Some(port) || self.focused_port == Some(port);
@@ -956,16 +956,19 @@ impl CanvasModel<'_> {
             let Some(clip) = screen_tile.intersection(bounds) else {
                 continue;
             };
-            let active = active
+            let active: Vec<(usize, &str)> = shown
+                .iter()
                 .filter(|(id, _)| *id == module.id)
-                .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
+                .flat_map(|(id, widgets)| widgets.iter().map(move |&index| (*id, index)))
+                .filter_map(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())))
+                .collect();
             // A focused value is drawn last, on its plate over the
             // captions beside it (designer, 2026-12-21).
-            let mut plated: Option<(Rect, String, Point, Align, f32)> = None;
-            let plate_area = self.plate_area(module, active);
+            let mut plated: Vec<(Rect, String, Point, Align, f32)> = Vec::new();
+            let plates = self.plate_areas(module, &active);
             let forms = self.strip_forms(values, module);
             tile_text::for_each(module, self.style, |item| {
-                if self.under_plate(&item, module, active, plate_area) {
+                if self.under_plate(&item, module, &active, &plates) {
                     return;
                 }
                 let (size, colour, weight) = match item.kind {
@@ -1153,14 +1156,14 @@ impl CanvasModel<'_> {
                     }
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
-                let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                let substitute = item.caption_replacement(module, self.style, &active, self.learn);
                 if let (Some(text), TextKind::Caption(index)) = (&substitute, item.kind)
                     && module.panel.widgets[index].value_replaces_caption()
                     && crate::input::learned_label(self.learn, module.id, item.kind).is_none()
                 {
                     let plate = item.value_plate(module, self.style, text);
                     let anchor = item.replacement_anchor(module, self.style, text);
-                    plated = Some((plate, text.to_string(), anchor, item.align, size));
+                    plated.push((plate, text.to_string(), anchor, item.align, size));
                     return;
                 }
                 // A lit button's body is pressed in, so its label moves down
@@ -1217,12 +1220,16 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
-            if let Some((plate, text, anchor, align, size)) = plated {
+            // Every plate, then every text, so no plate covers the text of
+            // the value beside it.
+            for (plate, ..) in &plated {
                 painter.quad(Quad::filled(
                     Rect::new(to_screen(plate.position()), plate.size() * zoom),
                     self.style.surfaces.tile,
                     0.0,
                 ));
+            }
+            for (plate, text, anchor, align, size) in plated {
                 painter.text(&one_line(
                     &text,
                     size,
@@ -1527,7 +1534,7 @@ impl CanvasModel<'_> {
         let regular = Weight::Regular;
         let title = if value.is_some() { Weight::Bold } else { regular };
         let mut lines = vec![line(
-            label,
+            &label,
             self.style.canvas.hover.text,
             self.style.surfaces.text,
             title,

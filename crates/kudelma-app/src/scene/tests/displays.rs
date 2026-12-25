@@ -650,7 +650,7 @@ fn every_face_handle_has_a_title_of_its_own() {
                 titles.push(title);
             }
             if d.id == kudelma_modules::env::ENVELOPE.id {
-                envelope = titles.iter().map(ToString::to_string).collect();
+                envelope = titles;
             }
         }
     }
