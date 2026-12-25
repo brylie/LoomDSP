@@ -22,8 +22,8 @@ Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, -560.0))),
                 PatchModule(id: 2, kind: "core.phase.generator@1", label: Some("Phase A"), position: Some((320.0, -560.0))),
-                PatchModule(id: 3, kind: "core.osc.sine@1", label: Some("A"), position: Some((640.0, -560.0))),
-                PatchModule(id: 4, kind: "core.osc.sine@1", label: Some("B"), params: {"tune": 12.0}, position: Some((1460.0, -560.0))),
+                PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("A"), position: Some((640.0, -560.0))),
+                PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("B"), params: {"tune": 12.0}, position: Some((1460.0, -560.0))),
                 PatchModule(id: 5, kind: "core.route.mute@1", label: Some("Sync"), params: {"fade_out": 0.0, "fade_in": 0.0}, position: Some((320.0, -140.0))),
                 PatchModule(id: 13, kind: "core.math.constant@1", label: Some("One"), params: {"value": 1.0}, position: Some((0.0, -140.0))),
                 PatchModule(id: 14, kind: "core.level.depth-offset@1", label: Some("Sync on"), params: {"depth": -1.0, "offset": 1.0}, position: Some((640.0, -140.0))),
@@ -85,7 +85,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((-320.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("cross-modulated pair"), params: {"Ratio": 19.0, "FM A to B": 0.3, "Sync": "On"}, position: Some((20.0, 0.0))),
-        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}, position: Some((20.0, 260.0))),
+        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3, "curve": 0.0}, position: Some((20.0, 260.0))),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((400.0, 0.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((700.0, 0.0))),
         PatchModule(id: 9, kind: "core.clock.transport@1", position: Some((20.0, 640.0))),

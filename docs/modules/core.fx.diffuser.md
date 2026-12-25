@@ -61,7 +61,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Allpass Diffuser"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.pulse@1", params: {"width": 0.1}),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Pulse"), params: {"shape": "Pulse", "width": 0.1}),
         PatchModule(id: 2, kind: "core.fx.diffuser@1", params: {"time": 0.02, "feedback": 0.6}),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],

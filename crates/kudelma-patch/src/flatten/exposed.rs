@@ -71,7 +71,7 @@ pub(super) fn open_grids(
 ) -> Result<Vec<Exposed>, PatchError> {
     let mut opened = Vec::with_capacity(exposed.len());
     for entry in exposed {
-        if !entry.is_grid() {
+        if !entry.is_control() {
             opened.push(entry.clone());
             continue;
         }
@@ -154,16 +154,18 @@ fn grid_params(members: &BTreeMap<u32, Member>, entry: &Exposed) -> Result<GridP
         Some(Member::Module(_, resolved)) => match resolved.descriptor.crossing_grid(key) {
             Some(spec) => return Ok(GridParts::Known(spec.params().map(str::to_string).collect(), false)),
             None => format!(
-                "names grid `{key}`, which module {id} ({}) does not have",
+                "names control `{key}`, which module {id} ({}) does not have",
                 resolved.descriptor.name
             ),
         },
         Some(Member::Instance(child)) => match child.grids.get(key) {
             Some(GridParts::Known(params, _)) => return Ok(GridParts::Known(params.clone(), true)),
             Some(held @ GridParts::Held(_)) => return Ok(held.clone()),
-            None => format!("names grid `{key}`, which sub-patch {id} does not expose"),
+            None => format!("names control `{key}`, which sub-patch {id} does not expose"),
         },
-        Some(Member::Slot(_)) => format!("module {id} is a slot, and grids inside a slot can't be exposed yet"),
+        Some(Member::Slot(_)) => {
+            format!("module {id} is a slot, and a whole control inside a slot can't be exposed yet")
+        }
         Some(Member::Input(_) | Member::Output(_)) => format!("module {id} is a port and has no grids"),
         None => format!("there is no module {id}"),
     };
@@ -225,7 +227,7 @@ pub(super) fn value_entry<'a>(
     exposed: &'a [Exposed],
     name: &str,
 ) -> Option<Cow<'a, Exposed>> {
-    if let Some(single) = exposed.iter().find(|e| e.name == name && !e.is_grid()) {
+    if let Some(single) = exposed.iter().find(|e| e.name == name && !e.is_control()) {
         return Some(Cow::Borrowed(single));
     }
     // A placeholder keeps the value by its name (unknown-modules.md). A

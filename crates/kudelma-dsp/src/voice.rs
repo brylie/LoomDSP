@@ -6,6 +6,10 @@
 //! Spec: `docs/design/polyphony.md`, rules 18 to 27. Background:
 //! `docs/learn/voices-and-polyphony.md`.
 
+pub mod waiting;
+
+pub use waiting::Waiting;
+
 /// Maximum number of voices, and of remembered held mono notes.
 pub const MAX_VOICES: usize = 16;
 

@@ -9,19 +9,14 @@
 //! (`docs/design/oscillators.md`, explainer
 //! [Phase modulation and FM](../../../docs/learn/phase-modulation.md)).
 
-use crate::own_phase::{
-    self, HardSync, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
-};
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_core::{FillsRole, roles};
-use kudelma_dsp::hard_sync::Shape;
+use kudelma_dsp::noise;
 use kudelma_dsp::noise::Colour;
 use kudelma_dsp::saw_table::SawTable;
-use kudelma_dsp::{noise, oscillator};
-use kudelma_rt::Smoothed;
 use std::sync::OnceLock;
 
 // The Wavetable oscillator. Its table slot holds built-in tables only, until
@@ -29,392 +24,16 @@ use std::sync::OnceLock;
 mod wavetable;
 pub use wavetable::WAVETABLE;
 
-// The still Waveform faces of Sine, Saw, Triangle, and Pulse.
+// The still Waveform face of the Oscillator.
 mod face;
 
-/// The saw every Saw and Pulse reads. The first call builds it, which
+/// The saw the Saw and Pulse shapes read. The first call builds it, which
 /// allocates and can wait for another thread, so only a module's constructor
 /// calls this, on the control thread. The module keeps the reference, and the
 /// audio thread only reads through it.
 fn saw_table() -> &'static SawTable {
     static TABLE: OnceLock<SawTable> = OnceLock::new();
     TABLE.get_or_init(SawTable::new)
-}
-
-/// `core.osc.sine`: a sine at its pitch, or shaped from a phase cable.
-pub static SINE: ModuleDescriptor = ModuleDescriptor {
-    id: "core.osc.sine",
-    version: 1,
-    name: "Sine",
-    category: "Oscillator",
-    family: kudelma_core::Family::Sources,
-    description: "A sine wave at the pitch. A Phase Generator on the Phase input drives it with a cable, Phase mod moves where the wave is read, and Sync restarts it each time another phase wraps.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Audio,
-        description: "Sine wave from -1 to 1. Under hard sync it can pass 1 by about 0.05.",
-        default: PortDefault::Value(0.0),
-        range: kudelma_core::PortRange::Signal,
-        channels: Channels::PerChannel,
-    }],
-    params: &[OWN_TUNE, OWN_OCTAVE],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(Sine {
-            phase: PitchedPhase::new(config.sample_rate),
-            sync: HardSync::new(),
-        })
-    }),
-    panel: Panel::new(11, 7, &face::SINE_WIDGETS),
-    displays: face::NOTE_DISPLAYS,
-    data: &[],
-    roles: &[FillsRole::of(&roles::SOURCE)],
-};
-
-/// State for `core.osc.sine`.
-#[derive(Clone)]
-struct Sine {
-    phase: PitchedPhase,
-    sync: HardSync,
-}
-
-impl Sine {
-    const PORTS: OwnPhasePorts = OwnPhasePorts::of(&SINE);
-}
-
-impl Module for Sine {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (phase_in, out) = own_phase::split(io, Self::PORTS);
-        if phase_in.syncing() || self.sync.fading() {
-            return self.sync.run(
-                &phase_in,
-                &mut self.phase,
-                out,
-                |_| Shape::Sine,
-                |_, p| oscillator::sine(p),
-            );
-        }
-        for (i, out) in out.iter_mut().enumerate() {
-            *out = oscillator::sine(phase_in.at(i, &mut self.phase));
-        }
-        self.sync.rest();
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        Self::PORTS.set_param(&mut self.phase, index, value);
-    }
-
-    /// Each voice's note, for the face (oscillators.md, Face).
-    fn displays(&self, values: &mut [f32]) {
-        values[0] = self.phase.pitch();
-    }
-
-    fn reset(&mut self) {
-        self.phase.reset();
-        self.sync.reset();
-    }
-}
-
-/// `core.osc.saw`: a band-limited saw at its pitch, or shaped from a phase cable.
-pub static SAW: ModuleDescriptor = ModuleDescriptor {
-    id: "core.osc.saw",
-    version: 1,
-    name: "Saw",
-    category: "Oscillator",
-    family: kudelma_core::Family::Sources,
-    description: "A sawtooth wave at the pitch, with every harmonic that fits, so high notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Audio,
-        description: "Saw wave, about -1 to 1. It ripples beside its jump, up to about 1.2, more under Sync or fast Phase mod.",
-        default: PortDefault::Value(0.0),
-        range: kudelma_core::PortRange::Signal,
-        channels: Channels::PerChannel,
-    }],
-    params: &[OWN_TUNE, OWN_OCTAVE],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(Saw {
-            osc: oscillator::Saw::new(),
-            table: saw_table(),
-            phase: PitchedPhase::new(config.sample_rate),
-            sync: HardSync::new(),
-        })
-    }),
-    panel: Panel::new(11, 7, &face::SAW_WIDGETS),
-    displays: face::NOTE_DISPLAYS,
-    data: &[],
-    roles: &[FillsRole::of(&roles::SOURCE)],
-};
-
-/// State for `core.osc.saw`.
-#[derive(Clone)]
-struct Saw {
-    osc: oscillator::Saw,
-    table: &'static SawTable,
-    phase: PitchedPhase,
-    sync: HardSync,
-}
-
-impl Saw {
-    const PORTS: OwnPhasePorts = OwnPhasePorts::of(&SAW);
-    const SHAPE: Shape = Shape::Saw;
-}
-
-impl Module for Saw {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (phase_in, out) = own_phase::split(io, Self::PORTS);
-        if phase_in.syncing() || self.sync.fading() {
-            let (osc, table) = (&mut self.osc, self.table);
-            return self.sync.run(
-                &phase_in,
-                &mut self.phase,
-                out,
-                |_| Self::SHAPE,
-                |_, p| osc.tick(table, p),
-            );
-        }
-        for (i, out) in out.iter_mut().enumerate() {
-            *out = self.osc.tick(self.table, phase_in.at(i, &mut self.phase));
-        }
-        self.sync.rest();
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        Self::PORTS.set_param(&mut self.phase, index, value);
-    }
-
-    /// Each voice's note, for the face (oscillators.md, Face).
-    fn displays(&self, values: &mut [f32]) {
-        values[0] = self.phase.pitch();
-    }
-
-    fn reset(&mut self) {
-        self.osc.reset();
-        self.phase.reset();
-        self.sync.reset();
-    }
-}
-
-/// `core.osc.pulse`: a band-limited pulse at its pitch, or shaped from a phase cable.
-pub static PULSE: ModuleDescriptor = ModuleDescriptor {
-    id: "core.osc.pulse",
-    version: 1,
-    name: "Pulse",
-    category: "Oscillator",
-    family: kudelma_core::Family::Sources,
-    description: "A pulse wave at the pitch, with a set width and every harmonic that fits, so high notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Audio,
-        description: "Pulse wave, about -1 to 1. It ripples beside its jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod.",
-        default: PortDefault::Value(0.0),
-        range: kudelma_core::PortRange::Signal,
-        channels: Channels::PerChannel,
-    }],
-    params: &[
-        OWN_TUNE,
-        OWN_OCTAVE,
-        ParamSpec {
-            name: "width",
-            label: "Width",
-            description: "Share of the cycle spent high, from 0.01 to 0.99. 0.5 is a square wave.",
-            min: 0.01,
-            max: 0.99,
-            default: 0.5,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .smooth(0.005),
-    ],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(Pulse {
-            osc: oscillator::Pulse::new(),
-            table: saw_table(),
-            phase: PitchedPhase::new(config.sample_rate),
-            sync: HardSync::new(),
-            width: Smoothed::new(
-                0.5,
-                config.sample_rate,
-                PULSE.params[Pulse::WIDTH].options.smooth_seconds,
-            ),
-        })
-    }),
-    panel: Panel::new(11, 7, &face::PULSE_WIDGETS).half_right(&[4]),
-    displays: face::NOTE_DISPLAYS,
-    data: &[],
-    roles: &[FillsRole::of(&roles::SOURCE)],
-};
-
-/// State for `core.osc.pulse`.
-#[derive(Clone)]
-struct Pulse {
-    osc: oscillator::Pulse,
-    table: &'static SawTable,
-    phase: PitchedPhase,
-    sync: HardSync,
-    width: Smoothed,
-}
-
-impl Pulse {
-    const PORTS: OwnPhasePorts = OwnPhasePorts::of(&PULSE);
-    const WIDTH: usize = param_index!(PULSE, "width");
-}
-
-impl Module for Pulse {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let modulated = io.param(Self::WIDTH);
-        let (phase_in, out) = own_phase::split(io, Self::PORTS);
-        if phase_in.syncing() || self.sync.fading() {
-            let (width, osc, table) = (&mut self.width, &mut self.osc, self.table);
-            let wave = |i| Shape::Pulse {
-                width: modulated.at_or(i, width.tick()).clamp(0.01, 0.99),
-            };
-            // `wave` above makes only pulses. A test fails on any other
-            // shape; a release build plays silence instead of panicking on
-            // the audio thread.
-            let plain = |shape: &Shape, p| {
-                debug_assert!(matches!(shape, Shape::Pulse { .. }), "Pulse reads a pulse");
-                match *shape {
-                    Shape::Pulse { width } => osc.tick(table, p, width),
-                    _ => 0.0,
-                }
-            };
-            return self.sync.run(&phase_in, &mut self.phase, out, wave, plain);
-        }
-        for (i, out) in out.iter_mut().enumerate() {
-            let width = modulated.at_or(i, self.width.tick()).clamp(0.01, 0.99);
-            *out = self.osc.tick(self.table, phase_in.at(i, &mut self.phase), width);
-        }
-        self.sync.rest();
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        if !Self::PORTS.set_param(&mut self.phase, index, value) && index == Self::WIDTH {
-            self.width.set_target(value);
-        }
-    }
-
-    fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::WIDTH {
-            self.width.gliding()
-        } else {
-            None
-        }
-    }
-
-    /// Each voice's note, for the face (oscillators.md, Face).
-    fn displays(&self, values: &mut [f32]) {
-        values[0] = self.phase.pitch();
-    }
-
-    fn reset(&mut self) {
-        let target = self.width.target();
-        self.width.reset(target);
-        self.osc.reset(target.clamp(0.01, 0.99));
-        self.phase.reset();
-        self.sync.reset();
-    }
-}
-
-/// `core.osc.triangle`: a band-limited triangle at its pitch, or shaped from a phase cable.
-pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
-    id: "core.osc.triangle",
-    version: 1,
-    name: "Triangle",
-    category: "Oscillator",
-    family: kudelma_core::Family::Sources,
-    description: "A triangle wave at the pitch, with few harmonics and smoothed corners for clean high notes. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
-    inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Audio,
-        description: "Triangle wave from -1 to 1. Under hard sync it can pass 1 by about 0.05.",
-        default: PortDefault::Value(0.0),
-        range: kudelma_core::PortRange::Signal,
-        channels: Channels::PerChannel,
-    }],
-    params: &[OWN_TUNE, OWN_OCTAVE],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(Triangle {
-            osc: oscillator::Triangle::new(),
-            phase: PitchedPhase::new(config.sample_rate),
-            sync: HardSync::new(),
-        })
-    }),
-    panel: Panel::new(11, 7, &face::TRIANGLE_WIDGETS),
-    displays: face::NOTE_DISPLAYS,
-    data: &[],
-    roles: &[FillsRole::of(&roles::SOURCE)],
-};
-
-/// State for `core.osc.triangle`.
-#[derive(Clone)]
-struct Triangle {
-    osc: oscillator::Triangle,
-    phase: PitchedPhase,
-    sync: HardSync,
-}
-
-impl Triangle {
-    const PORTS: OwnPhasePorts = OwnPhasePorts::of(&TRIANGLE);
-    const SHAPE: Shape = Shape::Triangle;
-}
-
-impl Module for Triangle {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (phase_in, out) = own_phase::split(io, Self::PORTS);
-        if phase_in.syncing() || self.sync.fading() {
-            let osc = &mut self.osc;
-            return self
-                .sync
-                .run(&phase_in, &mut self.phase, out, |_| Self::SHAPE, |_, p| osc.tick(p));
-        }
-        for (i, out) in out.iter_mut().enumerate() {
-            *out = self.osc.tick(phase_in.at(i, &mut self.phase));
-        }
-        self.sync.rest();
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        Self::PORTS.set_param(&mut self.phase, index, value);
-    }
-
-    /// Each voice's note, for the face (oscillators.md, Face).
-    fn displays(&self, values: &mut [f32]) {
-        values[0] = self.phase.pitch();
-    }
-
-    fn reset(&mut self) {
-        self.osc.reset();
-        self.phase.reset();
-        self.sync.reset();
-    }
 }
 
 /// `core.osc.noise`: white noise from a seeded generator.
@@ -430,7 +49,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown often pass 1 and can reach about 3.",
+        description: "Noise with about the same RMS level in every colour. Pink and brown put more of it in the bass, so they sound quieter than white. White stays within -1 to 1; pink and brown often pass 1 and can reach about 3.",
         default: PortDefault::Value(0.0),
         range: kudelma_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -610,9 +229,11 @@ impl Module for Noise {
 }
 
 pub(crate) mod additive;
+mod basic;
 pub(crate) mod modal;
 pub(crate) mod sweep;
 pub use additive::ADDITIVE;
+pub use basic::OSCILLATOR;
 pub use modal::MODAL;
 pub use sweep::SWEEP;
 
@@ -622,10 +243,7 @@ pub use sweep::SWEEP;
 /// merge (CONTRIBUTING.md, Lists Git can merge).
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
-    &SINE,
-    &SAW,
-    &PULSE,
-    &TRIANGLE,
+    &OSCILLATOR,
     &NOISE,
     &WAVETABLE,
     &SWEEP,

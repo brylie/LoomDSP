@@ -7,9 +7,13 @@ fn note(name: &str) -> f32 {
     NOTE_NAMES.iter().position(|&n| n == name).expect("a note name") as f32
 }
 
-/// Every parameter at its default, then `changes` set.
+/// Every parameter at its default, but Time mode in Seconds and Ping-pong at
+/// 0, then `changes` set.
 fn params(changes: &[(usize, f32)]) -> Vec<f32> {
     let mut values: Vec<f32> = super::super::DELAY.params.iter().map(|p| p.default).collect();
+    // Seconds with Ping-pong Off, the settings these tests were written for.
+    values[Delay::TIME_MODE] = 0.0;
+    values[Delay::SPREAD] = 0.0;
     for &(index, value) in changes {
         values[index] = value;
     }

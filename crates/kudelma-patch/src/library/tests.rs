@@ -18,8 +18,8 @@ const ARP: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("gate"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.clock.transport@1", position: Some((0.0, 200.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 4, kind: "core.osc.sine@1", position: Some((200.0, 100.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((200.0, 0.0))),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", position: Some((200.0, 100.0))),
         PatchModule(id: 5, kind: "core.level.amplifier@1", position: Some((400.0, 0.0))),
         PatchModule(id: 6, kind: "core.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
         PatchModule(id: 7, kind: "core.pitch.scale@1", position: Some((0.0, 300.0))),
@@ -52,7 +52,7 @@ const VOICE: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
         PatchModule(id: 2, kind: "core.phase.generator@1"),
-        PatchModule(id: 3, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
     ],
@@ -77,7 +77,7 @@ const LINKED: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "core.phase.generator@1"),
-                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 3, kind: "core.osc.oscillator@1"),
                 PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.9}),
                 PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
             ],
@@ -542,7 +542,7 @@ fn refresh_gives_the_file_s_nested_definitions_free_keys() {
     let mut other = SubPatch::new("Other");
     other.modules.push(PatchModule {
         id: 1,
-        kind: osc::SINE.kind(),
+        kind: osc::OSCILLATOR.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -680,7 +680,7 @@ fn patch_wide_kinds() {
     // ast-grep-ignore: module-id-literal
     assert!(is_patch_wide(&registry(), "core.clock.transport@7"));
     assert!(is_patch_wide(&registry(), SCALE_MODULE));
-    assert!(!is_patch_wide(&registry(), &osc::SINE.kind()));
+    assert!(!is_patch_wide(&registry(), &osc::OSCILLATOR.kind()));
     assert!(!is_patch_wide(&registry(), INPUT_KIND));
     assert!(!patch(VOICE).has_links());
     assert!(patch(LINKED).has_links());
@@ -780,7 +780,7 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
                 modules: [
                     PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
                     PatchModule(id: 2, kind: "core.phase.generator@1"),
-                    PatchModule(id: 3, kind: "core.osc.sine@1"),
+                    PatchModule(id: 3, kind: "core.osc.oscillator@1"),
                     PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.9}),
                     PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
                 ],
@@ -1149,7 +1149,7 @@ fn a_refresh_leaves_what_another_sub_patch_uses() {
     };
     let text = format!(
         "Patch(version: 1, subpatches: {{{}, {}, \"shared\": SubPatch(metadata: Metadata(name: \"Shared\"), \
-         modules: [(id: 1, kind: \"core.osc.sine@1\")])}}, modules: [\
+         modules: [(id: 1, kind: \"core.osc.oscillator@1\")])}}, modules: [\
          (id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"a\")), \
          (id: 2, kind: \"core.struct.subpatch@1\", subpatch: Some(\"b\"))])",
         copy("a", 0.5),
@@ -1404,7 +1404,7 @@ fn a_refresh_of_many_links_takes_few_steps() {
     const LINKS: u32 = 2_000;
     let item = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.subpatch@1", subpatch: Some("core"))],
         subpatches: {"core": SubPatch(metadata: Metadata(name: "Core"),
-            modules: [PatchModule(id: 1, kind: "core.osc.sine@1")])})"#;
+            modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1")])})"#;
     let items = library(&[("a.ron", item)]);
     let mut linked = Patch::new("");
     let definition = patch(

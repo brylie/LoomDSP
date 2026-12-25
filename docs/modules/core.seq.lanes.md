@@ -89,6 +89,8 @@ Every row has a **Gate**, a **Value**, and an **Accent** output, whatever its ty
 
 In **Phase** mode the rows follow a phase, so with no cable they count steps of the bar at **Division** steps a bar. In **Clock** mode each clock moves the shared count one step; a row at ×2 moves again halfway to the next clock, by the last interval between clocks. A cable in Phase drives the rows in every mode. A new module has every gate on in rows 2 and 3, its Pitch and Value rows, so they play until you add rests.
 
+For swing, set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
+
 ## Example patch
 
 A 5-step bass line against a kick on every beat, drifting and meeting again every 5 bars.
@@ -106,10 +108,10 @@ Patch(
             ]),
         }),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.15}),
-        PatchModule(id: 4, kind: "core.osc.saw@1", params: {"octave": -2}),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw", "octave": -2}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.2}),
-        PatchModule(id: 7, kind: "core.osc.sine@1", params: {"octave": -2}),
+        PatchModule(id: 7, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"octave": -2}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 9, kind: "core.mix.mixer@1"),
         PatchModule(id: 10, kind: "core.io.audio-out@1"),

@@ -20,7 +20,7 @@ fn layout() -> FaceLayout {
 }
 
 /// A contour with a dot at the middle and, where `bar`, a level bar instead.
-fn value(bar: bool, lifted: bool) -> FaceValue {
+fn value(bar: bool, lifted: Option<Lift>) -> FaceValue {
     FaceValue {
         handles: vec![HandlePlace {
             x: 0.5,
@@ -42,7 +42,7 @@ fn value(bar: bool, lifted: bool) -> FaceValue {
 fn a_handle_is_solid_with_a_gap_and_no_edge() {
     let gap = DARK.faces.handle.gap;
     for (bar, size) in [(false, [DARK.faces.handle.size; 2]), (true, DARK.faces.handle.bar)] {
-        let [under, solid] = marks(&layout(), &value(bar, false), 0, &DARK)[..] else {
+        let [under, solid] = marks(&layout(), &value(bar, None), 0, &DARK)[..] else {
             panic!("a gap and a solid part");
         };
         assert_eq!(solid.fill(), packed(DARK.roles.value));
@@ -58,7 +58,7 @@ fn a_handle_is_solid_with_a_gap_and_no_edge() {
 #[test]
 fn the_glow_lies_outside_the_gap_and_inside_the_face() {
     let handle = &DARK.faces.handle;
-    let (layout, value) = (layout(), value(false, false));
+    let (layout, value) = (layout(), value(false, None));
     let glow = glow(&layout, &value, 0, value.handles[0], &DARK).expect("a shown handle glows");
     assert_eq!(glow.border_width(), handle.glow);
     assert_eq!(glow.border(), packed(DARK.handle_glow()));
@@ -78,8 +78,16 @@ fn the_glow_lies_outside_the_gap_and_inside_the_face() {
 fn a_lifted_handle_is_tied_to_its_point() {
     let layout = layout();
     let lift = DARK.faces.handle.lift;
-    for (y, off) in [(0.5, [0.0, -lift]), (1.0, [lift, 0.0])] {
-        let mut value = value(false, true);
+    for (side, y, off) in [
+        (Lift::Swing, 0.5, [0.0, -lift]),
+        (Lift::Swing, 1.0, [lift, 0.0]),
+        (Lift::Upright, 0.5, [0.0, -lift]),
+        (Lift::Upright, 1.0, [0.0, lift]),
+        (Lift::Above, 0.5, [0.0, -lift]),
+        (Lift::Below, 0.5, [0.0, lift]),
+        (Lift::Below, 1.0, [0.0, lift]),
+    ] {
+        let mut value = value(false, Some(side));
         value.handles[0].y = y;
         let place = value.handles[0];
         let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
@@ -110,20 +118,24 @@ fn a_lifted_dot_never_jumps() {
     let step = 0.1;
     let (across, up) = ((plot.width / step) as usize, (plot.height / step) as usize);
     let mut most = 0.0_f32;
-    for column in 0..=20 {
-        let x = plot.x + plot.width * column as f32 / 20.0;
-        for row in 0..up {
-            let y = plot.y + row as f32 * step;
-            let (a, b) = (lifted(Point::new(x, y), plot), lifted(Point::new(x, y + step), plot));
-            most = most.max((a - b).x.hypot((a - b).y));
+    let mut moved = |from: Point, to: Point, side| {
+        let along = lifted(from, plot, side) - lifted(to, plot, side);
+        most = most.max(along.x.hypot(along.y));
+    };
+    for side in [Lift::Swing, Lift::Above, Lift::Below] {
+        for column in 0..=20 {
+            let x = plot.x + plot.width * column as f32 / 20.0;
+            for row in 0..up {
+                let y = plot.y + row as f32 * step;
+                moved(Point::new(x, y), Point::new(x, y + step), side);
+            }
         }
-    }
-    for row in 0..=20 {
-        let y = plot.y + plot.height * row as f32 / 20.0;
-        for column in 0..across {
-            let x = plot.x + column as f32 * step;
-            let (a, b) = (lifted(Point::new(x, y), plot), lifted(Point::new(x + step, y), plot));
-            most = most.max((a - b).x.hypot((a - b).y));
+        for row in 0..=20 {
+            let y = plot.y + plot.height * row as f32 / 20.0;
+            for column in 0..across {
+                let x = plot.x + column as f32 * step;
+                moved(Point::new(x, y), Point::new(x + step, y), side);
+            }
         }
     }
     assert!(most <= 2.0 * step, "a step of {step} px moves the dot {most} px");
@@ -135,11 +147,11 @@ fn a_lifted_dot_never_jumps() {
 /// as their points where both stand on one side.
 #[test]
 fn lifted_handles_stay_inside_the_well() {
-    let place = |x, y| HandlePlace {
+    let place = |x, y, side| HandlePlace {
         x,
         y,
         shown: true,
-        lifted: true,
+        lifted: Some(side),
     };
     let full = layout();
     let low = FaceLayout {
@@ -151,18 +163,43 @@ fn lifted_handles_stay_inside_the_well() {
         for x in [0.0, 0.5, 1.0] {
             for step in 0..=20 {
                 let y = step as f32 / 20.0;
-                let centre = layout.handle_centre(place(x, y));
-                assert!(
-                    layout.plot.expand(0.01).contains(centre),
-                    "({x}, {y}) stands at {centre:?}"
-                );
+                for side in [Lift::Swing, Lift::Upright, Lift::Above, Lift::Below] {
+                    let centre = layout.handle_centre(place(x, y, side));
+                    assert!(
+                        layout.plot.expand(0.01).contains(centre),
+                        "({x}, {y}) stands at {centre:?}, {side:?}"
+                    );
+                }
             }
         }
     }
-    let (a, b) = (place(0.5, 0.5), place(0.51, 0.5));
+    let (a, b) = (place(0.5, 0.5, Lift::Swing), place(0.51, 0.5, Lift::Swing));
     let apart = full.handle_centre(b).x - full.handle_centre(a).x;
     assert_eq!(full.handle_centre(a).y, full.handle_centre(b).y);
     assert!((apart - (full.handle_point(b).x - full.handle_point(a).x)).abs() < 1e-3);
+}
+
+/// An upright dot is never beside its point, at both ends of the axis too. It
+/// stands under a point with less than a lift of room above, and on a plot too
+/// low for a lift either way, on the side with more room.
+#[test]
+fn an_upright_handle_is_never_beside_its_point() {
+    let layout = layout();
+    let (plot, lift) = (layout.plot, DARK.faces.handle.lift);
+    for x in [plot.x, plot.x + 0.3 * plot.width, plot.x + plot.width] {
+        for (down, off) in [(lift + 0.1, -lift), (lift - 0.1, lift), (0.0, lift)] {
+            let point = Point::new(x, plot.y + down);
+            let centre = lifted(point, plot, Lift::Upright);
+            assert_eq!(centre.x, point.x);
+            assert!(
+                (centre.y - point.y - off).abs() < 1e-3,
+                "{down} below the top: {centre:?}"
+            );
+        }
+    }
+    let low = Rect::new(Point::new(0.0, 0.0), Size::new(100.0, lift));
+    assert_eq!(side(Point::new(0.0, lift), low, Lift::Upright), Lift::Above);
+    assert_eq!(side(Point::new(0.0, 1.0), low, Lift::Upright), Lift::Below);
 }
 
 /// The focus ring follows the handle's outline, as far outside a bar as
@@ -173,7 +210,7 @@ fn the_focus_ring_follows_the_outline() {
     let layout = layout();
     let reach = DARK.chrome.focus.gap + DARK.chrome.focus.width;
     for bar in [false, true] {
-        let value = value(bar, false);
+        let value = value(bar, None);
         let shape = outline(&layout, &value, 0, value.handles[0], &DARK);
         let ring = shape.ring(reach);
         assert!((ring.rect.width - shape.rect.width - 2.0 * reach).abs() < 1e-4);

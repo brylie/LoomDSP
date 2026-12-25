@@ -86,6 +86,7 @@ mod stereo_tools;
 mod string_model;
 mod strum;
 mod subpatches;
+mod sustain_pedal;
 mod sync;
 mod synth_voice;
 mod tours;

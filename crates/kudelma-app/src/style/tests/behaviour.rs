@@ -531,11 +531,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how tall a stem is at rest, as a share of its height when struck: how the picture moves, not a size in px",
     ),
     behaviour(
-        "crates/kudelma-canvas/src/face/mallet.rs",
-        "MALLET",
-        "how strongly the mallet ring shows, from the softest mallet to the hardest: a share of its colour, how the picture reads Hardness",
-    ),
-    behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",
         "SLOWEST",
         "the slowest beat whose first beat fits on the line, in hertz: time",

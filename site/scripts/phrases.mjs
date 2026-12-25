@@ -6,8 +6,7 @@ const melodies = new Set([
   "level.clamp", "level.constant", "level.depth-offset", "level.remap", "math.constant",
   "math.convert", "math.multiply", "math.subtract", "mix.crossfade", "mix.stereo-join",
   "mix.mid-side-join", "mix.mid-side-split", "mix.mixer", "mix.stereo-split", "mix.width",
-  "mod.curve", "mod.lfo", "osc.additive", "osc.pulse", "osc.saw", "osc.sine",
-  "osc.triangle", "osc.wavetable", "phase.generator", "phase.ratio",
+  "mod.curve", "mod.lfo", "osc.additive", "osc.oscillator", "osc.wavetable", "phase.generator", "phase.ratio",
   "phase.shift", "phase.wrap", "route.distributor", "route.mute",
 ]);
 
@@ -60,7 +59,7 @@ export function phrase(id, ron) {
   }
   const gate = midi ?? clock;
   extra.push(
-    `PatchModule(id: ${envelope}, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48}),`,
+    `PatchModule(id: ${envelope}, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48, "curve": 0.0}),`,
     `PatchModule(id: ${amp}, kind: "core.level.amplifier@1", params: {"gain": 0.38}),`,
   );
   cables.push(

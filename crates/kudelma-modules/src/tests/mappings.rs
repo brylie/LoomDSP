@@ -167,7 +167,7 @@ fn octaves_are_whole_numbers() {
 /// octave down reads "-1 oct" (module audit A-22).
 #[test]
 fn a_whole_octave_reads_whole() {
-    let octave = &osc::SINE.params[param_index!(osc::SINE, "octave")];
+    let octave = &osc::OSCILLATOR.params[param_index!(osc::OSCILLATOR, "octave")];
     assert_eq!(octave.value_text(-1.0), "-1 oct");
     assert_eq!(octave.value_text(0.0), "0 oct");
 }

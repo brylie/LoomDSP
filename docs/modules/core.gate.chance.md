@@ -65,7 +65,7 @@ Patch(
         PatchModule(id: 2, kind: "core.phase.ratio@1", params: {"multiply": 8}),
         PatchModule(id: 4, kind: "core.gate.chance@1", params: {"chance": 0.75}),
         PatchModule(id: 5, kind: "core.mod.envelope@1"),
-        PatchModule(id: 6, kind: "core.osc.sine@1"),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "core.io.audio-out@1"),
     ],

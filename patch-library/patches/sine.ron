@@ -11,8 +11,8 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 3, kind: "core.osc.sine@1"),
-        PatchModule(id: 4, kind: "core.mod.envelope@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Sine")),
+        PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"curve": 0.0}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
         // The patch transport: 120 BPM, 4/4, running.

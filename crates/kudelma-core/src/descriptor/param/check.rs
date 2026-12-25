@@ -49,13 +49,32 @@ impl ParamSpec {
         if self.options.note_name && (other_text || decibels) {
             return problem("a value that reads as a note has no other kind of text or names");
         }
-        // A gain in decibels may have a word for 0, in place of its "−∞ dB".
+        // A gain in decibels may have a word for 0, in place of its "−∞ dB",
+        // and so may a percent, "Off" in place of "0%". The words for 0 and
+        // for 1 take the place of a number, so no other words stand beside
+        // them.
+        let words = self.options.centred.is_some()
+            || self.options.mix_words.is_some()
+            || self.options.db_span.is_some()
+            || self.options.whole_one.is_some()
+            || self.options.share_of_range
+            || !self.options.choices.is_empty();
         if let Some(word) = self.options.zero_word
-            && (is_blank(word) || !(self.min <= 0.0 && self.max >= 0.0) || self.options.note_name || other_text)
+            && (is_blank(word) || !(self.min <= 0.0 && self.max >= 0.0) || self.options.note_name || words)
         {
             return problem(
-                "a word for 0 needs a range that holds 0, no other kind of text but decibels, and no names",
+                "a word for 0 needs a range that holds 0, no other kind of text but decibels or a percent, and no names",
             );
+        }
+        if let Some(word) = self.options.one_word
+            && (is_blank(word)
+                || !self.options.percent
+                || !(self.min <= 1.0 && self.max >= 1.0)
+                || self.options.note_name
+                || decibels
+                || words)
+        {
+            return problem("a word for 1 needs a percent whose range holds 1, no other kind of text, and no names");
         }
         if let Some(one) = self.options.whole_one {
             if is_blank(self.unit) || is_blank(one) {

@@ -94,7 +94,7 @@ Patch(
         PatchModule(id: 2, kind: "core.gate.shaper@2", params: {"length_mode": "Notes", "note": "1/16"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.005, "sustain": 1, "release": 0.02}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.05}),
-        PatchModule(id: 5, kind: "core.osc.triangle@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 6, kind: "core.osc.noise@1"),
         PatchModule(id: 7, kind: "core.level.amplifier@1"),
         PatchModule(id: 8, kind: "core.level.amplifier@1"),
