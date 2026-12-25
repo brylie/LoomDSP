@@ -46,6 +46,35 @@ impl CanvasModel<'_> {
         ));
     }
 
+    /// A note picture's words: what it shows at the left of the row under
+    /// it and how long it is at the right, and "in" after the key where the
+    /// key has a row of its own (module-faces.md, The note picture).
+    pub(super) fn paint_note_words(
+        &self,
+        picture: &crate::face::notes::NotesPicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (text, anchor, side) in crate::face::notes::labels(layout, picture, self.style) {
+            let align = match side {
+                crate::face::taps::Side::Start => Align::Left,
+                crate::face::taps::Side::Centre => Align::Center,
+                crate::face::taps::Side::End => Align::Right,
+            };
+            painter.text(&one_line(
+                text,
+                label_px,
+                layout.area.width * zoom,
+                align,
+                to_screen(anchor),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// A bar face's words: the bar at the left, and the beat at the right
     /// at the badge's size (module-faces.md, The bar form).
     pub(super) fn paint_bar_words(

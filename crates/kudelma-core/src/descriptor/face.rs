@@ -6,9 +6,11 @@
 
 mod contour;
 mod lamps;
+mod notes;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -59,6 +61,10 @@ pub enum FaceKind {
     /// The last seconds of what goes in and what comes out: inputs faint,
     /// outputs bright, thresholds dashed (module-faces.md, The time trace).
     TimeTrace,
+    /// The Voice lanes archetype in its note picture form: the notes that go
+    /// in and the notes that come out, on one picture (module-faces.md, The
+    /// note picture).
+    Notes,
 }
 
 impl FaceKind {
@@ -78,6 +84,7 @@ impl FaceKind {
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
+            Self::Notes => "note picture",
         }
     }
 }
@@ -597,6 +604,9 @@ pub enum FaceDraw {
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
+    /// The notes that go in and the notes that come out, for an example
+    /// (module-faces.md, The note picture).
+    Notes(NotesDraw),
 }
 
 /// What a transfer face needs from its module: a level's curve in dB, or a
@@ -1010,6 +1020,9 @@ impl PartialEq for FaceDraw {
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
+            (Self::Notes(a), Self::Notes(b)) => {
+                a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
+            }
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -1025,7 +1038,8 @@ impl PartialEq for FaceDraw {
                 | Self::Lamps(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
-                | Self::TimeTrace(_),
+                | Self::TimeTrace(_)
+                | Self::Notes(_),
                 _,
             ) => false,
         }
@@ -1052,7 +1066,8 @@ impl FaceDraw {
             | Self::Bar(_)
             | Self::Lamps(_)
             | Self::Waveform(_)
-            | Self::TimeTrace(_) => 0,
+            | Self::TimeTrace(_)
+            | Self::Notes(_) => 0,
         }
     }
 }
@@ -1073,7 +1088,8 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
-            | FaceDraw::TimeTrace(_) => None,
+            | FaceDraw::TimeTrace(_)
+            | FaceDraw::Notes(_) => None,
         }
     }
 
@@ -1108,7 +1124,19 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
-            | FaceDraw::TimeTrace(_) => &[],
+            | FaceDraw::TimeTrace(_)
+            | FaceDraw::Notes(_) => &[],
+        }
+    }
+
+    /// Where the face places each choice of a handle on a choice, or `None`
+    /// for a face that places none (module-faces.md, A choice as a handle's
+    /// twin).
+    pub const fn choice_place(&self) -> Option<ChoicePlace> {
+        match self.draws {
+            FaceDraw::Taps { choice_place, .. } => choice_place,
+            FaceDraw::Notes(draw) => draw.choice_place,
+            _ => None,
         }
     }
 

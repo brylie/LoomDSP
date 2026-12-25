@@ -55,6 +55,7 @@ mod non_finite;
 mod normals;
 mod note_filter;
 mod note_hold;
+mod note_pictures;
 mod note_repeat;
 mod note_variation;
 mod output_safety;

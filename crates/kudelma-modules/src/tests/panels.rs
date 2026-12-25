@@ -561,8 +561,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         param!(gate::REPEATER, "note"),
         param!(gate::SHAPER, "delay_note"),
         param!(gate::SHAPER, "note"),
-        param!(note::HOLD, "note"),
-        param!(note::REPEAT, "note"),
     ]
     .map(|key| (key.descriptor().id, key.name()));
     expected.sort_unstable();

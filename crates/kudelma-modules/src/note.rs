@@ -8,6 +8,7 @@ pub(crate) mod arpeggiator;
 mod chord;
 mod filter;
 mod hold;
+pub mod picture;
 mod repeat;
 pub(crate) mod stream;
 pub(crate) mod strum;

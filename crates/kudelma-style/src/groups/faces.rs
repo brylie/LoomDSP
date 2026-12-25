@@ -60,6 +60,9 @@ crate::group! {
         body: (FaceBody),
         /// A contour face's voice dot (module-faces.md, The contour form).
         contour: (FaceContour),
+        /// A note picture's bars and marks (module-faces.md, The note
+        /// picture).
+        notes: (FaceNotes),
         /// A bar face's beat cells (module-faces.md, The bar form).
         bar: (FaceBar),
         /// A step grid's level bars, which stand on a face's well
@@ -379,6 +382,43 @@ crate::group! {
 }
 
 crate::group! {
+    /// A note picture's bars and marks (module-faces.md, The note picture).
+    pub struct FaceNotes {
+        /// The height of a bar at full velocity where nothing crowds it.
+        bar: Size,
+        /// The least height of a bar, whatever its velocity.
+        thin: Size,
+        /// The least width of a bar.
+        short: Size,
+        /// The least room between two bars that sound together.
+        apart: Size,
+        /// The least room between two bars of one pitch, one after the
+        /// other, and how far the mark that a note goes on shows past the
+        /// handle.
+        clear: Size,
+        /// A bar's corner radius.
+        radius: Radius,
+        /// The edge of a note that comes in, which is hollow.
+        hollow: Stroke,
+        /// The stroke through a note that stays silent: how far it reaches
+        /// across and up.
+        silent: [Size; 2],
+        /// The width of the column that says a note's velocity.
+        level: Size,
+        /// How white the two steps before the one that plays are, the newest
+        /// first. The one that plays is `faces.now`.
+        faded: [Ratio; 2],
+        /// The stroke of the mark that a note goes on.
+        stroke: Stroke,
+        /// The mark that a note goes on past the picture: how far it stands
+        /// from the bar, then its width and its height.
+        on: [Size; 3],
+        /// The triangle at the top of the live line: its width.
+        head: Size,
+    }
+}
+
+crate::group! {
     /// A row of level bars on a sunk well: each a dim body under a bright
     /// top edge in `roles.value`, which is the value (panel-widgets.md, Step
     /// grid, The bars layout).
@@ -531,6 +571,8 @@ crate::group! {
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.
         waveform: [Size; 2],
+        /// A note picture with its row of words: width and height.
+        notes: [Size; 2],
         /// A bar face: width and height.
         bar: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a

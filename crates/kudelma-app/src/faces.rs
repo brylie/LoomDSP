@@ -20,6 +20,7 @@ pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
 pub(crate) mod lamps;
+pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
@@ -54,7 +55,8 @@ pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
 pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
-    let alternates = taps::alternates(d, face);
+    let mut alternates = taps::alternates(d, face);
+    alternates.extend(notes::alternates(d, face, values));
     let handles = face
         .handles
         .iter()
@@ -134,6 +136,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row for the voices' notes, on a face that writes them
         // (module-faces.md, The Waveform face).
         FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
+        // One row: what the picture shows, and how long it is
+        // (module-faces.md, The note picture).
+        FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
@@ -429,6 +434,9 @@ pub(crate) fn value(
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
+        // With no controller here, it follows a patch with no Scale module;
+        // the panel's live fill reads the patch (`scene::fill_notes`).
+        FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -926,19 +934,25 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour face of tile `module` where it is
-    /// now, for the rest of the drag, so a handle stays under the pointer
-    /// (module-faces.md, The contour form). The first edit of the drag
+    /// Holds the time axis of each contour face and note picture of tile
+    /// `module` where it is now, for the rest of the drag, so a handle stays
+    /// under the pointer (module-faces.md, The contour form, The note picture). The first edit of the drag
     /// holds it, before it moves anything.
-    pub(crate) fn hold_contour_axes(&mut self, module: ModuleId) {
+    pub(crate) fn hold_time_axes(&mut self, module: ModuleId) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
-            if let Some(FaceDraw::Contour(draw)) = w.face_spec().map(|face| face.draws) {
-                let seconds = (draw.contour)(&node.params).seconds();
-                self.session.gestures.hold_axis((module.0, widget), seconds);
-            }
+            let seconds = match w.face_spec().map(|face| face.draws) {
+                Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
+                Some(FaceDraw::Notes(draw)) => {
+                    let controller = &self.session.controller;
+                    let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
+                    notes::seconds(&draw, node, &around)
+                }
+                _ => continue,
+            };
+            self.session.gestures.hold_axis((module.0, widget), seconds);
         }
     }
 
@@ -1058,7 +1072,8 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
-                | FaceDraw::TimeTrace(_) => false,
+                | FaceDraw::TimeTrace(_)
+                | FaceDraw::Notes(_) => false,
             })
     }
 
@@ -1281,6 +1296,13 @@ impl crate::App {
         let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
         let mut line = value.parts;
         match face.draws {
+            FaceDraw::Notes(_) => {
+                let around = notes::Around::now(controller, tempo);
+                let mut line = notes::value(d, face, node, &around, None).parts;
+                let live = notes::live_params(controller, id, node);
+                line.extend(live.and_then(|live| notes::live_words(face, node, &live)));
+                return Some(line.join(" "));
+            }
             FaceDraw::NumberLine { form } => {
                 let readings = self.face_readings();
                 let now = number_line::inputs_now(controller, id, &form, &readings);

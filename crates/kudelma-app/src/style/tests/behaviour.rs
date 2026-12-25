@@ -452,6 +452,22 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BACK_IN",
         "how much farther in than the way out the zoom must go to leave icons view: a gesture",
     ),
+    // #1352: the note picture.
+    behaviour(
+        "crates/kudelma-app/src/faces/notes.rs",
+        "OCTAVE",
+        "an octave in the units of a pitch: the signal's own scale",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/notes.rs",
+        "ON_C",
+        "how far a pitch may lie from a C and still be on it: a rounding allowance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/notes.rs",
+        "LEVELS",
+        "the share of a note picture that its velocity columns take: a layout share",
+    ),
     // #951: the taps face.
     behaviour(
         "crates/kudelma-app/src/faces/taps.rs",

@@ -158,7 +158,8 @@ fn face_lights(
         | kudelma_core::FaceDraw::Lamps(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
-        | kudelma_core::FaceDraw::TimeTrace(_) => false,
+        | kudelma_core::FaceDraw::TimeTrace(_)
+        | kudelma_core::FaceDraw::Notes(_) => false,
     };
     face.reads
         .iter()
@@ -371,17 +372,26 @@ impl App {
     }
 
     /// The patch's Scale module's `active` display, watched wherever its
-    /// tile is while any Chord has chord lists: the Root list offers the
-    /// active scale's steps, so a scale switched by a cable reaches the
-    /// lists even with the Scale module off screen and nothing else moving
+    /// tile is while any Chord has chord lists, or any note picture counts
+    /// steps along it: the Root list offers the active scale's steps, so a
+    /// scale switched by a cable reaches the lists and the pictures even with the Scale module off screen and nothing else moving
     /// (p2-modules.md, The chord picker). On screen, it is the same light
     /// as its grid's own, so it is watched once.
     fn chord_scale_light(&self) -> Option<Wanted> {
         let graph = self.session.controller.graph();
-        let lists = graph
+        // A note picture that moves notes along the scale draws the active
+        // one too (module-faces.md, The note picture).
+        let follows = |w: &kudelma_core::Widget| {
+            w.picks_chord().is_some()
+                || matches!(
+                    w.face_spec().map(|face| face.draws),
+                    Some(kudelma_core::FaceDraw::Notes(draw)) if draw.own_scale.is_some()
+                )
+        };
+        if !graph
             .nodes()
-            .any(|(_, node)| node.descriptor.panel.widgets.iter().any(|w| w.picks_chord().is_some()));
-        if !lists {
+            .any(|(_, node)| node.descriptor.panel.widgets.iter().any(follows))
+        {
             return None;
         }
         let id = graph.scale_module()?;

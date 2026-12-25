@@ -664,8 +664,9 @@ pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
 /// Hides the marked widgets and closes the panel up around them, keeping
 /// its width (ADR-0030). A row that loses a widget closes its gap, each
 /// widget keeps the gap it had to the next one, up to one unit more than
-/// the row's smallest (the smallest alone when that would not fit), and the
-/// row is centred again in the space it had. A number one grid row below knobs is in their row
+/// the row's smallest (the smallest alone when that would not fit), or what
+/// two knobs' names need to stand centred, and the row is centred again in
+/// the space it had. A number one grid row below knobs is in their row
 /// (panels.md, Panel layout, principle 7), so it closes up with them. Grid
 /// rows that only hidden widgets used are removed, so the panel gets
 /// shorter.
@@ -736,6 +737,20 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         if widths.saturating_add(gaps.iter().sum()) > end - start {
             gaps.iter_mut().for_each(|g| *g = gap);
         }
+        // A gap too narrow for the names of the two knobs beside it widens,
+        // so each name stands centred under its own knob. The last name
+        // must still fit before the edge.
+        let named: Vec<u8> = (gaps.iter().zip(shown.windows(2)))
+            .map(|(&gap, pair)| gap.max(gap_for_names(&panel.widgets[pair[0]], &panel.widgets[pair[1]])))
+            .collect();
+        let room = (end - start).checked_sub(widths.saturating_add(named.iter().sum()));
+        let last = shown.last().map_or(0.0, |&i| past_its_knob(&panel.widgets[i]));
+        // The tile reaches half a unit past its panel, and a name stops
+        // short of its edge.
+        let margin = kudelma_canvas::GRID * 0.5 - kudelma_style::DARK.chrome.space.gap;
+        if room.is_some_and(|room| last <= f32::from(room.div_ceil(2)) * kudelma_canvas::GRID + margin) {
+            gaps = named;
+        }
         let used = widths.saturating_add(gaps.iter().sum());
         let mut x = start + (end - start - used.min(end - start)) / 2;
         for (n, &i) in shown.iter().enumerate() {
@@ -757,6 +772,36 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         .map(|&row| row - lines_before(&closed, row))
         .collect();
     panel.height -= lines_before(&closed, panel.height);
+}
+
+/// The gap, in grid units, that knobs `a` and `b` side by side need for each
+/// name to stand centred under its own knob with a space between the two
+/// (panels.md, Panel layout, principle 5). 0 for any other pair.
+fn gap_for_names(a: &WidgetView, b: &WidgetView) -> u8 {
+    let (a, b) = (past_its_knob(a), past_its_knob(b));
+    if a.max(b) <= 0.0 {
+        return 0;
+    }
+    // Two names that both reach out get half the gap each, so the longer one
+    // sets it.
+    let reach = if a > 0.0 && b > 0.0 { 2.0 * a.max(b) } else { a + b };
+    // The room a caption may give up in any row (panels.md, Captions): a
+    // small shift off its knob, and a hair of the space beside it. The row
+    // does not widen for that.
+    let chrome = &kudelma_style::DARK.chrome.space;
+    let space = chrome.gap - chrome.tight - chrome.hair;
+    ((reach + space) / kudelma_canvas::GRID).ceil().max(0.0) as u8
+}
+
+/// How far the name of `w` reaches past each side of its knob, in world
+/// units. Below 0 it stays inside, and it is far below for a widget that is
+/// no knob, whose name is not under it.
+fn past_its_knob(w: &WidgetView) -> f32 {
+    if !matches!(w.kind, WidgetViewKind::Knob { .. }) {
+        return f32::NEG_INFINITY;
+    }
+    let name = kudelma_canvas::text_width(&w.label, kudelma_style::DARK.canvas.text.label);
+    (name - f32::from(w.size().0) * kudelma_canvas::GRID) * 0.5
 }
 
 /// True for a face with a title band, and for a widget that stands in
@@ -1118,6 +1163,7 @@ fn update_live_shapes(
                 let moved = params.iter().map(|&(_, param)| param);
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
+                face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
                 if let Some(points) = face_fill::modulated(face, node, controller, live) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
@@ -1169,6 +1215,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1305,7 +1352,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
-                    | kudelma_core::FaceDraw::TimeTrace(_),
+                    | kudelma_core::FaceDraw::TimeTrace(_)
+                    | kudelma_core::FaceDraw::Notes(_),
                 )
                 | None => {
                     continue;
@@ -1345,7 +1393,10 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                let face = w.face_spec().filter(|face| face.reads.is_empty())?;
+                // A note picture has no band: its live line shows what moves.
+                let face = w
+                    .face_spec()
+                    .filter(|face| face.reads.is_empty() && !matches!(face.draws, kudelma_core::FaceDraw::Notes(_)))?;
                 let moved: Vec<usize> = face
                     .handles
                     .iter()
@@ -1396,7 +1447,8 @@ pub type TempoReadings<'a> = (
 );
 
 /// The faces whose picture follows the tempo, by module and widget: those
-/// with `FaceDraw::Taps::beats`, the Delay's.
+/// with `FaceDraw::Taps::beats`, the Delay's, and the note pictures whose
+/// time is a note length.
 fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
     graph.nodes().flat_map(|(id, node)| {
         node.descriptor
@@ -1406,7 +1458,9 @@ fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, u
             .enumerate()
             .filter_map(move |(index, w)| {
                 let face = w.face_spec()?;
-                matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
+                let follows = matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. })
+                    || crate::faces::notes::follows_tempo(face, node);
+                follows.then_some((id, index))
             })
     })
 }
@@ -1464,6 +1518,18 @@ pub fn update_tempo_faces(
         let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
             continue;
         };
+        if let kudelma_core::FaceDraw::Notes(_) = face.draws {
+            let face = (id, node, index, face);
+            face_fill::fill_notes(
+                values,
+                controller,
+                hierarchy,
+                face,
+                tempo,
+                (None, ramped_from.is_some()),
+            );
+            continue;
+        }
         let read = reading(id.0, index);
         fill_face(
             values,
