@@ -48,13 +48,18 @@ fn curve_text(curve: &Curve) -> String {
     }
     let points = curve.points().iter();
     let points = list(points.map(|p| format!("({:?}, {:?}, {:?})", p.x, p.y, p.bend)));
+    let smooth = curve.points().iter().enumerate().filter(|(_, point)| point.smooth);
+    let smooth = match &list(smooth.map(|(point, _)| point.to_string()))[..] {
+        "" => String::new(),
+        smooth => format!(", smooth: [{smooth}]"),
+    };
     let markers = curve.markers().iter();
     let markers = list(markers.map(|(name, point)| format!("{}: {point}", quoted(name))));
     let markers = match &markers[..] {
         "" => String::new(),
         markers => format!(", markers: {{{markers}}}"),
     };
-    format!("Curve(points: [{points}]{markers})")
+    format!("Curve(points: [{points}]{smooth}{markers})")
 }
 
 /// A pattern.

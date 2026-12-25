@@ -196,7 +196,15 @@ fn each_pose_shows() {
             ],
         ),
         (note::CHORD.id, &["Step grid cell focused"]),
-        (test_modules::SEQUENCE.id, &["Curve hover text", "Curve point focused"]),
+        (
+            test_modules::SEQUENCE.id,
+            &[
+                "Curve hover text",
+                "Curve point focused",
+                "Curve smooth points",
+                "Curve smooth point focused",
+            ],
+        ),
     ];
     for &(id, words) in poses {
         let mut sheet = sheet(id, SHORT);
@@ -547,8 +555,9 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(!moves(module));
         let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
         // A curve's hover text, off its line and on it, its focused point,
-        // and its focused section have a cell each.
-        let curve = 4 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
+        // its focused section, its smooth points, and a focused smooth point
+        // have a cell each.
+        let curve = 6 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
         // A curve whose slot declares markers has a cell of its markers.
         let markers = (module.panel.widgets.iter())
             .filter(|w| matches!(w.kind, WidgetKind::Curve { .. }))

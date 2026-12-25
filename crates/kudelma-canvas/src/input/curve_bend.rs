@@ -143,8 +143,8 @@ impl CanvasModel<'_> {
         if !layout.shows_points(data, self.style) {
             return Vec::new();
         }
-        let ends = data.points.iter().skip(section).take(2);
-        ends.flat_map(|&at| view.point_mark(layout.to_world(at), self.style))
+        let ends = data.points.iter().enumerate().skip(section).take(2);
+        ends.flat_map(|(point, &at)| view.point_mark(layout.to_world(at), data.is_smooth(point), self.style))
             .collect()
     }
 
@@ -153,6 +153,26 @@ impl CanvasModel<'_> {
     fn bend_outline(&self, centre: Point) -> Outline {
         let radius = self.style.canvas.controls.handle_radius;
         Outline::centred(centre, self.style.faces.handle.bar, radius)
+    }
+
+    /// The hover text's value line over a marker's flag: "Loop end marker.
+    /// Drag sideways to another point."
+    pub(super) fn marker_words(&self, state: &CanvasInput, module: u32, widget: usize) -> Option<String> {
+        let Some(Hit::Curve {
+            module: on,
+            widget: at,
+            part: CurvePart::Flag(flag),
+            ..
+        }) = state.hover
+        else {
+            return None;
+        };
+        let data = self
+            .curve_parts(module, widget)
+            .filter(|_| (on, at) == (module, widget))?
+            .2;
+        let label = &data.flags.get(flag)?.label;
+        Some(format!("{label} marker. Drag sideways to another point."))
     }
 
     /// The hover text's value line over a section that a bend changes, on

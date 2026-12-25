@@ -78,8 +78,7 @@ pub(in crate::input) fn views() -> DataViews {
             points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
             bends: vec![0.5, 0.0, 0.0],
             line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
-            words: String::new(),
-            flags: Vec::new(),
+            ..CurveData::default()
         },
     );
     views
@@ -568,4 +567,21 @@ fn a_right_click_on_a_point_opens_its_menu() {
     assert_eq!(menu_point(middle), Some((Some(CURVE), Some(1))));
     let on_fall = place(&canvas, [0.75, 0.5]);
     assert_eq!(menu_point(on_fall), Some((Some(CURVE), None)));
+}
+
+/// The hover text over a marker's flag says which marker it is, since its
+/// word may not show; off the flag it says the curve's own words.
+#[test]
+fn the_hover_text_over_a_flag_names_its_marker() {
+    let (scene, views, selected) = (scene(), flagged_views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let (_, layout, data) = canvas.curve_parts(TILE, CURVE).unwrap();
+    let flag = crate::flag_places(data, &layout, &DARK)[0].flag.center();
+    let mut state = state();
+    pointer(&canvas, &mut state, PointerEvent::Moved, flag, Instant::now());
+    let expected = "Hold marker. Drag sideways to another point.";
+    assert_eq!(canvas.marker_words(&state, TILE, CURVE).as_deref(), Some(expected));
+    let off = layout.to_world([0.9, 0.95]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, off, Instant::now());
+    assert_eq!(canvas.marker_words(&state, TILE, CURVE), None);
 }

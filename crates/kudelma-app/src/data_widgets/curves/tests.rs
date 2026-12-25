@@ -5,7 +5,13 @@ use kudelma_modules::test_modules;
 /// A curve of `points`, each `(x, y, bend)`.
 fn curve(points: &[(f32, f32, f32)]) -> Curve {
     Curve::new(
-        points.iter().map(|&(x, y, bend)| CurvePoint { x, y, bend }).collect(),
+        points
+            .iter()
+            .map(|&(x, y, bend)| CurvePoint {
+                bend,
+                ..CurvePoint::new(x, y)
+            })
+            .collect(),
         [],
     )
     .0
@@ -207,4 +213,47 @@ fn a_snap_takes_its_steps_from_the_bar() {
     assert_eq!(snap_steps(CurveSnap::Beats, TimeSignature::FOUR_FOUR), [16, 16]);
     assert_eq!(snap_steps(CurveSnap::Beats, TimeSignature::new(3, 4)), [12, 16]);
     assert_eq!(snap_steps(CurveSnap::Beats, TimeSignature::new(7, 8)), [28, 16]);
+}
+
+/// A segment with smooth ends is drawn where the module reads it, also when
+/// it bends one way and then the other and its middle lies on the straight
+/// line.
+#[test]
+fn a_smooth_segment_is_drawn_where_the_module_reads_it() {
+    let points = [(0.0, 0.5), (0.2, 0.0), (0.6, 1.0), (1.0, 0.4)].map(|(x, y)| CurvePoint {
+        smooth: true,
+        ..CurvePoint::new(x, y)
+    });
+    let curve = Curve::of_points(points.to_vec(), Vec::new());
+    let data = curve_data(&curve, "x", "y");
+    for n in 0..=1000 {
+        let x = n as f32 / 1000.0;
+        let (drawn, read) = (data.height_at(x).unwrap(), curve.value_at(x));
+        assert!((drawn - read).abs() <= TOLERANCE * 1.5, "at {x}: {drawn}, not {read}");
+    }
+    assert!(!data.bends_at(1) && data.bend_middle(1).is_none(), "no handle");
+}
+
+/// Each point says its kind: an end of a curve that does not repeat and a
+/// point beside a jump are always corners, and an end of one that repeats is
+/// not.
+#[test]
+fn a_point_says_why_it_is_always_a_corner() {
+    let plain = CurveSpec {
+        wrap: false,
+        odd: false,
+        markers: &[],
+    };
+    let curve = curve(&[
+        (0.0, 0.5, 0.0),
+        (0.3, 1.0, 0.0),
+        (0.6, 0.2, 0.0),
+        (0.6, 0.9, 0.0),
+        (1.0, 0.5, 0.0),
+    ]);
+    let kinds = |spec: &CurveSpec| [0, 1, 2, 3, 4].map(|point| point_kind(&curve, spec, point));
+    use PointKind::{Corner, End, Jump};
+    assert_eq!(kinds(&plain), [End, Corner, Jump, Jump, End]);
+    let repeats = CurveSpec { wrap: true, ..plain };
+    assert_eq!(kinds(&repeats), [Corner, Corner, Jump, Jump, Corner]);
 }

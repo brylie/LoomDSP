@@ -22,7 +22,7 @@ mod bars;
 mod curves;
 mod pickers;
 mod playing;
-pub(crate) use curves::{curve_view, point_words, snap_steps};
+pub(crate) use curves::{curve_view, point_kind, point_words, snap_steps};
 pub(crate) use pickers::{picker_view, picker_words};
 pub(crate) use playing::{fill_playing, fill_positions};
 

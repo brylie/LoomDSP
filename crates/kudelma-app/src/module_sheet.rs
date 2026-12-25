@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 
 mod cases;
 mod draw;
+mod smooth;
 
 /// How far the dragged cell moves its handle from where it pressed, in
 /// logical pixels: right and up, so a handle with two axes moves on both,
@@ -254,6 +255,7 @@ impl Sheet {
         sheet.add_driven(frames)?;
         sheet.add_attributes(plain, frames)?;
         sheet.add_markers(frames)?;
+        sheet.add_smooth(frames)?;
         Ok(sheet)
     }
 

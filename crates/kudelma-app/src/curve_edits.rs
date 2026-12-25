@@ -11,6 +11,7 @@
 )]
 
 use crate::App;
+use crate::data_widgets::point_kind;
 use crate::edits::GridCell;
 use kudelma_canvas::CurveEdit;
 use kudelma_core::{Curve, CurvePoint, CurveSpec, DataKind, ModuleId, SlotData};
@@ -19,10 +20,16 @@ use std::sync::Arc;
 #[cfg(test)]
 mod tests;
 
+/// What the status line and a screen reader say of a smooth point.
+pub(crate) const SMOOTH_SAID: &str = "Smooth point.";
+/// What the status line says when a point turns into a corner.
+const CORNER_SAID: &str = "Corner.";
+
 /// The curve `edit` makes of `curve` in a slot with `spec`, or `None` when
 /// it changes nothing. A point stays between its neighbours, an end point
 /// moves only up and down, values stay from 0 to 1, and a bend stays from
-/// -1 to 1, and changes only where it shows. With wrap, a move of either end's value moves both. With odd
+/// -1 to 1, and changes only where it shows. A new point is smooth when one
+/// beside it is. With wrap, a move of either end's value moves both. With odd
 /// symmetry, an edit on the left half acts on its twin on the right, the
 /// half the player edits, and the left half follows; the centre point
 /// stays. A point holding a marker, and an end point, are never removed,
@@ -65,10 +72,11 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
             if segment >= last || !bend.is_finite() {
                 return None;
             }
-            let (from, to) = (points[segment], points[segment + 1]);
             // A jump and a flat section show no bend, so none is set out of
-            // sight; one from an older patch can still be cleared.
-            if bend != 0.0 && (from.x == to.x || from.y == to.y) {
+            // sight; one from an older patch can still be cleared. A smooth
+            // end hides a bend and keeps it.
+            let shaped = curve.is_smooth(segment) || curve.is_smooth(segment + 1);
+            if shaped || (bend != 0.0 && !curve.bends_at(segment)) {
                 return None;
             }
             points[segment].bend = bend.clamp(-1.0, 1.0);
@@ -85,12 +93,14 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
             }
             let at = points.partition_point(|point| point.x < x);
             let bend = points[at - 1].bend;
+            let smooth = curve.is_smooth(at - 1) || curve.is_smooth(at);
             points.insert(
                 at,
                 CurvePoint {
                     x,
                     y: curve.value_at(x),
                     bend,
+                    smooth,
                 },
             );
             for (_, index) in &mut markers {
@@ -108,6 +118,17 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
                 if *index > point {
                     *index -= 1;
                 }
+            }
+        }
+        CurveEdit::Smooth { point, smooth } => {
+            if !curve.can_be_smooth(point, spec) {
+                return None;
+            }
+            points[point].smooth = smooth;
+            // The two ends of a curve that repeats are one point.
+            if point == 0 || point == last {
+                points[0].smooth = smooth;
+                points[last].smooth = smooth;
             }
         }
         // A marker moves to any point, and two markers may share one.
@@ -158,6 +179,10 @@ fn on_right_half(points: &[CurvePoint], edit: &CurveEdit) -> Option<CurveEdit> {
                 edit.clone()
             }
         }
+        CurveEdit::Smooth { point, smooth } if points.get(point)?.x < 0.5 => CurveEdit::Smooth {
+            point: last - point,
+            smooth,
+        },
         CurveEdit::Add { x: 0.5 } => return None,
         CurveEdit::Add { x } if x < 0.5 => CurveEdit::Add { x: 1.0 - x },
         CurveEdit::Remove { point } => {
@@ -173,7 +198,7 @@ fn on_right_half(points: &[CurvePoint], edit: &CurveEdit) -> Option<CurveEdit> {
         }
         // A marker names its point: the symmetry keeps the curve, not
         // where a marker sits.
-        CurveEdit::Add { .. } | CurveEdit::Mark { .. } => edit.clone(),
+        CurveEdit::Add { .. } | CurveEdit::Smooth { .. } | CurveEdit::Mark { .. } => edit.clone(),
     })
 }
 
@@ -275,6 +300,34 @@ impl App {
             .collect()
     }
 
+    /// The context menu's Smooth item for point `point` of the curve at
+    /// `widget` on `tile`: whether it is smooth now, and the edit that turns
+    /// it, or why it is always a corner (panel-widgets.md, Curve, Smooth
+    /// points).
+    pub(crate) fn smooth_item(
+        &self,
+        tile: u32,
+        widget: usize,
+        point: usize,
+    ) -> Option<(bool, Result<crate::Message, &'static str>)> {
+        let (module, slot, spec) = self.curve_slot(tile, widget)?;
+        let curve = self.shown_curve(module, slot)?;
+        if point >= curve.points().len() {
+            return None;
+        }
+        let smooth = curve.is_smooth(point);
+        let turn = match point_kind(&curve, spec, point).always_corner() {
+            Some(why) => Err(why),
+            None => Ok(crate::Message::Canvas(kudelma_canvas::CanvasEvent::CurveEdit {
+                module: tile,
+                widget,
+                edit: CurveEdit::Smooth { point, smooth: !smooth },
+                moving: false,
+            })),
+        };
+        Some((smooth, turn))
+    }
+
     /// An edit of the curve `widget` drawn on `tile`. One made while the
     /// pointer moves is sent after the next frame; any other at once. An
     /// edit outside a press, as a menu item or a screen reader makes, is a
@@ -299,12 +352,20 @@ impl App {
                     {
                         self.alerts.announce(crate::canvas::access::marker_here(marker.label));
                     }
+                    if let CurveEdit::Smooth { smooth, .. } = *edit {
+                        self.alerts.announce(if smooth { SMOOTH_SAID } else { CORNER_SAID });
+                    }
                 }
                 // A point the module reads is kept, and the status line says
                 // why, so a press that does nothing is never silent.
                 None => {
                     if let CurveEdit::Remove { point } = *edit
                         && let Some(why) = kept_for_marker(&curve, spec, point)
+                    {
+                        self.alerts.announce(why);
+                    }
+                    if let CurveEdit::Smooth { point, .. } = *edit
+                        && let Some(why) = point_kind(&curve, spec, point).always_corner()
                     {
                         self.alerts.announce(why);
                     }

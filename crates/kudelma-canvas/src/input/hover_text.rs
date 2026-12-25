@@ -442,9 +442,12 @@ impl CanvasModel<'_> {
                 // points when there are few (panel-widgets.md, Curve).
                 if matches!(view.kind, WidgetViewKind::Curve(_)) {
                     let words = self.data.and_then(|data| data.curve(id, widget));
-                    // On a section's line or handle it says what a drag does.
+                    // On a section's line or handle it says what a drag does,
+                    // and on a flag which marker it is, since its word may not
+                    // show.
                     let words = self
                         .bend_words(state, id, widget)
+                        .or_else(|| self.marker_words(state, id, widget))
                         .map(Cow::from)
                         .or(words.map(|data| Cow::from(data.words.as_str())));
                     return Some((view.hover_title(), &view.hover, words, module.widget_bounds(widget)?));

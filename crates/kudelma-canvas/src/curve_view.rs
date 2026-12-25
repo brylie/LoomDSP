@@ -3,6 +3,8 @@
 //! draw them. The geometry takes a rectangle, not a tile, so the editor host
 //! and pointer code can place a curve anywhere with the same mapping.
 
+mod labels;
+
 use crate::face::handle::Outline;
 use crate::scene::GRID;
 use crate::stats::{Counter, count};
@@ -10,6 +12,8 @@ use crate::trace::Segment;
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
+
+pub use labels::label_places;
 
 /// A curve widget on a panel: what stays the same while the panel does.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +73,8 @@ pub struct CurveData {
     /// a drag on a segment starts from the bend it has. The last point's is
     /// 0.
     pub bends: Vec<f32>,
+    /// Each point's kind. A point with none here is a corner.
+    pub kinds: Vec<PointKind>,
     /// The line through them, each segment sampled along its bend, as
     /// `[x, y]`. Two points at one `x` give an upright piece: a jump.
     pub line: Vec<[f32; 2]>,
@@ -77,6 +83,33 @@ pub struct CurveData {
     pub words: String,
     /// Its markers' flags, in the order the slot declares its markers.
     pub flags: Vec<CurveFlag>,
+}
+
+/// How a curve's line passes through a point (panel-widgets.md, Curve,
+/// Smooth points).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PointKind {
+    /// The line may turn sharply. The point can be made smooth.
+    #[default]
+    Corner,
+    /// The line passes through with one slope.
+    Smooth,
+    /// An end of a curve that does not repeat: always a corner.
+    End,
+    /// Beside a jump: always a corner.
+    Jump,
+}
+
+impl PointKind {
+    /// Why the point is always a corner, for the menu, the status line, and a
+    /// screen reader. `None` for one that can be smooth.
+    pub fn always_corner(self) -> Option<&'static str> {
+        match self {
+            Self::Corner | Self::Smooth => None,
+            Self::End => Some("End point, always a corner."),
+            Self::Jump => Some("Beside a jump, always a corner."),
+        }
+    }
 }
 
 /// A marker's flag on a curve (panel-widgets.md, Curve, Markers).
@@ -244,24 +277,36 @@ impl CurveView {
         self.signal.map_or(style.surfaces.text, |role| style.signal(role))
     }
 
-    /// The mark of a point at `centre`. A point the module plays is a
-    /// handle: square, in the value colour, with a handle's gap. Any other
-    /// is a dot in the line's colour.
-    pub(crate) fn point_mark(&self, centre: Point, style: &Style) -> Vec<Shape> {
+    /// The mark of a point at `centre`: a circle when it is `smooth`, and a
+    /// square for a corner. A point the module plays is a handle, in the
+    /// value colour, with a handle's gap. Any other is in the line's colour.
+    pub(crate) fn point_mark(&self, centre: Point, smooth: bool, style: &Style) -> Vec<Shape> {
+        let outline = point_outline(centre, smooth, style);
         if self.signal.is_some() {
-            return point_outline(centre, style).mark(style.surfaces.well, style).to_vec();
+            return outline.mark(style.surfaces.well, style).to_vec();
         }
-        let side = style.canvas.controls.curve_point;
-        let dot = Outline::centred(centre, [side; 2], side * 0.5);
         let colour = self.line_colour(style);
-        vec![Shape::new(dot.rect, dot.radius, colour, colour, 0.0)]
+        vec![Shape::new(outline.rect, outline.radius, colour, colour, 0.0)]
     }
 }
 
 impl CurveData {
-    /// True if a bend changes the shape of `section`: not a jump, and not a
-    /// section with both ends at one height.
+    /// True for a smooth point.
+    pub fn is_smooth(&self, point: usize) -> bool {
+        self.kinds.get(point) == Some(&PointKind::Smooth)
+    }
+
+    /// True if a smooth point at either end shapes `section`.
+    pub fn is_shaped(&self, section: usize) -> bool {
+        self.is_smooth(section) || self.is_smooth(section + 1)
+    }
+
+    /// True if a bend changes the shape of `section`: not a jump, not a
+    /// section with both ends at one height, and not one with a smooth end.
     pub fn bends_at(&self, section: usize) -> bool {
+        if self.is_shaped(section) {
+            return false;
+        }
         match (self.points.get(section), self.points.get(section + 1)) {
             (Some(from), Some(to)) => from[0] < to[0] && from[1] != to[1],
             _ => false,
@@ -447,7 +492,7 @@ impl CurvePicture {
 }
 
 /// The picture of `data` at `layout`: a box as a display's, the line in
-/// text colour, and a dot of the same colour on each point, while the
+/// text colour, and a mark of the same colour on each point, while the
 /// points lie at least `curve_point_room` apart across on average. Closer,
 /// the dots would merge, and the line shows alone.
 pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLayout, style: &Style) -> CurvePicture {
@@ -484,8 +529,9 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
     let mut over: Vec<Shape> = data
         .points
         .iter()
+        .enumerate()
         .filter(|_| roomy)
-        .flat_map(|&at| view.point_mark(layout.to_world(at), style))
+        .flat_map(|(point, &at)| view.point_mark(layout.to_world(at), data.is_smooth(point), style))
         .collect();
     // Each marker's flag on its stem, in the dim text colour, over the line.
     let dim = style.surfaces.text_dim;
@@ -500,10 +546,11 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
     CurvePicture { shapes, lines, over }
 }
 
-/// The shape of a point the module plays, at `centre`: a square, as each is
-/// a corner of the line.
-pub(crate) fn point_outline(centre: Point, style: &Style) -> Outline {
-    Outline::centred(centre, [style.canvas.controls.curve_point; 2], 0.0)
+/// The shape of a point at `centre`: a square for a corner of the line, and a
+/// circle for a `smooth` point.
+pub(crate) fn point_outline(centre: Point, smooth: bool, style: &Style) -> Outline {
+    let side = style.canvas.controls.curve_point;
+    Outline::centred(centre, [side; 2], if smooth { side * 0.5 } else { 0.0 })
 }
 
 /// The expand mark in square `mark`: two arrows from the middle out to

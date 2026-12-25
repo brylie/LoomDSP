@@ -173,6 +173,7 @@ fn a_point_is_added_on_the_curve() {
             x: 0.5,
             y: 1.0,
             bend: 0.5,
+            smooth: false,
         },
         CurvePoint::new(1.0, 0.0),
     ];
@@ -322,4 +323,85 @@ fn a_marker_moves_to_any_point() {
     let bare = curve(&[[0.0, 0.0], [1.0, 1.0]]);
     let placed = edited(&bare, &HOLD, &CurveEdit::Mark { marker: 0, point: 0 }).unwrap();
     assert_eq!(placed.marker("hold"), Some(0));
+}
+
+/// Which points of `curve` play as smooth.
+fn smooth(curve: &Curve) -> Vec<bool> {
+    (0..curve.points().len()).map(|point| curve.is_smooth(point)).collect()
+}
+
+/// A point turns smooth and back. An end of a curve that does not repeat,
+/// and a point beside a jump, stay corners.
+#[test]
+fn a_point_turns_smooth_and_back() {
+    let start = curve(&[[0.0, 0.0], [0.5, 1.0], [1.0, 0.3]]);
+    let turn = |curve: &Curve, point, smooth| edited(curve, &PLAIN, &CurveEdit::Smooth { point, smooth });
+    let round = turn(&start, 1, true).unwrap();
+    assert_eq!(smooth(&round), [false, true, false]);
+    assert_eq!(turn(&round, 1, false).unwrap(), start);
+    assert_eq!(
+        [turn(&start, 0, true), turn(&start, 2, true), turn(&start, 9, true)],
+        [None, None, None]
+    );
+    let jump = curve(&[[0.0, 0.0], [0.5, 1.0], [0.5, 0.2], [1.0, 0.3]]);
+    assert_eq!([turn(&jump, 1, true), turn(&jump, 2, true)], [None, None]);
+}
+
+/// The two ends of a curve that repeats turn together.
+#[test]
+fn a_repeating_curve_turns_both_ends() {
+    let start = curve(&[[0.0, 0.5], [0.25, 1.0], [0.75, 0.0], [1.0, 0.5]]);
+    for point in [0, 3] {
+        let edit = CurveEdit::Smooth { point, smooth: true };
+        let round = edited(&start, &WRAP, &edit).unwrap();
+        assert_eq!(smooth(&round), [true, false, false, true]);
+    }
+}
+
+/// A turn on the left half of an odd curve turns the twin too.
+#[test]
+fn an_odd_curve_turns_both_twins() {
+    let start = curve(&[[0.0, 0.0], [0.25, 0.4], [0.5, 0.5], [0.75, 0.6], [1.0, 1.0]]);
+    let edit = CurveEdit::Smooth { point: 1, smooth: true };
+    assert_eq!(
+        smooth(&edited(&start, &ODD, &edit).unwrap()),
+        [false, true, false, true, false]
+    );
+}
+
+/// The ends are never removed, so no smooth point becomes one. A new point
+/// is smooth when one beside it is.
+#[test]
+fn a_new_point_takes_the_kind_beside_it() {
+    let start = curve(&[[0.0, 0.0], [0.4, 1.0], [0.7, 0.2], [1.0, 0.3]]);
+    let turn = CurveEdit::Smooth { point: 1, smooth: true };
+    let round = edited(&start, &PLAIN, &turn).unwrap();
+    for point in [0, 3] {
+        assert_eq!(edited(&round, &PLAIN, &CurveEdit::Remove { point }), None);
+    }
+    let added = |x| edited(&round, &PLAIN, &CurveEdit::Add { x }).unwrap();
+    assert_eq!(smooth(&added(0.2)), [false, true, true, false, false]);
+    assert_eq!(smooth(&added(0.9)), [false, true, false, false, false]);
+}
+
+/// A smooth end hides a segment's bend and keeps it: no edit changes it, and
+/// it shapes the line again when both ends are corners.
+#[test]
+fn a_smooth_point_keeps_the_bends_beside_it() {
+    let start = curve(&[[0.0, 0.0], [0.5, 1.0], [1.0, 0.3]]);
+    let bent = edited(&start, &PLAIN, &CurveEdit::Bend { segment: 0, bend: 0.6 }).unwrap();
+    let round = edited(&bent, &PLAIN, &CurveEdit::Smooth { point: 1, smooth: true }).unwrap();
+    for bend in [0.0, -0.3] {
+        assert_eq!(edited(&round, &PLAIN, &CurveEdit::Bend { segment: 0, bend }), None);
+    }
+    let back = edited(
+        &round,
+        &PLAIN,
+        &CurveEdit::Smooth {
+            point: 1,
+            smooth: false,
+        },
+    )
+    .unwrap();
+    assert_eq!(back, bent);
 }

@@ -17,7 +17,10 @@ fn curve(points: &[(f32, f32, f32)]) -> Curve {
 
 /// The curve of `points`, and what was cut.
 fn cut_curve(points: &[(f32, f32, f32)]) -> (Curve, Cut) {
-    let points = points.iter().map(|&(x, y, bend)| CurvePoint { x, y, bend });
+    let points = points.iter().map(|&(x, y, bend)| CurvePoint {
+        bend,
+        ..CurvePoint::new(x, y)
+    });
     Curve::new(points.collect(), [])
 }
 
@@ -45,21 +48,25 @@ fn points_are_limited() {
             x: 0.0,
             y: 0.0,
             bend: 1.0,
+            smooth: false,
         },
         CurvePoint {
             x: 0.6,
             y: 0.5,
             bend: 0.0,
+            smooth: false,
         },
         CurvePoint {
             x: 0.6,
             y: 1.0,
             bend: 0.5,
+            smooth: false,
         },
         CurvePoint {
             x: 1.0,
             y: 1.0,
             bend: 0.0,
+            smooth: false,
         },
     ];
     assert_eq!(curve.points(), expected);
@@ -125,26 +132,31 @@ fn an_odd_curve_is_the_same_turned_around() {
             x: 0.0,
             y: 0.25,
             bend: 0.5,
+            smooth: false,
         },
         CurvePoint {
             x: 0.25,
             y: 0.0,
             bend: -0.25,
+            smooth: false,
         },
         CurvePoint {
             x: 0.5,
             y: 0.5,
             bend: 0.25,
+            smooth: false,
         },
         CurvePoint {
             x: 0.75,
             y: 1.0,
             bend: -0.5,
+            smooth: false,
         },
         CurvePoint {
             x: 1.0,
             y: 0.75,
             bend: 0.0,
+            smooth: false,
         },
     ];
     assert_eq!(fitted.points(), expected);
@@ -404,5 +416,154 @@ fn an_odd_curve_reads_the_same_turned_around() {
     for x in places() {
         let turned = 1.0 - odd.value_at(1.0 - x);
         assert!((odd.value_at(x) - turned).abs() < 1e-6, "{x}");
+    }
+}
+
+/// The curve of `points`, each `(x, y, smooth)`, as a slot with `spec` holds
+/// it.
+fn drawn(points: &[(f32, f32, bool)], spec: &CurveSpec) -> Curve {
+    let points = points.iter().map(|&(x, y, smooth)| CurvePoint {
+        smooth,
+        ..CurvePoint::new(x, y)
+    });
+    Curve::of_points(points.collect(), Vec::new()).fit(spec)
+}
+
+/// The curve's slope just left and just right of `x`.
+fn slopes_beside(curve: &Curve, x: f32) -> [f32; 2] {
+    let step = 1.0 / 1024.0;
+    let at = |x| curve.value_at(x);
+    [(at(x) - at(x - step)) / step, (at(x + step) - at(x)) / step]
+}
+
+/// At a smooth point the line has one slope, and at the same point as a
+/// corner it has two.
+#[test]
+fn a_smooth_point_has_one_slope() {
+    let with = |smooth| drawn(&[(0.0, 0.0, false), (0.5, 0.2, smooth), (1.0, 1.0, false)], &PLAIN);
+    let [left, right] = slopes_beside(&with(true), 0.5);
+    assert!((left - right).abs() < 0.02, "{left} and {right}");
+    let [left, right] = slopes_beside(&with(false), 0.5);
+    assert!((right - left - 1.2).abs() < 1e-3, "{left} and {right}");
+}
+
+/// Whatever the points and their kinds, the line passes through every point
+/// and stays between the heights of the two beside it, rising or falling all
+/// the way.
+#[test]
+fn a_smooth_line_never_overshoots() {
+    let heights = [0.0, 1.0, 0.95, 0.1, 0.1, 0.12, 0.9, 1.0];
+    let places = [0.0, 0.02, 0.3, 0.35, 0.6, 0.61, 0.98, 1.0];
+    for kinds in 0..256_u32 {
+        let points: Vec<_> = (0..8).map(|n| (places[n], heights[n], kinds >> n & 1 == 1)).collect();
+        let curve = drawn(&points, &PLAIN);
+        for pair in points.windows(2) {
+            let ((x0, y0, _), (x1, y1, _)) = (pair[0], pair[1]);
+            assert_eq!([curve.value_at(x0), curve.value_at(x1)], [y0, y1]);
+            let mut before = y0;
+            for n in 1..=64 {
+                let now = curve.value_at(x0 + (x1 - x0) * n as f32 / 64.0);
+                assert!(
+                    (now - before) * (y1 - y0).signum() >= -1e-6,
+                    "kinds {kinds:b}: {before} to {now}"
+                );
+                before = now;
+            }
+        }
+    }
+}
+
+/// Both readers give the same bits on a smooth curve, from any hint.
+#[test]
+fn both_readers_agree_on_a_smooth_curve() {
+    let curve = drawn(
+        &[(0.0, 0.3, false), (0.2, 0.9, true), (0.7, 0.4, true), (1.0, 0.6, false)],
+        &PLAIN,
+    );
+    for n in 0..=200 {
+        let x = n as f32 / 200.0;
+        for mut hint in 0..4 {
+            assert_eq!(curve.value_from(x, &mut hint).to_bits(), curve.value_at(x).to_bits());
+        }
+    }
+}
+
+/// An end set to smooth keeps the setting in a slot that does not repeat the
+/// curve and plays as a corner there. Back in a slot that repeats it, the
+/// smooth shape returns.
+#[test]
+fn a_smooth_end_waits_for_a_slot_that_repeats() {
+    let repeats = CurveSpec { wrap: true, ..PLAIN };
+    // The lines beside the seam have slopes of 0.6 and 2.
+    let points = [
+        (0.0, 0.5, true),
+        (0.25, 1.0, false),
+        (0.5, 0.2, false),
+        (1.0, 0.5, true),
+    ];
+    let round = drawn(&points, &repeats);
+    assert!(round.is_smooth(0) && round.is_smooth(3));
+    let step = 1.0 / 1024.0;
+    let into = (round.value_at(1.0) - round.value_at(1.0 - step)) / step;
+    let out = (round.value_at(step) - round.value_at(0.0)) / step;
+    assert!(
+        (into - 1.2).abs() < 0.05 && (out - 1.2).abs() < 0.05,
+        "one slope through the seam: {into} and {out}"
+    );
+    let plain = round.fit(&PLAIN);
+    assert!(plain.points()[0].smooth && plain.points()[3].smooth, "kept");
+    assert!(!plain.is_smooth(0) && !plain.is_smooth(3), "no effect");
+    let corners = points.map(|(x, y, _)| (x, y, false));
+    let straight = drawn(&corners, &PLAIN);
+    assert_ne!(
+        round.value_at(0.1),
+        straight.value_at(0.1),
+        "smooth ends change the line"
+    );
+    for n in 0..=50 {
+        let x = n as f32 / 50.0;
+        assert_eq!(plain.value_at(x), straight.value_at(x));
+    }
+    assert_eq!(plain.fit(&repeats), round, "the shape returns");
+    let (_, cut) = round.fitted(&PLAIN).unwrap();
+    assert!(cut.is_nothing(), "no message: nothing is lost");
+}
+
+/// A smooth point that ends up first or last, as in a file made by hand, and
+/// one beside a jump, play as corners. A segment between two of them bends by
+/// hand.
+#[test]
+fn an_end_and_a_jump_are_corners() {
+    let curve = drawn(
+        &[(0.0, 0.0, true), (0.5, 1.0, true), (0.5, 0.2, true), (1.0, 0.7, true)],
+        &PLAIN,
+    );
+    for point in 0..4 {
+        assert!(
+            !curve.is_smooth(point) && !curve.can_be_smooth(point, &PLAIN),
+            "{point}"
+        );
+    }
+    assert_eq!(curve.value_at(0.25), 0.5);
+    assert!(curve.bends_at(0) && !curve.bends_at(1) && curve.bends_at(2));
+}
+
+/// The left half of an odd curve takes the kinds of the right half, and the
+/// curve stays the same turned round.
+#[test]
+fn an_odd_curve_turns_its_kinds() {
+    let spec = CurveSpec { odd: true, ..PLAIN };
+    let points = [
+        (0.0, 0.0, false),
+        (0.25, 0.4, false),
+        (0.5, 0.5, true),
+        (0.75, 0.6, true),
+        (1.0, 1.0, false),
+    ];
+    let curve = drawn(&points, &spec);
+    assert!((1..4).all(|point| curve.is_smooth(point)));
+    for n in 0..=40 {
+        let x = n as f32 / 40.0;
+        assert!((curve.value_at(x) + curve.value_at(1.0 - x) - 1.0).abs() < 1e-6);
     }
 }

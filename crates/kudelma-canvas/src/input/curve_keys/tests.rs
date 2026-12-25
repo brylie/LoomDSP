@@ -287,3 +287,32 @@ fn the_selected_part_keeps_its_mark_while_the_keys_are_beside_it() {
     assert_eq!(drawn(false), (1, 1));
     assert_eq!(drawn(true), (0, 1));
 }
+
+/// C turns the selected point smooth, and a smooth one into a corner. On a
+/// segment it does nothing, and with Ctrl it is left for Copy.
+#[test]
+fn c_turns_the_selected_point() {
+    let (scene, mut views) = (scene(), views());
+    let selection = BTreeSet::from([TILE]);
+    for (kind, smooth) in [(crate::PointKind::Corner, true), (crate::PointKind::Smooth, false)] {
+        let data = crate::CurveData {
+            points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+            bends: vec![0.0; 3],
+            line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+            kinds: vec![crate::PointKind::End, kind, crate::PointKind::End],
+            ..crate::CurveData::default()
+        };
+        views.set_curve(TILE, CURVE, data);
+        let canvas = CanvasModel::new(&scene, &selection).data(&views);
+        let mut state = focused();
+        key(&canvas, &mut state, Key::Enter);
+        key(&canvas, &mut state, Key::Right);
+        assert!(
+            edit_of(&key(&canvas, &mut state, Key::Character('c'))).is_none(),
+            "a segment"
+        );
+        key(&canvas, &mut state, Key::Right);
+        let sent = edit_of(&key(&canvas, &mut state, Key::Character('c')));
+        assert_eq!(sent, Some(CurveEdit::Smooth { point: 1, smooth }));
+    }
+}

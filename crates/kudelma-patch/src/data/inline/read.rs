@@ -21,6 +21,9 @@ pub(super) enum Written {
     Curve {
         #[serde(default)]
         points: Points,
+        /// The numbers of the smooth points, from 0.
+        #[serde(default)]
+        smooth: First<Whole, { Curve::MAX_POINTS }>,
         #[serde(default)]
         markers: Markers,
     },
@@ -122,7 +125,12 @@ impl Written {
     /// The value, with what did not fit its kind.
     pub(super) fn value(self) -> (SlotData, Cut) {
         match self {
-            Self::Curve { points, markers } => {
+            Self::Curve {
+                mut points,
+                smooth,
+                markers,
+            } => {
+                let unknown = points.set_smooth(&smooth.list);
                 let set = markers
                     .list
                     .iter()
@@ -130,6 +138,7 @@ impl Written {
                 let (curve, mut cut) = Curve::new(points.list.clone(), set.collect::<Vec<_>>());
                 cut.points += points.count.saturating_sub(Curve::MAX_POINTS);
                 cut.markers += markers.past;
+                cut.limited += unknown + smooth.past;
                 (SlotData::Curve(Arc::new(curve)), cut)
             }
             Self::Pattern { lanes } => {
@@ -331,6 +340,25 @@ impl Points {
     }
 }
 
+impl Points {
+    /// Makes the points numbered in `smooth` smooth, and gives how many of the
+    /// numbers name no point of the file.
+    fn set_smooth(&mut self, smooth: &[Whole]) -> usize {
+        let mut unknown = 0;
+        for point in smooth {
+            if !usize::try_from(point.0).is_ok_and(|point| point < self.count) {
+                unknown += 1;
+                continue;
+            }
+            let place = self.place(point.0);
+            if let Some(kept) = self.list.get_mut(place) {
+                kept.smooth = true;
+            }
+        }
+        unknown
+    }
+}
+
 impl<'de> Deserialize<'de> for Points {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut points = Self::default();
@@ -339,7 +367,10 @@ impl<'de> Deserialize<'de> for Points {
             if points.list.len() == Curve::MAX_POINTS {
                 points.list.pop();
             }
-            points.list.push(CurvePoint { x, y, bend });
+            points.list.push(CurvePoint {
+                bend,
+                ..CurvePoint::new(x, y)
+            });
         })?;
         Ok(points)
     }

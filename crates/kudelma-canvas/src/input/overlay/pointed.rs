@@ -86,7 +86,8 @@ impl CanvasModel<'_> {
         let (view, layout, data) = self.curve_parts(module, widget)?;
         let shown = view.signal.is_some() && layout.shows_points(data, self.style);
         let &at = data.points.get(point).filter(|_| shown)?;
-        Some(crate::curve_view::point_outline(layout.to_world(at), self.style).glow(self.style))
+        let outline = crate::curve_view::point_outline(layout.to_world(at), data.is_smooth(point), self.style);
+        Some(outline.glow(self.style))
     }
 }
 

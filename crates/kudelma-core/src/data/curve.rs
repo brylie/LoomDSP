@@ -3,6 +3,7 @@
 
 use super::Cut;
 use crate::descriptor::CurveSpec;
+use kudelma_dsp::monotone::{self, Piece};
 
 /// One point of a [`Curve`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -14,12 +15,21 @@ pub struct CurvePoint {
     /// How the segment that starts here bends, from -1 to 1. At 0 it is
     /// straight. The last point's is 0.
     pub bend: f32,
+    /// True for a smooth point, where the line passes through with one slope.
+    /// False for a corner. It has no effect in some places
+    /// ([`Curve::is_smooth`]).
+    pub smooth: bool,
 }
 
 impl CurvePoint {
-    /// A point whose segment is straight.
+    /// A corner whose segment is straight.
     pub const fn new(x: f32, y: f32) -> Self {
-        Self { x, y, bend: 0.0 }
+        Self {
+            x,
+            y,
+            bend: 0.0,
+            smooth: false,
+        }
     }
 
     /// The same point with the curve turned upside down around its centre.
@@ -28,6 +38,7 @@ impl CurvePoint {
             x: 1.0 - self.x,
             y: 1.0 - self.y,
             bend: 0.0,
+            smooth: self.smooth,
         }
     }
 }
@@ -43,6 +54,13 @@ pub struct Curve {
     points: Vec<CurvePoint>,
     /// Marker names with their points' numbers, in the names' order.
     markers: Vec<(String, usize)>,
+    /// The slot repeats it, and its two ends, one point of the repeat, are
+    /// smooth.
+    joined: bool,
+    /// The slope at both ends of each segment that a smooth point shapes, in
+    /// units of the straight line's. Worked out from the points when the curve
+    /// is made. Empty for a curve with no smooth point.
+    slopes: Vec<Option<[f64; 2]>>,
     /// It was made from fewer than two points.
     short: bool,
 }
@@ -56,6 +74,8 @@ impl Curve {
         Self {
             points: Vec::new(),
             markers: Vec::new(),
+            joined: false,
+            slopes: Vec::new(),
             short: false,
         }
     }
@@ -93,6 +113,7 @@ impl Curve {
                 } else {
                     cut.limit(point.bend, -1.0, 1.0)
                 },
+                smooth: point.smooth,
             };
             left = point.x;
         }
@@ -107,17 +128,81 @@ impl Curve {
         }
         kept.sort();
         kept.dedup_by(|a, b| a.0 == b.0);
-        (Self::of(points, kept), cut)
+        (Self::of(points, kept, false), cut)
     }
 
-    /// The curve of `points` that are known to fit.
-    fn of(points: Vec<CurvePoint>, markers: Vec<(String, usize)>) -> Self {
+    /// The curve of `points` that are known to fit. `joined` when a slot
+    /// repeats it and both its ends are smooth.
+    fn of(points: Vec<CurvePoint>, markers: Vec<(String, usize)>, joined: bool) -> Self {
         let points = if points == STRAIGHT { Vec::new() } else { points };
-        Self {
+        let mut curve = Self {
             points,
             markers,
+            joined,
+            slopes: Vec::new(),
             short: false,
+        };
+        curve.slopes = curve.worked_out_slopes();
+        curve
+    }
+
+    /// Whether point `point` plays as a smooth one. A point set to smooth
+    /// plays as a corner beside a jump, and at an end of a curve that does not
+    /// repeat, where the line has one side only.
+    pub fn is_smooth(&self, point: usize) -> bool {
+        self.points().get(point).is_some_and(|at| at.smooth) && self.sides(point).is_some()
+    }
+
+    /// Whether point `point` can be smooth in a slot with `spec`: it has a
+    /// line on both sides, and is not at a jump.
+    pub fn can_be_smooth(&self, point: usize, spec: &CurveSpec) -> bool {
+        point < self.points().len() && sides_of(self.points(), point, spec.wrap).is_some()
+    }
+
+    /// Whether the bend of segment `segment` shapes it: both its ends are
+    /// corners, and it is neither a jump nor flat.
+    pub fn bends_at(&self, segment: usize) -> bool {
+        let points = self.points();
+        let (Some(from), Some(to)) = (points.get(segment), points.get(segment + 1)) else {
+            return false;
+        };
+        from.x < to.x && from.y != to.y && !self.is_smooth(segment) && !self.is_smooth(segment + 1)
+    }
+
+    /// The straight lines on both sides of point `point`, when it can be
+    /// smooth here.
+    fn sides(&self, point: usize) -> Option<[Piece; 2]> {
+        sides_of(self.points(), point, self.joined)
+    }
+
+    /// What [`Self::slopes`] holds for these points.
+    fn worked_out_slopes(&self) -> Vec<Option<[f64; 2]>> {
+        let points = self.points();
+        let slopes: Vec<_> = (0..points.len())
+            .map(|point| {
+                let [left, right] = self.sides(point).filter(|_| points[point].smooth)?;
+                Some(monotone::slope_at(left, right))
+            })
+            .collect();
+        if slopes.iter().all(Option::is_none) {
+            return Vec::new();
         }
+        (0..points.len() - 1)
+            .map(|segment| {
+                let own = piece(points[segment], points[segment + 1])?.slope;
+                // A level segment is flat, whatever its ends are.
+                if own == 0.0 {
+                    return None;
+                }
+                let (from, to) = match (slopes[segment], slopes[segment + 1]) {
+                    (Some(from), Some(to)) => (from, to),
+                    (Some(from), None) => (from, monotone::free_slope(own, from)),
+                    (None, Some(to)) => (monotone::free_slope(own, to), to),
+                    (None, None) => return None,
+                };
+                Some([from / own, to / own])
+            })
+            .collect()
     }
 
     /// The points, from left to right.
@@ -150,7 +235,7 @@ impl Curve {
     pub fn value_at(&self, x: f32) -> f32 {
         let points = self.points();
         let x = held(x);
-        segment_value(points, last_at_or_left(points, x), x)
+        self.segment_value(last_at_or_left(points, x), x)
     }
 
     /// [`Curve::value_at`] for a reader whose `x` mostly rises, as a phase
@@ -170,7 +255,39 @@ impl Curve {
             }
         }
         *hint = at;
-        segment_value(points, at, x)
+        self.segment_value(at, x)
+    }
+
+    /// The value at `x` on the segment that starts at point `at`, or that
+    /// point's own value when it is the last. The segment is
+    /// `y0 + (y1 - y0) g(t)`. With a smooth end, `g` is the cubic of its
+    /// slopes ([`monotone::ease`]). Between two corners it is the phase warp's
+    /// bend ([`kudelma_dsp::phase::warp::bend_within`]), with its amount turned
+    /// by the sign of the rise, so that a positive bend lies above the straight
+    /// line whichever way the segment goes. The sums are in `f64`, so each end
+    /// is its point's value exactly, and rounded once.
+    #[inline]
+    fn segment_value(&self, at: usize, x: f32) -> f32 {
+        let points = self.points();
+        let start = points[at];
+        let Some(end) = points.get(at + 1) else {
+            return start.y;
+        };
+        let span = f64::from(end.x) - f64::from(start.x);
+        if span <= 0.0 {
+            return end.y;
+        }
+        let t = (f64::from(x) - f64::from(start.x)) / span;
+        let rise = f64::from(end.y) - f64::from(start.y);
+        let along = if let Some(&Some([from, to])) = self.slopes.get(at) {
+            monotone::ease(t, from, to)
+        } else {
+            // The warp's positive amount starts slowly, which is below the
+            // line on a rise and above it on a fall.
+            let amount = if rise > 0.0 { -start.bend } else { start.bend };
+            kudelma_dsp::phase::warp::bend_within(t, amount)
+        };
+        (f64::from(start.y) + rise * along) as f32
     }
 
     /// True when the curve was made from fewer than two points. A slot puts its
@@ -180,7 +297,7 @@ impl Curve {
     }
 
     /// This curve as a slot with `spec` needs it: with wrap, the last point's
-    /// value is the first's; with odd symmetry, the left half is the right
+    /// value and kind are the first's; with odd symmetry, the left half is the right
     /// half turned around the centre; and only `spec`'s markers stay. What an
     /// editor calls after each edit (panel-widgets.md, Curve, Options).
     /// Control thread only, as it allocates.
@@ -205,6 +322,7 @@ impl Curve {
         let last = points.len() - 1;
         if spec.wrap {
             points[last].y = if spec.odd { 0.5 } else { points[0].y };
+            points[last].smooth = points[0].smooth;
         }
         let mut places: Vec<_> = (0..points.len()).map(Some).collect();
         if spec.odd && !is_odd(&points) {
@@ -226,7 +344,10 @@ impl Curve {
                 _ => cut.markers += 1,
             }
         }
-        (!cut.is_nothing()).then(|| (Self::of(points, markers), cut))
+        // Smooth ends have an effect only where the slot repeats the curve, so
+        // one that comes from another slot is made again. Nothing is cut.
+        let joined = spec.wrap && points[0].smooth && points[points.len() - 1].smooth;
+        (!cut.is_nothing() || joined != self.joined).then(|| (Self::of(points, markers, joined), cut))
     }
 }
 
@@ -243,28 +364,28 @@ fn last_at_or_left(points: &[CurvePoint], x: f32) -> usize {
     points.partition_point(|point| point.x <= x).saturating_sub(1)
 }
 
-/// The value at `x` on the segment that starts at point `at`, or that point's
-/// own value when it is the last. The segment is `y0 + (y1 - y0) g(t)`, where
-/// `g` is the phase warp's bend ([`kudelma_dsp::phase::warp::bend_within`]),
-/// with its amount turned by the sign of the rise, so that a positive bend
-/// lies above the straight line whichever way the segment goes. The sums are
-/// in `f64`, so each end is its point's value exactly, and rounded once.
-#[inline]
-fn segment_value(points: &[CurvePoint], at: usize, x: f32) -> f32 {
-    let start = points[at];
-    let Some(end) = points.get(at + 1) else {
-        return start.y;
+/// The straight line from `from` to `to`, or `None` for a jump.
+fn piece(from: CurvePoint, to: CurvePoint) -> Option<Piece> {
+    let width = f64::from(to.x) - f64::from(from.x);
+    (width > 0.0).then(|| Piece {
+        width,
+        slope: (f64::from(to.y) - f64::from(from.y)) / width,
+    })
+}
+
+/// The straight lines on both sides of point `point` of `points`, or `None`
+/// where a side is a jump or is not there. When the curve repeats (`joined`),
+/// its two ends are one point, with the first segment after it and the last
+/// before it.
+fn sides_of(points: &[CurvePoint], point: usize, joined: bool) -> Option<[Piece; 2]> {
+    let last = points.len() - 1;
+    let (left, right) = match point {
+        _ if point > 0 && point < last => (point - 1, point),
+        _ if joined => (last - 1, 0),
+        _ => return None,
     };
-    let span = f64::from(end.x) - f64::from(start.x);
-    if span <= 0.0 {
-        return end.y;
-    }
-    let t = (f64::from(x) - f64::from(start.x)) / span;
-    let rise = f64::from(end.y) - f64::from(start.y);
-    // The warp's positive amount starts slowly, which is below the line on a
-    // rise and above it on a fall.
-    let amount = if rise > 0.0 { -start.bend } else { start.bend };
-    (f64::from(start.y) + rise * kudelma_dsp::phase::warp::bend_within(t, amount)) as f32
+    let of = |segment: usize| piece(points[segment], points[segment + 1]);
+    Some([of(left)?, of(right)?])
 }
 
 /// Whether two numbers are the same but for how they were rounded.
@@ -286,7 +407,7 @@ fn is_odd(points: &[CurvePoint]) -> bool {
         } else {
             same(point.bend, -points[last - index - 1].bend)
         };
-        same(point.x, twin.x) && same(point.y, twin.y) && bend
+        same(point.x, twin.x) && same(point.y, twin.y) && point.smooth == twin.smooth && bend
     })
 }
 

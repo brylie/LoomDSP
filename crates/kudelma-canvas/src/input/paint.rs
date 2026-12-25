@@ -142,11 +142,11 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints each curve marker's label beside its flag, in the text
-    /// colour, on the side of the stem its flag is on, so two flags back to
-    /// back keep their labels on their own sides (panel-widgets.md, Curve, Markers). At Full only: at
-    /// the Reduced step the flags still show, and a screen reader says the
-    /// marker.
+    /// Paints each curve marker's label where it is clear of the line, the
+    /// points, the flags, and the other labels, in the text colour
+    /// (panel-widgets.md, Curve, Markers). One with no such place is left out:
+    /// its flag still shows, and the hover text and a screen reader say it. At
+    /// Full only, so at the Reduced step the same holds for every marker.
     fn paint_flag_text(
         &self,
         module: &crate::scene::ModuleView,
@@ -164,27 +164,20 @@ impl CanvasModel<'_> {
             let Some((_, layout, data)) = self.curve_parts(module.id, index) else {
                 continue;
             };
-            let plot = layout.plot();
             let places = crate::curve_view::flag_places(data, &layout, self.style);
-            for place in &places {
-                let flag = &data.flags[place.index];
-                let middle = place.flag.center_y();
-                let (align, anchor, room) = if place.left {
-                    let x = place.flag.x - gap;
-                    (Align::Right, Point::new(x, middle), x - plot.x)
-                } else {
-                    let x = place.flag.x + place.flag.width + gap;
-                    (Align::Left, Point::new(x, middle), plot.x + plot.width - x)
-                };
-                if room <= 0.0 {
+            let words = crate::curve_view::label_places(data, &layout, &places, self.style);
+            for (place, word) in places.iter().zip(words) {
+                let Some(word) = word else {
                     continue;
-                }
+                };
                 painter.text(&one_line(
-                    &flag.label,
+                    &data.flags[place.index].label,
                     label_px,
-                    room * zoom,
-                    align,
-                    to_screen(anchor),
+                    // Its own width and the room up to the next thing, so
+                    // rounding never cuts it.
+                    (word.width + gap) * zoom,
+                    Align::Left,
+                    to_screen(Point::new(word.x, word.center_y())),
                     self.style.surfaces.text,
                     clip,
                 ));

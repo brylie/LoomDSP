@@ -75,7 +75,7 @@ pub use crossing_keys::{
 pub use curve_input::CurvePart;
 pub use curve_keys::{
     CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT,
-    SEGMENT_KEYS_HINT,
+    SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT,
 };
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
