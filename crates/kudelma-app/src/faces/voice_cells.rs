@@ -60,9 +60,18 @@ impl Shown {
     }
 }
 
+/// What the words say goes to the output. The sum or the average of one
+/// voice is that voice, so they name it.
+fn said(cells: &VoiceCells) -> Followed {
+    match cells.followed {
+        Followed::Sum | Followed::Average if cells.count == 1 => Followed::One(0),
+        followed => followed,
+    }
+}
+
 /// The words at the face's bottom right: what goes to the output.
 fn out_words(cells: &VoiceCells) -> String {
-    match cells.followed {
+    match said(cells) {
         Followed::None => String::new(),
         Followed::One(voice) => format!("Out: voice {}", voice + 1),
         Followed::Sum => format!("Out: sum of {}", cells.count),
@@ -77,13 +86,12 @@ pub(crate) fn live_words(cells: &VoiceCells) -> String {
     if count == 0 {
         return "No voices yet.".to_string();
     }
-    let voices = if count == 1 { "voice" } else { "voices" };
     let held = format!("{} of {count} held.", cells.held());
-    match cells.followed {
+    match said(cells) {
         Followed::None => held,
         Followed::One(voice) => format!("Out follows voice {}. {held}", voice + 1),
-        Followed::Sum => format!("Out is the sum of {count} {voices}. {held}"),
-        Followed::Average => format!("Out is the average of {count} {voices}. {held}"),
+        Followed::Sum => format!("Out is the sum of {count} voices. {held}"),
+        Followed::Average => format!("Out is the average of {count} voices. {held}"),
     }
 }
 

@@ -50,6 +50,21 @@ fn every_count_fits_in_two_rows() {
     }
 }
 
+/// A lone voice's cell is as wide as the plot, and two voices leave room
+/// for two more in their row.
+#[test]
+fn a_lone_voice_has_the_whole_row() {
+    let layout = layout();
+    let widths = |count| -> Vec<f32> {
+        cells(&layout, &VoicesPicture { count }, &DARK)
+            .iter()
+            .map(|cell| cell.width)
+            .collect()
+    };
+    assert_eq!(widths(1), [layout.plot.width]);
+    assert_eq!(widths(2)[..], widths(4)[..2]);
+}
+
 /// Held, let go, and unused differ by fill and outline, the bar stands
 /// under a carried voice only, and the ring lies wholly outside its cell.
 #[test]

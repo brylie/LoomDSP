@@ -26,9 +26,11 @@ pub struct VoicesPicture {
 }
 
 impl VoicesPicture {
-    /// How many cells one row holds.
+    /// How many cells one row holds. A lone voice has the whole row.
     fn row(&self) -> usize {
-        if self.count <= 2 * WIDE_ROW {
+        if self.count == 1 {
+            1
+        } else if self.count <= 2 * WIDE_ROW {
             WIDE_ROW
         } else {
             TIGHT_ROW
@@ -73,8 +75,9 @@ pub struct VoicesLive {
     pub words: String,
 }
 
-/// Each voice's cell in `layout`'s plot, in reading order: four across for
-/// up to eight voices, and eight across past that. Two rows fit at every
+/// Each voice's cell in `layout`'s plot, in reading order: a lone voice's
+/// over the whole width, four across for up to eight voices, and eight
+/// across past that. Two rows fit at every
 /// count, so a wider cable never resizes the tile.
 pub fn cells(layout: &FaceLayout, picture: &VoicesPicture, style: &Style) -> Vec<Rect> {
     let look = &style.faces.voices;

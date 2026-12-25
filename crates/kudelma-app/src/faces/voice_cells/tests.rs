@@ -94,6 +94,12 @@ fn the_words_say_what_out_carries() {
         assert_eq!(live_words(&cells), long);
     }
     assert_eq!(live_words(&VoiceCells::default()), "No voices yet.");
+    for followed in [Followed::Sum, Followed::Average, Followed::One(0)] {
+        let mut one = voices(&[1], &[true]);
+        one.followed = followed;
+        assert_eq!(live(&Shown::first(one)).words, "Out: voice 1", "{followed:?}");
+        assert_eq!(live_words(&one), "Out follows voice 1. 1 of 1 held.");
+    }
 }
 
 /// In Sum every voice is carried, held or not; with one chosen, only it is.
