@@ -1110,6 +1110,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -2141,14 +2142,16 @@ pub struct XyOutput {
 }
 
 /// The path a state space face at `widget` draws: its view's two outputs,
-/// from -1 to 1, over the time its cycles take at the rate the module is
+/// in its frame, over the time its cycles take at the rate the module is
 /// set to. A cable on the phase or the rate can move the point much faster,
 /// and the path then ends at its most points, so it is about as long as at
-/// the set rate. A map keeps a point for each cycle. `None` if the module lacks an output.
+/// the set rate. A map keeps a point for each cycle. `None` if the
+/// module lacks an output.
 fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget: (u32, usize)) -> Option<XyOutput> {
     let d = node.descriptor;
     let view = draw.view_at(&node.params);
     let trail = draw.trail(&node.params);
+    let [low, high] = view.frame;
     let module = ModuleId(widget.0);
     let output = |name: &str| {
         let port = d.outputs.iter().position(|p| p.name == name)?;
@@ -2165,14 +2168,14 @@ fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget:
             .param_index(trail.rate)
             .and_then(|index| node.params.get(index).copied())
             .map_or(kudelma_core::XY_LONGEST_TRAIL, |hz| trail.seconds(hz)),
-        range: 1.0,
-        centre: 0.0,
-        dots: view.dots,
+        range: (high - low) * 0.5,
+        centre: (high + low) * 0.5,
+        // A map's points are steps apart, and a flow's lie on one line.
+        dots: view.path != kudelma_core::StatePath::Line,
         rotate: false,
-        path: Some(if view.dots {
-            usize::from(view.cycles)
-        } else {
-            kudelma_core::STATE_PATH_POINTS
+        path: Some(match view.path {
+            kudelma_core::StatePath::Line => kudelma_core::STATE_PATH_POINTS,
+            kudelma_core::StatePath::Dots | kudelma_core::StatePath::Stairs => usize::from(view.cycles),
         }),
     })
 }

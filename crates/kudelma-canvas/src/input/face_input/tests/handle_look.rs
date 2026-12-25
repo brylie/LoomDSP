@@ -125,3 +125,38 @@ fn a_rings_glow_stays_round_the_dot_it_draws() {
     assert!((glow[0] + glow[2] * 0.5 - dot.x).abs() < 0.01);
     assert!((glow[1] + glow[3] * 0.5 - dot.y).abs() < 0.01);
 }
+
+/// A state space's handles are in the overlay too, which is drawn over the
+/// live path, with no pointer or focus on them; the reduced zoom has none
+/// (module-faces.md, The shape form, Drawing).
+#[test]
+fn a_state_spaces_handle_is_drawn_over_its_path() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::new();
+    let picture = crate::face::FacePicture::StateSpace(crate::StatePicture {
+        signal: kudelma_style::SignalRole::Modulation,
+        runs: Vec::new(),
+        bars: vec![true],
+        live: Vec::new(),
+    });
+    let value = WidgetValue {
+        face: Some(FaceValue {
+            handles: vec![MIDDLE],
+            picture,
+            ..FaceValue::default()
+        }),
+        ..WidgetValue::default()
+    };
+    let mut values = PanelValues::new();
+    values.set(1, 0, value);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let bar = |zoom| {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = zoom;
+        let shapes = canvas.overlay(&state, &LinesCache::default()).shapes;
+        let size = DARK.faces.handle.bar;
+        shapes.iter().filter(|shape| shape.rect()[2..] == size).count()
+    };
+    assert_eq!(bar(1.0), 1, "over the path");
+    assert_eq!(bar(0.54), 0, "none at the reduced step");
+}

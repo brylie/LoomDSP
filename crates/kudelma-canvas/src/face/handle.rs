@@ -133,6 +133,7 @@ pub(crate) fn outline(
     let [long, short] = style.faces.handle.bar;
     let size = match &value.picture {
         FacePicture::Contour(picture) if picture.bar == Some(index) => [long, short],
+        FacePicture::StateSpace(picture) if picture.bars.get(index) == Some(&true) => [long, short],
         FacePicture::Wave(picture) => match picture.marks.get(index).copied().unwrap_or_default() {
             WaveMark::Level => [long, short],
             WaveMark::Sideways => [short, long],

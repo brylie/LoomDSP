@@ -155,8 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, route, seq,
-    time, transport,
+    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, route,
+    seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -380,8 +380,17 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// The Chaos Steps' cases: a cycle of four as played, and an
+/// LFO on Chaos, whose hump as played is dashed over the set one
+/// (module-faces.md, The shape form).
+const CHAOS_STEPS: &[Case] = &[
+    Case::of("Driven, a cycle of 4: Chaos 58%", &[("chaos", Number(0.58))]).driven(),
+    Case::of("Chaos 50%, moved by an LFO", &[("chaos", Number(0.5))]).assigned("chaos"),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 30] = [
+    (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),

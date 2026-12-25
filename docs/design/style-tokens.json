@@ -9042,6 +9042,17 @@
           }
         }
       },
+      "stair_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a map's staircase: thinner than the bright rule it climbs, so the two can be told apart without colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "fadest": {
         "$type": "number",
         "$value": 0.3,

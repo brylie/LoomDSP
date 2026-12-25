@@ -135,6 +135,14 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::contour::marks(layout, live, self.style));
                 }
             }
+            // The Reduced step has no handles and no path.
+            (crate::face::FacePicture::StateSpace(_), _) if full => {
+                let trace = self
+                    .traces
+                    .and_then(|traces| crate::trace::drawn_trace(module, widget, traces, &state.faces, self.newest));
+                shapes.extend(crate::face::state_space::marks(layout, value, trace, self.style));
+            }
+            (crate::face::FacePicture::StateSpace(_), _) => {}
             (crate::face::FacePicture::Taps(picture), Some(values)) => {
                 if let Some(live) = state
                     .faces
@@ -156,7 +164,6 @@ impl CanvasModel<'_> {
             (
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
-                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Chain(_),
                 _,
             )

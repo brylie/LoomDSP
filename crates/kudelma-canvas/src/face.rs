@@ -137,6 +137,8 @@ pub enum Archetype {
     StateSpace {
         /// The colour of the output it draws across.
         signal: kudelma_style::SignalRole,
+        /// How its path is drawn.
+        path: state_space::PathForm,
     },
 }
 
@@ -942,7 +944,14 @@ pub(crate) fn build(
         }
         FacePicture::TimeTrace => return,
         FacePicture::StateSpace(picture) => {
-            state_space::build(layout, picture, style, &mut Picture { shapes, lines, over });
+            state_space::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
             return;
         }
         FacePicture::Body(picture) => {
@@ -1142,10 +1151,11 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
-    // on its curve, a wave's on its cycle, and a lifted one has its own line.
+    // on its curve, a wave's on its cycle, a state space's on its shape, and a
+    // lifted one has its own line.
     let lined = !matches!(
         value.picture,
-        FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)
+        FacePicture::Contour(_) | FacePicture::StateSpace(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)
     );
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
         if lined && place.lifted.is_none() {
@@ -1169,6 +1179,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Wave(_)
         | FacePicture::Response
         | FacePicture::Body(_)
+        | FacePicture::StateSpace(_)
         | FacePicture::Transfer(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::NumberLine(_)
@@ -1176,8 +1187,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Chain(_)
         | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
-        | FacePicture::TimeTrace
-        | FacePicture::StateSpace(_) => Vec::new(),
+        | FacePicture::TimeTrace => Vec::new(),
     }
 }
 

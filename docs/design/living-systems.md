@@ -255,8 +255,12 @@ Rules:
 2. **A Chaos change takes effect at the next step**, as in Attractor.
 3. **One phase reader.** Chaos Steps and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
 4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
-5. **Panel** (15 by 6): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, every row centred. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
-6. **Face:** none yet.
+5. **Panel** (12 by 15): the face, 12 by 12; then the Rate, Chaos, and Start knobs in a row, centred under it. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
+6. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), Previous across and Out up, framed 0 to 1. *Why the return map:* it is the standard picture of the logistic map (May 1976).
+   - **The hump** is the map itself, `r x (1 − x)`, bright, over the grey diagonal where a value would be its own next.
+   - **The staircase** is the last 32 steps: from each value level to the diagonal, then upright to the next. A settled value is one point, a cycle of 2, 4, or 8 is a closed path with that many corners on the hump, and chaos fills the square. *Why 32:* a cycle of 8 comes round four times.
+   - **The handle** is a bar on the hump's top, for Chaos: pull it up and the hump grows, and the steps start to split. The top is `r / 4` high.
+   - **Start** has no mark on the picture. It shows only at a reset.
 
 ## Escape-Time Fractal (MT-MOD-12)
 

@@ -15,31 +15,75 @@ pub const STATE_PATH_POINTS: usize = 400;
 /// turns of Lorenz's system.
 pub const STATE_PATH_STEP: f32 = 1.0 / 40.0;
 
-/// One way to look at a system: the outputs it draws across and up. Both
-/// run from -1 to 1, the edges of the picture.
+/// How a face draws the path behind the point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatePath {
+    /// A flow's: a line through its points.
+    Line,
+    /// A map's in two dimensions, whose points are a set and not a path: a
+    /// dot each, none joined.
+    Dots,
+    /// A map of one number on itself, each value against the next: from
+    /// each point level to the diagonal, then upright to the next point. It
+    /// shows how each value becomes the one after it.
+    Stairs,
+}
+
+/// One way to look at a system: the outputs it draws across and up.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StateView {
     /// The output across.
     pub x: &'static str,
     /// The output up.
     pub y: &'static str,
-    /// True for a map, whose points are a set and not a path: each is a dot
-    /// and none are joined.
-    pub dots: bool,
+    /// The values at the picture's edges, low then high, on both axes.
+    pub frame: [f32; 2],
+    /// How the path behind the point is drawn.
+    pub path: StatePath,
     /// How many cycles of [`StateDraw::rate`] the path behind the point
     /// shows.
     pub cycles: u16,
 }
 
-/// The still shape a system moves on, by the module's parameters: each run
-/// of points is one line, or one set of dots, in the view's coordinates. It
-/// runs the module's own arithmetic, on the control thread when a parameter
+/// How a face draws one part of its still shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StateLook {
+    /// A faint line, where the path lies on the shape and must stand out.
+    Faint,
+    /// Faint dots, a map's set of points.
+    Dots,
+    /// A bright line: the rule itself, which a handle bends.
+    Bright,
+    /// A grey line that helps the eye, such as a diagonal.
+    Guide,
+}
+
+/// One part of a still shape: points in the view's coordinates, and how
+/// they are drawn.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StateRun {
+    /// How it is drawn.
+    pub look: StateLook,
+    /// Its points, in order.
+    pub points: Vec<[f32; 2]>,
+}
+
+/// The still shape a system moves on, by the module's parameters, drawn in
+/// this order. It runs the module's own arithmetic, on the control thread when a parameter
 /// changes, never on the audio thread.
-pub type StateShape = fn(&[f32]) -> Vec<Vec<[f32; 2]>>;
+pub type StateShape = fn(&[f32]) -> Vec<StateRun>;
 
 /// Where the point is, in words, by the module's parameters and the point:
 /// "Left wing". Empty for a place with no name.
 pub type StatePlace = fn(&[f32], [f32; 2]) -> &'static str;
+
+/// The points of a face's bright rule, by the module's parameters.
+pub type StateRule = fn(&[f32]) -> Vec<[f32; 2]>;
+
+/// Where a handle sits, by the module's parameters and the handle's index in
+/// [`FaceSpec::handles`](crate::FaceSpec::handles), in the view's
+/// coordinates.
+pub type StateHandle = fn(&[f32], usize) -> [f32; 2];
 
 /// What a state space face draws in its shape form.
 #[derive(Debug, Clone, Copy)]
@@ -51,11 +95,18 @@ pub struct StateDraw {
     pub view: fn(&[f32]) -> usize,
     /// The still shape under the path.
     pub shape: StateShape,
+    /// The bright line a handle bends, by the module's parameters, in the
+    /// view's frame: the face draws it dashed at the values the module plays
+    /// while modulation moves them. `None` for a shape that stays at the
+    /// knobs' values, as one too costly to build at each frame.
+    pub rule: Option<StateRule>,
     /// The parameter that holds the system's rate, in Hz, which the path's
     /// length is counted in.
     pub rate: &'static str,
     /// The words for where the point is.
     pub place: StatePlace,
+    /// Where its handles sit. `None` for a face with none.
+    pub handle: Option<StateHandle>,
 }
 
 impl StateDraw {
@@ -73,8 +124,9 @@ impl StateDraw {
     }
 
     /// The registry's rules for a state space face on `d`'s panel: at least
-    /// one view, each of two outputs of `d`; a path whose length is counted
-    /// in cycles of a parameter of `d`; and the state space kind
+    /// one view, each of two outputs of `d` in a frame that runs up; a path
+    /// whose length is counted in cycles of a parameter of `d`; a place for
+    /// its handles exactly when it has some; and the state space kind
     /// (module-faces.md, The shape form).
     pub(crate) fn check(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
         if self.views.is_empty() {
@@ -94,6 +146,15 @@ impl StateDraw {
         if self.views.iter().any(|view| view.cycles == 0) {
             return Err("a state space face's path is at least one cycle long".to_string());
         }
+        if let Some(view) = self.views.iter().find(|view| {
+            let [low, high] = view.frame;
+            !(low.is_finite() && high.is_finite() && low < high)
+        }) {
+            return Err(format!("a state space face's frame runs up, not {:?}", view.frame));
+        }
+        if self.handle.is_some() == face.handles.is_empty() {
+            return Err("a state space face places its handles, and has some to place".to_string());
+        }
         if face.kind != crate::FaceKind::StateSpace {
             return Err("a state space face is of the state space kind".to_string());
         }
@@ -105,7 +166,7 @@ impl PartialEq for StateDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.views == other.views && self.rate == other.rate
+        self.views == other.views && self.rate == other.rate && self.handle.is_some() == other.handle.is_some()
     }
 }
 

@@ -480,3 +480,19 @@ fn a_reset_starts_the_attractors_path_again() {
     assert!(path.len() > 2, "a path after the reset");
     assert_eq!(path, whole_path(&pairs[at..]));
 }
+
+/// A map keeps each step it takes, also one much shorter than a flow's step,
+/// so its staircase does not break where it settles (module-faces.md, The
+/// shape form, The path).
+#[test]
+fn a_map_keeps_every_step() {
+    let mut trace = XyTrace::new(RATE);
+    trace.set_path(RATE as usize, 32, false);
+    let near = kudelma_core::STATE_PATH_STEP * 0.1;
+    let pairs: Vec<[f32; 2]> = (0..10)
+        .flat_map(|step| [[near * step as f32, near * (step + 1) as f32]; 100])
+        .collect();
+    feed(&mut trace, 0, &pairs);
+    // Ten kept, and the newest again.
+    assert_eq!(trace.path(1.0, 0.0).points.len(), 11);
+}

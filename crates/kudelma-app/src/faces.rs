@@ -136,6 +136,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::StateSpace(draw) => (
             kudelma_canvas::Archetype::StateSpace {
                 signal: crate::scene::declared_signal(d, draw.view_at(values).x),
+                path: state_space::form(draw.view_at(values).path),
             },
             0,
         ),
@@ -1208,7 +1209,15 @@ impl crate::App {
             return words;
         }
         if state_space_at(d, widget).is_some() {
-            return self.trace_live_words(module, widget, node);
+            // Its handles' settings, then where the point is.
+            let face = d.panel.widgets[widget].face_spec();
+            let settings = face.map_or_else(Vec::new, |face| settings(d, face, node));
+            let mut words = Vec::new();
+            if !settings.is_empty() {
+                words.push(format!("{}.", settings.join(", ")));
+            }
+            words.extend(self.trace_live_words(module, widget, node));
+            return words;
         }
         let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
         spectrum_words(

@@ -458,6 +458,7 @@ pub(super) fn modulated(
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
         }
+        kudelma_core::FaceDraw::StateSpace(draw) => return crate::faces::state_space::live_points(draw, set, live),
         _ => return None,
     })
 }
@@ -581,8 +582,10 @@ pub(super) fn fill_any_face(
         reduced,
     );
     set_running_edge(values, hierarchy, face, readings);
-    // A taps face's tail at the modulated values, dashed over it.
-    if matches!(spec.draws, kudelma_core::FaceDraw::Taps { .. }) {
+    // A taps face's tail, or a map's rule, at the modulated values, dashed
+    // over the set one.
+    let ruled = matches!(spec.draws, kudelma_core::FaceDraw::StateSpace(draw) if draw.rule.is_some());
+    if ruled || matches!(spec.draws, kudelma_core::FaceDraw::Taps { .. }) {
         let modulated = |live: &[f32]| modulated(spec, node, controller, live).unwrap_or_default();
         dashed_curve(
             values,

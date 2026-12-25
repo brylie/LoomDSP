@@ -53,8 +53,8 @@ pub struct XyTrace {
     state: VecDeque<(u64, [f32; 2])>,
     /// The number of the state point expected next.
     next_point: Option<u64>,
-    /// A state space face's path: a pair each time the point has moved
-    /// [`kudelma_core::STATE_PATH_STEP`], oldest first (module-faces.md, The
+    /// A state space face's path: a flow's pair each time the point has moved
+    /// [`kudelma_core::STATE_PATH_STEP`], or each step of a map, oldest first (module-faces.md, The
     /// shape form, The path).
     path: VecDeque<(u64, [f32; 2])>,
     /// The most pairs `path` keeps; 0 for a scope.
@@ -296,8 +296,8 @@ impl XyTrace {
 }
 
 impl XyTrace {
-    /// Adds a chunk to the path: each pair that is far enough from the last
-    /// one kept. A kept pair never changes, so the path does not shimmer as
+    /// Adds a chunk to the path: for a flow each pair that is far enough from
+    /// the last one kept, and for a map each new one. A kept pair never changes, so the path does not shimmer as
     /// the point moves on. A flow that jumps, as on a reset, starts its path
     /// again: a line to the new place would show a way it never went.
     fn push_path(&mut self, chunk: &PairChunk, next: u64) {
@@ -309,10 +309,15 @@ impl XyTrace {
                 self.path.clear();
             }
             before = Some(pair);
-            let far = self
-                .path
-                .back()
-                .is_none_or(|&(_, last)| apart(pair, last) >= kudelma_core::STATE_PATH_STEP);
+            // A map keeps each new point, however near, so its steps stay in
+            // order; a flow keeps one each step along its line.
+            let far = self.path.back().is_none_or(|&(_, last)| {
+                if self.path_joined {
+                    apart(pair, last) >= kudelma_core::STATE_PATH_STEP
+                } else {
+                    pair != last
+                }
+            });
             if drawable(&pair) && far {
                 if self.path.len() >= self.path_points {
                     self.path.pop_front();

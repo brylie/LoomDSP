@@ -472,12 +472,12 @@ impl TraceGeometry {
                 {
                     crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
                 } else if let WidgetViewKind::Face(face) = &widget.kind
-                    && let crate::face::Archetype::StateSpace { signal } = face.archetype
+                    && let crate::face::Archetype::StateSpace { signal, path } = face.archetype
                 {
                     // At the Reduced step the still shape stands alone, and
                     // a face too small for its picture shows its words.
                     if full && crate::face::FaceLayout::new(rect, face).fits {
-                        crate::face::state_space::path(area, rect, trace, signal, style, &mut segments);
+                        crate::face::state_space::path(area, rect, trace, (signal, path), style, &mut segments);
                     }
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
                     // A face draws its own octave grid with its well.

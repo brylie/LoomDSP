@@ -195,6 +195,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a flow moves in one frame before it is a jump: a signal threshold",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/face/state_space.rs",
+        "FOLLOWS",
+        "how near a map's next point must be to follow from its last value: a number tolerance",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/camera.rs",
         "MIN_ZOOM",
         "the camera's zoom range",

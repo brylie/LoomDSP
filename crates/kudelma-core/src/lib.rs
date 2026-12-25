@@ -242,7 +242,8 @@ pub use descriptor::{MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceF
 pub use descriptor::{Magnitude, ResponsePeaks};
 pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};
-pub use descriptor::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
+pub use descriptor::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StateHandle, StateLook, StatePath, StatePlace};
+pub use descriptor::{StateRule, StateRun, StateShape, StateView};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
 pub use descriptor::{WaveCapture, WaveformDraw};
 pub use descriptor::{minus_signs, note_text, percent_text, shown_number};

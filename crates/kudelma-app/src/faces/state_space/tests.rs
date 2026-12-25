@@ -31,8 +31,80 @@ fn the_words_say_the_wing_and_the_point() {
     assert_eq!(words, ["Left half.", "X minus 0.40, Y 0.53."]);
 }
 
+/// Chaos Steps's words name its setting; its two values run from 0 to 1,
+/// with no name for a place; and its handle is a bar on the hump's top.
+#[test]
+fn the_staircase_says_its_values_and_places_its_bar() {
+    use kudelma_modules::chaos::ITERATED_MAP;
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
+    let id = parts.controller.add_module(&ITERATED_MAP).expect("the module");
+    let node = parts.controller.graph().node(id).expect("the module");
+    let (_, face) = ITERATED_MAP.face().expect("a face");
+    let draw = face.state_space().expect("a state space face");
+    let value = value(&ITERATED_MAP, face, &draw, node, 0);
+    assert_eq!(value.line, "Chaos Steps state space. Chaos 100%.");
+    let bar = value.handles[0];
+    assert!((bar.x - 0.5).abs() < 1e-6 && (bar.y - 1.0).abs() < 1e-6 && bar.shown);
+    let FacePicture::StateSpace(picture) = &value.picture else {
+        panic!("a state space's picture");
+    };
+    assert_eq!(picture.bars, [true]);
+    let trace = Trace {
+        points: vec![[0.36, 0.28]],
+        ..Trace::default()
+    };
+    let words = live_words(&ITERATED_MAP, &draw, &node.params, Some(&trace));
+    assert_eq!(words, ["Previous 0.36, Out 0.64."]);
+}
+
 /// Before the module has run, there is no point to name.
 #[test]
 fn no_trace_says_nothing() {
     assert!(live_words(&ATTRACTOR, &draw(), &params(false), None).is_empty());
+}
+
+/// While an assignment moves Chaos, the hump at the value played is there to
+/// draw dashed, and the solid one and the bar stay at the knob; with nothing
+/// moved there is none (module-faces.md, The shape form).
+#[test]
+fn a_moved_chaos_gives_the_hump_it_plays() {
+    use crate::Message;
+    use kudelma_modules::{chaos::ITERATED_MAP, math::CONSTANT};
+    let mut app = crate::tests::app();
+    let source = app.session.controller.add_module(&CONSTANT).expect("a source");
+    let controller = &mut app.session.controller;
+    let constant = CONSTANT.param_index("value").expect("Value");
+    controller.set_param(source, constant, 1.0).expect("a value");
+    let id = controller.add_module(&ITERATED_MAP).expect("the module");
+    let chaos = ITERATED_MAP.param_index("chaos").expect("Chaos");
+    controller.set_param(id, chaos, 0.2).expect("a value");
+    let (widget, _) = ITERATED_MAP.face().expect("a face");
+    let picture = |app: &crate::App| {
+        let face = app
+            .session
+            .values
+            .get(id.0, widget)
+            .and_then(|value| value.face.clone());
+        match face.map(|face| (face.picture, face.handles)) {
+            Some((FacePicture::StateSpace(picture), handles)) => (picture, handles),
+            other => panic!("a state space: {other:?}"),
+        }
+    };
+    let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
+        source: kudelma_core::OutputRef {
+            module: source,
+            port: 0,
+        },
+        module: id.0,
+        index: chaos,
+    }));
+    let (still, bar) = picture(&app);
+    assert!(still.live.is_empty(), "nothing played yet");
+    app.process(64);
+    let _ = app.send(Message::LiveFrame);
+    let (moved, still_bar) = picture(&app);
+    let top = |points: &[[f32; 2]]| points.iter().map(|p| p[1]).fold(0.0f32, f32::max);
+    let set = top(&moved.runs[1].points);
+    assert!(top(&moved.live) > set + 0.01, "the played hump is higher than {set}");
+    assert_eq!((moved.runs, still_bar), (still.runs, bar), "the set one stays");
 }

@@ -27,6 +27,7 @@ fn lorenz_draws_both_lobes_and_their_mirror() {
     let [path, mirror] = runs.as_slice() else {
         panic!("a path and its mirror, not {} runs", runs.len());
     };
+    let (path, mirror) = (&path.points, &mirror.points);
     assert!((200..800).contains(&path.len()), "{} points", path.len());
     assert!(path.iter().any(|p| p[0] > 0.3) && path.iter().any(|p| p[0] < -0.3));
     assert!(path.iter().flatten().all(|v| (-1.0..=1.0).contains(v)));
@@ -39,7 +40,7 @@ fn lorenz_draws_both_lobes_and_their_mirror() {
 #[test]
 fn the_lobes_are_round() {
     let runs = shape(&params(0.0, 1.0));
-    let turns = runs[0].windows(3).map(|p| {
+    let turns = runs[0].points.windows(3).map(|p| {
         let [a, b] = [(p[0], p[1]), (p[1], p[2])].map(|(from, to)| (to[1] - from[1]).atan2(to[0] - from[0]));
         (b - a).sin().atan2((b - a).cos()).abs()
     });
@@ -54,13 +55,14 @@ fn the_lobes_are_round() {
 fn a_shape_that_never_settles_has_no_loose_end() {
     for chaos in [0.8, 0.85, 0.9, 0.95, 1.0] {
         let runs = shape(&params(0.0, chaos));
-        let (first, last) = (runs[0][0], runs[0][runs[0].len() - 1]);
+        let line = &runs[0].points;
+        let (first, last) = (line[0], line[line.len() - 1]);
         let gap = (first[0] - last[0]).hypot(first[1] - last[1]);
         assert!(gap < 1e-3, "chaos {chaos}: {gap}");
         // The eye of the right wing is Lorenz's still point.
         let rho = kudelma_dsp::systems::attractor::rho(f64::from(chaos));
         let eye = [(8.0 / 3.0 * (rho - 1.0)).sqrt() / 20.0, (rho - 1.0 - 25.0) / 25.0];
-        let near = (runs.iter().flatten())
+        let near = (runs.iter().flat_map(|run| &run.points))
             .map(|p| (f64::from(p[0]) - eye[0]).hypot(f64::from(p[1]) - eye[1]))
             .fold(f64::MAX, f64::min);
         assert!(near > 0.05, "chaos {chaos}: a line {near} from the eye");
@@ -72,7 +74,7 @@ fn a_shape_that_never_settles_has_no_loose_end() {
 #[test]
 fn lorenz_settles_with_no_chaos() {
     let runs = shape(&params(0.0, 0.0));
-    let [.., before, last] = runs[0].as_slice() else {
+    let [.., before, last] = runs[0].points.as_slice() else {
         panic!("a path");
     };
     assert!((before[0] - last[0]).abs() < 0.02 && (before[1] - last[1]).abs() < 0.02);
@@ -83,9 +85,9 @@ fn lorenz_settles_with_no_chaos() {
 #[test]
 fn henon_draws_the_points_it_lands_on() {
     let chaos = shape(&params(1.0, 1.0));
-    assert!(chaos[0].len() > 500, "{} dots", chaos[0].len());
+    assert!(chaos[0].points.len() > 500, "{} dots", chaos[0].points.len());
     // a = 0.2 + 1.2 × 0.5 = 0.8, a cycle of two.
-    assert_eq!(shape(&params(1.0, 0.5))[0].len(), 2);
+    assert_eq!(shape(&params(1.0, 0.5))[0].points.len(), 2);
 }
 
 /// The words follow Side: high while X is above 0.

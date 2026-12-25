@@ -501,6 +501,9 @@ crate::group! {
         shape: Ratio,
         /// The still shape's line width.
         shape_width: Stroke,
+        /// The width of a map's staircase: thinner than the bright rule it
+        /// climbs, so the two can be told apart without colour.
+        stair_width: Stroke,
         /// How much of the colour the oldest piece of the path keeps.
         fadest: Ratio,
         /// The same for a map's oldest dot, which has no line to lead the eye

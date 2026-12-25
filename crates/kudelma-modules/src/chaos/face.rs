@@ -4,7 +4,7 @@
 //! cannot differ. It runs on the control thread.
 
 use super::{Attractor, HENON};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, StateDraw, StateView};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, StateDraw, StateLook, StatePath, StateRun, StateView};
 use kudelma_dsp::systems::attractor::{Attractor as Systems, Point};
 
 /// How many turns round Lorenz's lobes the path shows: enough to see it
@@ -70,7 +70,7 @@ fn is_henon(params: &[f32]) -> bool {
 /// when X and Y change sign together, so from another place the point may
 /// move on the other lobe. For Hénon it is the set of points the map lands
 /// on, each once.
-fn shape(params: &[f32]) -> Vec<Vec<[f32; 2]>> {
+fn shape(params: &[f32]) -> Vec<StateRun> {
     let chaos = f64::from(params[Attractor::CHAOS]);
     let mut systems = Systems::new();
     if is_henon(params) {
@@ -85,7 +85,10 @@ fn shape(params: &[f32]) -> Vec<Vec<[f32; 2]>> {
         // A cycle lands on the same few points again and again.
         dots.sort_unstable_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
         dots.dedup_by(|a, b| (a[0] - b[0]).abs() < SAME && (a[1] - b[1]).abs() < SAME);
-        return vec![dots];
+        return vec![StateRun {
+            look: StateLook::Dots,
+            points: dots,
+        }];
     }
     let steps: Vec<Point> = (0..LORENZ_STEPS).map(|_| systems.lorenz(1.0, chaos)).collect();
     let path = bends(stretch(&steps).into_iter().map(|point| {
@@ -93,7 +96,12 @@ fn shape(params: &[f32]) -> Vec<Vec<[f32; 2]>> {
         [x, z]
     }));
     let mirror = path.iter().map(|&[x, z]| [-x, z]).collect();
-    vec![path, mirror]
+    [path, mirror]
+        .map(|points| StateRun {
+            look: StateLook::Faint,
+            points,
+        })
+        .into()
 }
 
 /// The stretch of Lorenz's `path` that its still shape draws.
@@ -202,21 +210,25 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             StateView {
                 x: "x",
                 y: "z",
-                dots: false,
+                frame: [-1.0, 1.0],
+                path: StatePath::Line,
                 cycles: LORENZ_TRAIL,
             },
             // Hénon's map is a set of points, not a path: dots.
             StateView {
                 x: "x",
                 y: "y",
-                dots: true,
+                frame: [-1.0, 1.0],
+                path: StatePath::Dots,
                 cycles: HENON_TRAIL,
             },
         ],
         view,
         shape,
+        rule: None,
         rate: "rate",
         place,
+        handle: None,
     }),
 };
 

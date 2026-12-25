@@ -163,6 +163,7 @@ pub(crate) const FACES: Faces = Faces {
     state: FaceState {
         shape: 0.25,
         shape_width: 1.5,
+        stair_width: 1.5,
         fadest: 0.30,
         oldest_dot: 0.45,
         path_dot: 7.0,
