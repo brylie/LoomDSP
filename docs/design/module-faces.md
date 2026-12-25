@@ -1022,7 +1022,7 @@ A module whose list picks how much low and high sound it makes shows each choice
 - **The chosen line** is bright, at the response curve's width. The others are faint, thin, and dashed, and stand behind it.
 - **The words** stand under the plot: "Low" and "High" at its ends, and what the chosen line sounds like between them: "even", "softer highs", or "deep". Those middle words are in `surfaces.text` and the ends in `surfaces.text_dim`: one is the answer, the other the scale. *Why not in the list:* a patch file saves a choice by its name ([Choices go by name](port-and-parameter-text.md#choices-go-by-name)), so the list keeps the short names.
 - **No handle, and nothing moves.** The list under the face picks the line. A click on a line does nothing, and the hover text says where to go: "Choose the colour in the list."
-- **A modulated choice.** While the module plays another choice than the list says, that choice's line is also solid, in the assignment colour, at the same width. The chosen line stays bright, and the words between "Low" and "High" stay with it, since they name what the list says. The line reads voice 1 ([polyphony](polyphony.md), rule 9). With reduced motion it changes at most every 250 ms, as every live curve does.
+- **A modulated choice.** While the module plays another choice than the list says, that choice's line is also solid, in the assignment colour, at the same width. The chosen line stays bright, and the words between "Low" and "High" stay with it, since they name what the list says. The line reads voice 1 ([polyphony](polyphony.md), rule 9). It changes at most every 250 ms, as every [live choice](#a-live-choice) does.
 - **Reduced zoom (68%).** The words are dropped. The lines stay.
 - **Screen reader.** The name, then the choice and its words: "Noise spectrum slope. Colour Pink, softer highs." While another choice plays, one more sentence says so: "Now Brown."
 
@@ -1036,11 +1036,19 @@ A module whose frequency moves from a start to an end draws that path, so a play
 - **The path** is the frequency the module plays at each place (`SweepDraw::path`), bright, at the response curve's width. Exponential spends the same time on each octave, so it is a straight line. Linear bends. The path of the curve not chosen is faint and thin behind it (`SweepDraw::other`).
 - **The handles.** Start at the left end and End at the right are short level bars, which move up and down only, each with its own knob's drag. Time is under the face and not on it: the plot is always one sweep wide, so a handle for it would have nowhere to go.
 - **The dot.** A white dot stands where the sweep is now. The face reads the frequency from a probe on the module's own Pitch output (`SweepDraw::now`), as Divide's face reads its output, and finds its place on the path. While Start and End are the same, every place has the same frequency, so there is no dot. Once leaves it at End.
-- **Modulation.** While Start, End, or Curve is modulated, the path the module plays is dashed in the assignment colour, and the dot runs on it. The handles stay on the set path.
+- **Modulation.** While Start, End, or Curve is modulated, the path the module plays is dashed in the assignment colour, and the dot runs on it. A modulated Curve is a [live choice](#a-live-choice). The handles stay on the set path.
 - **Readouts** (G8). A row under the plot says "Start 20 Hz" and "End 20.0 kHz", the two values the handles set.
 - **Reduced motion.** The dot steps every 250 ms.
 - **Reduced zoom (68%).** The words and the handles are dropped. The lines, the paths, and the dot stay.
 - **Screen reader.** The name, both ends, the time, and the curve. With a cable in Phase, Time sets nothing, so the line leaves it out and says "Following the Phase input." S adds the frequency now: "Now 440 Hz."
+
+### A live choice
+
+A parameter with named choices, such as Noise's Colour or an Oscillator's Shape, jumps between a few places when it is modulated. Every mark that shows such a parameter's live value changes at most every 250 ms, in every motion setting. *Why:* a value that slides can be followed at any rate, but a mark that jumps between a few places at the display's refresh rate flickers, and nobody can read which choice it means. It is also under the three flashes a second of WCAG 2.2, SC 2.3.1.
+
+Every other modulated parameter follows the refresh in full motion, and steps every 250 ms with [reduced motion](#reduced-motion). A dot that moves on its own path, such as a phase, is not a parameter's value, so it follows the refresh as before. The sound is never held.
+
+- [x] In full motion, a modulated choice changes only at a 250 ms boundary, and a modulated knob follows at once (`full_motion_holds_a_choice`).
 
 ### One voice
 
