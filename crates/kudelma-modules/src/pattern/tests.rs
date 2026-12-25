@@ -111,28 +111,6 @@ fn a_named_set_uses_its_own_number() {
     assert!(escape.iter().any(|&v| output_high(v)));
 }
 
-/// The Count readout writes two decimals, and "1.00, inside" for an orbit
-/// that stayed inside.
-#[test]
-fn the_count_readout_says_inside() {
-    let read = |count: f32| {
-        let displays = [0.0, count];
-        let params: Vec<f32> = ESCAPE_TIME.params.iter().map(|p| p.default).collect();
-        count_text(&PanelRead {
-            data: &[],
-            displays: &displays,
-            params: &params,
-            tempo: 120.0,
-            quarters_per_bar: 4.0,
-            inputs_cabled: 0,
-            link: None,
-        })
-    };
-    assert_eq!(read(0.421_875), "0.42");
-    assert_eq!(read(1.0), "1.00, inside");
-    assert_eq!(read(f32::NAN), "--");
-}
-
 /// Each named Julia set's number is the one its name says, worked out from
 /// first principles: Rabbit solves `c^3 + 2c^2 + c + 1 = 0`, the orbit of 0
 /// under Dendrite lands on a cycle of 2, San Marco is where the cardioid
@@ -174,23 +152,37 @@ fn the_named_sets_are_worked_out() {
     );
 }
 
-/// The scope shows a whole orbit at the highest Limit, one dot per step,
-/// since an orbit's steps are points and not a path (living-systems.md,
-/// Escape-time fractal, rule 4).
+/// The X and Y settings add to the jacks, and the sum stays in the view.
 #[test]
-fn the_scope_shows_a_whole_orbit_as_dots() {
-    let scope = ESCAPE_TIME.panel.widgets.iter().find_map(|w| match w.kind {
-        kudelma_core::WidgetKind::XyScope { trail, dots, .. } => Some((trail, dots)),
-        _ => None,
-    });
-    let (trail, dots) = scope.expect("the panel has an XY scope");
-    assert!(dots, "the steps are dots");
-    let trail = trail.expect("the scope keeps a trail of its own");
-    let rate = &ESCAPE_TIME.params[param_index!(ESCAPE_TIME, "rate")];
-    let limit = &ESCAPE_TIME.params[param_index!(ESCAPE_TIME, "limit")];
-    assert_eq!(trail.rate, rate.name);
-    for hz in [rate.default, rate.max] {
-        let steps = trail.seconds(hz) * hz;
-        assert!(steps >= limit.max, "{hz} Hz shows {steps} steps");
+fn the_settings_add_to_the_jacks() {
+    let still = |x: f32, y: f32, jacks: [f32; 2]| {
+        let mut m = make(&[(param!(ESCAPE_TIME, "x"), x), (param!(ESCAPE_TIME, "y"), y)]);
+        render(m.as_mut(), jacks[0], jacks[1], 4_800)
+    };
+    assert_eq!(still(0.5, 0.25, [0.0, 0.0]), still(0.0, 0.0, [0.5, 0.25]));
+    assert_eq!(still(0.75, 0.0, [0.75, 0.0]), still(0.0, 0.0, [1.0, 0.0]));
+    assert_eq!(still(0.5, 0.25, [f32::NAN, 0.0]), still(0.5, 0.25, [0.0, 0.0]));
+}
+
+/// The face gets whole pictures, about 60 a second: the point, then the
+/// orbit's 32 last places. Asking changes nothing the module plays.
+#[test]
+fn the_face_gets_the_point_and_its_orbit() {
+    let set = [(param!(ESCAPE_TIME, "x"), -0.125), (param!(ESCAPE_TIME, "rate"), 100.0)];
+    let (mut m, mut twin) = (make(&set), make(&set));
+    let mut points = Vec::new();
+    for _ in 0..RATE as usize / 64 {
+        let heard = render(m.as_mut(), 0.0, 0.0, 64);
+        assert_eq!(heard, render(twin.as_mut(), 0.0, 0.0, 64));
+        m.state_points(&mut StateSink::new(&mut |point, _| points.push(point)));
     }
+    let whole = fractal_face::PLACES + 1;
+    assert_eq!(points.len() % whole, 0);
+    assert!((50..=60).contains(&(points.len() / whole)));
+    assert!(points.chunks(whole).all(|picture| picture[0] == [-0.125, 0.0]));
+    let last = &points[points.len() - whole..];
+    assert!(
+        last[1..].iter().all(|p| p[0].is_finite()),
+        "the orbit settles slowly, so its places fill"
+    );
 }

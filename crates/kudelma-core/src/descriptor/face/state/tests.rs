@@ -24,10 +24,11 @@ const fn face(kind: FaceKind, views: &'static [StateView], rate: &'static str) -
             shape: |_| Vec::new(),
             rule: None,
             rate,
-            place: |_, _| "",
+            place: |_, _| String::new(),
             handle: None,
             tether: None,
             live: None,
+            image: None,
         }),
     }
 }
@@ -90,10 +91,11 @@ fn a_view_past_the_last_is_the_last() {
         shape: |_| Vec::new(),
         rule: None,
         rate: "cutoff",
-        place: |_, _| "",
+        place: |_, _| String::new(),
         handle: None,
         tether: None,
         live: None,
+        image: None,
     };
     assert_eq!(draw.view_at(&[]).path, StatePath::Dots);
     assert_eq!(draw.trail(&[]).cycles, 3);

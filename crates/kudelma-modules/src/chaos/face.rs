@@ -190,13 +190,14 @@ const SAME: f32 = 1e-3;
 
 /// The name of the place the point is in, as the Side output has it: high
 /// on the right.
-fn place(params: &[f32], [x, _]: [f32; 2]) -> &'static str {
-    match (is_henon(params), x > 0.0) {
+fn place(params: &[f32], [x, _]: [f32; 2]) -> String {
+    let name = match (is_henon(params), x > 0.0) {
         (false, false) => "Left wing",
         (false, true) => "Right wing",
         (true, false) => "Left half",
         (true, true) => "Right half",
-    }
+    };
+    name.to_string()
 }
 
 /// Attractor's face (module-faces.md, The shape form).
@@ -233,6 +234,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         handle: None,
         tether: None,
         live: None,
+        image: None,
     }),
 };
 

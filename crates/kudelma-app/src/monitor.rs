@@ -69,6 +69,9 @@ pub struct WatchList {
     /// Time trace faces on screen, by module and widget, with the probes
     /// each reads (module-faces.md, The time trace).
     pub time_traces: HashMap<(u32, usize), crate::time_traces::TimeTraceWant>,
+    /// The images the faces on screen need, by module and widget
+    /// (`face_images.rs`).
+    pub images: HashMap<(u32, usize), crate::face_images::ImageWant>,
     /// Each meter on screen, by module and widget, with the probe on its
     /// output and its own count of the UI's resets of its clip light and
     /// peak hold, so the thread reports that meter's peaks again from there.
@@ -212,6 +215,8 @@ pub struct Update {
     /// Time trace faces whose picture changed, by module and widget: a
     /// still or silent one sends none.
     pub time_traces: Vec<((u32, usize), kudelma_canvas::Trace)>,
+    /// Faces' images that the UI does not have yet, by module and widget.
+    pub images: Vec<((u32, usize), Arc<kudelma_canvas::FaceImage>)>,
     /// Raw peaks that could change a clip light or a peak hold, by meter.
     pub peaks: Vec<(MeterWidget, PeakNews)>,
     /// Activity probes whose state changed: true for carrying.
@@ -228,6 +233,7 @@ impl Update {
             && self.xy.is_empty()
             && self.waves.is_empty()
             && self.time_traces.is_empty()
+            && self.images.is_empty()
             && self.peaks.is_empty()
             && self.activity.is_empty()
     }
@@ -265,6 +271,7 @@ pub struct Watcher {
     waves: HashMap<ProbeId, CycleCutter>,
     shown_waves: HashMap<ProbeId, Vec<f32>>,
     time_traces: crate::time_traces::TimeTraces,
+    images: crate::face_images::Painter,
     activity: HashMap<ProbeId, Activity>,
     shown_activity: HashMap<ProbeId, bool>,
     last_activity_read: Option<Instant>,
@@ -358,6 +365,7 @@ impl Watcher {
             xy: Vec::new(),
             waves: Vec::new(),
             time_traces,
+            images: Vec::new(),
             peaks: self.peaks.news(),
             activity,
         }
@@ -537,6 +545,8 @@ impl Watcher {
             })
             .collect();
         update.time_traces = self.time_traces.traces(&watch.time_traces, watch.full_traces, true);
+        self.images.work(&watch.images, || false);
+        update.images = self.images.ready();
         update.activity = watch
             .activity
             .iter()
@@ -547,6 +557,15 @@ impl Watcher {
             .iter()
             .filter_map(|probe| Some((*probe, self.waves.get(probe)?.latest()?.to_vec())))
             .collect();
+    }
+
+    /// Works on the faces' images for one turn, and returns those the UI does
+    /// not have yet. Reduced motion holds none back: an image is still.
+    pub fn take_images(&mut self, watch: &WatchList) -> Vec<((u32, usize), Arc<kudelma_canvas::FaceImage>)> {
+        let start = Instant::now();
+        self.images
+            .work(&watch.images, || start.elapsed() >= crate::face_images::TURN);
+        self.images.ready()
     }
 
     /// The captured cycles that changed since the last one sent, one for
@@ -645,6 +664,7 @@ impl Watcher {
             self.shown_activity.insert(*probe, *carrying);
         }
         self.time_traces.sent(&update.time_traces);
+        self.images.sent(&update.images);
     }
 }
 
@@ -1016,6 +1036,7 @@ pub fn run(monitor: &Monitor, tx: Outlet<Update>) {
             && watch.spectra.is_empty()
             && watch.xy.is_empty()
             && watch.time_traces.is_empty()
+            && !watcher.images.is_busy()
         {
             INTERVAL
         } else {
@@ -1031,6 +1052,7 @@ pub fn run(monitor: &Monitor, tx: Outlet<Update>) {
         );
         update.xy = watcher.take_pairs(&watch, telemetry.pairs(), monitor.sample_rate);
         update.waves = watcher.take_waves(&watch);
+        update.images = watcher.take_images(&watch);
         watcher.hold_snapshots(&watch, &mut update, Instant::now());
         if !update.is_empty() {
             match tx.try_send(update.clone()) {

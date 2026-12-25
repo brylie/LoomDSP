@@ -92,6 +92,11 @@ pub enum StateLook {
     Reach,
     /// A dashed grey line from a handle to where the jacks move its point.
     Shift,
+    /// A grey dot at that place, where the white dot is something else.
+    Held,
+    /// Dots from grey to white, each with an edge that keeps it clear over an
+    /// image: the last places of an orbit, oldest first.
+    Orbit,
 }
 
 /// One part of a still shape: points in the view's coordinates, and how
@@ -112,6 +117,9 @@ pub struct StateNow {
     /// The path in the view's coordinates, oldest first. Its last is the
     /// point now. Empty draws no point.
     pub path: Vec<[f32; 2]>,
+    /// The place its words name, where that is not the point now: the place
+    /// an orbit starts from, not where the orbit is.
+    pub named: Option<[f32; 2]>,
 }
 
 /// A picture made from the points of the module's own state
@@ -128,14 +136,30 @@ pub struct StateLive {
     pub draw: fn(&[f32], &[[f32; 2]]) -> StateNow,
 }
 
+/// The numbers a face's image is worked out from, whatever they mean to the
+/// module. Two equal ones give the same image.
+pub type ImageView = [f64; 7];
+
+/// An image behind the shape, for a picture that no lines can draw: a
+/// fractal's set (ADR-0107).
+#[derive(Debug, Clone, Copy)]
+pub struct StateImage {
+    /// The numbers it is worked out from, by the module's parameters.
+    pub view: fn(&[f32]) -> ImageView,
+    /// How bright the place at these view coordinates is, from 1 to 255, or
+    /// 0 for inside. It runs on the app's telemetry thread, once for each
+    /// point of the image.
+    pub at: fn(&ImageView, [f32; 2]) -> u8,
+}
+
 /// The still shape a system moves on, by the module's parameters, drawn in
-/// this order. It runs the module's own arithmetic, on the control thread when a parameter
-/// changes, never on the audio thread.
+/// this order. It runs the module's own arithmetic, on the control thread
+/// when a parameter changes, never on the audio thread.
 pub type StateShape = fn(&[f32]) -> Vec<StateRun>;
 
 /// Where the point is, in words, by the module's parameters and the point:
 /// "Left wing". Empty for a place with no name.
-pub type StatePlace = fn(&[f32], [f32; 2]) -> &'static str;
+pub type StatePlace = fn(&[f32], [f32; 2]) -> String;
 
 /// The points of a face's bright rule, by the module's parameters.
 pub type StateRule = fn(&[f32]) -> Vec<[f32; 2]>;
@@ -164,6 +188,8 @@ pub struct StateDraw {
     /// inputs, and it has no use for `rate`. The still shape stands for it at
     /// the Reduced step.
     pub live: Option<StateLive>,
+    /// The image behind the shape, if it has one.
+    pub image: Option<StateImage>,
     /// The parameter that holds the system's rate, in Hz, which the path's
     /// length is counted in.
     pub rate: &'static str,
@@ -173,7 +199,7 @@ pub struct StateDraw {
     pub handle: Option<StateHandle>,
     /// Where a dashed line to its first handle starts, in the view's
     /// coordinates: the pivot of a body the handle lifts. The handle then
-    /// moves round it, so it is a disc and not a bar.
+    /// moves round it, so it is a dot and not a bar.
     pub tether: Option<[f32; 2]>,
 }
 
@@ -248,6 +274,7 @@ impl PartialEq for StateDraw {
             && self.rate == other.rate
             && self.handle.is_some() == other.handle.is_some()
             && self.tether == other.tether
+            && self.image.is_some() == other.image.is_some()
             && self.live.map(|live| live.points) == other.live.map(|live| live.points)
     }
 }

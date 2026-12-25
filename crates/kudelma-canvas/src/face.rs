@@ -18,6 +18,7 @@ pub mod body;
 pub mod chain;
 pub mod contour;
 pub(crate) mod handle;
+pub mod image;
 pub mod lamps;
 pub mod number_line;
 pub mod phase_ring;
@@ -1048,6 +1049,24 @@ pub(crate) fn build(
     if full {
         over.extend(handle_marks(layout, value, style));
     }
+}
+
+/// The image of the face at `key`, if it has one that is worked out and the
+/// face is large enough for its picture (ADR-0107).
+pub(crate) fn face_image(
+    layout: &FaceLayout,
+    key: (u32, usize),
+    value: Option<&FaceValue>,
+    values: &crate::PanelValues,
+    style: &Style,
+) -> Option<image::DrawnImage> {
+    let FacePicture::StateSpace(picture) = &value?.picture else {
+        return None;
+    };
+    let image = values
+        .face_image(key.0, key.1)
+        .filter(|_| picture.image && layout.fits)?;
+    Some(image::drawn(layout, key, image, picture.signal, style))
 }
 
 /// The sunk well behind a face. The face is as wide as the tile, and its

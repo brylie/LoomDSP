@@ -198,6 +198,7 @@ fn now(params: &[f32], points: &[Place]) -> StateNow {
         return StateNow {
             runs: Vec::new(),
             path: Vec::new(),
+            named: None,
         };
     };
     let (mut runs, reach) = reading(seeds, probe);
@@ -215,6 +216,7 @@ fn now(params: &[f32], points: &[Place]) -> StateNow {
     StateNow {
         runs,
         path: vec![shown],
+        named: None,
     }
 }
 
@@ -252,8 +254,9 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             points: MOST_SEEDS + 1,
             draw: now,
         }),
+        image: None,
         rate: "drift",
-        place: |_, _| "",
+        place: |_, _| String::new(),
         handle: Some(|params, _| set(params)),
         tether: None,
     }),

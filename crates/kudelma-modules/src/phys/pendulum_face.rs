@@ -68,10 +68,11 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         shape,
         rule: None,
         rate: "rate",
-        place: |_, _| "",
+        place: |_, _| String::new(),
         handle: Some(handle),
         tether: Some([0.0, 0.0]),
         live: None,
+        image: None,
     }),
 };
 

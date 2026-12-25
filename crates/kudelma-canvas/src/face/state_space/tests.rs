@@ -146,6 +146,7 @@ fn the_handle_and_then_the_point_lie_over_the_path() {
             live: Vec::new(),
             tether: None,
             moving: false,
+            image: false,
         }),
         ..FaceValue::default()
     };
@@ -217,6 +218,7 @@ fn a_reduced_body_stands_where_its_handle_holds_it() {
             live: Vec::new(),
             tether,
             moving: false,
+            image: false,
         };
         let value = FaceValue {
             handles: vec![crate::face::HandlePlace {
@@ -289,4 +291,29 @@ fn a_moving_shapes_edges_stand_clear_of_the_well() {
     let dots = ratio(DARK.signal(SignalRole::Modulation));
     assert!(edges >= 3.0, "{edges}");
     assert!(edges < dots * 0.6, "{edges} against {dots}");
+}
+
+/// An orbit's older dots grow brighter to the newest of them, which is still
+/// clearly dimmer than the white point: white alone means now.
+#[test]
+fn only_the_point_now_is_white() {
+    let run = ShapeRun {
+        look: ShapeLook::Orbit,
+        points: vec![[0.2, 0.2], [0.4, 0.4], [0.6, 0.6]],
+    };
+    let mut lines = Vec::new();
+    run_lines(
+        &run,
+        |[x, y]| Point::new(x, y),
+        plot(),
+        SignalRole::Modulation,
+        &DARK,
+        &mut lines,
+    );
+    let well = packed(DARK.surfaces.face_well);
+    let dots: Vec<_> = lines.iter().map(Segment::colour).filter(|&c| c != well).collect();
+    assert_eq!(dots, [0.0, 0.5, 1.0].map(|age| packed(DARK.orbit(age))));
+    let over = |colour| kudelma_style::measure::contrast_ratio(colour, DARK.surfaces.face_well);
+    let (newest, now) = (over(DARK.orbit(1.0)), over(DARK.faces.now));
+    assert!(newest < now * 0.65, "{newest} against {now}");
 }

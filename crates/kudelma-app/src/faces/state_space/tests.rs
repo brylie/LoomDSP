@@ -148,3 +148,21 @@ fn a_fields_points_become_its_cells_and_its_probe() {
     let words = live_words(&VORONOI, &draw, &params, Some(&trace));
     assert_eq!(words, ["X 0.40, Y minus 0.20."]);
 }
+
+/// The fractal's words name the point the orbit starts from, not where the
+/// orbit is, and say whether it is in the set.
+#[test]
+fn a_fractals_words_name_the_point_and_its_side() {
+    use kudelma_modules::pattern::ESCAPE_TIME;
+    let (_, face) = ESCAPE_TIME.face().expect("a face");
+    let draw = face.state_space().expect("a state space face");
+    let params: Vec<f32> = ESCAPE_TIME.params.iter().map(|p| p.default).collect();
+    let mut trace = Trace {
+        points: vec![[0.0, 0.0], [0.25, 0.0], [0.5, 0.5]],
+        ..Trace::default()
+    };
+    place_live(&draw, &params, &mut trace);
+    assert_eq!(trace.points, [[0.75, 0.5]]);
+    let words = live_words(&ESCAPE_TIME, &draw, &params, Some(&trace));
+    assert_eq!(words, ["Inside the set, Count 1.", "X 0.00, Y 0.00."]);
+}

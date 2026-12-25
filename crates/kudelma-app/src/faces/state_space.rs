@@ -30,6 +30,8 @@ fn look(look: StateLook) -> ShapeLook {
         StateLook::Lit => ShapeLook::Lit,
         StateLook::Reach => ShapeLook::Reach,
         StateLook::Shift => ShapeLook::Shift,
+        StateLook::Held => ShapeLook::Held,
+        StateLook::Orbit => ShapeLook::Orbit,
     }
 }
 
@@ -97,6 +99,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &StateDraw, nod
             tether: draw.tether.map(|start| start.map(place)),
             live: Vec::new(),
             moving: draw.live.is_some(),
+            image: draw.image.is_some(),
         }),
         ..FaceValue::default()
     }
@@ -127,6 +130,7 @@ pub(crate) fn place_live(draw: &StateDraw, params: &[f32], trace: &mut Trace) {
     let frame = draw.view_at(params).frame;
     let now = (live.draw)(params, &trace.points);
     trace.runs = placed(now.runs, frame);
+    trace.named = now.named.map(|p| on_trace(p, frame));
     trace.points = now.path.into_iter().map(|p| on_trace(p, frame)).collect();
 }
 
@@ -141,7 +145,7 @@ fn on_trace(point: [f32; 2], frame: [f32; 2]) -> [f32; 2] {
 /// "Left wing. X minus 0.40, Z 0.53.", or the coordinates alone where
 /// the place has no name. Nothing before the module has run.
 pub(crate) fn live_words(d: &ModuleDescriptor, draw: &StateDraw, params: &[f32], trace: Option<&Trace>) -> Vec<String> {
-    let Some(&[across, up]) = trace.and_then(|trace| trace.points.last()) else {
+    let Some([across, up]) = trace.and_then(|trace| trace.named.or(trace.points.last().copied())) else {
         return Vec::new();
     };
     let view = draw.view_at(params);

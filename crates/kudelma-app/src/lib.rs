@@ -49,6 +49,7 @@ mod editing;
 mod edits;
 #[cfg(test)]
 mod example_tests;
+mod face_images;
 mod faces;
 mod file_commands;
 mod files;
@@ -1994,6 +1995,7 @@ impl App {
             xy,
             waves,
             time_traces: self.time_trace_wants(),
+            images: self.image_wants(),
             peak_resets: self.peak_resets(),
             full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),

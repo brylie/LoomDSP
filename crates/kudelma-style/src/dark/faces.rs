@@ -174,6 +174,10 @@ pub(crate) const FACES: Faces = Faces {
         edge_width: 1.5,
         lit: 0.4,
         strip: 1.5,
+        orbit_near: 0.3,
+        inside: hex(0x0E0F12),
+        image_far: 0.05,
+        image_near: 0.95,
     },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],

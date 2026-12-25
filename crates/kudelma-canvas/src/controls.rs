@@ -372,6 +372,8 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
+    /// Each face's image, for a face that has one (ADR-0107).
+    face_images: HashMap<(u32, usize), std::sync::Arc<crate::FaceImage>>,
     /// Each module's spoken line, the words its own panel forms for a
     /// screen reader (canvas-accessibility.md, rule 19). It reads display
     /// values, so it is a live value.
@@ -451,6 +453,7 @@ impl PanelValues {
             held_sides: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
+            face_images: HashMap::new(),
             spoken: HashMap::new(),
             line_live: HashMap::new(),
             ring_live: HashMap::new(),
@@ -570,6 +573,19 @@ impl PanelValues {
         self.live = self.generation;
     }
 
+    /// Sets a face's image. It is drawn with the controls, so they are built
+    /// again, which a new image is rare enough for.
+    pub fn set_face_image(&mut self, module: u32, widget: usize, image: std::sync::Arc<crate::FaceImage>) {
+        self.face_images.insert((module, widget), image);
+        self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.live = self.generation;
+    }
+
+    /// A face's image, if one is worked out.
+    pub fn face_image(&self, module: u32, widget: usize) -> Option<&std::sync::Arc<crate::FaceImage>> {
+        self.face_images.get(&(module, widget))
+    }
+
     /// Sets a face's description, as a live value: the live generation
     /// and the faces' version move only if the words changed. The
     /// generation the control buffer keys on never does, so a face whose
@@ -663,6 +679,13 @@ impl PanelValues {
             .iter()
             .find(|(name, _)| name == read)
             .map(|(_, band)| *band)
+    }
+
+    /// The bands of the face at `key`: one for each handle whose first axis
+    /// has one.
+    fn face_bands(&self, key: (u32, usize), face: &crate::face::FaceView) -> Vec<[f32; 2]> {
+        let axes = face.handles.iter().filter_map(|handle| handle.axes.first());
+        axes.filter_map(|axis| self.band(key.0, key.1, &axis.param)).collect()
     }
 
     /// A widget's value, if set.
@@ -759,6 +782,8 @@ pub(crate) struct ControlGeometry {
     /// Shapes over the lines: a face's cutoff lines and handles
     /// (module-faces.md, H3).
     pub over: Vec<Shape>,
+    /// Faces' images, over the shapes and under the lines (ADR-0107).
+    pub images: Vec<crate::face::image::DrawnImage>,
 }
 
 impl ControlGeometry {
@@ -776,6 +801,7 @@ impl ControlGeometry {
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
         let mut over = Vec::new();
+        let mut images = Vec::new();
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
         for module in scene
@@ -1396,12 +1422,7 @@ impl ControlGeometry {
                     }
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
-                        let bands: Vec<[f32; 2]> = face
-                            .handles
-                            .iter()
-                            .filter_map(|handle| handle.axes.first())
-                            .filter_map(|axis| values.band(module.id, index, &axis.param))
-                            .collect();
+                        let bands = values.face_bands((module.id, index), face);
                         let full = steps.of(module.id) == crate::Detail::Full;
                         let mut picture = crate::face::Picture {
                             shapes: &mut shapes,
@@ -1410,6 +1431,8 @@ impl ControlGeometry {
                         };
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
+                        let key = (module.id, index);
+                        images.extend(crate::face::face_image(&layout, key, value, values, style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
@@ -1449,6 +1472,7 @@ impl ControlGeometry {
             shapes,
             lines,
             over,
+            images,
         }
     }
 }

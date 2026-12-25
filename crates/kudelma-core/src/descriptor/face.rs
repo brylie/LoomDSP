@@ -11,8 +11,8 @@ mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use state::{
-    STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateLive, StateLook, StateNow, StatePath,
-    StatePlace, StateRule, StateRun, StateShape, StateView,
+    ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
+    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
 };
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,

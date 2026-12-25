@@ -50,6 +50,10 @@ pub enum ShapeLook {
     Reach,
     /// A dashed grey line from a handle to its point.
     Shift,
+    /// A grey dot with an edge.
+    Held,
+    /// Dots from grey to white, each with an edge.
+    Orbit,
 }
 
 /// One part of a still shape, each point from 0 to 1 on both axes.
@@ -81,6 +85,9 @@ pub struct StatePicture {
     /// ([`Trace::runs`]), so the still one is drawn at the Reduced step
     /// alone.
     pub moving: bool,
+    /// True when an image lies behind the shape
+    /// ([`crate::PanelValues::set_face_image`]).
+    pub image: bool,
 }
 
 /// The still picture: the shape, and the handles over it at the Full step.
@@ -194,6 +201,18 @@ fn run_lines(
         ShapeLook::Marks => (style.signal(signal), state.path_dot),
         ShapeLook::Reach => (faces.now, faces.curve.width),
         ShapeLook::Shift => (style.surfaces.text_dim, style.canvas.controls.live_shape_line),
+        ShapeLook::Held | ShapeLook::Orbit => {
+            let last = run.points.len().saturating_sub(1).max(1) as f32;
+            for (i, &point) in run.points.iter().enumerate() {
+                let (colour, dot) = if run.look == ShapeLook::Held {
+                    (style.surfaces.text_dim, faces.contour.dot)
+                } else {
+                    (style.orbit(i as f32 / last), state.path_dot)
+                };
+                lines.extend(edged_dot(at(point), dot, colour, area, style));
+            }
+            return;
+        }
         ShapeLook::Lit => return,
     };
     let line = |from, to| Segment::with_width(from, to, colour, area, width, style.canvas.trace.min_px);
@@ -365,18 +384,22 @@ pub(crate) fn path(
         ));
     }
     // The point now, white with an edge of the well so it reads over the
-    // path: the trace buffer draws fills under lines, so both are lines of
-    // no length.
+    // path.
     let dot = if trace.joints.is_empty() {
         style.faces.contour.dot
     } else {
         state.bob
     };
     let centre = at(newest);
-    let edge = dot + 2.0 * style.faces.contour.dot_edge;
-    for (width, colour) in [(edge, style.surfaces.face_well), (dot, style.faces.now)] {
-        segments.push(Segment::with_width(centre, centre, colour, area, width, min_px));
-    }
+    segments.extend(edged_dot(centre, dot, style.faces.now, area, style));
+}
+
+/// A dot `wide` across with an edge of the well around it. The trace buffer
+/// draws fills under lines, so both are lines of no length.
+fn edged_dot(centre: Point, wide: f32, colour: Color, area: Rect, style: &Style) -> [Segment; 2] {
+    let edge = wide + 2.0 * style.faces.contour.dot_edge;
+    [(edge, style.surfaces.face_well), (wide, colour)]
+        .map(|(width, colour)| Segment::with_width(centre, centre, colour, area, width, style.canvas.trace.min_px))
 }
 
 #[cfg(test)]

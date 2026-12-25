@@ -280,7 +280,7 @@ Rules:
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| X, Y | In, -1 to 1 | 0 | The point, as an offset from Centre: `c = centre + (x, y) * 2 / zoom`. |
+| X, Y | In, -1 to 1 | 0 | Added to the X and Y settings, and the sum held to -1 to 1: the point, as an offset from Centre, `c = centre + (x, y) * 2 / zoom`. |
 | Count | Out, 0 to 1 | | The steps the last orbit stayed before the step that escaped, over Limit, so an escape is always below 1; exactly 1 if it reached Limit without escaping. 0 until the first orbit ends, then held until the next one ends. |
 | Escape | Trigger out | | Fires when an orbit escapes. |
 | Orbit X, Orbit Y | Out, -1 to 1 | | The orbit's place, `z / 2`, clamped: 1 is the escape circle's edge. |
@@ -293,17 +293,23 @@ Rules:
 | Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of Own c. Shown only for Own c (ADR-0030), in the inspector. |
 | Limit (`limit`) | 8 to 256, whole | 64 | The most steps an orbit takes. A number box on the tile. |
 | Rate (`rate`) | 1 to 2,000 steps per second, logarithmic | 200 | At the default an orbit of 64 steps lasts about a third of a second, so a moving point gives a new Count several times a second. Slow rates make each orbit an audible walk. |
+| X, Y (`x`, `y`) | -1 to 1 | 0 | Where the point is in the view, with the jacks added. Knobs on the tile, as on [Drifting Cells](#drifting-cells-mt-mod-09), and the face's handle. *Why:* a point with nothing patched is then placed by hand, and a drag moves the point and not the view. |
 
 Rules:
 
 1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. A Limit lowered mid-orbit ends the orbit, as inside, before its next step, so Count stays within 0 to 1. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
 2. **Steps are counted in frames.** Each frame owes `rate / sample_rate` steps; a fraction carries into the next frame, and a frame takes at most 4 steps. *Why:* the same count at any block size, and a bounded cost per frame.
 3. **Count is held** between orbit ends, and starts at 0. *Why:* Count is a value to patch, not a pulse.
-4. **The panel** (16 by 9): a Count readout ("0.42", or "1.00, inside" when the orbit reached Limit) at the top left, and an XY scope of Orbit X and Orbit Y at the top right, where the face goes later; then the Set list; then Zoom and Rate knobs and the Limit number box. Every row is centred, and the scope stands at the right edge so it can grow with the tile (panels.md, Resizable tiles: nothing stands right of a trace display). The Escape lamp stands beside the Escape jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Centre and Julia X and Y stay in the inspector. The scope shows the last 256 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), the highest Limit, so a whole orbit always shows, as dots ([Dots](panel-widgets.md#xy-scope)), since an orbit's steps are points and not a path. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.
+4. **The panel** (12 by 18): the face, 12 by 12; then the Set list and Limit; then Zoom, Rate, X, and Y. The Escape lamp stands beside the Escape jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Centre and Julia X and Y stay in the inspector. *Why no Count readout:* the picture shows whether the point is inside, and the lamp when an orbit gets away. Count itself is in the face's words, and on its jack.
 5. **A named set is a choice, not a write.** Picking Rabbit uses Rabbit's `c` and leaves Julia X and Y as they are. *Why:* one parameter holds the choice, so an undo or a modulated Set needs no second write.
 6. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
-8. **Face:** none yet. It takes the State space archetype, with the set's picture, when that is built, in the scope's place.
+8. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), with a live picture over an image.
+   - **The image** is the set in the view, `centre` plus and minus `2 / zoom` each way: near black inside, and outside brighter the longer a point's orbit stays, by the root of its share of Limit. *Why the root:* most points escape within a few steps and would all look dark.
+   - **The orbit** is its last 32 places as dots, and the white point is where it is now. The older dots go from 0.3 of the way from grey to white (`faces.state.orbit_near`) down to grey. *Why:* an orbit that goes round a few places would else show each of them as white, and white alone means now. A place outside the view is not drawn.
+   - **The handle** is X and Y. A dashed grey line runs from it to a grey dot when the jacks hold the point elsewhere.
+   - **Modulation** of Zoom, Centre, or Set moves the point and its orbit over the image, which stays at the settings.
+   - **The words** name the point and say "Inside the set, Count 1" or "Outside the set, Count 0.03", as far as Limit tells.
 
 ## At audio rate
 

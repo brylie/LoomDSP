@@ -324,7 +324,7 @@ fn an_xy_scope_takes_its_outputs_role() {
         assert_eq!(drawn, declared, "{}", d.id);
         scopes += drawn.len();
     }
-    assert!(scopes >= 4, "the built-in scopes are covered: {scopes}");
+    assert!(scopes >= 3, "the built-in scopes are covered: {scopes}");
 }
 
 /// A meter's number is the one its text says, with the range the meter

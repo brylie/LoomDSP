@@ -525,6 +525,16 @@ crate::group! {
         lit: Ratio,
         /// How high one strip of that lit part is.
         strip: Size,
+        /// How far from grey to white the newest of an orbit's older dots is:
+        /// clearly dimmer than the white point, which alone means now.
+        orbit_near: Ratio,
+        /// An image's colour inside a fractal's set.
+        inside: Colour,
+        /// How much of the colour an image keeps where it is darkest, far
+        /// outside the set.
+        image_far: Ratio,
+        /// How much it keeps where it is brightest, at the set's edge.
+        image_near: Ratio,
     }
 }
 

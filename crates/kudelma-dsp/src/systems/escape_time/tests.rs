@@ -189,3 +189,40 @@ fn a_lowered_limit_keeps_the_count_in_range() {
         assert!((0.0..=1.0).contains(&tick.count), "{}", tick.count);
     }
 }
+
+/// The count of one place for a picture is the count its orbit plays, inside
+/// and out, on the Mandelbrot set and on a Julia set.
+#[test]
+fn a_places_count_is_the_one_its_orbit_plays() {
+    for set in [Set::Mandelbrot, Set::Julia(-0.8, 0.156)] {
+        let mut inside = 0;
+        for i in 0..41 {
+            for j in 0..41 {
+                let point = (f64::from(i) * 0.1 - 2.5, f64::from(j) * 0.1 - 2.0);
+                let played = first_finish(set, point, 40);
+                match escape_after(set, point, 40) {
+                    Some(steps) => {
+                        assert!(played.escaped, "{point:?}");
+                        assert_eq!(played.count, f64::from(steps) / 40.0, "{point:?}");
+                    }
+                    None => {
+                        assert!(!played.escaped && played.count == 1.0, "{point:?}");
+                        inside += 1;
+                    }
+                }
+            }
+        }
+        assert!(inside > 0, "some of the plane is inside");
+    }
+}
+
+/// A tick says when a new orbit starts: the first, and one after each that
+/// ends.
+#[test]
+fn a_tick_says_when_an_orbit_starts() {
+    let mut orbit = EscapeTime::new();
+    let starts: Vec<bool> = (0..7)
+        .map(|_| orbit.tick(1.0, Set::Mandelbrot, (1.0, 0.0), 16).started)
+        .collect();
+    assert_eq!(starts, [true, false, true, false, false, true, false]);
+}

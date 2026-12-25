@@ -59,6 +59,9 @@ pub struct Trace {
     /// as in [`Trace::points`] (module-faces.md, The shape form). Empty on
     /// every other display.
     pub joints: Vec<[f32; 2]>,
+    /// The place a state space face's words name, as in [`Trace::points`],
+    /// where that is not the newest point.
+    pub named: Option<[f32; 2]>,
     /// A state space face's shape as it is now, each point from 0 to 1 on
     /// both axes, for a shape that moves (module-faces.md, The shape form).
     /// Empty on every other display.
