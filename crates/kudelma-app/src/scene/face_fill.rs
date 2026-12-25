@@ -66,7 +66,14 @@ pub(super) fn fill_face(
             continue;
         };
         description.extend(crate::faces::band_sentence(sources, &spec, anchor, used, axis));
-        let band = crate::faces::band(sources, anchor, used, axis);
+        // With full motion a response curve draws the values in use as its
+        // live curve, so it has no band (module-faces.md, The live curve).
+        let curve = matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. });
+        let band = if curve && reduced.is_none() {
+            None
+        } else {
+            crate::faces::band(sources, anchor, used, axis)
+        };
         bands.push((handle.along, band));
     }
     // A measured face's words come with its spectrum, so they are set only

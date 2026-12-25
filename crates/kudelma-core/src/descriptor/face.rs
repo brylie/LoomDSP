@@ -192,6 +192,12 @@ pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
 /// It runs on the control thread, with the magnitude.
 pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
 
+/// The levels of a response at many places at once: the module's parameter
+/// values, the response's index, the places in Hz, and the sample rate. It
+/// gives what the magnitude gives at each place, and runs on the control
+/// thread (module-faces.md, The live curve).
+pub type ResponseLevels = fn(&[f32], usize, &[f32], f32) -> Vec<f32>;
+
 /// What a ruler of a number line reads in, for its tick labels and its
 /// spacing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -519,6 +525,10 @@ pub enum FaceDraw {
         /// Every place the curve turns, for a curve with many teeth; `None`
         /// for the rest.
         turns: Option<ResponseTurns>,
+        /// The same levels as `magnitude`, for many places at once, for a
+        /// module that works out one thing for the whole curve, as Formant's
+        /// trim; `None` asks `magnitude` for each place.
+        whole: Option<ResponseLevels>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).

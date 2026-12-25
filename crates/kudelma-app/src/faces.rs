@@ -20,6 +20,7 @@ pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
 pub(crate) mod lamps;
+mod live_curve;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
@@ -29,6 +30,7 @@ pub(crate) mod time_trace;
 pub(crate) mod transfer;
 pub(crate) mod wave;
 pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz};
+pub(crate) use live_curve::{HeldCurves, live_curves};
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{
@@ -434,21 +436,8 @@ pub(crate) fn value(
     }
     let params = &node.params;
     let mut curves = Vec::new();
-    if let FaceDraw::ResponseCurve {
-        responses,
-        magnitude,
-        range_db,
-        ..
-    } = face.draws
-    {
-        let places = curve_places(d, face, params, sample_rate);
-        let turns = curve_turns(face, params, sample_rate);
-        for index in drawn(face, params, sample_rate, patched) {
-            let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
-            let (points, columns) = match &turns {
-                Some(turns) => teeth::teeth(turns, level),
-                None => (places.iter().map(|&x| [x, level(x)]).collect(), Vec::new()),
-            };
+    if let FaceDraw::ResponseCurve { responses, .. } = face.draws {
+        for Line { index, points, columns } in curve_lines(d, face, params, sample_rate, patched, false) {
             // A module with one output needs no name on its one curve.
             let name = if d.outputs.len() > 1 {
                 d.outputs
@@ -529,6 +518,64 @@ pub(crate) fn value(
         yields: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
     }
+}
+
+/// One response's line on a face, with the fill where its teeth crowd.
+struct Line {
+    /// The response, by its index in the face's `responses`.
+    index: usize,
+    /// The line's points, left to right.
+    points: Vec<[f32; 2]>,
+    /// The fill, a box per column (module-faces.md, A curve with many teeth).
+    columns: Vec<[f32; 4]>,
+}
+
+/// The line of each response a face draws at the parameters `params`: the
+/// knobs' for the solid curves, or with `live` the ones in use now, whose lines
+/// have no fill.
+fn curve_lines(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    params: &[f32],
+    sample_rate: f32,
+    patched: &dyn Fn(&str) -> bool,
+    live: bool,
+) -> Vec<Line> {
+    let FaceDraw::ResponseCurve {
+        magnitude,
+        range_db,
+        whole,
+        ..
+    } = face.draws
+    else {
+        return Vec::new();
+    };
+    let places = curve_places(d, face, params, sample_rate);
+    let turns = curve_turns(face, params, sample_rate);
+    let line = |index: usize| {
+        let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
+        let (points, columns) = match &turns {
+            Some(turns) if live => (teeth::tops(turns, level), Vec::new()),
+            Some(turns) => teeth::teeth(turns, level),
+            None => {
+                let points = match whole {
+                    Some(whole) => {
+                        let hz: Vec<f32> = places.iter().map(|&x| place_hz(x)).collect();
+                        let levels = whole(params, index, &hz, sample_rate);
+                        let pairs = places.iter().zip(levels);
+                        pairs.map(|(&x, db)| [x, height(db, range_db)]).collect()
+                    }
+                    None => places.iter().map(|&x| [x, level(x)]).collect(),
+                };
+                (points, Vec::new())
+            }
+        };
+        Line { index, points, columns }
+    };
+    drawn(face, params, sample_rate, patched)
+        .into_iter()
+        .map(line)
+        .collect()
 }
 
 /// A level's height on a face whose axis is `range_db`, from 0 at its floor

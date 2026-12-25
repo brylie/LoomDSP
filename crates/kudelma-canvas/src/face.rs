@@ -1246,10 +1246,37 @@ fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Styl
     // under it is.
     let touches = style.faces.curve.width * 0.5 / layout.plot.height;
     cut(
-        &curve_points(layout, curve, touches).collect::<Vec<_>>(),
+        &curve_points(layout, &curve.points, touches).collect::<Vec<_>>(),
         line_style(curve.output, style),
         width,
     )
+}
+
+/// The live curves of a response curve, the values in use now, dashed over
+/// its solid ones in the assignment colour, as every live shape is
+/// (module-faces.md, The live curve). Each is cut where it leaves the graph,
+/// as a solid curve is.
+pub(crate) fn live_curve_lines(layout: &FaceLayout, curves: &[Vec<[f32; 2]>], style: &Style) -> Vec<Segment> {
+    if !layout.fits {
+        return Vec::new();
+    }
+    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
+    let touches = width * 0.5 / layout.plot.height;
+    let mut lines = Vec::new();
+    for curve in curves {
+        let pieces: Vec<_> = curve_points(layout, curve, touches).collect();
+        for run in pieces.chunk_by(|a, b| a.2 == b.2).filter(|run| run[0].2) {
+            let points: Vec<Point> = [run[0].0].into_iter().chain(run.iter().map(|piece| piece.1)).collect();
+            lines.extend(
+                crate::controls::live_dashes(&points, style)
+                    .into_iter()
+                    .map(|(from, to)| {
+                        Segment::with_width(from, to, colour, layout.area, width, style.canvas.trace.min_px)
+                    }),
+            );
+        }
+    }
+    lines
 }
 
 /// Each piece of a curve's line, as world points, and whether it is drawn.
@@ -1261,10 +1288,10 @@ fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Styl
 /// not drawn still has its width, so a dash pattern keeps its place.
 fn curve_points<'a>(
     layout: &'a FaceLayout,
-    curve: &'a FaceCurve,
+    points: &'a [[f32; 2]],
     touches: f32,
 ) -> impl Iterator<Item = (Point, Point, bool)> + 'a {
-    curve.points.windows(2).flat_map(move |pair| {
+    points.windows(2).flat_map(move |pair| {
         let ([x0, y0], [x1, y1]) = (pair[0], pair[1]);
         let height = move |t: f32| y0 + (y1 - y0) * t;
         let at = move |t: f32| layout.at(x0 + (x1 - x0) * t, height(t));

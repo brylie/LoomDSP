@@ -1,6 +1,6 @@
 # Reading a module face
 
-A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
+A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the dashed curve its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
 
 The spec is [module faces](../design/module-faces.md). The code is `kudelma-canvas/src/face.rs` (drawing), `kudelma-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `kudelma-dsp`.
 
@@ -34,13 +34,13 @@ Each curve is drawn from the module's own maths: `magnitude_db` in `kudelma-dsp`
 
 This matters most near the top of the range. A digital filter's response depends on the sample rate: close to half of it, a bell gets narrower and a cutoff behaves differently from its analogue model ([Filters near half the sample rate](filters-near-half-the-sample-rate.md)). A face drawn from an analogue formula would be wrong there. One drawn from the module's own maths is right, so the curve moves a little when the sample rate changes, as the sound does.
 
-## The pink band: what moves the cutoff now
+## The dashed curve: what the filter does now
 
-A cable into the cutoff input, or a modulation assignment on the cutoff, moves the frequency the filter really uses. The **band** shows how far: it runs from the frequency the knob sets to the frequency the module uses, in the modulation colour, behind the curve. An LFO into the cutoff makes the band's far edge sweep with it.
+A cable into the cutoff input, or a modulation assignment on the cutoff, moves the frequency the filter really uses. The solid curve stays where the knobs put it, and a second, **dashed curve** in the modulation colour shows the response at the values in use now. An LFO into the cutoff makes the dashed curve sweep, and an assignment on the resonance makes its peak grow and shrink.
 
-The module publishes the cutoff it used as a display value, about 30 times a second. So the band shows where the cutoff goes, not every sample: a very fast modulation shows as an edge that jumps about its range. The face's description says the same in words: "Cutoff input moves the cutoff 1.2 to 1.8 kHz."
+The module publishes the cutoff it used as a display value, about 30 times a second. So the dashed curve shows where the cutoff goes, not every sample: a very fast modulation shows as a curve that jumps about its range. The face's description says the same in words: "Cutoff input moves the cutoff 1.2 to 1.8 kHz."
 
-With [reduced motion](reduced-motion.md) the band does not sweep. It is the range of the last second and the knob's frequency, as a still shape: every place the moving band reached in that second.
+With [reduced motion](reduced-motion.md) there is no dashed curve. A pink **band** behind the solid one shows the range of the last second and the knob's frequency, as a still shape: every place the cutoff reached in that second.
 
 ## Which line is which output
 

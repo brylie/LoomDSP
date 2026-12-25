@@ -42,6 +42,38 @@ pub(super) fn teeth(turns: &[f32], height: impl Fn(f32) -> f32) -> (Vec<[f32; 2]
     (points, fill)
 }
 
+/// The line of [`teeth`] alone, for a live curve, which has no fill: with a
+/// peak in every [`TOOTH`] columns where the teeth crowd, and the height
+/// worked out only for the points it keeps. So its cost does not grow with
+/// the teeth.
+pub(super) fn tops(turns: &[f32], height: impl Fn(f32) -> f32) -> Vec<[f32; 2]> {
+    let at = |x: f32| [x, height(x)];
+    // Which of the turns are peaks shows on the first two.
+    let first: Vec<[f32; 2]> = turns.iter().take(2).map(|&x| at(x)).collect();
+    let [peaks, _] = peaks_and_floors(&first, height(0.0));
+    let skip = usize::from(peaks.first() != first.first());
+    let peaks: Vec<f32> = turns.iter().copied().skip(skip).step_by(2).collect();
+    let crowd = peaks
+        .windows(2)
+        .position(|pair| pair[0] <= 1.0 && pair[1] - pair[0] < side(TOOTH));
+    let end = crowd.map_or(1.0, |last| peaks[last]);
+    let roomy: Vec<[f32; 2]> = turns.iter().take_while(|&&x| x <= end).map(|&x| at(x)).collect();
+    let mut points = open(&roomy, end, at);
+    if let Some(last) = crowd {
+        let mut kept = end;
+        let far = |&x: &f32| {
+            let keep = x > 1.0 || x - kept >= side(TOOTH);
+            if keep {
+                kept = x;
+            }
+            keep
+        };
+        let peaks: Vec<[f32; 2]> = peaks[last + 1..].iter().copied().filter(far).map(at).collect();
+        join(&mut points, &peaks);
+    }
+    points
+}
+
 /// The peaks and the floors among `turns`, which come by turns, for a curve
 /// that starts at the height `start`.
 fn peaks_and_floors(turns: &[[f32; 2]], start: f32) -> [Vec<[f32; 2]>; 2] {

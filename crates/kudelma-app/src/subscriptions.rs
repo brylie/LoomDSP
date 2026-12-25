@@ -147,8 +147,11 @@ fn face_lights(
             let spec = &d.displays[display];
             let swings = swings(face.draws, name);
             // A taps face's band is its time; its edge
-            // is no band.
-            let band = band && !swings;
+            // is no band. A response curve's bands are its handles' along
+            // the axis, so Comb Filter's feedback is none.
+            let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
+                || face.handles.iter().any(|handle| handle.along == *name);
+            let band = band && !swings && on_axis;
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
             Some(((id, index, read), (module, display), range, readout, band))
@@ -457,6 +460,14 @@ impl App {
             session.data_widgets.views(),
             &mut source,
         );
+        crate::scene::update_live_curves(
+            &mut session.values,
+            (&session.controller, &session.hierarchy),
+            scope,
+            &session.lights,
+            &mut source,
+            (&mut session.held_curves, now, reduced),
+        );
         // The faces' tempo steps here too: a ramp in Seconds mode moves
         // the Delay's beat ticks while no light changes (module-faces.md,
         // The taps face, Drawing).
@@ -488,6 +499,25 @@ impl App {
             &session.hierarchy,
             scope,
             (reduced.then_some(&session.face_ranges), session.face_tempo.now()),
+        );
+    }
+
+    /// Works out every response curve's live curve after a refresh, which may
+    /// have brought a new solid curve or a module's reading (module-faces.md,
+    /// The live curve).
+    pub(crate) fn refresh_live_curves(&mut self) {
+        let (reduced, now) = (self.motion_reduced(), self.clock.now());
+        let session = &mut self.session;
+        let mut source = session
+            .held_positions
+            .source(&session.controller, reduced, self.generation, now);
+        crate::scene::update_live_curves(
+            &mut session.values,
+            (&session.controller, &session.hierarchy),
+            crate::scene::LiveScope::All,
+            &session.lights,
+            &mut source,
+            (&mut session.held_curves, now, reduced),
         );
     }
 
