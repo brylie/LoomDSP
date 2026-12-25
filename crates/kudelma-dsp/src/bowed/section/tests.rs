@@ -161,6 +161,31 @@ fn a_moving_lateness_loses_no_note() {
     }
 }
 
+/// A lean that changes from note to note, slow then quick, widens and narrows
+/// the players' spread, and no one loses or repeats a note (rule 20).
+#[test]
+fn a_changing_lean_loses_no_note() {
+    let mut section = Section::new(RATE, &seeds(1));
+    let settings = Settings {
+        difference: 1.0,
+        ..legato(1.0)
+    };
+    // Ten notes, 0.8 s and 0.1 s apart in turn.
+    let starts: Vec<usize> = (0..10).map(|n| (n / 2) * 43_200 + (n % 2) * 38_400).collect();
+    for i in 0..240_000 {
+        let play = Play {
+            hz: 440.0,
+            gate: true,
+            strike: starts.contains(&i).then_some(1.0),
+            arm: 0.0,
+        };
+        let _ = section.tick(&settings, play);
+    }
+    for player in &section.players[..8] {
+        assert_eq!(player.own.notes, 10);
+    }
+}
+
 /// Reset is the same as new, with the seed it is given.
 #[test]
 fn reset_is_new() {
@@ -180,6 +205,20 @@ fn a_copy_goes_on() {
     let same = |section: &mut Section| played(section, &VIOLINS, false, 9_600);
     assert_eq!(same(&mut first), same(&mut second));
     assert!(!Section::new(44_100.0, &seeds(1)).copy_from(&first));
+}
+
+/// A copy taken in the middle of a lean goes on as the first does, and knows how
+/// long ago the last note came (rule 20).
+#[test]
+fn a_copy_goes_on_in_a_lean() {
+    let settings = legato(1.0);
+    let mut first = Section::new(RATE, &seeds(1));
+    let _ = played(&mut first, &settings, true, 4_800);
+    let mut second = Section::new(RATE, &seeds(5));
+    assert!(second.copy_from(&first));
+    // A note 0.1 s after the last does not lean, in either.
+    let next = |section: &mut Section| played(section, &settings, true, 9_600);
+    assert_eq!(next(&mut first), next(&mut second));
 }
 
 /// Each player has their own noise.
@@ -243,6 +282,8 @@ fn a_dozen_as_one_stay_below_full_scale_before_the_bend() {
                 players: MOST,
                 difference: 0.0,
                 vibrato: 0.0,
+                // Players who move as one: no drift takes them apart.
+                wander: 0.0,
                 ..Settings::usual(instrument)
             };
             settings.each.speed = 0.6;
@@ -271,6 +312,8 @@ fn a_dozen_far_below_the_range_are_held_by_the_bend() {
         players: MOST,
         difference: 0.0,
         vibrato: 0.0,
+        // Players who move as one: no drift takes them apart.
+        wander: 0.0,
         ..Settings::usual(Instrument::Erhu)
     };
     (
@@ -294,4 +337,131 @@ fn a_dozen_far_below_the_range_are_held_by_the_bend() {
     }
     assert!(before > 1.0, "{before} does not reach the bend's work");
     assert!(after < 1.0, "{after}");
+}
+
+/// Notes that start at `starts`, in seconds, each held until `held` seconds after
+/// it starts, over `seconds` in all: what the section plays.
+fn notes(settings: &Settings, starts: &[f32], held: f32, seconds: f32) -> Vec<f32> {
+    let mut section = Section::new(RATE, &seeds(1));
+    let at: Vec<usize> = starts.iter().map(|s| (s * RATE) as usize).collect();
+    (0..(seconds * RATE) as usize)
+        .map(|i| {
+            let gate = at.iter().any(|&a| i >= a && i < a + (held * RATE) as usize);
+            let play = Play {
+                hz: 587.33,
+                gate,
+                strike: at.contains(&i).then_some(1.0),
+                arm: 0.0,
+            };
+            section.tick(settings, play)
+        })
+        .collect()
+}
+
+/// The level from `from` seconds, over 10 ms, in decibels.
+fn level_at(sound: &[f32], from: f32) -> f32 {
+    let at = (from * RATE) as usize;
+    20.0 * size(&sound[at..at + (0.01 * RATE) as usize]).log10()
+}
+
+/// Legato violins, with or without a lean.
+fn legato(lean: f32) -> Settings {
+    let mut settings = Settings { lean, ..VIOLINS };
+    settings.each.technique = Technique::Legato;
+    settings
+}
+
+/// A slow Legato note leans in: its bow starts slower and lighter (rule 20).
+#[test]
+fn a_slow_legato_note_leans_in() {
+    let [upright, leaning] = [0.0, 1.0].map(|lean| notes(&legato(lean), &[0.0], 2.0, 1.0));
+    // 40 ms in, the leaning note is far below the upright one, by much more than
+    // players who beat apart differ.
+    let early = level_at(&upright, 0.04) - level_at(&leaning, 0.04);
+    assert!(early > 8.0, "{early} dB");
+    // From half a second both have come to the whole bow.
+    let late = 20.0 * (size(&upright[(0.5 * RATE) as usize..]) / size(&leaning[(0.5 * RATE) as usize..])).log10();
+    assert!(late.abs() < 2.0, "{late} dB");
+}
+
+/// The first note after silence leans fully, as the first note does (rule 20).
+#[test]
+fn the_first_note_after_silence_leans() {
+    let [upright, leaning] = [0.0, 1.0].map(|lean| notes(&legato(lean), &[0.0, 3.0], 1.0, 4.0));
+    let drop = level_at(&upright, 3.04) - level_at(&leaning, 3.04);
+    assert!(drop > 10.0, "{drop} dB");
+}
+
+/// A quick run does not lean: from its second note on, each note speaks as it
+/// does with no lean (rule 20).
+#[test]
+fn a_quick_run_speaks_in_time() {
+    let starts: Vec<f32> = (0..12).map(|n| 0.2 * n as f32).collect();
+    let [upright, leaning] = [0.0, 1.0].map(|lean| notes(&legato(lean), &starts, 0.18, 2.6));
+    for &start in &starts[2..] {
+        // Players who beat apart differ by a few dB. A note that leant would be
+        // 10 dB or more below.
+        let gap = level_at(&upright, start + 0.03) - level_at(&leaning, start + 0.03);
+        assert!(gap.abs() < 5.0, "the note at {start} s: {gap} dB");
+    }
+}
+
+/// Only Legato leans: every other technique is the same at every Lean (rule 20).
+#[test]
+fn only_legato_leans() {
+    for technique in [
+        Technique::Detache,
+        Technique::Martele,
+        Technique::Staccato,
+        Technique::Spiccato,
+        Technique::Tremolo,
+        Technique::Harmonic,
+        Technique::HighHarmonic,
+        Technique::Pizzicato,
+    ] {
+        let [upright, leaning] = [0.0, 1.0].map(|lean| {
+            let mut settings = Settings { lean, ..VIOLINS };
+            settings.each.technique = technique;
+            notes(&settings, &[0.0, 1.0], 0.8, 1.5)
+        });
+        assert!(upright == leaning, "{technique:?}");
+    }
+}
+
+/// A held note wanders: its level moves more than with a still bow (rule 19).
+#[test]
+fn a_held_note_wanders() {
+    let moves = |wander: f32| {
+        let sound = notes(&Settings { wander, ..VIOLINS }, &[0.0], 4.0, 4.0);
+        let levels: Vec<f32> = (0..60).map(|k| level_at(&sound, 1.0 + 0.05 * k as f32)).collect();
+        let mean = levels.iter().sum::<f32>() / levels.len() as f32;
+        (levels.iter().map(|l| (l - mean).powi(2)).sum::<f32>() / levels.len() as f32).sqrt()
+    };
+    let [still, wandering] = [0.0, 1.0].map(moves);
+    assert!(wandering > still, "{still} dB still, {wandering} dB wandering");
+}
+
+/// The drift moves each player's pitch by up to 3 cents, and by more than a
+/// cent at some time: measured on the pitch the section gives a player (rule 19).
+#[test]
+fn the_pitch_wanders_little() {
+    let settings = Settings {
+        difference: 0.0,
+        vibrato: 0.0,
+        ..VIOLINS
+    };
+    let mut section = Section::new(RATE, &seeds(1));
+    let mut most: f32 = 0.0;
+    for i in 0..(10.0 * RATE) as usize {
+        let play = Play {
+            hz: 440.0,
+            gate: true,
+            strike: (i == 0).then_some(1.0),
+            arm: 0.0,
+        };
+        let _ = section.tick(&settings, play);
+        let cents = 1200.0 * section.players[0].own.bend.log2();
+        most = most.max(cents.abs());
+    }
+    assert!(most <= WANDER[3] + 0.01 && most > 1.0, "{most} cents");
 }

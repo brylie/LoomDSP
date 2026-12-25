@@ -42,4 +42,10 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         settings: &[(param!(fx::phaser::PHASER, "stages"), 5.0)],
         reason: "At 12 stages the feedback loop is long: at the 800 Hz centre each stage delays low tones by about 0.4 ms, so one pass round the loop takes about 230 frames, and at the default 50% feedback the guarded 1e15 input falls by half each pass. It needs about 14,600 frames to fall below the check's limit, past the 12,000 the check waits. At 10 stages and fewer the loop is short enough, and those runs recover.",
     },
+    AllInputException {
+        module: fx::tape::TAPE.id,
+        inputs: Inputs::Any,
+        settings: &[(param!(fx::tape::TAPE, "speed"), 1.0)],
+        reason: "At 3¾ ips the tape's high-pass is at 3.2 Hz, a quarter of the head bump's 13 Hz, so the held peak, which the curve writes near 1, falls as e^(-20 t): about 0.007 is left after the 0.25 s the check waits. The tail is linear, and `a_huge_peak_dies_away_at_the_slowest_low_cut` in the module's tests follows it down. At every other speed the high-pass is at 6 Hz or more, and those runs recover.",
+    },
 ];

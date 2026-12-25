@@ -12,7 +12,7 @@ How far the pitch moves depends on how fast the delay changes. A delay swept by 
 
 Add the sound to a copy of itself `d` seconds late, in equal parts. A tone whose period fits a half-number of times into `d` arrives with its copy upside down and cancels. Those tones sit at `1/(2d)`, `3/(2d)`, `5/(2d)` and so on: evenly spaced notches, a comb. At d = 1 ms the first is at 500 Hz and the next every 1 kHz.
 
-When `d` sweeps, the whole comb slides up and down together. With `d` from about 1 to 10 ms the notches are far enough apart to hear as a moving tone colour, the jet-like sweep of a **flanger**. Feedback, sending the copy back into the delay, sharpens the notches into peaks between them, and the sweep rings.
+When `d` sweeps, the whole comb slides up and down together. With `d` from about 1 to 10 ms the notches are far enough apart to hear as a moving tone colour, the jet-like sweep of a **flanger**. Feedback, sending the copy back into the delay, adds sharp peaks between the notches, and the sweep rings. The notches themselves get less deep, because the copy no longer has the same level as the dry sound there ([Phasing and flanging](phasing-and-flanging.md#4-feedback)).
 
 ## A longer delay sounds like more players
 

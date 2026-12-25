@@ -95,6 +95,6 @@ Patch(
 
 ## See also
 
-- [SVF](core.filter.multimode.md)
+- [Multimode Filter](core.filter.multimode.md)
 - [Crossover](core.filter.crossover.md)
 - [Dynamics](core.fx.dynamics.md)

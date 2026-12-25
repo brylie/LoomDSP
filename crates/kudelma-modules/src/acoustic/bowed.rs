@@ -5,7 +5,7 @@
 use kudelma_core::signal::trigger;
 use kudelma_core::{
     Channels, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::bowed::Bowed;
 
@@ -32,13 +32,34 @@ static FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// The controls: the player's, and the seed of the hair's noise.
-const PARAMS: [ParamSpec; CONTROLS + 1] = {
+/// How far the hand swings the pitch either way at first, in cents: inside the
+/// 10 to 17.5 cents that string players use (J. Meyer, *Acustica* 76, 1992), and
+/// the same as a String Section's, so one can take the other's place.
+const NATURAL_VIBRATO: f32 = 12.0;
+
+/// The controls: the player's, the seed of the hair's noise, and the hand's
+/// vibrato.
+const PARAMS: [ParamSpec; CONTROLS + 2] = {
     let [a, b, c, d, e, f, g, h, i] = PLAYER;
     let seed = seed_param(
-        "Picks the noise of the hair. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke.",
+        "Picks the noise of the hair and how the hand drifts. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke.",
     );
-    [a, b, c, d, e, f, g, h, i, seed]
+    // Every instrument is held back, and so the module is. String Section
+    // offers them all.
+    let a = a.held_back(&[0, 1, 2, 3, 4, 5]);
+    let vibrato = ParamSpec {
+        name: "vibrato",
+        label: "Vibrato",
+        description: "How far the hand rocks the pitch up and down, about six times a second. It starts a moment \
+                      after each note and drifts as a player's does. At 0 the hand is still. Harmonics have none. A \
+                      patched pitch moves the note as well.",
+        min: 0.0,
+        max: 50.0,
+        default: NATURAL_VIBRATO,
+        unit: "cents",
+        options: ParamOptions::DEFAULT,
+    };
+    [a, b, c, d, e, f, g, h, i, seed, vibrato]
 };
 
 /// `core.acoustic.bowed-string` (MT-ACOUS-03): one player for each voice.
@@ -77,20 +98,21 @@ pub static BOWED_STRING: ModuleDescriptor = ModuleDescriptor {
     params: &PARAMS,
     role: ModuleRole::Dsp(|config| Box::new(BowedString::new(config))),
     panel: Panel::new(
-        23,
+        26,
         12,
         &[
-            Widget::face(0, 0, 23, 6, &FACE),
-            Widget::select(0, 6, "instrument").wide(8),
-            Widget::select(8, 6, "technique").wide(8),
-            Widget::select(16, 6, "bow_length").wide(7),
+            Widget::face(0, 0, 26, 6, &FACE),
+            Widget::select(0, 6, "instrument").wide(9),
+            Widget::select(9, 6, "technique").wide(9),
+            Widget::select(18, 6, "bow_length").wide(8),
             Widget::knob(0, 9, "speed"),
             Widget::knob(3, 9, "weight"),
             Widget::knob(6, 9, "position"),
             Widget::knob(9, 9, "hair"),
             Widget::knob(12, 9, "body"),
             Widget::knob(15, 9, "mute"),
-            Widget::number(18, 9, "seed").wide(5),
+            Widget::knob(18, 9, "vibrato"),
+            Widget::number(21, 9, "seed").wide(5),
         ],
     ),
     displays: &DISPLAYS,
@@ -115,10 +137,13 @@ struct BowedString {
     seed: u32,
     active: u32,
     channel: usize,
+    /// How far the hand swings, in cents, as last set.
+    vibrato: f32,
 }
 
 impl BowedString {
     const SEED: usize = param_index!(BOWED_STRING, "seed");
+    const VIBRATO: usize = param_index!(BOWED_STRING, "vibrato");
 
     /// A string at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -129,6 +154,7 @@ impl BowedString {
             seed,
             active: seed,
             channel: 0,
+            vibrato: NATURAL_VIBRATO,
         }
     }
 
@@ -153,6 +179,7 @@ impl Module for BowedString {
         self.seed = other.seed;
         self.active = other.active;
         self.channel = other.channel;
+        self.vibrato = other.vibrato;
         true
     }
 
@@ -163,10 +190,12 @@ impl Module for BowedString {
         }
         let params = core::array::from_fn(|index| io.param(index));
         let seed = io.param(Self::SEED);
+        let vibrato = io.param(Self::VIBRATO);
         let (inputs, [out, bow, turn]) = io.split::<{ INPUTS.len() }, 3>();
         for i in 0..out.len() {
             let next = seed.map_or(i, self.seed, seed_from);
-            let (settings, play) = self.player.tick(i, &params, &inputs);
+            let (mut settings, play) = self.player.tick(i, &params, &inputs);
+            settings.vibrato = bounded(&PARAMS[Self::VIBRATO], vibrato.at_or(i, self.vibrato));
             if next != self.active && starts(&play, &self.string) {
                 self.reseed(next);
             }
@@ -180,6 +209,8 @@ impl Module for BowedString {
         let value = bounded(&BOWED_STRING.params[index], value);
         if index == Self::SEED {
             self.seed = seed_from(value);
+        } else if index == Self::VIBRATO {
+            self.vibrato = value;
         } else {
             self.player.set(index, value);
         }

@@ -180,7 +180,7 @@ fn the_menu_resets_the_shown_attribute() {
         tile: 1,
         widget: pattern_grid(),
         lane: GATE,
-        step: 0,
+        step: Some(0),
     });
     assert_eq!(step(&ui, GATE, 0).chance, 1.0);
     assert_eq!(step(&ui, GATE, 0).repeat, 2, "the repeat stays");

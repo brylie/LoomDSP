@@ -25,7 +25,7 @@ A page has two parts:
 
 | Part | Holds | Who writes it |
 |---|---|---|
-| Generated, from the top to the marker line | Name, description, ID, version, family, category; inputs with signal type and what they read unconnected; outputs with signal type and polarity; parameters with range, unit, whole-number and logarithmic marks, choice names, and default; the panel's widgets, with each light's label and description. | The command. Never edit it by hand. |
+| Generated, from the top to the marker line | Name, description, ID, version, family, category; inputs with signal type and what they read unconnected; outputs with signal type and polarity; parameters with range, unit, whole-number and logarithmic marks, the [choice names that are offered](panels.md#choices-held-back), and default; the panel's widgets, with each light's label and description. | The command. Never edit it by hand. |
 | Notes, below the marker line | Longer explanation, an example patch, links to explainers in `docs/learn/`. | People. |
 
 The marker line is:
@@ -35,6 +35,10 @@ The marker line is:
 ```
 
 The index lists every module by family, in the module browser's order ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), with its name, ID, and description, and links to its page. It is all generated.
+
+### Modules held back
+
+A [module held back](module-browser.md#modules-held-back) has a page, because the app opens its help from a patch that has it. Its table has the row **Held back**. The index leaves it out, and so does the website, which reads that row. No page of a module that is offered links to it.
 
 ## Rules
 
@@ -121,7 +125,7 @@ Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](htt
 
 **Status** Agreed.
 
-The [website](patch-library.md#the-published-site) makes a page at `/modules/<id>/` from each module and slot role in `docs/modules/`. The directory at `/modules/` groups modules by family and keeps roles separate. Search matches the name, ID, category, family and short description without regard to case. With no JavaScript the whole directory and help text are still there.
+The [website](patch-library.md#the-published-site) makes a page at `/modules/<id>/` from each module and slot role in `docs/modules/`, but for [modules held back](#modules-held-back). The directory at `/modules/` groups modules by family and keeps roles separate. Search matches the name, ID, category, family and short description without regard to case. With no JavaScript the whole directory and help text are still there.
 
 Each module page shows its desktop panel at the default settings beside the introduction, or below it on a narrow screen. The site build draws it with the desktop app's [single module view](../dev/module-view.md). The panel is a still image. The tables describe the controls in text and playback runs a whole patch. Slot roles have no panel.
 
@@ -133,7 +137,7 @@ A short listening guide above each example tells the visitor what to listen for.
 
 ### Acceptance criteria
 
-- The site builds a page for every module and role. Links between help pages and to library patches stay on the site.
+- The site builds a page for every module and role, and none for a module held back. Links between help pages and to library patches stay on the site.
 - Every module guide shows its own panel. Closing an enlarged picture returns keyboard focus to the control. A missing panel fails the site build. Slot roles show no panel.
 - Search narrows the directory, reports the count and can be cleared. A phone can read the tables without scrolling the whole page sideways.
 - Every module example plays without a device after Start. The page identifies listening adaptations and keeps the original example.

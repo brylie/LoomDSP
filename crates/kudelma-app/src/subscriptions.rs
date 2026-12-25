@@ -50,10 +50,16 @@ fn text_lights(id: u32, d: &kudelma_core::ModuleDescriptor) -> Vec<Wanted> {
         .collect()
 }
 
-/// What a turning crossing grid reads, under its own widget `index`: its
-/// rotation, the one a fade leaves, and the mix, each compared as a
-/// readout is (panel-widgets.md, Crossing grid, Rotation).
-fn turn_reads(id: u32, index: usize, turns: kudelma_core::Turns, d: &kudelma_core::ModuleDescriptor) -> Vec<Wanted> {
+/// What a turning crossing grid of `module` reads, under the widget `key`
+/// that draws it: its rotation, the one a fade leaves, and the mix, each
+/// compared as a readout is (panel-widgets.md, Crossing grid, Rotation). The
+/// widget is the module's own, or a surface's that shows its grid.
+fn turn_reads(
+    key: (u32, usize),
+    module: ModuleId,
+    turns: kudelma_core::Turns,
+    d: &kudelma_core::ModuleDescriptor,
+) -> Vec<Wanted> {
     turns
         .names()
         .iter()
@@ -61,8 +67,25 @@ fn turn_reads(id: u32, index: usize, turns: kudelma_core::Turns, d: &kudelma_cor
         .filter_map(|(read, name)| {
             let display = d.display_index(name)?;
             let range = d.displays[display].range;
-            Some(((id, index, read), (ModuleId(id), display), None, Some(range), false))
+            Some(((key.0, key.1, read), (module, display), None, Some(range), false))
         })
+        .collect()
+}
+
+/// The turn reads of the turning crossing grids on the surface of the
+/// sub-patch tile `tile`, each under the surface's widget and reading the
+/// module inside (panel-widgets.md, Crossing grid, Exposed on a surface).
+fn surface_turns(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierarchy, tile: u32) -> Vec<Wanted> {
+    let id = ModuleId(tile);
+    let map = hierarchy.surface_map(id);
+    hierarchy
+        .exposed_items(id)
+        .filter_map(|(item, _)| {
+            let (module, spec) = hierarchy.grid_at(graph, id, item)?;
+            let widget = map.widget(item)?;
+            Some(((tile, widget), module, spec.turns?, graph.node(module)?.descriptor))
+        })
+        .flat_map(|(key, module, turns, d)| turn_reads(key, module, turns, d))
         .collect()
 }
 
@@ -72,6 +95,15 @@ fn turn_reads(id: u32, index: usize, turns: kudelma_core::Turns, d: &kudelma_cor
 /// A readout there with its own text reads the inner module's display
 /// values, as on its own tile.
 fn surface_lights(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierarchy, tile: u32) -> Vec<Wanted> {
+    // An exposed toggle a cable decides over, as on the inner tile.
+    let driven = crate::surface::surface_widgets(hierarchy, ModuleId(tile)).filter_map(|(widget, item)| {
+        let target = crate::surface::item_target(graph, hierarchy, ModuleId(tile), item)?;
+        let node = graph.node(target.module)?;
+        let inner = crate::surface::driven_widget(node, target.index)?;
+        let (display, _) = crate::scene::driven_ports(graph, target.module, inner)?;
+        let range = Some(node.descriptor.displays[display].range);
+        Some(((tile, widget.0, 0), (target.module, display), range, None, false))
+    });
     crate::surface::tile_displays(graph, hierarchy, &[tile])
         .flat_map(|display| {
             let Some((value, _)) = display.value() else {
@@ -98,7 +130,112 @@ fn surface_lights(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierar
             .chain(texts)
             .collect()
         })
+        .chain(driven)
         .collect()
+}
+
+/// The display values a face reads, each under its own widget and the
+/// read's index (module-faces.md, A face as a panel widget). A value changes
+/// by any amount, so it is compared as a readout is, exactly, at most every
+/// 100 ms. A response curve's read and a taps face's are their bands (The
+/// band).
+fn face_lights(
+    id: u32,
+    index: usize,
+    face: &'static kudelma_core::FaceSpec,
+    d: &'static kudelma_core::ModuleDescriptor,
+) -> Vec<Wanted> {
+    let module = ModuleId(id);
+    let band = match face.draws {
+        // A note picture's read steps every 250 ms while motion is reduced,
+        // as a band does.
+        kudelma_core::FaceDraw::ResponseCurve { .. }
+        | kudelma_core::FaceDraw::Taps { .. }
+        | kudelma_core::FaceDraw::Notes(_) => true,
+        kudelma_core::FaceDraw::Measured { .. }
+        | kudelma_core::FaceDraw::NumberLine { .. }
+        | kudelma_core::FaceDraw::PhaseRing { .. }
+        | kudelma_core::FaceDraw::Chain { .. }
+        | kudelma_core::FaceDraw::Body { .. }
+        | kudelma_core::FaceDraw::Contour(_)
+        | kudelma_core::FaceDraw::Bar(_)
+        | kudelma_core::FaceDraw::Lamps(_)
+        | kudelma_core::FaceDraw::Transfer(_)
+        | kudelma_core::FaceDraw::Waveform(_)
+        | kudelma_core::FaceDraw::TimeTrace(_) => false,
+    };
+    face.reads
+        .iter()
+        .enumerate()
+        .filter_map(|(read, name)| {
+            let display = d.display_index(name)?;
+            // A trigger fades and holds as a trigger light does.
+            let spec = &d.displays[display];
+            let swings = swings(face.draws, name);
+            // A taps face's band is its time; its edge
+            // is no band.
+            let band = band && !swings;
+            let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
+            let range = in_own_range(face.draws).then_some(spec.range);
+            Some(((id, index, read), (module, display), range, readout, band))
+        })
+        // A contour face also reads its place from each
+        // voice, and the count, as lights from
+        // `VOICE_READS` on (telemetry.md, Voice values).
+        .chain(
+            crate::faces::contour::voice_reads(face, d)
+                .into_iter()
+                .flat_map(|display| {
+                    let range = Some(d.displays[display].range);
+                    (0..=kudelma_core::MAX_VOICE_VALUES).map(move |voice| {
+                        let read = crate::faces::contour::VOICE_READS + voice;
+                        ((id, index, read), (module, display), range, None, false)
+                    })
+                }),
+        )
+        .collect()
+}
+
+/// Whether the light `light`, reading `module`, steps as a playing step does
+/// rather than fading. A light on a surface is under the surface's widget,
+/// not one of the inner module's: of those, a grid's turn steps. On a
+/// module's own panel, a contour's place and its voices step (module-faces.md,
+/// One voice), and so do a lamp column's lit port, a step grid's playing
+/// step, a ring, a toggle an input decides, and a crossing grid's turn
+/// (panel-widgets.md, Crossing grid).
+fn steps(
+    graph: &kudelma_core::Graph,
+    hierarchy: &kudelma_patch::Hierarchy,
+    light: lights::Light,
+    module: ModuleId,
+) -> bool {
+    let surface = ModuleId(light.0);
+    if module != surface && light.1 != lights::TEXTS {
+        let map = hierarchy.surface_map(surface);
+        return map
+            .item(light.1)
+            .is_some_and(|item| hierarchy.grid_at(graph, surface, item).is_some());
+    }
+    let Some(w) = graph
+        .node(module)
+        .and_then(|node| node.descriptor.panel.widgets.get(light.1))
+    else {
+        return false;
+    };
+    let contour = w.face_spec().is_some_and(|face| {
+        matches!(
+            face.draws,
+            kudelma_core::FaceDraw::Contour(_) | kudelma_core::FaceDraw::Bar(_) | kudelma_core::FaceDraw::Lamps(_)
+        )
+    });
+    contour
+        || w.driven.is_some()
+        || matches!(
+            w.kind,
+            kudelma_core::WidgetKind::Grid { .. }
+                | kudelma_core::WidgetKind::Ring { .. }
+                | kudelma_core::WidgetKind::Crossings { .. }
+        )
 }
 
 impl App {
@@ -108,187 +245,125 @@ impl App {
         let graph = self.session.controller.graph();
         let hierarchy = &self.session.hierarchy;
         let reduced = self.motion_reduced();
-        let mut lights: Vec<lights::Entry> =
-            self.visible_owners()
-                .into_iter()
-                .flat_map(|id| {
-                    let Some(node) = graph.node(ModuleId(id)) else {
-                        return surface_lights(graph, hierarchy, id);
-                    };
-                    let module = ModuleId(id);
-                    let d = node.descriptor;
-                    let widgets = d.panel.widgets.iter().enumerate();
-                    let lights =
-                        widgets.flat_map(move |(index, w)| {
-                            // A face reads each display value it shows, under its own widget and the
-                            // read's index (module-faces.md, A face as a panel widget). A value changes
-                            // by any amount, so it is compared as a readout is, exactly, at most every
-                            // 100 ms. A response curve's read and a taps face's are their bands (The band).
-                            if let Some(face) = w.face_spec() {
-                                let band = match face.draws {
-                                    // A note picture's read steps every 250 ms while
-                                    // motion is reduced, as a band does.
-                                    kudelma_core::FaceDraw::ResponseCurve { .. }
-                                    | kudelma_core::FaceDraw::Taps { .. }
-                                    | kudelma_core::FaceDraw::Notes(_) => true,
-                                    kudelma_core::FaceDraw::Measured { .. }
-                                    | kudelma_core::FaceDraw::NumberLine { .. }
-                                    | kudelma_core::FaceDraw::PhaseRing { .. }
-                                    | kudelma_core::FaceDraw::Chain { .. }
-                                    | kudelma_core::FaceDraw::Body { .. }
-                                    | kudelma_core::FaceDraw::Contour(_)
-                                    | kudelma_core::FaceDraw::Bar(_)
-                                    | kudelma_core::FaceDraw::Lamps(_)
-                                    | kudelma_core::FaceDraw::Transfer(_)
-                                    | kudelma_core::FaceDraw::Waveform(_)
-                                    | kudelma_core::FaceDraw::TimeTrace(_) => false,
-                                };
-                                return face
-                                    .reads
-                                    .iter()
-                                    .enumerate()
-                                    .filter_map(|(read, name)| {
-                                        let display = d.display_index(name)?;
-                                        // A trigger, as Phase Trigger's lamp reads,
-                                        // fades and holds as a trigger light does.
-                                        let spec = &d.displays[display];
-                                        let swings = swings(face.draws, name);
-                                        // A taps face's band is its time; its edge
-                                        // is no band.
-                                        let band = band && !swings;
-                                        let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
-                                        let range = in_own_range(face.draws).then_some(spec.range);
-                                        Some(((id, index, read), (module, display), range, readout, band))
-                                    })
-                                    // A contour face also reads its place from each
-                                    // voice, and the count, as lights from
-                                    // `VOICE_READS` on (telemetry.md, Voice values).
-                                    .chain(crate::faces::contour::voice_reads(face, d).into_iter().flat_map(
-                                        |display| {
-                                            let range = Some(d.displays[display].range);
-                                            (0..=kudelma_core::MAX_VOICE_VALUES).map(move |voice| {
-                                                let read = crate::faces::contour::VOICE_READS + voice;
-                                                ((id, index, read), (module, display), range, None, false)
-                                            })
-                                        },
-                                    ))
-                                    .collect::<Vec<_>>();
-                            }
-                            if let Some(turns) = w.crossing_spec().and_then(|spec| spec.turns) {
-                                return turn_reads(id, index, turns, d);
-                            }
-                            // A step grid reads each lane's playing step, under
-                            // its own widget and the lane's index, compared by
-                            // whole steps (panel-widgets.md, Step grid, Playing
-                            // step).
-                            if let kudelma_core::WidgetKind::Grid { spec } = w.kind {
-                                // One that draws one lane at a time reads which.
-                                // The same entry as `chord_scale_light`'s.
-                                if let Some(choice) = spec.one_of {
-                                    return (d.display_index(choice.display))
-                                        .map(|display| {
-                                            let range = Some(d.displays[display].range);
-                                            ((id, index, 0), (module, display), range, None, false)
-                                        })
-                                        .into_iter()
-                                        .collect::<Vec<_>>();
-                                }
-                                return spec
-                                    .lanes
-                                    .iter()
-                                    .enumerate()
-                                    .filter_map(|(lane, spec_lane)| {
-                                        let display = d.display_index(spec_lane.playing?)?;
-                                        let range = Some(d.displays[display].range);
-                                        Some(((id, index, lane), (module, display), range, None, false))
-                                    })
-                                    .collect::<Vec<_>>();
-                            }
-                            // A curve reads its live position, a display value
-                            // from 0 to 1, under its own widget, as a light at its
-                            // brightness is read: 256 steps, and while motion is
-                            // reduced at most once a quarter second
-                            // (panel-widgets.md, Curve, Live position).
-                            if let kudelma_core::WidgetKind::Curve { spec } = w.kind {
-                                return spec
-                                    .position
-                                    .and_then(|name| d.display_index(name))
-                                    .map(|display| ((id, index, 0), (module, display), None, None, false))
-                                    .into_iter()
-                                    .collect::<Vec<_>>();
-                            }
-                            // A data widget's name is its slot's, which may also
-                            // be a display's: it reads none.
-                            let display = w.reads_display().then(|| d.display_index(w.bind())).flatten();
-                            display
+        let mut lights: Vec<lights::Entry> = self
+            .visible_owners()
+            .into_iter()
+            .flat_map(|id| {
+                let Some(node) = graph.node(ModuleId(id)) else {
+                    let mut wanted = surface_lights(graph, hierarchy, id);
+                    wanted.extend(surface_turns(graph, hierarchy, id));
+                    return wanted;
+                };
+                let module = ModuleId(id);
+                let d = node.descriptor;
+                let widgets = d.panel.widgets.iter().enumerate();
+                let lights = widgets.flat_map(move |(index, w)| {
+                    if let Some(face) = w.face_spec() {
+                        return face_lights(id, index, face, d);
+                    }
+                    if let Some(turns) = w.crossing_spec().and_then(|spec| spec.turns) {
+                        return turn_reads((id, index), module, turns, d);
+                    }
+                    // A step grid reads each lane's playing step, under
+                    // its own widget and the lane's index, compared by
+                    // whole steps (panel-widgets.md, Step grid, Playing
+                    // step).
+                    if let kudelma_core::WidgetKind::Grid { spec } = w.kind {
+                        // One that draws one lane at a time reads which.
+                        // The same entry as `chord_scale_light`'s.
+                        if let Some(choice) = spec.one_of {
+                            return (d.display_index(choice.display))
                                 .map(|display| {
-                                    (
-                                        (id, index, 0),
-                                        (module, display),
-                                        lights::range(d, w),
-                                        lights::readout(d, w),
-                                        false,
-                                    )
+                                    let range = Some(d.displays[display].range);
+                                    ((id, index, 0), (module, display), range, None, false)
                                 })
                                 .into_iter()
-                                .collect()
-                        });
-                    lights.chain(text_lights(id, d)).collect()
+                                .collect::<Vec<_>>();
+                        }
+                        return spec
+                            .lanes
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(lane, spec_lane)| {
+                                let display = d.display_index(spec_lane.playing?)?;
+                                let range = Some(d.displays[display].range);
+                                Some(((id, index, lane), (module, display), range, None, false))
+                            })
+                            .collect::<Vec<_>>();
+                    }
+                    // A curve reads its live position, a display value
+                    // from 0 to 1, under its own widget, as a light at its
+                    // brightness is read: 256 steps, and while motion is
+                    // reduced at most once a quarter second
+                    // (panel-widgets.md, Curve, Live position).
+                    if let kudelma_core::WidgetKind::Curve { spec } = w.kind {
+                        return spec
+                            .position
+                            .and_then(|name| d.display_index(name))
+                            .map(|display| ((id, index, 0), (module, display), None, None, false))
+                            .into_iter()
+                            .collect::<Vec<_>>();
+                    }
+                    // A toggle a cable decides over shows the state now, on
+                    // or off (panel-widgets.md, A toggle a cable drives).
+                    if w.driven.is_some() {
+                        return crate::scene::driven_ports(graph, module, w)
+                            .map(|(display, _)| {
+                                let range = Some(d.displays[display].range);
+                                ((id, index, 0), (module, display), range, None, false)
+                            })
+                            .into_iter()
+                            .collect::<Vec<_>>();
+                    }
+                    // A data widget's name is its slot's, which may also
+                    // be a display's: it reads none.
+                    let display = w.reads_display().then(|| d.display_index(w.bind())).flatten();
+                    display
+                        .map(|display| {
+                            (
+                                (id, index, 0),
+                                (module, display),
+                                lights::range(d, w),
+                                lights::readout(d, w),
+                                false,
+                            )
+                        })
+                        .into_iter()
+                        .collect()
+                });
+                lights.chain(text_lights(id, d)).collect()
+            })
+            // A spoken line is for the accessibility tree and the outline,
+            // not the screen, so a module with one has its text values
+            // watched wherever its tile is (canvas-accessibility.md, rule 19).
+            .chain(
+                graph
+                    .nodes()
+                    .filter(|(_, node)| node.descriptor.panel.spoken.is_some())
+                    .flat_map(|(id, node)| text_lights(id.0, node.descriptor)),
+            )
+            .chain(self.chord_scale_light())
+            .filter_map(|(light, (module, display), range, readout, face)| {
+                let source = self.session.controller.display_source(module, display)?;
+                // A contour face's voice lights read one voice each.
+                let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
+                    Some(voice) if light.1 != lights::TEXTS => source.voice(voice)?,
+                    // A text reads a gate as it is now, not its latch.
+                    _ if light.1 == lights::TEXTS => source.now(),
+                    _ => source,
+                };
+                let playing = steps(graph, hierarchy, light, module);
+                Some(lights::Entry {
+                    light,
+                    source,
+                    range,
+                    readout,
+                    face,
+                    playing,
+                    reduced,
                 })
-                // A spoken line is for the accessibility tree and the outline,
-                // not the screen, so a module with one has its text values
-                // watched wherever its tile is (canvas-accessibility.md, rule 19).
-                .chain(
-                    graph
-                        .nodes()
-                        .filter(|(_, node)| node.descriptor.panel.spoken.is_some())
-                        .flat_map(|(id, node)| text_lights(id.0, node.descriptor)),
-                )
-                .chain(self.chord_scale_light())
-                .filter_map(|(light, (module, display), range, readout, face)| {
-                    let source = self.session.controller.display_source(module, display)?;
-                    // A contour face's voice lights read one voice each.
-                    let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
-                        Some(voice) if light.1 != lights::TEXTS => source.voice(voice)?,
-                        // A text reads a gate as it is now, not its latch.
-                        _ if light.1 == lights::TEXTS => source.now(),
-                        _ => source,
-                    };
-                    let playing = graph
-                        .node(module)
-                        .and_then(|node| node.descriptor.panel.widgets.get(light.1))
-                        .is_some_and(|w| {
-                            // A contour's place and its voices step as a
-                            // playing step does (module-faces.md, One voice),
-                            // and so do a lamp column's lit port and a crossing
-                            // grid's turn (panel-widgets.md, Crossing grid).
-                            let contour = w.face_spec().is_some_and(|face| {
-                                matches!(
-                                    face.draws,
-                                    kudelma_core::FaceDraw::Contour(_)
-                                        | kudelma_core::FaceDraw::Bar(_)
-                                        | kudelma_core::FaceDraw::Lamps(_)
-                                )
-                            });
-                            contour
-                                || matches!(
-                                    w.kind,
-                                    kudelma_core::WidgetKind::Grid { .. }
-                                        | kudelma_core::WidgetKind::Ring { .. }
-                                        | kudelma_core::WidgetKind::Crossings { .. }
-                                )
-                        });
-                    Some(lights::Entry {
-                        light,
-                        source,
-                        range,
-                        readout,
-                        face,
-                        playing,
-                        reduced,
-                    })
-                })
-                .collect();
+            })
+            .collect();
         // A module's text values are wanted once, however many of its
         // readouts show on screen.
         let mut seen = std::collections::BTreeSet::new();
@@ -427,6 +502,14 @@ impl App {
             &session.controller,
             &session.hierarchy,
             scope,
+            &mut source,
+        );
+        crate::scene::update_sounding(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            scope,
+            session.data_widgets.views(),
             &mut source,
         );
         // The faces' tempo steps here too: a ramp in Seconds mode moves

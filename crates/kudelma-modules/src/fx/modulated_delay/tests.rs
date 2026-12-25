@@ -61,6 +61,48 @@ fn mix_zero_is_the_dry_sound() {
     assert_eq!(out, input);
 }
 
+/// The level in dB of a still Flanger at 2 ms and half Mix, for a tone at
+/// `hz` with `feedback`. The tone is quiet, so the loop stays under its
+/// soft limit.
+fn still_flanger_db(feedback: f32, hz: f64) -> f64 {
+    let changes = [
+        (ModulatedDelay::MODE, 2.0),
+        (ModulatedDelay::DELAY, 0.002),
+        (ModulatedDelay::DEPTH, 0.0),
+        (ModulatedDelay::FEEDBACK, feedback),
+    ];
+    let input: Vec<f32> = sine_wave(hz, 48_000).iter().map(|x| x * 0.02).collect();
+    let out = render(&mut module(&changes), &input);
+    let peak = out[24_000..].iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
+    20.0 * f64::from(peak / 0.01).max(1e-6).log10()
+}
+
+/// What the words for Feedback say (rule 5): it adds sharp peaks between
+/// the notches and makes the notches shallower, and far below 0 the peaks
+/// are where the notches were. At half Mix a notch is silent only at 0.
+#[test]
+fn feedback_adds_peaks_and_makes_the_notches_shallower() {
+    // At 2 ms the first notch is at 250 Hz, and the copy is in step at 500.
+    let (notch, between) = (250.0, 500.0);
+    let (none, half, most) = (
+        still_flanger_db(0.0, notch),
+        still_flanger_db(0.5, notch),
+        still_flanger_db(0.9, notch),
+    );
+    assert!(none < -34.0, "{none} dB with no feedback");
+    assert!(
+        none + 10.0 < half && half + 1.0 < most,
+        "{none}, {half}, {most} dB at the notch"
+    );
+    let (flat, peak) = (still_flanger_db(0.0, between), still_flanger_db(0.9, between));
+    assert!(flat < 0.1 && peak > 12.0, "{flat}, {peak} dB between the notches");
+    let (at_notch, between) = (still_flanger_db(-0.9, notch), still_flanger_db(-0.9, between));
+    assert!(
+        at_notch > 10.0 && between < 0.0,
+        "{at_notch} dB at the old notch, {between} dB between"
+    );
+}
+
 /// Vibrato is the copy alone. With the sweep still at its start, where the
 /// sine is 0, an impulse comes out Delay late (rules 1 and 2).
 #[test]

@@ -1873,7 +1873,7 @@ fn removing_the_chosen_voice_hands_off_in_retrigger() {
 }
 
 /// The polysynth example's voice chain, by module ID: MIDI Note, Voice
-/// Spread, Phase, Saw, SVF, Envelope, and Amplifier.
+/// Spread, Phase, Saw, Multimode Filter, Envelope, and Amplifier.
 const POLYSYNTH_VOICE_CHAIN: [u32; 7] = [1, 2, 3, 4, 7, 8, 9];
 
 /// The polysynth example's one-voice modules, by module ID: the LFO, the
@@ -1958,7 +1958,7 @@ const LARGE_VOICE_CHAIN: std::ops::RangeInclusive<u32> = 1..=66;
 
 /// The large reference patch's module runs per block, which its benchmark
 /// record states (docs/benchmarks): 553 when it was measured, and one more
-/// since its vibrato depth became a Multiply then a Scale (ADR-0072).
+/// since its vibrato depth became a Multiply then a Depth and Offset (ADR-0072).
 const LARGE_RUNS_PER_BLOCK: usize = 554;
 
 /// The large reference patch's Voice Merge. Every module from it on, and the

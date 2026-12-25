@@ -14,7 +14,7 @@
 //! key arrives, in `focus_keys`, so reselecting a module before any key
 //! press keeps its focus.
 
-use super::select_popup::select_rows;
+use super::select_popup::{SelectPopup, select_rows};
 use super::typed_field::TypedField;
 use super::*;
 
@@ -507,9 +507,7 @@ impl CanvasModel<'_> {
             }
         }
         if let FocusMode::Popup(popup) = &mut focused.mode {
-            let count = self
-                .select_options(focused.module, focused.widget)
-                .map_or(0, <[String]>::len);
+            let count = self.list_rows(focused.module, focused.widget, popup.kept).len();
             popup.scroll = popup.scroll.min(count.saturating_sub(select_rows(height, count)));
         }
     }

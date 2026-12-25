@@ -224,5 +224,6 @@ pub(super) static ARPEGGIATOR_FACE: FaceSpec = FaceSpec {
         own_scale: None,
         rows: false,
         readout: words::LEN,
+        lifted: true,
     }),
 };

@@ -228,11 +228,12 @@ impl ModuleView {
     /// its first port, and how many ports it routes.
     pub fn lamp_column(&self) -> Option<(bool, usize, usize)> {
         self.lamp_archetype()
-            .map(|(outputs, first, rows, _)| (outputs, first, rows))
+            .map(|(outputs, first, rows, ..)| (outputs, first, rows))
     }
 
-    /// The tile's lamp column, with whether its cells are keys.
-    fn lamp_archetype(&self) -> Option<(bool, usize, usize, bool)> {
+    /// The tile's lamp column, with whether its cells are keys and whether
+    /// its ports draw their names.
+    fn lamp_archetype(&self) -> Option<(bool, usize, usize, bool, bool)> {
         self.panel.widgets.iter().find_map(|widget| match &widget.kind {
             WidgetViewKind::Face(face) => match face.archetype {
                 Archetype::Lamps {
@@ -240,7 +241,8 @@ impl ModuleView {
                     first,
                     rows,
                     keys,
-                } => Some((outputs, usize::from(first), usize::from(rows), keys)),
+                    names,
+                } => Some((outputs, usize::from(first), usize::from(rows), keys, names)),
                 _ => None,
             },
             _ => None,
@@ -248,10 +250,12 @@ impl ModuleView {
     }
 
     /// True when port `index` on side `output` has a lamp cell in place of
-    /// its label: it draws no name (module-faces.md, The lamp column).
-    pub fn has_lamp(&self, output: bool, index: usize) -> bool {
-        self.lamp_column()
-            .is_some_and(|(side, first, rows)| side == output && (first..first + rows).contains(&index))
+    /// its label: it draws no name (module-faces.md, The lamp column). False
+    /// for a column whose ports keep their names beside the cells.
+    pub fn lamp_hides_label(&self, output: bool, index: usize) -> bool {
+        self.lamp_archetype().is_some_and(|(side, first, rows, _, names)| {
+            !names && side == output && (first..first + rows).contains(&index)
+        })
     }
 
     /// The bounds of a widget that stands on port rows rather than on the
@@ -271,7 +275,7 @@ impl ModuleView {
     /// one jack on the same side stands in the same line, so the column
     /// does not move in with the labels.
     pub(crate) fn lamp_bounds(&self) -> Option<Rect> {
-        let (output, first, rows, keys) = self.lamp_archetype()?;
+        let (output, first, rows, keys, _) = self.lamp_archetype()?;
         let top = self.port_row(output, first);
         let side = cell_width(keys, &kudelma_style::DARK);
         let start = self

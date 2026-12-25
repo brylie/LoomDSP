@@ -672,6 +672,12 @@ def sql_list(paths):
     return "[" + ", ".join(sql_literal(path) for path in paths) + "]"
 
 
+# An import runs in the background while people work, so it stays small: it
+# reads this many bytes at a time, and DuckDB gets this much memory.
+IMPORT_BATCH_BYTES = 32 * 1024 * 1024
+IMPORT_LIMITS = "set memory_limit = '2GB';\nset threads = 2;\n"
+
+
 class ArchiveBusy(RuntimeError):
     """Another process holds the archive in a way this call cannot share."""
 
@@ -706,7 +712,7 @@ def read_sql(name):
 
 
 def changed_files(kind, paths):
-    """The files whose size or modification time differs from the last import."""
+    """The files that differ from the last import, as (path, size, mtime, size at the last import)."""
     stats = []
     for path in paths:
         try:
@@ -715,15 +721,109 @@ def changed_files(kind, paths):
             continue
         stats.append((path, info.st_size, int(info.st_mtime)))
     if not stats:
-        return [], []
+        return []
     known = {}
     output = run_duckdb(
         "select path, size, mtime from imported_files where kind = %s;" % sql_literal(kind), json_output=True
     )
     for row in json.loads(output or "[]"):
         known[row["path"]] = (row["size"], row["mtime"])
-    changed = [entry for entry in stats if known.get(entry[0]) != (entry[1], entry[2])]
-    return changed, stats
+    return [
+        entry + (known.get(entry[0], (0, 0))[0],) for entry in stats if known.get(entry[0]) != (entry[1], entry[2])
+    ]
+
+
+def line_start(handle, offset):
+    """The start of the line that holds the byte before `offset`, or `offset` when a line starts there."""
+    while offset > 0:
+        step = min(offset, 1 << 16)
+        handle.seek(offset - step)
+        newline = handle.read(step).rfind(b"\n")
+        if newline >= 0:
+            return offset - step + newline + 1
+        offset -= step
+    return 0
+
+
+def is_json(line):
+    """Whether a line is a whole JSON record."""
+    try:
+        json.loads(line)
+    except ValueError:
+        return False
+    return True
+
+
+def new_lines(path, offset, limit):
+    """Yield the lines added after `offset`, as (bytes, offset after them), about `limit` bytes at a time.
+
+    A last line that is still being written is left for the next import. A
+    file shorter than `offset` was written again, so it is read from its start.
+    """
+    with open(path, "rb") as handle:
+        size = os.fstat(handle.fileno()).st_size
+        position = line_start(handle, offset) if offset <= size else 0
+        handle.seek(position)
+        while position < size:
+            data = handle.read(min(limit, size - position))
+            if not data:
+                return
+            if not data.endswith(b"\n"):
+                data += handle.readline()
+            if not data.endswith(b"\n"):
+                last = data.rfind(b"\n") + 1
+                if not is_json(data[last:]):
+                    data = data[:last]
+            if not data:
+                return
+            position += len(data)
+            yield data, position
+
+
+def import_lines(kind, changed, template):
+    """Import the new lines of JSON lines files, in batches of about IMPORT_BATCH_BYTES.
+
+    DuckDB reads each batch from copies in a private folder, which is removed
+    again, because the copies hold transcript text. Each batch commits with
+    how far it read, so an import that stops goes on from there.
+    """
+    folder = os.path.join(store_dir(), "import-batch")
+    shutil.rmtree(folder, ignore_errors=True)
+    batch, copies, total, touched = [], {}, 0, []
+
+    def flush():
+        nonlocal batch, copies, total
+        if copies:
+            names = "map(%s, %s)" % (sql_list(copies), sql_list(copies.values()))
+            sql = template.replace("$FILES", sql_list(copies)).replace("$NAMES", names)
+            run_duckdb(IMPORT_LIMITS + "begin;\n" + sql + "\n" + record_files(kind, batch) + "commit;\n")
+        for copy in copies:
+            os.unlink(copy)
+        batch, copies, total = [], {}, 0
+
+    os.makedirs(folder, mode=0o700)
+    try:
+        for path, size, mtime, known in changed:
+            try:
+                for data, position in new_lines(path, known, IMPORT_BATCH_BYTES):
+                    copy = os.path.join(folder, "%d.jsonl" % len(copies))
+                    with open(copy, "wb") as handle:
+                        handle.write(data)
+                    copies[copy] = path
+                    batch = [entry for entry in batch if entry[0] != path] + [(path, position, mtime)]
+                    total += len(data)
+                    if total >= IMPORT_BATCH_BYTES or len(copies) >= 200:
+                        flush()
+            except FileNotFoundError:
+                continue
+            if not any(entry[0] == path for entry in batch) and known == size:
+                # Touched but not grown: remember the new time, so the next import leaves it alone.
+                touched.append((path, size, mtime))
+        flush()
+        if touched:
+            run_duckdb(record_files(kind, touched))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def record_files(kind, entries):
@@ -791,26 +891,23 @@ def import_locked(quiet):
     """The import itself, run while holding import.lock."""
     if enabled():
         record_mbx_stats()
-    run_duckdb(read_sql("schema.sql"))
+    run_duckdb(read_sql("schema.sql") + "\n" + read_sql("views.sql"))
     claude = claude_files()
-    transcripts = [path for path in claude if path.endswith(".jsonl")]
-    metas = [path for path in claude if path.endswith(".meta.json")]
-    sql = []
     counts = {}
     for kind, paths, template in (
-        ("claude", transcripts, "import_claude.sql"),
-        ("claude-meta", metas, "import_agents.sql"),
+        ("claude", [path for path in claude if path.endswith(".jsonl")], "import_claude.sql"),
         ("spool", spool_files(), "import_spool.sql"),
     ):
-        changed, _all = changed_files(kind, paths)
+        changed = changed_files(kind, paths)
         counts[kind] = len(changed)
-        # Batches keep each statement's file list to a reasonable size.
-        for start in range(0, len(changed), 200):
-            batch = changed[start : start + 200]
-            sql.append(read_sql(template).replace("$FILES", sql_list([entry[0] for entry in batch])))
-            sql.append(record_files(kind, batch))
-    sql.append(read_sql("views.sql"))
-    run_duckdb("begin;\n" + "\n".join(sql) + "\ncommit;\n")
+        import_lines(kind, changed, read_sql(template))
+    # The metadata files are small and are written whole.
+    changed = changed_files("claude-meta", [path for path in claude if path.endswith(".meta.json")])
+    counts["claude-meta"] = len(changed)
+    for start in range(0, len(changed), 200):
+        batch = [entry[:3] for entry in changed[start : start + 200]]
+        sql = read_sql("import_agents.sql").replace("$FILES", sql_list(entry[0] for entry in batch))
+        run_duckdb(IMPORT_LIMITS + "begin;\n" + sql + "\n" + record_files("claude-meta", batch) + "commit;\n")
     if not quiet:
         print(
             "devtel: imported %d transcripts, %d agent files, %d spool files into %s"

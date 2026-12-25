@@ -14,6 +14,10 @@ use kudelma_dsp::systems::brownian::{Brownian as Particle, Settings};
 use kudelma_dsp::systems::flow::Stepper;
 use kudelma_dsp::systems::pendulum::{self, DoublePendulum, STEPS_PER_SWING};
 
+/// How many slow swings Pendulum's scope shows: enough for the tip's path to
+/// show how it tumbles (living-systems.md, Pendulum, rule 6).
+const SCOPE_SWINGS: u16 = 4;
+
 /// The shortest arc Bounce takes, in seconds. A shorter one would be a
 /// buzz, so the ball rests instead (living-systems.md, Bounce).
 const SHORTEST_ARC: f64 = 0.002;
@@ -293,7 +297,10 @@ pub static PENDULUM: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Pendulum::new(config))),
     panel: Panel::new(9, 9, &[
-            Widget::xy_scope(0, 0, "x", "y").captioned("").wide(9),
+            Widget::xy_scope(0, 0, "x", "y")
+                .trail_cycles("rate", SCOPE_SWINGS)
+                .captioned("")
+                .wide(9),
             Widget::knob(0, 6, "rate"),
             Widget::knob(3, 6, "lift"),
             Widget::knob(6, 6, "friction"),
@@ -375,15 +382,15 @@ impl Module for Pendulum {
     }
 }
 
-/// `core.phys.brownian` (MT-MOD-08): a particle in a box that wanders
+/// `core.phys.wandering-particle` (MT-MOD-08): a particle in a box that wanders
 /// smoothly, pushed at random and slowed by drag.
 pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
-    id: "core.phys.brownian",
+    id: "core.phys.wandering-particle",
     version: 1,
-    name: "Brownian",
+    name: "Wandering Particle",
     category: "Physics",
     family: kudelma_core::Family::Modulation,
-    description: "A particle that wanders smoothly between two walls: random pushes move it, and drag slows it. \
+    description: "Brownian motion: a particle that wanders smoothly between two walls: random pushes move it, and drag slows it. \
                   The seed makes it repeatable.",
     inputs: &[PortSpec {
         name: "reset",
@@ -450,10 +457,10 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Brownian's streams: one lane, its pushes.
-pub(crate) const BROWNIAN_STREAMS: Streams = Streams::of(&BROWNIAN, 1);
+/// Wandering Particle's streams: one lane, its pushes.
+pub(crate) const BROWNIAN_STREAMS: Streams = Streams::of(&BROWNIAN, 1).first_named("phys.brownian");
 
-/// State for `core.phys.brownian`.
+/// State for `core.phys.wandering-particle`.
 #[derive(Clone)]
 struct Brownian {
     particle: Particle,

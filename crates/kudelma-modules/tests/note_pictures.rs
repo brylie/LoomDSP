@@ -243,7 +243,7 @@ fn repeats_picture_is_what_it_plays() {
         "repeats" = 6.0,
         "time" = 0.0777,
         "scale_steps" = 2.0,
-        "velocity" = 0.81
+        "repeat_velocity" = 0.81
     ));
     REPEAT_PICTURE.check(set!(REPEAT, "scale_steps" = -3.0, "scale" = 1.0, "gate_length" = 0.3));
     REPEAT_PICTURE.check(set!(REPEAT, "time_mode" = 1.0, "repeats" = 2.0));
@@ -317,8 +317,10 @@ fn variations_run_has_room_for_every_change() {
 #[test]
 fn every_control_shows_in_variations_picture() {
     let picture = |set: &[(ParamKey, f32)]| VARIATION_PICTURE.picture(set);
+    let rest = picture(set!(VARIATION, "velocity" = 0.0));
+    assert_eq!(rest, picture(set!(VARIATION, "velocity" = 0.0, "seed" = 2.0)));
     let rest = picture(set!(VARIATION));
-    assert_eq!(rest, picture(set!(VARIATION, "seed" = 2.0)));
+    assert_ne!(rest, picture(set!(VARIATION, "seed" = 2.0)));
     assert_ne!(rest, picture(set!(VARIATION, "chance" = 0.5)));
     assert_ne!(rest, picture(set!(VARIATION, "delay" = 0.01)));
     assert_ne!(rest, picture(set!(VARIATION, "velocity" = 0.5)));
@@ -336,7 +338,7 @@ fn a_setting_that_is_drawn_changes_the_picture() {
     assert_ne!(strum(set!(STRUM)), strum(set!(STRUM, "time" = 0.031)));
     assert_ne!(strum(set!(STRUM)), strum(set!(STRUM, "direction" = 1.0)));
     let repeat = |set: &[(ParamKey, f32)]| REPEAT_PICTURE.picture(set);
-    assert_ne!(repeat(set!(REPEAT)), repeat(set!(REPEAT, "velocity" = 0.71)));
+    assert_ne!(repeat(set!(REPEAT)), repeat(set!(REPEAT, "repeat_velocity" = 0.71)));
     assert_ne!(repeat(set!(REPEAT)), repeat(set!(REPEAT, "gate_length" = 0.51)));
 }
 

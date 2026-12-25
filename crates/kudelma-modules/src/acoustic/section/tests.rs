@@ -27,6 +27,8 @@ fn the_defaults_are_the_usual_section() {
     assert_eq!(usize::from(count_of(default(StringSection::PLAYERS))), usual.players);
     assert_eq!(default(StringSection::DIFFERENCE), usual.difference);
     assert_eq!(default(StringSection::VIBRATO), usual.vibrato);
+    assert_eq!(default(StringSection::WANDER), usual.wander);
+    assert_eq!(default(StringSection::LEAN), usual.lean);
     let spec = &STRING_SECTION.params[StringSection::PLAYERS];
     for (index, count) in (0u32..).zip(COUNTS) {
         assert_eq!(spec.choice_name(index as f32), Some(count.to_string().as_str()));
@@ -208,4 +210,51 @@ fn a_moving_seed_is_taken_once_a_stroke() {
     // Four turns, the start, and the section as it is made.
     assert_eq!(taken(&low, &arm), 6, "an arm that turns four times");
     assert_eq!(taken(&low, &low), 1, "nothing plays");
+}
+
+/// A quick Legato run, eight notes a second, handed round eight voices as Note
+/// input hands them out: each copy hears a note once a second, so at Lean 100% each
+/// leans, and at Lean 0 every note starts as the bow alone starts it (bowed-string.md,
+/// rule 20).
+#[test]
+fn a_run_over_eight_voices() {
+    const NOTES: usize = 24;
+    let frames = ((NOTES as f32 / 8.0 + 0.5) * playing::RATE) as usize;
+    let start = |n: usize| (n as f32 / 8.0 * playing::RATE) as usize;
+    let held = (0.11 * playing::RATE) as usize;
+    let window = (0.01 * playing::RATE) as usize;
+    let early = (0.03 * playing::RATE) as usize;
+    // How far each note is below its own loudest, 30 ms in, in decibels.
+    let below = |lean: f32| -> Vec<f32> {
+        let mut gaps = Vec::new();
+        for voice in 0..8 {
+            let mut module = make(&[(TECHNIQUE, 1.0), (StringSection::LEAN, lean)]);
+            let mine: Vec<usize> = (voice..NOTES).step_by(8).collect();
+            let gate: Vec<f32> = (0..frames)
+                .map(|i| f32::from(u8::from(mine.iter().any(|&n| i >= start(n) && i < start(n) + held))))
+                .collect();
+            let low = vec![0.0; frames];
+            let up = vec![1.0; frames];
+            let sound = play(module.as_mut(), 512, &[&low, &gate, &up, &low], 1);
+            for &n in &mine {
+                let at = start(n);
+                let loudest = (at..at + held - window)
+                    .map(|i| size(&sound[i..i + window]))
+                    .fold(0.0, f32::max);
+                gaps.push(20.0 * (loudest / size(&sound[at + early..at + early + window])).log10());
+            }
+        }
+        gaps
+    };
+    let leaning = below(1.0);
+    let upright = below(0.0);
+    for (n, (lean, still)) in leaning.iter().zip(&upright).enumerate() {
+        // A viola from rest is still rising 30 ms in: 9 to 16 dB below its loudest.
+        assert!(*still < 18.0, "note {n} at Lean 0 is {still} dB below its loudest");
+        // Leaning, each voice is further below: 17 to 30 dB.
+        assert!(
+            *lean > still + 4.0,
+            "note {n} at Lean 1: {lean} dB, at Lean 0: {still} dB"
+        );
+    }
 }

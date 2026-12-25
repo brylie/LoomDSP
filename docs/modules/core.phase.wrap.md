@@ -22,6 +22,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Out** (`out`) | phase | unipolar | A phase from 0 to 1. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires each time the input passes a whole number, which is where Wrap jumps and Fold turns back. |
 
 ## Parameters
 
@@ -35,6 +36,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 
 - Number line face
 - Select: **Mode** (`mode`)
+- Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -43,6 +45,8 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 Use Phase Wrap and Fold to bring any signal into the phase range, 0 to 1, so it can drive a wave shaper.
 
 Wrap goes round the edge, like a clock. Fold turns back at 0 and 1, which on an oscillator makes new harmonics as the signal grows.
+
+**Trigger** fires each time the input passes a whole number, up or down: where Wrap jumps, and where Fold turns back.
 
 ## Example patch
 

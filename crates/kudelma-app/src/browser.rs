@@ -756,7 +756,9 @@ pub(crate) fn list_id() -> UiId {
     browser_id().with("list")
 }
 
-/// What the list shows for `query`: the modules, then the library items.
+/// What the list shows for `query`: the modules, then the library items. A
+/// module held back is not offered, and neither is a slot whose only part
+/// it is (module-browser.md, Modules held back).
 fn results(
     modules: &[&'static ModuleDescriptor],
     roles: &[&'static RoleDescriptor],
@@ -764,11 +766,12 @@ fn results(
     library: &[LibraryItem],
     query: &str,
 ) -> Vec<Entry> {
-    let slots = slot_roles(modules, roles, library);
+    let modules: Vec<_> = modules.iter().copied().filter(|d| !d.is_held_back()).collect();
+    let slots = slot_roles(&modules, roles, library);
     search_builtins(builtins, query)
         .into_iter()
         .map(Entry::Builtin)
-        .chain(search(modules, query).into_iter().map(Entry::Module))
+        .chain(search(&modules, query).into_iter().map(Entry::Module))
         .chain(search_roles(&slots, query).into_iter().map(Entry::Role))
         .chain(search_library(library, query).into_iter().map(Entry::Library))
         .collect()

@@ -3,7 +3,8 @@
 //!
 //! Spec: `docs/design/delay-effect.md`. Explainer:
 //! `docs/learn/echoes-and-reverberation.md`. The loop's parts are plain
-//! algorithms in [`kudelma_dsp::echo`] and [`kudelma_dsp::delay`].
+//! algorithms in [`kudelma_dsp::echo`], [`kudelma_dsp::delay`], and
+//! [`kudelma_dsp::tape`].
 //!
 //! Each side's loop reads its buffer before it writes. What it reads is the
 //! wet signal and, crossed by Spread, the repeat that feeds back. Most modes
@@ -22,12 +23,12 @@ use kudelma_core::{
 };
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::delay::{Allpass, DelayLine};
-use kudelma_dsp::echo::{self, Heads, Move, Reverser, Target, Wobble};
+use kudelma_dsp::echo::{self, Heads, Move, Reverser, Target};
 use kudelma_dsp::filter::dc_blocker::DcBlocker;
 use kudelma_dsp::filter::tone::{self, Tone};
 use kudelma_dsp::filter::{one_pole, svf};
 use kudelma_dsp::pitch_shift::Intervals;
-use kudelma_dsp::shaper;
+use kudelma_dsp::tape::{Stage, Wobble};
 use kudelma_rt::Smoothed;
 
 use super::blend::Blend;
@@ -112,9 +113,9 @@ const MOST_DIFFUSION: f32 = 0.7;
 
 /// The seeds of the two sides' wobbles; the right's differs from the left's
 /// (rule 29).
-const SEEDS: [u32; 2] = [0x0DE1_A7ED, 0x0DE1_A7EE];
+pub(super) const SEEDS: [u32; 2] = [0x0DE1_A7ED, 0x0DE1_A7EE];
 /// The right side's sines start a quarter period later.
-const STARTS: [f64; 2] = [0.0, 0.25];
+pub(super) const STARTS: [f64; 2] = [0.0, 0.25];
 
 /// A share from 0 to 1, shown as a percent, smoothed over `smooth` seconds
 /// (port-and-parameter-text.md, Levels and saved values, rule 1).
@@ -361,10 +362,8 @@ struct Side {
     heads: Heads,
     wobble: Wobble,
     tone: Tone,
-    loss: svf::Svf,
-    rumble: one_pole::OnePole,
-    /// Tape's saturation, with less aliasing.
-    shaper: shaper::Waveshaper,
+    /// Tape's colour stage: its saturation and its loss (rules 19 and 20).
+    tape: Stage,
     /// Takes the offset out of the loop's input (rule 14).
     dc: DcBlocker,
     /// Analog's two low-pass sections and its 20 Hz high-pass (rule 21).
@@ -467,9 +466,7 @@ impl Delay {
                 heads: Heads::new(default_delay, sample_rate),
                 wobble: Wobble::new(SEEDS[index], STARTS[index], sample_rate),
                 tone: Tone::new(),
-                loss: svf::Svf::new(),
-                rumble: one_pole::OnePole::new(),
-                shaper: Self::tape_shaper(),
+                tape: Stage::new(),
                 dc: DcBlocker::new(DC_CUTOFF_HZ, sample_rate),
                 chain_filters: [svf::Svf::new(); 2],
                 chain_rumble: one_pole::OnePole::new(),
@@ -536,14 +533,6 @@ impl Delay {
     /// where they were (rule 28).
     fn reverse_heard(&self) -> bool {
         self.modes.now() == REVERSE || self.modes.leaving() == Some(REVERSE)
-    }
-
-    /// Tape's saturation (rule 19): `tanh` by the antiderivative method,
-    /// starting from 0, as the line it reads starts silent.
-    fn tape_shaper() -> shaper::Waveshaper {
-        let mut shaper = shaper::Waveshaper::new(shaper::Curve::Saturate);
-        shaper.reset_to(0.0);
-        shaper
     }
 
     /// The time the echoes move to, in whole samples, and whether a limit
@@ -979,9 +968,7 @@ impl Module for Delay {
         for side in &mut self.sides {
             side.wobble.reset();
             side.tone.reset();
-            side.loss.reset();
-            side.rumble.reset();
-            side.shaper = Self::tape_shaper();
+            side.tape.reset();
             side.dc.reset();
             side.chain_filters.iter_mut().for_each(svf::Svf::reset);
             side.chain_rumble.reset();

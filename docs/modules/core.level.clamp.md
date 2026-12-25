@@ -46,7 +46,7 @@ It also makes a signal safe: a NaN becomes 0 before the limits apply. If Low is 
 
 ## Example patch
 
-Restricts an LFO swing between 0 and 0.8, then a Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to about 2.4 octaves (0.1 per octave).
+Restricts an LFO swing between 0 and 0.8, then a Depth and Offset sets its depth on the filter's cutoff: a depth of 0.3 gives up to about 2.4 octaves (0.1 per octave).
 
 ```ron example
 Patch(
@@ -58,7 +58,7 @@ Patch(
         PatchModule(id: 3, kind: "core.osc.saw@1"),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
-        PatchModule(id: 6, kind: "core.level.factor-offset@1", params: {"factor": 0.3}),
+        PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (2, "in")),
@@ -72,6 +72,6 @@ Patch(
 
 ## See also
 
-- [Scale](core.level.factor-offset.md)
+- [Scale](core.level.depth-offset.md)
 - [Output safety](../learn/output-safety.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

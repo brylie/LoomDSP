@@ -457,17 +457,17 @@ fn each_row_shows_its_family_icon_and_word() {
         assert_eq!(icon.colour, crate::style::ICON_COLOUR);
         assert_eq!(icon.rect.width, crate::style::ICON_ROW);
     }
-    // The SVF's row: the icon before the name, the word after it.
+    // The Multimode Filter's row: the icon before the name, the word after it.
     ui.typewrite("svf");
     let _ = ui.redraw();
     let svf = model(&ui)
         .rows
         .iter()
-        .find(|row| row.name == "SVF")
-        .expect("the SVF row")
+        .find(|row| row.name == "Multimode Filter")
+        .expect("the Multimode Filter row")
         .id
         .clone();
-    let row = ui.runtime().shown_bounds(&svf).expect("the SVF row shows");
+    let row = ui.runtime().shown_bounds(&svf).expect("the Multimode Filter row shows");
     let icon = ui
         .painted(kudelma_ui::Layer::Overlays)
         .into_iter()
@@ -475,12 +475,12 @@ fn each_row_shows_its_family_icon_and_word() {
             kudelma_ui::paint::testing::Painted::Icon(run) if row.contains(run.rect.center()) => Some(run),
             _ => None,
         })
-        .expect("the SVF row's icon");
-    let name = ui.text("SVF").expect("the name");
+        .expect("the Multimode Filter row's icon");
+    let name = ui.text("Multimode Filter").expect("the name");
     assert!(icon.rect.x + icon.rect.width <= name.x, "before the name");
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&svf);
-    assert_eq!(node.name(), Some("SVF, Filters and effects"));
+    assert_eq!(node.name(), Some("Multimode Filter, Filters and effects"));
     assert!(node.children().is_empty(), "the icon adds no node");
 }
 
@@ -516,10 +516,13 @@ fn headings_are_named_groups_holding_their_rows() {
             Some(super::super::access::label(&rows[heading.row]).as_str())
         );
     }
-    // The SVF in its family's group is named without the family word.
-    let svf = rows.iter().find(|row| row.name == "SVF").expect("the SVF row");
+    // The Multimode Filter in its family's group is named without the family word.
+    let svf = rows
+        .iter()
+        .find(|row| row.name == "Multimode Filter")
+        .expect("the Multimode Filter row");
     assert_eq!(svf.group, Some("Filters and effects"));
-    assert_eq!(tree.node_by_id(&svf.id).name(), Some("SVF"));
+    assert_eq!(tree.node_by_id(&svf.id).name(), Some("Multimode Filter"));
     // While searching there are no groups, and the name keeps the word.
     ui.typewrite("svf");
     let _ = ui.redraw();
@@ -534,11 +537,14 @@ fn headings_are_named_groups_holding_their_rows() {
     let svf = model(&ui)
         .rows
         .iter()
-        .find(|row| row.name == "SVF")
-        .expect("the SVF row")
+        .find(|row| row.name == "Multimode Filter")
+        .expect("the Multimode Filter row")
         .id
         .clone();
-    assert_eq!(tree.node_by_id(&svf).name(), Some("SVF, Filters and effects"));
+    assert_eq!(
+        tree.node_by_id(&svf).name(),
+        Some("Multimode Filter, Filters and effects")
+    );
 }
 
 /// A heading is a line of its own above its first row, in the small quiet
@@ -579,11 +585,11 @@ fn the_transport_is_left_out_while_the_patch_has_one() {
     ui.typewrite("transport");
     let _ = ui.redraw();
     assert_eq!(rows_named(&ui, transport), Vec::<usize>::new(), "left out");
-    // Every other module is listed.
+    // Every other module that is offered is listed.
     ui.send(crate::Message::Browser(Message::Query(String::new())));
     let listed = ui.app().overlays.browser().expect("open").results().len();
-    let registered = ui.app().modules.len();
-    assert_eq!(listed, registered - 1, "only the Transport is left out");
+    let offered = ui.app().modules.iter().filter(|d| !d.is_held_back()).count();
+    assert_eq!(listed, offered - 1, "only the Transport is left out");
 }
 
 /// The snapshot shows the browser's query, rows, highlight, and each

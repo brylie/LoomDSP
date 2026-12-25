@@ -34,6 +34,12 @@ pub fn surface_values(
                 }
                 continue;
             }
+            if let Some(value) = super::grid::grid_value(controller, hierarchy, (instance, item), reaches, source) {
+                for tile in slot.into_iter().chain([instance]) {
+                    values.refresh(tile.0, index, value.clone());
+                }
+                continue;
+            }
             let Some(target) = item_target(graph, hierarchy, instance, item) else {
                 // Bound to an empty slot: drawn dimmed (sub-patches.md,
                 // Empty slots).
@@ -51,6 +57,11 @@ pub fn surface_values(
                 continue;
             };
             let value = node.params[target.index];
+            // As on the inner module's own tile (panel-widgets.md, A toggle
+            // a cable drives).
+            let driven = driven_widget(node, target.index)
+                .and_then(|w| crate::scene::driven_toggle(controller, target.module, w));
+            let value = driven.as_ref().map_or(value, |(state, _)| *state);
             let key = (target.module, target.index);
             let all = reaches.get(&key).map_or(&[][..], Vec::as_slice);
             let assigned = match dragged {
@@ -65,6 +76,7 @@ pub fn surface_values(
                 text: crate::param::format(&target.spec, value),
                 modulation: crate::modulation::mark(target.kind, &target.spec, value, assigned),
                 live,
+                driven: driven.map(|(_, why)| why),
                 beyond: beyond(&target.spec, value),
                 origin: crate::scene::arc_origin(&target.spec),
                 ..WidgetValue::default()
@@ -76,6 +88,17 @@ pub fn surface_values(
             values.refresh(instance.0, index, widget_value);
         }
     }
+}
+
+/// The toggle on `node`'s own panel for parameter `index`, when an input
+/// can decide over it.
+pub(crate) fn driven_widget(node: &kudelma_core::Node, index: usize) -> Option<&'static kudelma_core::Widget> {
+    let name = node.descriptor.params[index].name;
+    node.descriptor
+        .panel
+        .widgets
+        .iter()
+        .find(|w| w.driven.is_some() && w.binds(name))
 }
 
 /// The end of the control's range `value` is past. Only a front-panel

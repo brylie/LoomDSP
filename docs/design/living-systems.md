@@ -3,7 +3,7 @@
 Modules that are small systems with a state of their own: things that fall, wander, and fall into step. For players who want a patch that moves on its own, with a character they can learn.
 
 - **Kind:** living specification.
-- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Attractor, Bounce, Brownian, Pendulum, Fractal Noise, Coupled Phases, Voronoi Field, Iterated Map, and Escape-Time Fractal.
+- **Status:** Agreed (M3, Living systems batch, 2026-12-08). Implemented: Attractor, Bounce, Wandering Particle, Pendulum, Fractal Noise, Coupled Phases, Drifting Cells, Chaos Steps, and Escape-Time Fractal.
 - **Use case and requirements:** UC8 (a generative system left running), FR-LIB-01, NFR-SND-03, NFR-SND-04.
 - **Background:** [chaos and sensitivity](../learn/chaos-and-sensitivity.md), [coupled oscillators](../learn/coupled-oscillators.md), [repeatable randomness](../learn/repeatable-randomness.md), [block-size invariance](../learn/block-size-invariance.md). Ideas and where they came from: [living systems brainstorm](../research/2026-11-living-systems-brainstorm.md).
 - **Issues:** [#995](https://github.com/brylie/LoomDSP/issues/995), [#996](https://github.com/brylie/LoomDSP/issues/996).
@@ -15,7 +15,7 @@ A patch should be able to breathe on its own: a ball that bounces faster and set
 
 ## Rules for system modules
 
-1. **Exact arithmetic where it is cheap.** The algorithms use `f64` state and only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, which IEEE 754 rounds the same way on every machine, so the same patch gives the same bits on Linux, macOS, Windows, and the web. Their reference tests compare at tolerance 0. Brownian takes one `exp` when a setting changes; it is not chaotic, so a last-bit difference does not grow, and its reference keeps the usual tolerance. *Why:* a module that is the same everywhere is a module a saved piece can rely on (NFR-SND-03).
+1. **Exact arithmetic where it is cheap.** The algorithms use `f64` state and only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, which IEEE 754 rounds the same way on every machine, so the same patch gives the same bits on Linux, macOS, Windows, and the web. Their reference tests compare at tolerance 0. Wandering Particle takes one `exp` when a setting changes; it is not chaotic, so a last-bit difference does not grow, and its reference keeps the usual tolerance. *Why:* a module that is the same everywhere is a module a saved piece can rely on (NFR-SND-03).
 2. **A bound for any input** (ADR-0037). Each section names its bound. A setting or input that is not a finite number moves nothing.
 3. **Counted in frames,** never in blocks (hard rule 2). Every step is one frame, so any block size gives the same output.
 4. **State is handed over on a swap** (ADR-0022). Every module's state is plain data that `copy_state` copies.
@@ -53,9 +53,9 @@ Rules:
 5. **One lamp** beside the Bounce jack flashes at each landing (panels.md, lights for one-sample triggers; [A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
 6. **Face:** none yet. It takes the Time trace archetype when that is built.
 
-## Brownian (MT-MOD-08)
+## Wandering Particle (MT-MOD-08)
 
-`core.phys.brownian`, Physics. A particle in a box from -1 to 1 that wanders smoothly: random pushes change its velocity, and drag pulls the velocity back toward rest.
+`core.phys.wandering-particle`, Physics. A particle in a box from -1 to 1 that wanders smoothly: random pushes change its velocity, and drag pulls the velocity back toward rest.
 
 **Theory.** The velocity is an Ornstein-Uhlenbeck process (G. E. Uhlenbeck and L. S. Ornstein, "On the Theory of the Brownian Motion", Physical Review 36(5), 1930). Each frame takes the exact update of D. T. Gillespie, "Exact numerical simulation of the Ornstein-Uhlenbeck process and its integral", Physical Review E 54(2), 1996, equations 3.3 to 3.5a: `v <- a v + s sqrt(1 - a^2) n`, with `a = exp(-dt / glide)`, `s` the settled spread of the velocity, and `n` a random number with mean 0 and variance 1. So the velocity settles to the same spread at any sample rate. The position adds `v dt`, and the walls reflect it (first principles).
 
@@ -137,9 +137,9 @@ Rules:
 7. **Bound:** phases stay in 0 to 1.
 8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
-## Voronoi Field (MT-MOD-09)
+## Drifting Cells (MT-MOD-09)
 
-`core.field.voronoi`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
+`core.field.drifting-cells`, Field. A plane divided into cells, one around each of a few seed points that wander slowly. A probe reads the plane: which cell it is in, and how far it is from that cell's edge. Unpatched, the probe sits still in the middle and the cells drift past it.
 
 **Theory.** Each point of the plane belongs to its nearest seed point: a Voronoi diagram. S. Worley, "A Cellular Texture Basis Function", SIGGRAPH 1996, reads such a plane through F1 and F2, the distances to the nearest and the second-nearest seed. The edge between the nearest two cells is the line of points equally far from both seeds. The difference of the two squared distances changes linearly along the line between the seeds, so the distance from the probe to that edge is `(F2^2 - F1^2) / (2 |s2 - s1|)` (first principles). The plane runs from -1 to 1 each way and wraps at its edges, like the surface of a ring, so no cell is cut by a wall; every distance is measured the short way around.
 
@@ -195,7 +195,7 @@ Rules:
 3. **Angles are never wrapped in the state.** They wrap only when read out as phases. *Why:* the `Stepper` reads between two steps with a straight line, so an angle wrapped in the state would sweep back round the whole circle for one step on every tumble.
 4. **A release from straight up is nudged:** the outer arm starts 2^-10 of a radian further round. *Why:* straight up is a balance point, and both arms would stand there for a long time before rounding tipped them off; the nudge tips them off at once, the same way on every machine, and Lift keeps its whole range.
 5. **Bound:** each arm's speed is held within 64 radians per unit of system time, far above the 28 a release from the top reaches. The outputs are sines, cosines, and phases, bounded by construction. A setting that is not finite moves nothing.
-6. **The panel** is 9 by 9: an XY scope of the tip (X and Y) at the top, with no caption, and Rate, Lift, and Friction in a row below. *Why:* the tip's path is the pendulum's character, and the scope already freezes to a still snapshot under reduced motion.
+6. **The panel** is 9 by 9: an XY scope of the tip (X and Y) at the top, with no caption, and Rate, Lift, and Friction in a row below. The scope shows the last 4 slow swings as a line (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), 8 s at the default Rate. *Why:* the tip's path is the pendulum's character, and a window of a few milliseconds shows only a speck; four swings show how it tumbles, and more would cover the frame. The scope already freezes to a still snapshot under reduced motion.
 7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
 
 ## Attractor (MT-MOD-06)
@@ -230,7 +230,7 @@ Rules:
 
 ## Iterated map (MT-MOD-11)
 
-`core.pattern.iterated-map`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
+`core.pattern.chaos-steps`, Pattern. The logistic map `x → r x (1 − x)` (R. M. May, "Simple Mathematical Models with Very Complicated Dynamics", *Nature* 261, 1976), one step per cycle of its phase. One control, Chaos, moves it from one settled value, through cycles of 2, 4, and 8, into chaos (S. H. Strogatz, *Nonlinear Dynamics and Chaos*, 2nd ed., 2015, chapter 10). The two-dimensional map is Attractor's Hénon; the catalogue's other Proposed rules are not built.
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
@@ -250,7 +250,7 @@ Rules:
 
 1. **Exact arithmetic only** (`*` and `-`), so every machine gives the same bits (rule 1). Its reference render compares at tolerance 0.
 2. **A Chaos change takes effect at the next step**, as in Attractor.
-3. **One phase reader.** Iterated Map and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
+3. **One phase reader.** Chaos Steps and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
 4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
 5. **Panel** (15 by 6): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, every row centred. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
 6. **Face:** none yet.
@@ -282,7 +282,7 @@ Rules:
 1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. A Limit lowered mid-orbit ends the orbit, as inside, before its next step, so Count stays within 0 to 1. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
 2. **Steps are counted in frames.** Each frame owes `rate / sample_rate` steps; a fraction carries into the next frame, and a frame takes at most 4 steps. *Why:* the same count at any block size, and a bounded cost per frame.
 3. **Count is held** between orbit ends, and starts at 0. *Why:* Count is a value to patch, not a pulse.
-4. **The panel** (16 by 9): a Count readout ("0.42", or "1.00, inside" when the orbit reached Limit) at the top left, and an XY scope of Orbit X and Orbit Y at the top right, where the face goes later; then the Set list; then Zoom and Rate knobs and the Limit number box. Every row is centred, and the scope stands at the right edge so it can grow with the tile (panels.md, Resizable tiles: nothing stands right of a trace display). The Escape lamp stands beside the Escape jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Centre and Julia X and Y stay in the inspector. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.
+4. **The panel** (16 by 9): a Count readout ("0.42", or "1.00, inside" when the orbit reached Limit) at the top left, and an XY scope of Orbit X and Orbit Y at the top right, where the face goes later; then the Set list; then Zoom and Rate knobs and the Limit number box. Every row is centred, and the scope stands at the right edge so it can grow with the tile (panels.md, Resizable tiles: nothing stands right of a trace display). The Escape lamp stands beside the Escape jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Centre and Julia X and Y stay in the inspector. The scope shows the last 256 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), the highest Limit, so a whole orbit always shows, as dots ([Dots](panel-widgets.md#xy-scope)), since an orbit's steps are points and not a path. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.
 5. **A named set is a choice, not a write.** Picking Rabbit uses Rabbit's `c` and leaves Julia X and Y as they are. *Why:* one parameter holds the choice, so an undo or a modulated Set needs no second write.
 6. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
@@ -294,15 +294,15 @@ The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, 
 
 ## Acceptance criteria
 
-- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/kudelma-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Brownian compare at tolerance 0.
+- [x] Each module renders the same at block sizes 1, 77, and 512, and matches its reference render (`crates/kudelma-modules/tests/reference/`: `attractor_lorenz`, `attractor_henon`, `iterated_map`, `bounce`, `brownian`, `pendulum`, `fractal_noise`, `coupled_phases`, `voronoi`, `escape_time`). All but Wandering Particle compare at tolerance 0.
 - [x] Attractor's Lorenz settles on its still point at ρ = 14 and visits both lobes at 28, with each Step at a maximum of z; Hénon settles at `a = 0.2`, cycles with period 2 at 0.8, and stays on its attractor at 1.4; a phase cable drives it and a held phase stops it (`systems::attractor` tests; `chaos` tests).
-- [x] Iterated Map settles on `1 − 1/r` at Chaos 0, cycles through 2, 4, and 8 values past each doubling point, covers the range at full Chaos, steps once per wrap of its own phase or a cable, and gives the same output for any block size (`systems::iterated_map` tests; `chaos` tests).
+- [x] Chaos Steps settles on `1 − 1/r` at Chaos 0, cycles through 2, 4, and 8 values past each doubling point, covers the range at full Chaos, steps once per wrap of its own phase or a cable, and gives the same output for any block size (`systems::iterated_map` tests; `chaos` tests).
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`kudelma-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
-- [x] Brownian's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
+- [x] Wandering Particle's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
 - [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
-- [x] Voronoi Field: the cell is the nearest seed by brute force; the edge is the distance to the bisector; seed points stay on the plane, wander smoothly, and repeat from the seed and the clock; Cross fires on each change of cell; Reset repeats the wander (`systems::voronoi` tests; `field` tests).
+- [x] Drifting Cells: the cell is the nearest seed by brute force; the edge is the distance to the bisector; seed points stay on the plane, wander smoothly, and repeat from the seed and the clock; Cross fires on each change of cell; Reset repeats the wander (`systems::voronoi` tests; `field` tests).
 - [x] Escape-Time Fractal: c = 0, -1, and i stay inside; c = 1 escapes on the third step; the cusp is at 1/4; the Julia set of 0 is the unit circle; a large Julia constant widens the radius; a named set uses its own `c`; the Count readout says inside; steps carry and are capped at 4 per frame (`systems::escape_time` tests; `pattern` tests).
 - [x] No module allocates, holds a non-finite value, or leaves an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).
 - [x] Each has a help page in `docs/modules/`.
@@ -311,5 +311,5 @@ The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, 
 
 - Faces: Time trace and State space archetypes, and a Phase ring with four hands ([module faces](module-faces.md)).
 - The Timebase trait's synced and phase-driven modes for Fractal Noise and Coupled Phases.
-- The catalogue's "Proposed" parts: a cooling Brownian mode.
+- The catalogue's "Proposed" parts: a cooling Wandering Particle mode.
 - A Push input on these modules (a candidate atom in the brainstorm).

@@ -263,32 +263,119 @@ fn a_high_first_frame_resets() {
     assert_eq!(phase[0], 0.0);
 }
 
-/// Synced mode and a phase cable ignore `reset`. A gate held high across a
-/// switch from Synced to Free, or across a pulled phase cable, does not
-/// restart the wave: it runs on from the last phase it used (ADR-0066).
+/// A gate held high across a switch from Synced to Free, or across a pulled
+/// phase cable, restarts the wave once, on its rise. It does not restart it
+/// again at the change: the wave runs on from the last phase it used
+/// (ADR-0066).
 #[test]
-fn reset_waits_for_free_mode_and_a_new_edge() {
+fn a_held_reset_does_not_restart_at_a_change_of_source() {
     let frames = 200;
     let high = vec![1.0; frames];
-    let ramp: Vec<f32> = (0..frames).map(|i| 0.3 + i as f32 / 1_000.0).collect();
-    // Synced, unplugged: the bar phase plays, the gate does nothing.
-    let mut synced = made([1.0, 48.0, 1.0, 0.0], 64);
-    let [.., phase] = play_all(synced.as_mut(), &ramp, &high, false, 64);
-    assert_eq!(phase, ramp);
-    // Free with a cable: the cable plays.
-    let mut cabled = made([0.0, 48.0, 1.0, 0.0], 64);
-    let [.., phase] = play_all(cabled.as_mut(), &ramp, &high, true, 64);
-    assert_eq!(phase[0], ramp[0]);
-    // The cable is pulled with the gate still high: no restart.
-    let [.., phase] = play_all(cabled.as_mut(), &ramp, &high, false, 64);
-    assert_eq!(phase[0], ramp[frames - 1]);
-    assert!(phase[1] > phase[0]);
-    // The synced LFO goes Free with the gate still high: no restart, it
-    // runs on from the last phase it used.
-    synced.set_param(Lfo::SYNC, 0.0);
-    let [.., phase] = play_all(synced.as_mut(), &ramp, &high, false, 64);
-    assert_eq!(phase[0], ramp[frames - 1]);
-    assert!(phase[1] > phase[0]);
+    let ramp: Vec<f32> = (0..frames).map(|i| 0.25 + i as f32 / 1_024.0).collect();
+    let last = (frames - 1) as f32 / 1_024.0;
+    for (sync, cabled) in [(1.0, false), (0.0, true)] {
+        let mut m = made([sync, 48.0, 1.0, 0.0], 64);
+        let [.., phase] = play_all(m.as_mut(), &ramp, &high, cabled, 64);
+        assert_eq!(phase[0], 0.0, "the rise restarts it");
+        assert_eq!(phase[frames - 1], last, "and it goes on at the source's speed");
+        // Now it is free, with the gate still high.
+        m.set_param(Lfo::SYNC, 0.0);
+        let [.., phase] = play_all(m.as_mut(), &ramp, &high, false, 64);
+        assert_eq!(phase[0], last, "no restart");
+        assert!(phase[1] > phase[0]);
+    }
+}
+
+/// While the LFO follows a phase, in Synced mode or by a cable, a rising
+/// `reset` starts its wave at 0 on that frame. It goes on at the source's
+/// speed, so it is at 0 again one input cycle later, whatever `cycles` is.
+/// The four outputs read their quarters from the new start.
+#[test]
+fn reset_restarts_a_followed_phase() {
+    // 512 frames a cycle, so every phase is exact in `f32`.
+    let ramp: Vec<f32> = (0..2_048).map(|i| (i % 512) as f32 / 512.0).collect();
+    let mut gate = vec![0.0; ramp.len()];
+    gate[700] = 1.0;
+    for (sync, cabled) in [(1.0, false), (0.0, true), (1.0, true)] {
+        for cycles in [1.0, 3.0, 16.0] {
+            let params = [sync, 48.0, cycles, 2.0];
+            let whole = play_all(made(params, 512).as_mut(), &ramp, &gate, cabled, 512);
+            let [out, out90, out180, out270, phase] = &whole;
+            for (i, &got) in phase.iter().enumerate() {
+                // Before the reset it is in line with the source.
+                let from = if i < 700 { 0 } else { 700 };
+                let want = ((i - from) as f32 * cycles / 512.0).fract();
+                assert_eq!(got, want, "sync {sync}, cycles {cycles}, frame {i}");
+            }
+            // A ramp up at phase 0, a quarter, a half, and three quarters.
+            let quarters = [out[700], out90[700], out180[700], out270[700]];
+            assert_eq!(quarters, [0.0, 0.5, -1.0, -0.5]);
+            for block in [1, 77] {
+                assert_eq!(
+                    play_all(made(params, block).as_mut(), &ramp, &gate, cabled, block),
+                    whole,
+                    "block {block}"
+                );
+            }
+        }
+    }
+}
+
+/// A change of what the LFO follows puts it back in line with its source: a
+/// cable that goes in plays from its own place after an earlier reset, and
+/// so does the bar phase when the cable goes out. Turning `sync` under a
+/// cable changes nothing, because the cable plays in both modes.
+#[test]
+fn a_new_source_is_followed_from_its_own_place() {
+    let still = [0.25; 4];
+    let mut m = made([1.0, 48.0, 1.0, 0.0], 4);
+    let mut phase_after = |sync: f32, reset: f32, cabled: bool| {
+        m.set_param(Lfo::SYNC, sync);
+        let [.., phase] = play_all(m.as_mut(), &still, &[reset, 0.0, 0.0, 0.0], cabled, 4);
+        phase[3]
+    };
+    assert_eq!(phase_after(1.0, 1.0, false), 0.0, "reset on the bar");
+    assert_eq!(phase_after(1.0, 0.0, true), 0.25, "a cable goes in");
+    assert_eq!(phase_after(1.0, 1.0, true), 0.0, "reset on the cable");
+    assert_eq!(phase_after(0.0, 0.0, true), 0.0, "Free, still cabled");
+    assert_eq!(phase_after(1.0, 0.0, false), 0.25, "the cable goes out");
+}
+
+/// A reset on a frame whose phase is not a number starts from the source's
+/// own place, and the next good frame plays.
+#[test]
+fn a_reset_on_a_bad_phase_recovers() {
+    let mut m = made([1.0, 48.0, 1.0, 0.0], 4);
+    let [.., phase] = play_all(
+        m.as_mut(),
+        &[0.5, f32::NAN, 0.5, f32::INFINITY],
+        &[0.0, 1.0, 0.0, 0.0],
+        true,
+        4,
+    );
+    assert_eq!(phase, [0.5, 0.0, 0.5, 0.0]);
+}
+
+/// A reset on a huge phase does not swallow the phases after it: the wave
+/// moves again as soon as the source is back to normal.
+#[test]
+fn a_reset_on_a_huge_phase_recovers() {
+    let mut m = made([1.0, 48.0, 1.0, 0.0], 4);
+    let [.., phase] = play_all(m.as_mut(), &[1e30, 0.25, 0.5, 0.75], &[1.0, 0.0, 0.0, 0.0], true, 4);
+    assert_eq!(phase, [0.0, 0.25, 0.5, 0.75]);
+}
+
+/// The place of the last reset goes to the new instance on a graph swap
+/// (ADR-0022), so a synced LFO does not jump back in line.
+#[test]
+fn a_swap_keeps_the_restarted_place() {
+    let params = [1.0, 48.0, 1.0, 0.0];
+    let mut old = made(params, 4);
+    play_all(old.as_mut(), &[0.25; 4], &[1.0, 0.0, 0.0, 0.0], false, 4);
+    let mut new = made(params, 4);
+    assert!(new.copy_state_from(old.as_ref()));
+    let [.., phase] = play_all(new.as_mut(), &[0.5; 4], &[0.0; 4], false, 4);
+    assert_eq!(phase, [0.25; 4]);
 }
 
 /// A free sine at 40 Hz with `amount` and `offset` set as the `Controller`

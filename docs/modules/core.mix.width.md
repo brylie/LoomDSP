@@ -54,7 +54,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.osc.saw@1"),
         PatchModule(id: 2, kind: "core.osc.saw@1", params: {"tune": 0.1}),
-        PatchModule(id: 3, kind: "core.mix.join@1"),
+        PatchModule(id: 3, kind: "core.mix.stereo-join@1"),
         PatchModule(id: 4, kind: "core.mix.width@1", params: {"width": 1.5}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),

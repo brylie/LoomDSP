@@ -70,7 +70,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.pattern.attractor@1", params: {"rate": 1.0}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.2}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.2}),
         PatchModule(id: 4, kind: "core.pitch.quantise@1"),
         PatchModule(id: 5, kind: "core.osc.sine@1"),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.3}),
@@ -92,4 +92,4 @@ Patch(
 ## See also
 
 - [Living systems](../design/living-systems.md#attractor-mt-mod-06)
-- [Brownian](core.phys.brownian.md)
+- [Wandering Particle](core.phys.wandering-particle.md)

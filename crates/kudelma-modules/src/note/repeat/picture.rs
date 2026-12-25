@@ -141,5 +141,6 @@ pub(super) static REPEAT_FACE: FaceSpec = FaceSpec {
         own_scale: Some("scale"),
         rows: false,
         readout: 0,
+        lifted: true,
     }),
 };

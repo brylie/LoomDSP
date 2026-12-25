@@ -207,3 +207,22 @@ fn mute_does_not_depend_on_the_block_size() {
         .collect();
     assert_eq!(block, frames);
 }
+
+/// The `muted` display is what decides now, for the button on the tile: the
+/// gate while a cable is in it, and the button when it is pulled. It follows
+/// a gate that falls.
+#[test]
+fn the_display_shows_what_decides_now() {
+    let mut m = mute(&[]);
+    let muted = |m: &mut dyn Module, gate: f32, patched: bool| {
+        process(m, &[1.0; 4], &[gate; 4], patched);
+        let mut values = [f32::NAN; 1];
+        m.displays(&mut values);
+        values[0]
+    };
+    assert_eq!(muted(m.as_mut(), 1.0, true), 1.0, "a high gate mutes");
+    assert_eq!(muted(m.as_mut(), 0.0, true), 0.0, "a gate that falls plays");
+    m.set_param(Mute::MUTE, 1.0);
+    assert_eq!(muted(m.as_mut(), 0.0, true), 0.0, "the gate decides over the button");
+    assert_eq!(muted(m.as_mut(), 0.0, false), 1.0, "pulled, the button decides");
+}

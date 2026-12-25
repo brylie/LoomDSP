@@ -52,7 +52,7 @@ static FACE: FaceSpec = FaceSpec {
 };
 
 /// The controls: each player's, and the section's.
-const PARAMS: [ParamSpec; CONTROLS + 4] = {
+const PARAMS: [ParamSpec; CONTROLS + 6] = {
     let [a, b, c, d, e, f, g, h, i] = PLAYER;
     // The players of a section turn their bows at moments of their own, so that no
     // turn is heard. An endless bow is what that sounds like.
@@ -61,7 +61,7 @@ const PARAMS: [ParamSpec; CONTROLS + 4] = {
     let players = ParamSpec {
         name: "players",
         label: "Players",
-        description: "How many play. Each one costs as much as a Bowed String.",
+        description: "How many play. Each one is a whole instrument, so twelve cost six times as much as two.",
         min: 0.0,
         max: 5.0,
         default: 4.0,
@@ -87,10 +87,40 @@ const PARAMS: [ParamSpec; CONTROLS + 4] = {
         options: ParamOptions::DEFAULT,
     }
     .smooth(GLIDE);
+    let wander = share(
+        "wander",
+        "Wander",
+        "How far each player's bow and pitch drift, slowly, inside a held note. At 0 they hold still.",
+        1.0,
+    );
+    let lean = share(
+        "lean",
+        "Lean",
+        "How softly a slow Legato note begins: the bow starts slower and lighter, and the players come in further apart. \
+         A note soon after the last does not lean. Tip: each voice hears only its own notes, so for quick runs \
+         over several voices assign Velocity to Lean with a negative depth: a hard key then starts at once.",
+        1.0,
+    );
     let seed = seed_param(
         "Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke.",
     );
-    [a, b, c, d, e, f, g, h, i, players, difference, vibrato, seed]
+    [
+        a,
+        b,
+        c,
+        d,
+        e,
+        f,
+        g,
+        h,
+        i,
+        players,
+        difference,
+        vibrato,
+        wander,
+        lean,
+        seed,
+    ]
 };
 
 /// `core.acoustic.string-section` (MT-ACOUS-03): two to twelve players for each
@@ -102,7 +132,7 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
     category: "Acoustic",
     family: kudelma_core::Family::Sources,
     description: "Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. \
-                  It costs as much as that many Bowed Strings.",
+                  Each player costs as much as the first.",
     inputs: &INPUTS,
     outputs: &[OUT],
     params: &PARAMS,
@@ -124,7 +154,9 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 12, "players").wide(4),
             Widget::knob(5, 12, "difference"),
             // Its value has a long unit, so it stands inside the row.
-            Widget::knob(9, 12, "vibrato"),
+            Widget::knob(8, 12, "vibrato"),
+            Widget::knob(11, 12, "wander"),
+            Widget::knob(14, 12, "lean"),
             Widget::number(17, 12, "seed").wide(5),
         ],
     ),
@@ -150,8 +182,8 @@ struct StringSection {
     section: Section,
     player: Player,
     players: f32,
-    /// Difference and Vibrato.
-    knobs: Knobs<2>,
+    /// Difference, Vibrato, Wander, and Lean.
+    knobs: Knobs<4>,
     /// The knob's seed, the seed in use, and the copy it was taken for.
     seed: u32,
     active: u32,
@@ -162,6 +194,8 @@ impl StringSection {
     const PLAYERS: usize = param_index!(STRING_SECTION, "players");
     const DIFFERENCE: usize = param_index!(STRING_SECTION, "difference");
     const VIBRATO: usize = param_index!(STRING_SECTION, "vibrato");
+    const WANDER: usize = param_index!(STRING_SECTION, "wander");
+    const LEAN: usize = param_index!(STRING_SECTION, "lean");
     const SEED: usize = param_index!(STRING_SECTION, "seed");
 
     /// A section at rest, with every parameter at its default.
@@ -174,7 +208,7 @@ impl StringSection {
             players: default(Self::PLAYERS),
             knobs: Knobs::new(
                 STRING_SECTION.params,
-                [Self::DIFFERENCE, Self::VIBRATO],
+                [Self::DIFFERENCE, Self::VIBRATO, Self::WANDER, Self::LEAN],
                 config.sample_rate,
             ),
             seed,
@@ -215,8 +249,8 @@ impl Module for StringSection {
             self.reseed(self.active);
         }
         let params = core::array::from_fn(|index| io.param(index));
-        let [players, difference, vibrato] =
-            [Self::PLAYERS, Self::DIFFERENCE, Self::VIBRATO].map(|index| io.param(index));
+        let [players, difference, vibrato, wander, lean] =
+            [Self::PLAYERS, Self::DIFFERENCE, Self::VIBRATO, Self::WANDER, Self::LEAN].map(|index| io.param(index));
         let seed = io.param(Self::SEED);
         let (inputs, [out]) = io.split::<{ INPUTS.len() }, 1>();
         let read = |index: usize, value: f32| bounded(&STRING_SECTION.params[index], value);
@@ -226,12 +260,14 @@ impl Module for StringSection {
             if next != self.active && (self.section.is_new() || starts(&play, self.section.leader())) {
                 self.reseed(next);
             }
-            let [own_difference, own_vibrato] = self.knobs.tick();
+            let [own_difference, own_vibrato, own_wander, own_lean] = self.knobs.tick();
             let settings = Settings {
                 each,
                 players: usize::from(count_of(read(Self::PLAYERS, players.at_or(i, self.players)))),
                 difference: read(Self::DIFFERENCE, difference.at_or(i, own_difference)),
                 vibrato: read(Self::VIBRATO, vibrato.at_or(i, own_vibrato)),
+                wander: read(Self::WANDER, wander.at_or(i, own_wander)),
+                lean: read(Self::LEAN, lean.at_or(i, own_lean)),
             };
             *out = self.section.tick(&settings, play);
         }

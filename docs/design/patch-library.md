@@ -51,6 +51,12 @@ A library patch is a normal patch file. Its metadata follows these rules:
 
 The library's patches are in `patch-library/patches`. `examples/dev` holds test fixtures, not library patches.
 
+### What is left out
+
+A library patch uses no module and no choice that is [held back](panels.md#choices-held-back), and modulates no choice that could reach one. *Why:* a player who opens a patch and likes a sound looks for it in the lists, and must find it there.
+
+`examples/held` keeps the patches that do. They are not in the index, on the site, or in the app. The tests load each one and compare it with its reference recording, as they do the library's: they show that a player's own patch with such an instrument still plays the same. When an instrument is offered again, its patches go back to the library.
+
 ### The credit field
 
 A new field of `Metadata`, next to `authors`. It is a list, left out of the file when empty, as the other metadata fields are:
@@ -149,7 +155,7 @@ The patch file and the picture are separate files, fetched only when needed.
   "bytes": 2310,
   "sha256": "…",
   "picture": "../pictures/drifting-drone.svg",
-  "picture_description": "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
+  "picture_description": "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset."
 }
 ```
 
@@ -241,7 +247,7 @@ The site's column of text is 928 px wide. A picture uses the normal column gap w
 
 The same patch always gives the same bytes.
 
-The SVG carries a title (the patch name) and a description in words, from the patch's structure: "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale." A loop is said from the module where it starts, so "through" never names the module that feeds back or the one it goes back to: "Osc to Mixer. Mixer feeds back to itself through Filter and Delay."
+The SVG carries a title (the patch name) and a description in words, from the patch's structure: "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset." A loop is said from the module where it starts, so "through" never names the module that feeds back or the one it goes back to: "Osc to Mixer. Mixer feeds back to itself through Filter and Delay."
 
 On the site, the picture has a short text alternative, "How the modules of Drifting drone are connected", and the description is in words on the page under it, folded away, one sentence per line, when it is long. A line says that dashed lines are modulation, when there are any. *Why:* a screen reader does not read the description inside an SVG that a page shows as an image. A picture wider than the page scrolls sideways in its own box, which takes the keyboard focus and has a name, and is never squeezed.
 
@@ -279,6 +285,7 @@ File > Browse patch library opens the library browser. It looks and works like [
 
 - [x] A patch with a `credit_to` list keeps it exactly through load and save, and a patch without one saves no empty field (`credits_survive_load_and_save_exactly`, `a_patch_without_metadata_writes_no_new_fields`).
 - [x] The play flags survive load and save, and a patch without them saves neither (`the_play_flags_survive_load_and_save`, `a_patch_without_metadata_writes_no_new_fields`). Every featured library patch is self-playing (`library_patches_carry_the_library_metadata`).
+- [x] No library patch, and no built-in sub-patch, uses anything held back, and every patch in `examples/held` does (`the_library_uses_nothing_held_back`).
 - [x] Patch info shows **Credit to** with each credit's name, work, and link, and edits it one credit per card (`crates/kudelma-app/src/patch_info/credits/tests.rs`).
 - [x] A sub-patch keeps its credits through insert, load, and save, and patch info shows them in full (`inserting_a_file_as_a_copy_makes_a_tile_with_its_ports`, `the_credits_of_parts_are_shown_and_kept`).
 - [x] CI fails when a library patch does not load (`crates/kudelma-modules/tests/patches.rs`, `crates/kudelma-patch/tests/malformed.rs`), or lacks the library metadata (`crates/kudelma-patch/src/tests.rs`).

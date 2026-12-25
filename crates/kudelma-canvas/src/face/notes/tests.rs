@@ -43,6 +43,7 @@ struct Drawn {
 fn drawn(layout: &FaceLayout, picture: &NotesPicture, handle: Option<HandlePlace>, full: bool) -> Drawn {
     let value = FaceValue {
         handles: handle.into_iter().collect(),
+        picture: super::super::FacePicture::Notes(picture.clone()),
         ..FaceValue::default()
     };
     let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
@@ -179,24 +180,29 @@ fn a_note_that_goes_on_ends_in_a_chevron() {
     assert!(layout.plot.x + layout.plot.width + gap + width < layout.area.width - DARK.faces.well.inset);
 }
 
-/// The handle is a square body with a ring in the value colour, at Full
-/// only. Past the end it stays at the end, and the tip of the mark that its
-/// note goes on shows past it.
+/// The handle is the one every face has, at Full only, and with no guide
+/// line over the notes. On its point past the end it stays at the end, and
+/// the tip of the mark that its note goes on shows past it.
 #[test]
-fn the_handle_is_a_ringed_square() {
+fn the_handle_keeps_clear_of_the_mark_past_the_end() {
     let layout = layout(60.0);
     let picture = NotesPicture {
         seconds: 1.0,
         ..NotesPicture::default()
     };
-    let place = |x| HandlePlace { x, y: 0.0, shown: true };
+    let place = |x| HandlePlace {
+        x,
+        y: 0.0,
+        shown: true,
+        lifted: false,
+    };
     assert!(drawn(&layout, &picture, Some(place(0.5)), false).over.is_empty());
     let at_half = drawn(&layout, &picture, Some(place(0.5)), true).over;
-    assert_eq!(at_half.len(), 3);
-    assert_eq!(at_half[1].fill(), packed(DARK.surfaces.cap));
+    assert_eq!(at_half.len(), 2, "its gap and its dot");
+    assert_eq!(at_half[1].fill(), packed(DARK.roles.value));
     let past = drawn(&layout, &picture, Some(place(1.5)), true).over;
     assert_eq!(past.len(), at_half.len(), "no second arrow");
-    let [x, _, width, _] = past[2].rect();
+    let [x, _, width, _] = past[0].rect();
     let [gap, across, _] = DARK.faces.notes.on;
     let tip = layout.plot.x + layout.plot.width + gap + across;
     assert!(tip - (x + width) >= DARK.faces.notes.clear - 1e-3);
@@ -283,7 +289,12 @@ fn a_line_leads_to_a_runs_handle() {
             seconds: 1.0,
             ..NotesPicture::default()
         };
-        let place = HandlePlace { x, y: 0.7, shown: true };
+        let place = HandlePlace {
+            x,
+            y: 0.7,
+            shown: true,
+            lifted: true,
+        };
         drawn(&layout, &picture, Some(place), full).lines.len()
     };
     let level = || vec![Some(1.0)];

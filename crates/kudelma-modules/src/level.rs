@@ -401,7 +401,7 @@ impl Module for Clamp {
     }
 }
 
-/// The control ranges of Scale's `factor` and `offset`
+/// The control ranges of Depth and Offset's `depth` and `offset`
 /// (`docs/design/control-ranges.md`, Open points): -0.01 to 0.01, for a
 /// vibrato or drift depth such as 0.002, then [`crate::math::WIDE_RANGES`]
 /// (a test keeps them the same). From the smallest up, so a value saved
@@ -418,15 +418,15 @@ pub const SCALE_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// `core.level.factor-offset` (MT-LEVEL-03): `in * factor + offset`, the
+/// `core.level.depth-offset` (MT-LEVEL-03): `in * depth + offset`, the
 /// attenuverter (ADR-0072).
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
-    id: "core.level.factor-offset",
+    id: "core.level.depth-offset",
     version: 1,
-    name: "Scale",
+    name: "Depth and Offset",
     category: "Level",
     family: kudelma_core::Family::LevelAndRouting,
-    description: "Multiplies a signal by a factor and adds an offset: an attenuverter, which is a depth knob that can also flip a signal. To map one range onto another, use Remap.",
+    description: "Scales a signal by a depth and adds an offset: an attenuverter, which can also flip the signal. To map one range onto another, use Remap.",
     inputs: &[PortSpec {
         name: "in",
         label: "In",
@@ -440,16 +440,16 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Modulation,
-        description: "The input times the factor, plus the offset.",
+        description: "The input times the depth, plus the offset.",
         default: PortDefault::Value(0.0),
         range: kudelma_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }],
     params: &[
         ParamSpec {
-            name: "factor",
-            label: "Factor",
-            description: "What the input is multiplied by: 1 passes it, 0 silences it, a negative factor flips it. Up to 10 on a wider range.",
+            name: "depth",
+            label: "Depth",
+            description: "What the input is multiplied by: 1 passes it, 0 silences it, a negative depth flips it. Up to 10 on a wider range.",
             min: -10.0,
             max: 10.0,
             default: 1.0,
@@ -462,7 +462,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "offset",
             label: "Offset",
-            description: "A fixed amount added after the factor, in the input's unit: on a pitch, 0.1 is one octave.",
+            description: "A fixed amount added after the depth, in the input's unit: on a pitch, 0.1 is one octave.",
             min: -10.0,
             max: 10.0,
             default: 0.0,
@@ -475,10 +475,10 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| {
         Box::new(Scale {
-            factor: Smoothed::new(
+            depth: Smoothed::new(
                 1.0,
                 config.sample_rate,
-                SCALE.params[Scale::FACTOR].options.smooth_seconds,
+                SCALE.params[Scale::DEPTH].options.smooth_seconds,
             ),
             offset: Smoothed::new(
                 0.0,
@@ -489,7 +489,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(11, 6, &[
             Widget::face(0, 0, 11, 3, &SCALE_FACE),
-            Widget::knob(2, 3, "factor"),
+            Widget::knob(2, 3, "depth"),
             Widget::knob(6, 3, "offset"),
         ]),
     displays: &[],
@@ -497,9 +497,9 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Scale's face: two rulers on one scale, the input above and the output
+/// Depth and Offset's face: two rulers on one scale, the input above and the output
 /// below, the offset an arrow on the output ruler, which is its handle
-/// (module-faces.md, G26). Factor stays a knob.
+/// (module-faces.md, G26). Depth stays a knob.
 static SCALE_FACE: FaceSpec = line_face(
     &[Handle::along("offset")],
     LineForm::Scale {
@@ -511,12 +511,12 @@ static SCALE_FACE: FaceSpec = line_face(
 
 #[derive(Clone)]
 struct Scale {
-    factor: Smoothed,
+    depth: Smoothed,
     offset: Smoothed,
 }
 
 impl Scale {
-    const FACTOR: usize = param_index!(SCALE, "factor");
+    const DEPTH: usize = param_index!(SCALE, "depth");
     const OFFSET: usize = param_index!(SCALE, "offset");
 }
 
@@ -527,24 +527,24 @@ impl Module for Scale {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (factor_mod, offset_mod) = (io.param(Self::FACTOR), io.param(Self::OFFSET));
+        let (depth_mod, offset_mod) = (io.param(Self::DEPTH), io.param(Self::OFFSET));
         let ([input], [out]) = io.split::<1, 1>();
         for (i, (out, &x)) in out.iter_mut().zip(input).enumerate() {
-            let factor = factor_mod.at_or(i, self.factor.tick());
+            let depth = depth_mod.at_or(i, self.depth.tick());
             let offset = offset_mod.at_or(i, self.offset.tick());
             // A finite input that overflows holds at the largest finite
             // value (ADR-0037); a non-finite one follows IEEE rules.
             *out = if x.is_finite() {
-                hold_finite(x * factor + offset)
+                hold_finite(x * depth + offset)
             } else {
-                x * factor + offset
+                x * depth + offset
             };
         }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::FACTOR => self.factor.set_target(value),
+            Self::DEPTH => self.depth.set_target(value),
             Self::OFFSET => self.offset.set_target(value),
             _ => {}
         }
@@ -552,14 +552,14 @@ impl Module for Scale {
 
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
-            Self::FACTOR => self.factor.gliding(),
+            Self::DEPTH => self.depth.gliding(),
             Self::OFFSET => self.offset.gliding(),
             _ => None,
         }
     }
 
     fn reset(&mut self) {
-        for smoothed in [&mut self.factor, &mut self.offset] {
+        for smoothed in [&mut self.depth, &mut self.offset] {
             let target = smoothed.target();
             smoothed.reset(target);
         }

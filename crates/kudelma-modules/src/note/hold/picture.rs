@@ -103,5 +103,6 @@ pub(super) static HOLD_FACE: FaceSpec = FaceSpec {
         own_scale: None,
         rows: true,
         readout: 0,
+        lifted: true,
     }),
 };

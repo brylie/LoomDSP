@@ -81,5 +81,6 @@ pub(super) static STRUM_FACE: FaceSpec = FaceSpec {
         own_scale: None,
         rows: false,
         readout: 0,
+        lifted: false,
     }),
 };

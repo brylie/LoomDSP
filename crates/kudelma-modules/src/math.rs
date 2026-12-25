@@ -51,7 +51,7 @@ pub const WIDE_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// The range a new Constant, Scale, Clamp, Remap, or Random starts with:
+/// The range a new Constant, Depth and Offset, Clamp, Remap, or Random starts with:
 /// safe, and fits pitch and audio (control-ranges.md, Open points).
 pub const DEFAULT_RANGE: ParamRange = ParamRange::new(-1.0, 1.0);
 
@@ -62,7 +62,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
     name: "Add",
     category: "Math",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Adds two signals. To add a fixed amount, use Scale's offset or a Constant.",
+    description: "Adds two signals. To add a fixed amount, use Depth and Offset's offset or a Constant.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -136,7 +136,7 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
     name: "Multiply",
     category: "Math",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth.",
+    description: "Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Depth and Offset, or set an assignment's depth.",
     inputs: &[
         PortSpec {
             name: "a",

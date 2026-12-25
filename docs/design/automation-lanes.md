@@ -122,7 +122,7 @@ The dock is the bottom placement of the editor host ([panel widgets](panel-widge
 - **Renaming:** double-click a lane's or a group's label in its header, or press Enter on it in the lane list. Either opens the same text field in the header. Enter keeps the text; Escape keeps the old name. A new lane's field opens empty (below).
 - **A lane's name** is its output's shown label, from the one function of [A port label from module data](#a-port-label-from-module-data): the player's label, else the descriptor's ("Lane 1"), with its group's name beside it. The tile, the dock, the matrix, undo, and the screen reader all name it so. *Why one name:* the number moves when lanes are added or deleted; the name does not.
 - **Identity:** a group's UI ID is `dock/automation/` and the module's flat ID; a lane's adds `lane/` and its place, 0 to 7; a point adds `point/` and its index ([UI layer](ui-layer.md), section 4). Never the dock number, so focus and the accessibility tree keep a lane when the numbers change.
-- **Each lane header** shows its number, its label, its height button, and its **targets**: what its output drives, "→ SVF Cutoff, Delay Mix", from the same data as the inspector's list of what an output drives ([modulation](modulation.md)). Hovering the header shows those links on the canvas, as hovering a source badge does. A group inside a sub-patch drives only what is inside it (ADR-0014), and its targets show that.
+- **Each lane header** shows its number, its label, its height button, and its **targets**: what its output drives, "→ Multimode Filter Cutoff, Delay Mix", from the same data as the inspector's list of what an output drives ([modulation](modulation.md)). Hovering the header shows those links on the canvas, as hovering a source badge does. A group inside a sub-patch drives only what is inside it (ADR-0014), and its targets show that.
 - **Dragging from a lane header** onto a control on a tile makes an assignment, exactly as dragging from the output port does ([modulation](modulation.md#making-an-assignment)), with the same refusals: a control at another level than the lane's group makes nothing, and the status line says why, as for a port (ADR-0014). Escape cancels the drag.
 
 ### Add lane and Delete lane
@@ -183,7 +183,7 @@ The dock uses the Curve's gestures ([panel widgets, Curve](panel-widgets.md#curv
 - **The ruler** follows the APG [Slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/) keys for its cursor: Left and Right by the snap step, Up and Down by a bar, Home and End (or Cmd or Ctrl with Left and Right) to the song's ends. Its value text is "Bar 17, beat 3". **Departure:** moving the cursor does not locate; Enter does. *Why:* an arrow press must not make the music jump.
 - **What a screen reader hears:**
   - A group: "Drums, Automation, 3 lanes, expanded".
-  - A lane: "Filter sweep, Lane 1, Drums, 9 of 16, Small, 0.42 at bar 17, drives SVF Cutoff".
+  - A lane: "Filter sweep, Lane 1, Drums, 9 of 16, Small, 0.42 at bar 17, drives Multimode Filter Cutoff".
   - A point: "point 5 of 120, bar 17 beat 3, value 0.80".
   - The value at the playhead is read while the lane has focus, at most every 250 ms, and never pushed to a live region (ADR-0053).
 - **Collapsed lanes stay in the tree.** A closed group has `aria-expanded` false. Nothing is removed from the tree to hide it.

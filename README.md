@@ -7,7 +7,7 @@
 [![CI](https://github.com/brylie/Kudelma/actions/workflows/ci.yml/badge.svg)](https://github.com/brylie/Kudelma/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/brylie/Kudelma/graph/badge.svg?token=3XZBL6OICG)](https://codecov.io/gh/brylie/Kudelma)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
-[![Status: early alpha](https://img.shields.io/badge/status-early%20alpha-orange.svg)](docs/product/roadmap.md)
+[![Status: open beta](https://img.shields.io/badge/status-open%20beta-orange.svg)](docs/product/roadmap.md)
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 [![All Contributors](https://img.shields.io/badge/all_contributors-4-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
@@ -57,19 +57,22 @@ Plugin and standalone export (CLAP, VST3) and a browser version come after M3. T
 
 ## What you can do today
 
-Kudelma is in **early alpha** (Phase 1 of the roadmap). It is not a finished instrument yet, but you can already:
+Kudelma is in **open beta**. You can already:
 
 - **Patch on a canvas.** Add modules from a searchable browser, or type to add one at the pointer. Drag cables, move tiles, copy, paste, and duplicate.
-- **Turn knobs on the modules themselves.** Each tile has its own panel of knobs, buttons, and lights.
+- **Choose from more than 150 modules.** Oscillators, filters, effects, envelopes, mixing, note and chord tools, logic, and maths. Each has a [help page](docs/modules/README.md).
+- **Play calculated instruments.** Plucked strings, string sections, bars and bells, drums, a hi-hat, and shakers, with no recordings.
+- **Let a patch play itself** with clocks, sequencers, Euclidean rhythms, Melody Chain melodies, chaotic systems, and fractals.
+- **Play it.** Use a MIDI keyboard with up to 16 voices, or click **Hold note** if you have none. MIDI learn connects your controller's knobs.
 - **Modulate any parameter.** Assign any output to a knob, and watch the range arc and the live value move.
-- **Play it.** Use a MIDI keyboard, or click **Hold note** if you have none.
-- **Work without fear.** Undo and redo for every edit, open and save patches, and autosave with crash recovery.
-- **Choose your audio device** and buffer size in the preferences window.
+- **Build your own parts.** Pack modules into a sub-patch, give it a front panel, and use it again.
+- **Start from a patch** in the [patch library](https://brylie.github.io/Kudelma/library/), and listen to it in the browser first.
+- **Work without fear.** Undo and redo for every edit, and autosave with crash recovery.
 - **Render to WAV** from the command line.
 
-Modules so far: phase generator, sine, band-limited saw, noise, state variable filter, ADSR, add, multiply, constant, one-sample delay, clock divider, phase trigger, level meter, button, MIDI note input, and audio output. Around 170 more are planned in the [module catalogue](docs/product/module-catalogue.md).
+More modules are planned in the [module catalogue](docs/product/module-catalogue.md).
 
-**Early alpha means breaking changes.** Until the architecture settles, module names and the patch format can change.
+**Beta means changes.** Module names and the patch format can still change. We try to keep your patches opening, and the release notes say what to do when one cannot.
 
 ## Try it
 

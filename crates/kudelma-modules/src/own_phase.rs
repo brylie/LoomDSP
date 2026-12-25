@@ -5,7 +5,7 @@
 //! Everything a module with an own phase needs is here, so the next one
 //! copies nothing: the `pitch`, `phase`, and `phase_mod` ports, the `tune` and
 //! `octave` knobs, the phase itself ([`PitchedPhase`], shared with the
-//! Phase module so the two are bit-identical), [`shift`], which adds `phase_mod`
+//! Phase Generator so the two are bit-identical), [`shift`], which adds `phase_mod`
 //! as Phase Shift adds its offset, and [`split`], which reads one call's
 //! inputs. The ADR has the checklist, and `tests/own_phase.rs` checks every
 //! module that declares [`PortDefault::OwnPhase`]. Why `phase_mod` is phase
@@ -105,7 +105,7 @@ pub(crate) const SYNC_PORT: PortSpec = PortSpec {
     name: "sync",
     label: "Sync",
     signal: SignalType::Phase,
-    description: "Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put Phase Reset in that phase's path instead.",
+    description: "Hard sync. Patch another Phase Generator here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put a Phase Generator in that phase's path instead, and use its Reset.",
     default: PortDefault::Value(0.0),
     range: kudelma_core::PortRange::Signal,
     channels: Channels::Downmix,
@@ -128,7 +128,7 @@ pub(crate) const OWN_OCTAVE: ParamSpec = ParamSpec {
 /// A phase that runs at a pitch, shifted by a tune in semitones and an
 /// octave. Phase runs one, and so does every module with an own phase
 /// while its phase input has no cable (oscillators.md, rule 1). Sharing it
-/// means an own phase is the same, bit for bit, as a Phase module in front.
+/// means an own phase is the same, bit for bit, as a Phase Generator in front.
 #[derive(Clone)]
 pub(crate) struct PitchedPhase {
     phasor: Phasor,
@@ -223,6 +223,12 @@ impl PitchedPhase {
     /// Sets the octave knob. It rounds to a whole octave.
     pub(crate) fn set_octave(&mut self, octaves: f32) {
         self.octave = octaves.round();
+    }
+
+    /// Puts the phase at `place`, for a module that goes on from where a
+    /// phase cable left it.
+    pub(crate) fn set_phase(&mut self, place: f64) {
+        self.phasor.set(place);
     }
 
     /// Sets the phase back to 0.

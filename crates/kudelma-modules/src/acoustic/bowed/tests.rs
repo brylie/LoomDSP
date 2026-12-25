@@ -232,19 +232,25 @@ fn a_swap_goes_on() {
     assert_eq!(play(&mut *first, 512, &inputs, 3), play(&mut *second, 512, &inputs, 3));
 }
 
-/// The seed picks the noise of the hair, and no hair has none.
+/// The seed picks the noise of the hair and how the hand drifts. With no hair
+/// and a still hand it changes nothing.
 #[test]
 fn the_seed_picks_the_noise() {
-    let with = |seed: f32, hair: f32| {
+    let with = |seed: f32, hair: f32, vibrato: f32| {
         bowed(
-            &mut *make(&[(BowedString::SEED, seed), (bowing::HAIR, hair)]),
+            &mut *make(&[
+                (BowedString::SEED, seed),
+                (bowing::HAIR, hair),
+                (BowedString::VIBRATO, vibrato),
+            ]),
             9600,
             9600,
         )
     };
-    assert_ne!(with(1.0, 0.4), with(2.0, 0.4));
-    assert_eq!(with(1.0, 0.4), with(1.0, 0.4));
-    assert_eq!(with(1.0, 0.0), with(2.0, 0.0));
+    assert_ne!(with(1.0, 0.4, 0.0), with(2.0, 0.4, 0.0));
+    assert_eq!(with(1.0, 0.4, 12.0), with(1.0, 0.4, 12.0));
+    assert_ne!(with(1.0, 0.0, 12.0), with(2.0, 0.0, 12.0));
+    assert_eq!(with(1.0, 0.0, 0.0), with(2.0, 0.0, 0.0));
 }
 
 /// An input that is no number leaves a finite sound.

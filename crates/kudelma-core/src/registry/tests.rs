@@ -1,5 +1,7 @@
 use super::*;
 
+mod pattern_slots;
+
 /// A port for test descriptors.
 const fn port(name: &'static str, signal: crate::SignalType) -> crate::PortSpec {
     crate::PortSpec {
@@ -1563,55 +1565,6 @@ fn curve_slots_need_sensible_limits() {
         UNDECLARED,
         PAST_POINTS,
     ] {
-        assert_eq!(
-            refused(bad).as_deref(),
-            Some("a data slot's default must fit the slot"),
-            "{bad:?}"
-        );
-    }
-}
-
-/// A pattern slot has 1 to 8 lanes of 1 to 64 steps, and its default has room
-/// in them.
-#[test]
-fn pattern_slots_need_sensible_limits() {
-    use crate::{DataDefault, DataKind, LaneKind, PatternSpec};
-    const fn pattern(lanes: &'static [LaneKind], steps: usize) -> DataKind {
-        DataKind::Pattern(PatternSpec {
-            lanes,
-            steps,
-            attributes: false,
-        })
-    }
-    static OK: &[crate::DataSlotSpec] = &[slot_of(
-        pattern(&[LaneKind::Gates, LaneKind::Both], 4),
-        DataDefault::Gates(&[&[0, 3], &[1]]),
-    )];
-    assert_eq!(refused(OK), None);
-    static NO_LANE: &[crate::DataSlotSpec] = &[slot_of(pattern(&[], 4), DataDefault::Empty)];
-    static LANES: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates; 9], 4), DataDefault::Empty)];
-    static NO_STEP: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 0), DataDefault::Empty)];
-    static STEPS: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 65), DataDefault::Empty)];
-    for (bad, reason) in [
-        (NO_LANE, "a pattern slot has 1 to 8 lanes"),
-        (LANES, "a pattern slot has 1 to 8 lanes"),
-        (NO_STEP, "a pattern slot has 1 to 64 steps"),
-        (STEPS, "a pattern slot has 1 to 64 steps"),
-    ] {
-        assert_eq!(refused(bad).as_deref(), Some(reason));
-    }
-    static PAST: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 4), DataDefault::Gates(&[&[4]]))];
-    static HUGE: &[crate::DataSlotSpec] = &[slot_of(
-        pattern(&[LaneKind::Gates], 4),
-        DataDefault::Gates(&[&[usize::MAX]]),
-    )];
-    static LANE: &[crate::DataSlotSpec] = &[slot_of(
-        pattern(&[LaneKind::Gates], 4),
-        DataDefault::Gates(&[&[], &[0]]),
-    )];
-    static VALUES: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Values], 4), DataDefault::Gates(&[&[0]]))];
-    static CHORDS: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Chords], 4), DataDefault::Gates(&[&[0]]))];
-    for bad in [PAST, HUGE, LANE, VALUES, CHORDS] {
         assert_eq!(
             refused(bad).as_deref(),
             Some("a data slot's default must fit the slot"),

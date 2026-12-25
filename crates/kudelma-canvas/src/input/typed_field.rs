@@ -235,6 +235,9 @@ impl CanvasModel<'_> {
     ) -> impl Fn(&str) -> Result<(), String> + '_ {
         let cell = cell && self.crossings_of(module, widget).is_none();
         move |text| {
+            if cell && self.grid_bars(module, widget) {
+                return crate::bar_field_value(text).map(|_| ()).map_err(str::to_string);
+            }
             if cell {
                 return cell_field_value(self.grid_shows(module, widget), text)
                     .map(|_| ())
@@ -277,7 +280,13 @@ impl CanvasModel<'_> {
         let Some(cell) = self.shown_cell(module, widget, lane, step) else {
             return;
         };
-        let text = cell_field_text(self.grid_shows(module, widget), cell.value);
+        let gain = self
+            .grid_parts(module, widget)
+            .and_then(|(.., data)| data.gains.get(step).copied());
+        let text = match gain {
+            Some(gain) => crate::bar_field_text(gain),
+            None => cell_field_text(self.grid_shows(module, widget), cell.value),
+        };
         let field = TypedField::opened(text, self.draft_check(module, widget, true));
         state.focus.open_typing(field.on_cell((lane, step)));
     }
@@ -422,7 +431,12 @@ impl CanvasModel<'_> {
                     // (panel-widgets.md, Step grid, Context menu).
                     Some((lane, step)) => {
                         let shows = self.grid_shows(module, widget);
-                        if let Ok(value) = cell_field_value(shows, &field.draft.text) {
+                        let typed = if self.grid_bars(module, widget) {
+                            crate::bar_field_value(&field.draft.text)
+                        } else {
+                            cell_field_value(shows, &field.draft.text)
+                        };
+                        if let Ok(value) = typed {
                             self.end_edit_group(out, true);
                             self.emit(
                                 out,

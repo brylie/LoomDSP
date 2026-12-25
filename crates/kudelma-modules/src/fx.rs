@@ -1,7 +1,7 @@
 //! Finished effects: modules that do a whole job, built from the plain
-//! algorithms in `kudelma-dsp` (Buffer Repeat, MT-FX-04, the Delay,
-//! MT-DELAY-04, the Reverb, MT-FX-01, the Modulated delay, MT-DELAY-05, and
-//! the Ring Modulator, MT-SHAPE-03).
+//! algorithms in `kudelma-dsp` (Stutter, MT-FX-04, the Delay,
+//! MT-DELAY-04, the Reverb, MT-FX-01, the Modulated delay, MT-DELAY-05, the
+//! Ring Modulator, MT-SHAPE-03, and Tape, MT-FX-18).
 
 mod blend;
 pub mod buffer_repeat;
@@ -11,6 +11,7 @@ pub mod phaser;
 pub mod reverb;
 pub mod ring;
 pub mod subharmonic;
+pub mod tape;
 pub(crate) mod time_text;
 
 /// The top of an effect's Output: +12 dB as a linear gain (ADR-0076,
@@ -36,7 +37,7 @@ pub(crate) const fn output_level(description: &'static str, top: f32, smooth: f3
 }
 
 /// Words for the shared Tone (shapers.md, rule 6): "Dark 40%", "Flat",
-/// "Thin 40%". The Delay, the Shaper, and Drive read them.
+/// "Thin 40%". The Delay, the Wave Shaper, and Drive read them.
 pub(crate) const TONE_WORDS: kudelma_core::Centred = kudelma_core::Centred {
     below: "Dark",
     centre: "Flat",
@@ -58,4 +59,5 @@ pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &reverb::REVERB,
     &ring::RING,
     &subharmonic::SUBHARMONIC,
+    &tape::TAPE,
 ];

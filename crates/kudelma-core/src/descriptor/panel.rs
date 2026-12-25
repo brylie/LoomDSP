@@ -13,6 +13,7 @@ use super::{
 mod closing;
 mod crossings;
 mod curve;
+mod driven;
 mod face_draws;
 mod grid;
 mod half;
@@ -20,8 +21,10 @@ mod twins;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
+pub use driven::DrivenBy;
 pub use grid::{
-    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
+    BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, GridUnit, MAX_ACROSS, MAX_BARS, MAX_RING_LANES,
+    MAX_RING_STEPS, SoundingLevel,
 };
 
 /// Most values a select list can offer. A list this long still scrolls and
@@ -230,6 +233,10 @@ pub struct Widget {
     /// cell in place of its own grid place (module-faces.md, The lamp
     /// column, A lamp beside one jack). Set with [`Widget::beside`].
     pub beside: Option<&'static str>,
+    /// The input that decides over this toggle while a cable is in it, and
+    /// the display value of the state it sets. Set with
+    /// [`Widget::driven_by`].
+    pub driven: Option<DrivenBy>,
 }
 
 /// The shortest window an XY scope's trail shows, in seconds: the default
@@ -403,6 +410,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -432,6 +440,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -534,6 +543,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -554,6 +564,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -577,6 +588,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -608,6 +620,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -626,6 +639,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -644,6 +658,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -666,6 +681,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -700,6 +716,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -719,6 +736,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -745,6 +763,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -763,6 +782,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -781,6 +801,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -801,6 +822,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -828,6 +850,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -856,6 +879,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -938,6 +962,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -957,6 +982,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -991,6 +1017,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -1027,6 +1054,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -1049,6 +1077,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -1069,6 +1098,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -1091,6 +1121,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -2135,6 +2166,9 @@ impl ModuleDescriptor {
             };
             if let Some(port) = widget.beside {
                 self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+            }
+            if let Some(driven) = widget.driven {
+                self.check_driven(widget, driven).map_err(|problem| name(&problem))?;
             }
             if widget.level && !matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select) {
                 return Err(name("only a number or a select list stands level with a grid's cells"));

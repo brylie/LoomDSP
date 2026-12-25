@@ -58,6 +58,7 @@ pub mod string;
 pub mod subharmonic;
 pub mod sweep;
 pub mod systems;
+pub mod tape;
 pub mod voice;
 pub mod wavetable;
 

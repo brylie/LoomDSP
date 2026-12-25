@@ -127,5 +127,6 @@ pub(super) static VARIATION_FACE: FaceSpec = FaceSpec {
         own_scale: Some("scale"),
         rows: false,
         readout: 0,
+        lifted: true,
     }),
 };

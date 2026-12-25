@@ -1,4 +1,4 @@
-//! The Markov learner example (generators.md, Markov): Markov plays its
+//! The Markov learner example (generators.md, Melody Chain): Melody Chain plays its
 //! style and learns from the built-in Changing melody on top, and an edit
 //! elsewhere in the patch keeps what it learned (state handover on a new
 //! schedule).
@@ -23,8 +23,8 @@ fn the_learner_plays_what_it_learns() {
     assert!(loud(&left[EDIT..]), "it plays in the second bar");
 }
 
-/// A module added elsewhere while the patch plays keeps Markov's table and
-/// its stream: the render equals one with no edit. A Markov made fresh by
+/// A module added elsewhere while the patch plays keeps Melody Chain's table and
+/// its stream: the render equals one with no edit. A Melody Chain made fresh by
 /// the edit would start its line again and forget its learned moves.
 #[test]
 fn an_edit_elsewhere_keeps_what_it_learned() {
@@ -39,5 +39,8 @@ fn an_edit_elsewhere_keeps_what_it_learned() {
         }
     });
     assert!(added);
-    assert!(left == e_left && right == e_right, "the edit changed what Markov plays");
+    assert!(
+        left == e_left && right == e_right,
+        "the edit changed what Melody Chain plays"
+    );
 }

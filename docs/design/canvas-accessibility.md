@@ -28,11 +28,11 @@ They press Down and hear the modules in the order the signal flows, from the sou
 
 > MIDI Note. Source. To Saw, Envelope 5, and Envelope 7.
 > ...
-> Amplifier. From SVF and Envelope 7. To Audio Out.
+> Amplifier. From Multimode Filter and Envelope 7. To Audio Out.
 > Audio Out. From Amplifier. The output.
 > Not heard, 2 modules.
 
-On Saw they press `]`, the downstream key, and hear "SVF". On SVF they press `]` again. SVF feeds two modules, so a short list opens: "Lowpass to Amplifier In", "Lowpass to Scope In". They pick Amplifier, press Back, and are on SVF again. They press Enter and land on SVF's tile on the canvas, on its Cutoff knob. No control was visited on the way.
+On Saw they press `]`, the downstream key, and hear "Multimode Filter". On Multimode Filter they press `]` again. Multimode Filter feeds two modules, so a short list opens: "Lowpass to Amplifier In", "Lowpass to Scope In". They pick Amplifier, press Back, and are on Multimode Filter again. They press Enter and land on Multimode Filter's tile on the canvas, on its Cutoff knob. No control was visited on the way.
 
 A sighted user beside them sees the same patch drawn small in the map in the canvas corner, with a box around the part the canvas shows. They drag the box to pan to another part of a large patch.
 
@@ -107,7 +107,7 @@ The outline gives four levels, from the coarsest. The user moves down a level on
 ### Rules
 
 6. **Modules are listed in signal-flow order,** built by one step repeated until every module is listed: among the modules and loops whose feeders are all listed, take the first in reading order. A feeder is a module with a cable or a modulation assignment into this one, as the compiler counts them. A loop counts as one unit: it is ready when everything outside it that feeds it is listed, and its place in reading order is its first member in tile reading order. Reading order groups nearby tile tops into rows, then visits each row from left to right ([panels.md](panels.md#keyboard-without-a-mouse)). Heard modules are ordered this way at the top level, and not heard modules the same way inside their section. *Why:* sources first and the output last is the order a musician describes a patch in ("the saw goes into the filter, then the amp"). The schedule itself breaks ties by ID, which means nothing to the user; reading order matches what a sighted user scans. One step, stated once, gives one order an implementer cannot read two ways.
-7. **A feedback loop is one row, with its modules as children,** in the order the loop runs. Its name is "Feedback loop", its number, and its modules: "Feedback loop 1: SVF, Delay, Mix". Loops are numbered by their place in the outline, from 1. Its description says what breaks the cycle: "Delay inserted from Mix to SVF" for a delay the compiler put on a cable, "Delay inserted on LFO's modulation of SVF cutoff" for one it put on an assignment, and "Unit delay: Delay 1" when the user's own unit delay breaks every cycle and nothing was inserted. *Why:* in a loop, "what comes first" has no answer ([Feedback loops](../learn/feedback-loops.md)). Grouping says so, and the compiler already reports the loop as one unit. Where the delay sits is what a user who built a loop on purpose wants to check.
+7. **A feedback loop is one row, with its modules as children,** in the order the loop runs. Its name is "Feedback loop", its number, and its modules: "Feedback loop 1: Multimode Filter, Delay, Mix". Loops are numbered by their place in the outline, from 1. Its description says what breaks the cycle: "Delay inserted from Mix to Multimode Filter" for a delay the compiler put on a cable, "Delay inserted on LFO's modulation of Multimode Filter cutoff" for one it put on an assignment, and "Unit delay: Delay 1" when the user's own unit delay breaks every cycle and nothing was inserted. *Why:* in a loop, "what comes first" has no answer ([Feedback loops](../learn/feedback-loops.md)). Grouping says so, and the compiler already reports the loop as one unit. Where the delay sits is what a user who built a loop on purpose wants to check.
 8. **Heard modules are rows at the top level of the outline. Every module that is not heard is in one section at the end,** a row named "Not heard" with its count, with those modules as its children. With every module heard, there is no section row. A module can be not heard and still run: a scope or a light is shown on screen but sends nothing to the output. *Why:* "what do I hear" is the first question, and a module that is not heard is a common reason for silence. Two groups need no new idea: "heard" means what it says.
 
    **First state:** the Not heard section and every loop row start expanded; module rows start collapsed. *Why:* Down from the summary then walks through every module, which is the scan the outline is for. A module's connections are one Right away.
@@ -123,14 +123,14 @@ A row has a short **name**, read at once, and a **description**, read after it o
 |---|---|---|
 | Summary | "Subtractive. 10 modules, 10 cables, no feedback loops. 2 modules not heard." | None |
 | Not heard section | "Not heard, 2 modules" | None |
-| Module | "SVF. From Saw and Scale. To Amplifier and Scope." | "Filter. Cutoff modulated by LFO. In feedback loop 1." |
+| Module | "Multimode Filter. From Saw and Scale. To Amplifier and Scope." | "Filter. Cutoff modulated by LFO. In feedback loop 1." |
 | Source module | "MIDI Note. Source. To Saw, Envelope 5, and Envelope 7." | Its kind |
 | Output module | "Audio Out. From Amplifier. The output." | Its kind |
-| Loop | "Feedback loop 1: SVF, Delay, Mix" | "Delay inserted from Mix to SVF." |
+| Loop | "Feedback loop 1: Multimode Filter, Delay, Mix" | "Delay inserted from Mix to Multimode Filter." |
 | Connection, input | "In, from Saw out" | Signal type, stereo or mono |
 | Connection, output | "Lowpass, to Amplifier In and Scope In" | Signal type, stereo or mono |
 | Modulation, on a target | "Cutoff, modulated by Envelope 5, 40%" | None |
-| Modulation, on a source | "Modulates SVF cutoff, 40%" | None |
+| Modulation, on a source | "Modulates Multimode Filter cutoff, 40%" | None |
 | Modulation that is off | "Cutoff, modulated by Envelope 5, 40%, off" | None |
 
 ### Rules
@@ -288,7 +288,7 @@ M on the canvas, with no text field focused, moves through the three settings, a
 - [x] A test with a twelve-input mixer checks that its row names three neighbours and "and 9 more", and its connection rows list all twelve.
 - [x] `Ui` harness: Down, Up, Right, Left, Home, End, and letters move as section 5 says, with no screen reader.
 - [x] `Ui` harness: Enter on a module row focuses that tile's first control on the canvas; Escape on the canvas does not return to the outline, and O does, to the same row.
-- [x] `Ui` harness: follow downstream from Saw reaches SVF, and Back returns to Saw, in the outline and on the canvas. On SVF, which feeds Amplifier and Scope, the list opens and Enter picks one.
+- [x] `Ui` harness: follow downstream from Saw reaches Multimode Filter, and Back returns to Saw, in the outline and on the canvas. On Multimode Filter, which feeds Amplifier and Scope, the list opens and Enter picks one.
 - [x] `Ui` harness: a jump to a module inside a collapsed section or loop expands it and focuses the module's row. Enter on an output connection row with two targets opens the list.
 - [x] A test: inside a sub-patch, a port tile whose cables reach the audio output is heard, and one whose cables do not is in Not heard.
 - [x] A test: one LFO output modulating two parameters gives two source-side rows with different UI IDs.
@@ -303,7 +303,7 @@ M on the canvas, with no text field focused, moves through the three settings, a
 - [x] `Ui` harness: with the Auto setting, the map shows while the level overflows the view and hides when it fits; M moves through Auto, Always, and Hidden, and the setting is saved in preferences.
 - [x] `Ui` harness: O on the canvas opens the Outline tab and focuses its first row; Ctrl+Tab reaches it; at the top level, Escape returns to the canvas with the tab still open.
 - [x] `Ui` harness: with an outline row focused, Ctrl+Tab and Ctrl+Shift+Tab move to the next and previous region, and the outline takes neither key (ui-layer.md, section 6, rule 7).
-- [x] `Ui` harness: on the canvas, `]` on a selected Saw selects SVF and centres it, and Cmd+`[` (Ctrl+`[`) returns to Saw. With a German layout, the same physical keys do the same.
+- [x] `Ui` harness: on the canvas, `]` on a selected Saw selects Multimode Filter and centres it, and Cmd+`[` (Ctrl+`[`) returns to Saw. With a German layout, the same physical keys do the same.
 - [x] Inside a sub-patch, the outline shows the inside, with the port tiles as source and output rows, and the summary names the sub-patch and its path.
 - [x] `Ui` harness: Enter on a sub-patch row focuses its tile, Cmd/Ctrl+Enter opens it, and Escape inside goes up to the instance's row.
 - [ ] A VoiceOver check, recorded in the pull request: the summary, a scan of `subtractive.ron`, a jump and Back, Enter to a tile, and what VoiceOver says about a row's level and position (rule 15). Narrator and Orca checks are recorded, or listed as not checked.

@@ -33,6 +33,9 @@ pub struct NotesDraw {
     /// what the module holds now (telemetry.md, Module read-outs). 0 for one
     /// worked out from the settings alone.
     pub readout: usize,
+    /// True to lift the handle off its point, on a module whose notes can be
+    /// too short to show beside it.
+    pub lifted: bool,
 }
 
 /// What a note picture is worked out from: the module's settings, and what

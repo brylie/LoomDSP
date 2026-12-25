@@ -79,13 +79,13 @@ pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCe
 pub use expose_hint::HINT_DELAY;
 pub use frame::FrameCache;
 pub use grid_input::{
-    BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT, KEYS_LEARN_HINT,
-    VALUE_HINT, VALUE_SCROLL_HINT,
+    BARS_GRAB_HINT, BARS_HINT, BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT,
+    KEYS_LEARN_HINT, VALUE_HINT, VALUE_SCROLL_HINT, bar_step,
 };
 pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
 };
-pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP, SCROLLS_TAIL, THUMB_HOVER};
+pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL};
 pub use icons::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
 };
@@ -484,18 +484,25 @@ pub struct ListRequest {
 pub struct CanvasList {
     /// The list's control: the module and the widget's index in its panel.
     pub control: (u32, usize),
-    /// The highlighted option.
+    /// The option each row shows, from the top.
+    pub rows: Vec<usize>,
+    /// The highlighted row.
     pub highlight: usize,
-    /// The first option in view.
+    /// The first row in view.
     pub scroll: usize,
     /// The list's bounds in the window, in logical pixels.
     pub bounds: Rect,
 }
 
 impl CanvasList {
-    /// Where the option at `index` is in the window. One scrolled out of
-    /// view has no height, at the list's nearer edge.
-    pub fn option_bounds(&self, index: usize) -> Rect {
+    /// The option the highlighted row shows.
+    pub fn option(&self) -> usize {
+        self.rows.get(self.highlight).copied().unwrap_or_default()
+    }
+
+    /// Where the row at `index` is in the window. One scrolled out of view
+    /// has no height, at the list's nearer edge.
+    pub fn row_bounds(&self, index: usize) -> Rect {
         let (top, bottom) = (self.bounds.y, self.bounds.y + self.bounds.height);
         let y = top + (index as f32 - self.scroll as f32) * SELECT_ROW_PX;
         let (from, to) = (y.clamp(top, bottom), (y + SELECT_ROW_PX).clamp(top, bottom));
@@ -1617,6 +1624,8 @@ enum Interaction {
         module: u32,
         /// The face's widget index.
         widget: usize,
+        /// The handle, by its place in the face's handles.
+        handle: usize,
         /// Where the pointer was on screen at the last move.
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its
@@ -1777,19 +1786,6 @@ enum ChoiceClick {
     /// A press on a curve's expand mark, which opens its larger view on
     /// release (panel-widgets.md, Larger view).
     OpenLarger(u32, usize),
-}
-
-/// The choice list that is open above the canvas, for the focused control.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct SelectPopup {
-    pub(crate) highlight: usize,
-    /// The app list's generation when the list opened, which a pick in it
-    /// carries ([`crate::AppList::generation`]). 0 for a parameter's list.
-    pub(crate) generation: u64,
-    /// The first row that shows, for a list longer than it can show.
-    pub(crate) scroll: usize,
-    /// Wheel movement that has not yet made a whole row.
-    wheel: f32,
 }
 
 /// The canvas's lasting input state: the camera, what the pointer is on,
@@ -2372,6 +2368,7 @@ impl CanvasInput {
         let list = model.select_popup_bounds(self, Rect::new(Point::ORIGIN, view.size()))?;
         Some(CanvasList {
             control,
+            rows: model.list_rows(control.0, control.1, popup.kept),
             highlight: popup.highlight,
             scroll: popup.scroll,
             bounds: Rect::new(Point::new(canvas.x + list.x, canvas.y + list.y), list.size()),
@@ -2580,7 +2577,7 @@ impl Steps {
     }
 }
 
-/// Modules with a light or meter on screen, at a step where they are drawn:
+/// Modules with a live reading on screen, at a step where it is drawn:
 /// every one but at the header-and-jacks step, where only the focused tile
 /// `full` draws them, so its live values still move.
 fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>) -> Vec<u32> {
@@ -2589,7 +2586,7 @@ fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>)
         .modules()
         .iter()
         .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
-        .filter(|m| m.panel.widgets.iter().any(|w| w.reads_live()) && m.bounds().intersects(visible))
+        .filter(|m| scene.reads_live(m) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
 }

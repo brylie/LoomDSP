@@ -354,9 +354,12 @@ fn placed_modules_stay_and_new_ones_go_below() {
 /// (rule 6).
 #[test]
 fn example_patches_are_placed_cleanly() {
-    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    for entry in std::fs::read_dir(dir).unwrap() {
+    for entry in ["patch-library/patches", "examples/held"]
+        .iter()
+        .flat_map(|f| std::fs::read_dir(dir.join(f)).unwrap())
+    {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|e| e != "ron") {
             continue;
@@ -494,7 +497,7 @@ fn still(modules: usize) -> Generate {
     Generate { modules, moving: false }
 }
 
-/// `--moving` cables one LFO into every SVF's cutoff and puts a Spectrum
+/// `--moving` cables one LFO into every Multimode Filter's cutoff and puts a Spectrum
 /// on every third voice's filter, in the free column of its row, so the
 /// layout keeps every tile apart.
 #[test]
@@ -521,7 +524,7 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
     for svf in &filters {
         assert!(
             graph.cables().any(|(from, to)| from.module == lfo && to.module == *svf),
-            "SVF {svf:?} is moved"
+            "Multimode Filter {svf:?} is moved"
         );
     }
     let spectra = of(display::SPECTRUM.id);
@@ -544,9 +547,12 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
 /// same pairs (patch-library.md, The picture).
 #[test]
 fn the_picture_has_the_modules_of_the_canvas() {
-    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
+    let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut checked = 0;
-    for entry in std::fs::read_dir(folder).unwrap() {
+    for entry in ["patch-library/patches", "examples/held"]
+        .iter()
+        .flat_map(|f| std::fs::read_dir(folder.join(f)).unwrap())
+    {
         let path = entry.unwrap().path();
         if path.extension().is_none_or(|e| e != "ron") {
             continue;

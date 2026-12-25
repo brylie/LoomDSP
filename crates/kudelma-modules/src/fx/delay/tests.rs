@@ -95,7 +95,7 @@ fn a_wobbled_read_stays_inside_its_floor_and_the_buffer() {
                 amount <= depth + 1e-6,
                 "{case}, step {step}: amount {amount}, depth {depth}"
             );
-            let reach = amount * echo::WOBBLE_MOST * rate;
+            let reach = amount * kudelma_dsp::tape::WOBBLE_MOST * rate;
             let heads = delay.sides[0].heads.moving_to();
             let first = heads.used()[0];
             assert!(

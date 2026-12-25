@@ -873,15 +873,15 @@ fn an_exposed_name_that_is_taken_gets_the_tiles_name_in_front() {
     let voice = ModulePath::root().child(1);
     let mut expose = |member, name: &str| hierarchy.expose(graph, &voice, member, &ItemRef::param(name)).unwrap();
     assert_eq!(expose(1, "cutoff"), "Cutoff");
-    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff");
+    assert_eq!(expose(2, "cutoff"), "Multimode Filter 2 Cutoff");
     assert_eq!(expose(5, "Cutoff"), "Part Cutoff");
     assert_eq!(expose(3, "attack"), "Attack", "a free name has no module name");
-    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff", "already there");
+    assert_eq!(expose(2, "cutoff"), "Multimode Filter 2 Cutoff", "already there");
     let definition = hierarchy.definitions.get_mut("voice").unwrap();
     definition.exposed[1].name = "Other".to_string();
-    definition.exposed[2].name = "SVF 4 Cutoff".to_string();
+    definition.exposed[2].name = "Multimode Filter 4 Cutoff".to_string();
     assert_eq!(
         hierarchy.expose(graph, &voice, 4, &ItemRef::param("cutoff")),
-        Ok("SVF 4 Cutoff 2".to_string())
+        Ok("Multimode Filter 4 Cutoff 2".to_string())
     );
 }

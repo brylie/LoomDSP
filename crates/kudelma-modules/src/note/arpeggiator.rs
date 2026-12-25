@@ -9,7 +9,7 @@
 //! note that plays, when its gate length has passed; then the step, which
 //! starts the next note and ends the one before.
 
-use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
+use crate::note::stream::{NoteEdges, NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use crate::steps::{Enter, Input, LaneEntry, Position, Source, StepReader};
 use crate::voice::{LEGATO, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode, assign_port, mode_param, voices_param};
@@ -352,6 +352,38 @@ enum End {
     },
 }
 
+impl End {
+    /// True when the note is over on frame `now`, with the step reader at
+    /// `position`.
+    fn has_passed(self, now: u64, position: Position) -> bool {
+        match (self, position) {
+            (Self::Frame(end), _) => now >= end,
+            (
+                Self::Phase {
+                    from,
+                    entered,
+                    frac,
+                    division,
+                    length,
+                },
+                Position::Cycles { at, .. },
+            ) if at != from => {
+                let start = match (entered, at > from) {
+                    (false, _) => 0.0,
+                    (true, true) => frac,
+                    (true, false) => 1.0 - frac,
+                };
+                let length = f64::from(length);
+                start <= length && start + (at - from).abs() * f64::from(division) >= length
+            }
+            // The phase that times the note is gone: `read` turned to Clock
+            // or Select.
+            (Self::Phase { .. }, Position::Clock(_) | Position::Select(_)) => true,
+            _ => false,
+        }
+    }
+}
+
 /// The Arpeggiator's state, all fixed-size (hard rule 1).
 #[derive(Clone)]
 struct Arpeggiator {
@@ -572,6 +604,26 @@ impl Arpeggiator {
         (held, n)
     }
 
+    /// Takes the keys that a frame's `edges` let go and press, on the first
+    /// `inputs` voices of the note input. A key let go goes first, so one
+    /// pressed again on the same frame is the newest.
+    fn take_keys(&mut self, edges: &NoteEdges, inputs: usize) {
+        for voice in (0..MAX_VOICES).filter(|&v| edges.falls[v]) {
+            self.keys[voice] = None;
+            self.touch();
+        }
+        for voice in (0..inputs).filter(|&v| edges.rises[v]) {
+            let note = self.reader.note(voice);
+            self.order += 1;
+            self.keys[voice] = Some(Key {
+                pitch: note.pitch,
+                velocity: note.velocity,
+                order: self.order,
+            });
+            self.touch();
+        }
+    }
+
     /// The note at the place `count` of the sequence for `pattern` over
     /// `octaves` periods of `period` (a pitch), or `None` with no key down.
     fn next_note(&mut self, pattern: Pattern, octaves: usize, period: f32) -> Option<(f32, f32)> {
@@ -629,20 +681,7 @@ impl Module for Arpeggiator {
             }
             // The keys.
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
-            for voice in (0..MAX_VOICES).filter(|&v| edges.falls[v]) {
-                self.keys[voice] = None;
-                self.touch();
-            }
-            for voice in (0..inputs).filter(|&v| edges.rises[v]) {
-                let note = self.reader.note(voice);
-                self.order += 1;
-                self.keys[voice] = Some(Key {
-                    pitch: note.pitch,
-                    velocity: note.velocity,
-                    order: self.order,
-                });
-                self.touch();
-            }
+            self.take_keys(&edges, inputs);
             // With no key down, or the transport stopped while nothing is on
             // `phase`, the note that plays ends.
             let halted = frame == 0 && stopped && !cabled;
@@ -664,35 +703,10 @@ impl Module for Arpeggiator {
             let division = division.map_or(frame, self.division, |value| {
                 Self::whole_of(Self::DIVISION, value) as u32
             });
-            if let Some(Playing { end: Some(end), .. }) = self.playing {
-                let over = match (end, step_frame.position) {
-                    (End::Frame(end), _) => now >= end,
-                    (
-                        End::Phase {
-                            from,
-                            entered,
-                            frac,
-                            division,
-                            length,
-                        },
-                        Position::Cycles { at, .. },
-                    ) if at != from => {
-                        let start = match (entered, at > from) {
-                            (false, _) => 0.0,
-                            (true, true) => frac,
-                            (true, false) => 1.0 - frac,
-                        };
-                        let length = f64::from(length);
-                        start <= length && start + (at - from).abs() * f64::from(division) >= length
-                    }
-                    // The phase that times the note is gone: `read` turned to
-                    // Clock or Select.
-                    (End::Phase { .. }, Position::Clock(_) | Position::Select(_)) => true,
-                    _ => false,
-                };
-                if over {
-                    self.end_playing();
-                }
+            if let Some(Playing { end: Some(end), .. }) = self.playing
+                && end.has_passed(now, step_frame.position)
+            {
+                self.end_playing();
             }
             let pattern = pattern.map_or(frame, self.pattern, Pattern::from_value);
             let octaves = octaves.map_or(frame, self.octaves, |value| {

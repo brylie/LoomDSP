@@ -3,8 +3,8 @@
 //!
 //! It has the oscillators' own phase, phase cable, and `phase_mod`, but no
 //! `sync` input: the edge fix of hard sync needs a known shape, and a loaded
-//! table has none. A Phase Reset module ahead of the `phase` input restarts
-//! it instead.
+//! table has none. A Phase Generator ahead of the `phase` input restarts it
+//! instead.
 
 use crate::own_phase::{self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase};
 use kudelma_core::{
@@ -23,7 +23,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
     name: "Wavetable",
     category: "Oscillator",
     family: kudelma_core::Family::Sources,
-    description: "Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Reset restarts it.",
+    description: "Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Generator in front of it restarts it.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT],
     outputs: &[PortSpec {
         name: "out",

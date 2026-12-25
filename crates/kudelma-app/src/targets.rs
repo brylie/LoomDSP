@@ -8,7 +8,7 @@
 //! with the `display:` prefix: the Level Meter's `11:out` is its output,
 //! and `11:display:out` is its meter. In the same way `input:NAME` and
 //! `output:NAME` name a port whose name a parameter or an output also has:
-//! the SVF's `4:cutoff` is its knob, and `4:input:cutoff` its input.
+//! the Multimode Filter's `4:cutoff` is its knob, and `4:input:cutoff` its input.
 //! `badge:OUTPUT` names an output's assignment count badge, such as
 //! `5:badge:out`. A display's kind tells apart displays that show the same
 //! thing: the Level Meter's `11:display:out` is its first display, its

@@ -109,7 +109,7 @@ Patch(
         // Heartbeat loop
         PatchCable(from: (3, "end"), to: (4, "trigger")),
         // Chord change every 4 heartbeats, by chance
-        PatchCable(from: (3, "end"), to: (6, "clock")),
+        PatchCable(from: (3, "end"), to: (6, "trigger")),
         PatchCable(from: (6, "wrap"), to: (7, "trigger")),
         PatchCable(from: (7, "a"), to: (8, "trigger")),
         PatchCable(from: (8, "out"), to: (9, "select")),
@@ -142,7 +142,7 @@ Patch(
         PatchCable(from: (25, "out"), to: (26, "pitch")),
         PatchCable(from: (26, "pitch"), to: (27, "pitch")),
         PatchCable(from: (27, "out"), to: (28, "in")),
-        PatchCable(from: (1, "on_bar"), to: (32, "clock")),
+        PatchCable(from: (1, "on_bar"), to: (32, "trigger")),
         PatchCable(from: (32, "wrap"), to: (31, "a")),
         PatchCable(from: (31, "out"), to: (29, "in")),
         PatchCable(from: (29, "out"), to: (28, "level")),

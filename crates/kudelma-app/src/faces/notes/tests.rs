@@ -245,7 +245,7 @@ fn each_module_says_what_it_does() {
         let (value, picture) = shown(module, params);
         (value.line, picture.readout)
     };
-    let cases: [Said; 10] = [
+    let cases: [Said; 11] = [
         (
             &STRUM,
             &[("time", 0.12)],
@@ -290,7 +290,7 @@ fn each_module_says_what_it_does() {
         ),
         (
             &VARIATION,
-            &[("chance", 0.8), ("delay", 0.1), ("scale_steps", 2.0)],
+            &[("chance", 0.8), ("delay", 0.1), ("velocity", 0.0), ("scale_steps", 2.0)],
             "Note Variation. Plays 80% of notes, up to 100 ms late, up to 2 scale steps away. \
              7 of 8 example notes play.",
             "Example: 7 of 8 notes play",
@@ -304,6 +304,12 @@ fn each_module_says_what_it_does() {
         (
             &VARIATION,
             &[],
+            "Note Variation. Plays every note, up to 25% softer.",
+            "Example: 8 of 8 notes play",
+        ),
+        (
+            &VARIATION,
+            &[("velocity", 0.0)],
             "Note Variation. Plays every note.",
             "Example: 8 of 8 notes play",
         ),

@@ -4,7 +4,7 @@ use kudelma_core::{Module, ModuleConfig, ModuleRole};
 
 const RATE: f32 = 48_000.0;
 
-/// A Value Stack with these parameters, as the `Controller` starts one.
+/// A Value Queue with these parameters, as the `Controller` starts one.
 fn store(params: &[(usize, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = VALUE_STACK.role else {
         unreachable!()
