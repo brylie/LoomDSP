@@ -519,7 +519,8 @@ impl PanelValues {
     /// for a display's reading or a control's live dot: the live
     /// generation moves with it, and the steady one does not, so what
     /// follows only steady values does not rebuild while audio plays.
-    pub fn set_live(&mut self, module: u32, widget: usize, value: WidgetValue) {
+    pub fn set_live(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
+        self.keep_sides((module, widget), &mut value);
         if self.values.get(&(module, widget)) != Some(&value) {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
