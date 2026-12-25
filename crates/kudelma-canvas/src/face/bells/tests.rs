@@ -124,3 +124,32 @@ fn the_reduced_step_drops_the_mallet_and_the_tick() {
     build(&layout, &no_tick, true, &style, &mut without);
     assert_eq!(without.len(), full.len() - 1);
 }
+
+/// The played line is dashed in the assignment colour, as long as the set
+/// line, and only while it is given (module-faces.md, The bells form, The
+/// beat).
+#[test]
+fn the_played_line_is_dashed_in_the_assignment_colour() {
+    let style = kudelma_style::DARK;
+    let layout = layout();
+    let dashes = played_line(&layout, 2.0, &style);
+    // The shared dash pattern along the same points as the set line.
+    let points = beat_points(layout.plot, 2.0);
+    assert_eq!(points.len(), POINTS + 1);
+    assert_eq!(dashes.len(), crate::controls::live_dashes(&points, &style).len());
+    assert!(dashes.len() > 10, "{}", dashes.len());
+    assert!(
+        dashes
+            .iter()
+            .all(|shape| shape.fill() == kudelma_ui::paint::packed(style.roles.assignment))
+    );
+    let xs = dashes.iter().map(|shape| shape.rect()[0]);
+    let left = xs.clone().fold(f32::MAX, f32::min);
+    let right = dashes
+        .iter()
+        .map(|shape| shape.rect()[0] + shape.rect()[2])
+        .fold(f32::MIN, f32::max);
+    let plot = layout.plot;
+    assert!(left < plot.x + plot.width * (ACROSS[0] + 0.02));
+    assert!(right > plot.x + plot.width * (ACROSS[1] - 0.05));
+}

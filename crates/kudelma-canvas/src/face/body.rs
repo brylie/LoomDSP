@@ -94,6 +94,11 @@ pub struct BodyLive {
     pub moves: Option<f32>,
     /// The words at the top right: "Rings 0.7 s". Empty before the module has run.
     pub corner: String,
+    /// On a bell whose Beats is modulated, how many times a second its slowest
+    /// pair beats at the value it plays now, which the overlay draws dashed
+    /// over the set beat line; `None` with nothing modulated, or where the two
+    /// are one (module-faces.md, The bells form, The beat).
+    pub played: Option<f32>,
 }
 
 /// The skin in its plot: its middle, and half its width and height, as shares of
@@ -558,7 +563,11 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         return Vec::new();
     };
     if let Some(bells) = &picture.bells {
-        return super::bells::stems(layout, bells, live.swing, style);
+        let mut shapes = super::bells::stems(layout, bells, live.swing, style);
+        if let Some(played) = live.played {
+            shapes.extend(super::bells::played_line(layout, played, style));
+        }
+        return shapes;
     }
     if picture.shape.is_moved() {
         return moved_marks(layout.plot, picture.shape, live, style);

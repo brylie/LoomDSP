@@ -141,6 +141,7 @@ pub(super) fn fill_body(
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
+    (reaches, source): (&Reaches, &mut LiveSource<'_>),
 ) {
     let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
     let face_value = crate::faces::body::value(node.descriptor, face, node);
@@ -161,6 +162,7 @@ pub(super) fn fill_body(
         rattle: now.rattle,
         moves: now.moves,
         corner,
+        played: played_beat(controller, (id, node, face), reaches, source),
     };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
@@ -168,6 +170,24 @@ pub(super) fn fill_body(
         values.set(tile, index, value.clone());
         values.set_body_live(tile, index, live.clone());
     }
+}
+
+/// A bell's slowest pair's rate at the values it plays now, while an enabled
+/// assignment moves its Beats away from the knob's (module-faces.md, The bells
+/// form, The beat).
+fn played_beat(
+    controller: &Controller,
+    (id, node, face): (ModuleId, &kudelma_core::Node, &kudelma_core::FaceSpec),
+    reaches: &Reaches,
+    source: &mut LiveSource<'_>,
+) -> Option<f32> {
+    let kudelma_core::FaceDraw::Body { tones: Some(_), .. } = face.draws else {
+        return None;
+    };
+    let moved =
+        (0..node.params.len()).filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
+    let live = super::live_shape::live_params(controller, (id, node), moved, source)?;
+    crate::faces::body::played_rate(face, node, &live)
 }
 
 /// Sets one contour face's picture, description, and live dot: the
@@ -528,7 +548,14 @@ pub(super) fn fill_any_face(
             return;
         }
         kudelma_core::FaceDraw::Body { .. } => {
-            fill_body(values, controller, hierarchy, (id, node, index, face), readings);
+            fill_body(
+                values,
+                controller,
+                hierarchy,
+                (id, node, index, face),
+                readings,
+                (reaches, &mut *source),
+            );
             return;
         }
         kudelma_core::FaceDraw::Bar(_) => {

@@ -295,3 +295,107 @@ fn a_bells_stems_step_with_reduced_motion() {
     let slots: Vec<u64> = changes.iter().map(|ms| ms / 250).collect();
     assert!(slots.windows(2).all(|pair| pair[0] < pair[1]), "{changes:?}");
 }
+
+/// Bells, with an LFO at `rate` Hz on its Beats, or none at 0, and motion
+/// reduced or not: the app, the module, and its face's widget.
+fn bells_under_lfo(rate: f32, reduced: bool) -> (crate::App, kudelma_core::ModuleId, usize) {
+    bells_lfo_on("beats", rate, reduced)
+}
+
+/// As [`bells_under_lfo`], with the LFO on parameter `param`.
+fn bells_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, kudelma_core::ModuleId, usize) {
+    use crate::Message;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
+    let c = &mut app.session.controller;
+    let bells = c.add_module(&BELLS).unwrap();
+    if rate > 0.0 {
+        let lfo = c.add_module(&kudelma_modules::lfo::LFO).unwrap();
+        c.set(lfo, param!(kudelma_modules::lfo::LFO, "rate"), rate).unwrap();
+        c.add_assignment_named(lfo, "out", bells, param, 0.3).unwrap();
+    }
+    app.commit();
+    if reduced {
+        let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+            crate::preferences::ReducedMotion::On,
+        )));
+    }
+    let _ = app.send(Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(vec![
+        bells.0,
+    ])));
+    let widget = BELLS
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .unwrap();
+    (app, bells, widget)
+}
+
+/// The played rate the face's overlay draws, on each of `frames` frames of 33
+/// ms, with a live frame each, as the window runs them.
+fn played_over(app: &mut crate::App, (id, widget): (kudelma_core::ModuleId, usize), frames: u64) -> Vec<Option<f32>> {
+    let mut tracker = crate::lights::Tracker::default();
+    (0..frames)
+        .map(|_| {
+            app.process(1_584);
+            if let Some(watch) = app.watched_lights() {
+                let readings: Vec<f32> = watch.read().iter().map(|&(_, r)| r).collect();
+                if let Some(change) = tracker.read(&watch.lights, &readings, app.clock.now()) {
+                    tracker.sent(&change);
+                    let _ = app.send(crate::Message::Lights(change.snapshot));
+                }
+            }
+            let _ = app.send(crate::Message::LiveFrame);
+            app.clock.advance(std::time::Duration::from_millis(33));
+            app.session.values.body_live(id.0, widget).and_then(|live| live.played)
+        })
+        .collect()
+}
+
+/// While an LFO moves a bell's Beats, the overlay has the played rate to draw
+/// dashed, and it moves; with nothing on Beats there is none; and the face's
+/// picture stays as it was, so its tile is not built again (module-faces.md, The bells form, The beat).
+#[test]
+fn a_modulated_beats_draws_its_played_line() {
+    let (mut still, id, widget) = bells_under_lfo(0.0, false);
+    assert!(played_over(&mut still, (id, widget), 20).iter().all(Option::is_none));
+    let (mut app, id, widget) = bells_under_lfo(2.0, false);
+    let _ = played_over(&mut app, (id, widget), 4);
+    let face = |app: &crate::App| app.session.values.get(id.0, widget).and_then(|v| v.face.clone());
+    let before = face(&app);
+    let played = played_over(&mut app, (id, widget), 40);
+    assert!(played.iter().any(Option::is_some), "{played:?}");
+    let mut moves: Vec<f32> = played.iter().flatten().copied().collect();
+    moves.dedup();
+    assert!(moves.len() > 10, "it moves with the LFO: {moves:?}");
+    assert!(
+        moves
+            .iter()
+            .all(|&hz| (0.0..).contains(&hz) && hz < 4.0 * 2f32.sqrt() + 1e-3),
+        "{moves:?}"
+    );
+    // The face's picture stays as it was, so its tile is not built again:
+    // the played line is a live value, which the overlay draws.
+    assert!(before.is_some());
+    assert_eq!(face(&app), before, "the picture stays");
+}
+
+/// With motion reduced, the played line steps: it changes at most once in
+/// each 250 ms (module-faces.md, The bells form, Reduced motion).
+#[test]
+fn a_played_line_steps_with_reduced_motion() {
+    let (mut app, id, widget) = bells_under_lfo(2.0, true);
+    let played = played_over(&mut app, (id, widget), 90);
+    let mut changes = Vec::new();
+    let mut last = None;
+    for (n, now) in played.iter().enumerate() {
+        if now.is_some() && *now != last {
+            changes.push(n as u64 * 33);
+        }
+        last = *now;
+    }
+    assert!(changes.len() > 2, "{changes:?}");
+    let slots: Vec<u64> = changes.iter().map(|ms| ms / 250).collect();
+    assert!(slots.windows(2).all(|pair| pair[0] < pair[1]), "{changes:?}");
+}

@@ -29,7 +29,7 @@ const GAP_PER_HZ: f32 = 0.012;
 /// The most of the room to the next tone a pair's gap takes.
 const GAP_MOST: f32 = 0.42;
 /// How tall a stem is at rest, as a share of its height at the widest swing.
-const REST: f32 = 0.55;
+const REST: f32 = 0.35;
 /// The upper mode of a pair, as a share of the lower: the module's mix.
 const UPPER: f32 = 0.6;
 /// The slowest beat the line shows one beat of, in hertz: one beat in fits in
@@ -137,15 +137,36 @@ pub(crate) fn build(layout: &FaceLayout, picture: &BellsPicture, full: bool, sty
             style.surfaces.text_dim,
         ));
     }
-    let points: Vec<Point> = (0..=POINTS)
-        .map(|i| {
-            let share = i as f32 / POINTS as f32;
-            at(plot, from + (to - from) * share, beat_y(picture.beat, share * SECONDS))
-        })
-        .collect();
+    let points = beat_points(plot, picture.beat);
     for pair in points.windows(2) {
         shapes.push(super::chain::segment(pair[0], pair[1], line, style.surfaces.text));
     }
+}
+
+/// The beat line of a slowest pair that beats `hz` times a second, as
+/// [`POINTS`] segments across the plot.
+fn beat_points(plot: Rect, hz: f32) -> Vec<Point> {
+    let [from, to] = ACROSS;
+    (0..=POINTS)
+        .map(|i| {
+            let share = i as f32 / POINTS as f32;
+            at(plot, from + (to - from) * share, beat_y(hz, share * SECONDS))
+        })
+        .collect()
+}
+
+/// The beat line at the rate the module plays now, while its Beats is
+/// modulated: dashed in the assignment colour over the set line, as a
+/// contour's modulated shape is, with as many segments. The overlay draws it,
+/// so a moving value builds no tile again (module-faces.md, The bells form,
+/// The beat).
+pub(crate) fn played_line(layout: &FaceLayout, hz: f32, style: &Style) -> Vec<Shape> {
+    let points = beat_points(layout.plot, hz);
+    let width = style.canvas.controls.live_shape_line;
+    crate::controls::live_dashes(&points, style)
+        .into_iter()
+        .map(|(from, to)| super::chain::segment(from, to, width, style.roles.assignment))
+        .collect()
 }
 
 /// The body on the left, and the mallet's ring touching its edge: wide and

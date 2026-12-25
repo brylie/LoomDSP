@@ -158,6 +158,19 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     }
 }
 
+/// On a bell, how many times a second its slowest pair beats at `live`, the
+/// parameters it plays now, while that differs from the set rate by more than
+/// a thousandth; `None` on any other body, and where the two are one, so no
+/// dashed line shows (module-faces.md, The bells form, The beat).
+pub(crate) fn played_rate(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<f32> {
+    let FaceDraw::Body { tones: Some(tones), .. } = face.draws else {
+        return None;
+    };
+    let slowest = |params: &[f32]| (tones.tones)(params).iter().find_map(|tone| tone.beat).unwrap_or(0.0);
+    let (set, played) = (slowest(&node.params), slowest(live));
+    ((played - set).abs() > 1e-3 * set.max(1.0)).then_some(played)
+}
+
 /// How many places a bell's track has across the plot: enough that the handle
 /// stays under the pointer to within a pixel at the largest face.
 const TRACK: usize = 256;
