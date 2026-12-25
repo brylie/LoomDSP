@@ -1,4 +1,5 @@
 use super::*;
+use kudelma_core::ModuleConfig;
 use kudelma_core::signal::WrapDetector;
 use kudelma_core::testing::run;
 
@@ -20,6 +21,7 @@ fn scaled(multiply: f32, divide: f32, cycles: usize, block: usize, reset: &[f32]
     m.set_param(1, divide);
     m.reset();
     let mut out = vec![0.0; frames];
+    let mut fired = vec![0.0; frames];
     for start in (0..frames).step_by(block) {
         let end = (start + block).min(frames);
         run(
@@ -27,7 +29,7 @@ fn scaled(multiply: f32, divide: f32, cycles: usize, block: usize, reset: &[f32]
             48_000.0,
             &[&phase[start..end], &reset_in[start..end]],
             &[true, false],
-            &mut [&mut out[start..end]],
+            &mut [&mut out[start..end], &mut fired[start..end]],
             &[],
         );
     }

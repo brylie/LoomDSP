@@ -629,3 +629,30 @@ fn state_machines_lamps_say_their_states() {
     let want: Vec<String> = (1..=8).map(|state| format!("State {state}")).collect();
     assert_eq!(said, want);
 }
+
+/// Every face handle in the registry has a title for its hover text, an
+/// envelope's too, whose boxes draw no label, and no two handles of a face
+/// share one (module-faces.md, Handles that overlap).
+#[test]
+fn every_face_handle_has_a_title_of_its_own() {
+    let mut envelope = Vec::new();
+    for d in kudelma_modules::registry().iter() {
+        let panel = panel_view(d);
+        for (index, widget) in panel.widgets.iter().enumerate() {
+            let WidgetViewKind::Face(face) = &widget.kind else {
+                continue;
+            };
+            let mut titles = Vec::new();
+            for handle in 0..face.handles.len() {
+                let title = panel.handle_title(index, handle).expect("a handle's title");
+                assert!(!title.trim().is_empty(), "{}: handle {handle}", d.id);
+                assert!(!titles.contains(&title), "{}: two called {title}", d.id);
+                titles.push(title);
+            }
+            if d.id == kudelma_modules::env::ENVELOPE.id {
+                envelope = titles.iter().map(ToString::to_string).collect();
+            }
+        }
+    }
+    assert_eq!(envelope, ["Delay", "Attack", "Hold", "Decay", "Sustain", "Release"]);
+}

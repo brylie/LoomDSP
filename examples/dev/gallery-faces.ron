@@ -14,7 +14,7 @@ Patch(
         PatchModule(id: 3, kind: "core.math.divide@1", position: Some((840.0, 0.0))),
         PatchModule(id: 4, kind: "core.mod.lfo@1", label: Some("Slow"), params: {"rate": 0.5}, position: Some((1260.0, 0.0))),
         PatchModule(id: 5, kind: "core.phase.ratio@1", params: {"multiply": 3.0, "divide": 2.0}, position: Some((0.0, 440.0))),
-        PatchModule(id: 6, kind: "core.phase.trigger@1", position: Some((420.0, 440.0))),
+        PatchModule(id: 6, kind: "core.phase.generator@1", position: Some((420.0, 440.0))),
         PatchModule(id: 7, kind: "core.gate.euclidean@1", params: {"steps": 16.0, "hits": 5.0}, position: Some((840.0, 440.0))),
         PatchModule(id: 8, kind: "core.clock.transport@1", position: Some((0.0, 1660.0))),
     ],

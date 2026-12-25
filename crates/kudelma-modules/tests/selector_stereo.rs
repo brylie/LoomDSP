@@ -49,19 +49,10 @@ fn patch(controller: &mut Controller) -> (ModuleId, ModuleId) {
         first.get_or_insert(source);
     }
     let phase = controller.add_module(&phase::PHASE).unwrap();
-    let fired = controller.add_module(&phase::PHASE_TRIGGER).unwrap();
     controller
         .connect_ports(
             phase,
-            output!(phase::PHASE, "phase"),
-            fired,
-            input!(phase::PHASE_TRIGGER, "phase"),
-        )
-        .unwrap();
-    controller
-        .connect_ports(
-            fired,
-            output!(phase::PHASE_TRIGGER, "trigger"),
+            output!(phase::PHASE, "trigger"),
             selector,
             input!(route::SELECTOR, "clock"),
         )
@@ -216,19 +207,10 @@ fn a_stereo_distributor_sends_both_sides_to_the_same_output() {
         )
         .unwrap();
     let phase = controller.add_module(&phase::PHASE).unwrap();
-    let fired = controller.add_module(&phase::PHASE_TRIGGER).unwrap();
     controller
         .connect_ports(
             phase,
-            output!(phase::PHASE, "phase"),
-            fired,
-            input!(phase::PHASE_TRIGGER, "phase"),
-        )
-        .unwrap();
-    controller
-        .connect_ports(
-            fired,
-            output!(phase::PHASE_TRIGGER, "trigger"),
+            output!(phase::PHASE, "trigger"),
             distributor,
             input!(route::DISTRIBUTOR, "clock"),
         )

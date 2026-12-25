@@ -59,9 +59,9 @@ When the triggers mark the end of something, such as the ends of loops, make the
 
 A reset goes back to the first step and does not fire **Wrap**. When a trigger comes on the same frame as a reset, the reset comes first, so that trigger is the first one after it.
 
-## Wrap, not Phase Trigger, for one or two steps
+## Wrap, not a phase's trigger, for one or two steps
 
-A [Phase Trigger](core.phase.trigger.md) on **Phase** fires on each wrap for three steps or more. With two steps the phase goes between 0 and 0.5, which is too small a jump to be a wrap. With one step it is always 0. Phase Scale counts wraps the same way, so it sees none either. Use **Wrap**, which always works.
+The **Trigger** of a [Phase](core.phase.generator.md) that follows **Phase** fires on each wrap for three steps or more. With two steps the phase goes between 0 and 0.5, which is too small a jump to be a wrap. With one step it is always 0. Phase Scale counts wraps the same way, so it sees none either. Use **Wrap**, which always works.
 
 ## Example patch
 

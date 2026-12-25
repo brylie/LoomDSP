@@ -60,11 +60,11 @@ Add, Subtract, Divide, Clamp, the constants, Scale, Convert, Macro, and Phase Wr
 
 ## The phase ring: where a cycle is
 
-Phase, Clock, Transport, the phase modules, Phase Trigger, and Euclidean Rhythm draw a **phase ring**: a phase is a place in a cycle, from 0 to 1, so the face draws it as a clock's hand, from 0 at the top, clockwise, with an arc filled from 0 to the hand. Background: [Phase and cycles](phase-and-cycles.md).
+Phase, Clock, Transport, the phase modules, and Euclidean Rhythm draw a **phase ring**: a phase is a place in a cycle, from 0 to 1, so the face draws it as a clock's hand, from 0 at the top, clockwise, with an arc filled from 0 to the hand. Background: [Phase and cycles](phase-and-cycles.md).
 
 - **One ring or two.** A module that makes a phase, as Phase or Clock does, draws one ring: the phase it makes. A module that changes a phase, as Phase Scale or Phase Shift does, draws two: the phase it reads outside, thin and light, and the phase it makes inside, thick and full violet. The two differ by width and lightness, not by a second colour.
 - **Where a phase comes from.** A phase input with no cable reads the transport's bar phase, so its ring turns once a bar, and the spoken line says "input: bar phase". Clock's and Transport's phases are the transport's too, so they are never called "own phase": that is an oscillator's free phase.
-- **Events on the ring.** Phase Trigger fires each time its phase wraps, so it marks the top of its ring in Gate yellow and lights the lamp in the middle when it fires. Euclidean Rhythm marks each of its steps round the ring, hits filled and rests hollow, and lights the step it is on in white, keeping a yellow centre on a hit and a dark one on a rest, so its colour is never the only way to tell.
+- **Events on the ring.** Euclidean Rhythm marks each of its steps round the ring, hits filled and rests hollow, and lights the step it is on in white, keeping a yellow centre on a hit and a dark one on a rest, so its colour is never the only way to tell.
 - **Where two phases meet.** Phase Scale at 3 over 2 runs three cycles while its input runs two, so both are at 0 together every 2 input cycles: every 2 bars on the bar phase. Its spoken line says so.
 - **With reduced motion,** a ring the transport drives moves once per beat, so it ticks like a clock's second hand on the beat instead of sweeping. A ring whose cycle is a beat or shorter would seem to stand still that way, so it steps every 250 ms, as every other ring does. So does every ring when a beat is shorter than 250 ms, such as at 300 BPM in 4/4: once per beat would move more often than reduced motion allows. A beat is the note value of the time signature's bottom number, so an eighth note in 6/8.
 

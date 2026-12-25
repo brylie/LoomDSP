@@ -285,6 +285,9 @@ pub struct ExposedRow {
     pub row: ParamRow,
     /// True for a select's Member control, which cannot be unexposed.
     pub member: bool,
+    /// The name of the whole crossing grid the row is a part of, if any:
+    /// the rows go under its heading, each showing only its crossing.
+    pub grid: Option<String>,
 }
 
 /// What the Expose button calls the patch's own surface (panels.md, Adding
@@ -898,7 +901,7 @@ impl App {
                     }
                 })
                 .map_or_else(own, |parent| parent.with(kind.key()).with(exposed.name.as_str())),
-            None => ids::row(tile, kind, &exposed.name),
+            None => ids::exposed_row(tile, exposed),
         })
     }
 
@@ -1626,7 +1629,7 @@ impl App {
                             self.param_row(&names, target.module.0, target.index, &target.spec, exposure, false)?;
                         // On this tile the row is the exposed item,
                         // not the inner module's parameter.
-                        row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
+                        row.ui = ids::exposed_row(id, exposed);
                         if let Some(hover) = &exposed.hover {
                             row.description = hover.clone().into();
                         }
@@ -1639,6 +1642,7 @@ impl App {
                             member,
                             module: target.module.0,
                             label,
+                            grid: exposed.grid.as_ref().map(|grid| grid.name.clone()),
                             own: ExposureRow {
                                 module: id,
                                 index,
@@ -1679,7 +1683,7 @@ impl App {
                     add: None,
                     displays: self.surface_displays(id, &ids::panel(id)),
                     resets_clip: self.resets_clip(ModuleId(id)),
-                    grid_note: exposure::grid_note(hierarchy, ModuleId(id)),
+                    grid_note: exposure::grid_note(graph, hierarchy, ModuleId(id)),
                 });
             }
             Some(kudelma_patch::Tile::Slot(_)) => {

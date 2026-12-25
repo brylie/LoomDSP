@@ -3,7 +3,7 @@
 //! cells draw them.
 
 use kudelma_canvas::{CrossingCell, CrossingsValue, CrossingsView};
-use kudelma_core::{CrossingSpec, ModuleDescriptor, Node, WidgetKind};
+use kudelma_core::{CrossingSpec, ModuleDescriptor, ModuleId, Node, WidgetKind};
 
 /// The view of a crossing grid: its size, its headings from the ports'
 /// labels, and each crossing's name from its level's label.
@@ -23,6 +23,40 @@ pub fn view(d: &ModuleDescriptor, spec: &CrossingSpec) -> CrossingsView {
             .iter()
             .map(|cell| bound(d, cell.level).map_or_else(|| cell.level.to_string(), |p| d.params[p].label.to_string()))
             .collect(),
+        on_surface: false,
+    }
+}
+
+/// The value a crossing grid of the module `id` shows: its cells from
+/// [`value`], each level's modulation from `reaches`, and the live level of
+/// one an assignment moves from `source`. A grid on a surface shows the
+/// value of the module inside, so both sides draw the same.
+pub(crate) fn grid_value(
+    controller: &kudelma_core::Controller,
+    reaches: &std::collections::BTreeMap<(kudelma_core::ModuleId, usize), Vec<crate::modulation::Reach>>,
+    source: &mut crate::scene::LiveSource<'_>,
+    (id, node): (kudelma_core::ModuleId, &Node),
+    spec: &CrossingSpec,
+) -> kudelma_canvas::WidgetValue {
+    let d = node.descriptor;
+    kudelma_canvas::WidgetValue {
+        crossings: Some(value(d, node, spec, &mut |p, gain| {
+            let all = reaches.get(&(id, p)).map_or(&[][..], Vec::as_slice);
+            let modulated = all.iter().any(|r| r.enabled);
+            let reach = match crate::modulation::mark(WidgetKind::Knob, &d.params[p], gain, all) {
+                kudelma_canvas::ModulationMark::Range { low, high } => Some((low, high)),
+                _ => None,
+            };
+            let live = modulated.then(|| source.position(controller, id, p)).flatten();
+            let assignments_off = !all.is_empty() && !modulated;
+            Modulation {
+                modulated,
+                assignments_off,
+                reach,
+                live,
+            }
+        })),
+        ..kudelma_canvas::WidgetValue::default()
     }
 }
 
@@ -107,14 +141,16 @@ pub fn passes(
 /// counts them.
 const NAMED: usize = 6;
 
-/// A tile's spoken line for a crossing grid: its name, "Turned 1." while
-/// turned, then the crossings that pass, by input and then by the output
-/// each feeds now: "Matrix. Turned 1. In 1 to out 2, in 2 to out 3." Past
-/// six it counts them, "9 open crossings.", and with none it says "Nothing
+/// A crossing grid's spoken line: `name`, "Turned 1." while turned, then
+/// the crossings that pass, by input and then by the output each feeds
+/// now: "Matrix. Turned 1. In 1 to out 2, in 2 to out 3." Past six it
+/// counts them, "9 open crossings.", and with none it says "Nothing
 /// passes." Open means not muted and set above 0. It reads the settings
 /// and the rotation a fade reaches, never the sound (panel-widgets.md,
-/// Crossing grid, Screen reader).
-pub fn spoken_line(d: &ModuleDescriptor, node: &Node, spec: &CrossingSpec, rotation: usize) -> String {
+/// Crossing grid, Screen reader). The Matrix's own tile names it by the
+/// module's name, a surface by the grid's name there, so both lines come
+/// from this one function and cannot drift apart.
+pub fn spoken_line(name: &str, d: &ModuleDescriptor, node: &Node, spec: &CrossingSpec, rotation: usize) -> String {
     fn label(ports: &[kudelma_core::PortSpec], name: &'static str) -> &'static str {
         ports
             .iter()
@@ -134,7 +170,7 @@ pub fn spoken_line(d: &ModuleDescriptor, node: &Node, spec: &CrossingSpec, rotat
         open.push((row, column));
     }
     open.sort_unstable();
-    let mut line = format!("{}.", d.name);
+    let mut line = format!("{name}.");
     if !rotation.is_multiple_of(across) {
         line.push_str(&format!(" Turned {}.", rotation % across));
     }
@@ -209,23 +245,55 @@ impl crate::App {
     pub(crate) fn crossing_sources(&self) -> Vec<kudelma_core::OutputRef> {
         let graph = self.session.controller.graph();
         let mut sources = Vec::new();
-        for tile in self.visible_owners() {
-            let Some(node) = graph.node(kudelma_core::ModuleId(tile)) else {
+        for (module, spec) in self
+            .grids_on_screen()
+            .into_iter()
+            .map(|(_, _, module, spec)| (module, spec))
+        {
+            let Some(node) = graph.node(module) else {
                 continue;
             };
-            for spec in grids(node.descriptor) {
-                for row in spec.rows {
-                    let Some(port) = node.descriptor.inputs.iter().position(|p| p.name == *row) else {
-                        continue;
-                    };
-                    sources.extend(graph.source_of(kudelma_core::InputRef {
-                        module: kudelma_core::ModuleId(tile),
-                        port,
-                    }));
-                }
+            for row in spec.rows {
+                let Some(port) = node.descriptor.inputs.iter().position(|p| p.name == *row) else {
+                    continue;
+                };
+                sources.extend(graph.source_of(kudelma_core::InputRef { module, port }));
             }
         }
         sources
+    }
+
+    /// Every crossing grid on screen: its tile, its widget there, the
+    /// module whose grid it is, and the grid. A grid on a surface is the
+    /// grid of the module inside (panel-widgets.md, Crossing grid, Exposed
+    /// on a surface).
+    fn grids_on_screen(&self) -> Vec<(u32, usize, kudelma_core::ModuleId, &'static CrossingSpec)> {
+        let graph = self.session.controller.graph();
+        let hierarchy = &self.session.hierarchy;
+        let mut out = Vec::new();
+        for tile in self.visible_owners() {
+            let id = kudelma_core::ModuleId(tile);
+            match graph.node(id) {
+                Some(node) => {
+                    for (index, widget) in node.descriptor.panel.widgets.iter().enumerate() {
+                        if let WidgetKind::Crossings { spec } = widget.kind {
+                            out.push((tile, index, id, spec));
+                        }
+                    }
+                }
+                None => {
+                    for (item, _) in hierarchy.exposed_items(id) {
+                        let Some((module, spec)) = hierarchy.grid_at(graph, id, item) else {
+                            continue;
+                        };
+                        if let Some(widget) = hierarchy.surface_map(id).widget(item) {
+                            out.push((tile, widget, module, spec));
+                        }
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// Puts the bar of what passes each crossing now in the grids on
@@ -234,39 +302,54 @@ impl crate::App {
     pub(crate) fn fill_crossing_meters(&mut self) {
         let graph = self.session.controller.graph();
         let mut updates = Vec::new();
-        for tile in self.visible_owners() {
-            let Some(node) = graph.node(kudelma_core::ModuleId(tile)) else {
+        // A surface's lines, one for each grid on it, in reading order.
+        let mut surfaces: std::collections::BTreeMap<u32, std::collections::BTreeMap<usize, String>> =
+            std::collections::BTreeMap::new();
+        for (tile, index, module, spec) in self.grids_on_screen() {
+            let Some(node) = graph.node(module) else {
                 continue;
             };
             let d = node.descriptor;
-            for (index, widget) in d.panel.widgets.iter().enumerate() {
-                let WidgetKind::Crossings { spec } = widget.kind else {
-                    continue;
-                };
-                let level = |port: usize| {
-                    let output = graph.source_of(kudelma_core::InputRef {
-                        module: kudelma_core::ModuleId(tile),
-                        port,
-                    })?;
-                    let probe = self.session.engine.live.probe(output)?;
-                    let level = self.session.meter_levels.get(&probe).copied().unwrap_or_default();
-                    // A stereo source shows its louder side.
-                    Some(level.right.map_or(level.rms, |(rms, _)| level.rms.max(rms)))
-                };
-                let read = |read: usize| self.session.lights.get(&(tile, index, read)).copied();
-                let turn = spec.turns.map_or_else(kudelma_canvas::CrossingTurn::default, |_| {
-                    let rotation = read(0).unwrap_or(0.0).round().max(0.0) as usize;
-                    kudelma_canvas::CrossingTurn {
-                        rotation,
-                        fading: read(1).map_or(rotation, |fading| fading.round().max(0.0) as usize),
-                        mix: read(2).unwrap_or(1.0),
-                    }
-                });
+            // A surface reads the turn under its own widget.
+            let own = module.0 == tile;
+            let level = |port: usize| {
+                let output = graph.source_of(kudelma_core::InputRef { module, port })?;
+                let probe = self.session.engine.live.probe(output)?;
+                let level = self.session.meter_levels.get(&probe).copied().unwrap_or_default();
+                // A stereo source shows its louder side.
+                Some(level.right.map_or(level.rms, |(rms, _)| level.rms.max(rms)))
+            };
+            let read = |read: usize| self.session.lights.get(&(tile, index, read)).copied();
+            let turn = spec.turns.map_or_else(kudelma_canvas::CrossingTurn::default, |_| {
+                let rotation = read(0).unwrap_or(0.0).round().max(0.0) as usize;
+                kudelma_canvas::CrossingTurn {
+                    rotation,
+                    fading: read(1).map_or(rotation, |fading| fading.round().max(0.0) as usize),
+                    mix: read(2).unwrap_or(1.0),
+                }
+            });
+            if own {
                 self.session
                     .values
-                    .set_spoken(tile, spoken_line(d, node, spec, turn.rotation));
-                updates.push((tile, index, passes(d, node, spec, &level), turn));
+                    .set_spoken(tile, spoken_line(d.name, d, node, spec, turn.rotation));
+            } else {
+                // Named as the player named it on the surface.
+                let name = crate::surface::widget_name(graph, &self.session.hierarchy, tile, index);
+                let line = spoken_line(name.as_deref().unwrap_or(d.name), d, node, spec, turn.rotation);
+                surfaces.entry(tile).or_default().insert(index, line);
             }
+            updates.push((tile, index, passes(d, node, spec, &level), turn));
+        }
+        // A surface's description ends with each grid's line (panel-
+        // widgets.md, Crossing grid, Exposed on a surface). A surface with
+        // no grid left has none.
+        for tile in self.visible_owners() {
+            if self.session.controller.graph().node(ModuleId(tile)).is_some() {
+                continue;
+            }
+            let lines = surfaces.remove(&tile).unwrap_or_default();
+            let line = lines.into_values().collect::<Vec<_>>().join(" ");
+            self.session.values.set_spoken(tile, line);
         }
         for (tile, widget, passes, turn) in updates {
             let Some(value) = self.session.values.get(tile, widget) else {
@@ -394,12 +477,4 @@ pub fn cell_of(d: &ModuleDescriptor, widget: usize, name: &str) -> Option<usize>
 /// binds its parameter (scene.rs, `widget_kind`).
 fn bound(d: &ModuleDescriptor, name: &str) -> Option<usize> {
     d.params.iter().position(|p| p.name == name)
-}
-
-/// The crossing grids of a module's panel.
-fn grids(d: &ModuleDescriptor) -> impl Iterator<Item = &'static CrossingSpec> {
-    d.panel.widgets.iter().filter_map(|widget| match widget.kind {
-        WidgetKind::Crossings { spec } => Some(spec),
-        _ => None,
-    })
 }

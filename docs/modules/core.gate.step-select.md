@@ -65,7 +65,7 @@ Use two, and a third to choose between them. For 16 steps:
 
 ## A reversed phase
 
-A phase that runs backward reaches each step from above. At the exact edge between two steps it can be on the lower one for a moment. Through [Phase Reverse](core.phase.reverse.md), a count can be one step lower than you expect for the same reason.
+A phase that runs backward reaches each step from above. At the exact edge between two steps it can be on the lower one for a moment. Through [Phase Mirror](core.phase.mirror.md) at a **Turn** of 0%, a count can be one step lower than you expect for the same reason.
 
 ## Example patch
 

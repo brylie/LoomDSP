@@ -47,7 +47,8 @@ pub use arrange::RemovedParts;
 pub mod behind;
 mod collapse;
 mod exposed;
-mod grids;
+pub(crate) mod grids;
+mod held_widgets;
 pub use exposed::{ItemIndex, shown_item};
 pub(crate) use grids::grid_params;
 mod library;
@@ -334,6 +335,9 @@ pub struct Hierarchy {
     surfaces: Surfaces,
     /// What the last edit has to say of panels it outgrew.
     panel_notes: panels::PanelNotes,
+    /// The widgets of grids that cannot be drawn, set aside from their
+    /// panels until the patch is written.
+    held_widgets: held_widgets::HeldWidgets,
     ports: BTreeMap<ModulePath, Port>,
     /// The slot tiles, by path (sub-patches.md, Slots).
     slots: BTreeMap<ModulePath, SlotState>,
@@ -402,6 +406,7 @@ impl Hierarchy {
             instances: Stamped::new(BTreeMap::new()),
             surfaces: Surfaces::default(),
             panel_notes: panels::PanelNotes::default(),
+            held_widgets: held_widgets::HeldWidgets::default(),
             ports: BTreeMap::new(),
             slots: BTreeMap::new(),
             links: links::LinkSet::default(),

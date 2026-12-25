@@ -52,9 +52,8 @@ fn filled(shapes: &[Shape], colour: Color) -> usize {
 
 /// Each form draws what Which phase ring is which gives it: two tracks for
 /// two rings, one for one; a ring of step marks, hits in Gate yellow and
-/// rests hollow; a Gate-yellow fire mark at the wrap; and, live, a white
-/// hand on each ring, the step it is on in white, and the lamp in the
-/// light colours (G18 to G21).
+/// rests hollow; and, live, a white hand on each ring and the step it is on
+/// in white (G18 to G21).
 #[test]
 fn each_ring_has_its_form() {
     let style = &kudelma_style::DARK;
@@ -86,15 +85,6 @@ fn each_ring_has_its_form() {
         "three hits and the three lines that join them"
     );
     assert_eq!(filled(&euclid, style.surfaces.control_edge), 5, "five rests, small");
-    let trigger = RingPicture {
-        reads: true,
-        trigger: true,
-        ..RingPicture::default()
-    };
-    let mut fire = Vec::new();
-    build(&layout(false), &trigger, true, style, &mut fire);
-    assert_eq!(filled(&fire, style.roles.gate), 1, "the fire mark");
-
     let now = style.faces.now;
     let live = RingLive {
         outer: Some(0.25),
@@ -170,16 +160,10 @@ fn each_ring_has_its_form() {
             assert!(apart >= 2.0 - 1e-3, "{current}: {apart} px from step {neighbour}");
         }
     }
-    let lit = RingLive {
-        lamp: 1.0,
-        ..RingLive::default()
-    };
-    let lamp = marks(&layout(false), &trigger, &lit, true, style);
-    assert_eq!(filled(&lamp, style.light(1.0)), 1, "the lamp, lit");
 }
 
 /// At the Reduced step a ring draws its main mark only: a two-ring face its
-/// output ring's track, arc, and hand, and no step marks or lamp (rule 7).
+/// output ring's track, arc, and hand, and no step marks (rule 7).
 #[test]
 fn at_the_reduced_step_a_ring_draws_its_main_mark_only() {
     let style = &kudelma_style::DARK;
@@ -219,48 +203,6 @@ fn a_shift_handle_sits_between_the_rings_at_its_phase() {
         "a quarter turn is at the right"
     );
     assert!(layout.handle_target(shift_place(0.25)).contains(right));
-}
-
-/// At its smallest size Phase Trigger's lamp stays inside the ring's inner
-/// edge, at most 40% of it, so the track, arc, and hand stay in view; on a
-/// larger face it is the board's 16 px radius (#947 Checkpoint B review,
-/// item 3).
-#[test]
-fn the_lamp_stays_inside_the_ring_at_the_smallest_size() {
-    let style = &kudelma_style::DARK;
-    let picture = RingPicture {
-        reads: true,
-        trigger: true,
-        ..RingPicture::default()
-    };
-    let lit = RingLive {
-        lamp: 1.0,
-        ..RingLive::default()
-    };
-    let smallest = sized(false, Some(style.faces.min.phase_ring_one), (4, 4));
-    let shapes = marks(&smallest, &picture, &lit, true, style);
-    let lamp = shapes
-        .iter()
-        .find(|s| s.fill() == kudelma_ui::paint::packed(style.light(1.0)))
-        .expect("the lamp");
-    let (centre, side) = place(lamp);
-    let plot = smallest.plot;
-    let outer = plot.width.min(plot.height) * 0.5 - OUTPUT_WIDTH * 0.5;
-    let edge = outer - style.faces.ring.input_width * 0.5;
-    assert!(
-        {
-            let d = centre - plot.center();
-            d.x.hypot(d.y)
-        } < 1e-3,
-        "in the middle"
-    );
-    assert!(
-        side * 0.5 <= edge * 0.4 + 1e-3,
-        "{} against an edge of {edge}",
-        side * 0.5
-    );
-    let large = sized(false, Some(200.0), (11, 11));
-    assert_eq!(lamp_radius(&large, &picture), style.faces.ring.lamp);
 }
 
 /// A ring's "voice 1" sits beside the output's hand, on the hand's side,

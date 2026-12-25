@@ -42,15 +42,21 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("note/hold.rs", &[("HOLD", &note::HOLD)]),
     ("note/repeat.rs", &[("REPEAT", &note::REPEAT)]),
     (
+        "phase/cycle.rs",
+        &[
+            ("SCALE", &phase::SCALE),
+            ("SHIFT", &phase::SHIFT),
+            ("WARP", &phase::WARP),
+            ("MIRROR", &phase::MIRROR),
+            ("SPLIT", &phase::SPLIT),
+        ],
+    ),
+    (
         "phase.rs",
         &[
-            ("PHASE", &phase::PHASE),
-            ("PHASE_TRIGGER", &phase::PHASE_TRIGGER),
             ("WRAP", &phase::WRAP),
             ("SCALE", &phase::SCALE),
-            ("RESET", &phase::RESET),
             ("SHIFT", &phase::SHIFT),
-            ("REVERSE", &phase::REVERSE),
         ],
     ),
     ("phase/span.rs", &[("SPAN", &phase::SPAN)]),

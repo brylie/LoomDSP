@@ -446,20 +446,12 @@ pub enum RingForm {
         running: Option<&'static str>,
     },
     /// Two rings: the phase input outside, the output phase inside (Phase
-    /// Mirror, Phase Reset, Phase Reverse, Phase Scale, Phase Shift).
+    /// Mirror, Phase Scale, Phase Shift).
     Two {
         /// The phase input.
         input: &'static str,
         /// The output phase.
         output: &'static str,
-    },
-    /// One ring of the phase it reads, with a fire mark at the wrap and a
-    /// lamp in the middle that lights when it fires (Phase Trigger; G20).
-    Trigger {
-        /// The phase input.
-        input: &'static str,
-        /// The display value its lamp reads.
-        fired: &'static str,
     },
     /// One ring of steps: hits, rests, and the step it is on (Euclidean
     /// Rhythm; G21). In Phase mode the hand is the input's phase; in Clock
@@ -481,7 +473,7 @@ impl RingForm {
     pub fn input(&self) -> Option<&'static str> {
         match *self {
             Self::One { .. } => None,
-            Self::Two { input, .. } | Self::Trigger { input, .. } | Self::Euclid { input, .. } => Some(input),
+            Self::Two { input, .. } | Self::Euclid { input, .. } => Some(input),
         }
     }
 
@@ -489,7 +481,7 @@ impl RingForm {
     pub fn output(&self) -> Option<&'static str> {
         match *self {
             Self::One { output, .. } | Self::Two { output, .. } => Some(output),
-            Self::Trigger { .. } | Self::Euclid { .. } => None,
+            Self::Euclid { .. } => None,
         }
     }
 

@@ -101,20 +101,12 @@ fn each_mode_adds_its_latency() {
             let mut parts = engine(mode, sample_rate);
             let c = &mut parts.controller;
             let phase = c.add_module(&phase::PHASE).unwrap();
-            let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
             let scale = c.add_module(&level::SCALE).unwrap();
             c.set(phase, param!(phase::PHASE, "octave"), -5.0).unwrap();
             c.set(scale, param!(level::SCALE, "factor"), 0.5).unwrap();
             c.connect_ports(
                 phase,
-                output!(phase::PHASE, "phase"),
-                trigger,
-                input!(phase::PHASE_TRIGGER, "phase"),
-            )
-            .unwrap();
-            c.connect_ports(
-                trigger,
-                output!(phase::PHASE_TRIGGER, "trigger"),
+                output!(phase::PHASE, "trigger"),
                 scale,
                 input!(level::SCALE, "in"),
             )
