@@ -128,6 +128,9 @@ impl CanvasModel<'_> {
             self.style.surfaces.text,
             clip,
         ));
+        if beat.is_empty() {
+            return;
+        }
         painter.text(&one_line(
             &beat,
             // At the badge's size, as the label's is quantised.

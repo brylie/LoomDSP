@@ -534,6 +534,20 @@ fn a_level_history_needs_an_output_and_a_real_condition() {
     static NOT_A_CHOICE: [Widget; 1] = [Widget::level_history(0, 0, "out").shown_when("cutoff", &[1])];
     static NO_SUCH_CHOICE: [Widget; 1] = [Widget::level_history(0, 0, "out").shown_when("view", &[2])];
     static ON_A_CONTROL: [Widget; 1] = [Widget::knob(0, 0, "cutoff").shown_when("view", &[1])];
+    // A second condition is checked as the first is.
+    const fn either(param: &'static str, choices: &'static [u32]) -> Widget {
+        Widget {
+            shown_when: Some(ShownWhen {
+                param: "view",
+                choices: &[1],
+                or: Some((param, choices)),
+            }),
+            ..Widget::level_history(0, 0, "out")
+        }
+    }
+    static GOOD_OR: [Widget; 1] = [either("view", &[0])];
+    static OR_NO_MODE: [Widget; 1] = [either("nothing", &[1])];
+    static OR_NO_SUCH_CHOICE: [Widget; 1] = [either("view", &[2])];
     let descriptor = |widgets| ModuleDescriptor {
         params: &PARAMS,
         outputs: &OUTPUTS,
@@ -541,7 +555,16 @@ fn a_level_history_needs_an_output_and_a_real_condition() {
         ..NAMED
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
-    for bad in [&NO_OUTPUT, &NO_MODE, &NOT_A_CHOICE, &NO_SUCH_CHOICE, &ON_A_CONTROL] {
+    assert!(descriptor(&GOOD_OR).check_panel().is_ok());
+    for bad in [
+        &NO_OUTPUT,
+        &NO_MODE,
+        &NOT_A_CHOICE,
+        &NO_SUCH_CHOICE,
+        &ON_A_CONTROL,
+        &OR_NO_MODE,
+        &OR_NO_SUCH_CHOICE,
+    ] {
         assert!(descriptor(bad).check_panel().is_err());
     }
     let shown = descriptor(&GOOD);
@@ -805,6 +828,14 @@ fn the_registry_refuses_each_bad_face() {
         Widget::select(3, 4, "pick"),
     ];
     refused(&PICK, &PICK_PANEL, 7, "gives each choice a place");
+    // A handle on a button, whose value goes back by itself.
+    static HOLD: [ParamSpec; 3] = [GAIN, CUTOFF, param("hold", 0.0, 1.0, 0.0, "").integer().transient()];
+    static HOLD_FACE: FaceSpec = FaceSpec {
+        handles: &[Handle::both("cutoff", "hold")],
+        ..FACE
+    };
+    static HOLD_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &HOLD_FACE), Widget::knob(0, 4, "cutoff")];
+    refused(&HOLD, &HOLD_PANEL, 7, "a handle needs a value that stays");
     // One parameter on two axes.
     static TWICE: FaceSpec = FaceSpec {
         handles: &[Handle::both("cutoff", "cutoff")],

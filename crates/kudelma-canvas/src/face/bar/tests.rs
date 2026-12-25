@@ -321,7 +321,7 @@ fn a_count_lights_only_its_step_now() {
 }
 
 /// A count's words are "Step 3" and "of 16", and a step past the set
-/// count says its exact step, as "Step 6" and "of 4".
+/// count says its exact step alone, "Step 6".
 #[test]
 fn a_counts_words_say_the_step_of_the_steps() {
     let live = BarLive {
@@ -340,7 +340,7 @@ fn a_counts_words_say_the_step_of_the_steps() {
         ..live
     };
     let [(left, _), (right, _)] = words(&layout(), &BarPicture::steps(4), &past, &DARK);
-    assert_eq!((left.as_str(), right.as_str()), ("Step 6", "of 4"));
+    assert_eq!((left.as_str(), right.as_str()), ("Step 6", ""));
 }
 
 /// In a count of pulses the one that goes through is yellow in the still
@@ -381,6 +381,8 @@ fn the_pulse_that_goes_through_stays_yellow() {
         (vec![dark, white], "Pulse 2: through".to_string(), "of 4".to_string())
     );
     assert_eq!(at(3), (vec![now, white], "Pulse 3".to_string(), "of 4".to_string()));
+    // Modulation raises the count over the set 4: the pulse alone.
+    assert_eq!(at(7), (vec![now, white], "Pulse 7".to_string(), String::new()));
 }
 
 /// The row's handles: the count's at the last cell's end, half way up, and

@@ -609,6 +609,8 @@ fn a_ratios_longest_words_stand_inside_its_ring() {
     let alone = said("");
     assert_eq!(alone.len(), 1, "the ratio alone");
     assert_eq!(alone[0].at, centre, "in the middle");
+    let past = said("turn 16");
+    assert_eq!(past.len(), 2, "a turn past the set ones stands inside too");
     let both = said("16 of 16");
     assert_eq!(both.len(), 2);
     let clear = ring - super::super::HANDLE_SIZE.max(RING.mark) * 0.5;

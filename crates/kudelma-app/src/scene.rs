@@ -944,9 +944,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
                     key.push((id.0, kind, node.params[kind].round() as i64));
                 }
             }
-            if let Some(when) = w.shown_when
-                && let Some(mode) = d.param_index(when.param)
-            {
+            for (mode, _) in w.shown_when.into_iter().flat_map(|when| when.conditions()) {
+                let Some(mode) = d.param_index(mode) else {
+                    continue;
+                };
                 let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
                 key.push((id.0, mode, value.round() as i64));
             }

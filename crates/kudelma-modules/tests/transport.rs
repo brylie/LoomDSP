@@ -8,7 +8,7 @@ use kudelma_core::{
     EngineConfig, EngineParts, InputRef, KudelmaError, ModuleId, OutputKey, OutputSafety, TRANSPORT_GRID, input,
     output, param,
 };
-use kudelma_modules::{io, lfo, mix, osc, phase, transport, ui};
+use kudelma_modules::{io, level, lfo, mix, osc, phase, transport, ui};
 
 /// Frames in one bar at 120 BPM in 4/4 and 48 kHz.
 const BAR: usize = 96_000;
@@ -590,5 +590,72 @@ fn a_phase_scale_with_no_cable_fires_with_the_bar() {
             (vec![], vec![]),
             "block {block}: after the stop"
         );
+    }
+}
+
+/// A run of Phase Span in Once goes on over a new time signature and a new
+/// tempo that come in one edit: its phase does not step, and it lasts the
+/// quarter notes it had at its start (clock.md, Phase Span details).
+#[test]
+fn a_run_keeps_its_quarters_over_a_new_signature_and_tempo() {
+    /// The frame of the start, and the frame of the edit.
+    const START: usize = 48 * 1024;
+    const EDIT: usize = 96 * 1024;
+    /// Frames in a quarter note at 120 BPM and at 180 BPM.
+    const BEFORE: f64 = 24_000.0;
+    const AFTER: f64 = 16_000.0;
+    for block in [1, 32, 1024] {
+        let mut start = None;
+        let (mut parts, transport) = engine(block, |c, _| {
+            let span = c.add_module(&phase::SPAN).unwrap();
+            c.set(span, param!(phase::SPAN, "mode"), 1.0).unwrap();
+            c.set(span, param!(phase::SPAN, "bars"), 1.0).unwrap();
+            let level = c.add_module(&level::CONSTANT).unwrap();
+            c.set(level, param!(level::CONSTANT, "level"), -60.0).unwrap();
+            c.connect_ports(
+                level,
+                output!(level::CONSTANT, "out"),
+                span,
+                input!(phase::SPAN, "start"),
+            )
+            .unwrap();
+            start = Some(level);
+            listen(
+                c,
+                (span, output!(phase::SPAN, "phase")),
+                (span, output!(phase::SPAN, "end")),
+            );
+        });
+        let start = start.unwrap();
+        let (phase, end) = render_with(&mut parts, 160 * 1024, block, &[], |frame, parts| {
+            let c = &mut parts.controller;
+            if frame == START {
+                c.set(start, param!(level::CONSTANT, "level"), 0.0).unwrap();
+            }
+            if frame == EDIT {
+                // 7/8: "8" is the fourth choice.
+                c.set(transport, param!(transport::TRANSPORT, "beats"), 7.0).unwrap();
+                c.set(transport, param!(transport::TRANSPORT, "beat_unit"), 3.0)
+                    .unwrap();
+                c.set(transport, param!(transport::TRANSPORT, "tempo"), 180.0).unwrap();
+            }
+        });
+        let first = phase.iter().position(|&p| p > 0.0).expect("the run begins");
+        assert!((START..START + 1024).contains(&first), "block {block}: {first}");
+        let ends = highs(&end);
+        assert_eq!(ends.len(), 1, "block {block}: {ends:?}");
+        let played = (EDIT - first) as f64 / BEFORE;
+        let expected = EDIT as f64 + (4.0 - played) * AFTER;
+        assert!(
+            (ends[0] as f64 - expected).abs() <= 2.0,
+            "block {block}: ends at {}, not {expected}",
+            ends[0]
+        );
+        // One frame at 180 BPM is the largest move of the phase.
+        let most = (1.01 / (4.0 * AFTER)) as f32;
+        for i in first + 1..ends[0] {
+            let step = phase[i] - phase[i - 1];
+            assert!((0.0..=most).contains(&step), "block {block}, frame {i}: {step}");
+        }
     }
 }

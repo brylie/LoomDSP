@@ -1114,8 +1114,8 @@ fn phase_scales_dots_are_where_its_output_starts() {
     }
 }
 
-/// The ratio stands in the middle as it is set, "3/2" or "×3"; a turn from
-/// before a smaller Divide is not said.
+/// The ratio stands in the middle as it is set, "3/2" or "×3"; a turn past
+/// those its settings give is said alone.
 #[test]
 fn phase_scale_writes_its_ratio() {
     let mut c = controller();
@@ -1127,11 +1127,11 @@ fn phase_scale_writes_its_ratio() {
     };
     assert_eq!(centre(&c), "3/2");
     let node = c.graph().node(scale).unwrap();
-    let old = RingInputs {
+    let past = RingInputs {
         turn: Some(5.0),
         ..RingInputs::default()
     };
-    assert_eq!(live(&form_of(&c, scale), node, &old).0.caption, "");
+    assert_eq!(live(&form_of(&c, scale), node, &past).0.caption, "turn 5");
     c.set(scale, divide, 1.0).unwrap();
     assert_eq!(centre(&c), "\u{d7}3");
 }

@@ -442,13 +442,18 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
 }
 
 /// Which cycle of the input Phase Ratio is in, of those before both phases
-/// are at 0 together again: "1 of 2". `None` when that is every cycle,
-/// and for a reading from before a smaller Divide.
+/// are at 0 together again: "1 of 2". Past the cycles its settings give, as
+/// when modulation raises Divide, "turn 3" alone. `None` when both meet
+/// every cycle.
 fn turn(node: &Node, now: &RingInputs) -> Option<String> {
     let (multiply, divide) = scale_ratio(node)?;
     let turns = divide / gcd(multiply, divide);
     let turn = now.turn?.round() as u64;
-    (turns > 1 && (1..=turns).contains(&turn)).then(|| format!("{turn} of {turns}"))
+    match turn {
+        0 => None,
+        _ if turn > turns => Some(format!("turn {turn}")),
+        _ => (turns > 1).then(|| format!("{turn} of {turns}")),
+    }
 }
 
 /// How many of Coupled Phases' phases fire together: "Fire together", "3 fire
@@ -511,7 +516,9 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
             .unwrap_or_default(),
         RingForm::Two { .. } | RingForm::Ratio { .. } => {
             // The turn the ring shows as "2 of 3", with its noun.
-            let turn = turn(node, now).map_or(String::new(), |turn| format!(", turn {turn}"));
+            let turn = turn(node, now).map_or(String::new(), |turn| {
+                format!(", turn {}", turn.trim_start_matches("turn "))
+            });
             let mut words = match (input(now), now.output) {
                 (Some(input), Some(out)) => vec![format!("{input}, output {}{turn}.", said_phase(wrap(out)))],
                 _ => Vec::new(),

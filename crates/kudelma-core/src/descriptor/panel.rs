@@ -2160,12 +2160,14 @@ impl ModuleDescriptor {
                 if widget.is_control() {
                     return Err(name("a control follows its parameter's condition, not its own"));
                 }
-                let Some(mode) = self.param_index(when.param).map(|i| &self.params[i]) else {
-                    return Err(name("shown when a parameter this module does not have"));
-                };
-                let count = mode.options.choices.len();
-                if count == 0 || when.choices.is_empty() || when.choices.iter().any(|&c| c as usize >= count) {
-                    return Err(name("shown when a choice the parameter does not have"));
+                for (param, choices) in when.conditions() {
+                    let Some(mode) = self.param_index(param).map(|i| &self.params[i]) else {
+                        return Err(name("shown when a parameter this module does not have"));
+                    };
+                    let count = mode.options.choices.len();
+                    if count == 0 || choices.is_empty() || choices.iter().any(|&c| c as usize >= count) {
+                        return Err(name("shown when a choice the parameter does not have"));
+                    }
                 }
             }
             if widget.is_control() {
