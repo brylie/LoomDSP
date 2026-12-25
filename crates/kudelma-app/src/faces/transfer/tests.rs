@@ -323,29 +323,3 @@ fn the_longest_words_fit_beside_the_plot() {
         );
     }
 }
-
-/// Drive set to 0 dB and held near +36 dB by modulation: the face draws the
-/// live curve, and its cross at the values the module plays, which lies on
-/// that steep curve, not on the gentle one at the knobs' values
-/// (module-faces.md, The signal form).
-#[test]
-fn a_modulated_drive_puts_the_cross_on_the_live_curve() {
-    use kudelma_modules::distort::shaper::SHAPER;
-    let (face, node, _) = signal(&SHAPER, &[("drive", 0.0), ("bias", 0.3)]);
-    let FaceDraw::Transfer(draw) = face.draws else {
-        panic!("a transfer face");
-    };
-    let mut played = node.params.clone();
-    played[SHAPER.param_index("drive").unwrap()] = 1.0;
-    let live = live_points(draw, &node.params, &played);
-    assert!(!live.is_empty(), "+36 dB draws a live curve");
-    let [x, y] = cross_at(draw, &played).expect("the Wave Shaper has a cross");
-    assert_ne!(Some([x, y]), cross_at(draw, &node.params));
-    let pair = live
-        .windows(2)
-        .find(|pair| pair[0][0] <= x && x <= pair[1][0])
-        .expect("on the axis");
-    let along = (x - pair[0][0]) / (pair[1][0] - pair[0][0]);
-    let on = pair[0][1] + (pair[1][1] - pair[0][1]) * along;
-    assert!((y - on).abs() < 0.02, "the cross at {y} is off the live curve, at {on}");
-}

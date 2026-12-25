@@ -1316,7 +1316,14 @@ fn quieter(patch: &mut Patch, module: &ModuleDescriptor, db: f32) -> Option<()> 
 /// Adds an LFO far from the module, assigned to each of these parameters
 /// of it at depth [`DEPTH`].
 fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
-    let source = sources::FIRST;
+    // A driven patch has its sources from `FIRST` on, so the LFO then
+    // takes the next free id.
+    let ids = || patch.modules.iter().map(|m| m.id);
+    let source = if ids().any(|id| id == sources::FIRST) {
+        ids().max().unwrap_or(sources::FIRST) + 1
+    } else {
+        sources::FIRST
+    };
     let mut lfo = PatchModule::new(source, LFO.kind());
     lfo.position = Some((-sources::FAR, sources::APART));
     patch.modules.push(lfo);
