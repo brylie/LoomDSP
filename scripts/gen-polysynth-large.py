@@ -199,7 +199,9 @@ def build():
     layer_amp_envs = []
     for index, layer in enumerate(LAYERS):
         row = index + 1
-        spread = p.add(row, 0, "core.voice.spread", {"amount": layer["detune"], "mode": "Random", "seed": layer["seed"]},
+        # Drift 0: these layers were tuned with fixed offsets; a new Voice
+        # Spread starts at Drift 30%.
+        spread = p.add(row, 0, "core.voice.spread", {"amount": layer["detune"], "mode": "Random", "seed": layer["seed"], "drift": 0.0},
                        {"amount": (-0.01, 0.01)}, comment=f"Layer {index + 1}: {layer['shape'].lower()}.")
         phase = p.add(row, 1, "core.phase.generator", {"octave": layer["octave"]})
         # The Sine is the Oscillator's default, so it is not written.

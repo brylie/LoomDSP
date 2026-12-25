@@ -70,7 +70,7 @@ Patch(
         // Each voice's pitch with the shared vibrato.
         PatchModule(id: 3, kind: "core.math.add@1", position: Some((860.0, 0.0))),
         // Layer 1: saw.
-        PatchModule(id: 4, kind: "core.voice.spread@1", params: {"amount": 0.0003, "mode": "Random", "seed": 1.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 560.0))),
+        PatchModule(id: 4, kind: "core.voice.spread@1", params: {"amount": 0.0003, "mode": "Random", "seed": 1.0, "drift": 0.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 560.0))),
         PatchModule(id: 5, kind: "core.phase.generator@1", params: {"octave": 0.0}, position: Some((420.0, 560.0))),
         PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((860.0, 560.0))),
         PatchModule(id: 7, kind: "core.level.depth-offset@1", params: {"offset": -0.9}, ranges: {"offset": (-1.0, 1.0)}, position: Some((1300.0, 560.0))),
@@ -85,7 +85,7 @@ Patch(
         PatchModule(id: 16, kind: "core.mod.envelope@1", params: {"attack": 0.01, "decay": 0.5, "sustain": 0.7, "release": 0.8, "curve": 0.0}, position: Some((4600.0, 560.0))),
         PatchModule(id: 17, kind: "core.level.amplifier@1", position: Some((5120.0, 560.0))),
         // Layer 2: pulse.
-        PatchModule(id: 18, kind: "core.voice.spread@1", params: {"amount": 0.0004, "mode": "Random", "seed": 2.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1220.0))),
+        PatchModule(id: 18, kind: "core.voice.spread@1", params: {"amount": 0.0004, "mode": "Random", "seed": 2.0, "drift": 0.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1220.0))),
         PatchModule(id: 19, kind: "core.phase.generator@1", params: {"octave": -1.0}, position: Some((420.0, 1220.0))),
         PatchModule(id: 20, kind: "core.osc.oscillator@1", label: Some("Pulse"), params: {"shape": "Pulse", "width": 0.35}, position: Some((860.0, 1220.0))),
         PatchModule(id: 21, kind: "core.level.depth-offset@1", params: {"offset": -0.88}, ranges: {"offset": (-1.0, 1.0)}, position: Some((1300.0, 1220.0))),
@@ -100,7 +100,7 @@ Patch(
         PatchModule(id: 30, kind: "core.mod.envelope@1", params: {"attack": 0.02, "decay": 0.5, "sustain": 0.6, "release": 0.6, "curve": 0.0}, position: Some((4600.0, 1220.0))),
         PatchModule(id: 31, kind: "core.level.amplifier@1", position: Some((5120.0, 1220.0))),
         // Layer 3: triangle.
-        PatchModule(id: 32, kind: "core.voice.spread@1", params: {"amount": 0.0002, "mode": "Random", "seed": 3.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1840.0))),
+        PatchModule(id: 32, kind: "core.voice.spread@1", params: {"amount": 0.0002, "mode": "Random", "seed": 3.0, "drift": 0.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 1840.0))),
         PatchModule(id: 33, kind: "core.phase.generator@1", params: {"octave": 1.0}, position: Some((420.0, 1840.0))),
         PatchModule(id: 34, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}, position: Some((860.0, 1840.0))),
         PatchModule(id: 35, kind: "core.level.depth-offset@1", params: {"offset": -0.92}, ranges: {"offset": (-1.0, 1.0)}, position: Some((1300.0, 1840.0))),
@@ -115,7 +115,7 @@ Patch(
         PatchModule(id: 44, kind: "core.mod.envelope@1", params: {"attack": 0.3, "decay": 0.5, "sustain": 0.8, "release": 1.5, "curve": 0.0}, position: Some((4600.0, 1840.0))),
         PatchModule(id: 45, kind: "core.level.amplifier@1", position: Some((5120.0, 1840.0))),
         // Layer 4: sine.
-        PatchModule(id: 46, kind: "core.voice.spread@1", params: {"amount": 0.0005, "mode": "Random", "seed": 4.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 2460.0))),
+        PatchModule(id: 46, kind: "core.voice.spread@1", params: {"amount": 0.0005, "mode": "Random", "seed": 4.0, "drift": 0.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((0.0, 2460.0))),
         PatchModule(id: 47, kind: "core.phase.generator@1", params: {"octave": 0.0}, position: Some((420.0, 2460.0))),
         PatchModule(id: 48, kind: "core.osc.oscillator@1", label: Some("Sine"), position: Some((860.0, 2460.0))),
         PatchModule(id: 49, kind: "core.level.depth-offset@1", params: {"offset": -0.86}, ranges: {"offset": (-1.0, 1.0)}, position: Some((1300.0, 2460.0))),

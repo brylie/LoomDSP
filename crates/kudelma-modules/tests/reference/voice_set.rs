@@ -110,6 +110,7 @@ fn voice_split() {
 /// Voice spread as voice 3 of 8, so every mode has an offset that is not 0:
 /// Even, then Series, then Random with seed 7, on a slow sine. The amount
 /// glides from 0.05 to 0.1 in Series, and the mode switches on the sample.
+/// Drift is 0, so the offsets hold still.
 #[test]
 fn voice_spread() {
     Harness::new(&voice::SPREAD)
@@ -122,8 +123,27 @@ fn voice_spread() {
         .param(param!(voice::SPREAD, "mode"), 0.0)
         .param(param!(voice::SPREAD, "amount"), 0.05)
         .param(param!(voice::SPREAD, "seed"), 7.0)
+        .param(param!(voice::SPREAD, "drift"), 0.0)
         .param_at(0.02, param!(voice::SPREAD, "mode"), 1.0)
         .param_at(0.03, param!(voice::SPREAD, "amount"), 0.1)
         .param_at(0.04, param!(voice::SPREAD, "mode"), 2.0)
         .check(reference!("voice_spread"));
+}
+
+/// Voice spread's Drift as voice 3 of 8, in Random at Amount 0.05 and Drift
+/// 100%, on a silent input, so the output is the offset alone. It wanders
+/// around its random place for 1 s, and the seed changes from 7 to 9 halfway,
+/// which reseeds the wander in place with no step.
+#[test]
+fn voice_spread_drift() {
+    Harness::new(&voice::SPREAD)
+        .seconds(1.0)
+        .voice(3, 8)
+        .input(input!(voice::SPREAD, "in"), Signal::from_fn(|_| 0.0))
+        .param(param!(voice::SPREAD, "mode"), 2.0)
+        .param(param!(voice::SPREAD, "amount"), 0.05)
+        .param(param!(voice::SPREAD, "drift"), 1.0)
+        .param(param!(voice::SPREAD, "seed"), 7.0)
+        .param_at(0.5, param!(voice::SPREAD, "seed"), 9.0)
+        .check(reference!("voice_spread_drift"));
 }
