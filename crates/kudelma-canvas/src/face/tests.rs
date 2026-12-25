@@ -936,6 +936,28 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
     assert!(ticks(false).is_empty());
 }
 
+/// Ticks closer than the taps face's stems may be merge into one solid bar,
+/// from the first to the last; one with room stays a tick.
+#[test]
+fn close_ticks_merge_into_one_bar() {
+    let (rect, face) = svf();
+    let layout = FaceLayout::drawn(rect, &face, true, false);
+    let step = DARK.faces.taps.stem_gap / layout.plot.width;
+    let x = |place: f32| layout.at(place, 0.0).x;
+    let width = DARK.faces.line.tick_width;
+    let close = [0.2, 0.2 + step * 0.5, 0.2 + step * 1.0, 0.2 + step * 3.0];
+    let bars: Vec<[f32; 4]> = (tick_shapes(&layout, &close, &DARK).iter())
+        .map(|shape| shape.rect())
+        .collect();
+    assert_eq!(bars.len(), 2, "{bars:?}");
+    assert!((bars[0][0] - (x(close[0]) - width * 0.5)).abs() < 1e-3);
+    assert!(
+        (bars[0][2] - (x(close[2]) - x(close[0]) + width)).abs() < 1e-3,
+        "to the last"
+    );
+    assert!((bars[1][2] - width).abs() < 1e-3, "a tick alone");
+}
+
 /// A column is filled from its lowest to its highest level, cut to the plot,
 /// in the dim audio colour, and one the line covers by itself has no fill
 /// (module-faces.md, A curve with many teeth).
