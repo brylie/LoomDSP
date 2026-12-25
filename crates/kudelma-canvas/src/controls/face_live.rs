@@ -173,7 +173,8 @@ impl PanelValues {
             FacePicture::Body(_) => self.body_live.get(&key).map(Newest::Body),
             FacePicture::Contour(_) | FacePicture::Wave(_) => self.contour_live.get(&key).map(Newest::Contour),
             FacePicture::Bar(_) => self.bar_live.get(&key).map(Newest::Bar),
-            FacePicture::Lamps(_) => self.lamps_live.get(&key).map(Newest::Lamps),
+            // A fork's two ways light as two lamps do.
+            FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Response | FacePicture::TimeTrace | FacePicture::Chain(_) => return None,

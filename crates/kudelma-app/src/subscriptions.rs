@@ -156,6 +156,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Contour(_)
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
+        | kudelma_core::FaceDraw::Fork(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::TimeTrace(_) => false,
@@ -196,7 +197,8 @@ fn face_lights(
 /// rather than fading. A light on a surface is under the surface's widget,
 /// not one of the inner module's: of those, a grid's turn steps. On a
 /// module's own panel, a contour's place and its voices step (module-faces.md,
-/// One voice), and so do a lamp column's lit port, a step grid's playing
+/// One voice), and so do a lamp column's lit port, a fork's last choice, a
+/// step grid's playing
 /// step, a ring, a toggle an input decides, and a crossing grid's turn
 /// (panel-widgets.md, Crossing grid).
 fn steps(
@@ -221,7 +223,10 @@ fn steps(
     let contour = w.face_spec().is_some_and(|face| {
         matches!(
             face.draws,
-            kudelma_core::FaceDraw::Contour(_) | kudelma_core::FaceDraw::Bar(_) | kudelma_core::FaceDraw::Lamps(_)
+            kudelma_core::FaceDraw::Contour(_)
+                | kudelma_core::FaceDraw::Bar(_)
+                | kudelma_core::FaceDraw::Lamps(_)
+                | kudelma_core::FaceDraw::Fork(_)
         )
     });
     contour

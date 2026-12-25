@@ -1244,6 +1244,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
+                    | kudelma_core::FaceDraw::Fork(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_),
@@ -1553,6 +1554,8 @@ pub fn update_panel_values_dragging(
                             peak: 0.0,
                             right: None,
                             text: both_values_text(w.kind, crate::param::format(spec, value), second.as_ref()),
+                            // A share of a way says the way on hover, "70% A".
+                            words: spec.options.way.map(|_| crate::param::words(spec, value)),
                             modulation: crate::modulation::mark(w.kind, spec, value, assigned),
                             live,
                             ghost: None,

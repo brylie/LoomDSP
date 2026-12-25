@@ -135,6 +135,11 @@ pub struct ParamOptions {
     /// [`ParamSpec::percent`] for a share of a whole, saved 0 to 1 or -1 to 1
     /// (port-and-parameter-text.md, Levels and saved values).
     pub percent: bool,
+    /// The way a percent is a share of, said after it on hover and to a
+    /// screen reader, such as Chance's "A" in "70% A", or `None`. The
+    /// field shows the percent alone. Set with [`ParamSpec::share_of`]
+    /// (module-faces.md, The fork form).
+    pub way: Option<&'static str>,
     /// True when values read and are typed as a percent of `min` to `max`:
     /// the place in the range, not the value. The app sets it, with
     /// [`ParamSpec::as_share`], on a surface control with a narrower range
@@ -354,6 +359,7 @@ impl ParamOptions {
         unplugged: None,
         key_step: None,
         percent: false,
+        way: None,
         share_of_range: false,
         centred: None,
         mix_words: None,
@@ -1017,6 +1023,26 @@ impl ParamSpec {
     pub const fn percent(mut self) -> Self {
         self.options.percent = true;
         self
+    }
+
+    /// Reads as a percent, as [`ParamSpec::percent`] does, of the way
+    /// `way` names: the field shows "70%", and its hover text and spoken
+    /// value "70% A", since a percent alone does not say which way. The
+    /// ends read the same, "0% A" and "100% A" (module-faces.md, The fork
+    /// form).
+    pub const fn share_of(mut self, way: &'static str) -> Self {
+        self.options.percent = true;
+        self.options.way = Some(way);
+        self
+    }
+
+    /// The value in the words a hover text and a screen reader say: the
+    /// shown `text` and, for a share of a way, that way: "70% A".
+    pub fn value_words(&self, text: &str) -> String {
+        match self.options.way {
+            Some(way) => format!("{text} {way}"),
+            None => text.to_string(),
+        }
     }
 
     /// Shows the value's sign at 0 and above too, "+0.50", for a bipolar

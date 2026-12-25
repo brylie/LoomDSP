@@ -5,9 +5,11 @@
 //! face as a panel widget.
 
 mod contour;
+mod fork;
 mod lamps;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
@@ -49,6 +51,10 @@ pub enum FaceKind {
     /// port of a routed group, lit for the one in use (module-faces.md,
     /// The lamp column).
     Lamps,
+    /// The Event lanes archetype in its fork form: the two ways an event
+    /// can go, as a path that forks, with the way taken lit
+    /// (module-faces.md, The fork form).
+    Fork,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -75,6 +81,7 @@ impl FaceKind {
             Self::Contour => "contour",
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
+            Self::Fork => "fork",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -588,6 +595,10 @@ pub enum FaceDraw {
     /// A lamp beside each port of a routed group, lit for the one in use
     /// (module-faces.md, The lamp column).
     Lamps(LampsDraw),
+    /// The two ways an event can go, as a path that forks from an input's
+    /// row to two outputs' rows, with the way taken lit (module-faces.md,
+    /// The fork form).
+    Fork(ForkDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -928,6 +939,7 @@ impl PartialEq for FaceDraw {
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
+            (Self::Fork(a), Self::Fork(b)) => a == b,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range_db == b.range_db && a.level == b.level && a.reduction == b.reduction && a.band == b.band
             }
@@ -951,6 +963,7 @@ impl PartialEq for FaceDraw {
                 | Self::Contour(_)
                 | Self::Bar(_)
                 | Self::Lamps(_)
+                | Self::Fork(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_),
@@ -979,6 +992,7 @@ impl FaceDraw {
             | Self::Body { .. }
             | Self::Bar(_)
             | Self::Lamps(_)
+            | Self::Fork(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_) => 0,
         }
@@ -999,6 +1013,7 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Fork(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => None,
@@ -1034,6 +1049,7 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Fork(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => &[],

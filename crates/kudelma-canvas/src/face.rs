@@ -17,6 +17,7 @@ pub mod bar;
 pub mod body;
 pub mod chain;
 pub mod contour;
+pub mod fork;
 pub(crate) mod handle;
 pub mod lamps;
 pub mod number_line;
@@ -114,6 +115,15 @@ pub enum Archetype {
         /// (module-faces.md, The lamp column, Names).
         names: bool,
     },
+    /// A path from one input's row that forks to two outputs' rows, the
+    /// way taken lit (module-faces.md, The fork form). Its area is the
+    /// space between those ports' labels.
+    Fork {
+        /// The input it leaves.
+        from: u8,
+        /// The two outputs it reaches: straight on, then by a curve.
+        ways: [u8; 2],
+    },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer {
@@ -149,6 +159,7 @@ impl Archetype {
             Self::Bar => DARK.faces.min.bar,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
+            Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
             Self::Waveform => DARK.faces.min.waveform,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -167,6 +178,7 @@ impl Archetype {
             | Self::Body
             | Self::Bar
             | Self::Lamps { .. }
+            | Self::Fork { .. }
             | Self::Waveform
             | Self::TimeTrace { .. } => 0,
         }
@@ -350,6 +362,8 @@ pub enum FacePicture {
     Bar(bar::BarPicture),
     /// A lamp column's cells, one for each port in use.
     Lamps(lamps::LampPicture),
+    /// A fork's rows; its lit branch is live.
+    Fork(fork::ForkPicture),
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -544,6 +558,7 @@ impl FaceLayout {
             Archetype::NumberLine
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Fork { .. }
             | Archetype::TimeTrace { .. }
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
@@ -641,6 +656,7 @@ impl FaceLayout {
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Fork { .. }
             | Archetype::TimeTrace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
@@ -880,6 +896,10 @@ pub(crate) fn build(
             lamps::build(layout, picture, style, shapes);
             return;
         }
+        FacePicture::Fork(picture) => {
+            fork::build(layout, picture, style, shapes);
+            return;
+        }
         FacePicture::TimeTrace => return,
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
@@ -982,7 +1002,7 @@ pub(crate) fn build(
 /// too. A lamp column's cells stand beside their jacks on the tile itself,
 /// so it has no well (module-faces.md, The lamp column).
 fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
-    if matches!(face.archetype, Archetype::Lamps { .. }) {
+    if matches!(face.archetype, Archetype::Lamps { .. } | Archetype::Fork { .. }) {
         return None;
     }
     let rect = layout.area;
@@ -1117,6 +1137,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Chain(_)
         | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
+        | FacePicture::Fork(_)
         | FacePicture::TimeTrace => Vec::new(),
     }
 }

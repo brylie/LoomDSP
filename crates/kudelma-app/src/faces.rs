@@ -19,6 +19,7 @@ pub(crate) mod bar;
 pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
+pub(crate) mod fork;
 pub(crate) mod lamps;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
@@ -121,6 +122,19 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
+        // Its area is between its ports' labels (module-faces.md, The fork
+        // form).
+        FaceDraw::Fork(draw) => {
+            let (from, ways) = fork::ports(d, &draw);
+            let index = |i: usize| u8::try_from(i).unwrap_or(u8::MAX);
+            (
+                kudelma_canvas::Archetype::Fork {
+                    from: index(from),
+                    ways: ways.map(index),
+                },
+                0,
+            )
+        }
         // No readouts: the knobs under it show every value (module-faces.md,
         // The level form).
         FaceDraw::Transfer(draw) => (kudelma_canvas::Archetype::Transfer { band: draw.band }, 0),
@@ -419,6 +433,7 @@ pub(crate) fn value(
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node),
+        FaceDraw::Fork(_) => return fork::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
@@ -1018,6 +1033,7 @@ impl crate::App {
                 | FaceDraw::Contour(_)
                 | FaceDraw::Bar(_)
                 | FaceDraw::Lamps(_)
+                | FaceDraw::Fork(_)
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, .. } => edge.is_some(),
@@ -1308,6 +1324,14 @@ impl crate::App {
             FaceDraw::Lamps(_) => {
                 let live = lamps::live(id, widget, face, node, &self.face_readings());
                 line.push(lamps::live_words(d, face, &live));
+                if voices(controller, id) > 1 {
+                    line.push(VOICE_ONE.to_string());
+                }
+                return Some(line.join(" "));
+            }
+            FaceDraw::Fork(_) => {
+                let live = fork::live(id, widget, face, &self.face_readings());
+                line.push(fork::live_words(d, face, &live));
                 if voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }

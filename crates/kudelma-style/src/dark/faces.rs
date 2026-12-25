@@ -1,8 +1,8 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
-    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFork, FaceHandle, FaceKeys,
+    FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
 };
 
 use super::hex;
@@ -136,6 +136,11 @@ pub(crate) const FACES: Faces = Faces {
         ring_clear: 2.0,
     },
     lamp: FaceLamp { cell: 20.0 },
+    // The idle path is a knob's track grey, `chrome.slider_track`.
+    fork: FaceFork {
+        line: 3.0,
+        idle: kudelma_ui_core::Color::rgb(0.272_034_94, 0.290_621_07, 0.347_204_1),
+    },
     // The natural is the tile mixed 30% toward text: lit against it is
     // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.
     keys: FaceKeys {

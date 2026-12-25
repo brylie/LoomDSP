@@ -67,6 +67,8 @@ crate::group! {
         levels: (FaceLevels),
         /// A lamp column's cells (module-faces.md, The lamp column).
         lamp: (FaceLamp),
+        /// A fork's path (module-faces.md, The fork form).
+        fork: (FaceFork),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -396,6 +398,18 @@ crate::group! {
     pub struct FaceLamp {
         /// A cell's side: a square beside its jack.
         cell: Size,
+    }
+}
+
+crate::group! {
+    /// A fork's path (module-faces.md, The fork form). The way taken is
+    /// `roles.light_on` from the fork to its end, as a lamp is.
+    pub struct FaceFork {
+        /// Both branches' width, the same, so at phone size they read as
+        /// two ways, not as odds.
+        line: Size,
+        /// The path while dark: the grey of a knob's track.
+        idle: Colour,
     }
 }
 

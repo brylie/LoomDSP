@@ -155,7 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, route, seq, time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, rand, route, seq, time,
+    transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -365,8 +366,22 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// Chance's cases: a held gate sent each way, in each mode, and the odds
+/// on hover, so the lit branch, its lamp, and "70% A" show
+/// (module-faces.md, The fork form).
+const CHANCE: &[Case] = &[
+    Case::of("Held high, sent to A", &[("chance", Number(1.0))]).holding("trigger", 1.0),
+    Case::of("Held high, sent to B", &[("chance", Number(0.0))]).holding("trigger", 1.0),
+    Case::of(
+        "Latch, held high, sent to B",
+        &[("chance", Number(0.0)), ("mode", Choice("Latch"))],
+    )
+    .holding("trigger", 1.0),
+    Case::of("70%, hovered", &[("chance", Number(0.7))]).hovered("chance"),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -394,6 +409,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
+    (&rand::CHANCE, CHANCE),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way

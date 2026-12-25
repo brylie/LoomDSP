@@ -78,6 +78,13 @@ pub(crate) fn with_sign(spec: &ParamSpec, text: String) -> String {
     }
 }
 
+/// The value as a hover text and a screen reader say it: [`format()`],
+/// then for a share of a way that way, "70% A" (`ParamSpec::share_of`;
+/// module-faces.md, The fork form).
+pub fn words(spec: &ParamSpec, value: f32) -> String {
+    spec.value_words(&format(spec, value))
+}
+
 /// A range's end as [`format()`] shows it, but with no plus: a range in
 /// words reads "−1.00 to 1.00", since a range does not move and "+1" at its
 /// end reads oddly (designer, 2026-12-21; panel-widgets.md, Number).
