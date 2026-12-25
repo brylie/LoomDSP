@@ -196,6 +196,7 @@ static SVF_FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        stand: None,
         line: None,
     },
 };
@@ -431,6 +432,7 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        stand: None,
         line: None,
     },
 };
@@ -654,6 +656,7 @@ static LADDER_FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        stand: None,
         line: None,
     },
 };
@@ -918,6 +921,7 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        stand: None,
         line: None,
     },
 };

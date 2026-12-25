@@ -319,6 +319,11 @@ pub struct FaceValue {
     /// no length, whose handle lies on its neighbour's corner. Empty for
     /// most faces (module-faces.md, Handles that overlap).
     pub yields: Vec<usize>,
+    /// The handles with no dotted line through them, by index, on a face
+    /// whose handles have one: the Filter Bank's Spacing sets a distance,
+    /// so a line would mark a place it does not set. Empty for most faces
+    /// (module-faces.md, A handle on a distance).
+    pub unlined: Vec<usize>,
     /// Places along a response curve's axis, from 0 at its start to 1 at
     /// its end, of a tick under the foot of the plot: one at each of
     /// Formant's peaks, so the count reads even where close peaks merge
@@ -1137,7 +1142,7 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
         FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)
     );
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
-        if lined && !place.lifted {
+        if lined && !place.lifted && !value.unlined.contains(&index) {
             cutoff_line(layout, *place, style, &mut shapes);
         }
         shapes.extend(handle::marks(layout, value, index, style));

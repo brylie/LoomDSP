@@ -172,7 +172,7 @@ fn face_lights(
             // is no band. A response curve's bands are its handles' along
             // the axis, so Comb Filter's feedback is none.
             let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
-                || face.handles.iter().any(|handle| handle.along == *name);
+                || face.placed_handles().any(|handle| handle.along == *name);
             let band = band && !swings && on_axis;
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
@@ -444,7 +444,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.handles.iter().filter_map(|handle| d.param_index(handle.along)) {
+            for along in face.placed_handles().filter_map(|handle| d.param_index(handle.along)) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }

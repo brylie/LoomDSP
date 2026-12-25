@@ -216,6 +216,7 @@ static EQ_FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        stand: None,
         line: None,
     },
 };

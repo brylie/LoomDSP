@@ -13,7 +13,7 @@ type Reaches = BTreeMap<(ModuleId, usize), Vec<crate::modulation::Reach>>;
 /// band runs from the knob to what the module uses: `reading`, its display
 /// value, or for a face that reads none, the modulated parameter; with
 /// reduced motion, the last second's range from `reduced` (module-faces.md,
-/// The band). The description and the bands are live values (rule 2),
+/// The band). `held` is what a drag holds of the face. The description and the bands are live values (rule 2),
 /// and so is the picture when a tempo ramp from `ramped_from` alone moved
 /// it.
 pub(super) fn fill_face(
@@ -22,14 +22,17 @@ pub(super) fn fill_face(
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     (reading, tempo, ramped_from): (Option<f32>, kudelma_core::Tempo, Option<kudelma_core::Tempo>),
-    reduced: Option<&FaceRanges>,
+    (reduced, held): (Option<&FaceRanges>, Option<f32>),
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
     let tables = crate::faces::scale_in_force(controller, face);
     let context = crate::faces::context(controller, &tables);
     let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
-    let key = crate::faces::face_key(d, face, node, &context, tempo, &patched);
+    // The mark a drag holds a handle on (module-faces.md, A handle on a
+    // distance).
+    let held = held.filter(|_| face.stand().is_some());
+    let key = crate::faces::stand::key(crate::faces::face_key(d, face, node, &context, tempo, &patched), held);
     let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
     // The ramp alone moved it when the kept picture is the one at the tempo
     // before the ramp.
@@ -40,14 +43,21 @@ pub(super) fn fill_face(
     });
     let face_value = match kept {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, context, tempo, &patched),
+        _ => {
+            let mut value = crate::faces::value(d, face, node, context, tempo, &patched);
+            if held.is_some() {
+                crate::faces::stand::place(&mut value, d, face, &node.params, &context, held);
+                value.key = key;
+            }
+            value
+        }
     };
     let slot = hierarchy.slot_of_part(id);
     // Its description: the settings, what moves each frequency, and the
     // closing sentence (module-faces.md, rule 2).
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     let mut bands = Vec::new();
-    for handle in face.handles {
+    for handle in face.placed_handles() {
         let Some(along) = d.param_index(handle.along) else {
             continue;
         };
@@ -584,7 +594,7 @@ pub(super) fn fill_any_face(
         hierarchy,
         face,
         (reading, tempo, readings.ramped_from),
-        reduced,
+        (reduced, readings.held_axes.get(&(id.0, index)).copied()),
     );
     set_running_edge(values, hierarchy, face, readings);
     // A taps face's tail at the modulated values, dashed over it.

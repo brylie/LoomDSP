@@ -52,7 +52,7 @@ pub(crate) fn live_marks(
     sample_rate: f32,
     width: f32,
 ) -> Vec<LiveMark> {
-    let handles = face.handles.iter().filter_map(|handle| d.param_index(handle.along));
+    let handles = face.placed_handles().filter_map(|handle| d.param_index(handle.along));
     handles
         .filter(|&param| d.is_shown(param, params))
         .map(|param| {

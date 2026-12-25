@@ -25,6 +25,7 @@ pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
 mod scale;
+pub(crate) mod stand;
 pub(crate) mod taps;
 mod teeth;
 pub(crate) mod time_trace;
@@ -521,7 +522,7 @@ pub(crate) fn value<'c>(
             })
         })
         .collect();
-    FaceValue {
+    let mut value = FaceValue {
         readouts,
         key: face_key(d, face, node, context, tempo, patched),
         curves,
@@ -533,8 +534,11 @@ pub(crate) fn value<'c>(
         handle_meanings: Vec::new(),
         falls: Vec::new(),
         yields: Vec::new(),
+        unlined: Vec::new(),
         ticks: peak_ticks(face, params, context),
-    }
+    };
+    stand::place(&mut value, d, face, params, context, None);
+    value
 }
 
 /// One response's line on a face, with the fill where its teeth crowd.
@@ -612,7 +616,7 @@ fn height(db: f32, range_db: [f32; 2]) -> f32 {
 /// spacing reaches its handle (module-faces.md, The curve's points).
 fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
     let last = (CURVE_POINTS - 1) as f32;
-    let handles = face.handles.iter().filter_map(|handle| d.param_index(handle.along));
+    let handles = face.placed_handles().filter_map(|handle| d.param_index(handle.along));
     let handles = handles.filter(|&i| d.is_shown(i, params));
     // The top of each narrow peak the module names, so it is drawn to its
     // full height.
@@ -1032,13 +1036,19 @@ impl crate::App {
 
     /// Holds the axis of each contour face of tile `module` where it is
     /// now, for the rest of the drag, so a handle stays under the pointer
-    /// (module-faces.md, The contour form). The first edit of the drag
+    /// (module-faces.md, The contour form), and the mark each response
+    /// curve's handle stands on (A handle on a distance). The first edit of the drag
     /// holds it, before it moves anything.
     pub(crate) fn hold_contour_axes(&mut self, module: ModuleId) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            if let Some(face) = w.face_spec()
+                && let Some(band) = stand::now(&self.session.controller, face, &node.params)
+            {
+                self.session.gestures.hold_axis((module.0, widget), band as f32);
+            }
             if let Some(FaceDraw::Contour(draw)) = w.face_spec().map(|face| face.draws) {
                 let seconds = (draw.contour)(&node.params).seconds();
                 self.session.gestures.hold_axis((module.0, widget), seconds);
@@ -1444,7 +1454,7 @@ impl crate::App {
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
-        for handle in face.handles {
+        for handle in face.placed_handles() {
             let Some(along) = d.param_index(handle.along) else {
                 continue;
             };

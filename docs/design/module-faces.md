@@ -338,6 +338,19 @@ Faders, ranges, and an XY pad's point are controls on the tile, not handles on a
 - **Its twins** are the Cutoff and Resonance knobs (rule 1).
 - **Readouts** (G8, Brylie's decision, 2026-12-01). Under the curve, inside the face, readouts say each handle's parameters in the knob's own words, in the face's one format per unit (rule 8): "Cutoff 1.2 kHz", "Resonance 0.40", never "Q" or a pitch rule such as "+0.1 = ×2". *Rule:* a face uses the same words as the knob. Only a face with handles has readouts: SVF, Ladder, and One-Pole show their handle's parameters, and Crossover its splits. EQ, with five handles, shows the picked or hovered handle's section and nothing at rest. Spectrum has no handle, so no readout: its peak is in its spoken line and S. They take one row where they fit at the label size, 14 px, and else each handle parameter takes its own row, as on SVF, Ladder, and Crossover, whose faces are 11 units wide, the tile's own minimum. A label and its number are placed by their measured widths, with one space between them: the number stands beside its label, never pushed to the right end of its box (designer, 2026-12-21). Its box is still as wide as its widest value, so a number that changes keeps its start and the readout after it keeps its place (rule 8; `a_readouts_number_keeps_its_place`, `a_readouts_number_starts_a_space_after_its_label`). So no readout on a built-in face is cut where the system's font is about as wide as macOS's; "…" is a last resort, for a face narrower than its panel gives it and for a much wider font, where a readout that does not fit its row is cut as one line (navigator, 2026-12-02, 2026-12-03).
 
+#### A handle on a distance
+
+**Status:** Agreed (Brylie, 2026-12-24, for the handle; the module designer, 2026-12-25, for its look).
+
+The Filter Bank's Spacing is no place on the frequency axis: it is the distance between two bands. Its handle stands on the highest band in sight, and moves as the bands spread.
+
+- **Where it stands.** On the highest band up to 20 kHz that sounds. With one band, or where only the lowest band is in sight, it does not show: it takes no press, no focus, and has no slider and no readout, while its knob stays.
+- **During a drag it keeps its band.** Fewer bands stay in sight as they spread, and a handle that changed bands would jump back under the pointer. Where its band leaves the axis, it waits at the end. When the drag ends, it stands on the highest band in sight again.
+- **No dotted line runs through it.** The line through Frequency's handle marks a place on the axis. Two lines would read as two places.
+- **It never covers Frequency's handle.** Where the two would come closer than a handle's width and `faces.handle.apart`, it is lifted ([the look of a handle](#the-look-of-a-handle)), and on a tie Frequency's handle takes the press.
+- **It has no band and no live mark,** because those mark a frequency. The live curve shows a Spacing that moves.
+- The registry takes it only from a face that says where it stands (`HandleStand`); any other handle of a response curve runs along a frequency in Hz.
+
 **On each module that uses it:**
 
 | Module | Handles |
@@ -345,7 +358,7 @@ Faders, ranges, and an XY pad's point are controls on the tile, not handles on a
 | SVF, Ladder | One handle: cutoff along x, resonance along y |
 | Slope Filter | One handle: Cutoff along x, on the line. Slope is a choice of six steps, so it has no handle |
 | Comb Filter | One handle: Frequency along x; Feedback up and down in Peaks, Depth in Notches |
-| Filter Bank | One handle: Frequency along x, on the curve |
+| Filter Bank | Frequency along x, on the curve; in Spaced also Spacing along x, on the highest band in sight ([a handle on a distance](#a-handle-on-a-distance)) |
 | Formant | One handle: Center along x, Resonance along y. Its x is Center, the middle peak for an odd count and halfway between the two middle peaks for an even one. Depth is not on y, because the trim keeps the top at 0 dB, so a Depth handle would not sit on its peak |
 | One-Pole | One handle along x for the cutoff. It has no y: Up and Down move the cutoff too, as on its knob |
 | EQ | One handle per section: its frequency along x, and its gain along y where it has a gain. A cut section has none, so its handle moves along x only. The face has an inside ([A face as a focus stop](#a-face-as-a-focus-stop)) |

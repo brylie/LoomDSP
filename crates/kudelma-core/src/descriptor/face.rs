@@ -222,6 +222,24 @@ pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
 /// thread (module-faces.md, The live curve).
 pub type ResponseLevels = fn(&[f32], usize, &[f32], &ResponseContext<'_>) -> Vec<f32>;
 
+/// Where a handle of a response curve stands when its parameter is no
+/// frequency, as the Filter Bank's Spacing: at a frequency the parameter
+/// sets together with others (module-faces.md, A handle on a distance).
+#[derive(Debug, Clone, Copy)]
+pub struct HandleStand {
+    /// The handle's parameter, a handle's `along`.
+    pub param: &'static str,
+    /// Its place now.
+    pub at: StandAt,
+}
+
+/// The mark a handle stands on, by its number, and its frequency in Hz, from
+/// the module's parameter values and what the curve is drawn for: `None`
+/// hides the handle. With a number, the mark a drag holds: it gives that one
+/// again wherever it went, so the handle never moves to another mark under
+/// the pointer. It runs on the control thread, with the magnitude.
+pub type StandAt = fn(&[f32], &ResponseContext<'_>, Option<usize>) -> Option<(usize, f32)>;
+
 /// What a ruler of a number line reads in, for its tick labels and its
 /// spacing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -550,6 +568,9 @@ pub enum FaceDraw {
         /// the scale in force changes. The registry refuses it without
         /// `whole`, since `magnitude` is given no scale.
         follows_scale: bool,
+        /// The one handle whose parameter is no frequency, and where it
+        /// stands; `None` for a face whose handles all run along a frequency.
+        stand: Option<HandleStand>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).
@@ -1106,6 +1127,26 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => &[],
         }
+    }
+
+    /// The handle of a response curve whose parameter is no frequency, and
+    /// where it stands.
+    pub fn stand(&self) -> Option<HandleStand> {
+        match self.draws {
+            FaceDraw::ResponseCurve { stand, .. } => stand,
+            _ => None,
+        }
+    }
+
+    /// The handles whose place is their own `along` parameter: all of them
+    /// but the one of [`FaceSpec::stand`]. Only these have a band, a live
+    /// mark, or a line through them.
+    pub fn placed_handles(&self) -> impl Iterator<Item = &'static Handle> + use<> {
+        let handles: &'static [Handle] = self.handles;
+        let stand = self.stand();
+        handles
+            .iter()
+            .filter(move |handle| stand.is_none_or(|stand| stand.param != handle.along))
     }
 
     /// Every parameter a handle edits, in handle order.

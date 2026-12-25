@@ -2,16 +2,19 @@
 //! (`docs/design/filters.md`, rule 40). It places the bands with the same
 //! code as the sound, so the picture is the sound.
 
-use super::{BANK, Bank, HIGHEST_SHARE, MOST, band_hz, bands_from, damping_of, spoken_line, tuned_hz, tuning_index};
+use super::{
+    BANK, Bank, HIGHEST_SHARE, MOST, SPACED, band_hz, bands_from, damping_of, spoken_line, tuned_hz, tuning_index,
+};
 use kudelma_core::signal::pitch;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, ResponseContext};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, HandleStand, ResponseContext};
 use kudelma_dsp::filter::prewarp;
 use kudelma_dsp::filter::svf::band_sum_db;
 
-/// The face: the response of the whole bank, with a handle at Frequency.
+/// The face: the response of the whole bank, with a handle at Frequency, and
+/// in Spaced one on the highest band in sight for Spacing.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::along("frequency")],
+    handles: &[Handle::along("frequency"), Handle::along("spacing")],
     reads: &["frequency"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
@@ -23,6 +26,10 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: Some(levels),
         follows_scale: true,
+        stand: Some(HandleStand {
+            param: "spacing",
+            at: spacing_stands,
+        }),
         line: Some(spoken_line),
     },
 };
@@ -90,6 +97,24 @@ fn levels(params: &[f32], response: usize, at_hz: &[f32], context: &ResponseCont
         return vec![f32::NAN; at_hz.len()];
     }
     Settled::new(params, context).levels(at_hz, context.sample_rate)
+}
+
+/// The highest frequency the face's axis shows, in Hz.
+const AXIS_TOP: f32 = 20_000.0;
+
+/// Where the Spacing handle stands: on the highest band the face shows, or on
+/// band `held` while a drag holds it, wherever that went. Nowhere in the
+/// other tunings, or where only the lowest band shows, because Spacing is
+/// the distance between two.
+fn spacing_stands(params: &[f32], context: &ResponseContext<'_>, held: Option<usize>) -> Option<(usize, f32)> {
+    if tuning_index(params[Bank::TUNING]) != SPACED {
+        return None;
+    }
+    let hz = Settled::new(params, context).hz;
+    let shown = || hz.iter().rposition(|&hz| hz <= AXIS_TOP);
+    let band = held.or_else(shown).filter(|&band| band > 0)?;
+    let base = *hz.first()?;
+    Some((band, base * (band as f32 * params[Bank::SPACING]).exp2()))
 }
 
 /// The frequency of every band that sounds, for a point at its top and a tick

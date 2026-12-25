@@ -248,6 +248,14 @@ const BANK: &[Case] = &[
         ],
     ),
     Case::of(
+        "So close that Spacing is lifted: 4 bands, 0.05 oct",
+        &[
+            ("bands", Number(4.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
         "Harmonic, 3 kHz, 16 bands, 7 sound",
         &[
             ("tuning", Choice("Harmonic")),

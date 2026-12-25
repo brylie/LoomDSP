@@ -286,3 +286,27 @@ fn the_frequency_in_use_is_published() {
     module.displays(&mut values);
     assert!((values[0] - 880.0).abs() < 0.5, "{}", values[0]);
 }
+
+/// Rule 40: the Spacing handle stands on the highest band the face shows, in
+/// Spaced with two or more in sight, and on the band a drag holds wherever
+/// that went.
+#[test]
+fn the_spacing_handle_stands_on_the_highest_band_in_sight() {
+    let stands = |set: &[(usize, f32)], held| {
+        let stand = face::FACE.stand().expect("the Spacing handle");
+        (stand.at)(&params_with(BANK.params, set), &RATE.into(), held)
+    };
+    let near = |got: Option<(usize, f32)>, band: usize, hz: f32| {
+        let (at, place) = got.expect("a handle");
+        assert_eq!(at, band);
+        assert!((place / hz - 1.0).abs() < 1e-3, "{place} Hz, not {hz}");
+    };
+    near(stands(&[], None), 7, 110.0 * 3.5f32.exp2());
+    // Bands past 20 kHz are out of sight: 2,000 Hz and an octave each.
+    let high = [(Bank::FREQUENCY, 2_000.0), (Bank::SPACING, 1.0)];
+    near(stands(&high, None), 3, 16_000.0);
+    near(stands(&high, Some(5)), 5, 64_000.0);
+    assert_eq!(stands(&[(Bank::BANDS, 1.0)], None), None, "one band has no distance");
+    assert_eq!(stands(&[(Bank::TUNING, HARMONIC as f32)], None), None);
+    assert_eq!(stands(&[(Bank::TUNING, SCALE as f32)], Some(3)), None);
+}
