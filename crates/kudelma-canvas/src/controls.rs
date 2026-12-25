@@ -368,6 +368,9 @@ pub struct PanelValues {
     /// Each response curve's live curves, the values in use now, as places on
     /// its graph (module-faces.md, The live curve).
     live_curves: HashMap<(u32, usize), Vec<Vec<[f32; 2]>>>,
+    /// Each response curve's live marks: the frequencies in use now, as places
+    /// across its graph, on a face that draws several outputs.
+    live_marks: HashMap<(u32, usize), Vec<f32>>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -450,6 +453,7 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             live_curves: HashMap::new(),
+            live_marks: HashMap::new(),
             face_texts: HashMap::new(),
             spoken: HashMap::new(),
             line_live: HashMap::new(),
@@ -551,6 +555,23 @@ impl PanelValues {
         self.live_curves.insert((module, widget), curves.to_vec());
         self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         self.live = self.generation;
+    }
+
+    /// Sets a response curve's live marks, as a live value: a place from 0 to
+    /// 1 for each frequency that has moved. The generation moves only if the
+    /// marks did.
+    pub fn set_live_marks(&mut self, module: u32, widget: usize, marks: &[f32]) {
+        if self.live_marks(module, widget) == marks {
+            return;
+        }
+        self.live_marks.insert((module, widget), marks.to_vec());
+        self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.live = self.generation;
+    }
+
+    /// A response curve's live marks, empty while nothing moves it.
+    pub fn live_marks(&self, module: u32, widget: usize) -> &[f32] {
+        self.live_marks.get(&(module, widget)).map_or(&[], Vec::as_slice)
     }
 
     /// A response curve's live curves, empty while nothing moves it.
@@ -1396,8 +1417,7 @@ impl ControlGeometry {
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
                         if value.is_some_and(|value| value.picture == crate::FacePicture::Response) {
-                            let curves = values.live_curves(module.id, index);
-                            lines.extend(crate::face::live_curve_lines(&layout, curves, style));
+                            lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
                         }
                     }
                 }

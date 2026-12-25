@@ -50,7 +50,7 @@ impl BandSources {
 /// sample rate, as Ladder keeps 0.45 of it, so a knob above that is
 /// compared at the module's ceiling. A reading at least as high as the
 /// lowest such ceiling, 0.45, is taken as the ceiling.
-fn knob_as_played(knob_hz: f32, used: f32, sample_rate: f32) -> f32 {
+pub(super) fn knob_as_played(knob_hz: f32, used: f32, sample_rate: f32) -> f32 {
     let ceiling = sample_rate * 0.45;
     if knob_hz >= used && used >= ceiling {
         used

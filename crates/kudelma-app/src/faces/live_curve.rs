@@ -1,6 +1,7 @@
 //! The live curve of a response curve: the response at the values the module
 //! plays now, dashed over the solid one at the knobs' values
-//! (module-faces.md, The live curve).
+//! (module-faces.md, The live curve). A face that draws several outputs has a
+//! mark at each frequency in use instead.
 
 use super::*;
 use std::collections::HashMap;
@@ -10,8 +11,12 @@ use std::time::{Duration, Instant};
 /// to be drawn.
 const MOVED_DB: f32 = 0.5;
 
-/// How long a live curve stays after it came back to the solid one, so one
-/// that crosses it does not flicker.
+/// How far from the knob's place, in px at 100% zoom, a live mark must be to
+/// be drawn.
+const MARK_APART: f32 = 2.0;
+
+/// How long a live curve or mark stays after it came back to what is set, so
+/// one that crosses it does not flicker.
 const HOLD: Duration = Duration::from_millis(250);
 
 /// One output's response at the values in use now.
@@ -22,6 +27,51 @@ pub(crate) struct LiveCurve {
     pub(crate) points: Vec<[f32; 2]>,
     /// True when it is at least [`MOVED_DB`] from the solid curve somewhere.
     pub(crate) moved: bool,
+}
+
+/// One frequency in use now, on a face that draws several outputs.
+pub(crate) struct LiveMark {
+    /// The parameter it is the live value of, by its index.
+    pub(crate) param: usize,
+    /// Its place across the graph, from 0 to 1.
+    pub(crate) place: f32,
+    /// True when it is at least [`MARK_APART`] from the knob's place.
+    pub(crate) moved: bool,
+}
+
+/// The frequencies a face with several outputs marks: one for each handle
+/// shown, at its value in `params`, the values in use now. `knobs` has the
+/// knobs' values, and `width` is the face's width in px at 100% zoom.
+///
+/// The outputs share these frequencies, so one mark says what a live curve
+/// for each output would, and no line of its is taken for another output's.
+pub(crate) fn live_marks(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    (knobs, params): (&[f32], &[f32]),
+    sample_rate: f32,
+    width: f32,
+) -> Vec<LiveMark> {
+    let handles = face.handles.iter().filter_map(|handle| d.param_index(handle.along));
+    handles
+        .filter(|&param| d.is_shown(param, params))
+        .map(|param| {
+            let used = params[param];
+            let place = axis_position(used);
+            let knob = axis_position(band::knob_as_played(knobs[param], used, sample_rate));
+            let moved = (place - knob).abs() * width >= MARK_APART;
+            LiveMark { param, place, moved }
+        })
+        .collect()
+}
+
+/// What a face holds on screen for a while after it settles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Held {
+    /// The live curve of an output, by its index.
+    Curve(usize),
+    /// The live mark of a parameter, by its index.
+    Mark(usize),
 }
 
 /// The responses a face draws at `params`, the values in use now, each
@@ -56,12 +106,12 @@ pub(crate) fn live_curves(
         .collect()
 }
 
-/// When each live curve was last apart from its solid one, by module,
-/// widget, and output, so it can stay for [`HOLD`] after it settles.
+/// When each live curve or mark was last apart from what is set, by module,
+/// widget, and what it is, so it can stay for [`HOLD`] after it settles.
 #[derive(Debug, Default)]
 pub(crate) struct HeldCurves {
     /// The time each was last seen apart.
-    apart: HashMap<(u32, usize, usize), Instant>,
+    apart: HashMap<(u32, usize, Held), Instant>,
     /// True when a curve on screen is drawn only because of the hold, so a
     /// later frame must take it away.
     waiting: bool,
@@ -73,10 +123,11 @@ impl HeldCurves {
         self.waiting = false;
     }
 
-    /// Whether `curve` of face `(module, widget)` is drawn at `now`.
-    pub(crate) fn keeps(&mut self, (module, widget): (u32, usize), curve: &LiveCurve, now: Instant) -> bool {
-        let key = (module, widget, curve.output);
-        if curve.moved {
+    /// Whether `what` of face `(module, widget)`, which has `moved` or not, is
+    /// drawn at `now`.
+    pub(crate) fn keeps(&mut self, (module, widget): (u32, usize), what: Held, moved: bool, now: Instant) -> bool {
+        let key = (module, widget, what);
+        if moved {
             self.apart.insert(key, now);
             return true;
         }
