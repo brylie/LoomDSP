@@ -193,17 +193,17 @@ impl Module for Wrap {
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     id: "core.phase.ratio",
     version: 1,
-    name: "Phase Scale",
+    name: "Phase Ratio",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.",
+    description: "Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.",
     inputs: &[
         PortSpec {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
             description: "The phase to scale. With no cable it follows the bar, and Divide counts bars.",
-            // An unpatched Phase Scale follows the bar, so it works as a
+            // An unpatched Phase Ratio follows the bar, so it works as a
             // clock multiplier with no cables. A flat 0 would never wrap.
             default: PortDefault::BarPhase,
             range: kudelma_core::PortRange::Signal,
@@ -271,7 +271,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Phase Scale's face: the phase input outside, the output inside.
+/// Phase Ratio's face: the phase input outside, the output inside.
 static SCALE_FACE: FaceSpec = ring_face(
     &[],
     RingForm::Two {
@@ -338,7 +338,7 @@ impl Module for PhaseScale {
         // when a cable is pulled, the count takes the transport's bar, so
         // the output lines up with the song position: 0 after a transport
         // reset, and the same as a Clock of `divide` bars when the module is
-        // added mid-song (clock.md, Phase Scale).
+        // added mid-song (clock.md, Phase Ratio).
         // `followed_bar` is false after `new` and `reset`, so this also
         // covers the first frame.
         let follows_bar = io.uses_default(Self::PHASE_IN);

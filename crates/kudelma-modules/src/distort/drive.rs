@@ -164,7 +164,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
         output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Drive::new(config))),
-    // The Shaper's grid, so the two read as one family: Low cut takes
+    // The Wave Shaper's grid, so the two read as one family: Low cut takes
     // Bias's place (Drive panel).
     panel: Panel::new(15, 12, &[
             Widget::shape(0, 0, 15, "out", "Curve", |params, x, _| shape_preview(params, x)).decoration(),

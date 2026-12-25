@@ -1,15 +1,15 @@
-# Modal Resonator
+# Resonant Body
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound.
+A modal resonator: a bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound.
 
 | | |
 |---|---|
-| ID | `core.osc.modal` |
+| ID | `core.acoustic.resonant-body` |
 | Version | 1 |
 | Family | Sources |
-| Category | Oscillator |
+| Category | Acoustic |
 
 ## Inputs
 
@@ -53,7 +53,7 @@ A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or 
 
 ## How it rings
 
-The Modal Resonator is a bank of resonant modes: sines that ring at a body's own frequencies and die away. A rising edge on **Strike** strikes the body, so a clock or a gate into Strike alone makes it ring like a struck bar or drum. A sound into **In**, a burst of noise or a short click, excites the same modes, as a mallet or a bow would.
+The Resonant Body is a bank of resonant modes: sines that ring at a body's own frequencies and die away. A rising edge on **Strike** strikes the body, so a clock or a gate into Strike alone makes it ring like a struck bar or drum. A sound into **In**, a burst of noise or a short click, excites the same modes, as a mallet or a bow would.
 
 **Body** sets the frequencies of the modes as ratios to the first:
 
@@ -76,7 +76,7 @@ Patch(
     metadata: Metadata(name: "Struck Membrane"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.clock@2", params: {"note": "1/8", "width": 0.1}),
-        PatchModule(id: 2, kind: "core.osc.modal@1", params: {"body": "Membrane", "decay": 0.6, "octave": -1}),
+        PatchModule(id: 2, kind: "core.acoustic.resonant-body@1", params: {"body": "Membrane", "decay": 0.6, "octave": -1}),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [

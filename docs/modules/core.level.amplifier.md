@@ -57,7 +57,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.osc.sine@1"),
         PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate": 5}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.5, "offset": 0.5}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.5, "offset": 0.5}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"response": "Linear"}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

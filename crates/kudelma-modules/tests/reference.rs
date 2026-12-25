@@ -167,7 +167,7 @@ fn biquad() {
         .check(reference!("biquad"));
 }
 
-/// Reference render for `core.filter.hilbert`: a square wave split into
+/// Reference render for `core.filter.quarter-cycle-pair`: a square wave split into
 /// its two outputs and their envelope.
 #[test]
 fn hilbert() {
@@ -204,7 +204,7 @@ fn formant() {
         .seconds(0.2)
         .input(input!(filter::formant::FORMANT, "in"), Signal::from_fn(square_120))
         .input(
-            input!(filter::formant::FORMANT, "center"),
+            input!(filter::formant::FORMANT, "centre"),
             Signal::from_fn(|frame| frame as f32 / 9_600.0 * 0.1),
         )
         .param_at(0.06, param!(filter::formant::FORMANT, "spacing"), 0.4)
@@ -231,7 +231,7 @@ fn selector_harness() -> Harness {
         .seconds(0.1)
         .param(param!(route::SELECTOR, "count"), 8.0)
         .input(
-            input!(route::SELECTOR, "clock"),
+            input!(route::SELECTOR, "trigger"),
             Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
         );
     common::selector_members()
@@ -273,7 +273,7 @@ fn distributor_harness() -> Harness {
             Signal::from_fn(|frame| (frame as f32 * 0.05).sin() * 0.5),
         )
         .input(
-            input!(route::DISTRIBUTOR, "clock"),
+            input!(route::DISTRIBUTOR, "trigger"),
             Signal::from_fn(|frame| if frame % 100 == 50 { 1.0 } else { 0.0 }),
         )
 }
@@ -616,7 +616,7 @@ fn falling_tone(frame: usize) -> f32 {
     (frame as f32 * 0.05).sin() * (-(frame as f32) / 2_000.0).exp()
 }
 
-/// Every curve of the Shaper, on a falling tone at +18 dB of drive, with a
+/// Every curve of the Wave Shaper, on a falling tone at +18 dB of drive, with a
 /// little bias: Harmonic at its default, 3 (shapers.md, Curves).
 #[test]
 fn shaper() {
@@ -836,7 +836,7 @@ fn delay_effect() {
     }
 }
 
-/// A sine sweep through Buffer Repeat: a forward or backward repeat from
+/// A sine sweep through Stutter: a forward or backward repeat from
 /// 0.1 s to 0.35 s, then a stop from 0.4 s. `reverse` is 0 or 1.
 fn buffer_repeat_render(reverse: f32) -> Harness {
     let sweep =
@@ -860,13 +860,13 @@ fn buffer_repeat_render(reverse: f32) -> Harness {
         .param(param!(fx::buffer_repeat::BUFFER_REPEAT, "stop_time"), 0.15)
 }
 
-/// Buffer Repeat, forwards: the slice loops, then the sound slows to a halt.
+/// Stutter, forwards: the slice loops, then the sound slows to a halt.
 #[test]
 fn buffer_repeat_forward() {
     buffer_repeat_render(0.0).check(reference!("buffer_repeat_forward"));
 }
 
-/// Buffer Repeat, backwards: each repeat after the first plays end to start.
+/// Stutter, backwards: each repeat after the first plays end to start.
 #[test]
 fn buffer_repeat_reverse() {
     buffer_repeat_render(1.0).check(reference!("buffer_repeat_reverse"));

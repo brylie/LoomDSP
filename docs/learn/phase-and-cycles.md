@@ -154,7 +154,7 @@ A swung phase is still a phase: within a pair, it only rises, and each step stil
 
 Two things players often want from an LFO are about where its cycle starts, not about its shape.
 
-**Restarting.** A free LFO runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to 0 on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. An LFO that follows the bar, or a phase on a cable, restarts too. The phase it follows belongs to someone else, so the LFO does not move it: it only remembers where the phase was at the reset, and counts its own cycle from there. The wave starts on the note and still goes at the tempo. When the song returns to bar 1, an LFO that follows the bar is in line with it again. To restart a phase for several modules at once, put the Phase module in its path, and cable the gate to its Reset. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
+**Restarting.** A free LFO runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to 0 on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. An LFO that follows the bar, or a phase on a cable, restarts too. The phase it follows belongs to someone else, so the LFO does not move it: it only remembers where the phase was at the reset, and counts its own cycle from there. The wave starts on the note and still goes at the tempo. When the song returns to bar 1, an LFO that follows the bar is in line with it again. To restart a phase for several modules at once, put the Phase Generator in its path, and cable the gate to its Reset. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
 
 **Spreading.** Several copies of one wave, each a fixed part of a cycle ahead of the one before, give a chorus of LFOs: four voices that swell one after another, or a stereo field that turns. A phase makes this a sum. Take one phase, add an offset in cycles, and wrap: the copy reads the same wave, that much ahead. Phase Shift does the adding.
 
@@ -180,7 +180,7 @@ So Kudelma rounds a count **up**, to the smallest `f32` that is not below the tr
 
 The module that *makes* the motion knows best when its cycle ends. A looper knows when it has played its length; an LFO knows its own cycle. Such modules should have their own end trigger, as the Maths has its EOC output, and they use the same rule inside (`WrapDetector`), so they all agree on where a cycle ends.
 
-The modules that make or change a phase have a Trigger for the same reason. For any other phase, such as one you made yourself or a place in a sound file, patch it into the Phase module and take its Trigger.
+The modules that make or change a phase have a Trigger for the same reason. For any other phase, such as one you made yourself or a place in a sound file, patch it into the Phase Generator and take its Trigger.
 
 Such a trigger answers the phase, not the player. If you turn a phase shift's knob while the phase stands still, the output moves past the start of its cycle, but nothing has gone round. So the module compares where the *input* was and where it is now, both with the same knob setting, and fires only for that.
 
@@ -188,7 +188,7 @@ Such a trigger answers the phase, not the player. If you turn a phase shift's kn
 
 A drum machine, or a pulse from another module, gives a clock as triggers only. A trigger says "now", and nothing about the time between. To play four hits for each trigger, you need to know how long the gap is.
 
-Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Scale, and take the Trigger beside the phase.
+Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Ratio, and take the Trigger beside the phase.
 
 The guess can be wrong, because nobody knows the next gap yet:
 

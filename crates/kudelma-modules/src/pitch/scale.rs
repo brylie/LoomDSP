@@ -48,8 +48,8 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     description: "Holds the patch's tuning and up to eight scales, and switches the active scale on a trigger. Pitch modules that follow the patch scale use the new scale on the same sample.",
     inputs: &[
         PortSpec {
-            name: "clock",
-            label: "Clock",
+            name: "trigger",
+            label: "Trigger",
             signal: SignalType::Gate,
             description: "In Step mode, each rising edge moves to the next scale, and after the last back to the first. The first after the start or a reset stays on scale 1.",
             default: PortDefault::Value(0.0),
@@ -69,7 +69,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "In Step mode, a rising edge goes back to the first scale, and the next Next stays there, even on the same sample.",
+            description: "In Step mode, a rising edge goes back to the first scale, and the next trigger stays there, even on the same sample.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -347,8 +347,8 @@ struct ScaleModule {
     /// The active scale, from 0.
     active: usize,
     /// True after the start or a reset, until the next Next, which stays on
-    /// scale 1 so a clock that arrives after a reset plays it (clock.md and
-    /// arrangement.md: after a reset, the first clock plays the first step).
+    /// scale 1 so a trigger that arrives after a reset plays it (clock.md and
+    /// arrangement.md: after a reset, the first trigger plays the first step).
     waiting: bool,
     next_in: EdgeDetector,
     reset_in: EdgeDetector,

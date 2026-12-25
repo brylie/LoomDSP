@@ -43,7 +43,7 @@ Scope:
 - Feedback regions run per sample (ADR-0002), with benchmarks (NFR-PERF-08).
 - SPSC queues for control and telemetry (NFR-RT-04).
 - Patch format v0 in RON, with version field (FR-FILE-01, 02, 04).
-- About 10 modules: phase generator, sine, saw, SVF, ADSR, add, multiply, one-sample delay, MIDI note in, audio out.
+- About 10 modules: phase generator, sine, saw, Multimode Filter, ADSR, add, multiply, one-sample delay, MIDI note in, audio out.
 - Offline renderer (FR-GRAPH-06).
 - CLI: `kudelma play patch.ron`, `kudelma render patch.ron out.wav`.
 - CI: tests, `assert_no_alloc`, WASM build check, `cargo-deny` licence check.
@@ -70,7 +70,7 @@ Scope:
 - Polymorphic signals and colours, inferred channel count (FR-SIG-01 to 07).
 - Feedback with automatic single-sample delay (FR-GRAPH-03, 04).
 - Built-in modulation on parameters, without cables: assignments, depth arcs, and the modulation matrix (ADR-0014, FR-MOD-01, 03 to 08).
-- Transport, default inputs that follow it, and the Clock, Clock Divide, and Phase Scale modules, and a trigger on each phase module (ADR-0015, FR-LIB-25 to 27).
+- Transport, default inputs that follow it, and the Clock, Clock Divide, and Phase Ratio modules, and a trigger on each phase module (ADR-0015, FR-LIB-25 to 27).
 - Phase 1 module library (FR-LIB-01 to 07, 11).
 - Signal activity on ports, without animating cables (FR-VIS-01).
 - Audio and MIDI device setup, hot-plugging, audio input (FR-APP-01, 03, 04, FR-MIDI-08).

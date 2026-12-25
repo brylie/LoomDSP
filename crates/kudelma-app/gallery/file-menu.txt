@@ -139,7 +139,7 @@ Canvas.text text "" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regu
 Canvas.text text "Tune" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "+0oct" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "SVF" style=TextStyle { size: 12.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Multimode Filter" style=TextStyle { size: 12.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "In" style=TextStyle { size: 11.5, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 11.5, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Low-pass" style=TextStyle { size: 11.5, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
@@ -200,7 +200,7 @@ canvas.scene.shapes 720 280 360 320 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 0 372 220 220 #00000059 #00000000 12 0 1 0 28 0 0 0
 canvas.scene.shapes 0 360 220 220 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 34 18.25 30.9 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
-canvas.scene.shapes 354 18.25 28.845001 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
+canvas.scene.shapes 354 18.25 114.46501 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 754 18.25 70.575 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 754 298.25 69.329994 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 34 378.25 83.985 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0

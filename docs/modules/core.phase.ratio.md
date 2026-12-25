@@ -1,8 +1,8 @@
-# Phase Scale
+# Phase Ratio
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.
+Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.
 
 | | |
 |---|---|
@@ -45,7 +45,7 @@ Runs a phase at a ratio of its speed, multiply / divide, locked to the input. Wi
 
 ## When to use it
 
-Use Phase Scale to make a phase that runs faster or slower than another but stays locked to it. Multiply runs it faster, for example to play notes that are octaves above. Divide runs it slower, for example to get a phase that wraps once every four bars. Divide counts the input's wraps from the first cycle or the last reset. With no cable it follows the bar and counts bars.
+Use Phase Ratio to make a phase that runs faster or slower than another but stays locked to it. Multiply runs it faster, for example to play notes that are octaves above. Divide runs it slower, for example to get a phase that wraps once every four bars. Divide counts the input's wraps from the first cycle or the last reset. With no cable it follows the bar and counts bars.
 
 **Trigger** fires at the start of each cycle of the phase it makes. So this module multiplies a clock: with no cable and **Multiply** at 8, it gives eight even triggers in each bar.
 
@@ -81,5 +81,5 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase](core.phase.generator.md)
+- [Phase Generator](core.phase.generator.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

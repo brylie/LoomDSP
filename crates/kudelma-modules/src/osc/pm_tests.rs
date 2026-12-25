@@ -55,7 +55,7 @@ fn render(descriptor: &ModuleDescriptor, pitch: &[f32], phase: Option<&[f32]>, p
     out
 }
 
-/// What a Phase module makes from `pitch`: the own phase, bit for bit
+/// What a Phase Generator makes from `pitch`: the own phase, bit for bit
 /// (oscillators.md, rule 1).
 fn phase_of(pitch: &[f32]) -> Vec<f32> {
     process(&PHASE, &[], &[(input!(PHASE, "pitch"), pitch)], pitch.len())
@@ -160,7 +160,7 @@ fn pitch_of(hz: f32) -> f32 {
     (hz / 261.625_57).log2() / 10.0
 }
 
-/// Phase Scale at `multiply` on `phase`.
+/// Phase Ratio at `multiply` on `phase`.
 fn scaled(phase: &[f32], multiply: f32) -> Vec<f32> {
     process(
         &phase::SCALE,
@@ -184,7 +184,7 @@ fn reversed(phase: &[f32]) -> Vec<f32> {
 fn level_scaled(signal: &[f32], factor: f32) -> Vec<f32> {
     process(
         &level::SCALE,
-        &[(param!(level::SCALE, "factor"), factor)],
+        &[(param!(level::SCALE, "depth"), factor)],
         &[(input!(level::SCALE, "in"), signal)],
         signal.len(),
     )
@@ -235,9 +235,9 @@ fn pm_is_a_phase_shift_in_front_bit_for_bit() {
 
 /// The band limit follows the speed the wave is really read at, forward
 /// and backward. At 220 Hz, Saw, Pulse, and Triangle on their own phase
-/// with `phase_mod` from Phase Scale ×2 read at three times the pitch, and match
-/// the shape on Phase Scale ×3. With `phase_mod` from Phase Scale ×4 reversed
-/// they read at minus three times, and match the shape on Phase Scale ×3
+/// with `phase_mod` from Phase Ratio ×2 read at three times the pitch, and match
+/// the shape on Phase Ratio ×3. With `phase_mod` from Phase Ratio ×4 reversed
+/// they read at minus three times, and match the shape on Phase Ratio ×3
 /// reversed (rule 14).
 #[test]
 fn edges_are_smoothed_at_the_net_speed() {
@@ -322,7 +322,7 @@ fn a_sine_under_pm_has_bessel_sidebands() {
 }
 
 /// The modulator of the periodicity test: a `phase_mod` peak of 0.3 at four times
-/// the carrier, from the carrier's Phase through Phase Scale ×4, a Sine,
+/// the carrier, from the carrier's Phase through Phase Ratio ×4, a Sine,
 /// and Scale.
 fn modulator_at_four_times(pitch: &[f32]) -> Vec<f32> {
     let four = scaled(&phase_of(pitch), 4.0);

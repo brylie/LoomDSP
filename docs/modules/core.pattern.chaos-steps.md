@@ -1,12 +1,12 @@
-# Iterated Map
+# Chaos Steps
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it from one settled value, through cycles of 2, 4, and 8, into chaos.
+Applies the logistic map, an iterated map, once per cycle of its phase and holds each new value. Chaos moves it from one settled value, through cycles of 2, 4, and 8, into chaos.
 
 | | |
 |---|---|
-| ID | `core.pattern.iterated-map` |
+| ID | `core.pattern.chaos-steps` |
 | Version | 1 |
 | Family | Modulation |
 | Category | Pattern |
@@ -48,7 +48,7 @@ Applies the logistic map once per cycle of its phase and holds each new value. C
 
 ## When to use it
 
-One line of arithmetic, applied again and again, can settle, repeat, or never repeat. Each time its phase wraps, Iterated Map applies the logistic map to its value and holds the result on **Out** until the next step. **Step** fires with each new value.
+One line of arithmetic, applied again and again, can settle, repeat, or never repeat. Each time its phase wraps, Chaos Steps applies the logistic map to its value and holds the result on **Out** until the next step. **Step** fires with each new value.
 
 **Chaos** is the only control that changes the character. At 0% the value settles on one number, 1 − 1/r with r = 2.8, about 0.64, and stays. Raise Chaos past about 17% (r = 3) and the value splits into a cycle of 2: a two-note riff. Past about 54% it splits again into 4, then 8, then, from about 64%, it never repeats. At 100% it wanders over the whole range from 0 to 1. Between the cycles and chaos there are narrow windows where a cycle comes back, such as a cycle of 3 near 86% (r = 3.83).
 
@@ -68,8 +68,8 @@ Patch(
     metadata: Metadata(name: "Logistic Riff"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.pattern.iterated-map@1", params: {"rate": 4.0, "chaos": 0.6}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.2}),
+        PatchModule(id: 2, kind: "core.pattern.chaos-steps@1", params: {"rate": 4.0, "chaos": 0.6}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.2}),
         PatchModule(id: 4, kind: "core.pitch.quantise@1"),
         PatchModule(id: 5, kind: "core.osc.sine@1"),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}),

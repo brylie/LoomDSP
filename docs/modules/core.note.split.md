@@ -1,12 +1,12 @@
-# Note Filter
+# Note Split
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Passes notes inside a pitch and velocity range on one gate, and the rest on another.
+A note filter with two ways out: passes notes inside a pitch and velocity range on one gate, and the rest on another.
 
 | | |
 |---|---|
-| ID | `core.note.filter` |
+| ID | `core.note.split` |
 | Version | 1 |
 | Family | Notes and pitch |
 | Category | Note |
@@ -64,7 +64,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.clock@2"),
         PatchModule(id: 2, kind: "core.mod.random@1", params: {"low": -0.1, "high": 0.1}),
-        PatchModule(id: 3, kind: "core.note.filter@1", params: {"lowest_note": -60, "highest_note": -1}),
+        PatchModule(id: 3, kind: "core.note.split@1", params: {"lowest_note": -60, "highest_note": -1}),
         PatchModule(id: 4, kind: "core.osc.sine@1"),
         PatchModule(id: 5, kind: "core.osc.saw@1"),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"release": 0.2}),

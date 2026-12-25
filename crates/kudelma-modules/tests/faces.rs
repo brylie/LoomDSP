@@ -54,7 +54,7 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
     let scale = c.add_module(&level::SCALE).unwrap();
     let sine = c.add_module(&osc::SINE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.set(scale, param!(level::SCALE, "factor"), 0.05).unwrap();
+    c.set(scale, param!(level::SCALE, "depth"), 0.05).unwrap();
     c.set(module, filter.cutoff, cutoff).unwrap();
     c.connect_ports(ramp, output!(osc::SAW, "out"), scale, input!(level::SCALE, "in"))
         .unwrap();
@@ -69,7 +69,7 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
     (parts, module)
 }
 
-/// SVF, Ladder, One-Pole, and Slope Filter publish `cutoff`, and Comb Filter
+/// Multimode Filter, Ladder, Gentle Filter, and Slope Filter publish `cutoff`, and Comb Filter
 /// its `frequency`: the cutoff the last sample used, after the cutoff input. With the cutoff moving under a ramp, the
 /// value is the same bits at block sizes 1, 77, and 512, and lies within the
 /// octave around the knob (module-faces.md, The band; hard rule 2).
@@ -288,13 +288,13 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 
 /// The built modules for each face match the archetype each descriptor
 /// names, as the spec's table of built modules lists them: the response
-/// curve on SVF, One-Pole, Ladder, Slope Filter, Comb Filter, EQ, Crossover,
+/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, EQ, Crossover,
 /// Formant, and Spectrum, and the
-/// number line on Add, Subtract, Divide, Scale, Remap, the three constants,
+/// number line on Add, Subtract, Divide, Depth and Offset, Remap, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
-/// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
-/// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
-/// Delay Line, the All-Pass, the Delay, and the Reverb (The taps face); the
+/// Phase Generator, Phase Mirror, Reset, Reverse, Ratio, Shift, and Trigger, Clock,
+/// Clock to Phase, Phase Split, Phase Span, Transport, and Euclidean Rhythm; and the taps face on the
+/// Simple Delay, the Diffuser, the Delay, and the Reverb (The taps face); the
 /// level form on Dynamics (The level form); the body form on Bars and
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold. Spectrum's face draws its

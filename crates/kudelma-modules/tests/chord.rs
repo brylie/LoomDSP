@@ -691,7 +691,7 @@ fn major_then_minor(parts: &mut EngineParts, multiply: f32) {
         times,
         output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
 }

@@ -155,7 +155,7 @@ The patch file and the picture are separate files, fetched only when needed.
   "bytes": 2310,
   "sha256": "…",
   "picture": "../pictures/drifting-drone.svg",
-  "picture_description": "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
+  "picture_description": "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset."
 }
 ```
 
@@ -247,7 +247,7 @@ The site's column of text is 928 px wide. A picture uses the normal column gap w
 
 The same patch always gives the same bytes.
 
-The SVG carries a title (the patch name) and a description in words, from the patch's structure: "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale." A loop is said from the module where it starts, so "through" never names the module that feeds back or the one it goes back to: "Osc to Mixer. Mixer feeds back to itself through Filter and Delay."
+The SVG carries a title (the patch name) and a description in words, from the patch's structure: "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset." A loop is said from the module where it starts, so "through" never names the module that feeds back or the one it goes back to: "Osc to Mixer. Mixer feeds back to itself through Filter and Delay."
 
 On the site, the picture has a short text alternative, "How the modules of Drifting drone are connected", and the description is in words on the page under it, folded away, one sentence per line, when it is long. A line says that dashed lines are modulation, when there are any. *Why:* a screen reader does not read the description inside an SVG that a page shows as an image. A picture wider than the page scrolls sideways in its own box, which takes the keyboard focus and has a name, and is never squeezed.
 

@@ -5,7 +5,7 @@ Why bending a wave through a curve adds harmonics, why the shape of the curve de
 - **Kind:** explainer.
 - **Used by:** [Shapers and Drive specification](../design/shapers.md), the example patches `patch-library/patches/saturated-bass.ron`, `patch-library/patches/harmonic-bell.ron`, `patch-library/patches/crushed-drums.ron`, and `patch-library/patches/overdriven-lead.ron`.
 - **Related:** [Why feedback FM turns to noise](feedback-fm.md) (another way harmonics fold back), [Reading a spectrum](reading-a-spectrum.md), [How a dynamics processor hears a level](dynamics-detection.md#comparing-fairly) (comparing levels fairly).
-- **Code:** `kudelma_dsp::shaper` (the curves, their antiderivatives, and the method), `core.distort.shaper`; `kudelma_dsp::reduce` (the hold, the rounding, and the dither), `core.distort.reducer`; `core.distort.drive`, which uses the Shaper's curves and method.
+- **Code:** `kudelma_dsp::shaper` (the curves, their antiderivatives, and the method), `core.distort.wave-shaper`; `kudelma_dsp::reduce` (the hold, the rounding, and the dither), `core.distort.reducer`; `core.distort.drive`, which uses the Shaper's curves and method.
 
 ## 1. A bent wave gains harmonics
 
@@ -85,7 +85,7 @@ An odd `T_n` is steep near 0: `T_3` has a slope of -3 there, so a quiet signal c
 
 A curve that flattens near ±1 lets a quiet signal through at its own level but squashes a loud one. Drive makes the signal louder before the curve. So turning Drive up first makes the sound louder, then, once the curve flattens it, mostly brighter. People hear louder as better, so comparing two drive settings by ear is unfair unless their levels match (see [comparing fairly](dynamics-detection.md#comparing-fairly)).
 
-The Shaper's Match is a fixed gain for each curve and drive, computed once so that a sine at -6 dBFS keeps its level. A fixed gain is right at one level only: a full-scale oscillator comes out 5 to 6 dB quieter, and a quiet tail louder. A gain measured from the signal would follow the level, but it would swell and fall behind the playing, and two copies of a stereo pair would each measure their own. The [help page](../modules/core.distort.shaper.md) gives the table.
+The Shaper's Match is a fixed gain for each curve and drive, computed once so that a sine at -6 dBFS keeps its level. A fixed gain is right at one level only: a full-scale oscillator comes out 5 to 6 dB quieter, and a quiet tail louder. A gain measured from the signal would follow the level, but it would swell and fall behind the playing, and two copies of a stereo pair would each measure their own. The [help page](../modules/core.distort.wave-shaper.md) gives the table.
 
 ## 8. Fewer bits and a lower rate, on purpose
 

@@ -77,7 +77,7 @@ fn bounce_light_flashes_on_a_landing() {
     assert_eq!(values[0], 1.0);
 }
 
-/// Brownian: the position stays from -1 to 1 and moves; the same seed gives
+/// Wandering Particle: the position stays from -1 to 1 and moves; the same seed gives
 /// the same path at every block size, and another seed another path.
 #[test]
 fn brownian_wanders_inside_the_walls() {
@@ -104,7 +104,7 @@ fn brownian_wanders_inside_the_walls() {
     assert_ne!(position, other);
 }
 
-/// Brownian: a reset puts the particle back in the middle and replays the
+/// Wandering Particle: a reset puts the particle back in the middle and replays the
 /// same path.
 #[test]
 fn brownian_reset_replays_the_path() {

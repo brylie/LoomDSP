@@ -23,7 +23,7 @@ Patch(
                 PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 1000.0, "resonance": 0.195737}),
                 // Filter envelope, scaled to +3 octaves (pitch units: 0.1 per octave).
                 PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}),
-                PatchModule(id: 5, kind: "core.level.factor-offset@1", params: {"factor": 0.3}),
+                PatchModule(id: 5, kind: "core.level.depth-offset@1", params: {"depth": 0.3}),
                 PatchModule(id: 6, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [

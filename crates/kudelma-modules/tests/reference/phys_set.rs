@@ -20,7 +20,7 @@ fn bounce() {
         .check(reference!("bounce"));
 }
 
-/// Reference render for `core.phys.brownian`: a fast particle that meets the
+/// Reference render for `core.phys.wandering-particle`: a fast particle that meets the
 /// walls, with seed 3.
 #[test]
 fn brownian() {

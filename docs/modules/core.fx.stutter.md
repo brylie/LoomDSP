@@ -1,12 +1,12 @@
-# Buffer Repeat
+# Stutter
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high.
+A buffer repeat: it loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high.
 
 | | |
 |---|---|
-| ID | `core.fx.buffer-repeat` |
+| ID | `core.fx.stutter` |
 | Version | 1 |
 | Family | Filters and effects |
 | Category | Effect |
@@ -54,7 +54,7 @@ Loops a slice of the sound while its Repeat gate is high, forwards or backwards,
 
 ## What it does
 
-Buffer Repeat loops a slice of the sound while its **Repeat** gate is high, and slows the sound to a halt while its **Stop** gate is high. It is made for playing live: hold a pad to stutter, let go to come back. The [design](../design/buffer-repeat.md) has every rule, and [Stutter and tape stop](../learn/stutter-and-tape-stop.md) explains the ideas.
+Stutter loops a slice of the sound while its **Repeat** gate is high, and slows the sound to a halt while its **Stop** gate is high. It is made for playing live: hold a pad to stutter, let go to come back. The [design](../design/buffer-repeat.md) has every rule, and [Stutter and tape stop](../learn/stutter-and-tape-stop.md) explains the ideas.
 
 ## The controls
 
@@ -81,7 +81,7 @@ Patch(
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.15}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "core.clock.clock@2", params: {"note": "1 bar", "width": 0.25}),
-        PatchModule(id: 7, kind: "core.fx.buffer-repeat@1", params: {"time_mode": "Notes", "note": "1/16"}),
+        PatchModule(id: 7, kind: "core.fx.stutter@1", params: {"time_mode": "Notes", "note": "1/16"}),
         PatchModule(id: 8, kind: "core.io.audio-out@1"),
     ],
     cables: [

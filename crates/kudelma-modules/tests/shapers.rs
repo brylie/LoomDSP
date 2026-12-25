@@ -1,4 +1,4 @@
-//! Engine acceptance tests of the Shaper (`core.distort.shaper`), for what
+//! Engine acceptance tests of the Wave Shaper (`core.distort.wave-shaper`), for what
 //! only a patch can do: a parameter moved by an assignment
 //! (`docs/design/shapers.md`, Acceptance criteria). The module's own unit
 //! tests cover the rest.
@@ -9,7 +9,7 @@ use kudelma_modules::{distort, osc, register_all};
 use std::sync::Arc;
 
 /// An engine at 48 kHz with every built-in module and the safety stage off,
-/// so the probe reads the Shaper's own output.
+/// so the probe reads the Wave Shaper's own output.
 fn engine() -> EngineParts {
     let mut registry = kudelma_core::Registry::new();
     register_all(&mut registry).expect("built-ins");
@@ -20,7 +20,7 @@ fn engine() -> EngineParts {
     create_engine(Arc::new(registry), config)
 }
 
-/// `frames` of the Shaper `module`'s `out`, through a scope probe, in
+/// `frames` of the Wave Shaper `module`'s `out`, through a scope probe, in
 /// blocks of 64.
 fn capture(parts: &mut EngineParts, module: ModuleId, frames: usize) -> Vec<f32> {
     let output = parts
@@ -44,10 +44,10 @@ fn capture(parts: &mut EngineParts, module: ModuleId, frames: usize) -> Vec<f32>
     got
 }
 
-/// A patch of a sine of about 1 kHz and a Shaper at `curve`, `harmonic`,
-/// and `drive`: the sine feeds the Shaper's input if `patched`, and its bias
+/// A patch of a sine of about 1 kHz and a Wave Shaper at `curve`, `harmonic`,
+/// and `drive`: the sine feeds the Wave Shaper's input if `patched`, and its bias
 /// through an assignment of depth 1 if `assigned`. Gives 4,800 frames of the
-/// Shaper's `out`.
+/// Wave Shaper's `out`.
 fn bias_patch(curve: f32, harmonic: f32, drive: f32, patched: bool, assigned: bool) -> Vec<f32> {
     let mut parts = engine();
     let controller = &mut parts.controller;
@@ -89,7 +89,7 @@ fn bias_patch(curve: f32, harmonic: f32, drive: f32, patched: bool, assigned: bo
     capture(&mut parts, shaper, 4_800)
 }
 
-/// With nothing on its input, a Shaper whose bias is assigned to a sine of
+/// With nothing on its input, a Wave Shaper whose bias is assigned to a sine of
 /// about 1 kHz gives exact zeros, for every curve and at every drive: the
 /// curve at the bias is taken away, sample by sample (rule 8).
 #[test]
@@ -110,7 +110,7 @@ fn a_bias_assigned_to_a_sine_keeps_silence_silent() {
 }
 
 /// The assignment above reaches the bias: with the sine on the input too,
-/// the Shaper sounds different with it than without it. Without this, the
+/// the Wave Shaper sounds different with it than without it. Without this, the
 /// silence test would also pass if the bias never moved.
 #[test]
 fn the_assignment_moves_the_bias() {

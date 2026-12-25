@@ -416,7 +416,7 @@ A knob is a raised body in `surfaces.cap`, a value arc in the editable-value ora
 
 **How it is drawn.** The body is a raised circle, 32 px across. The range is an arc in `surfaces.tile_edge`, the value an arc in `roles.value` over it, both the canvas's arc stage. The modulation range is a thinner arc outside them, and the focus ring is outside that, clear of the caption (`a_knob_focus_ring_clears_the_range_arc_and_the_caption`). The pointer is a box 2 px wide, from near the centre to the body's edge, turned to the value's angle with the shape stage's angle (`Shape::turned`, [How a jack is drawn](#how-a-jack-is-drawn)). A value past the end of the knob's range has a small arrow under the body, at that end of the arc, inside the focus ring. Every size is a token under `canvas.knob`. The pointer is part of the control buffer, so turning a knob rebuilds no tile.
 
-**An arc from zero.** A knob whose span holds 0 inside it, and whose 0 means "no change", draws its value arc from the place of 0, not from its minimum: a pan, an offset, a tone tilt, a feedback, an EQ gain, a detune, a depth such as Scale's factor, or Macro on "-1 to 1". The arc runs one way for a negative value and the other way for a positive one, so it shows which way and how far the value has moved from rest. At 0 it shows the short cap there. A knob whose span starts at 0, or lies wholly on one side of it, draws from its minimum, and so does an absolute value whose span happens to hold 0, such as a note (Markov's Lowest, Pitch Constant's Semitones) or a trigger level (Scope's Threshold): its parameter is marked with `ParamSpec::arc_from_minimum`. The place follows the selected [control range](control-ranges.md), so a Scale offset on 0 to 1 draws from its minimum and on -1 to 1 from the top. *Why "no change", not every span that holds 0:* the centred arc says "moved this far from rest", which is false for a note, where 0 is only middle C.
+**An arc from zero.** A knob whose span holds 0 inside it, and whose 0 means "no change", draws its value arc from the place of 0, not from its minimum: a pan, an offset, a tone tilt, a feedback, an EQ gain, a detune, a depth such as Depth and Offset's depth, or Macro on "-1 to 1". The arc runs one way for a negative value and the other way for a positive one, so it shows which way and how far the value has moved from rest. At 0 it shows the short cap there. A knob whose span starts at 0, or lies wholly on one side of it, draws from its minimum, and so does an absolute value whose span happens to hold 0, such as a note (Melody Chain's Lowest, Pitch Constant's Semitones) or a trigger level (Scope's Threshold): its parameter is marked with `ParamSpec::arc_from_minimum`. The place follows the selected [control range](control-ranges.md), so a Depth and Offset offset on 0 to 1 draws from its minimum and on -1 to 1 from the top. *Why "no change", not every span that holds 0:* the centred arc says "moved this far from rest", which is false for a note, where 0 is only middle C.
 
 ### Cable widths
 
@@ -718,13 +718,13 @@ Every module belongs to one of eight families. The module browser lists modules 
 | Family | Icon | Built-in modules |
 |---|---|---|
 | Sources | A wave | Sine, Saw, Pulse, Triangle, Noise |
-| Filters and effects | A falling curve | SVF, Ladder, One-Pole, EQ, Crossover, Dynamics, Delay Line, All-Pass |
+| Filters and effects | A falling curve | Multimode Filter, Ladder, Gentle Filter, EQ, Crossover, Dynamics, Simple Delay, Diffuser |
 | Modulation | A contour | Envelope, LFO, Random, Sample and Hold |
-| Time and rhythm | A ring with a hand | Transport, Clock, Clock Divide, Clock to Phase, Counter, Step Select, Chance, Euclidean Rhythm, Gate Shaper, Phase, Phase Mirror, Phase Scale, Phase Shift, Phase Warp, Phase Wrap and Fold |
+| Time and rhythm | A ring with a hand | Transport, Clock, Clock Divide, Clock to Phase, Counter, Step Select, Chance, Euclidean Rhythm, Gate Shaper, Phase Generator, Phase Mirror, Phase Ratio, Phase Shift, Phase Warp, Phase Wrap and Fold |
 | Notes and pitch | A note | Pitch Constant |
 | Logic and math | A plus and a minus | Add, Subtract, Multiply, Divide, Constant, Convert, Compare, Logic, Memory |
-| Level and routing | Two faders | Amplifier, Clamp, Level Constant, Scale, Slew, Mixer, Crossfade, Join, Split, Selector, 1-Sample Delay, Voice Assigner, Voice Merge, Voice Split, Voice Spread |
-| Interface | A plug | Audio In, Audio Out, MIDI Note, MIDI Controller, Level Meter, Scope, Spectrum, XY Scope, Button, Macro, Patch Input, Patch Output |
+| Level and routing | Two faders | Amplifier, Clamp, Level Constant, Depth and Offset, Slew, Mixer, Crossfade, Stereo Join, Stereo Split, Selector, 1-Sample Delay, Voice Assigner, Voice Merge, Voice Split, Voice Spread |
+| Interface | A plug | Audio In, Audio Out, MIDI Note, MIDI Controller, Level Meter, Scope, Spectrum, XY Scope, Button, Macro, Sub-patch Input, Sub-patch Output |
 
 #### Family icons
 
@@ -779,7 +779,7 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 
 **Status:** Agreed, M4 ([ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)).
 
-Every module a player can add has an icon of its own, beside its family's. A slot role, such as `core.slot.filter`, is not a module, though it has a help page: a slot shows the icon of the module in it, and an empty slot shows none. So there are fewer icons than help pages. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
+Every module a player can add has an icon of its own, beside its family's. A slot role, such as `core.role.filter`, is not a module, though it has a help page: a slot shows the icon of the module in it, and an empty slot shows none. So there are fewer icons than help pages. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
 
 - **Our own drawings** (ADR-0018). Each draws what its module does, and no two are the same. A few, such as Sine's, are the same drawing as their family's icon, since the family shows its best-known module. They use the colour of the family icons, `icons.colour`.
 - **One file each:** `crates/kudelma-style/icons/<module ID>.svg`, such as `core.osc.sine.svg`. The ID has no version, so all versions of a module share the icon.

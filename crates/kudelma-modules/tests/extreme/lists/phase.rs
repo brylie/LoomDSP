@@ -12,7 +12,7 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(phase::PHASE, "reset"), TRIGGER_MOVES),
 ];
 
-/// Why the Phase module's trigger comes on other frames after a huge value.
+/// Why the Phase Generator's trigger comes on other frames after a huge value.
 /// Its phase output needs no exception: the check compares a phase by its
 /// speed.
 const TRIGGER_MOVES: &str = "A huge pitch or phase moves the module's phase, and a huge reset is a real rising edge, so its cycle starts at another moment than the clean render's, and the trigger fires there.";

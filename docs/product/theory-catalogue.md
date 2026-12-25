@@ -86,7 +86,7 @@ Each entry is one **capability**: a piece of theory that code can compute, check
 | TH-HARM-08 | Tonnetz | The lattice of fifths and thirds: triads as its triangles, the P, L, and R moves as paths, the distance between two triads, and the place of a note on it. An interactive Tonnetz module would use it. | None yet | Idea | Paper |
 | TH-HARM-09 | Colour harmony | Moves that stay tonal but surprise: chromatic mediants (two major chords a third apart, such as F to D♭, or C to E♭), modal mixture, and added-note chords (maj7, 6, add9). | MT-SEQ-07, MT-SEQ-06 | Idea | Textbook |
 | TH-HARM-10 | Semi-random progressions | A next chord chosen by weighted rules, from strict to free. | MT-SEQ-06, MT-SEQ-04 | Idea | Textbook |
-| TH-HARM-11 | Markov chord chain | A next chord drawn from a chance table, for diatonic, chromatic, or modal harmony, or from a table learned from played chords. | MT-SEQ-06, MT-SEQ-04 | Idea | Paper |
+| TH-HARM-11 | Melody Chain chord chain | A next chord drawn from a chance table, for diatonic, chromatic, or modal harmony, or from a table learned from played chords. | MT-SEQ-06, MT-SEQ-04 | Idea | Paper |
 | TH-HARM-12 | Progression walker | Steps through a progression given as chords or numerals, and can move it to another key. | MT-SEQ-07, UC10 | Idea | Textbook |
 | TH-HARM-13 | Key finder | Names the keys that best fit a group of notes or chords, best match first. | UC10 | Idea | Paper |
 
