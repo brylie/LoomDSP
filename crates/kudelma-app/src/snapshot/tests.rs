@@ -415,14 +415,19 @@ struct Parity {
 fn parity_patch() -> Parity {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let scope = c.add_module(&display::SCOPE).unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), scope, input!(display::SCOPE, "in"))
-        .unwrap();
+    c.connect_ports(
+        sine,
+        output!(osc::OSCILLATOR, "out"),
+        scope,
+        input!(display::SCOPE, "in"),
+    )
+    .unwrap();
     let spectrum = c.add_module(&display::SPECTRUM).unwrap();
     c.connect_ports(
         sine,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         spectrum,
         input!(display::SPECTRUM, "in"),
     )
@@ -599,10 +604,10 @@ fn the_headless_run_shows_what_the_live_path_shows() {
 fn a_second_run_replaces_the_first_runs_pictures() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let level = c.add_module(&level::AMP).unwrap();
     let spectrum = c.add_module(&display::SPECTRUM).unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), level, input!(level::AMP, "in"))
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), level, input!(level::AMP, "in"))
         .unwrap();
     c.connect_ports(
         level,

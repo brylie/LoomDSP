@@ -25,34 +25,51 @@ fn ids(list: &[ModuleId]) -> BTreeSet<u32> {
 /// modulate. Returns (phase, sine, lfo phase, lfo a, lfo b, Amplifier).
 fn voice(c: &mut Controller) -> [ModuleId; 6] {
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let lfo_phase = c.add_module(&phase::PHASE).unwrap();
     c.set(lfo_phase, param!(phase::PHASE, "tune"), 3.0).unwrap();
-    let lfo_a = c.add_module(&osc::SINE).unwrap();
-    let lfo_b = c.add_module(&osc::SAW).unwrap();
+    let lfo_a = c.add_module(&osc::OSCILLATOR).unwrap();
+    let lfo_b = c.add_module(&osc::OSCILLATOR).unwrap();
     let vca = c.add_module(&level::AMP).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), vca, input!(level::AMP, "in"))
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), vca, input!(level::AMP, "in"))
         .unwrap();
     c.connect_ports(
         lfo_phase,
         output!(phase::PHASE, "phase"),
         lfo_a,
-        input!(osc::SINE, "phase"),
+        input!(osc::OSCILLATOR, "phase"),
     )
     .unwrap();
     c.connect_ports(
         lfo_phase,
         output!(phase::PHASE, "phase"),
         lfo_b,
-        input!(osc::SAW, "phase"),
+        input!(osc::OSCILLATOR, "phase"),
     )
     .unwrap();
-    c.assign(lfo_a, output!(osc::SINE, "out"), vca, param!(level::AMP, "gain"), 0.3)
-        .unwrap();
-    c.assign(lfo_b, output!(osc::SAW, "out"), vca, param!(level::AMP, "gain"), 0.2)
-        .unwrap();
+    c.assign(
+        lfo_a,
+        output!(osc::OSCILLATOR, "out"),
+        vca,
+        param!(level::AMP, "gain"),
+        0.3,
+    )
+    .unwrap();
+    c.assign(
+        lfo_b,
+        output!(osc::OSCILLATOR, "out"),
+        vca,
+        param!(level::AMP, "gain"),
+        0.2,
+    )
+    .unwrap();
     [phase, sine, lfo_phase, lfo_a, lfo_b, vca]
 }
 
@@ -302,7 +319,7 @@ fn paste_reads_hand_edited_text_and_ignores_midi_mappings() {
         metadata: Metadata(name: "Somebody's patch"),
         modules: [
             (id: 10, kind: "core.level.amplifier", params: {"gain": 0.25}),
-            (id: 20, kind: "core.osc.sine"),
+            (id: 20, kind: "core.osc.oscillator"),
         ],
         cables: [(from: (20, "out"), to: (10, "in"))],
         midi: [(target: (10, "gain"), channel: 0, controller: 7)],
@@ -347,7 +364,7 @@ fn paste_refuses_text_it_cannot_add_whole() {
         refuse(both),
         "Cannot paste: the copy held only the Transport and the Scale and Tuning module. A patch has one of each, at the top level."
     );
-    assert!(refuse("Patch(version: 99, modules: [(id: 1, kind: \"core.osc.sine\")])").contains("newer"));
+    assert!(refuse("Patch(version: 99, modules: [(id: 1, kind: \"core.osc.oscillator\")])").contains("newer"));
     let unknown = refuse("Patch(version: 1, modules: [(id: 1, kind: \"core.none.such\")])");
     assert!(
         // Kept as text (ADR-0080): a module that does not exist, on purpose.
@@ -355,10 +372,10 @@ fn paste_refuses_text_it_cannot_add_whole() {
         unknown.contains("invalid") && unknown.contains("core.none.such"),
         "{unknown}"
     );
-    let param = refuse("Patch(version: 1, modules: [(id: 1, kind: \"core.osc.sine\", params: {\"nope\": 1.0})])");
+    let param = refuse("Patch(version: 1, modules: [(id: 1, kind: \"core.osc.oscillator\", params: {\"nope\": 1.0})])");
     assert!(param.contains("no parameter `nope`"), "{param}");
     let missing = refuse(
-        "Patch(version: 1, modules: [(id: 1, kind: \"core.osc.sine\")], cables: [(from: (2, \"out\"), to: (1, \"phase\"))])",
+        "Patch(version: 1, modules: [(id: 1, kind: \"core.osc.oscillator\")], cables: [(from: (2, \"out\"), to: (1, \"phase\"))])",
     );
     assert!(missing.contains("no module has id 2"), "{missing}");
 }
@@ -462,8 +479,8 @@ fn a_group_too_big_for_the_patch_is_refused_before_anything_is_added() {
     let mut config = EngineConfig::with_sample_rate(48_000.0);
     config.max_modules = 3;
     let mut c = create_engine(kudelma_modules::registry(), config).controller;
-    let a = c.add_module(&osc::SINE).unwrap();
-    let b = c.add_module(&osc::SAW).unwrap();
+    let a = c.add_module(&osc::OSCILLATOR).unwrap();
+    let b = c.add_module(&osc::OSCILLATOR).unwrap();
     c.commit().unwrap();
     let group = Group::from_selection(
         c.graph(),
@@ -491,7 +508,7 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
     let mut parts = create_engine(kudelma_modules::registry(), config);
     let mut positions = BTreeMap::new();
     let mut voice_ids = Vec::new();
-    for kind in [&phase::PHASE, &osc::SINE, &level::AMP] {
+    for kind in [&phase::PHASE, &osc::OSCILLATOR, &level::AMP] {
         voice_ids.push(parts.controller.add_module(kind).unwrap());
     }
     let c = &mut parts.controller;
@@ -499,12 +516,12 @@ fn a_paste_larger_than_the_command_queue_goes_in_over_several_commits() {
         voice_ids[0],
         output!(phase::PHASE, "phase"),
         voice_ids[1],
-        input!(osc::SINE, "phase"),
+        input!(osc::OSCILLATOR, "phase"),
     )
     .unwrap();
     c.connect_ports(
         voice_ids[1],
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         voice_ids[2],
         input!(level::AMP, "in"),
     )
@@ -567,8 +584,8 @@ fn copy_and_paste_keep_control_ranges() {
 #[test]
 fn copy_paste_and_duplicate_keep_a_known_module_label() {
     let mut c = parts().controller;
-    let sine = c.add_module(&osc::SINE).unwrap();
-    let plain = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    let plain = c.add_module(&osc::OSCILLATOR).unwrap();
     c.set_label(sine, Some(" Lead ".into()));
     c.commit().unwrap();
     let mut positions = spread(&c);
@@ -638,7 +655,7 @@ const NESTED: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "core.phase.generator@1"),
-                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 3, kind: "core.osc.oscillator@1"),
                 PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
                 PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out")),
             ],
@@ -809,7 +826,7 @@ fn a_refused_slot_paste_keeps_existing_midi_mappings() {
             PatchModule(id: 1, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1", part: Some(2)))),
             PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("effect")),
             PatchModule(id: 3, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(4)))),
-            PatchModule(id: 4, kind: "core.osc.sine@1"),
+            PatchModule(id: 4, kind: "core.osc.oscillator@1"),
         ],
     )"#;
     let mut hierarchy = flat(controller.graph());
@@ -908,7 +925,7 @@ fn audio_words_name_or_count_only_what_lost_audio() {
     let registry = crate::registry(true);
     let gone = r#"PatchModule(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/a.flac")})"#;
     let also_gone = r#"PatchModule(id: 3, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/b.flac")})"#;
-    let saw = r#"PatchModule(id: 2, kind: "core.osc.saw@1")"#;
+    let saw = r#"PatchModule(id: 2, kind: "core.osc.oscillator@1")"#;
     let pasted = |modules: &[&str], extra: &str| {
         let text = format!("Patch(version: 1, modules: [{}])\n{extra}", modules.join(", "));
         let done = Group::from_text(&text, &registry, None).unwrap().done("Pasted");

@@ -54,6 +54,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Number | A parameter | Yes | M2 |
 | One choice | Toggle | A whole-number parameter, 0 to 1 | Yes | M1 |
 | | Select list | A whole-number parameter | Yes | M2 |
+| | Two-way box | A whole-number parameter with exactly two names | Yes | M3 |
 | Action | Button | A whole-number parameter, 0 to 1, and a mode parameter | Yes | M1 |
 | | Keys | 12 transient holds, one per key, and an octave parameter | No | M3 |
 | Two numbers | XY pad | Two parameters | Yes | M2 |
@@ -273,6 +274,24 @@ An app list is a select list whose choices and current choice come from the app,
 - **A list that changed while open:** when a list's choices, the cell it edits, or whether it is in use change while it is open, as when the cell moves, an undo turns the cell into a Rest, or the scale changes, the open list closes, silently, and the focus stays on the list, so the next Enter opens the new rows. A pick that still carries the old list is dropped. A screen reader's pick from a tree that lags is dropped too, also after the list opens again: an app list's options are named in the tree by its generation as well as their place, so the option it names is gone. Either way a pick never lands on what the player did not see.
 - **No modulation and no MIDI learn.** A cable or an assignment dropped on it does nothing. In MIDI learn mode it picks as usual and arms nothing. *Why:* it binds no parameter, so there is nothing to modulate or to map.
 - *Why one carrier:* every list the app fills goes through the same places as a select list, so a new one needs no new branch in them.
+
+### Two-way box
+
+**Status:** Implemented. `test.two-way` shows it; no built-in panel uses it yet.
+
+A two-way box is for two equal choices, where neither is "not doing it", such as Seconds or Notes, or Peak or RMS. It shows the current name, and a click changes to the other, with no list.
+
+- **Binds to:** a whole-number parameter with exactly two names, neither held back (`WidgetKind::TwoWay`, `Widget::two_way`). The registry refuses any other. *Why none held back:* a click always goes to the other name, so both must always be offered.
+- **Its look:** the same sunk box as a select list, with the same size, text and caption, so a list and a two-way box line up in a row. In place of the list's down mark, at the same place, are **two small pips side by side.** The pip of the current choice is filled, and the other is a ring (`two_way_pip`, `two_way_pip_gap`, `two_way_pip_ring`). *Why:* no down mark says "no list opens here", and the two pips say "one of two, and this is the first" by shape, not by colour (WCAG 2.2, SC 1.4.1). The pips are in `text_dim`, 3:1 or more on the box (SC 1.4.11, test).
+- **Click:** changes to the other choice at once, on release: one undo step, and nothing opens.
+- **Double-click:** two clicks, so two changes, which ends where it began. It does not reset. *Why:* with two choices the default is one click away anyway, and a reset that undoes a change already heard would be confusing. The inspector's reset still sets the default.
+- **Drag:** moves the tile, as on lists and toggles (rule 1).
+- **Keyboard:** Space or Enter changes to the other choice; a held key does not repeat it. Down or Right picks the second choice, and Up or Left the first, stopping at the ends, as on a select list, so a performer sets a known choice without looking. *Source:* the WAI-ARIA Authoring Practices Guide, Button pattern: Space and Enter activate a button.
+- **Hover text:** its value line says what a click does: "Seconds. Click for Notes."
+- **Screen reader:** a **button** named by its caption and its current choice, "Time mode: Seconds", whose description says what a press does, "Press for Notes." After a press its name is "Time mode: Notes". It has no pressed state. *Why a button:* the APG Button pattern allows a label that changes, and says a button whose label changes needs no pressed state. *Why not a switch:* the APG Switch pattern says a switch is on or off and its label does not change; Seconds and Notes are not on and off. *Why not a radio group:* it would announce two options where the screen shows one box, and its arrows wrap round.
+- **Modulation and MIDI learn:** as on a select list. A dot shows modulation, the box shows the base choice, and a controller sweep moves between the two choices.
+- **On a surface:** an exposed two-way box is the same control there, saved as `TwoWay`, and a click changes it as on the tile. Show as offers it for any choice of exactly two names, neither held back, and a select list in its place.
+- **Size:** 6 × 3, as a select list, or wider where the panel says so, and never narrower than 5. The text keeps the same gap before the pips as a list's text before its arrow, so a name is cut sooner than in a list of the same width. *Why 5, where a list may be 4:* the two pips are wider than the arrow, and at 4 even "Peak" does not fit.
 
 ### Which choice widget?
 
@@ -776,7 +795,7 @@ A grid of crossings: rows are inputs, columns are outputs, and each cell holds o
   - Escape during a drag puts the level back and leaves no undo step.
   - A press selects the tile and never moves it.
   - An output dropped on a cell assigns it to that crossing's level, as one undo step. While the drag is over a cell, the dashed drop ring goes round that cell. Between cells, the grid takes nothing.
-  - Cmd-drag (Ctrl-drag on Windows and Linux) exposes the whole grid as one widget (see Exposed on a surface). It never exposes one crossing alone: the inspector exposes one crossing's level or mute from its own row. Not built yet: Cmd-drag on the grid exposes nothing and says why, as the grid's Expose in its menu does.
+  - Cmd-drag (Ctrl-drag on Windows and Linux) exposes the whole grid as one widget (see Exposed on a surface). It never exposes one crossing alone: the inspector exposes one crossing's level or mute from its own row.
 - **Context menu:** on a cell, **Set level…**, **Mute** or **Unmute**, and **Reset to default**, then a line, then the tile's items. Each item is one undo step. Inside the grid, the menu key, Shift+F10, or Alt+Enter opens it at the focused cell, and a screen reader's context menu action on a crossing's level or mute opens it for that cell.
   - **Set level…** opens the typed field on the cell, with the level as its knob shows it ("−6.0 dB") selected. It takes the text the level's knob takes, and Enter sets it as one undo step. The screen reader finds the field in the place of the level's slider. As on a step grid, it opens in learn mode too, since it is picked from the menu and arms nothing.
 - **Keyboard,** as a step grid's ([APG grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)): the grid is one focus stop.

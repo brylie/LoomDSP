@@ -23,7 +23,7 @@ use kudelma_dsp::hard_sync::{Shape, Synced, edge_fraction};
 use kudelma_dsp::limiter::{self, Limiter, Mode};
 use kudelma_dsp::loudness::LevelMatch;
 use kudelma_dsp::noise::{Colour, Noise};
-use kudelma_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
+use kudelma_dsp::oscillator::{Blended, Pulse, Saw, Shaped, SlowWave, Triangle};
 use kudelma_dsp::phase::{fraction, warp};
 use kudelma_dsp::pitch_shift::{Intervals, PitchShifter};
 use kudelma_dsp::random::{Drift, Rng};
@@ -211,6 +211,22 @@ fn shapes_never_allocate() {
         saw.reset();
         pulse.reset(0.3);
         triangle.reset();
+    });
+}
+
+/// The shape reader, through a fade between two shapes.
+#[test]
+fn a_blend_of_shapes_never_allocates() {
+    let table = SawTable::new();
+    let mut reader = Shaped::new();
+    let mut fade = MemberFade::new(240, 0);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let phase = (i as f32 * 0.013).fract();
+            let blend = fade.tick_with(i / 300 % 4, blend::Law::Linear);
+            reader.tick(&table, &Blended::new(blend, 0.3), phase);
+        }
+        reader.reset(0.3);
     });
 }
 

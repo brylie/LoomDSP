@@ -25,7 +25,7 @@ A tone made of up to 64 sine partials. Draw how loud each one is, and shape them
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | The tone. A saw drawing is as loud as the Saw. With Drift up, or with many high bars, it peaks well above 1, so turn it down after the module. |
+| **Out** (`out`) | audio | bipolar | The tone. A saw drawing is as loud as the Oscillator's Saw. With Drift up, or with many high bars, it peaks well above 1, so turn it down after the module. |
 
 ## Parameters
 
@@ -60,7 +60,7 @@ A tone made of up to 64 sine partials. Draw how loud each one is, and shape them
 
 The Additive builds its tone from sines, its partials: the first at the pitch, and each next one higher. With nothing patched it plays at once, as a saw whose partials wander a little.
 
-With **Drift** at 0 it is a saw in step with the [Saw](core.osc.saw.md): layered at one pitch, the two add up. With Drift up, the two move in and out of step, so the bass comes and goes. On low notes it is darker than the Saw, as it stops at 64 partials: at 7 kHz for a note at 110 Hz. With Drift at 0 and only the first partial it is a [Sine](core.osc.sine.md) upside down, so layered with a Sine at the same pitch and level it falls silent.
+With **Drift** at 0 it is a saw in step with the Saw of the [Oscillator](core.osc.oscillator.md): layered at one pitch, the two add up. With Drift up, the two move in and out of step, so the bass comes and goes. On low notes it is darker than that Saw, as it stops at 64 partials: at 7 kHz for a note at 110 Hz. With Drift at 0 and only the first partial it is the Oscillator's Sine upside down, so layered with that Sine at the same pitch and level it falls silent.
 
 - **The bars** set how loud each partial is, the first at the left. Drag across them to draw a tone. Their sounding marks show each level after Slope and Balance.
 - **Partials** sets how many play, up to 64. The bars above that number stay as you drew them, and come back when you turn it up. Partials that would pass the top of the band fade out, so a high note has fewer.
@@ -72,7 +72,7 @@ With **Drift** at 0 it is a saw in step with the [Saw](core.osc.saw.md): layered
 
 The wave above the bars is the tone with its partials in line. A loud drawing is drawn smaller, so its peaks stay in the picture. Stretch and Drift move them apart, so the shape at the output then differs, and "Partials in line" shows while it does. When you turn both back to 0, the partials take 2 seconds to glide back into line.
 
-**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on [Sine](core.osc.sine.md). With the partials in line, a phase cable reads the tone like a table, and hard sync repeats exactly.
+**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on the [Oscillator](core.osc.oscillator.md). With the partials in line, a phase cable reads the tone like a table, and hard sync repeats exactly.
 
 **Mind the level.** With Drift up, the partials meet in new ways all the time. The tone stays as loud, but a new Additive's peaks, near 1.2 at first, are then usually about 1.3 and at times about 2. A drawing with many high bars peaks well above 1, because all its partials meet at one point of the cycle. With every bar full it peaks near 4.8 while the partials are in line. A bright drawing also gets quieter on high notes, as the partials that fade out still count. Turn it down after the module, before Audio Out or anything that clips.
 
@@ -104,5 +104,5 @@ Patch(
 
 ## See also
 
-- [Sine](core.osc.sine.md)
+- [Oscillator](core.osc.oscillator.md)
 - [Resonant Body](core.acoustic.resonant-body.md)

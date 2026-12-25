@@ -195,7 +195,7 @@ fn every_input_gets_a_source_of_its_own() {
             let pendulum = descriptor.id == phys::PENDULUM.id;
             let attractor = descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id;
             let chaotic = descriptor.id == chaos::CHAOTIC_SOURCE.id;
-            let oscillator = [osc::SINE.id, osc::SAW.id, osc::TRIANGLE.id, osc::PULSE.id].contains(&descriptor.id);
+            let oscillator = descriptor.id == osc::OSCILLATOR.id;
             let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],

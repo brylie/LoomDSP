@@ -583,7 +583,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 2, "the Transport and the Counter");
-    assert_eq!(faces[8], 6, "the LFO, Sine, Saw, Triangle, Pulse, and Additive");
+    assert_eq!(faces[8], 3, "the LFO, the Oscillator, and the Additive");
     assert_eq!(
         faces[9], 6,
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"

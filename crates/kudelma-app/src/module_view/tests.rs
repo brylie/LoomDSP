@@ -290,7 +290,7 @@ fn it_keeps_no_copies_and_asks_to_save() {
 
     let mut ui = Ui::with_app(view(filter::SVF.id));
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     ui.send(Message::File(FileAction::Close));

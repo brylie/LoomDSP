@@ -42,7 +42,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "The tone. A saw drawing is as loud as the Saw. With Drift up, or with many high bars, it peaks well \
+        description: "The tone. A saw drawing is as loud as the Oscillator's Saw. With Drift up, or with many high bars, it peaks well \
                       above 1, so turn it down after the module.",
         default: PortDefault::Value(0.0),
         range: PortRange::Signal,

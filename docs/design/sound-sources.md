@@ -115,7 +115,7 @@ Rules:
 | Phase (`phase`) | Phase in | Own phase | As the oscillators': a cable replaces the own phase. |
 | Phase mod (`phase_mod`) | Phase in | 0 | As the oscillators': moves the read, so partial `k` moves `k` times as far, as a harmonic does. |
 | Sync (`sync`) | Phase in | 0 | As the oscillators': each wrap restarts the own phase, band-limited. |
-| Out (`out`) | Audio out | | The tone. A saw drawing peaks near 1.2 with the partials in line, as the Saw does, and near 2 once they have drifted apart at 0.3. A flat drawing peaks higher, up to 4.77 with every bar full, and to 6.5 with Stretch (rule 1). |
+| Out (`out`) | Audio out | | The tone. A saw drawing peaks near 1.2 with the partials in line, as the Oscillator's Saw does, and near 2 once they have drifted apart at 0.3. A flat drawing peaks higher, up to 4.77 with every bar full, and to 6.5 with Stretch (rule 1). |
 
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
@@ -132,8 +132,8 @@ Data slot: **Partial levels** (`levels`), a pattern of one value lane with 64 st
 Rules:
 
 1. **The Saw's level, with a ceiling on power.** A full bar plays at `2/π`. When the root of the summed squares of the levels, after Slope and Balance, is above `π/√6`, all of them are turned down together to that. `π/√6` is an ideal saw's, so the tone's power never passes an ideal saw's. With nothing left to play, the tone is silent.
-   - *Why `2/π`:* the Saw's partial `k` is `(2/π) / k`, so a saw drawing is as loud as the Saw.
-   - **The Saw's way up.** The Saw rises, and its series is `−(2/π) sin(2π k φ) / k`, so every partial here is a sine upside down. *Why:* an Additive with Drift at 0 and a Saw at one pitch then add as one tone. The other way up they would cancel almost to silence. On a low note the Additive is darker, as the Saw goes on past the 64th partial: that is 3.5 kHz at 55 Hz and 14 kHz at 220 Hz. It costs the match with [Sine](oscillators.md): one partial alone is the Sine upside down, so those two cancel instead.
+   - *Why `2/π`:* the partial `k` of the [Oscillator's](oscillators.md) Saw is `(2/π) / k`, so a saw drawing is as loud as the Saw. The Saw and the Sine below are that module's shapes.
+   - **The Saw's way up.** The Saw rises, and its series is `−(2/π) sin(2π k φ) / k`, so every partial here is a sine upside down. *Why:* an Additive with Drift at 0 and a Saw at one pitch then add as one tone. The other way up they would cancel almost to silence. On a low note the Additive is darker, as the Saw goes on past the 64th partial: that is 3.5 kHz at 55 Hz and 14 kHz at 220 Hz. It costs the match with the Sine: one partial alone is the Sine upside down, so those two cancel instead.
    - *Why a ceiling and not a division:* at or under a saw's power, a bar that moves changes its own partial and no other, and a quiet drawing stays quiet. A Slope that darkens a saw drawing leaves partial 1 at its level, as a filter that closes does. Above it, raising a bar turns the others down.
    - **What it costs: peaks.** Every bar full is a train of pulses, whose partials all add at one point. It peaks at 4.77, 13.6 dB over full scale. Stretch can line the partials up at any point, and the sum of the levels, 6.5, is the limit. A ceiling on the peak instead would make a full drawing 12 dB quieter, move the other partials more, and need the wave's peak found again at each change. The player turns a flat drawing down after the module, and the help page says so.
    - **The ceiling does not know the pitch.** It counts every partial that is drawn, also those that rule 2 fades out. So a bright drawing gets quieter as the pitch rises: every bar full loses 2 dB of power from C4 to C5 and 5 dB to C6, and with Slope at 2 as well, 11 and 26 dB. The default drawing loses under 0.6 dB up to C8. *Why:* the wave, the marks, and the levels then stay the same for every note a voice plays.
@@ -197,7 +197,7 @@ Additive oscillator:
 
 Additive oscillator, version 2:
 
-- [x] With Drift at 0, the default is the Saw's Fourier series cut at 64, `−(2/π) sin(2π k φ) / k`, at every phase, and at 110 Hz it differs from the Saw module only by the partials above the 64th, 22 dB down.
+- [x] With Drift at 0, the default is the Saw's Fourier series cut at 64, `−(2/π) sin(2π k φ) / k`, at every phase, and at 110 Hz it differs from the Oscillator's Saw only by the partials above the 64th, 22 dB down.
 - [x] A new Additive drifts at 0.3. Two with the same Seed play the same bits, and another Seed sets them apart.
 - [x] A patch with an untouched drawing has no data in its file.
 - [x] From the default, turning one bar down changes no other partial, and every bar at half gives half the tone.

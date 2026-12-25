@@ -47,7 +47,10 @@ fn a_handle_glows_under_the_pointer_and_while_dragged() {
 fn a_lifted_handle_is_taken_at_its_dot_with_no_jump() {
     let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
     let selected = BTreeSet::from([1]);
-    let place = HandlePlace { lifted: true, ..MIDDLE };
+    let place = HandlePlace {
+        lifted: Some(crate::face::Lift::Swing),
+        ..MIDDLE
+    };
     let values = values(&[place]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let mut state = CanvasInput::default();

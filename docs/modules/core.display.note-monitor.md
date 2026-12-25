@@ -52,7 +52,7 @@ Patch(
     metadata: Metadata(name: "Watch the Keyboard"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
         PatchModule(id: 5, kind: "core.display.note-monitor@1"),

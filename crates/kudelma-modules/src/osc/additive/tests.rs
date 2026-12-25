@@ -287,21 +287,23 @@ fn the_drawing_is_the_tone() {
     }
 }
 
-/// With Drift at 0, set here on purpose, a new Additive is the Saw, which
+/// With Drift at 0, set here on purpose, a new Additive is the Oscillator's Saw, which
 /// proves that the sum of partials is right: the two at one pitch differ only by the Saw's
 /// partials above the 64th, so they add as one tone and never cancel. At
 /// 110 Hz those are 65 to 218, whose share of the power is
 /// `(1/64.5 − 1/218.5) / (π²/6)`, so the difference is 0.081 of the Saw,
 /// 22 dB down.
 #[test]
-fn with_no_drift_the_default_is_the_saw_module() {
-    let Some(create) = crate::osc::SAW.role.factory() else {
-        unreachable!("the Saw plays")
+fn with_no_drift_the_default_is_the_oscillators_saw() {
+    let Some(create) = crate::osc::OSCILLATOR.role.factory() else {
+        unreachable!("the Oscillator plays")
     };
     let mut saw = create(&ModuleConfig {
         sample_rate: RATE,
         max_block: 512,
     });
+    saw.set_param(param!(crate::osc::OSCILLATOR, "shape").index(), 2.0);
+    saw.reset();
     let frames = 48_000;
     let pitch = vec![kudelma_core::signal::pitch::from_hz(110.0); frames];
     let additive = render(

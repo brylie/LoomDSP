@@ -916,14 +916,19 @@ fn an_assignment_across_the_bottom_of_the_predelay_does_not_click() {
         let mut parts = create_engine(kudelma_modules::registry(), config);
         let c = &mut parts.controller;
         let phase = c.add_module(&phase::PHASE).unwrap();
-        let sine = c.add_module(&osc::SINE).unwrap();
-        c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-            .unwrap();
+        let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            sine,
+            input!(osc::OSCILLATOR, "phase"),
+        )
+        .unwrap();
         // Quiet, so the wet tone stays far below the engine's final clip,
         // whose corners would bend too.
         let level = c.add_module(&level::AMP).unwrap();
         c.set(level, param!(level::AMP, "gain"), 0.02).unwrap();
-        c.connect_ports(sine, output!(osc::SINE, "out"), level, input!(level::AMP, "in"))
+        c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), level, input!(level::AMP, "in"))
             .unwrap();
         let reverb = c.add_module(&fx::reverb::REVERB).unwrap();
         for (key, value) in [
