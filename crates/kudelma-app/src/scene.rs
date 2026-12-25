@@ -1217,6 +1217,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1355,7 +1356,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Notes(_)
-                    | kudelma_core::FaceDraw::StateSpace(_),
+                    | kudelma_core::FaceDraw::StateSpace(_)
+                    | kudelma_core::FaceDraw::Splits(_),
                 )
                 | None => {
                     continue;

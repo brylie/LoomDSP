@@ -141,7 +141,7 @@ pub(crate) fn band_terms(
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
         // A chain face has no handle, and a body's place is read at the
         // strike, so neither has a band; a transfer face's handles stand
-        // on its curve.
+        // on its curve, and a split picture has a dashed line of its own.
         FaceDraw::Chain { .. }
         | FaceDraw::Body { .. }
         | FaceDraw::Contour(_)
@@ -151,7 +151,8 @@ pub(crate) fn band_terms(
         | FaceDraw::Waveform(_)
         | FaceDraw::TimeTrace(_)
         | FaceDraw::Notes(_)
-        | FaceDraw::StateSpace(_) => None,
+        | FaceDraw::StateSpace(_)
+        | FaceDraw::Splits(_) => None,
     }
 }
 

@@ -8,12 +8,14 @@ mod contour;
 mod lamps;
 mod notes;
 mod pitch_line;
+mod splits;
 mod state;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
+pub use splits::{SplitDots, SplitsDraw};
 pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
@@ -73,6 +75,10 @@ pub enum FaceKind {
     /// system moves on, the last stretch of its path, and where it is now
     /// (module-faces.md, The shape form).
     StateSpace,
+    /// The State space archetype as a split picture: the values a system
+    /// settles on, at every setting of one control (module-faces.md, The
+    /// split picture).
+    Splits,
 }
 
 impl FaceKind {
@@ -94,6 +100,7 @@ impl FaceKind {
             Self::TimeTrace => "time trace",
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
+            Self::Splits => "split picture",
         }
     }
 }
@@ -719,6 +726,9 @@ pub enum FaceDraw {
     /// where it is now (module-faces.md, The shape form). The path comes
     /// from a paired probe on two of its outputs.
     StateSpace(StateDraw),
+    /// The values a system settles on, at every setting of one control
+    /// (module-faces.md, The split picture).
+    Splits(SplitsDraw),
 }
 
 /// What a transfer face needs from its module: a level's curve in dB, or a
@@ -1166,6 +1176,7 @@ impl PartialEq for FaceDraw {
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
             (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
+            (Self::Splits(a), Self::Splits(b)) => a == b,
             (Self::Notes(a), Self::Notes(b)) => {
                 a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
             }
@@ -1186,7 +1197,8 @@ impl PartialEq for FaceDraw {
                 | Self::Waveform(_)
                 | Self::TimeTrace(_)
                 | Self::Notes(_)
-                | Self::StateSpace(_),
+                | Self::StateSpace(_)
+                | Self::Splits(_),
                 _,
             ) => false,
         }
@@ -1215,7 +1227,8 @@ impl FaceDraw {
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Notes(_)
-            | Self::StateSpace(_) => 0,
+            | Self::StateSpace(_)
+            | Self::Splits(_) => 0,
         }
     }
 }
@@ -1238,7 +1251,8 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Notes(_)
-            | FaceDraw::StateSpace(_) => None,
+            | FaceDraw::StateSpace(_)
+            | FaceDraw::Splits(_) => None,
         }
     }
 
@@ -1282,7 +1296,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
-            | FaceDraw::StateSpace(_) => &[],
+            | FaceDraw::StateSpace(_)
+            | FaceDraw::Splits(_) => &[],
             FaceDraw::Notes(_) => &[],
         }
     }

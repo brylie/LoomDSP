@@ -81,6 +81,9 @@ crate::group! {
         /// A table's waves, one behind another (module-faces.md, A table's
         /// waves).
         stack: (FaceStack),
+        /// A split picture's dots and its upright line (module-faces.md, The
+        /// split picture).
+        splits: (FaceSplits),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -614,6 +617,18 @@ crate::group! {
 }
 
 crate::group! {
+    /// A split picture (module-faces.md, The split picture).
+    pub struct FaceSplits {
+        /// A dot's width.
+        dot: Size,
+        /// How much of the signal's colour a dot keeps.
+        shade: Ratio,
+        /// The width of the upright line at the control's value.
+        line: Stroke,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -655,5 +670,8 @@ crate::group! {
         time_trace_lane: [Size; 2],
         /// A state space face in its shape form: across and down.
         state_space: Size,
+        /// A split picture: width and height. The strip of an XY scope six
+        /// grid units high.
+        splits: [Size; 2],
     }
 }

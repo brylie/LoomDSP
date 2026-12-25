@@ -180,7 +180,8 @@ impl PanelValues {
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
             | FacePicture::Notes(_)
-            | FacePicture::StateSpace(_) => {
+            | FacePicture::StateSpace(_)
+            | FacePicture::Splits(_) => {
                 return None;
             }
         })

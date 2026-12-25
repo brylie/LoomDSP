@@ -22,6 +22,7 @@ pub mod lamps;
 pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
+pub mod splits;
 pub mod state_space;
 pub mod taps;
 pub mod time_trace;
@@ -146,6 +147,9 @@ pub enum Archetype {
         /// The colour of the output it draws across.
         signal: kudelma_style::SignalRole,
     },
+    /// The values a system settles on, at every setting of one control
+    /// (module-faces.md, The split picture).
+    Splits,
 }
 
 impl Archetype {
@@ -169,6 +173,7 @@ impl Archetype {
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
+            Self::Splits => DARK.faces.min.splits,
         }
     }
 
@@ -187,7 +192,8 @@ impl Archetype {
             | Self::Waveform
             | Self::TimeTrace { .. }
             | Self::Notes
-            | Self::StateSpace { .. } => 0,
+            | Self::StateSpace { .. }
+            | Self::Splits => 0,
         }
     }
 }
@@ -400,6 +406,8 @@ pub enum FacePicture {
     /// A state space face's still shape; its path and its dot are in its
     /// trace.
     StateSpace(state_space::StatePicture),
+    /// A split picture's dots, and its control's value now.
+    Splits(splits::SplitsPicture),
 }
 
 /// One response curve.
@@ -635,6 +643,7 @@ impl FaceLayout {
             | Archetype::Lamps { .. }
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
+            | Archetype::Splits
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
             | Archetype::Chain
@@ -742,6 +751,7 @@ impl FaceLayout {
             | Archetype::Lamps { .. }
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
+            | Archetype::Splits
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::Body
@@ -1005,35 +1015,32 @@ pub(crate) fn build(
     match &value.picture {
         FacePicture::NumberLine(picture) => {
             number_line::build(layout, picture, &value.handles, full, style, shapes);
-            return;
         }
         FacePicture::PhaseRing(picture) => {
             phase_ring::build(layout, picture, full, style, shapes);
-            return;
         }
         FacePicture::Chain(picture) => {
             chain::build(layout, picture, full, style, shapes);
-            return;
         }
         FacePicture::Bar(picture) => {
             bar::build(layout, picture, style, shapes);
-            return;
         }
         FacePicture::Lamps(picture) => {
             lamps::build(layout, picture, style, shapes);
-            return;
         }
-        FacePicture::TimeTrace => return,
+        FacePicture::TimeTrace => {}
         FacePicture::StateSpace(picture) => {
             state_space::build(layout, picture, style, &mut Picture { shapes, lines, over });
-            return;
+        }
+        FacePicture::Splits(picture) => {
+            let out = &mut Picture { shapes, lines, over };
+            splits::build(layout, value, picture, full, style, out);
         }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
                 over.extend(handle_marks(layout, value, style));
             }
-            return;
         }
         FacePicture::Wave(picture) => {
             wave::build(
@@ -1044,7 +1051,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Notes(picture) => {
             notes::build(
@@ -1055,7 +1061,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Contour(picture) => {
             contour::build(
@@ -1066,7 +1071,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Transfer(picture) => {
             transfer::build(
@@ -1077,7 +1081,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Taps(picture) => {
             taps::build(
@@ -1089,10 +1092,26 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
-        FacePicture::Response => {}
+        FacePicture::Response => {
+            let out = &mut Picture { shapes, lines, over };
+            build_response(layout, face, value, bands, full, style, out);
+        }
     }
+}
+
+/// A response face's picture: its gridlines, bands and ticks, its curves
+/// with their fills, its legend's samples, and its handles.
+fn build_response(
+    layout: &FaceLayout,
+    face: &FaceView,
+    value: &FaceValue,
+    bands: &[[f32; 2]],
+    full: bool,
+    style: &Style,
+    picture: &mut Picture<'_>,
+) {
+    let Picture { shapes, lines, over } = picture;
     let plot = layout.plot;
     for x in grid_lines(face).into_iter().filter(|_| full) {
         let at = layout.at(x, 0.0);
@@ -1266,11 +1285,15 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
-    // on its curve, a wave's on its cycle, a note picture's on its bars, and a
-    // lifted one has its own line.
+    // on its curve, a wave's on its cycle, a note picture's on its bars, and a split
+    // picture and a lifted one have their own line.
     let lined = !matches!(
         value.picture,
-        FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_) | FacePicture::Notes(_)
+        FacePicture::Contour(_)
+            | FacePicture::Transfer(_)
+            | FacePicture::Wave(_)
+            | FacePicture::Notes(_)
+            | FacePicture::Splits(_)
     );
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
         if lined && place.lifted.is_none() {
@@ -1305,6 +1328,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Body(_)
         | FacePicture::Notes(_)
         | FacePicture::Transfer(_)
+        | FacePicture::Splits(_)
         | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::PhaseRing(picture) if picture.discs() => handle::marks(layout, value, handle, style),

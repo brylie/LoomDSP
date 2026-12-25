@@ -9453,6 +9453,40 @@
         }
       }
     },
+    "splits": {
+      "$description": "A split picture's dots and its upright line (module-faces.md, The split picture).",
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 1.2, "unit": "px" },
+        "$description": "A dot's width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "shade": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "How much of the signal's colour a dot keeps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the upright line at the control's value.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -9781,6 +9815,29 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "splits": {
+        "$description": "A split picture: width and height. The strip of an XY scope six grid units high.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A split picture: width and height. The strip of an XY scope six grid units high.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 90, "unit": "px" },
+          "$description": "A split picture: width and height. The strip of an XY scope six grid units high.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
           }
         }
       }

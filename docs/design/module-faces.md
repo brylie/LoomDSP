@@ -54,7 +54,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Levels** | Mixer, Stereo Mixer, Level Meter, Audio In, Audio Out, Stereo Join, Stereo Split, MIDI Controller | Peak and average meters in dB; on a mixer, each fader's slot is its strip's meter ([The Levels face](#the-levels-face)); mute and solo state | Faders; a click mutes or solos | Continuous for the meters; the fader is On change | "Mixer. Saw minus 3 dB, Pad minus 6 dB muted, Drums 0 dB. Out peak minus 9 dB." Fader values on focus; meter values on request. | Meters keep their ballistics, as on every panel: a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)). A level history beside one takes the still snapshot. Faders and mutes move only when set. |
 | **Taps** | Simple Delay, Diffuser, Delay, Reverb | Stems on a fixed log time axis, at their linear levels; faded stems for feedback repeats, and one falling line where they crowd; a band when modulation moves the time. Reverb: the pre-delay gap, early reflections as stems, the tail as an envelope falling to -60 dB at the decay and dimming by Damping, and a white edge that runs down it while sound comes in ([reverb](reverb.md#the-taps-face-for-the-reverb)). Agreed with #951: [The taps face](#the-taps-face). In the Delay's Tape mode, a loop of tape on a linear time axis, with a write head, a read head for each tap that glides and wobbles with the module, and echoes that travel along the tape and fade by the feedback ([The Tape form](#the-tape-form)) | Time along the axis; Feedback up and down; on Reverb, the decay point and the end of the pre-delay | On change. The band While playing, when modulation moves the time. The Tape form is Continuous while echoes are on its tape, its heads glide, or they wobble while the output sounds. | "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." ([delay](delay-effect.md#the-taps-face)). "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%." On focus and on change, the live part at most every 250 ms. | The band steps every 250 ms, as the response curve's does; a tempo ramp redraws at most every 250 ms; an edit redraws at once. The Tape form's tape is a still snapshot each second, labelled with its age; its heads hold still with no wobble, and a glide steps every 250 ms. |
 | **Structure** | Sub-patch Input, Sub-patch Output, the seven slot roles, a closed sub-patch | Boundary rails with port names; dashed slots with their role; a small map of what is inside | A module from the browser into a slot | Never | "Voice sub-patch. Inputs Pitch, Gate. Output Out. Filter slot: Ladder. Envelope slot: empty, passes through." On focus. | No change needed. |
-| **State space** | Attractor ([The shape form](#the-shape-form)), Pendulum, Wandering Particle, Drifting Cells, Chaos Steps, Escape-time fractal, XY Scope, Melody Chain, Bars and Bells, Drum, Plucked String, Shaker, Bowed String, String Section | The system's state as a point in a plane, with a trail or the shape it lives on. Melody Chain: its register's notes on a line, its moves as arcs, and the note it plays now ([The chain form](#the-chain-form)). Bars and Bells, Drum, Plucked String, Shaker, Bowed String, and String Section: what rings or moves, and how far it swings ([The body form](#the-body-form)) | The probe or the start point | Continuous. A fixed trail length; still backgrounds (a fractal, an attractor's cloud) are cached and redrawn On change. | "Attractor state space, Lorenz system. Left wing. X minus 0.40, Z 0.53." The place and the values at most every 250 ms. | The point and its path step every 250 ms over the cached shape. |
+| **State space** | Attractor ([The shape form](#the-shape-form)), Chaotic Source ([The split picture](#the-split-picture)), Pendulum, Wandering Particle, Drifting Cells, Chaos Steps, Escape-time fractal, XY Scope, Melody Chain, Bars and Bells, Drum, Plucked String, Shaker, Bowed String, String Section | The system's state as a point in a plane, with a trail or the shape it lives on. Melody Chain: its register's notes on a line, its moves as arcs, and the note it plays now ([The chain form](#the-chain-form)). Bars and Bells, Drum, Plucked String, Shaker, Bowed String, and String Section: what rings or moves, and how far it swings ([The body form](#the-body-form)) | The probe or the start point | Continuous. A fixed trail length; still backgrounds (a fractal, an attractor's cloud) are cached and redrawn On change. | "Attractor state space, Lorenz system. Left wing. X minus 0.40, Z 0.53." The place and the values at most every 250 ms. | The point and its path step every 250 ms over the cached shape. |
 
 ### Choosing a face for a new module
 
@@ -100,6 +100,7 @@ These steps are part of the [checklist for a new module](visual-system.md#checkl
   | Waveform | 165 × 60 px: an oscillator's picture, 11 × 4 grid units with its row of notes |
   | Time trace | 165 × 75 px; 165 × 90 px with a lane |
   | State space, the shape form | 96 × 96 px |
+  | State space, the split picture | 120 × 90 px |
   | Lamp column | Its port rows: one cell beside each jack, so it has no smaller form |
 
 - **Given less room than its minimum,** a face shows its spoken line as text in its area instead of its picture. *Why:* a picture too small to read still costs drawing, and the words say the same. The text:
@@ -122,8 +123,9 @@ Which built modules use each of the faces M2.5 builds:
 | Event lanes, the lamp column | Step Select, Selector, Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates |
 | Time trace | Compare, Slew, Sample and Hold, Random, Ring Modulator, Multiply |
 | State space, the shape form | Attractor |
+| State space, the split picture | Chaotic Source |
 
-That is 46 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 47 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -848,6 +850,22 @@ A module built on a mathematical system draws the State space archetype in this 
 - **Screen reader.** The name is the module, "state space", and its system: "Attractor state space, Lorenz system". The description says where the point is: the name the module gives the place, then both coordinates, "Left wing. X minus 0.40, Z 0.53." It changes at most every 250 ms, never through a live region, and S reads the whole line.
 - **Voices.** Voice 1, as every face ([One voice](#one-voice)).
 
+### The split picture
+
+**Status:** Agreed (the drawing of overhaul 3, round 3b). Code: `FaceDraw::Splits` and `SplitsDraw` in `kudelma-core`, `kudelma-canvas/src/face/splits.rs`, `kudelma-app/src/faces/splits.rs`. Built on Chaotic Source.
+
+A map played as a tone has one control that takes it from steady into noise. A player asks where the tone changes. This form of the State space archetype answers it: the control across, and up, every value the system settles on at that setting. One line that splits into two is a tone that drops an octave. A filled column is noise.
+
+- **Its place.** It stands beside the module's XY scope, which shows the system now. It is 8 by 6 grid units, as high as the scope.
+- **The dots** are `faces.splits.dot` wide (1.2 px) in the output's signal colour, mixed toward the well at `faces.splits.shade` (0.6), which passes 3:1. None are joined. The module gives them from the arithmetic it plays (`SplitsDraw::dots`), on the control thread, works them out once, and keeps them, so the face copies nothing when a knob moves. Dots of a column under a px apart are one.
+- **The line and its handle.** An upright line in the value colour, `faces.splits.line` wide (1.5 px), stands at the control's value. A round handle stands at its foot, over the line. It moves sideways, as an arrow on its knob twin does (rule 1).
+- **Modulation.** While the control is modulated, a dashed line in the assignment colour stands where it is now, as a contour's dashed curve does. The solid line and the handle stay at the set value.
+- **Where a mode has nothing to split,** the face hides and leaves the scope alone. A hidden face shows no handle, though its twin's knob still shows, and a focus on the handle goes.
+- **No readouts:** the controls under it show every value.
+- **Reduced motion.** Nothing in it moves on its own. The dashed line steps as every modulated curve does.
+- **Reduced zoom (the Reduced step).** The dots alone.
+- **Screen reader.** The name is the module, "split picture", and its system. The line is "Chaotic Source split picture, Logistic system. Chaos 62%."
+
 ### The Levels face
 
 **Status:** Agreed (Brylie, 2026-12-18, with the module designer's brief). Built for the Mixer and the Stereo Mixer.
@@ -1421,6 +1439,15 @@ The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/iss
 - [x] The still shape is the module's own arithmetic: both lobes and their mirror for Lorenz, round at their tips, and the points it lands on for Hénon (`lorenz_draws_both_lobes_and_their_mirror`, `the_lobes_are_round`, `henon_draws_the_points_it_lands_on`).
 - [x] The path stays inside the well at both ends of Chaos and between them, for both systems (`the_point_never_reaches_the_edge`).
 - [x] The still shape stands alone at the Reduced step (manual, on the module sheet).
+
+The split picture (Agreed):
+
+- [x] The registry refuses a split picture of an output its module does not have, with no handle or a level one, or of another kind (`a_split_picture_runs_along_one_control`).
+- [x] The dots are never joined, and pass 3:1 against the well (`a_dot_for_each_value_and_none_joined`, `a_dot_is_a_mark_on_the_well`).
+- [x] The line and the handle stand at the control's value, and the words say it (`the_line_stands_at_the_value_with_the_handle_at_its_foot`, `the_handle_and_the_words_follow_chaos`).
+- [x] A modulated control has a dashed line where it is now (`a_modulated_value_has_a_dashed_line`, `the_dashed_line_stands_at_the_modulated_chaos`).
+- [x] A hidden face lets go of its handle's focus (`a_hidden_face_lets_go_of_its_handles_focus`).
+- [x] The dots stand alone at the Reduced step (`the_reduced_step_keeps_the_dots`).
 
 ## Decisions made for this spec
 

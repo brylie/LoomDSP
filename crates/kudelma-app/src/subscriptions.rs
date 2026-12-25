@@ -160,7 +160,8 @@ fn face_lights(
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::Notes(_)
-        | kudelma_core::FaceDraw::StateSpace(_) => false,
+        | kudelma_core::FaceDraw::StateSpace(_)
+        | kudelma_core::FaceDraw::Splits(_) => false,
     };
     face.reads
         .iter()

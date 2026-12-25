@@ -65,13 +65,14 @@ impl CanvasModel<'_> {
     }
 
     /// True when handle `handle` of the face at `widget` has an axis shown:
-    /// a handle's axis shows exactly while its knob twin does
-    /// (module-faces.md, Its place on a tile).
+    /// a handle's axis shows exactly while its knob twin does, on a face
+    /// that shows (module-faces.md, Its place on a tile).
     pub(crate) fn handle_shown(&self, module: u32, widget: usize, handle: usize) -> bool {
         let Some(tile) = self.scene.module(module) else {
             return false;
         };
-        let Some(face) = tile.panel.widgets.get(widget).and_then(WidgetView::face) else {
+        let shown = tile.panel.widgets.get(widget).filter(|view| !view.hidden);
+        let Some(face) = shown.and_then(WidgetView::face) else {
             return false;
         };
         face.handles
