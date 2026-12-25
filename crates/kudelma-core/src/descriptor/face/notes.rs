@@ -29,6 +29,9 @@ pub struct NotesDraw {
     /// True to give the key a row of its own above the note, with no pitch
     /// axis, on a module that changes only how long a note lasts.
     pub rows: bool,
+    /// True to lift the handle off its point, on a module whose notes can be
+    /// too short to show beside it.
+    pub lifted: bool,
 }
 
 /// What a note picture is worked out from: the module's settings, and what

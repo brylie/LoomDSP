@@ -6,7 +6,7 @@
 use super::{FaceLayout, FaceValue, HandlePlace, Picture, WELL_PADDING, taps::Side};
 use crate::controls::Pointing;
 use crate::trace::Segment;
-use kudelma_style::Style;
+use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -250,7 +250,7 @@ pub(crate) fn build(
         if !picture.levels.is_empty() {
             lead(layout, value, style, pictures.lines);
         }
-        pictures.over.extend(handle_marks(layout, value, style));
+        pictures.over.extend(super::handle_marks(layout, value, style));
     }
 }
 
@@ -281,7 +281,7 @@ fn chevron(layout: &FaceLayout, y: f32, style: &Style, lines: &mut Vec<Segment>)
             tip,
             style.roles.pitch,
             layout.area,
-            style.faces.notes.ring,
+            style.faces.notes.stroke,
             style.canvas.trace.min_px,
         ));
     }
@@ -321,39 +321,19 @@ fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &mut Picture<
     ));
 }
 
-/// Each shown handle's mark.
-pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
-    value
-        .handles
-        .iter()
-        .filter(|place| place.shown)
-        .flat_map(|place| handle_mark(layout, *place, style))
-        .collect()
-}
-
-/// The handle's mark: a raised square with a ring in the value colour. The
-/// bars are in the pitch colour, which is close to the value colour, so the
-/// disc of the other faces would be hard to find among them. A handle past
-/// the end of the axis stays at the end, just clear of the tip of the mark
-/// that its note goes on, which says so in place of the other faces' arrow.
-pub(crate) fn handle_mark(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Vec<Shape> {
-    let controls = &style.canvas.controls;
-    let mut rect = layout.handle_rect(place);
-    if place.x > 1.0 {
-        let [gap, width, _] = style.faces.notes.on;
-        let tip = layout.at(1.0, place.y).x + gap + width;
-        rect.x = rect.x.min(tip - style.faces.notes.clear - rect.width);
+/// The point a handle moves. One past the end of the axis stays at the end.
+/// On its point it stands just clear of the tip of the mark that its note
+/// goes on, which says so in place of the other faces' arrow.
+pub(crate) fn handle_point(layout: &FaceLayout, place: HandlePlace) -> Point {
+    let point = layout.at(place.x, place.y);
+    if place.x <= 1.0 || place.lifted {
+        return point;
     }
-    let radius = controls.handle_radius;
-    let [shadow, body] = crate::controls::raised(rect, radius, style.surfaces.cap, style);
-    let ring = Shape::new(
-        rect,
-        radius,
-        Color::TRANSPARENT,
-        style.roles.value,
-        style.faces.notes.ring,
-    );
-    vec![shadow, body, ring]
+    let faces = &DARK.faces;
+    let [gap, width, _] = faces.notes.on;
+    let reach = super::HANDLE_SIZE * 0.5 + faces.handle.gap;
+    let clear = point.x + gap + width - faces.notes.clear - reach;
+    Point::new(point.x.min(clear), point.y)
 }
 
 /// The picture's words, each with its anchor and its side: "in" after the

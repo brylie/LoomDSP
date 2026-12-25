@@ -810,7 +810,7 @@ fn the_copy_check_runs_at_block_size_one() {
 }
 
 /// A phase counted from its value at the last rising edge of `reset`. With
-/// `wraps` off, it stores the input as it comes, as Phase Reset once did: a huge
+/// `wraps` off, it stores the input as it comes, as a phase module once did: a huge
 /// stored value leaves no fraction in later ones (#552).
 #[derive(Clone)]
 struct PhaseOffset {
@@ -894,7 +894,7 @@ fn a_wrapped_capture_passes_the_extreme_check() {
     on_extreme_busy(&PHASE_OFFSET).check_extreme_recovery();
 }
 
-/// The first bug in Phase Reset (#531): subtracting a huge value of the other
+/// The first bug found in a phase reset (#531): subtracting a huge value of the other
 /// sign overflows, and wrapping it gives NaN. A hold of one sign misses this,
 /// because the stored value and the input cancel.
 #[test]
@@ -903,7 +903,7 @@ fn a_stored_huge_value_that_overflows_fails_the_extreme_check() {
     on_extreme_busy(&STICKY_OFFSET).check_extreme_stays_bounded_on(input!(STICKY_OFFSET, "phase"));
 }
 
-/// The second bug in Phase Reset (#531): after a huge capture, ordinary inputs
+/// The second bug found in a phase reset (#531): after a huge capture, ordinary inputs
 /// lose their fraction, so the output stops moving. Its values stay inside 0 to
 /// 1, so only the comparison sees this, which needs the next edge to come after
 /// it. The stored `f32::MAX` is held for the first pass, which has no overflow.

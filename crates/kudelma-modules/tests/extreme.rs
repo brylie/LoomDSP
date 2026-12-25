@@ -9,7 +9,7 @@ use crate::common;
 use common::transport_readers::follows_transport;
 use common::{assert_parts_hold_each_case_once, dsp_modules, failure, in_part, in_parts, settings};
 use kudelma_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
-use kudelma_modules::{ALL, distort, fx, level, math, mix, note, phase, time};
+use kudelma_modules::{ALL, acoustic, distort, fx, level, math, mix, note, phase, time};
 use kudelma_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
 mod lists;
@@ -22,9 +22,9 @@ use lists::{
 /// and return to a normal size. Every other input of the module gets the full
 /// check, so a reason only excuses the input it is about.
 /// Why an oscillator's `pitch` input cannot match a clean render (ADR-0042).
-const OWN_PHASE_PITCH: &str = "A huge pitch runs the own phase at its fastest for a while, so the wave comes back at another point in its cycle, as a Phase module's output does.";
+const OWN_PHASE_PITCH: &str = "A huge pitch runs the own phase at its fastest for a while, so the wave comes back at another point in its cycle, as a Phase Generator's output does.";
 
-/// Why Quantise to Clock cannot match a clean render on its event and reset
+/// Why Clock Quantise cannot match a clean render on its event and reset
 /// inputs, on busy inputs and on port defaults alike.
 const QUANTISE_ORDER: &str = "A huge value is a real rising edge, and an event waits for the next grid point, up to a bar, which is longer than the settling time. With busy inputs it also moves the event before or after the reset, so the reset rightly drops a held event, or lets one through.";
 
@@ -64,7 +64,7 @@ const REPEAT_COPIES: &str = "Each copy takes the value its note had at its rise,
 /// peak down at the default 90% feedback (filters.md, rule 19).
 const COMB_RINGS: &str = "A 300 dB peak recirculates in the comb's loop. The loop's soft limit writes it below 8, and at the default 90% feedback and 220 Hz it falls about 0.9 dB per period, so it still rings when the settling time ends. In Notches the line has no feedback, and the run recovers.";
 
-/// Why the Hilbert Pair keeps a huge peak: its lowest all-pass poles lie near
+/// Why the Quarter-Cycle Pair keeps a huge peak: its lowest all-pass poles lie near
 /// 1, so its band reaches down to `1.04e-4 f_s` (filters.md, rule 42).
 const HILBERT_RINGS: &str = "A huge peak, held at +60 dB as it enters, rings down through the all-pass chains. Their lowest poles, at about 0.9997 so that the 90 degrees reach 5 Hz at 48 kHz, lose about 0.0023 dB a sample, so the peak needs about 1.1 s to fall away, past the settling time. The chains are linear, and the tail falls at that rate to exact zeros.";
 
@@ -83,6 +83,22 @@ const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a
 /// exception is needed would depend on the seed. At 8 Hz every phase wraps
 /// about twice in the span, and a restart shows at every seed.
 const COUPLED_RATE: f32 = 8.0;
+
+/// [`harness`] for the run of one huge input, `port`. String Section's
+/// velocity run has Wander at 0. A huge velocity draws the bow at full speed,
+/// so the bow stands elsewhere after it, as the BOW_MOVES_ON exception says.
+/// With the players' slow drift on, how far the output is from the clean run
+/// after it is down to chance: it measured half the limit, so the case passed
+/// by luck, and any later change could tip it over. Every other input, and the
+/// all-input runs, still meet the huge values with the drift on.
+fn harness_on(descriptor: &'static ModuleDescriptor, port: InputKey, running: bool, busy: bool) -> Harness {
+    let harness = harness(descriptor, running, busy);
+    if port == input!(acoustic::STRING_SECTION, "velocity") {
+        harness.param(param!(acoustic::STRING_SECTION, "wander"), 0.0)
+    } else {
+        harness
+    }
+}
 
 /// True for an input that swings a delay time up to nearly a second, which
 /// rightly keeps the huge value in the line past the end of the check.
@@ -278,6 +294,7 @@ fn check_all(part: usize, running: bool, busy: bool) {
         }
         for port in descriptor.input_keys().filter(|port| !finite(*port)) {
             let excused = EXCEPTIONS.iter().any(|(input, _)| *input == port);
+            let harness = harness_on(descriptor, port, running, busy);
             failed.extend(if excused {
                 failure(descriptor.id, || harness.check_extreme_stays_bounded_on(port))
             } else {
@@ -464,7 +481,7 @@ fn every_exception_is_needed() {
             .into_iter()
             .any(|(running, busy)| {
                 failure(id, || {
-                    harness(descriptor, running, busy).check_extreme_recovery_on(input)
+                    harness_on(descriptor, input, running, busy).check_extreme_recovery_on(input)
                 })
                 .is_some()
             });
@@ -496,15 +513,15 @@ fn multiply_holds_a_product_that_overflows() {
     assert_eq!(last(product(0.0), output!(math::MUL, "out")), 0.0);
 }
 
-/// Scale holds a result that overflows at its widest factor, keeping its
-/// sign, and a factor of 0 with an offset gives the offset, not NaN
+/// Depth and Offset holds a result that overflows at its widest depth, keeping its
+/// sign, and a depth of 0 with an offset gives the offset, not NaN
 /// (ADR-0037, ADR-0072).
 #[test]
 fn scale_holds_a_result_that_overflows() {
-    let huge = |factor: f32, offset: f32| {
+    let huge = |depth: f32, offset: f32| {
         Harness::new(&level::SCALE)
             .frames(8)
-            .param(param!(level::SCALE, "factor"), factor)
+            .param(param!(level::SCALE, "depth"), depth)
             .param(param!(level::SCALE, "offset"), offset)
             .input(input!(level::SCALE, "in"), Signal::constant(f32::MAX))
     };
@@ -615,7 +632,7 @@ fn a_non_finite_input_still_passes_through() {
             output!(level::SCALE, "out")
         ),
         f32::INFINITY,
-        "Scale at factor 1"
+        "Depth and Offset at depth 1"
     );
 }
 

@@ -781,8 +781,8 @@ fn save_to_library_inside_a_sub_patch_writes_a_file_that_opens_on_its_own() {
     assert_eq!(app.session.document.info().name, "Voice");
     let mut titles: Vec<String> = app.ui_snapshot().tiles.iter().map(|t| t.title.clone()).collect();
     titles.sort();
-    assert!(titles.iter().any(|t| t == "Patch Input"), "{titles:?}");
-    assert!(titles.iter().any(|t| t == "Patch Output"), "{titles:?}");
+    assert!(titles.iter().any(|t| t == "Sub-patch Input"), "{titles:?}");
+    assert!(titles.iter().any(|t| t == "Sub-patch Output"), "{titles:?}");
     assert_eq!(
         app.current_patch().exposed.len(),
         1,
@@ -1224,7 +1224,7 @@ const COMB_FILE: &str = r#"Patch(
     metadata: Metadata(name: "Comb"),
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
-        PatchModule(id: 2, kind: "core.filter.one-pole@1", params: {"cutoff": 500.0}),
+        PatchModule(id: 2, kind: "core.filter.gentle@1", params: {"cutoff": 500.0}),
         PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
     ],
     cables: [
@@ -1235,7 +1235,7 @@ const COMB_FILE: &str = r#"Patch(
     roles: ["core.role.filter@1"],
 )"#;
 
-/// Noise into a top-level Filter slot holding an SVF.
+/// Noise into a top-level Filter slot holding a Multimode Filter.
 const SLOT_HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
@@ -1278,7 +1278,7 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
         .expect("the comb's cutoff");
     let node = app.session.controller.graph().node(target.module).unwrap();
     let index = param!(filter::ONEPOLE, "cutoff").index();
-    assert_eq!(node.params[index], 300.0, "the SVF's cutoff came across");
+    assert_eq!(node.params[index], 300.0, "the Multimode Filter's cutoff came across");
     let saved = app.current_patch();
     assert_eq!(saved.subpatches.len(), 1);
     assert_eq!(saved.subpatches.values().next().unwrap().roles, ["core.role.filter@1"]);

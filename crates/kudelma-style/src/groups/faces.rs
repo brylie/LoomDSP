@@ -47,7 +47,7 @@ crate::group! {
         readout_row: Size,
         /// A number line's axis, dots, and arrows (G23 to G26).
         line: (FaceLine),
-        /// A phase ring's rings, hands, step marks, fire mark, and lamp
+        /// A phase ring's rings, hands, and step marks
         /// (G18 to G21).
         ring: (FaceRing),
         /// A taps face's stems and labels (module-faces.md, The taps face).
@@ -65,6 +65,9 @@ crate::group! {
         notes: (FaceNotes),
         /// A bar face's beat cells (module-faces.md, The bar form).
         bar: (FaceBar),
+        /// A step grid's level bars, which stand on a face's well
+        /// (panel-widgets.md, Step grid, The bars layout).
+        levels: (FaceLevels),
         /// A lamp column's cells (module-faces.md, The lamp column).
         lamp: (FaceLamp),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
@@ -93,8 +96,8 @@ crate::group! {
 }
 
 crate::group! {
-    /// A handle on a face (G10). Its edge is the handle edge every control
-    /// handle has, `canvas.controls.handle_edge`.
+    /// A handle on a face (G10): solid in the value colour, with no edge, and
+    /// a gap round it in the well's colour.
     pub struct FaceHandle {
         /// Its side.
         size: Size,
@@ -105,6 +108,19 @@ crate::group! {
         /// short bar, wide then high, so its shape says which way it goes
         /// where a round handle moves in time.
         bar: [Size; 2],
+        /// The gap round it in the well's colour, which keeps it clear of a
+        /// line it stands on and of an orange bar.
+        gap: Stroke,
+        /// How far the glow reaches out past the gap, while the pointer is
+        /// over the handle or drags it.
+        glow: Size,
+        /// The opacity of the glow, in the value colour. An extra cue: the
+        /// pointer's own shape changes too.
+        glow_alpha: Ratio,
+        /// How far a lifted handle's centre stands from its point.
+        lift: Size,
+        /// The width of the line that ties a lifted handle to its point.
+        tie: Stroke,
         /// The least gap, edge to edge, between two handles on one curve
         /// that the face can move apart, as a transfer face's Threshold
         /// and Ratio: 4 px, so each can be taken hold of (module-faces.md,
@@ -241,15 +257,6 @@ crate::group! {
         shape_width: Stroke,
         /// The step it is on, larger (G21): layout.
         step_now: Size,
-        /// The width of Phase Trigger's fire mark at the wrap (G20).
-        fire_mark: Stroke,
-        /// Phase Trigger's lamp in the ring's middle, its largest radius
-        /// (G20): layout.
-        lamp: Size,
-        /// The lamp's radius as its largest share of the ring's inner edge,
-        /// so at the smallest size it leaves the track, arc, and hand in
-        /// view: layout.
-        lamp_share: Ratio,
         /// How much larger the step it is on is than the other steps, at
         /// least, wherever it fits (G21): layout.
         step_floor: Ratio,
@@ -387,13 +394,38 @@ crate::group! {
         silent: [Size; 2],
         /// The width of the column that says a note's velocity.
         level: Size,
-        /// The ring round the handle, in the value colour.
-        ring: Stroke,
+        /// How white the two steps before the one that plays are, the newest
+        /// first. The one that plays is `faces.now`.
+        faded: [Ratio; 2],
+        /// The stroke of the mark that a note goes on.
+        stroke: Stroke,
         /// The mark that a note goes on past the picture: how far it stands
         /// from the bar, then its width and its height.
         on: [Size; 3],
         /// The triangle at the top of the live line: its width.
         head: Size,
+    }
+}
+
+crate::group! {
+    /// A row of level bars on a sunk well: each a dim body under a bright
+    /// top edge in `roles.value`, which is the value (panel-widgets.md, Step
+    /// grid, The bars layout).
+    pub struct FaceLevels {
+        /// A bar's body, at 3:1 on the well, so its height reads without
+        /// its top edge.
+        body: Colour,
+        /// The height of its top edge.
+        top: Stroke,
+        /// The share of a bar's place left empty beside it.
+        gap: Ratio,
+        /// The room between the well's edge and the bars, on every side.
+        pad: Spacing,
+        /// The height of the white line at the level a bar sounds at now.
+        mark: Stroke,
+        /// The least room between the focused bar's ring and the bar on
+        /// each side of it.
+        ring_clear: Spacing,
     }
 }
 

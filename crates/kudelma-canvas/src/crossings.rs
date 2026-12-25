@@ -26,6 +26,10 @@ pub struct CrossingsView {
     /// Each crossing's name, row by row, as "In 1 to out 2": its level's
     /// label.
     pub names: Vec<String>,
+    /// True for a grid exposed on a surface, which has no module header
+    /// over it: its turn's mark, "↻ r", goes in its own empty top left
+    /// corner (panel-widgets.md, Crossing grid, Exposed on a surface).
+    pub on_surface: bool,
 }
 
 impl CrossingsView {

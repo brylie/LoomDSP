@@ -104,7 +104,7 @@ fn an_empty_slot_from_the_browser_shows_its_ports_and_note() {
         Some("Slot for Filter. No part. Passes its input through. Swap to choose one.")
     );
     let items = labels(ui.app(), slot);
-    assert!(items.contains(&"Swap to SVF".to_string()), "{items:?}");
+    assert!(items.contains(&"Swap to Multimode Filter".to_string()), "{items:?}");
     assert!(!items.contains(&"Dissolve slot".to_string()), "{items:?}");
     assert!(!items.contains(&"Remove part".to_string()), "{items:?}");
     assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("add Filter slot"));
@@ -159,7 +159,7 @@ fn an_empty_slot_is_reached_and_filled_by_keyboard() {
         .app()
         .tile_menu_items(slot)
         .into_iter()
-        .find(|(label, _)| label == "Swap to SVF")
+        .find(|(label, _)| label == "Swap to Multimode Filter")
         .expect("the swap item")
         .1;
     ui.send(swap);
@@ -348,7 +348,7 @@ fn a_nested_exposure_keeps_its_identity_while_its_slot_is_empty() {
         .app()
         .tile_menu_items(2)
         .into_iter()
-        .find(|(label, _)| label == "Swap Filter to SVF")
+        .find(|(label, _)| label == "Swap Filter to Multimode Filter")
         .expect("the enclosing tile offers to fill the empty slot")
         .1;
     ui.send(swap);
@@ -360,7 +360,7 @@ fn a_nested_exposure_keeps_its_identity_while_its_slot_is_empty() {
     assert!(filled.offers(accesskit::Action::SetValue));
 }
 
-/// A Voice stacked four times whose Filter slot holds an SVF.
+/// A Voice stacked four times whose Filter slot holds a Multimode Filter.
 const STACKED: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Stacked"),
@@ -507,7 +507,7 @@ fn remove_part_names_the_modulation_it_removes_and_undo_restores_it() {
 
 /// Undo of a swap inside a stack before its fade is done fades back from
 /// where it is: no module is added twice and no tile appears, each copy
-/// keeps one SVF, one Ladder, and one fade until the fade finishes, and
+/// keeps one Multimode Filter, one Ladder, and one fade until the fade finishes, and
 /// then only the four SVFs are left (ADR-0044).
 #[test]
 fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
@@ -559,7 +559,7 @@ fn undo_during_a_stack_fade_fades_back_without_extra_modules() {
     );
 }
 
-/// [`STACKED`] with `copies` copies, its slot holding the SVF when `part`,
+/// [`STACKED`] with `copies` copies, its slot holding the Multimode Filter when `part`,
 /// else empty.
 fn stacked(copies: u32, part: bool) -> String {
     let text = STACKED.replace("copies: 4", &format!("copies: {copies}"));
@@ -787,7 +787,7 @@ fn remove_part_at_the_limit_ramps_and_its_undo_is_refused() {
             slot,
             to: SwapTarget::Empty,
         });
-        assert_eq!(app.alerts.status(), "Removed SVF from Filter.");
+        assert_eq!(app.alerts.status(), "Removed Multimode Filter from Filter.");
         assert_eq!(fading_now(app, slot), (0, 0), "no fade module");
         assert_eq!(count_of(app, filter::SVF.id), 0, "every copy's part went");
         assert!(
@@ -840,7 +840,7 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
             slot,
             to: SwapTarget::Module(filter::SVF.kind()),
         });
-        assert_eq!(app.alerts.status(), "Swapped Filter to SVF.");
+        assert_eq!(app.alerts.status(), "Swapped Filter to Multimode Filter.");
         app.process(600);
         fill(&mut app);
         app.undo();
@@ -860,13 +860,13 @@ fn undo_of_a_swap_in_at_the_limit_ramps_and_its_redo_is_refused() {
 }
 
 /// A sine as both sides of a stereo signal into a Voice stacked four times
-/// whose Filter slot holds an SVF (when `part`), so every copy's part, and
+/// whose Filter slot holds a Multimode Filter (when `part`), so every copy's part, and
 /// every fade, runs once per side.
 fn stereo_stacked(part: bool) -> String {
     stacked(4, part)
         .replace(
             "PatchModule(id: 3, kind: \"core.io.audio-out@1\"),",
-            "PatchModule(id: 3, kind: \"core.io.audio-out@1\"),\n        PatchModule(id: 5, kind: \"core.mix.join@1\"),",
+            "PatchModule(id: 3, kind: \"core.io.audio-out@1\"),\n        PatchModule(id: 5, kind: \"core.mix.stereo-join@1\"),",
         )
         .replace(
             "PatchCable(from: (1, \"out\"), to: (2, \"in\")),",
@@ -888,7 +888,7 @@ fn remove_part_on_a_stereo_signal_at_the_limit_ramps() {
         slot,
         to: SwapTarget::Empty,
     });
-    assert_eq!(app.alerts.status(), "Removed SVF from Filter.");
+    assert_eq!(app.alerts.status(), "Removed Multimode Filter from Filter.");
     assert_eq!(fading_now(&app, slot), (0, 0), "no fade module");
     assert_eq!(count_of(&app, filter::SVF.id), 0);
     assert!(app.session.controller.last_report().cable_fades > 0, "the 5 ms ramp");
@@ -964,7 +964,7 @@ fn a_swap_in_of_a_stereo_effect_at_the_limit_is_refused() {
     );
 }
 
-/// A sine through two Filter slots in a row, each holding an SVF.
+/// A sine through two Filter slots in a row, each holding a Multimode Filter.
 const TWO_SLOTS: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Two slots"),
@@ -1000,7 +1000,7 @@ fn remove_part_at_the_limit_during_a_fade() {
         slot: 10,
         to: SwapTarget::Empty,
     });
-    assert_eq!(app.alerts.status(), "Removed SVF from Filter.");
+    assert_eq!(app.alerts.status(), "Removed Multimode Filter from Filter.");
     let fading: Vec<_> = app
         .session
         .hierarchy

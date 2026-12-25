@@ -295,13 +295,13 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&logic::MEMORY], &["state"]),
     // Trigger lights (panels.md, Lights for one-sample triggers).
-    // Phase Trigger's face has the lamp instead (module-faces.md,
-    // Which phase ring is which; #947 plan, question 12).
     (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
+    (&[&phase::PHASE, &phase::WRAP, &phase::SCALE, &phase::SHIFT], &["fired"]),
+    (&[&phase::WARP, &phase::MIRROR, &phase::SPLIT], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
     (&[&clock::START_RESET], &["run", "started", "stopped", "reset"]),
     (&[&clock::CLOCK], &["fired"]),
-    (&[&phase::FROM_CLOCK], &["running"]),
+    (&[&phase::FROM_CLOCK], &["running", "fired"]),
     (&[&logic::COUNTER], &["wrapped"]),
     (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),
     (&[&gate::REPEATER], &["fired"]),

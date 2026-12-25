@@ -9,7 +9,7 @@ mod displays;
 mod empty;
 
 /// Noise into a Voice sub-patch, out to the audio output. Inside Voice an
-/// SVF has both its `low_pass` and its `high_pass` cabled to ports, and its
+/// Multimode Filter has both its `low_pass` and its `high_pass` cabled to ports, and its
 /// cutoff is exposed on the Voice tile.
 const VOICE: &str = r#"Patch(
     version: 1,
@@ -88,7 +88,7 @@ fn titles(app: &App) -> Vec<String> {
     app.ui_snapshot().tiles.into_iter().map(|t| t.title).collect()
 }
 
-/// The app showing the inside of Voice, with the SVF made a Filter slot
+/// The app showing the inside of Voice, with the Multimode Filter made a Filter slot
 /// from its tile menu.
 fn with_slot() -> (App, u32, u32) {
     let mut app = voice_app();
@@ -107,7 +107,7 @@ fn with_slot() -> (App, u32, u32) {
         .session
         .hierarchy
         .slot_of_part(kudelma_core::ModuleId(svf))
-        .expect("the SVF is a part now")
+        .expect("the Multimode Filter is a part now")
         .0;
     (app, slot, svf)
 }
@@ -158,10 +158,10 @@ fn midi_range_fields_follow_the_slot_part_and_mapping_mode() {
     assert_eq!(app.midi_range_fields(), None);
 }
 
-/// Make slot from the tile menu: the SVF tile becomes a Filter slot tile
-/// with the role's ports and the SVF's panel, where the SVF stood; the
+/// Make slot from the tile menu: the Multimode Filter tile becomes a Filter slot tile
+/// with the role's ports and the Multimode Filter's panel, where the Multimode Filter stood; the
 /// `high_pass` cable is removed and named; the exposure follows onto the
-/// slot; undo brings the SVF tile back in one step (sub-patches.md, Slots:
+/// slot; undo brings the Multimode Filter tile back in one step (sub-patches.md, Slots:
 /// Make slot).
 #[test]
 fn make_slot_from_the_tile_menu() {
@@ -183,10 +183,13 @@ fn make_slot_from_the_tile_menu() {
     );
     assert!(
         tile.widgets.iter().any(|w| w.label == "Cutoff") && tile.widgets.iter().any(|w| w.label == "Resonance"),
-        "the SVF's panel: {:?}",
+        "the Multimode Filter's panel: {:?}",
         tile.widgets
     );
-    assert!(snapshot.tiles.iter().all(|t| t.id != svf), "the SVF is hidden");
+    assert!(
+        snapshot.tiles.iter().all(|t| t.id != svf),
+        "the Multimode Filter is hidden"
+    );
     assert_eq!(app.session.positions.get(&slot), Some(&(200.0, 0.0)));
     // Two cables through the slot, none to the high port.
     assert_eq!(snapshot.cables.len(), 2);
@@ -197,18 +200,23 @@ fn make_slot_from_the_tile_menu() {
     let slot_lid = app.session.hierarchy.path_of(kudelma_core::ModuleId(slot)).last();
     assert_eq!(voice.exposed[0].module, slot_lid);
     assert_eq!(voice.exposed[0].item.name, "cutoff");
-    // The Voice tile's surface control still moves the SVF's cutoff.
+    // The Voice tile's surface control still moves the Multimode Filter's cutoff.
     let target = app
         .session
         .hierarchy
         .exposed_target(kudelma_core::ModuleId(2), kudelma_patch::ItemIndex(0))
         .unwrap();
     assert_eq!(target.module.0, svf);
-    // One undo step: the SVF tile is back where it was, with its cables.
+    // One undo step: the Multimode Filter tile is back where it was, with its cables.
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("make Filter slot"));
     app.undo();
     let snapshot = app.ui_snapshot();
-    assert!(snapshot.tiles.iter().any(|t| t.id == svf && t.title == "SVF"));
+    assert!(
+        snapshot
+            .tiles
+            .iter()
+            .any(|t| t.id == svf && t.title == "Multimode Filter")
+    );
     assert!(snapshot.tiles.iter().all(|t| t.id != slot));
     assert_eq!(snapshot.cables.len(), 3);
     assert_eq!(app.session.positions.get(&svf), Some(&(200.0, 0.0)));
@@ -217,16 +225,16 @@ fn make_slot_from_the_tile_menu() {
 /// Swap from the tile menu: the slot offers every filter but the current
 /// one, the swap carries cutoff and resonance to the ladder, the tile shows
 /// the ladder's panel, the fade finishes once the engine ran 10 ms, and
-/// undo swaps back with a fade and restores the SVF's own values
+/// undo swaps back with a fade and restores the Multimode Filter's own values
 /// (sub-patches.md, Slots: Swap; FR-ENCAP-08).
 #[test]
 fn swap_from_the_tile_menu_and_undo_fades_back() {
     let (mut app, slot, svf) = with_slot();
     let items = labels(&app, slot);
     assert!(items.contains(&"Swap to Ladder".to_string()), "{items:?}");
-    assert!(items.contains(&"Swap to One-Pole".to_string()), "{items:?}");
+    assert!(items.contains(&"Swap to Gentle Filter".to_string()), "{items:?}");
     assert!(
-        !items.contains(&"Swap to SVF".to_string()),
+        !items.contains(&"Swap to Multimode Filter".to_string()),
         "the current part is not offered"
     );
     assert_eq!(items.last().map(String::as_str), Some("Dissolve slot"));
@@ -295,7 +303,7 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
         .exposed_target(kudelma_core::ModuleId(2), kudelma_patch::ItemIndex(0))
         .unwrap();
     assert_eq!(target.module.0, ladder);
-    // One undo step, and it fades: the SVF is back with its own resonance.
+    // One undo step, and it fades: the Multimode Filter is back with its own resonance.
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("swap Filter"));
     app.session
         .controller
@@ -309,7 +317,7 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
         .part_of_slot(kudelma_core::ModuleId(slot))
         .expect("a part")
         .0;
-    assert_eq!(back, svf, "the SVF comes back at its id");
+    assert_eq!(back, svf, "the Multimode Filter comes back at its id");
     {
         let node = app
             .session
@@ -354,7 +362,7 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
     };
     assert_eq!(rows.name, "Filter");
     assert_eq!(rows.role, "Filter");
-    assert_eq!(rows.part.as_deref(), Some("SVF"));
+    assert_eq!(rows.part.as_deref(), Some("Multimode Filter"));
     assert_eq!(rows.part_id, Some(svf));
     let current: Vec<&str> = rows
         .choices
@@ -362,7 +370,7 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
         .filter(|c| c.current)
         .map(|c| c.label.as_str())
         .collect();
-    assert_eq!(current, ["SVF"]);
+    assert_eq!(current, ["Multimode Filter"]);
     assert!(rows.choices.iter().any(|c| c.label == "Ladder"));
     assert_eq!(
         rows.role_params.iter().map(|(l, _, _)| l.as_str()).collect::<Vec<_>>(),
@@ -377,7 +385,7 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
     let Inspector::Slot(rows) = app.inspector_model() else {
         panic!("a slot inspector");
     };
-    assert_eq!(rows.part.as_deref(), Some("One-Pole"));
+    assert_eq!(rows.part.as_deref(), Some("Gentle Filter"));
     assert_eq!(
         rows.role_params.iter().map(|(l, _, _)| l.as_str()).collect::<Vec<_>>(),
         ["Cutoff"],
@@ -458,14 +466,14 @@ fn a_bound_surface_control_offers_the_swap_through_its_tile() {
     assert_eq!(surface.module, target.module);
 }
 
-/// Dissolve slot puts the SVF tile back where the slot stood.
+/// Dissolve slot puts the Multimode Filter tile back where the slot stood.
 #[test]
 fn dissolve_slot_puts_the_part_back() {
     let (mut app, slot, svf) = with_slot();
     app.session.selection = std::collections::BTreeSet::from([slot]);
     let _ = app.send(Message::DissolveSlot(slot));
     assert_eq!(app.alerts.status(), "Filter slot dissolved");
-    assert!(titles(&app).contains(&"SVF".to_string()));
+    assert!(titles(&app).contains(&"Multimode Filter".to_string()));
     assert!(!titles(&app).contains(&"Filter".to_string()));
     assert_eq!(app.session.positions.get(&svf), Some(&(200.0, 0.0)));
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("dissolve Filter slot"));
@@ -599,7 +607,7 @@ const LADDER_SLOT: &str = r#"Patch(
 )"#;
 
 /// Noise into a Voice whose Filter slot holds the Comb sub-patch, with an
-/// SVF held.
+/// Multimode Filter held.
 const COMB_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Slots"),
@@ -608,8 +616,8 @@ const COMB_SLOT: &str = r#"Patch(
             metadata: Metadata(name: "Comb"),
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
-                PatchModule(id: 2, kind: "core.fx.delay-line@1", params: {"time": 0.002}),
-                PatchModule(id: 3, kind: "core.filter.one-pole@1", params: {"cutoff": 500.0}),
+                PatchModule(id: 2, kind: "core.fx.simple-delay@1", params: {"time": 0.002}),
+                PatchModule(id: 3, kind: "core.filter.gentle@1", params: {"cutoff": 500.0}),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [
@@ -698,7 +706,7 @@ fn undo_restores_the_links_a_swap_removed() {
     });
     assert_eq!(
         app.alerts.status(),
-        "Swapped Filter to SVF. 2 modulations on Slope were removed."
+        "Swapped Filter to Multimode Filter. 2 modulations on Slope were removed."
     );
     app.process(600);
     assert!(app.session.controller.graph().assignment(assignment).is_none());
@@ -869,7 +877,7 @@ fn the_slot_inspector_draws() {
 fn make_slot_redoes_and_dissolve_slot_undoes() {
     let (mut app, slot, svf) = with_slot();
     app.undo();
-    assert!(titles(&app).contains(&"SVF".to_string()));
+    assert!(titles(&app).contains(&"Multimode Filter".to_string()));
     app.redo();
     assert_eq!(app.alerts.status(), "Redo: make Filter slot");
     assert!(titles(&app).contains(&"Filter".to_string()));
@@ -878,7 +886,7 @@ fn make_slot_redoes_and_dissolve_slot_undoes() {
         Some(kudelma_core::ModuleId(svf))
     );
     let _ = app.send(Message::DissolveSlot(slot));
-    assert!(titles(&app).contains(&"SVF".to_string()));
+    assert!(titles(&app).contains(&"Multimode Filter".to_string()));
     app.undo();
     assert_eq!(app.alerts.status(), "Undo: dissolve Filter slot");
     assert!(titles(&app).contains(&"Filter".to_string()));
@@ -1410,5 +1418,5 @@ fn the_swap_menu_lists_modules_by_name() {
         .filter(|c| matches!(c.to, SwapTarget::Module(_)))
         .map(|c| c.label)
         .collect();
-    assert_eq!(modules, ["Ladder", "One-Pole", "SVF", "Slope Filter"]);
+    assert_eq!(modules, ["Gentle Filter", "Ladder", "Multimode Filter", "Slope Filter"]);
 }

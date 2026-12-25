@@ -302,7 +302,7 @@ impl TransportInfo {
     /// and the bar phase. Both come from one `f64` quotient, so they agree:
     /// where the phase rounds up to 1 in `f32`, the frame is the start of
     /// the next bar, with phase 0. A module that counts bars from the bar
-    /// phase seeds its count with it (clock.md, Phase Scale).
+    /// phase seeds its count with it (clock.md, Phase Ratio).
     pub fn bar_at(&self, frame: usize) -> (i64, f32) {
         self.cycle_at(frame, self.quarters_per_bar)
     }

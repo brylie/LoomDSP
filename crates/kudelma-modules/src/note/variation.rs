@@ -150,7 +150,7 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
             "velocity",
             "Velocity",
             "Lowers each note's velocity by up to this share.",
-            0.0,
+            0.25,
         ),
         ParamSpec {
             name: "scale_steps",

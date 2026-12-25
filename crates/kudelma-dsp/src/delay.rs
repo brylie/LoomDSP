@@ -281,6 +281,30 @@ impl DelayLine {
         self.tick_with(input, raw_samples, Interpolation::CatmullRom)
     }
 
+    /// As [`tick`](Self::tick), with delays down to 0: `raw_samples` is
+    /// clamped to `[0.0, max_samples]`, and 0 for NaN. Below 1 sample the
+    /// 4-point read would need a sample newer than the one just written, so
+    /// the read is the cubic through the four newest samples instead
+    /// (Lagrange, at ages 0 to 3). A delay of 0 gives `input` itself. At 1
+    /// sample both reads give the last sample exactly, so a delay that moves
+    /// across it has no step (tape.md, rule 11).
+    #[inline]
+    pub fn tick_from_zero(&mut self, input: f32, raw_samples: f64) -> f32 {
+        debug_assert!(input.is_finite(), "input {input}");
+        let delay_samples = self.clamp_delay(raw_samples, 0.0);
+        self.samples[self.write] = input;
+        let out = if delay_samples < 1.0 {
+            let t = delay_samples as f32;
+            let (a, b, c) = (t - 1.0, t - 2.0, t - 3.0);
+            let newer = a * b * c / -6.0 * input + t * b * c / 2.0 * self.at(1);
+            newer - t * a * c / 2.0 * self.at(2) + t * a * b / 6.0 * self.at(3)
+        } else {
+            self.read_catmull_rom(delay_samples)
+        };
+        self.advance();
+        out
+    }
+
     /// As [`tick`](Self::tick), reading with `how`.
     #[inline]
     pub fn tick_with(&mut self, input: f32, raw_samples: f64, how: Interpolation) -> f32 {

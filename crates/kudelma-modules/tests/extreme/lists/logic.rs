@@ -27,7 +27,7 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
         "A huge input is a real gate, and the module's job is to remember it.",
     ),
     (
-        input!(logic::SHIFT_REGISTER, "clock"),
+        input!(logic::SHIFT_REGISTER, "trigger"),
         "A huge clock is a real gate, so it adds or drops a rising edge of the busy clock, and the stages keep that extra or missing step.",
     ),
     (

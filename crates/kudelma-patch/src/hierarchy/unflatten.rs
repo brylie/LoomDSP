@@ -271,6 +271,7 @@ impl Hierarchy {
                 roles: definition.roles.clone(),
                 ..SubPatch::new("")
             };
+            written.panel = self.with_held_widgets(Some(&instance.key), written.panel.take(), &written.exposed);
             definition.modes.write(&mut written);
             patch.subpatches.insert(instance.key.clone(), written);
         }
@@ -293,7 +294,7 @@ impl Hierarchy {
             .collect();
         patch.exposed = grids::close(&standing);
         // The front panel goes with it: no widget for an entry just left out.
-        patch.panel = self.top.panel.clone();
+        patch.panel = self.with_held_widgets(None, self.top.panel.clone(), &patch.exposed);
         patch.group = self.top.group;
         if let Some(panel) = &mut patch.panel {
             let names: HashSet<&str> = patch.exposed.iter().map(|e| e.name.as_str()).collect();

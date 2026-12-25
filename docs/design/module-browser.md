@@ -56,7 +56,7 @@ The list holds four kinds of row, in this order in an empty search. A saved grou
 |---|---|---|---|---|
 | **Built-in abstractions** | The abstraction's name, such as `Synth voice` | `Built in` | Its one-sentence description; detail `Built in, inserted as a copy` | None |
 | **Modules** | The module's name | Its family | Its description; detail its ID | None |
-| **Slots** | `Filter slot`: one per role that a registered module or a library item fills | `Slot` | The role's description and `Add an empty slot, then swap a part in from its menu or the inspector.`, and for a Filter, Shaper, or Effect role `While empty, it passes its input through.`; detail the role's kind | None |
+| **Slots** | `Filter slot`: one per role that a registered module or a library item fills | `Slot` | The role's description and `Add an empty slot, then swap a part in from its menu or the inspector.`, and for a Filter, Wave Shaper, or Effect role `While empty, it passes its input through.`; detail the role's kind | None |
 | **Library items** | The patch's name | `Sub-patch` | `A sub-patch from your library, inserted as a copy. Right-click it to insert it linked.`; detail its path | Insert linked |
 | **Library items**, a [saved group](sub-patches.md#saved-groups) | The patch's name | `Group` | `A group from your library: adds its modules, with the cables and settings they were saved with.`; detail its path | None |
 
@@ -135,9 +135,22 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 5. **The search code is a plain function with no UI types,** for example `search(registry, query) -> Vec<&ModuleDescriptor>`. *Why:* matching and ranking can then be tested without a window.
 6. **The toolbar drop-down goes away.** *Why:* two ways to add a module that behave differently is confusing; the browser covers both.
 
+### Modules held back
+
+**Status:** Agreed.
+
+A module is held back when every choice of one of its parameters is ([Choices held back](panels.md#choices-held-back)). It works, and it is not good enough yet to offer.
+
+- **No list that adds a module has it:** the browser and its search, the slot rows (a slot that only it could fill has no row), a slot's **Swap** menu, a role's help, the index of the [help pages](help-pages.md#modules-held-back), and `kudelma modules`. *Why not marked or greyed out:* a player has nothing to do about it there, as with [rows that cannot be added](#rows-that-cannot-be-added).
+- **A patch that has one opens, plays, and can be edited as before.** The tile, its lists, and its **Help** all work, and the outline and a screen reader name it as any other. It can be copied and pasted.
+- **A slot that holds one still shows it** in its Swap menu, as the part it has now.
+- The control channel and a patch file can still name it by its ID.
+
 ## Acceptance criteria
 
-- [ ] Given an empty query, the list shows every registered module by family in the family order, then by name. (test)
+- [x] A module held back is in no row and is found by no word (`a_module_held_back_is_never_offered`). In a patch that has it, its lists and its help work, and the outline and the accessibility tree name it (`a_module_held_back_still_works_in_a_patch_that_has_it`).
+
+- [ ] Given an empty query, the list shows every module it offers by family in the family order, then by name. (test)
 - [ ] Given the query `saw`, the first result is the saw oscillator. (test)
 - [ ] Given the query `osc saw`, only modules whose searchable fields contain both words are listed. (test)
 - [ ] Given the query `FILTER`, every Filter module is listed (case does not matter). (test)

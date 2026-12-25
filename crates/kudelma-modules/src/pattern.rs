@@ -184,7 +184,12 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         16,
         9,
         &[
-            Widget::xy_scope(0, 0, "orbit_x", "orbit_y").captioned("").wide(9),
+            // An orbit's steps are points, not a path: dots.
+            Widget::xy_scope(0, 0, "orbit_x", "orbit_y")
+                .trail_cycles("rate", SCOPE_STEPS)
+                .dots()
+                .captioned("")
+                .wide(9),
             Widget::select(9, 0, "set").wide(7),
             Widget::readout_text(9, 3, 7, "count", count_text),
             Widget::light(0, 0, "escape").beside("escape"),
@@ -220,6 +225,10 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
     data: &[],
     roles: &[],
 };
+
+/// How many steps of the orbit the scope shows: the highest Limit, so a whole
+/// orbit always shows (living-systems.md, Escape-time fractal, rule 4).
+const SCOPE_STEPS: u16 = 256;
 
 /// The Set choice that adds Julia X and Y: the last.
 const OWN_C: u32 = 5;

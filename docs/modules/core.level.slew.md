@@ -71,4 +71,4 @@ Patch(
 ## See also
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
-- [One-Pole](core.filter.one-pole.md)
+- [Gentle Filter](core.filter.gentle.md)

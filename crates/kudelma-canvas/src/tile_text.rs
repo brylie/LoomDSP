@@ -196,7 +196,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     let mut port_boxes = Vec::new();
     for (output, index, port) in ports {
         // A symbol or a lamp stands in its place.
-        if (output && module.port_symbol(index).is_some()) || module.has_lamp(output, index) {
+        if (output && module.port_symbol(index).is_some()) || module.lamp_hides_label(output, index) {
             continue;
         }
         // A label starts inside its row's focus ring, and runs inward to
@@ -368,9 +368,10 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 for (block, lane) in (0..view.blocks()).flat_map(|b| (0..view.lanes.len()).map(move |l| (b, l))) {
                     let room = view.name_rect(rect.position(), lane, block);
                     let (align, x) = match view.layout {
-                        crate::GridLayout::Rows | crate::GridLayout::Keys | crate::GridLayout::NoteRow => {
-                            (Align::Left, room.x)
-                        }
+                        crate::GridLayout::Rows
+                        | crate::GridLayout::Keys
+                        | crate::GridLayout::NoteRow
+                        | crate::GridLayout::Bars { .. } => (Align::Left, room.x),
                         crate::GridLayout::Ring => (Align::Center, room.center_x()),
                     };
                     f(TextItem {

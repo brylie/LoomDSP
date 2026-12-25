@@ -376,10 +376,7 @@ fn every_jack_outline_reads_on_the_tile() {
 /// Modulation tint of a second input, the orange of a handle or an offset,
 /// the warning red of Divide's guard line, the hands' white, and the dim
 /// text of a tick and a hollow rest; and the tick labels, dim text, at
-/// 4.5:1 (WCAG 2.2, SC 1.4.11 and 1.4.3; #947 fixes, item 15). Phase
-/// Trigger's lamp when off is not among them: SC 1.4.11 exempts an
-/// inactive state, and an unlit lamp, like a light's off state, says only
-/// that nothing fired (#947 Checkpoint B review, item 17).
+/// 4.5:1 (WCAG 2.2, SC 1.4.11 and 1.4.3; #947 fixes, item 15).
 #[test]
 fn every_face_mark_reads_on_the_well() {
     let well = DARK.surfaces.face_well;
@@ -403,6 +400,21 @@ fn every_face_mark_reads_on_the_well() {
     }
     let labels = contrast_ratio(well, DARK.surfaces.text_dim);
     assert!(labels >= TEXT_CONTRAST, "tick labels: {labels:.2}:1 on the well");
+}
+
+/// The body of a level bar reads on the well on its own, so a bar's height
+/// does not hang on its top edge, and with more contrast the whole bar takes
+/// the value colour (panel-widgets.md, Step grid, The bars layout, Look;
+/// WCAG 2.2, SC 1.4.11).
+#[test]
+fn a_level_bar_reads_on_the_well() {
+    let more = crate::more_contrast();
+    for style in [&DARK, more] {
+        let ratio = contrast_ratio(style.faces.levels.body, style.surfaces.face_well);
+        assert!(ratio >= MARK_CONTRAST, "{ratio:.2}:1 on the well");
+    }
+    assert_ne!(DARK.faces.levels.body, DARK.roles.value);
+    assert_eq!(more.faces.levels.body, more.roles.value);
 }
 
 /// Every floor of the table is a test over the definition: a copy of the

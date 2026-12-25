@@ -2,8 +2,8 @@
 
 codecov:
   notify:
-    # Each commit uploads two reports: the Coverage job and the loopback job
-    # (flag `loopback`). Wait for both before posting a status, so a status
+    # The Coverage job uploads two reports: the merged one and the loopback
+    # job's (flag `loopback`). Wait for both before posting a status, so a status
     # is never judged on half the data.
     after_n_builds: 2
 

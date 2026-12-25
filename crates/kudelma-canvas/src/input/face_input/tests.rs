@@ -148,6 +148,7 @@ const MIDDLE: HandlePlace = HandlePlace {
     x: 0.5,
     y: 0.5,
     shown: true,
+    lifted: false,
 };
 
 /// The face is one focus stop, before the controls, in Tab order
@@ -448,6 +449,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 0.0,
                     y: 0.0,
                     shown: true,
+                    lifted: false,
                 },
                 true,
             ),
@@ -456,6 +458,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 1.0,
                     y: 1.0,
                     shown: true,
+                    lifted: false,
                 },
                 true,
             ),
@@ -561,11 +564,13 @@ fn a_double_click_is_two_presses_on_one_handle() {
             x: 0.2,
             y: 0.5,
             shown: true,
+            lifted: false,
         },
         HandlePlace {
             x: 0.8,
             y: 0.5,
             shown: true,
+            lifted: false,
         },
     ];
     let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
@@ -799,6 +804,7 @@ fn a_readouts_number_keeps_its_place() {
         x: 0.5,
         y: 0.5,
         shown: true,
+        lifted: false,
     };
     let painted = |cutoff: &str| {
         let mut values = values(&[place]);
@@ -2105,4 +2111,38 @@ fn a_handles_hover_text_says_its_readout() {
     assert_eq!(said(&twice).as_deref(), Some("10 ms"), "the twin's text");
 }
 
+mod handle_look;
 mod level_handles;
+
+/// Of two handles in one place, the later takes a press, unless it gives
+/// way, as an envelope's hold of no length does on the attack's peak. Where
+/// both give way, the later still takes it, so no handle is dead
+/// (module-faces.md, Handles that overlap).
+#[test]
+fn a_handle_that_gives_way_loses_a_tie() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let picked = |yields: &[usize]| {
+        let mut values = PanelValues::new();
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                face: Some(FaceValue {
+                    handles: vec![MIDDLE, MIDDLE],
+                    yields: yields.to_vec(),
+                    ..FaceValue::default()
+                }),
+                ..WidgetValue::default()
+            },
+        );
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let (_, layout, value) = canvas.face_parts(1, 0).expect("the face");
+        let at = layout.handle_centre(value.handles[0]);
+        canvas.handle_at(1, at).map(|(_, handle)| handle)
+    };
+    assert_eq!(picked(&[]), Some(1), "a plain tie");
+    assert_eq!(picked(&[1]), Some(0), "the later gives way");
+    assert_eq!(picked(&[0]), Some(1), "the earlier gives way");
+    assert_eq!(picked(&[0, 1]), Some(1), "both give way");
+}

@@ -126,3 +126,37 @@ fn the_top_half_reaches_the_fold() {
     folds.dedup();
     assert_eq!(folds.len(), 1000);
 }
+
+/// A word is the whole xorshift step: its top 24 bits are what `draw` gives,
+/// so a chance far below 1 / 2^24 still has its place.
+#[test]
+fn a_word_is_a_draw_with_all_its_bits() {
+    let (mut words, mut draws) = (Rng::new(9), Rng::new(9));
+    let mut low_bits = 0;
+    for _ in 0..1000 {
+        let word = words.word();
+        assert_eq!((word >> 8) as f32 / (1u32 << 24) as f32, draws.draw());
+        low_bits |= word & 0xFF;
+    }
+    assert_eq!(low_bits, 0xFF, "every low bit is used");
+}
+
+/// A new seed keeps a drift's place: it goes on to the value it was moving
+/// to, frame for frame as without the change, and takes the values after
+/// that from the new seed. A reset then starts from the new seed.
+#[test]
+fn a_new_seed_keeps_the_drifts_place() {
+    let (mut changed, mut old) = (Drift::new(5, 1.0, 1_000.0), Drift::new(5, 1.0, 1_000.0));
+    for n in 0..1_000 {
+        if n == 400 {
+            changed.reseed(6);
+        }
+        assert_eq!(changed.tick(), old.tick(), "frame {n}");
+    }
+    let mut rng = Rng::new(6);
+    let next = f64::from(rng.draw()) * 2.0 - 1.0;
+    let last = (0..1_000).map(|_| changed.tick()).last().unwrap();
+    assert!((last - next).abs() < 1e-4, "{last}, the new seed's first value {next}");
+    changed.reset();
+    assert_eq!(changed, Drift::new(6, 1.0, 1_000.0));
+}

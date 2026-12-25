@@ -454,7 +454,7 @@ fn a_row_without_its_knobs_names_its_boxes_above() {
 
 /// A horizontal range in a row of dials names itself below, level with
 /// their names: Random's Range beside Walk and Glide. A range in a row with
-/// no dial keeps its name above, as Note Filter's (panels.md, rule 3;
+/// no dial keeps its name above, as Note Split's (panels.md, rule 3;
 /// panel-widgets.md, Range).
 #[test]
 fn a_range_in_a_row_of_dials_names_itself_below() {

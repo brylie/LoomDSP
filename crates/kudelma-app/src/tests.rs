@@ -1560,7 +1560,7 @@ fn a_momentary_hold_is_not_part_of_the_patch() {
     assert_eq!(tile_widget(&app, id, 0).position, 0.0);
 }
 /// The widget on module `id`'s tile at `widget`, as the snapshot shows it.
-fn tile_widget(app: &App, id: ModuleId, widget: usize) -> snapshot::Widget {
+pub(crate) fn tile_widget(app: &App, id: ModuleId, widget: usize) -> snapshot::Widget {
     let snapshot = app.ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == id.0).expect("a tile");
     tile.widgets[widget].clone()
@@ -2023,10 +2023,11 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     let mode = params.iter().find(|p| p.label == "Mode").unwrap();
     assert_eq!(
         control(mode),
-        inspector::ParamControl::PickList {
+        inspector::ParamControl::PickList(inspector::PickList {
             choices: vec!["Toggle", "Momentary"],
-            selected: 0
-        }
+            selected: 0,
+            places: vec![0, 1],
+        })
     );
     assert_eq!(mode.value, "Toggle", "the value is the name, never the bare number");
     let on = params.iter().find(|p| p.label == "On").unwrap();
@@ -2062,11 +2063,10 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     // More than four names: a pick list.
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(lfo.0)));
     let shape = rows(&app, lfo).into_iter().find(|p| p.label == "Shape").unwrap();
-    let inspector::ParamControl::PickList { choices, selected } = control(&shape) else {
+    let inspector::ParamControl::PickList(list) = control(&shape) else {
         panic!("six shapes are a pick list: {shape:?}");
     };
-    assert_eq!(choices.len(), 6);
-    assert_eq!(selected, 0);
+    assert_eq!((list.choices.len(), list.selected), (6, 0));
 }
 
 /// A saved range that does not hold its value loads with the smallest
@@ -2078,7 +2078,7 @@ fn a_range_note_shows_in_the_status_bar() {
     let path = dir.join("range.ron");
     std::fs::write(
             &path,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     let app = App::new(Args {
@@ -2107,7 +2107,7 @@ fn opening_a_patch_names_only_its_load_notes() {
     let noted = dir.join("noted.ron");
     std::fs::write(
             &noted,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     app.open_path(&noted);
@@ -2128,7 +2128,7 @@ fn opening_a_patch_names_only_its_load_notes() {
     );
 }
 
-/// control-ranges.md: Scale's factor shows a **Range** selector. A
+/// control-ranges.md: Depth and Offset's depth shows a **Range** selector. A
 /// smaller range clamps the value, as one undo step, and the tile knob
 /// then spans the selected range. Undo brings back range and value.
 #[test]
@@ -2138,13 +2138,13 @@ fn the_inspector_selects_a_control_range() {
     app.session.controller.set_param(scale, 0, 0.5).unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(scale.0)));
-    let factor_row = |app: &App| {
+    let depth_row = |app: &App| {
         let inspector::Inspector::Module(rows) = app.ui_snapshot().inspector else {
             panic!("one module is selected");
         };
-        rows.params.into_iter().find(|p| p.label == "Factor").unwrap()
+        rows.params.into_iter().find(|p| p.label == "Depth").unwrap()
     };
-    let range = factor_row(&app).range.expect("a Range selector");
+    let range = depth_row(&app).range.expect("a Range selector");
     assert_eq!(range.choices.len(), 8);
     assert_eq!(range.choices[1], "-0.1 to 0.1");
     assert_eq!(range.choices[range.selected.unwrap()], "-1 to 1");
@@ -2154,7 +2154,7 @@ fn the_inspector_selects_a_control_range() {
         index: 0,
         range: 1,
     }));
-    let row = factor_row(&app);
+    let row = depth_row(&app);
     assert_eq!(row.range.unwrap().selected, Some(1));
     assert_eq!(
         app.session.controller.graph().node(scale).unwrap().params[0],
@@ -2168,7 +2168,7 @@ fn the_inspector_selects_a_control_range() {
             .undo_step()
             .map(|s| s.name().to_string())
             .as_deref(),
-        Some("change Scale Factor range")
+        Some("change Depth and Offset Depth range")
     );
     // The tile knob and its keyboard steps span -0.1 to 0.1.
     let widget = app
@@ -2181,7 +2181,7 @@ fn the_inspector_selects_a_control_range() {
         .panel
         .widgets
         .iter()
-        .position(|w| w.binds("factor"))
+        .position(|w| w.binds("depth"))
         .unwrap();
     let spec = app
         .control_target(
@@ -2427,7 +2427,7 @@ fn a_loaded_run_cable_hands_its_state_to_the_toggle() {
     assert_eq!(param, 0.0, "the toggle takes the state the input left");
 }
 
-/// Phase Scale that follows the bar phase and modulates a knob at depth
+/// Phase Ratio that follows the bar phase and modulates a knob at depth
 /// 1: the live dot sits the bar phase above the knob (#222). The
 /// controller reports whether the transport runs, not its position.
 #[test]
@@ -2551,7 +2551,7 @@ fn the_snapshot_shows_the_inspector_rows() {
     let inspector::Inspector::Module(rows) = snapshot.inspector else {
         panic!("one module is selected: {:?}", snapshot.inspector);
     };
-    assert_eq!(rows.name, "SVF");
+    assert_eq!(rows.name, "Multimode Filter");
     let row = &rows.params[cutoff];
     assert_eq!(row.label, "Cutoff");
     let inspector::ParamMode::Edit { assignments, .. } = &row.mode else {
@@ -2811,7 +2811,7 @@ fn an_inspector_slider_gesture_closes_at_release_at_the_next_edit_and_at_undo() 
     assert_eq!(app.session.edits.history.len(), steps + 3);
     assert_eq!(
         app.session.edits.history.redo_step().map(undo::Step::name),
-        Some("change SVF Cutoff")
+        Some("change Multimode Filter Cutoff")
     );
 }
 
@@ -3131,7 +3131,7 @@ fn the_status_bar_says_learning_while_learn_mode_is_on() {
     assert!(ui.text("Learning").is_none());
     assert!(!ui.app().ui_snapshot().learning);
     ui.send(Message::Learn(learn::Message::Toggle));
-    ui.app_mut().alerts.say("Mapped CC 74 to SVF Cutoff");
+    ui.app_mut().alerts.say("Mapped CC 74 to Multimode Filter Cutoff");
     ui.redraw();
     assert!(ui.text("Learning").is_some(), "the next message does not hide it");
     assert!(ui.app().ui_snapshot().learning);

@@ -160,7 +160,7 @@ fn triggers_and_memory_need_no_exception() {
         "Transport",
         "Euclidean Rhythm",
         "Divide",
-        "Phase Trigger",
+        "Phase Ratio",
         "Chance",
         "Memory",
     ] {

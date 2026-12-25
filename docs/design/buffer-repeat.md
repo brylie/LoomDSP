@@ -1,6 +1,6 @@
-# Buffer Repeat Specification
+# Stutter Specification
 
-How Buffer Repeat loops a slice of the sound while a gate is high, and slows the sound to a halt while another gate is high.
+How Stutter loops a slice of the sound while a gate is high, and slows the sound to a halt while another gate is high.
 
 - **Kind:** living specification.
 - **Status:** Implemented, M3. Agreed with the navigator on Brylie's handover of 2026-12-13, from the designs of plan round 1 for [#999](https://github.com/brylie/LoomDSP/issues/999) (2026-12-08).
@@ -15,9 +15,9 @@ How Buffer Repeat loops a slice of the sound while a gate is high, and slows the
 
 > I hold a pad and the last sixteenth of the drums stutters in place. I turn Length down while I hold it, and the stutter gets faster. I let go and the beat is back, with no click. I hit another pad and the whole mix slows to a halt, like a turntable switched off.
 
-## Buffer Repeat (MT-FX-04)
+## Stutter (MT-FX-04)
 
-`core.fx.buffer-repeat` (Buffer Repeat), category Effect, family Filters and effects. Traits: Timebase, Mix and output. It fills the Effect role.
+`core.fx.stutter` (Stutter), category Effect, family Filters and effects. Traits: Timebase, Mix and output. It fills the Effect role.
 
 | | |
 |---|---|
@@ -45,7 +45,7 @@ How Buffer Repeat loops a slice of the sound while a gate is high, and slows the
 7. **Both at once.** The stop reads what the repeat gives, so a stop during a repeat slows the repeat.
 8. **Mix and Output.** Mix blends the dry sound and the repeated or slowed sound, linearly. At its default of 100% the effect replaces the sound. Output sets the level after the mix, up to +12 dB. Both glide over 10 ms.
 9. **Frames, not time.** Every rule counts frames, so the output is the same at any block size, and the same patch gives the same bits.
-10. **Spoken line.** Until a face is built, the tile speaks "Buffer Repeat. 125 ms, forwards." In Notes the length is the note.
+10. **Spoken line.** Until a face is built, the tile speaks "Stutter. 125 ms, forwards." In Notes the length is the note.
 
 ### Panel
 

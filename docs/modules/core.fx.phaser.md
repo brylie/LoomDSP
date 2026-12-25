@@ -35,7 +35,7 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1 bar | How long one sweep lasts, as a note at the tempo. |
 | **Centre** (`centre`) | 100 to 5000 Hz, logarithmic | 800 Hz | The stages' frequency in the middle of the sweep. |
 | **Depth** (`depth`) | 0 to 4 oct | 2 oct | How far the sweep moves above and below Centre. |
-| **Feedback** (`feedback`) | -0.9 to 0.9 (shown as −90% to 90%) | 50% | How much of the stages' output comes back to their input: deeper, ringing notches. |
+| **Feedback** (`feedback`) | -0.9 to 0.9 (shown as −90% to 90%) | 50% | How much of the stages' output comes back to their input: ringing peaks between the notches. Far below 0 the peaks are where the notches were. |
 | **Stereo offset** (`stereo_offset`) | 0 to 180 ° | 90 ° | How far the right side's sweep runs ahead of the left's. |
 | **Mix** (`mix`) | 0 to 1 (shown as 0% to 100%) | 50% | How much of the swept stages: half gives the deepest notches. |
 | **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level of the mixed sound. |
@@ -66,7 +66,7 @@ The Phaser runs the sound through a chain of all-pass stages, which pass every f
 - **Stages**: each two stages make one notch, so 4 stages make 2 notches and 12 make 6. More notches is a denser, more liquid sound.
 - **Centre** and **Depth**: the sweep moves the stages' frequency Depth octaves above and below Centre.
 - **Rate**, or **Note length** in Notes: how fast it sweeps. In Notes the sweep follows the transport, so it lines up with bar 1 and holds while the transport is stopped.
-- **Feedback**: sends the chain's output back into it. The notches get deeper and the sound rings. Near 90% the level near the notches can rise by up to 20 dB, so turn Output down. A negative value gives a hollower sound.
+- **Feedback**: sends the chain's output back into it. Sharp peaks grow between the notches and the sound rings, while the notches get less deep: at 50% Mix they are deepest at 0. Near 90% a peak can be up to 20 dB louder than the sound that goes in, so turn Output down. A negative value fills the notches, and near -90% the peaks are where the notches were, which gives a hollower sound.
 - **Stereo offset**: how far ahead the right side's sweep runs, so the notches on the two sides move apart and the sound turns around the head. A mono cable in gives a stereo cable out.
 - **Mix**: 50% gives the deepest notches. At 100% there are no notches, only a change of phase.
 

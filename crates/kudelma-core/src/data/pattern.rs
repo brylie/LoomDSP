@@ -183,6 +183,13 @@ impl Pattern {
         Self::new(lanes.iter().map(lane).collect(), Vec::new()).0
     }
 
+    /// The values of `lanes`, each from its first step on.
+    pub(crate) fn values(lanes: &[&[f32]]) -> Self {
+        let step = |&value: &f32| Step { value, ..Step::DEFAULT };
+        let lane = |values: &&[f32]| Lane::Steps(values.iter().map(step).collect());
+        Self::new(lanes.iter().map(lane).collect(), Vec::new()).0
+    }
+
     /// The lanes that are not at their default, and those before them.
     pub fn lanes(&self) -> &[Lane] {
         &self.lanes

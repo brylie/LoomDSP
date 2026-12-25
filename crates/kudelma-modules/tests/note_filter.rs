@@ -1,4 +1,4 @@
-//! Note Filter acceptance checks (#997). Spec: `docs/design/note-effects.md`,
+//! Note Split acceptance checks (#997). Spec: `docs/design/note-effects.md`,
 //! Note filter. Every test runs at block sizes 1, 77, and 512.
 use kudelma_core::{input, output, param};
 use kudelma_modules::note::FILTER;

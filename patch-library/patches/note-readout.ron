@@ -1,12 +1,12 @@
 // Play a key on a MIDI keyboard, or press Hold note in the toolbar. The
-// three Number tiles read what the voice plays.
+// three Number Display tiles read what the voice plays.
 // 1. Note: the key's name, such as "A4". "C#5 -12¢" means 12 cents flat
 //    of C#5.
 // 2. Pitch in Hz: the same pitch as a frequency.
 // 3. Peak dB: the voice's peak level. It rises at once and falls slowly
 //    after the note ends.
 // Change Show as on a tile to read the same signal another way.
-// Pull a cable out of a Number: it says "Not connected".
+// Pull a cable out of a Number Display: it says "Not connected".
 Patch(
     version: 1,
     metadata: Metadata(

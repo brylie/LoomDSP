@@ -29,7 +29,7 @@ Measured with the same signal on both sides, so the right side should equal the 
 
 A high-pass is the harshest case. A fresh high-pass passes its input straight through at first, so its output steps by the size of the input in one sample: a click.
 
-The 1000 Hz row is short for a second reason. A new SVF is built with its cutoff at 1000 Hz, and `set_param` glides from there to the knob's value over 10 ms. So in the other rows the cold copy is also sweeping its cutoff for 10 ms. A fresh instance is not only empty, it is also mid-glide.
+The 1000 Hz row is short for a second reason. A new Multimode Filter is built with its cutoff at 1000 Hz, and `set_param` glides from there to the knob's value over 10 ms. So in the other rows the cold copy is also sweeping its cutoff for 10 ms. A fresh instance is not only empty, it is also mid-glide.
 
 ## Wrong turn: crossfade from the left side
 

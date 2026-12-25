@@ -1,6 +1,6 @@
 //! The parts of an echo's loop: the soft limit on every write, the heads that
-//! move to a new time by a crossfade or a glide, a tape's slow wobble, and
-//! the two heads that read backward.
+//! move to a new time by a crossfade or a glide, and the two heads that read
+//! backward.
 //!
 //! Spec: `docs/design/delay-effect.md`, rules 9 to 11, 15, 20 to 22, and 26.
 //! Explainer: `docs/learn/echoes-and-reverberation.md`.
@@ -11,8 +11,6 @@
 //!   J. Audio Eng. Soc. 45(10), 1997, section 6.2.12: a splice crossfaded with
 //!   a raised cosine has no click; section 4.4.3: a head whose delay grows by
 //!   2 a sample reads backward at the speed of the write.
-//! - J. Chowdhury, "Real-Time Physical Modelling for Analog Tape Machines",
-//!   DAFx-19, 2019, section 4.4: wow and flutter as a delay line moved in time.
 //!
 //! ```
 //! use kudelma_dsp::echo::soft_limit;
@@ -22,8 +20,7 @@
 //! assert!(soft_limit(40.0) <= 2.0);
 //! ```
 
-use crate::random::Drift;
-use core::f64::consts::{PI, TAU};
+use core::f64::consts::PI;
 
 /// Where the soft limit starts to bend: 1, 0 dBFS.
 pub const KNEE: f32 = 1.0;
@@ -431,82 +428,6 @@ impl Heads {
     }
 }
 
-/// The wow's sine: 0.4 Hz.
-const WOW_HZ: f64 = 0.4;
-/// The wow's sine and its random part each reach this far: 1.5 ms.
-const WOW_SECONDS: f64 = 0.0015;
-/// The flutter: 6 Hz.
-const FLUTTER_HZ: f64 = 6.0;
-/// The flutter's reach: 0.05 ms.
-const FLUTTER_SECONDS: f64 = 0.000_05;
-
-/// The most a [`Wobble`] offset can be, in seconds: 3.05 ms.
-pub const WOBBLE_MOST: f64 = 2.0 * WOW_SECONDS + FLUTTER_SECONDS;
-
-/// A tape's slow pitch wobble, as an offset of the read head in seconds
-/// (delay-effect.md, rule 20). Wow is a 0.4 Hz sine plus a [`Drift`] with a
-/// new value once a second. Flutter is a 6 Hz sine. The offset is a bounded
-/// value, never a drifting speed, so it never wanders off.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Wobble {
-    /// The wow sine's phase, in cycles from 0 to 1.
-    wow: f64,
-    /// The flutter's phase, in cycles from 0 to 1.
-    flutter: f64,
-    /// The wow's random part.
-    drift: Drift,
-    /// The starting phase, kept for a reset.
-    start: f64,
-    step: f64,
-}
-
-impl Wobble {
-    /// A wobble from `seed`, its sines starting at `start` cycles (0.25 starts
-    /// them a quarter period later), at `sample_rate`.
-    #[inline]
-    pub fn new(seed: u32, start: f64, sample_rate: f32) -> Self {
-        let mut wobble = Self {
-            wow: 0.0,
-            flutter: 0.0,
-            drift: Drift::new(seed, 1.0, sample_rate),
-            start,
-            step: 1.0 / f64::from(sample_rate),
-        };
-        wobble.reset();
-        wobble
-    }
-
-    /// Starts again from the seed.
-    #[inline]
-    pub fn reset(&mut self) {
-        self.drift.reset();
-        // A later start is a phase behind.
-        self.wow = (1.0 - self.start).rem_euclid(1.0);
-        self.flutter = self.wow;
-    }
-
-    /// The offset now, in seconds, then one frame on. It is at most
-    /// [`WOBBLE_MOST`] in size.
-    #[inline]
-    pub fn tick(&mut self) -> f64 {
-        let (wow, flutter) = self.tick_parts();
-        wow + flutter
-    }
-
-    /// The wow and the flutter now, in seconds, apart, then one frame on.
-    /// The wow is at most 3 ms in size and the flutter 0.05 ms. A clocked
-    /// chain's slow drift is the wow alone (delay-effect.md, rule 21).
-    #[inline]
-    pub fn tick_parts(&mut self) -> (f64, f64) {
-        let joined = self.drift.tick();
-        let wow = WOW_SECONDS * (TAU * self.wow).sin() + WOW_SECONDS * joined;
-        let flutter = FLUTTER_SECONDS * (TAU * self.flutter).sin();
-        self.wow = wrap(self.wow + WOW_HZ * self.step);
-        self.flutter = wrap(self.flutter + FLUTTER_HZ * self.step);
-        (wow, flutter)
-    }
-}
-
 /// The delay a reversed head starts at: 2 samples, the nearest a 4-point
 /// read may come to the write (delay-effect.md, rule 8).
 pub const REVERSE_START: f64 = 2.0;
@@ -632,12 +553,6 @@ impl Reverser {
         }
         now
     }
-}
-
-/// A phase in cycles, wrapped to 0 up to 1.
-#[inline]
-fn wrap(cycles: f64) -> f64 {
-    if cycles >= 1.0 { cycles - 1.0 } else { cycles }
 }
 
 /// The prime number nearest `n`, the lower one on a tie, and at least 2. For

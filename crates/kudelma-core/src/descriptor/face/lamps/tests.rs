@@ -37,6 +37,7 @@ const DRAW: LampsDraw = LampsDraw {
     noun: "outputs",
     words: LampWords::Port("gets the input"),
     off: None,
+    names: false,
 };
 
 /// A lamp face with these reads and handles.

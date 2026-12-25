@@ -737,8 +737,8 @@ impl<'a> Tour<'a> {
         Ok(())
     }
 
-    /// Every library patch that holds an acoustic instrument, as it plays by
-    /// itself.
+    /// Every patch in `folder` that holds an acoustic instrument, as it plays
+    /// by itself.
     fn library(&mut self, folder: &Path) -> Result<()> {
         let mut patches: Vec<PathBuf> = std::fs::read_dir(folder)
             .map_err(|e| format!("{}: {e}. Run from the repository, or give --library", folder.display()))?
@@ -786,7 +786,7 @@ impl<'a> Tour<'a> {
 
 /// Runs the whole tour into `report`, and writes `tour.json` for a later
 /// tour to be heard against.
-pub fn run(report: &mut Report, against: Option<&Path>, library: &Path, recordings: Option<&Path>) -> Result<()> {
+pub fn run(report: &mut Report, against: Option<&Path>, library: &[PathBuf], recordings: Option<&Path>) -> Result<()> {
     if let Ok(binary) = std::env::current_exe() {
         report.info.insert("kudelma".into(), json!(digest(&binary)?));
     }
@@ -801,7 +801,9 @@ pub fn run(report: &mut Report, against: Option<&Path>, library: &Path, recordin
     references.extend(references::vcsl_recordings());
     references.extend(references::string_recordings());
     tour.recordings(recordings, &references)?;
-    tour.library(library)?;
+    for folder in library {
+        tour.library(folder)?;
+    }
     let index = std::mem::take(&mut tour.index);
     // A stable sort: the first-listen reels go first, the rest keep their order.
     report.cases.sort_by_key(|case| case["group"] != "First listen");

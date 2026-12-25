@@ -1,4 +1,4 @@
-//! The fade between two settings that a module cannot glide: the Shaper's
+//! The fade between two settings that a module cannot glide: the Wave Shaper's
 //! curve and Drive's mode (`docs/design/shapers.md`, rules 11 and 37), and a
 //! filter's choice parameters (`docs/design/filters.md`, rule 7).
 //!

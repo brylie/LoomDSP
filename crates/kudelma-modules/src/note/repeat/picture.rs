@@ -138,5 +138,6 @@ pub(super) static REPEAT_FACE: FaceSpec = FaceSpec {
         choice_place: Some(note_place),
         own_scale: Some("scale"),
         rows: false,
+        lifted: true,
     }),
 };

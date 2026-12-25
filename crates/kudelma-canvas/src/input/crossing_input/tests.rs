@@ -21,6 +21,7 @@ fn view() -> CrossingsView {
         rows: vec!["In".into()],
         columns: vec!["Low".into(), "High".into()],
         names: vec!["In to low".into(), "In to high".into()],
+        on_surface: false,
     }
 }
 
@@ -410,4 +411,55 @@ fn a_turned_grid_shows_its_mark_and_moves_its_numbers() {
         text(&still, "0").expect("a number"),
     );
     assert!(moved.x > home.x, "its number moved right");
+}
+
+/// On a surface, which has no module header over the grid, a turned grid
+/// says "↻ 1" in its own empty top left corner, against the row headings'
+/// column and level with the column headings (panel-widgets.md, Crossing
+/// grid, Exposed on a surface).
+#[test]
+fn a_turned_grid_on_a_surface_shows_its_mark_in_its_corner() {
+    use kudelma_ui::paint::testing::{Painted, Recorder};
+    let mut tile = scene().module(TILE).expect("the tile").clone();
+    if let WidgetViewKind::Crossings(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+        view.on_surface = true;
+    }
+    let scene = Scene::new(vec![tile], Vec::new());
+    let selected = BTreeSet::new();
+    let mut values = values();
+    let mut value = values.get(TILE, GRID_WIDGET).expect("the grid").clone();
+    if let Some(crossings) = value.crossings.as_mut() {
+        crossings.turn = crate::CrossingTurn {
+            rotation: 1,
+            fading: 1,
+            mix: 1.0,
+        };
+    }
+    values.set(TILE, GRID_WIDGET, value);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut recorder = Recorder::default();
+    canvas.paint_tile_text_for_tests(
+        &state(),
+        &values,
+        Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        &mut recorder,
+    );
+    let mark = (recorder.painted.iter())
+        .find_map(|p| match p {
+            Painted::Text { text, run } if text == "\u{21BB} 1" => Some(run.anchor),
+            _ => None,
+        })
+        .expect("the mark");
+    let grid = (scene.module(TILE).expect("the tile"))
+        .widget_bounds(GRID_WIDGET)
+        .expect("the grid's bounds");
+    let corner = f32::from(crate::crossings::HEADING_COLUMNS) * crate::scene::GRID;
+    assert!(
+        mark.x > grid.x && mark.x <= grid.x + corner,
+        "in the corner: {mark:?}, {grid:?}"
+    );
+    assert!(
+        mark.y >= grid.y && mark.y < grid.y + crate::scene::GRID,
+        "level with the column headings"
+    );
 }

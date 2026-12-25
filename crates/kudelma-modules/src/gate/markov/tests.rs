@@ -1,6 +1,6 @@
-//! Unit tests for Markov: the register, the style's moves, a key change,
+//! Unit tests for Melody Chain: the register, the style's moves, a key change,
 //! learning on top of the style, the set-aside rule, Clear, Panic, and the
-//! seed (generators.md, Markov).
+//! seed (generators.md, Melody Chain).
 
 use super::*;
 use kudelma_core::scale::{ScaleSet, Tuning};

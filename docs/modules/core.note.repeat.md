@@ -41,7 +41,7 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 | **Time** (`time`) | 0.01 to 2 s, logarithmic | 0.25 s | The gap between repeats. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 | The gap between repeats, as a note length at the tempo when the key is pressed. |
 | **Repeats** (`repeats`) | 1 to 16, whole numbers | 4 | How many repeats each note gets. |
-| **Velocity** (`velocity`) | 0 to 1 (shown as 0% to 100%) | 70% | Each repeat's velocity, as a share of the one before. |
+| **Repeat velocity** (`repeat_velocity`) | 0 to 1 (shown as 0% to 100%) | 70% | Each repeat's velocity, as a share of the one before. |
 | **Ratio** (`ratio`) | 0.5 to 2 | 0.75 | Each gap is this many times the last. |
 | **Scale steps** (`scale_steps`) | -7 to 7, whole numbers | 0 | How many notes of the scale each repeat moves from the one before. |
 | **Gate length** (`gate_length`) | 0.05 to 1 (shown as 5% to 100%) | 50% | How much of a gap each repeat lasts. |
@@ -62,9 +62,9 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 - Number: **Voices** (`voices`)
 - Knob: **Time** (`time`)
 - Select: **Note length** (`note`)
-- Knob: **Velocity** (`velocity`)
-- Knob: **Ratio** (`ratio`)
 - Knob: **Gate length** (`gate_length`)
+- Knob: **Ratio** (`ratio`)
+- Knob: **Repeat velocity** (`repeat_velocity`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -72,7 +72,7 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 
 Put it between a note source and a synth to repeat each note as new notes: an echo you can play into, a drum roll, or a ball that bounces to rest.
 
-- **Pattern** Echo plays **Repeats** copies a gap apart, each softer by **Velocity**. Roll repeats at full velocity while the key is down and stops when it comes up. Bounce is Echo with each gap **Ratio** times the last: below 1 the copies speed up, above 1 they slow down.
+- **Pattern** Echo plays **Repeats** copies a gap apart, each softer by **Repeat velocity**. Roll repeats at full velocity while the key is down and stops when it comes up. Bounce is Echo with each gap **Ratio** times the last: below 1 the copies speed up, above 1 they slow down.
 - **Time mode** sets the gap in seconds, or as a note length at the tempo.
 - **Scale steps** moves each copy along the scale from the one before, so 1 climbs a scale and −2 falls in thirds. It follows the patch scale, or the module's own with Scale set to Own in the inspector.
 - **Gate length** is how much of a gap each copy lasts.
@@ -88,7 +88,7 @@ Patch(
     metadata: Metadata(name: "Bouncing notes"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.note.repeat@1", params: {"pattern": "Bounce", "time": 0.3, "repeats": 8, "ratio": 0.75, "velocity": 0.8, "scale_steps": 1, "gate_length": 0.3}),
+        PatchModule(id: 2, kind: "core.note.repeat@1", params: {"pattern": "Bounce", "time": 0.3, "repeats": 8, "ratio": 0.75, "repeat_velocity": 0.8, "scale_steps": 1, "gate_length": 0.3}),
         PatchModule(id: 3, kind: "core.osc.sine@1"),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.2, "sustain": 0.0, "release": 0.1}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.25}),

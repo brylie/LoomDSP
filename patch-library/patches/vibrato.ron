@@ -29,7 +29,7 @@ Patch(
                 PatchModule(id: 5, kind: "core.level.amplifier@1", label: Some("Fade"), position: Some((780.0, 380.0))),
                 PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Depth"), position: Some((1100.0, 380.0))),
                 PatchModule(id: 7, kind: "core.pitch.constant@1", label: Some("Span"), params: {"semitones": 1.0}, position: Some((780.0, 600.0))),
-                PatchModule(id: 8, kind: "core.level.factor-offset@1", label: Some("Amount"), params: {"factor": 0.25}, position: Some((1100.0, 600.0))),
+                PatchModule(id: 8, kind: "core.level.depth-offset@1", label: Some("Amount"), params: {"depth": 0.25}, position: Some((1100.0, 600.0))),
                 PatchModule(id: 9, kind: "core.math.multiply@1", label: Some("Width"), position: Some((1400.0, 380.0))),
                 PatchModule(id: 10, kind: "core.struct.output@1", label: Some("out"), position: Some((1700.0, 380.0))),
             ],
@@ -46,7 +46,7 @@ Patch(
             ],
             exposed: [
                 Exposed(name: "rate", module: 4, param: "rate", range: Some((2.0, 10.0))),
-                Exposed(name: "amount", module: 8, param: "factor", range: Some((0.0, 1.0))),
+                Exposed(name: "amount", module: 8, param: "depth", range: Some((0.0, 1.0))),
                 Exposed(name: "delay", module: 3, param: "delay", range: Some((0.0, 2.0))),
                 Exposed(name: "fade in", module: 3, param: "attack", range: Some((0.001, 3.0))),
             ],

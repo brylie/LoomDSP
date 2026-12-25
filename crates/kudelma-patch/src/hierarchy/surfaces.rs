@@ -84,21 +84,30 @@ pub struct SurfaceMap {
 impl SurfaceMap {
     /// The map of a surface. A designed panel lists its widgets in focus
     /// order ([`DesignedPanel`]); a surface that lays itself out has one for
-    /// each exposed item, in the order exposed. A whole grid and its members
-    /// have no widget here (sub-patches.md, Exposing a whole crossing grid).
-    fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>) -> Self {
-        let drawn = |item: &Exposed| item.grid.is_none() && !item.is_grid();
+    /// each exposed item, in the order exposed. A whole grid that can be
+    /// drawn, one `grids` gives a widget for, has one widget, shown by its
+    /// first part, and every part of it has that widget: on a designed
+    /// panel, the widget bound to the grid's own name (panels.md, A crossing
+    /// grid on a designed panel).
+    fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>, grids: &[Option<WidgetKind>]) -> Self {
+        let single = |item: &Exposed| item.grid.is_none() && !item.is_grid();
+        let draws_grid = |index: usize| grids.get(index).is_some_and(Option::is_some);
         let items: Vec<Option<ItemIndex>> = match panel {
             Some(panel) => {
                 let mut names = HashMap::new();
-                for (index, item) in exposed.iter().enumerate().filter(|(_, item)| drawn(item)) {
-                    names.entry(item.name.as_str()).or_insert(ItemIndex(index));
+                for (index, item) in exposed.iter().enumerate() {
+                    let name = match &item.grid {
+                        Some(grid) if draws_grid(index) => grid.name.as_str(),
+                        _ if single(item) => item.name.as_str(),
+                        _ => continue,
+                    };
+                    names.entry(name).or_insert(ItemIndex(index));
                 }
                 let bound = |w: &crate::PanelWidget| names.get(w.bind.as_str()).copied();
                 panel.widgets.iter().map(bound).collect()
             }
             None => (exposed.iter().enumerate())
-                .filter(|(_, item)| drawn(item))
+                .filter(|(index, item)| single(item) || draws_grid(*index))
                 .map(|(index, _)| Some(ItemIndex(index)))
                 .collect(),
         };
@@ -106,6 +115,11 @@ impl SurfaceMap {
         for (widget, item) in items.iter().enumerate() {
             if let Some(item) = item {
                 widgets[item.0].get_or_insert(widget);
+            }
+        }
+        for index in 0..exposed.len() {
+            if let Some(first) = super::grids::first_of(exposed, index).filter(|_| widgets[index].is_none()) {
+                widgets[index] = widgets[first];
             }
         }
         Self { items, widgets }
@@ -192,22 +206,31 @@ impl Hierarchy {
             let (Some(id), Some(definition)) = (self.ids.get(path), self.definitions.get(&instance.key)) else {
                 continue;
             };
+            let grids = self.drawn_grids(graph, path);
             let map = maps
                 .entry(&instance.key)
-                .or_insert_with(|| Arc::new(SurfaceMap::new(&definition.exposed, definition.panel.as_ref())));
-            surfaces.insert(id, self.read_one(&kinds, path, Arc::clone(map)));
+                .or_insert_with(|| Arc::new(SurfaceMap::new(&definition.exposed, definition.panel.as_ref(), &grids)));
+            surfaces.insert(id, self.read_one(&kinds, path, Arc::clone(map), &grids));
         }
         let top = ModulePath::root();
-        let map = Arc::new(SurfaceMap::new(&self.top.exposed, self.top.panel.as_ref()));
-        surfaces.insert(FRONT_PANEL, self.read_one(&kinds, &top, map));
+        let grids = self.drawn_grids(graph, &top);
+        let map = Arc::new(SurfaceMap::new(&self.top.exposed, self.top.panel.as_ref(), &grids));
+        surfaces.insert(FRONT_PANEL, self.read_one(&kinds, &top, map, &grids));
         self.surfaces = Surfaces(Some(Arc::new(Read {
             of: self.surface_stamps(),
             surfaces,
         })));
     }
 
-    /// The surface of `level`, whose widgets are `map`'s.
-    fn read_one(&self, kinds: &LiveKinds<'_>, level: &ModulePath, map: Arc<SurfaceMap>) -> Surface {
+    /// The surface of `level`, whose widgets are `map`'s. `grids` gives the
+    /// first part of each grid drawn its grid widget.
+    fn read_one(
+        &self,
+        kinds: &LiveKinds<'_>,
+        level: &ModulePath,
+        map: Arc<SurfaceMap>,
+        grids: &[Option<WidgetKind>],
+    ) -> Surface {
         let exposed = self.surface_items(level);
         let facts = named_facts(kinds, level, exposed);
         let mut shown = vec![None; facts.len()];
@@ -220,7 +243,10 @@ impl Hierarchy {
             kinds: facts
                 .iter()
                 .zip(shown)
-                .map(|((_, facts), widget)| widget.map_or(facts.own, |w| w.shown(facts)))
+                .zip(grids.iter().chain(std::iter::repeat(&None)))
+                .map(|(((_, facts), widget), grid)| {
+                    grid.unwrap_or_else(|| widget.map_or(facts.own, |w| w.shown(facts)))
+                })
                 .collect(),
             displays: exposed
                 .iter()
@@ -244,7 +270,16 @@ impl Hierarchy {
             Some(surface) => Arc::clone(&surface.map),
             None => Arc::new(
                 self.surface_path(instance)
-                    .map(|level| SurfaceMap::new(self.surface_items(level), self.panel_at(level)))
+                    .map(|level| {
+                        // With no graph, every grid counts as drawn. Only a
+                        // grid on a missing module differs, until the sync
+                        // reads the surfaces again.
+                        let exposed = self.surface_items(level);
+                        let grids: Vec<Option<WidgetKind>> = (0..exposed.len())
+                            .map(|index| super::grids::first_part(exposed, index).then_some(WidgetKind::Knob))
+                            .collect();
+                        SurfaceMap::new(exposed, self.panel_at(level), &grids)
+                    })
                     .unwrap_or_default(),
             ),
         }
@@ -269,6 +304,9 @@ impl Hierarchy {
         let Some(level) = self.surface_path(instance) else {
             return WidgetKind::Knob;
         };
+        if let Some((_, spec)) = self.grid_at(graph, instance, item) {
+            return WidgetKind::Crossings { spec };
+        }
         let facts = self.item_facts(graph, level, exposed);
         self.panel_of(instance)
             .and_then(|panel| panel.widget(&exposed.name))

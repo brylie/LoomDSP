@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger to fire at a chosen point.
+Moves a phase along its cycle, at the same speed. Trigger then fires at a chosen point of the input's cycle.
 
 | | |
 |---|---|
@@ -23,6 +23,7 @@ Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | unipolar | The input phase, moved by the offset and wrapped to 0 to 1. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires each time the moved phase starts its cycle, so Offset sets the point of the input's cycle where it fires. |
 
 ## Parameters
 
@@ -36,12 +37,13 @@ Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger 
 
 - Phase ring face, with handles on **Offset** (`offset`)
 - Knob: **Offset** (`offset`)
+- Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
-Use it to fire at a chosen point of a cycle. A Phase Trigger fires where a phase wraps, so shifting the phase moves the wrap: a shift of -0.3 fires as the phase passes 0.3, in either direction. See [crossing a point](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect).
+Use it to fire at a chosen point of a cycle. **Trigger** fires where the shifted phase wraps: at an **Offset** of -0.3 it fires as the input passes 0.3, in either direction. Turning **Offset** never fires it. See [crossing a point](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect).
 
 It also moves one part of a patch against another that shares the same phase, so two waves or two rhythms stay locked with a fixed gap between them. The speed never changes.
 
@@ -79,6 +81,5 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase Trigger](core.phase.trigger.md)
-- [Phase Reverse](core.phase.reverse.md)
+- [Phase Mirror](core.phase.mirror.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

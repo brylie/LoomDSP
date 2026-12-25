@@ -109,3 +109,31 @@ fn a_key_counts_every_other_prefix() {
 fn modules_draw_apart_at_the_same_seed() {
     assert_ne!(RANDOM_STREAMS.rng(1, 0, 0), CHANCE_STREAMS.rng(1, 0, 0));
 }
+
+/// A module that got a new name draws the numbers it drew under its first
+/// one, so no patch changes its sound (ADR-0104). The old names stand without
+/// `core.`, so the rename script does not change them.
+#[test]
+fn a_renamed_module_keeps_its_random_numbers() {
+    for (streams, was) in [
+        (&crate::phys::BROWNIAN_STREAMS, "phys.brownian"),
+        (&crate::field::VORONOI_STREAMS, "field.voronoi"),
+        (&crate::gate::automaton::AUTOMATON_STREAMS, "seq.automaton"),
+        (&crate::gate::markov::MARKOV_STREAMS, "seq.markov"),
+    ] {
+        assert_ne!(key_of(streams.descriptor.id), key_of(was), "the ID is new");
+        assert_eq!(streams.key, key_of(was), "{}", streams.descriptor.id);
+    }
+}
+
+/// Stating a first name changes the key and nothing else: the streams still
+/// belong to the same module and use as many lanes.
+#[test]
+fn a_first_name_changes_only_the_key() {
+    let now = Streams::of(&RANDOM, 3);
+    let kept = Streams::of(&RANDOM, 3).first_named("rand.first");
+    assert_eq!(kept.key, key_of("rand.first"));
+    assert_ne!(kept.rng(1, 0, 0), now.rng(1, 0, 0));
+    assert_eq!(kept.descriptor.id, now.descriptor.id);
+    assert_eq!(kept.lanes, now.lanes);
+}

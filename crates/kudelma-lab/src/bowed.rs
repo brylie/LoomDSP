@@ -110,7 +110,7 @@ const PLAYERS: [usize; 6] = [2, 3, 4, 6, 8, 12];
 
 /// The settings of one player, then the section's own. Eight play unless told
 /// otherwise.
-const SECTION_CONTROLS: [Control; OWN + 3] = [
+const SECTION_CONTROLS: [Control; OWN + 5] = [
     CONTROLS[0],
     CONTROLS[1],
     CONTROLS[2],
@@ -130,6 +130,8 @@ const SECTION_CONTROLS: [Control; OWN + 3] = [
     },
     Control::new("differ", "How much the players differ", "%", [0.0, 100.0], 50.0),
     Control::new("vibrato", "Vibrato", "cents", [0.0, 50.0], 12.0),
+    Control::new("wander", "How far each player drifts", "%", [0.0, 100.0], 100.0),
+    Control::new("lean", "How softly a slow Legato note begins", "%", [0.0, 100.0], 100.0),
 ];
 
 /// How many settings one player has.
@@ -193,6 +195,8 @@ fn told(which: Which, controls: &[f32; OWN]) -> (Settings, f32) {
         body: share(body),
         mute: share(mute),
         hair: share(hair),
+        // The lab measures still notes, so the hand stays still.
+        vibrato: 0.0,
     };
     (settings, share(arm))
 }
@@ -255,7 +259,7 @@ impl Many {
 impl Instrument for Many {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let Some((own, &[count, differ, vibrato])) = play.controls.split_first_chunk::<OWN>() else {
+        let Some((own, &[count, differ, vibrato, wander, lean])) = play.controls.split_first_chunk::<OWN>() else {
             return 0.0;
         };
         let (each, arm) = told(self.which, own);
@@ -264,6 +268,8 @@ impl Instrument for Many {
             players: PLAYERS[(count as usize).min(PLAYERS.len() - 1)],
             difference: share(differ),
             vibrato,
+            wander: share(wander),
+            lean: share(lean),
         };
         self.section.tick(&settings, played(play, arm))
     }

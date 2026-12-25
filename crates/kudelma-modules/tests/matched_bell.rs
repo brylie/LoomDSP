@@ -21,7 +21,7 @@ use kudelma_dsp::filter::eq::{Coefficients, Shape};
 use kudelma_dsp::filter::svf::{self, Svf};
 use std::f64::consts::{PI, TAU};
 
-/// The SVF settings and output mix that run one bell: `y = dry·x + band·v1 +
+/// The Multimode Filter settings and output mix that run one bell: `y = dry·x + band·v1 +
 /// low·v2`, in the form the EQ's `Section` uses.
 #[derive(Debug, Clone, Copy)]
 struct Mixed {
@@ -93,7 +93,7 @@ fn matched_biquad(hz: f64, gain_db: f64, q: f64, rate: f64, round: &impl Fn(f64)
     Some(([b0, b1, b2], [a1, a2]))
 }
 
-/// The SVF settings and mix that run `biquad`, with every step rounded by
+/// The Multimode Filter settings and mix that run `biquad`, with every step rounded by
 /// `round`: `g` and `k` from the poles, then the mix from the numerator at DC,
 /// at half the rate, and in its odd part. `HP = x - k·BP - LP` turns the three
 /// outputs into the form `Section` uses.
@@ -114,7 +114,7 @@ fn to_svf(([b0, b1, b2], [a1, a2]): Biquad, round: &impl Fn(f64) -> f64) -> Mixe
     }
 }
 
-/// The matched bell on the SVF.
+/// The matched bell on the Multimode Filter.
 fn matched(hz: f64, gain_db: f64, q: f64, rate: f64, round: impl Fn(f64) -> f64) -> Option<Mixed> {
     matched_biquad(hz, gain_db, q, rate, &round).map(|biquad| to_svf(biquad, &round))
 }
@@ -145,7 +145,7 @@ fn analogue_db(hz: f64, gain_db: f64, q: f64, at: f64) -> f64 {
     20.0 * (f64::hypot(real, num) / f64::hypot(real, den)).log10()
 }
 
-/// The measured gain in dB of one bell at `at`, on the real SVF in `f32`. The
+/// The measured gain in dB of one bell at `at`, on the real Multimode Filter in `f32`. The
 /// output is fitted by least squares to a sine and a cosine at `at`, so a
 /// window that holds no whole number of cycles reads no extra gain.
 fn measured_db(mixed: Mixed, at: f64, rate: f64) -> f64 {
@@ -188,7 +188,7 @@ fn worst_error(mixed: Mixed, hz: f64, gain_db: f64, q: f64, rate: f64) -> f64 {
 /// Prints the accuracy table: the worst error against the analogue bell, for
 /// the bilinear bell, the bilinear bell at twice the rate, and the matched bell worked out in
 /// `f64` and with its steps rounded to `f32` (see [`single`]), all run on the
-/// real `f32` SVF.
+/// real `f32` Multimode Filter.
 #[test]
 #[ignore = "measurement for the research snapshot"]
 fn print_accuracy_table() {

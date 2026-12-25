@@ -5,5 +5,5 @@ use kudelma_modules::structure;
 /// The structure set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(OutputKey, &str)] = &[(
     output!(structure::INPUT, "out"),
-    "at the root nothing feeds a Patch Input",
+    "at the root nothing feeds a Sub-patch Input",
 )];
