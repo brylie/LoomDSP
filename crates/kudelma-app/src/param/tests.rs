@@ -499,7 +499,8 @@ fn a_negative_value_uses_the_minus_sign() {
 /// A bipolar value shows its sign at every value, so 0 reads "+0.00"
 /// beside "+0.50" and "−0.50" and a crossing of zero never hides
 /// (module-faces.md, rule 8). A value just below 0 rounds to "+0.00",
-/// never "−0.00". The field shows the plus too and types back.
+/// never "−0.00". The field shows the plus too and types back. A whole
+/// number at 0 is exactly 0, so it shows no sign: "0 st".
 #[test]
 fn a_bipolar_value_shows_its_sign() {
     let offset = param("offset", -1.0, 1.0, 0.0, "").signed();
@@ -513,7 +514,15 @@ fn a_bipolar_value_shows_its_sign() {
         assert_eq!(offset.read_value_text(&exact), Ok(value), "{exact:?}");
     }
     let semitones = param("shift", -24.0, 24.0, 0.0, "st").integer().signed();
-    assert_eq!(format(&semitones, 0.0), "+0 st");
+    assert_eq!(format(&semitones, 0.0), "0 st");
+    assert_eq!(format_exact(&semitones, 0.0), "0 st");
+    let steps = param("steps", -24.0, 24.0, 0.0, "").integer().signed();
+    assert_eq!(format(&steps, 0.0), "0");
+    assert_eq!(format(&steps, 1.0), "+1");
+    let fine = param("fine", -24.0, 24.0, 0.0, "st").signed();
+    assert!(format(&fine, 0.0).starts_with("+0."), "it shows decimals");
+    let level = param("level", -24.0, 24.0, 0.0, "dB").integer().signed();
+    assert!(format(&level, 0.0).starts_with('+'), "a level keeps its sign");
     assert_eq!(format(&semitones, 7.0), "+7 st");
     assert_eq!(format(&semitones, -7.0), "\u{2212}7 st");
     assert_eq!(semitones.read_value_text("+7 st"), Ok(7.0));
@@ -555,8 +564,8 @@ fn a_signed_level_has_one_sign() {
 }
 
 /// Every signed parameter of every built-in module, on its own range and
-/// on each control range it offers, shows a sign at its ends and at 0, and
-/// the field's text types back to the very value (module-faces.md, rule 8).
+/// on each control range it offers, shows a sign at its ends and at 0, but
+/// a whole number shows none at 0 ("0 oct"), and the field's text types back to the very value (module-faces.md, rule 8).
 #[test]
 fn every_signed_value_types_back() {
     for descriptor in kudelma_modules::ALL {
@@ -566,7 +575,9 @@ fn every_signed_value_types_back() {
                 for value in [spec.min, 0.0, spec.max].into_iter().filter(|&v| spec.clamp(v) == v) {
                     let id = format!("{}.{} on {} to {}", descriptor.id, param.name, spec.min, spec.max);
                     let shown = format(&spec, value);
-                    assert!(!shown.starts_with(|c: char| c.is_ascii_digit()), "{id}: {shown:?}");
+                    let bare = shown.starts_with(|c: char| c.is_ascii_digit());
+                    let counted = spec.options.integer && !spec.reads_as_percent() && spec.unit != "dB";
+                    assert_eq!(bare, counted && value == 0.0, "{id}: {shown:?}");
                     let exact = format_exact(&spec, value);
                     assert_eq!(spec.read_value_text(&exact), Ok(value), "{id}: {exact:?}");
                 }

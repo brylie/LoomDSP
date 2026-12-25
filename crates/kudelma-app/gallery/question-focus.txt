@@ -151,7 +151,7 @@ Canvas.text text "Shape" style=TextStyle { size: 11.5, line_height: 1.2, weight:
 Canvas.text text "Sine" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Tune" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "+0oct" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "0 oct" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 }, fill: #1e2025ff, border: #454954ff, border_width: 0.0, radius: 4.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Canvas.text Quad(Quad { rect: Rect { x: 1019.4595, y: 720.0, width: 69.081085, height: 61.405407 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
