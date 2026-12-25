@@ -44,6 +44,8 @@ pub(super) struct Case {
     pub(super) focus: Option<&'static str>,
     /// The panel control with the keys, named by its parameter.
     pub(super) control: Option<&'static str>,
+    /// True to open the list of the control with the keys, as after Enter.
+    pub(super) open: bool,
     /// The parameter armed for MIDI learn, with learn mode on.
     pub(super) armed: Option<&'static str>,
     /// The face handle under the pointer, named the same way, with its
@@ -81,6 +83,7 @@ impl Case {
             assigned: None,
             focus: None,
             control: None,
+            open: false,
             armed: None,
             hover: None,
             held: None,
@@ -164,6 +167,14 @@ impl Case {
     /// The case with the keys on the panel control of `param`.
     const fn control(mut self, param: &'static str) -> Self {
         self.control = Some(param);
+        self
+    }
+
+    /// The case with the keys on the select list of `param`, and its list
+    /// open.
+    const fn opened(mut self, param: &'static str) -> Self {
+        self.control = Some(param);
+        self.open = true;
         self
     }
 
@@ -383,8 +394,10 @@ const LFO: &[Case] = &[
     Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
-/// The Oscillator's cases: Pulse with Width moved, and at its end. The sheet
-/// draws each shape by itself. Width hides on all but Pulse.
+/// The Oscillator's cases: Pulse with Width moved, and at its end; and the
+/// icons of its shapes (ADR-0110), in the open list, beside its longest word
+/// at the default zoom, and with an LFO on Shape, where they stay at the set
+/// one. The sheet draws each shape by itself. Width hides on all but Pulse.
 const OSCILLATOR: &[Case] = &[
     Case::of(
         "Pulse, Width 25%",
@@ -395,6 +408,10 @@ const OSCILLATOR: &[Case] = &[
         &[("shape", Choice("Pulse")), ("width", Number(0.99))],
     )
     .control("width"),
+    Case::of("Shape list open, on Saw", &[("shape", Choice("Saw"))]).opened("shape"),
+    Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
+        .zoomed(kudelma_canvas::DEFAULT_ZOOM),
+    Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom

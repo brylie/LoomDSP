@@ -339,7 +339,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
-                    crate::surface::view_kind(kind, spec.as_ref())
+                    crate::surface::view_kind(kind, d.id, spec.as_ref())
                 }
                 // Light, and any kind this app does not draw yet.
                 _ => WidgetViewKind::Light {
@@ -917,7 +917,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             // A parameter with no choices that sets an input's source
             // says the same words at every value (ADR-0078), so only a
             // mode's choice is part of the key.
-            if p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty()) {
+            // The choice that picks the icon on the header (ADR-0110).
+            let picks_icon = kudelma_style::icon_param(d.id) == Some(p.name);
+            if picks_icon || p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
+            {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
             for (mode, _) in p.options.shown_when.into_iter().flat_map(|when| when.conditions()) {
@@ -2616,6 +2619,7 @@ pub fn build_with_clock(
                 },
                 // A module missing from this build has no family to show.
                 icon: node.unknown.is_none().then(|| d.family.icon()),
+                choice_icon: kudelma_picture::set_choice_icon(node),
                 // The header's hover text: the family word first, since the
                 // header's icon is decorative and stands for it, and the
                 // type ID as the name.
@@ -2732,6 +2736,7 @@ pub fn build_with_clock(
                         name: Some(kudelma_patch::SUBPATCH_KIND.to_string()),
                         ..HoverText::default()
                     },
+                    choice_icon: None,
                     icon: Some(SUB_PATCH_ICON),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
@@ -2795,6 +2800,7 @@ pub fn build_with_clock(
                         name: Some(direction.kind().to_string()),
                         ..HoverText::default()
                     },
+                    choice_icon: None,
                     icon: Some(d.map_or(kudelma_core::Family::Interface, |d| d.family).icon()),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
@@ -2887,6 +2893,7 @@ pub fn build_with_clock(
                     // A filled slot shows its part's family; an empty one
                     // has none to show.
                     icon: part_node.map(|node| node.descriptor.family.icon()),
+                    choice_icon: part_node.and_then(kudelma_picture::set_choice_icon),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -3054,6 +3061,7 @@ pub(crate) fn panel_scene(controller: &Controller, hierarchy: &Hierarchy, tile: 
         id: tile.0,
         title,
         hover: HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::ORIGIN,
         size: None,

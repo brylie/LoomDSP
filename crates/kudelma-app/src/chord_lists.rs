@@ -120,6 +120,7 @@ pub(crate) struct ListState {
 pub(crate) fn list_view(field: ChordField) -> kudelma_canvas::WidgetViewKind {
     let state = list_state(field, &Pattern::empty(), 0, 0, 1, 12);
     kudelma_canvas::WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: kudelma_canvas::NameSide::Above,
         options: state.choices,

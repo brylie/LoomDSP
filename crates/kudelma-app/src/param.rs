@@ -294,6 +294,20 @@ fn exact_text(spec: &ParamSpec, value: f32) -> String {
     format_digits(spec, value, digits(spec, value))
 }
 
+/// The icon of each choice of parameter `spec` of the module with ID
+/// `module`, in the order of its names, or none unless every one has an
+/// icon: the choices that pick the module's icon (ADR-0110).
+pub(crate) fn choice_icons(module: &str, spec: &ParamSpec) -> Vec<kudelma_style::Icon> {
+    if kudelma_style::icon_param(module) != Some(spec.name) {
+        return Vec::new();
+    }
+    spec.value_names()
+        .iter()
+        .map(|name| kudelma_style::choice_icon(module, name))
+        .collect::<Option<_>>()
+        .unwrap_or_default()
+}
+
 /// A choice's name as the screen shows it, with [`with_minus_signs`]: "-1
 /// to 1" reads "−1 to 1". The patch file keeps the name as written
 /// (ADR-0092).

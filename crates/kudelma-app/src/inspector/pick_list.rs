@@ -3,6 +3,7 @@
 //! list is not the choice it stands for: every step and every pick goes
 //! through [`PickList::places`].
 
+use crate::style;
 use kudelma_core::ParamSpec;
 use kudelma_ui::{Select, SelectStyle};
 use serde::Serialize;
@@ -16,14 +17,20 @@ pub struct PickList {
     /// The choice each row stands for, counted in the parameter's full list.
     #[serde(skip)]
     pub places: Vec<usize>,
+    /// The icon before each row's name, or none (ADR-0110).
+    #[serde(skip)]
+    pub icons: Vec<kudelma_style::Icon>,
 }
 
 impl PickList {
-    /// The list of `spec`'s choices while it is at choice `now`.
-    pub(super) fn of(spec: &ParamSpec, now: usize) -> Self {
+    /// The list of the choices of `spec`, a parameter of the module with ID
+    /// `module`, while it is at choice `now`.
+    pub(super) fn of(module: &str, spec: &ParamSpec, now: usize) -> Self {
         let choices = spec.options.choices;
         let places = kudelma_canvas::listed_options(choices.len(), spec.left_out_choices(), now);
+        let icons = crate::param::choice_icons(module, spec);
         Self {
+            icons: places.iter().filter_map(|&place| icons.get(place).copied()).collect(),
             choices: places.iter().map(|&place| choices[place]).collect(),
             selected: places.iter().position(|&place| place == now).unwrap_or(0),
             places,
@@ -40,6 +47,17 @@ impl PickList {
     /// The toolkit's select, which tells the app the choice a row stands for.
     pub(super) fn select(&self, label: &str, look: SelectStyle) -> Select {
         let options = self.choices.iter().map(|name| crate::param::shown_name(name)).collect();
-        Select::new(label, options, Some(self.selected), look).standing_for(&self.places)
+        let select = Select::new(label, options, Some(self.selected), look).standing_for(&self.places);
+        if self.icons.is_empty() {
+            return select;
+        }
+        let looks = self
+            .icons
+            .iter()
+            .map(|&icon| style::drawing_look(icon, style::TEXT_DIM));
+        select.icons(looks.collect(), style::ICON_ROW, style::ICON_GAP)
     }
 }
+
+#[cfg(test)]
+mod tests;

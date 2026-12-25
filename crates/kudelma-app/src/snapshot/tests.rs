@@ -142,6 +142,7 @@ fn a_cut_label_shows_what_the_tile_draws() {
         id: 1,
         title: "Cramped".into(),
         hover: kudelma_canvas::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: kudelma_ui_core::Point::ORIGIN,
         inputs: Vec::new(),

@@ -490,3 +490,38 @@ fn a_short_captions_hover_text_starts_with_the_full_name() {
     assert!(titles.iter().any(|t| t == "Mute 1"), "{titles:?}");
     assert!(titles.iter().all(|t| t.chars().count() > 1), "{titles:?}");
 }
+
+/// An Oscillator's header has the icon of the Shape that is set, a new one
+/// at once, and its hover text and family word stay. Every other header
+/// keeps its family icon (ADR-0110).
+#[test]
+fn the_header_shows_the_set_shape() {
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
+    let controller = &mut parts.controller;
+    let oscillator = controller.add_module(&osc::OSCILLATOR).unwrap();
+    let other = controller.add_module(&lfo::LFO).unwrap();
+    let shapes = osc::OSCILLATOR.params[param_index!(osc::OSCILLATOR, "shape")]
+        .options
+        .choices;
+    let mut key = None;
+    for (value, shape) in shapes.iter().enumerate() {
+        controller
+            .set(oscillator, param!(osc::OSCILLATOR, "shape"), value as f32)
+            .unwrap();
+        let scene = build_flat(controller, &BTreeMap::new(), &BTreeMap::new());
+        let tile = scene.module(oscillator.0).unwrap();
+        let icon = kudelma_style::choice_icon(osc::OSCILLATOR.id, shape);
+        assert!(icon.is_some(), "{shape}");
+        assert_eq!(tile.choice_icon, icon, "{shape}");
+        assert_eq!(tile.icon, Some(kudelma_core::Family::Sources.icon()));
+        assert!(
+            tile.hover
+                .description
+                .starts_with(kudelma_core::Family::Sources.label())
+        );
+        assert_eq!(scene.module(other.0).unwrap().choice_icon, None);
+        let now = Some(mode_key(controller));
+        assert_ne!(now, key, "the app builds the tiles again for {shape}");
+        key = now;
+    }
+}

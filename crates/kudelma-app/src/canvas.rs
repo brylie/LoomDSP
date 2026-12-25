@@ -685,7 +685,8 @@ impl Custom<App> for CanvasElement {
             view.icons
                 .map(|icons| (icons.origin.x.to_bits(), icons.origin.y.to_bits(), icons.zoom.to_bits()))
                 .hash(&mut hash);
-            app.session.icons.map.as_ref().map(|map| map.key).hash(&mut hash);
+            let map = app.session.icons.map.as_ref();
+            map.map(|map| (map.key, map.swaps, map.said)).hash(&mut hash);
             let camera = view.camera;
             (
                 camera.origin.x.to_bits(),
