@@ -399,7 +399,7 @@ fn inner_label(modules: &[PatchModule], registry: &Registry, direction: Directio
 fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)) {
     let kind = |id: u32| definition.modules.iter().find(|m| m.id == id).map(|m| m.kind.as_str());
     let in_grid = |e: &Exposed| {
-        e.is_grid()
+        e.is_control()
             && kind(e.module)
                 .and_then(|k| registry.resolve(k).ok())
                 .and_then(|d| d.crossing_grid(&e.item.name))
@@ -796,7 +796,7 @@ fn exposed_word(entry: &Exposed) -> &'static str {
     match entry.item.kind {
         ItemKind::Param => "exposed parameter",
         ItemKind::Display | ItemKind::Output => "exposed display",
-        ItemKind::Grid => "exposed grid",
+        ItemKind::Control => "exposed grid",
     }
 }
 

@@ -28,7 +28,7 @@ pub(crate) struct Piece {
 pub(crate) struct Link {
     /// The words, without their marks.
     pub(crate) label: String,
-    /// The target as written: a page such as `core.osc.saw.md`.
+    /// The target as written: a page such as `core.osc.oscillator.md`.
     pub(crate) target: String,
 }
 

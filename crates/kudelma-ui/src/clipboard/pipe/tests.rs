@@ -35,9 +35,12 @@ fn a_silent_writer_ends_at_the_deadline() {
 #[test]
 fn bytes_then_a_close_give_the_bytes() {
     let (mut reader, mut writer) = pipe().unwrap();
-    writer.write_all(b"core.osc.sine").unwrap();
+    writer.write_all(b"core.osc.oscillator").unwrap();
     drop(writer);
-    assert_eq!(read_within(&mut reader, LIMIT, MAX_TEXT), Ok(b"core.osc.sine".to_vec()));
+    assert_eq!(
+        read_within(&mut reader, LIMIT, MAX_TEXT),
+        Ok(b"core.osc.oscillator".to_vec())
+    );
 }
 
 /// More bytes than one chunk, written from another thread while the read

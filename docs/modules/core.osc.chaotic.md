@@ -53,7 +53,7 @@ A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wanderi
 
 ## When to use it
 
-Chaotic Source is an oscillator whose wave comes from a chaotic system. Patch a pitch into it and it plays the note, like a Saw or a Sine. Turn **Chaos** up and the tone changes in the way the system does: it splits into the octave below, then the octave below that, then spreads into noise around the note.
+Chaotic Source is an oscillator whose wave comes from a chaotic system. Patch a pitch into it and it plays the note, like an Oscillator. Turn **Chaos** up and the tone changes in the way the system does: it splits into the octave below, then the octave below that, then spreads into noise around the note.
 
 **System** picks what plays:
 

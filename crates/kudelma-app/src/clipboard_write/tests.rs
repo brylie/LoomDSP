@@ -9,11 +9,11 @@ use std::collections::BTreeSet;
 
 /// A sine into a multiply, both selected, with no undo steps yet.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     let vca = app.session.controller.add_module(&math::MUL).unwrap();
     app.session
         .controller
-        .connect_ports(sine, output!(osc::SINE, "out"), vca, input!(math::MUL, "a"))
+        .connect_ports(sine, output!(osc::OSCILLATOR, "out"), vca, input!(math::MUL, "a"))
         .unwrap();
     app.session.positions.insert(sine.0, (0.0, 0.0));
     app.session.positions.insert(vca.0, (240.0, 0.0));
@@ -83,7 +83,7 @@ fn copy_reports_success_only_after_acceptance() {
 fn a_late_answer_never_deletes_a_different_selection() {
     let mut app = app();
     let (sine, vca) = two_selected(&mut app);
-    let other = app.session.controller.add_module(&osc::SINE).unwrap();
+    let other = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.commit();
     app.session.edits.history.clear();
     app.session.selection = BTreeSet::from([sine.0, vca.0]);

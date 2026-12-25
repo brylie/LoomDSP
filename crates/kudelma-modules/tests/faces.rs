@@ -47,17 +47,18 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
         kudelma_core::create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let module = c.add_module(descriptor).unwrap();
-    let ramp = c.add_module(&osc::SAW).unwrap();
+    let ramp = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.set(ramp, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
     let scale = c.add_module(&level::SCALE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(scale, param!(level::SCALE, "depth"), 0.05).unwrap();
     c.set(module, filter.cutoff, cutoff).unwrap();
-    c.connect_ports(ramp, output!(osc::SAW, "out"), scale, input!(level::SCALE, "in"))
+    c.connect_ports(ramp, output!(osc::OSCILLATOR, "out"), scale, input!(level::SCALE, "in"))
         .unwrap();
     c.connect_ports(scale, output!(level::SCALE, "out"), module, filter.cutoff_in)
         .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), module, filter.input)
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), module, filter.input)
         .unwrap();
     let output = descriptor.output_keys().next().expect("a filter has an output");
     c.connect_ports(module, output, out, input!(io::AUDIO_OUT, "in"))
@@ -272,10 +273,7 @@ fn the_built_faces_match_their_archetype() {
         (fx::reverb::REVERB.id, Taps),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
         (lfo::LFO.id, Waveform),
-        (osc::SINE.id, Waveform),
-        (osc::SAW.id, Waveform),
-        (osc::TRIANGLE.id, Waveform),
-        (osc::PULSE.id, Waveform),
+        (osc::OSCILLATOR.id, Waveform),
         (logic::COMPARE.id, TimeTrace),
         (level::SLEW.id, TimeTrace),
         (rand::RANDOM.id, TimeTrace),

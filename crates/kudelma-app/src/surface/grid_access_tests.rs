@@ -233,8 +233,8 @@ const TWO_GRIDS: &str = r#"Patch(
                 PatchModule(id: 4, kind: "core.route.matrix@1", position: Some((400.0, 0.0))),
             ],
             exposed: [
-                Exposed(name: "Routing", module: 3, grid: "crossings"),
-                Exposed(name: "Sends", module: 4, grid: "crossings"),
+                Exposed(name: "Routing", module: 3, control: "crossings"),
+                Exposed(name: "Sends", module: 4, control: "crossings"),
             ],
         ),
     },

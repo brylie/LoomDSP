@@ -323,7 +323,13 @@ fn undo_keys_leave_a_focused_text_field_alone() {
     use crate::ui_test::Ui;
     use kudelma_ui_core::{Key, Modifiers};
     let mut ui = Ui::with_app(App::new(crate::tests::app_args()));
-    let sine = ui.app().modules.iter().copied().find(|d| d.id == osc::SINE.id).unwrap();
+    let sine = ui
+        .app()
+        .modules
+        .iter()
+        .copied()
+        .find(|d| d.id == osc::OSCILLATOR.id)
+        .unwrap();
     ui.app_mut().add_module(sine, kudelma_ui_core::Point::ORIGIN);
     ui.app_mut().session.selection.clear();
     ui.redraw();

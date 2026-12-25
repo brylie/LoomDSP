@@ -17,15 +17,26 @@ fn two_oscillators(config: EngineConfig) -> (EngineParts, OutputRef, OutputRef) 
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let saw = c.add_module(&osc::SAW).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))
-        .unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    let saw = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        saw,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let (x, y) = (
-        c.output(saw, output!(osc::SAW, "out")).unwrap(),
-        c.output(sine, output!(osc::SINE, "out")).unwrap(),
+        c.output(saw, output!(osc::OSCILLATOR, "out")).unwrap(),
+        c.output(sine, output!(osc::OSCILLATOR, "out")).unwrap(),
     );
     (parts, x, y)
 }
@@ -103,7 +114,10 @@ fn a_pair_does_not_change_the_output() {
     let reference = render(&mut load("sine.ron"), 9_600, 128, &one_note());
     let mut parts = load("sine.ron");
     // sine.ron's module 3 is its Sine, and module 4 its Envelope.
-    let port = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let port = parts
+        .controller
+        .output(ModuleId(3), output!(osc::OSCILLATOR, "out"))
+        .unwrap();
     let other = parts
         .controller
         .output(ModuleId(4), output!(env::ENVELOPE, "out"))
@@ -236,12 +250,12 @@ fn a_pair_refuses_a_wrong_input() {
         c.add_probe_pair(x, y, Some(missing)),
         Err(KudelmaError::NoSuchPort { .. })
     ));
-    let elsewhere = c.input(x.module, input!(osc::SAW, "phase")).unwrap();
+    let elsewhere = c.input(x.module, input!(osc::OSCILLATOR, "phase")).unwrap();
     assert!(matches!(
         c.add_probe_pair(x, y, Some(elsewhere)),
         Err(KudelmaError::NoSuchPort { .. })
     ));
-    let own = c.input(y.module, input!(osc::SINE, "phase")).unwrap();
+    let own = c.input(y.module, input!(osc::OSCILLATOR, "phase")).unwrap();
     assert!(c.add_probe_pair(x, y, Some(own)).is_ok());
     assert_eq!(c.probes().count(), 0, "a pair is not a port probe");
 }

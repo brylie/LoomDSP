@@ -7,7 +7,7 @@ use kudelma_core::{
     Controller, EngineConfig, EngineParts, ModuleId, OutputSafety, create_engine, input, output, param,
 };
 use kudelma_modules::test_modules;
-use kudelma_modules::{display, distort, env, io, logic, math, mix, osc, phase, rand, register_all, voice};
+use kudelma_modules::{display, distort, env, io, level, logic, math, mix, osc, phase, rand, register_all, voice};
 use std::sync::Arc;
 
 /// An engine with the built-in and test modules, and the safety stage off so
@@ -661,7 +661,12 @@ fn a_modulated_seed_picks_another_repeatable_sequence() {
 fn a_modulated_octave_rounds_to_whole_octaves() {
     let play = |depth: Option<f32>| {
         let mut parts = engine();
-        let saw = module(&mut parts.controller, &osc::SAW, param!(osc::SAW, "octave"), 1.0);
+        let saw = module(
+            &mut parts.controller,
+            &osc::OSCILLATOR,
+            param!(osc::OSCILLATOR, "octave"),
+            1.0,
+        );
         if let Some(depth) = depth {
             let amount = source(&mut parts.controller, 1.0);
             parts
@@ -670,12 +675,12 @@ fn a_modulated_octave_rounds_to_whole_octaves() {
                     amount,
                     output!(test_modules::LINEAR, "out"),
                     saw,
-                    param!(osc::SAW, "octave"),
+                    param!(osc::OSCILLATOR, "octave"),
                     depth,
                 )
                 .unwrap();
         }
-        listen(&mut parts.controller, saw, output!(osc::SAW, "out"));
+        listen(&mut parts.controller, saw, output!(osc::OSCILLATOR, "out"));
         parts.controller.commit().unwrap();
         render(&mut parts, 2_000)
     };
@@ -695,9 +700,10 @@ fn spread_under_a_gate(mode: f32, param: kudelma_core::ParamKey, depth: f32) -> 
     let c = &mut parts.controller;
     let voices = module(c, &test_modules::VOICES, param!(test_modules::VOICES, "voices"), 8.0);
     let spread = module(c, &voice::SPREAD, param!(voice::SPREAD, "mode"), mode);
-    c.set(spread, param!(voice::SPREAD, "amount"), 0.1).unwrap();
+    // 0.1 is past the range a new Spread starts on, so widen it first.
+    crate::common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 0.1);
     let split = module(c, &voice::SPLIT, param!(voice::SPLIT, "first"), 2.0);
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let compare = c.add_module(&logic::COMPARE).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(
@@ -709,8 +715,13 @@ fn spread_under_a_gate(mode: f32, param: kudelma_core::ParamKey, depth: f32) -> 
     .unwrap();
     c.connect_ports(spread, output!(voice::SPREAD, "out"), split, input!(voice::SPLIT, "in"))
         .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), compare, input!(logic::COMPARE, "a"))
-        .unwrap();
+    c.connect_ports(
+        sine,
+        output!(osc::OSCILLATOR, "out"),
+        compare,
+        input!(logic::COMPARE, "a"),
+    )
+    .unwrap();
     c.assign(compare, output!(logic::COMPARE, "gate"), spread, param, depth)
         .unwrap();
     c.connect_ports(split, output!(voice::SPLIT, "out1"), join, input!(mix::JOIN, "left"))
@@ -845,7 +856,7 @@ fn drive_on_a_sine(
     modulated: Option<(kudelma_core::ParamKey, f32)>,
 ) -> Vec<f32> {
     let mut parts = engine();
-    let sine = parts.controller.add_module(&osc::SINE).unwrap();
+    let sine = parts.controller.add_module(&osc::OSCILLATOR).unwrap();
     let drive = module(
         &mut parts.controller,
         &distort::drive::DRIVE,
@@ -859,7 +870,7 @@ fn drive_on_a_sine(
         .controller
         .connect_ports(
             sine,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             drive,
             input!(distort::drive::DRIVE, "in"),
         )
@@ -912,4 +923,73 @@ fn drive_follows_a_modulated_match() {
     let on = drive_on_a_sine(&[(DRIVE_MODE, 5.0), (DRIVE_MATCH, 1.0)], None);
     assert!(after_the_fade(&moved, &off) < 1e-5, "{}", after_the_fade(&moved, &off));
     assert!(after_the_fade(&moved, &on) > 0.01);
+}
+
+/// Half a second of an Oscillator at 110 Hz, in host buffers of `block`
+/// frames. With `rate`, the octaves and semitones a sine stands from middle
+/// C, that sine moves Shape over all four shapes; without, the Oscillator
+/// plays `shape`. The level is a half, so a saw's ripple past 1 is not cut
+/// off at the output.
+fn oscillator_shape(shape: f32, rate: Option<(f32, f32)>, block: usize) -> Vec<f32> {
+    let mut parts = engine();
+    let c = &mut parts.controller;
+    let wave = module(c, &osc::OSCILLATOR, param!(osc::OSCILLATOR, "shape"), shape);
+    c.set(wave, param!(osc::OSCILLATOR, "tune"), -15.0).unwrap();
+    c.set(wave, param!(osc::OSCILLATOR, "width"), 0.3).unwrap();
+    if let Some((octave, tune)) = rate {
+        let mover = module(c, &osc::OSCILLATOR, param!(osc::OSCILLATOR, "octave"), octave);
+        c.set(mover, param!(osc::OSCILLATOR, "tune"), tune).unwrap();
+        // Shape 1, and up to two shapes each way, held to the list.
+        c.assign(
+            mover,
+            output!(osc::OSCILLATOR, "out"),
+            wave,
+            param!(osc::OSCILLATOR, "shape"),
+            2.0 / 3.0,
+        )
+        .unwrap();
+    }
+    let half = module(c, &level::AMP, param!(level::AMP, "gain"), 0.5);
+    c.connect_ports(wave, output!(osc::OSCILLATOR, "out"), half, input!(level::AMP, "in"))
+        .unwrap();
+    listen(c, half, output!(level::AMP, "out"));
+    c.commit().unwrap();
+    let mut out = Vec::new();
+    while out.len() < 24_000 {
+        out.extend(render(&mut parts, block.min(24_000 - out.len())));
+    }
+    out
+}
+
+/// Shape follows modulation at 0.5, 50, and 1,000 Hz with no click: no step
+/// is larger than the four shapes' own steps there and the slope of a 5 ms
+/// fade allow. Every block size gives the same output
+/// (oscillators.md, rules 43 and 44).
+#[test]
+fn an_oscillators_shape_follows_modulation_without_a_click() {
+    let alone: Vec<Vec<f32>> = (0..4).map(|shape| oscillator_shape(shape as f32, None, 512)).collect();
+    let spread = |n: usize| {
+        let at = alone.iter().map(|wave| wave[n]);
+        at.clone().fold(f32::MIN, f32::max) - at.fold(f32::MAX, f32::min)
+    };
+    for rate in [(-9.0, 0.0), (0.0, -28.65), (0.0, 23.2)] {
+        let out = oscillator_shape(1.0, Some(rate), 512);
+        assert_ne!(out, alone[1], "{rate:?}: the shape moves");
+        for n in 1..out.len() {
+            let own = alone
+                .iter()
+                .map(|wave| (wave[n] - wave[n - 1]).abs())
+                .fold(0.0, f32::max);
+            let limit = own + spread(n).max(spread(n - 1)) / 240.0 + 1e-4;
+            let step = (out[n] - out[n - 1]).abs();
+            assert!(step <= limit, "{rate:?}: frame {n} steps {step}, past {limit}");
+        }
+        for block in [1, 77] {
+            assert_eq!(
+                oscillator_shape(1.0, Some(rate), block),
+                out,
+                "{rate:?} in blocks of {block}"
+            );
+        }
+    }
 }
