@@ -20,6 +20,7 @@ pub mod chain;
 pub mod contour;
 pub(crate) mod handle;
 pub mod lamps;
+pub(crate) mod mallet;
 pub mod number_line;
 pub mod phase_ring;
 pub mod taps;

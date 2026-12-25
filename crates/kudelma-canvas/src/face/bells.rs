@@ -30,9 +30,6 @@ const GAP_PER_HZ: f32 = 0.012;
 const GAP_MOST: f32 = 0.42;
 /// How tall a stem is at rest, as a share of its height at the widest swing.
 const REST: f32 = 0.35;
-/// How strongly the mallet ring shows for the softest mallet, as a share of
-/// its colour; the hardest shows it whole.
-const MALLET: f32 = 0.45;
 /// The slowest beat the line shows one beat of, in hertz: one beat in fits in
 /// its seconds.
 pub const SLOWEST: f32 = 1.0 / SECONDS;
@@ -180,8 +177,7 @@ fn body(plot: Rect, picture: &BellsPicture, full: bool, style: &Style, shapes: &
     let colour = style.surfaces.text;
     let well = Rect::new(Point::new(plot.x, plot.y), Size::new(plot.width * BODY, plot.height));
     let middle = well.x + well.width * 0.5;
-    let hard = picture.hardness.clamp(0.0, 1.0);
-    let ring = plot.height * (0.06 + 0.09 * (1.0 - hard));
+    let ring = super::mallet::radius(plot.height, picture.hardness);
     let touch = if picture.tube {
         let half = (well.width * 0.12).min(plot.height * 0.1);
         let top = plot.y + plot.height * 0.14;
@@ -238,14 +234,7 @@ fn body(plot: Rect, picture: &BellsPicture, full: bool, style: &Style, shapes: &
         Point::new(middle + half + reach * angle.cos(), rim + reach * angle.sin())
     };
     if full {
-        let edge = style.surfaces.text_dim.faded(MALLET + (1.0 - MALLET) * hard);
-        shapes.push(super::chain::dot(
-            touch,
-            ring,
-            Color::TRANSPARENT,
-            edge,
-            style.faces.body.edge,
-        ));
+        shapes.push(super::mallet::ring(touch, ring, picture.hardness, style));
     }
 }
 
