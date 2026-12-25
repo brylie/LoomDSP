@@ -6,6 +6,23 @@ use super::FaceReadings;
 use kudelma_canvas::{FacePicture, FaceValue, KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS};
 use kudelma_core::{FaceDraw, FaceSpec, LampCells, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node};
 
+/// The first read index of a lamp column's gate lights: gate `k` (from 0)
+/// of a column lit by a gate mask is read `GATE_READS + k`, each a light
+/// of its own that takes only its gate's latch (telemetry.md, Gate values,
+/// rule 5). Far past any face's own reads, and past a contour's voices.
+pub(crate) const GATE_READS: usize = 2000;
+
+/// For a lamp column lit by a gate mask: the mask's display index and how
+/// many cells read it, one gate light each.
+pub(crate) fn gate_reads(face: &FaceSpec, d: &ModuleDescriptor) -> Option<(usize, usize)> {
+    let draw = draw_of(face)?;
+    let LampLit::Mask(name) = draw.lit else {
+        return None;
+    };
+    let display = d.display_index(name)?;
+    (d.displays[display].kind == kudelma_core::DisplayKind::Gate).then(|| (display, rows(d, &draw)))
+}
+
 /// The lamp column's drawing, if `face` is one.
 fn draw_of(face: &FaceSpec) -> Option<LampsDraw> {
     match face.draws {
@@ -20,6 +37,7 @@ pub(crate) fn rows(d: &ModuleDescriptor, draw: &LampsDraw) -> usize {
     match draw.cells {
         LampCells::Count(count) => d.param_index(count).map_or(0, |i| d.params[i].max as usize),
         LampCells::Keys => LampCells::KEYS,
+        LampCells::Ports(cells) => usize::from(cells),
     }
     .min(MAX_LAMPS)
 }
@@ -35,10 +53,29 @@ fn in_use(d: &ModuleDescriptor, draw: &LampsDraw, params: &[f32]) -> usize {
     (value.round().max(0.0) as usize).min(rows(d, draw))
 }
 
+/// The rows of a fixed column beside inputs whose input has no cable: the
+/// module ignores such an input, so its row has no slot
+/// (module-faces.md, The lamp column).
+fn bare(d: &ModuleDescriptor, draw: &LampsDraw, patched: &dyn Fn(super::Port<'_>) -> bool) -> u16 {
+    if draw.outputs || !matches!(draw.cells, LampCells::Ports(_)) {
+        return 0;
+    }
+    let ports = d.inputs.iter().skip(draw.first).take(rows(d, draw));
+    ports
+        .enumerate()
+        .filter(|(_, port)| !patched(super::Port::In(port.name)))
+        .fold(0, |bare, (row, _)| bare | 1 << row)
+}
+
 /// The still picture and its words: a cell for each port in use, and the
 /// face's name and count, as "Step Select lamp column. 4 steps.", or for a
 /// key column, which has no count, its name alone.
-pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
+pub(crate) fn value(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    node: &Node,
+    patched: &dyn Fn(super::Port<'_>) -> bool,
+) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let Some(draw) = draw_of(face) else {
         return FaceValue::default();
@@ -48,6 +85,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         rows: rows(d, &draw),
         cells: in_use(d, &draw, &node.params),
         keys,
+        bare: bare(d, &draw, patched),
     };
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     if !keys {
@@ -94,6 +132,15 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
     let cells = rows(node.descriptor, &draw);
     let port = match draw.lit {
         LampLit::Port(name) => name,
+        // Each gate is its own light, at its brightness: full while high,
+        // then fading or holding as a gate lamp does (lights.rs).
+        LampLit::Mask(_) if gate_reads(face, node.descriptor).is_some() => {
+            for (gate, fill) in live.fills.iter_mut().enumerate().take(cells) {
+                let lit = readings.reads.get(&(id.0, widget, GATE_READS + gate)).copied();
+                *fill = lit.filter(|lit| lit.is_finite()).unwrap_or(0.0).clamp(0.0, 1.0);
+            }
+            return live;
+        }
         LampLit::Mask(name) => {
             if let Some(mask) = read(id, widget, face, name, readings) {
                 lit_by_mask(&mut live, mask, cells);
@@ -140,7 +187,7 @@ fn port_name(d: &ModuleDescriptor, draw: &LampsDraw, index: usize) -> &'static s
     ports.get(draw.first + index).map_or("", |port| port.label)
 }
 
-/// The spoken line's live part: "Gate 3 high.", "Fading from In 1 to
+/// The spoken line's live part: "Gate 3 high.", "A and B high.", "Fading from In 1 to
 /// In 2.", "State 2.", "Code 5: bits 1 and 3 high.", "Held: C, E, G.",
 /// or with none lit, the module's own words, as "Off: Enable is low."
 /// (module-faces.md, The lamp column).
@@ -151,6 +198,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
     match draw.words {
         LampWords::Code => return code_words(live),
         LampWords::Notes => return note_words(live),
+        LampWords::Port(verb) if matches!(draw.lit, LampLit::Mask(_)) => return mask_words(d, &draw, live, verb),
         LampWords::Port(_) | LampWords::Numbered(_) => {}
     }
     let Some(now) = live.now else {
@@ -166,6 +214,22 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
         (None, LampWords::Port(verb)) => format!("{} {verb}.", port_name(d, &draw, now)),
         (None, LampWords::Code) => code_words(live),
         (None, LampWords::Notes) => note_words(live),
+    }
+}
+
+/// The words for a column lit by a mask of ports: each port whose cell is
+/// at full, in order, as "A and B high.", or the module's own words with
+/// none. A gate's cell that fades after it falls is not named: the words
+/// follow the gate, not the fade (module-faces.md, A lamp beside one jack).
+fn mask_words(d: &ModuleDescriptor, draw: &LampsDraw, live: &LampsLive, verb: &str) -> String {
+    let names: Vec<&str> = (live.fills.iter().enumerate())
+        .filter(|&(_, &fill)| fill >= 1.0)
+        .map(|(cell, _)| port_name(d, draw, cell))
+        .collect();
+    match names.as_slice() {
+        [] => draw.off.unwrap_or("").to_string(),
+        [one] => format!("{one} {verb}."),
+        [rest @ .., last] => format!("{} and {last} {verb}.", rest.join(", ")),
     }
 }
 

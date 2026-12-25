@@ -1063,22 +1063,20 @@ impl ModuleView {
     /// inside the row's focus ring (G5). An input's label moves on by the
     /// clock mark's room when it shows one.
     pub fn label_start(&self, output: bool, index: usize) -> f32 {
-        let port = if output {
-            self.outputs.get(index)
-        } else {
-            self.inputs.get(index)
-        };
-        let Some(port) = port else {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        if index >= ports.len() {
             return 0.0;
-        };
-        let mark = if !output && port.follows_transport.is_some() {
-            DARK.canvas.clock_mark.space
-        } else {
-            0.0
-        };
-        self.lamp_label_start()
-            .filter(|_| output)
-            .unwrap_or(DARK.label_start(port.shape) + mark)
+        }
+        let plain = self.plain_label_start(output, index);
+        if output {
+            return self.lamp_label_start().unwrap_or(plain);
+        }
+        if self.named_lamps(false) {
+            // Past the column's cells, for every input label, so they keep
+            // one edge (module-faces.md, The lamp column, Names).
+            return plain + DARK.port_lamp_room();
+        }
+        plain
     }
 
     /// Room for a port's label, in world units: from its start to the

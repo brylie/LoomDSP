@@ -1552,6 +1552,7 @@ fn a_joined_box_needs_its_partner_beside_it() {
     }
 }
 
+mod band_reads;
 mod line_faces;
 mod shared_axis;
 mod taps_faces;

@@ -560,8 +560,17 @@ const PITCH_QUANTISER: &[Case] = &[
     Case::of("In 12 octaves up: both past the end", &[]).holding("in", 1.2),
 ];
 
+/// Logic with A alone cabled, high and low, so its cell lights or shows
+/// its dark slot, and B's place stays empty with its name (module-faces.md,
+/// The lamp column, Names).
+const LOGIC: &[Case] = &[
+    Case::of("A alone, high", &[]).holding("a", 1.0),
+    Case::of("A alone, low", &[]).holding("a", 0.0),
+    Case::of("A alone, Not", &[("invert", Choice("On"))]).holding("a", 1.0),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 43] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
@@ -604,6 +613,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
     (&filter::comb::COMB, COMB),
+    (&logic::LOGIC, LOGIC),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way

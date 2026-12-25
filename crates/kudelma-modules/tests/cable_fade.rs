@@ -248,13 +248,13 @@ fn gate_and_trigger_inputs_switch_on_the_swap_frame() {
         let high = constant(&mut parts, 1.0);
         parts
             .controller
-            .connect_ports(low, output!(math::CONSTANT, "out"), logic, input!(logic::LOGIC, "in1"))
+            .connect_ports(low, output!(math::CONSTANT, "out"), logic, input!(logic::LOGIC, "a"))
             .unwrap();
         parts.controller.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts
                 .controller
-                .connect_ports(high, output!(math::CONSTANT, "out"), logic, input!(logic::LOGIC, "in1"))
+                .connect_ports(high, output!(math::CONSTANT, "out"), logic, input!(logic::LOGIC, "a"))
                 .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 0, "a gate input switches");
@@ -705,7 +705,7 @@ fn mixers_fade_by_what_they_carry() {
         sum,
         output!(structure::modes::SUM, "out"),
         logic,
-        input!(logic::LOGIC, "in1"),
+        input!(logic::LOGIC, "a"),
     )
     .unwrap();
     assert_eq!(c.commit().unwrap().cable_fades, 0, "a gate input switches");
@@ -991,7 +991,7 @@ fn a_gate_into_a_modulation_input_fades() {
         let c = &mut parts.controller;
         let gate = c.add_module(&logic::LOGIC).unwrap();
         c.set(gate, param!(logic::LOGIC, "mode"), 1.0).unwrap();
-        c.connect_ports(high, output!(math::CONSTANT, "out"), gate, input!(logic::LOGIC, "in1"))
+        c.connect_ports(high, output!(math::CONSTANT, "out"), gate, input!(logic::LOGIC, "a"))
             .unwrap();
         let probe = c.output(gate, output!(logic::LOGIC, "out")).unwrap();
         c.add_probe(probe, kudelma_core::ProbeKind::Meter).unwrap();
@@ -1767,7 +1767,7 @@ fn an_assignment_from_a_gate_ramps() {
     let c = &mut parts.controller;
     let gate = c.add_module(&logic::LOGIC).unwrap();
     c.set(gate, param!(logic::LOGIC, "mode"), 1.0).unwrap();
-    c.connect_ports(high, output!(math::CONSTANT, "out"), gate, input!(logic::LOGIC, "in1"))
+    c.connect_ports(high, output!(math::CONSTANT, "out"), gate, input!(logic::LOGIC, "a"))
         .unwrap();
     let probe = c.output(gate, output!(logic::LOGIC, "out")).unwrap();
     c.add_probe(probe, kudelma_core::ProbeKind::Meter).unwrap();
@@ -2599,7 +2599,7 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
             .unwrap();
             c.connect_ports(shifter, output!(phase::SHIFT, "phase"), sine, OSC_PHASE)
                 .unwrap();
-            c.connect_ports(sine, OSC_OUT, logic, input!(logic::LOGIC, "in1"))
+            c.connect_ports(sine, OSC_OUT, logic, input!(logic::LOGIC, "a"))
                 .unwrap();
             c.connect_ports(logic, output!(logic::LOGIC, "out"), out, input!(io::AUDIO_OUT, "in"))
                 .unwrap();

@@ -26,7 +26,7 @@ pub(super) fn fill_face(
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
-    let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
+    let patched = crate::faces::cabled(controller.graph(), id, d);
     let key = crate::faces::face_key(d, face, node, sample_rate, tempo, &patched);
     let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
     // The ramp alone moved it when the kept picture is the one at the tempo
@@ -249,7 +249,8 @@ pub(super) fn fill_lamps(
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
 ) {
-    let face_value = crate::faces::lamps::value(node.descriptor, face, node);
+    let patched = crate::faces::cabled(controller.graph(), id, node.descriptor);
+    let face_value = crate::faces::lamps::value(node.descriptor, face, node, &patched);
     let live = crate::faces::lamps::live(id, index, face, node, readings);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     description.push(crate::faces::lamps::live_words(node.descriptor, face, &live));
@@ -361,7 +362,7 @@ pub(super) fn fill_line(
     let d = node.descriptor;
     let graph = controller.graph();
     let sample_rate = controller.config().sample_rate;
-    let patched = |output: &str| crate::faces::is_patched(graph, id, d, output);
+    let patched = crate::faces::cabled(graph, id, d);
     let key = crate::faces::value_key(d, node, sample_rate, &patched);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
@@ -456,7 +457,7 @@ pub(super) fn fill_ring(
     let d = node.descriptor;
     let graph = controller.graph();
     let sample_rate = controller.config().sample_rate;
-    let patched = |output: &str| crate::faces::is_patched(graph, id, d, output);
+    let patched = crate::faces::cabled(graph, id, d);
     let cabled = crate::faces::phase_ring::phase_cabled(graph, id, form);
     let key = crate::faces::phase_ring::key(crate::faces::value_key(d, node, sample_rate, &patched), cabled);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {

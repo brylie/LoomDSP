@@ -52,7 +52,7 @@ fn attacks(output: &[f32]) -> usize {
 fn a_rippling_lfo_opens_logic_once_per_cycle() {
     let render = Harness::new(&LOGIC)
         .frames(FRAMES)
-        .input(input!(LOGIC, "in1"), rippling_lfo())
+        .input(input!(LOGIC, "a"), rippling_lfo())
         .check_block_sizes();
     assert_eq!(rises(render.output(output!(LOGIC, "out"))).len(), 2);
 }

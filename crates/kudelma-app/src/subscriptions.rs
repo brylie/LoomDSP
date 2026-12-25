@@ -134,11 +134,13 @@ fn surface_lights(graph: &kudelma_core::Graph, hierarchy: &kudelma_patch::Hierar
         .collect()
 }
 
-/// The display values a face reads, each under its own widget and the
-/// read's index (module-faces.md, A face as a panel widget). A value changes
-/// by any amount, so it is compared as a readout is, exactly, at most every
-/// 100 ms. A response curve's read and a taps face's are their bands (The
-/// band).
+/// The lights face `face`, widget `index` of module `id`, reads: each
+/// display value it shows, under its own widget and the read's index
+/// (module-faces.md, A face as a panel widget). A value changes by any
+/// amount, so it is compared as a readout is, exactly, at most every 100 ms.
+/// A response curve's read and a taps face's are their bands (The band).
+/// A contour face also reads each voice, and a lamp column lit by gates
+/// each gate on its own, under read indexes far past its own.
 fn face_lights(
     id: u32,
     index: usize,
@@ -162,24 +164,28 @@ fn face_lights(
         | kudelma_core::FaceDraw::Notes(_)
         | kudelma_core::FaceDraw::StateSpace(_) => false,
     };
+    // A gate mask is read one gate at a time, never whole: a whole read
+    // would take every gate's latch (telemetry.md, Gate values, rule 5).
+    let gates = crate::faces::lamps::gate_reads(face, d);
     face.reads
         .iter()
         .enumerate()
         .filter_map(|(read, name)| {
             let display = d.display_index(name)?;
+            if gates.is_some_and(|(mask, _)| mask == display) {
+                return None;
+            }
             // A trigger fades and holds as a trigger light does.
             let spec = &d.displays[display];
             let swings = swings(face.draws, name);
-            // A taps face's band is its time; its edge
-            // is no band.
+            // A taps face's band is its time; its edge is no band.
             let band = band && !swings;
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
             Some(((id, index, read), (module, display), range, readout, band))
         })
-        // A contour face also reads its place from each
-        // voice, and the count, as lights from
-        // `VOICE_READS` on (telemetry.md, Voice values).
+        // From `VOICE_READS` on, each voice's place and the count
+        // (telemetry.md, Voice values).
         .chain(
             crate::faces::contour::voice_reads(face, d)
                 .into_iter()
@@ -191,6 +197,14 @@ fn face_lights(
                     })
                 }),
         )
+        // From `GATE_READS` on, each gate of a lamp column's mask, a gate
+        // light of its own.
+        .chain(gates.into_iter().flat_map(|(display, cells)| {
+            (0..cells).map(move |gate| {
+                let read = crate::faces::lamps::GATE_READS + gate;
+                ((id, index, read), (module, display), None, None, false)
+            })
+        }))
         .collect()
 }
 
@@ -343,11 +357,13 @@ impl App {
             .chain(self.chord_scale_light())
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
-                // A contour face's voice lights read one voice each.
+                // A lamp column's gate lights read one gate each, and a
+                // contour face's voice lights one voice each.
+                let gate = light.2.checked_sub(crate::faces::lamps::GATE_READS);
                 let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
-                    Some(voice) if light.1 != lights::TEXTS => source.voice(voice)?,
-                    // A text reads a gate as it is now, not its latch.
                     _ if light.1 == lights::TEXTS => source.now(),
+                    Some(_) if let Some(gate) = gate => source.gate(u8::try_from(gate).ok()?),
+                    Some(voice) => source.voice(voice)?,
                     _ => source,
                 };
                 let playing = steps(graph, hierarchy, light, module);

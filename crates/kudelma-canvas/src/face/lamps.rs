@@ -36,6 +36,10 @@ pub struct LampPicture {
     /// black for a sharp, each with its note name inside
     /// (module-faces.md, The lamp column, Keys).
     pub keys: bool,
+    /// Rows among the cells in use that have no slot, bit k for row k: an
+    /// input with no cable, which the module ignores, so an empty slot
+    /// would say "low" untruly. Logic (module-faces.md, The lamp column).
+    pub bare: u16,
 }
 
 /// How lit each cell is now, which the overlay draws. A copy, so the frame
@@ -100,7 +104,8 @@ fn radius(style: &Style) -> f32 {
 /// column, a natural's key as a flat mid grey and a sharp's as the slot.
 pub(crate) fn build(layout: &FaceLayout, picture: &LampPicture, style: &Style, shapes: &mut Vec<Shape>) {
     let r = radius(style);
-    shapes.extend(cells(layout, picture, style).into_iter().enumerate().map(|(i, cell)| {
+    let cells = cells(layout, picture, style).into_iter().enumerate();
+    shapes.extend(cells.filter(|(i, _)| picture.bare & (1 << i) == 0).map(|(i, cell)| {
         if picture.keys && !is_sharp(i) {
             Shape::new(cell, r, style.faces.keys.natural, Color::TRANSPARENT, 0.0)
         } else {
@@ -231,6 +236,28 @@ impl ModuleView {
             .map(|(outputs, first, rows, ..)| (outputs, first, rows))
     }
 
+    /// Where port `index`'s label would start with no lamp beside it.
+    pub(crate) fn plain_label_start(&self, output: bool, index: usize) -> f32 {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        let Some(port) = ports.get(index) else {
+            return 0.0;
+        };
+        let mark = if !output && port.follows_transport.is_some() {
+            kudelma_style::DARK.canvas.clock_mark.space
+        } else {
+            0.0
+        };
+        kudelma_style::DARK.label_start(port.shape) + mark
+    }
+
+    /// True when the tile has a lamp column on side `output` whose ports
+    /// draw their names beside the cells (module-faces.md, The lamp column,
+    /// Names).
+    pub(crate) fn named_lamps(&self, output: bool) -> bool {
+        self.lamp_archetype()
+            .is_some_and(|(side, .., names)| side == output && names)
+    }
+
     /// The tile's lamp column, with whether its cells are keys and whether
     /// its ports draw their names.
     fn lamp_archetype(&self) -> Option<(bool, usize, usize, bool, bool)> {
@@ -281,7 +308,7 @@ impl ModuleView {
         let start = self
             .lamp_line()
             .filter(|_| output)
-            .unwrap_or_else(|| self.label_start(output, first));
+            .unwrap_or_else(|| self.plain_label_start(output, first));
         let x = if output {
             self.output_position(first).x - start - side
         } else {

@@ -133,7 +133,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Convert](core.math.convert.md) | `core.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](core.math.divide.md) | `core.math.divide` | Divides signal A by signal B. Outputs 0 while B is near zero. |
 | [Function](core.math.function.md) | `core.math.function` | Applies one chosen function to A, and to B where it takes two values: power, root, exponential, logarithm, rounding, absolute value, sign, minimum, maximum, mean, sine, or cosine. |
-| [Logic](core.logic.logic.md) | `core.logic.logic` | Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not. |
+| [Logic](core.logic.logic.md) | `core.logic.logic` | Combines two gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and, with one input, Not; to join more, chain modules. |
 | [Memory](core.logic.memory.md) | `core.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |
 | [Multiply](core.math.multiply.md) | `core.math.multiply` | Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Depth and Offset, or set an assignment's depth. |
 | [Number to Bits](core.logic.to-bits.md) | `core.logic.to-bits` | Turns a number from 0 to 1 into one gate per bit: the code is the number times 2 to the power of the bits, rounded down. |

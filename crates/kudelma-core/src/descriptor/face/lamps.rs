@@ -12,7 +12,8 @@ pub enum LampLit {
     Port(&'static str),
     /// Any number of ports: a whole number whose bit k - 1 is set while
     /// cell k is lit. A display keeps its exact bits, so a mask is never
-    /// blended. The Bits pair.
+    /// blended. The Bits pair. A [`DisplayKind::Gate`] mask lights each
+    /// cell by its own gate, as a gate lamp: Logic's inputs.
     Mask(&'static str),
 }
 
@@ -36,6 +37,10 @@ pub enum LampCells {
     /// natural and black for a sharp, each with its name inside. They are
     /// always in use. Notes to Gates (module-faces.md, The lamp column, Keys).
     Keys,
+    /// Square cells, this many, one for each port of a fixed group, all in
+    /// use. Beside inputs, an input with no cable has no slot, as the
+    /// module ignores it: Logic (module-faces.md, The lamp column).
+    Ports(u8),
 }
 
 impl LampCells {
@@ -46,7 +51,7 @@ impl LampCells {
     pub const fn count(self) -> Option<&'static str> {
         match self {
             Self::Count(name) => Some(name),
-            Self::Keys => None,
+            Self::Keys | Self::Ports(_) => None,
         }
     }
 }
@@ -139,6 +144,7 @@ impl ModuleDescriptor {
         match draw.cells {
             LampCells::Count(name) => self.param_index(name).map_or(0, |i| self.params[i].max as usize),
             LampCells::Keys => LampCells::KEYS,
+            LampCells::Ports(cells) => usize::from(cells),
         }
     }
 
@@ -148,15 +154,25 @@ impl ModuleDescriptor {
         let FaceDraw::Lamps(draw) = face.draws else {
             return Ok(());
         };
+        let gates = |name: &str| {
+            self.display_index(name)
+                .filter(|&i| self.displays[i].kind == DisplayKind::Gate)
+                .and_then(|i| self.displays[i].range.gate_count())
+        };
+        let lit_by_gates = matches!(draw.lit, LampLit::Mask(_))
+            .then(|| gates(draw.lit.display()))
+            .flatten();
         for name in draw.reads() {
             if !face.reads.contains(&name) {
                 return Err(format!("a lamp column draws `{name}`, so it must read it"));
             }
-            if self
+            let level = self
                 .display_index(name)
-                .is_none_or(|i| self.displays[i].kind != DisplayKind::Level)
-            {
-                return Err(format!("a lamp column reads `{name}` as a level display"));
+                .is_some_and(|i| self.displays[i].kind == DisplayKind::Level);
+            if !level && (name != draw.lit.display() || lit_by_gates.is_none()) {
+                return Err(format!(
+                    "a lamp column reads `{name}` as a level display, or a mask of gates"
+                ));
             }
         }
         let cells = match draw.cells {
@@ -175,7 +191,21 @@ impl ModuleDescriptor {
                 }
                 LampCells::KEYS
             }
+            LampCells::Ports(cells) => {
+                if cells == 0 {
+                    return Err("a lamp column has at least one port".to_string());
+                }
+                usize::from(cells)
+            }
         };
+        // A gate past the mask's count is one nobody publishes, so its cell
+        // would stay dark with no error (telemetry.md, Gate values, rule 7).
+        if lit_by_gates.is_some_and(|gates| usize::from(gates) < cells) {
+            return Err(format!(
+                "a lamp column of {cells} cells reads `{}`, which holds fewer gates",
+                draw.lit.display()
+            ));
+        }
         let side = if draw.outputs {
             self.outputs.len()
         } else {

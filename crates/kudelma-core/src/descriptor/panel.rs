@@ -15,6 +15,7 @@ mod crossings;
 mod curve;
 mod driven;
 mod face_draws;
+mod gates;
 mod grid;
 mod half;
 mod text;
@@ -1980,6 +1981,7 @@ impl ModuleDescriptor {
         if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
             return Err("more than one display value for each voice".to_string());
         }
+        self.check_gate_displays()?;
         for param in self.params {
             param.check_choices()?;
             if let Some(DbSpan::PerChoice { param: by, spans }) = param.options.db_span {
@@ -2601,6 +2603,7 @@ impl ModuleDescriptor {
             return Err(format!("reads `{read}`: no such display value"));
         }
         self.check_face_draws(face)?;
+        self.check_band_reads(face)?;
         if face.kind == FaceKind::ResponseCurve {
             for handle in face.handles {
                 let hz = self

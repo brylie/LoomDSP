@@ -76,8 +76,8 @@ fn svf_draws_its_patched_responses_and_says_them() {
     let none = value(d, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(none.curves.len(), 1);
     assert_eq!(none.curves[0].name, "Low-pass");
-    let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
-        matches!(output, "low_pass" | "band_pass")
+    let two = value(d, face, node, 48_000.0, TEMPO, &|port| {
+        matches!(port, Port::Out("low_pass" | "band_pass"))
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low-pass", "Band-pass"]);
@@ -593,8 +593,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(
-        faces[11], 7,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"
+        faces[11], 8,
+        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, and Logic"
     );
     assert_eq!(faces[12], 4, "Strum, Note Hold, Note Repeat, and Note Variation");
     assert_eq!(faces[13], 1, "the Attractor");
@@ -830,12 +830,12 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     let (mut controller, svf) = one(&filter::SVF);
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
-    let none = |_: &str| false;
+    let none = |_: Port<'_>| false;
     let key = value_key(d, node, 48_000.0, &none);
     assert_eq!(value_key(d, node, 48_000.0, &none), key, "nothing changed");
     assert_ne!(value_key(d, node, 44_100.0, &none), key, "the rate");
     assert_ne!(
-        value_key(d, node, 48_000.0, &|o: &str| o == "band_pass"),
+        value_key(d, node, 48_000.0, &|port| port == Port::Out("band_pass")),
         key,
         "a patched output"
     );

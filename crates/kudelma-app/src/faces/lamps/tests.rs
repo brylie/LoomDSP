@@ -1,6 +1,6 @@
 use super::*;
 use kudelma_core::param;
-use kudelma_modules::logic::{FROM_BITS, STATE_MACHINE, STEP_SELECT, TO_BITS};
+use kudelma_modules::logic::{FROM_BITS, LOGIC, STATE_MACHINE, STEP_SELECT, TO_BITS};
 use kudelma_modules::note::NOTE_VALUES;
 use kudelma_modules::route::{DISTRIBUTOR, SELECTOR};
 
@@ -77,7 +77,7 @@ fn the_cells_follow_the_count_and_the_rows_do_not() {
         let c = &mut app.session.controller;
         c.set(id, param!(STEP_SELECT, "steps"), steps).unwrap();
         let node = app.session.controller.graph().node(id).unwrap();
-        let FacePicture::Lamps(picture) = value(&STEP_SELECT, face, node).picture else {
+        let FacePicture::Lamps(picture) = value(&STEP_SELECT, face, node, &|_| true).picture else {
             panic!("a lamp picture");
         };
         assert_eq!(picture.cells, steps as usize);
@@ -133,7 +133,7 @@ fn the_still_words_name_the_mode_and_the_count() {
     let (app, id, _) = with_face(&SELECTOR);
     let node = app.session.controller.graph().node(id).unwrap();
     let face = SELECTOR.face().unwrap().1;
-    let value = value(&SELECTOR, face, node);
+    let value = value(&SELECTOR, face, node, &|_| true);
     assert_eq!(value.line, "Selector lamp column, Step mode. 4 inputs.");
 }
 
@@ -165,7 +165,7 @@ fn a_high_bit_past_the_count_still_lights() {
     c.set(id, param!(TO_BITS, "bits"), 3.0).unwrap();
     let node = app.session.controller.graph().node(id).unwrap();
     let face = TO_BITS.face().unwrap().1;
-    let FacePicture::Lamps(picture) = value(&TO_BITS, face, node).picture else {
+    let FacePicture::Lamps(picture) = value(&TO_BITS, face, node, &|_| true).picture else {
         panic!("a lamp picture");
     };
     assert_eq!((picture.cells, picture.rows), (3, 8));
@@ -201,7 +201,7 @@ fn the_key_column_has_twelve_keys_and_no_count() {
     let (app, id, _) = with_face(&NOTE_VALUES);
     let node = app.session.controller.graph().node(id).unwrap();
     let face = NOTE_VALUES.face().unwrap().1;
-    let value = value(&NOTE_VALUES, face, node);
+    let value = value(&NOTE_VALUES, face, node, &|_| true);
     let FacePicture::Lamps(picture) = value.picture else {
         panic!("a lamp picture");
     };
@@ -237,7 +237,7 @@ fn bits_to_number_stands_beside_its_inputs() {
     assert!(!draw.outputs);
     let node = app.session.controller.graph().node(id).unwrap();
     assert_eq!(
-        value(&FROM_BITS, face, node).line,
+        value(&FROM_BITS, face, node, &|_| true).line,
         "Bits to Number lamp column. 8 bits."
     );
     let (_, words) = live_and_words(&app, id, widget, &[5.0]);
@@ -252,7 +252,7 @@ fn state_machine_lights_its_state() {
     let node = app.session.controller.graph().node(id).unwrap();
     let face = STATE_MACHINE.face().unwrap().1;
     assert_eq!(
-        value(&STATE_MACHINE, face, node).line,
+        value(&STATE_MACHINE, face, node, &|_| true).line,
         "State Machine lamp column. 4 states."
     );
     let (live, words) = live_and_words(&app, id, widget, &[2.0]);
@@ -325,4 +325,26 @@ fn with_reduced_motion_the_lamps_step_every_250_ms() {
     for ms in reduced.iter().skip(1) {
         assert!(ms % 250 < 33, "only at a step, at {ms} ms: {reduced:?}");
     }
+}
+
+/// Logic's cells take each gate's own light: one at full while its gate is
+/// high, one part lit while it fades. The words name only the gates high
+/// now (module-faces.md, The lamp column, A gate mask).
+#[test]
+fn logic_lights_each_gate_and_names_only_the_high_ones() {
+    let (app, id, widget) = with_face(&LOGIC);
+    let read = |a: f32, b: f32| {
+        let node = app.session.controller.graph().node(id).unwrap();
+        let face = node.descriptor.panel.widgets[widget].face_spec().unwrap();
+        let mut readings = FaceReadings::default();
+        readings.reads.insert((id.0, widget, GATE_READS), a);
+        readings.reads.insert((id.0, widget, GATE_READS + 1), b);
+        let live = live(id, widget, face, node, &readings);
+        let words = live_words(node.descriptor, face, &live);
+        (live.fills.iter().take(2).copied().collect::<Vec<_>>(), words)
+    };
+    assert_eq!(read(1.0, 1.0), (vec![1.0, 1.0], "A and B high.".to_string()));
+    assert_eq!(read(0.0, 1.0), (vec![0.0, 1.0], "B high.".to_string()));
+    // A fades after it falls: lit in part, and not named.
+    assert_eq!(read(0.5, 0.0), (vec![0.5, 0.0], "No input high.".to_string()));
 }

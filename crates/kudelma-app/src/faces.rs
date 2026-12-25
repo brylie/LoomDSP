@@ -396,7 +396,7 @@ fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::S
 /// The responses a face draws, by index in its responses: each patched
 /// output's, or the first when none is patched; or every response the mode
 /// has, for a face that draws them all (module-faces.md, Multimode Filter's responses).
-fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> Vec<usize> {
+fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(Port<'_>) -> bool) -> Vec<usize> {
     let FaceDraw::ResponseCurve {
         responses,
         magnitude,
@@ -411,7 +411,7 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&st
         return (0..responses.len()).filter(there).collect();
     }
     let chosen: Vec<usize> = (0..responses.len())
-        .filter(|&i| patched(responses[i]))
+        .filter(|&i| patched(Port::Out(responses[i])))
         .filter(there)
         .collect();
     if chosen.is_empty() { vec![0] } else { chosen }
@@ -427,7 +427,7 @@ pub(crate) fn face_key(
     node: &Node,
     sample_rate: f32,
     tempo: kudelma_core::Tempo,
-    patched: &dyn Fn(&str) -> bool,
+    patched: &dyn Fn(Port<'_>) -> bool,
 ) -> u64 {
     use std::hash::{Hash, Hasher};
     let key = value_key(d, node, sample_rate, patched);
@@ -444,7 +444,12 @@ pub(crate) fn face_key(
 /// The key a face's picture is cached on: its module's parameters, which
 /// of its outputs are patched, and the sample rate. Equal keys give equal
 /// pictures, so the curves are sampled again only when one changes.
-pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> u64 {
+pub(crate) fn value_key(
+    d: &ModuleDescriptor,
+    node: &Node,
+    sample_rate: f32,
+    patched: &dyn Fn(Port<'_>) -> bool,
+) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     for (index, param) in node.params.iter().enumerate() {
@@ -455,14 +460,25 @@ pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, pat
             .hash(&mut hasher);
     }
     for output in d.outputs {
-        patched(output.name).hash(&mut hasher);
+        patched(Port::Out(output.name)).hash(&mut hasher);
+    }
+    // A lamp column has no slot for an input with no cable, so a cable
+    // added or taken away is a new picture (module-faces.md, The lamp column).
+    if d.panel
+        .widgets
+        .iter()
+        .any(|w| w.face_spec().is_some_and(|f| matches!(f.draws, FaceDraw::Lamps(_))))
+    {
+        for input in d.inputs {
+            patched(Port::In(input.name)).hash(&mut hasher);
+        }
     }
     sample_rate.to_bits().hash(&mut hasher);
     hasher.finish()
 }
 
 /// What a face shows now: its curves, its handles' places, and its spoken
-/// line in sentences. `patched` says whether an output has a cable, and
+/// line in sentences. `patched` says whether a port has a cable, and
 /// `tempo` is the transport's now, which a taps face's time may follow. It
 /// runs when its key changes ([`value_key`]), on the control thread.
 pub(crate) fn value(
@@ -471,7 +487,7 @@ pub(crate) fn value(
     node: &Node,
     sample_rate: f32,
     tempo: kudelma_core::Tempo,
-    patched: &dyn Fn(&str) -> bool,
+    patched: &dyn Fn(Port<'_>) -> bool,
 ) -> FaceValue {
     match face.draws {
         // With no controller here, it follows a patch with no Scale module
@@ -514,7 +530,7 @@ pub(crate) fn value(
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
-        FaceDraw::Lamps(_) => return lamps::value(d, face, node),
+        FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
@@ -774,6 +790,23 @@ pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Ve
 
 mod words;
 use words::{join_and, sentence_case};
+
+/// A port of a module by its name, for asking whether it has a cable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Port<'a> {
+    /// An output, named so.
+    Out(&'a str),
+    /// An input, named so.
+    In(&'a str),
+}
+
+/// Whether each port of module `id` has a cable, as the faces ask it.
+pub(crate) fn cabled<'a>(graph: &'a Graph, id: ModuleId, d: &'a ModuleDescriptor) -> impl Fn(Port<'_>) -> bool + 'a {
+    move |port| match port {
+        Port::Out(output) => is_patched(graph, id, d, output),
+        Port::In(input) => is_fed(graph, id, d, input),
+    }
+}
 
 /// True when an output of module `id` named `output` has a cable.
 pub(crate) fn is_patched(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, output: &str) -> bool {
@@ -1279,7 +1312,7 @@ impl crate::App {
         let node = graph.node(id)?;
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
-        let patched = |output: &str| is_patched(graph, id, d, output);
+        let patched = cabled(graph, id, d);
         let tempo = crate::scene::tempo_now(controller);
         let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
         let mut line = value.parts;
