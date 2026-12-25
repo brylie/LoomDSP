@@ -75,7 +75,7 @@ fn cabled(
     out
 }
 
-/// What a Phase module with these knobs makes from `pitch`.
+/// What a Phase Generator with these knobs makes from `pitch`.
 fn phase_module(tune: f32, octave: f32, pitch: &[f32]) -> Vec<f32> {
     let mut module = create(
         &PHASE,
@@ -95,8 +95,8 @@ fn phase_module(tune: f32, octave: f32, pitch: &[f32]) -> Vec<f32> {
 }
 
 /// Rule 1: with no phase cable, an oscillator plays at its pitch and knobs,
-/// exactly as a Phase module with the same knobs in front of it would. So
-/// removing a Phase module that only fed one oscillator changes nothing.
+/// exactly as a Phase Generator with the same knobs in front of it would. So
+/// removing a Phase Generator that only fed one oscillator changes nothing.
 #[test]
 #[expect(
     clippy::disallowed_methods,
@@ -226,7 +226,7 @@ fn oscillator_recovers_from_a_wild_pitch() {
 
 /// Rule 5: a pitch that is not a number runs the own phase at its largest
 /// step, as a pitch that overflows does, and does not stop it. Each
-/// oscillator, and the Phase module that shares the own phase, plays the
+/// oscillator, and the Phase Generator that shares the own phase, plays the
 /// same, bit for bit, through a NaN pitch as through a pitch of 50, and the
 /// same afterwards, once the pitch is normal again.
 #[test]

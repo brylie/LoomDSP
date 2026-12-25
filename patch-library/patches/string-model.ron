@@ -27,7 +27,7 @@ Patch(
                 PatchModule(id: 5, kind: "core.level.amplifier@1", label: Some("Held"), params: {"gain": 1.0}, position: Some((20.0, 460.0))),
                 PatchModule(id: 18, kind: "core.math.constant@1", label: Some("Sustain"), params: {"value": 0.0}, position: Some((20.0, 680.0))),
                 PatchModule(id: 19, kind: "core.level.amplifier@1", label: Some("Sustain amount"), params: {"gain": 1.0}, position: Some((520.0, 540.0))),
-                PatchModule(id: 16, kind: "core.level.factor-offset@1", label: Some("Sustain level"), params: {"factor": 0.61}, position: Some((520.0, 280.0))),
+                PatchModule(id: 16, kind: "core.level.depth-offset@1", label: Some("Sustain level"), params: {"depth": 0.61}, position: Some((520.0, 280.0))),
                 PatchModule(id: 17, kind: "core.mix.mixer@1", label: Some("Excitation"), position: Some((920.0, 260.0))),
                 PatchModule(id: 4, kind: "core.filter.low-pass-gate@1", label: Some("Pluck"), params: {"decay": 0.05}, position: Some((520.0, -40.0))),
                 PatchModule(id: 6, kind: "core.pitch.math@1", label: Some("Pick point"), params: {"ratio_top": 6.0}, position: Some((520.0, -420.0))),

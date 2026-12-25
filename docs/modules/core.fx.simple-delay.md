@@ -1,12 +1,12 @@
-# Delay Line
+# Simple Delay
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it.
+A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it.
 
 | | |
 |---|---|
-| ID | `core.fx.delay-line` |
+| ID | `core.fx.simple-delay` |
 | Version | 1 |
 | Family | Filters and effects |
 | Category | Effect |
@@ -48,7 +48,7 @@ Plays its input back after a set time, for echoes, chorus, and feedback. The tim
 
 ## When to use it
 
-Use Delay Line to play a signal back later: an echo, a short slapback, or with a slow LFO on the time input, a chorus.
+Use Simple Delay to play a signal back later: an echo, a short slapback, or with a slow LFO on the time input, a chorus.
 
 For repeating echoes, mix the output back into the input through a Mixer. The time input adds seconds to the Time knob.
 
@@ -69,7 +69,7 @@ Patch(
         PatchModule(id: 2, kind: "core.osc.triangle@1"),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0, "release": 0.1}),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
-        PatchModule(id: 5, kind: "core.fx.delay-line@1", params: {"time": 0.25}),
+        PatchModule(id: 5, kind: "core.fx.simple-delay@1", params: {"time": 0.25}),
         PatchModule(id: 6, kind: "core.mix.crossfade@1", params: {"mix": 0.4}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],

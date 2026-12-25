@@ -95,13 +95,13 @@ fn added_while_playing(
     samples
 }
 
-/// Scale with factor 3 plays 3 times its input from its first frame, not a
-/// glide up from its built-in factor of 1.
+/// Scale with depth 3 plays 3 times its input from its first frame, not a
+/// glide up from its built-in depth of 1.
 #[test]
 fn a_new_scale_starts_at_its_factor() {
     for block in BLOCKS {
         let out = added_while_playing(
-            param!(level::SCALE, "factor"),
+            param!(level::SCALE, "depth"),
             3.0,
             input!(level::SCALE, "in"),
             output!(level::SCALE, "out"),
@@ -111,7 +111,7 @@ fn a_new_scale_starts_at_its_factor() {
     }
 }
 
-/// An SVF at 200 Hz plays from its first frame what a new instance at
+/// A Multimode Filter at 200 Hz plays from its first frame what a new instance at
 /// 200 Hz plays in the harness, which starts settled. Without the reset it
 /// would sweep down from its built-in 1000 Hz for about 10 ms.
 #[test]

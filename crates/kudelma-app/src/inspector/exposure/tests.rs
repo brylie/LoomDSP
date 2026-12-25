@@ -277,7 +277,7 @@ fn focus_control(ui: &mut crate::ui_test::Ui, module: u32, widget: usize) -> kud
     node
 }
 
-/// The index of SVF 4's Cutoff knob in subtractive.ron.
+/// The index of Multimode Filter 4's Cutoff knob in subtractive.ron.
 fn cutoff_knob(ui: &crate::ui_test::Ui) -> usize {
     let node = ui.app().session.controller.graph().node(ModuleId(4)).unwrap();
     node.descriptor

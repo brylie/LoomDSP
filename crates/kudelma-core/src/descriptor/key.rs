@@ -85,7 +85,7 @@ macro_rules! named {
             }
         }
 
-        /// Shows the module type and the name, `core.filter.svf.cutoff`,
+        /// Shows the module type and the name, `core.filter.multimode.cutoff`,
         /// not the whole descriptor.
         impl core::fmt::Debug for $name {
             fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -216,7 +216,7 @@ impl ModuleDescriptor {
 ///
 /// ```
 /// # static SVF: kudelma_core::ModuleDescriptor = kudelma_core::ModuleDescriptor {
-/// #     id: "doc.svf", version: 1, name: "SVF", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
+/// #     id: "doc.svf", version: 1, name: "Multimode Filter", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
 /// #     inputs: &[kudelma_core::PortSpec {
 /// #         name: "in", label: "In", signal: kudelma_core::SignalType::Audio, description: "",
 /// #         default: kudelma_core::PortDefault::Value(0.0), range: kudelma_core::PortRange::Signal,
@@ -231,7 +231,7 @@ impl ModuleDescriptor {
 ///
 /// ```compile_fail
 /// # static SVF: kudelma_core::ModuleDescriptor = kudelma_core::ModuleDescriptor {
-/// #     id: "doc.svf", version: 1, name: "SVF", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
+/// #     id: "doc.svf", version: 1, name: "Multimode Filter", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
 /// #     inputs: &[kudelma_core::PortSpec {
 /// #         name: "in", label: "In", signal: kudelma_core::SignalType::Audio, description: "",
 /// #         default: kudelma_core::PortDefault::Value(0.0), range: kudelma_core::PortRange::Signal,

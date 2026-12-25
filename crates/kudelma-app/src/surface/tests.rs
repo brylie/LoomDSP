@@ -213,13 +213,13 @@ fn three_exposed_parameters_make_three_widgets_in_exposure_order() {
         "the row is as tall as the fader"
     );
     let note = |i: usize| tile.panel.widgets[i].hover.note.clone().unwrap_or_default();
-    assert_eq!(note(0), "Controls SVF › Resonance");
+    assert_eq!(note(0), "Controls Multimode Filter › Resonance");
     assert_eq!(
         note(1),
         "Controls Mixer › Level 1",
         "the parameter's label, not the panel caption"
     );
-    assert_eq!(note(2), "Controls SVF › Cutoff");
+    assert_eq!(note(2), "Controls Multimode Filter › Cutoff");
     assert!(
         !tile.panel.widgets[2].hover.description.is_empty(),
         "the inner description"
@@ -434,7 +434,7 @@ fn a_surface_item_exposed_further_out_has_the_mark() {
     assert!(control.exposed);
     assert_eq!(
         control.hover.note.as_deref(),
-        Some("Controls SVF › Cutoff. Exposed as cutoff")
+        Some("Controls Multimode Filter › Cutoff. Exposed as cutoff")
     );
     let top = crate::scene::build(
         &controller,
@@ -594,7 +594,7 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
         r#"Patch(version: 1,
         subpatches: {"v": SubPatch(modules: [
             (id: 1, kind: "test.voices@1", params: {"voices": 8.0}),
-            (id: 2, kind: "core.mix.join@1"),
+            (id: 2, kind: "core.mix.stereo-join@1"),
             (id: 3, kind: "core.struct.output@1", label: Some("poly"))],
             cables: [(from: (1, "out"), to: (2, "left")),
                      (from: (1, "out"), to: (2, "right")),

@@ -1,5 +1,5 @@
-//! Span Phase (MT-PHASE-07): a phase over a number of bars, fixed to bar 1
-//! (`docs/design/clock.md`, Span Phase details).
+//! Phase Span (MT-PHASE-07): a phase over a number of bars, fixed to bar 1
+//! (`docs/design/clock.md`, Phase Span details).
 
 use super::ring_face;
 use kudelma_core::signal::{WrapDetector, trigger};
@@ -17,7 +17,7 @@ const BARS_MAX: f32 = 64.0;
 pub static SPAN: ModuleDescriptor = ModuleDescriptor {
     id: "core.phase.span",
     version: 1,
-    name: "Span Phase",
+    name: "Phase Span",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
     description: "A phase that runs once across a number of bars, counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.",
@@ -84,7 +84,7 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Span Phase's face: one ring, the phase it makes from the transport.
+/// Phase Span's face: one ring, the phase it makes from the transport.
 static SPAN_FACE: FaceSpec = ring_face(
     &[],
     RingForm::One {

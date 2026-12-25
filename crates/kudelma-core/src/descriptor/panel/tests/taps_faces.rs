@@ -197,6 +197,13 @@ fn the_registry_refuses_each_bad_taps_face() {
         ..TAPS
     };
     refused(&NO_CHOICE, &TIME_NOW, "no handle is on a choice");
+}
+
+/// The registry refuses a taps panel whose choice handle has any twin but its
+/// select, and a choice as a level handle (module-faces.md, The registry
+/// checks it).
+#[test]
+fn the_registry_refuses_a_taps_choice_without_its_select() {
     // A choice handle with a knob twin, and with none.
     for twin in [Widget::knob(3, 5, "note"), Widget::knob(3, 5, "time")] {
         let widgets: &'static [Widget] = Box::leak(Box::new([

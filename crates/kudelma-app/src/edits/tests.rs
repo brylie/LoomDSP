@@ -83,7 +83,10 @@ fn a_failed_commit_clears_the_history_and_stops_recording_until_the_graph_is_sen
     edits.committed(c.commit().is_ok());
     record(&mut edits, &c, &positions);
     assert_eq!(edits.history.len(), 1);
-    assert_eq!(edits.history.undo_step().unwrap().name(), "change SVF Cutoff");
+    assert_eq!(
+        edits.history.undo_step().unwrap().name(),
+        "change Multimode Filter Cutoff"
+    );
 }
 
 /// A commit that works turns recording back on, outside a gesture.

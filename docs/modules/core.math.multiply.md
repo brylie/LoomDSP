@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth.
+Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Depth and Offset, or set an assignment's depth.
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ None.
 
 Use Multiply to multiply two signals, for example for ring modulation: two audio signals multiplied give the sum and difference of their frequencies, or to shape one signal by another, such as an LFO by a macro. With only A connected, Multiply passes A unchanged, because B reads 1 with no cable. With only B connected, it outputs 0, because A reads 0.
 
-Multiply has no knob. To scale a signal by a fixed amount, use Scale, or set the depth of a modulation assignment. To control loudness, use Amplifier.
+Multiply has no knob. To scale a signal by a fixed amount, use Depth and Offset, or set the depth of a modulation assignment. To control loudness, use Amplifier.
 
 ## Example patch
 
@@ -69,5 +69,5 @@ Patch(
 ## See also
 
 - [Amplifier](core.level.amplifier.md)
-- [Scale](core.level.factor-offset.md)
+- [Scale](core.level.depth-offset.md)
 - [Divide](core.math.divide.md)

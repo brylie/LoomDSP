@@ -149,39 +149,39 @@ fn a_fine_range_shows_four_decimals() {
     assert_eq!(format(&finer, 0.0004), "0.0004");
 }
 
-/// Scale's factor on its finest range shows a depth of 0.002 as itself,
+/// Depth and Offset's depth on its finest range shows a depth of 0.002 as itself,
 /// with its sign
 /// (control-ranges.md, Showing the value; ADR-0072).
 #[test]
 fn scales_fine_range_shows_a_small_depth() {
-    let factor = scale_factor();
-    assert_eq!(factor.options.ranges[0], FINE, "the finest range comes first");
+    let depth = scale_factor();
+    assert_eq!(depth.options.ranges[0], FINE, "the finest range comes first");
     assert_eq!(
-        format(&factor.in_range(FINE), 0.002),
+        format(&depth.in_range(FINE), 0.002),
         "+0.0020",
         "signed, as a bipolar value"
     );
 }
 
-/// Scale's factor, which offers every control range from -0.01 to 0.01 up
+/// Depth and Offset's depth, which offers every control range from -0.01 to 0.01 up
 /// to 0 to 10.
 fn scale_factor() -> &'static kudelma_core::ParamSpec {
     kudelma_modules::ALL
         .iter()
         .find(|descriptor| descriptor.id == level::SCALE.id)
-        .and_then(|scale| scale.params.iter().find(|spec| spec.name == "factor"))
-        .expect("Scale's factor")
+        .and_then(|scale| scale.params.iter().find(|spec| spec.name == "depth"))
+        .expect("Depth and Offset's depth")
 }
 
 /// One 1% step of the knob, the arrow-key step, changes the text from any
-/// place on the fine range and on every range Scale's factor offers
+/// place on the fine range and on every range Depth and Offset's depth offers
 /// (control-ranges.md, Which step is visible).
 #[test]
 fn every_one_percent_step_changes_the_text() {
-    let factor = scale_factor();
-    assert!(!factor.options.ranges.is_empty(), "the factor offers ranges");
-    for range in std::iter::once(FINE).chain(factor.options.ranges.iter().copied()) {
-        let spec = factor.in_range(range);
+    let depth = scale_factor();
+    assert!(!depth.options.ranges.is_empty(), "the depth offers ranges");
+    for range in std::iter::once(FINE).chain(depth.options.ranges.iter().copied()) {
+        let spec = depth.in_range(range);
         for step in 0..100 {
             let here = spec.denormalize(step as f32 / 100.0);
             let next = spec.denormalize((step + 1) as f32 / 100.0);
@@ -576,10 +576,10 @@ fn every_signed_value_types_back() {
 }
 
 /// A signed parameter keeps its plus on a control range that does not run
-/// below 0, such as Scale's factor on 0 to 1: the parameter is bipolar, so
+/// below 0, such as Depth and Offset's depth on 0 to 1: the parameter is bipolar, so
 /// its text reads alike on every range it offers.
 #[test]
 fn a_signed_value_keeps_its_plus_on_a_unipolar_range() {
-    let factor = scale_factor().in_range(kudelma_core::ParamRange::new(0.0, 1.0));
-    assert_eq!(format(&factor, 0.5), "+0.50");
+    let depth = scale_factor().in_range(kudelma_core::ParamRange::new(0.0, 1.0));
+    assert_eq!(format(&depth, 0.5), "+0.50");
 }

@@ -1,12 +1,12 @@
-# Segment Envelope
+# Drawn Envelope
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A drawn envelope that a gate plays over a set length, holding at a point or looping between two while the gate is high.
+An envelope you draw, segment by segment, that a gate plays over a set length, holding at a point or looping between two while the gate is high.
 
 | | |
 |---|---|
-| ID | `core.mod.segment-envelope` |
+| ID | `core.mod.drawn-envelope` |
 | Version | 1 |
 | Family | Modulation |
 | Category | Modulation source |
@@ -60,7 +60,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.clock.clock@2", params: {"width": 0.3}),
-        PatchModule(id: 3, kind: "core.mod.segment-envelope@1", params: {"length": 0.8}),
+        PatchModule(id: 3, kind: "core.mod.drawn-envelope@1", params: {"length": 0.8}),
         PatchModule(id: 4, kind: "core.osc.saw@1"),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),

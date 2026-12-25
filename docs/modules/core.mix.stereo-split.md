@@ -1,12 +1,12 @@
-# Join
+# Stereo Split
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Combines two signals into a stereo cable.
+Separates a stereo cable into its two sides.
 
 | | |
 |---|---|
-| ID | `core.mix.join` |
+| ID | `core.mix.stereo-split` |
 | Version | 1 |
 | Family | Level and routing |
 | Category | Mix |
@@ -15,14 +15,14 @@ Combines two signals into a stereo cable.
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Left** (`left`) | audio | 0 | The signal for the left side. |
-| **Right** (`right`) | audio | 0 | The signal for the right side. |
+| **In** (`in`) | audio, stereo | 0 | The stereo signal to split. |
 
 ## Outputs
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio, stereo | bipolar | The combined stereo signal. |
+| **Left** (`left`) | audio | bipolar | The left side of the signal. |
+| **Right** (`right`) | audio | bipolar | The right side of the signal. |
 
 ## Parameters
 
@@ -32,7 +32,7 @@ None.
 
 ## When to use it
 
-Use Join to combine separate left and right signals into one stereo cable.
+Use Stereo Split to work with the left and right sides of a stereo signal separately.
 
 ## Example patch
 
@@ -45,9 +45,9 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
         PatchModule(id: 2, kind: "core.math.constant@1", params: {"value": -0.5}),
-        PatchModule(id: 3, kind: "core.mix.join@1"),
-        PatchModule(id: 4, kind: "core.mix.split@1"),
-        PatchModule(id: 6, kind: "core.mix.join@1"),
+        PatchModule(id: 3, kind: "core.mix.stereo-join@1"),
+        PatchModule(id: 4, kind: "core.mix.stereo-split@1"),
+        PatchModule(id: 6, kind: "core.mix.stereo-join@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],
     cables: [

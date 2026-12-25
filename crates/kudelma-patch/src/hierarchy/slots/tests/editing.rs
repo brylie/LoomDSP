@@ -85,7 +85,7 @@ fn bad_slot_files_are_refused_naming_the_slot() {
     assert!(error.contains("slot 9") && error.contains("newer"), "{error}");
 }
 
-/// A patch with an SVF whose `low_pass` and `high_pass` are both cabled, inside a
+/// A patch with a Multimode Filter whose `low_pass` and `high_pass` are both cabled, inside a
 /// Voice sub-patch, with an assignment on its resonance and one on its
 /// cutoff from an LFO at the same level.
 const SVF_VOICE: &str = r#"Patch(
@@ -129,7 +129,7 @@ const SVF_VOICE: &str = r#"Patch(
 )
 "#;
 
-/// Make slot from an SVF in place: the cables on `in` and `low_pass` move to
+/// Make slot from a Multimode Filter in place: the cables on `in` and `low_pass` move to
 /// the slot's `in` and `out`, the `high_pass` cable is removed and named, the
 /// exposure of cutoff follows onto the slot, and the file holds the slot
 /// (sub-patches.md, Slots: Make slot).
@@ -139,7 +139,7 @@ fn make_slot_moves_role_cables_and_drops_the_rest() {
     let svf = inside(&hierarchy, 3);
     let made = hierarchy
         .make_slot(controller.graph(), svf, &roles::FILTER)
-        .expect("the SVF fills Filter");
+        .expect("the Multimode Filter fills Filter");
     assert_eq!(made.removed, ["High-pass"]);
     assert_eq!(
         made_slot_text(&roles::FILTER, &made),
@@ -190,8 +190,8 @@ fn make_slot_moves_role_cables_and_drops_the_rest() {
 /// Swapping the slot to a Ladder keeps the cables, carries cutoff and
 /// resonance across (both role parameters), moves the assignments and the
 /// mapping on them, adds one fade, and writes a file that holds the ladder
-/// only. Finishing the fade removes the SVF and the fade. Swapping back
-/// restores the SVF's own resonance and holds the ladder's drive
+/// only. Finishing the fade removes the Multimode Filter and the fade. Swapping back
+/// restores the Multimode Filter's own resonance and holds the ladder's drive
 /// (sub-patches.md, Slots; FR-ENCAP-08).
 #[test]
 fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
@@ -201,7 +201,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
     let slot = made.slot;
-    // A mapping on the SVF's cutoff, as the file had.
+    // A mapping on the Multimode Filter's cutoff, as the file had.
     assert!(
         controller.graph().midi_mapping_of(svf, 1).is_some() || controller.graph().midi_mapping_of(svf, 0).is_some()
     );
@@ -272,7 +272,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     );
     assert_eq!(hierarchy.transient_ids(), BTreeSet::from([svf, fade]));
 
-    // Finishing removes the SVF and the fade, and the ladder feeds the output.
+    // Finishing removes the Multimode Filter and the fade, and the ladder feeds the output.
     let removed = hierarchy.finish_fade(&mut controller, slot);
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
@@ -285,7 +285,7 @@ fn swap_keeps_cables_carries_role_values_and_swapping_back_restores_the_rest() {
     assert!(flat.contains(&((ladder.0, "out".into()), (3, "in".into()))));
     assert!(hierarchy.fading_slots().is_empty());
 
-    // Change the ladder's drive and cutoff, then swap back: the SVF comes
+    // Change the ladder's drive and cutoff, then swap back: the Multimode Filter comes
     // back with the new cutoff and its own resonance, and the ladder's
     // drive is held.
     controller.set_param(ladder, drive, 0.7).unwrap();
@@ -393,7 +393,7 @@ fn expose_on_a_part_goes_through_the_slot_or_is_refused() {
         hierarchy.expose(controller.graph(), &level, 3, &ItemRef::param("slope")),
         Err("Expose a Filter parameter: Slope is only on Ladder".to_string())
     );
-    // After a swap to the SVF the exposure follows.
+    // After a swap to the Multimode Filter the exposure follows.
     let slot = inside(&hierarchy, 9);
     let layout = |_: u32| Layout::default();
     let swapped = hierarchy
@@ -607,8 +607,12 @@ fn gate_and_phase_outputs_are_not_faded() {
     assert!(fades(&port(SignalType::Modulation)));
     assert!(fades(&port(SignalType::Pitch)));
     assert_eq!(
-        swapped_text("Filter", "SVF", &["Slope".to_string(), "Slope".to_string()]),
-        "Swapped Filter to SVF. 2 modulations on Slope were removed."
+        swapped_text(
+            "Filter",
+            "Multimode Filter",
+            &["Slope".to_string(), "Slope".to_string()]
+        ),
+        "Swapped Filter to Multimode Filter. 2 modulations on Slope were removed."
     );
 }
 

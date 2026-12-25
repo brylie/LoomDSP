@@ -65,16 +65,16 @@ Panels Quad(Quad { rect: Rect { x: 1172.0, y: 201.0, width: 246.0, height: 33.0 
 Panels Quad(Quad { rect: Rect { x: 1172.0, y: 201.0, width: 2.0, height: 33.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M5 2.5L12 8L5 13.5Z" }, grid: 16.0, rect: Rect { x: 1194.0, y: 209.0, width: 14.0, height: 14.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
 Panels text "LFO. Source. To Amplifier." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1172.0, y: 240.0, width: 246.0, height: 33.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1172.0, y: 240.0, width: 2.0, height: 33.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1172.0, y: 240.0, width: 246.0, height: 48.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1172.0, y: 240.0, width: 2.0, height: 48.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M5 2.5L12 8L5 13.5Z" }, grid: 16.0, rect: Rect { x: 1194.0, y: 248.0, width: 14.0, height: 14.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
-Panels text "SVF. Source. To Amplifier." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1172.0, y: 279.0, width: 246.0, height: 33.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1172.0, y: 279.0, width: 2.0, height: 33.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M5 2.5L12 8L5 13.5Z" }, grid: 16.0, rect: Rect { x: 1194.0, y: 287.0, width: 14.0, height: 14.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
-Panels text "Amplifier. From LFO and SVF." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1172.0, y: 318.0, width: 246.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1172.0, y: 318.0, width: 2.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels text "Multimode Filter. Source. To Amplifier." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels Quad(Quad { rect: Rect { x: 1172.0, y: 294.0, width: 246.0, height: 49.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1172.0, y: 294.0, width: 2.0, height: 49.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "", fill: "M5 2.5L12 8L5 13.5Z" }, grid: 16.0, rect: Rect { x: 1194.0, y: 302.0, width: 14.0, height: 14.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
+Panels text "Amplifier. From LFO and Multimode Filter." style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels Quad(Quad { rect: Rect { x: 1172.0, y: 349.0, width: 246.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1172.0, y: 349.0, width: 2.0, height: 32.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels text "Transport" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels End
 Panels End
@@ -113,7 +113,7 @@ Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regu
 Canvas.text text "+0.00" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text text "" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "+0%" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
-Canvas.text text "SVF" style=TextStyle { size: 15.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Multimode Filter" style=TextStyle { size: 15.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "In" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Low-pass" style=TextStyle { size: 14.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
@@ -167,7 +167,7 @@ canvas.scene.shapes 0 1640 360 320 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 19.75 54.5 1.5 4.25 #9aa0adff #00000000 0.75 0 1 0 0 0 0 0
 canvas.scene.shapes 19.75 57.25 3.25 1.5 #9aa0adff #00000000 0.75 0 1 0 0 0 0 0
 canvas.scene.shapes 34 18.25 28.83 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
-canvas.scene.shapes 494 18.25 28.845001 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
+canvas.scene.shapes 494 18.25 114.46501 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 914 18.25 63.6 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 34 1658.25 69.329994 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes -6 52 12 12 #00000000 #9154f2ff 6 2 1 0 0 0 0 0

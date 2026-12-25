@@ -337,7 +337,7 @@ fn moved_by_key(block: usize, variation_first: bool, from_scale: bool) -> Vec<f3
         bar,
         output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     let variation = early.unwrap_or_else(|| c.add_module(&note::VARIATION).unwrap());

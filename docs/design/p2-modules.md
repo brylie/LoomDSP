@@ -288,7 +288,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 - **Gate:** `value<i>` is the cell's value, 0 to 1.
 - **Pitch:** each cell is a scale degree. Its value from 0 to 1 picks a degree over two octaves above the scale's root (rounded to the nearest of the scale's notes in those two octaves). `value<i>` is that note's pitch. A key change moves the notes with it from the next step the lane enters, as an edit does; a switch on the same frame as a step entry uses the new key. *Why degrees:* a pattern stays in key when the scale changes.
-- **Value:** each cell is a value from 0 to 1, output on `value<i>` as is. Scale it with modulation depth or a Scale module.
+- **Value:** each cell is a value from 0 to 1, output on `value<i>` as is. Scale it with modulation depth or a Depth and Offset module.
 
 **Step attributes** (settled, included now):
 

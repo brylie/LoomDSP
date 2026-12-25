@@ -11,15 +11,15 @@ use kudelma_core::{
 };
 use kudelma_dsp::systems::voronoi::{MOST_SEEDS, Voronoi as Plane};
 
-/// `core.field.voronoi` (MT-MOD-09): a plane divided into cells around
+/// `core.field.drifting-cells` (MT-MOD-09): a plane divided into cells around
 /// wandering seed points, read at a probe.
 pub static VORONOI: ModuleDescriptor = ModuleDescriptor {
-    id: "core.field.voronoi",
+    id: "core.field.drifting-cells",
     version: 1,
-    name: "Voronoi Field",
+    name: "Drifting Cells",
     category: "Field",
     family: kudelma_core::Family::Modulation,
-    description: "A plane divided into cells around seed points that wander. A probe reads which cell it is in \
+    description: "A Voronoi field: a plane divided into cells around seed points that wander. A probe reads which cell it is in \
                   and how far it is from the edge, and fires a trigger when it crosses into another cell.",
     inputs: &[
         PortSpec {
@@ -128,10 +128,10 @@ pub static VORONOI: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Voronoi Field's streams: one lane, the seed word of its seed points.
-pub(crate) const VORONOI_STREAMS: Streams = Streams::of(&VORONOI, 1);
+/// Drifting Cells's streams: one lane, the seed word of its seed points.
+pub(crate) const VORONOI_STREAMS: Streams = Streams::of(&VORONOI, 1).first_named("field.voronoi");
 
-/// State for `core.field.voronoi`.
+/// State for `core.field.drifting-cells`.
 #[derive(Clone)]
 struct VoronoiField {
     plane: Plane,

@@ -12,7 +12,7 @@ fn layout(two: bool) -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
-        name: "Phase Scale phase ring".to_string(),
+        name: "Phase Ratio phase ring".to_string(),
     };
     FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 100.0)), &face)
 }

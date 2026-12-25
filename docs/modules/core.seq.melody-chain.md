@@ -1,12 +1,12 @@
-# Markov
+# Melody Chain
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Plays a line in the patch scale that moves as melodies do, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved yet: reopening or Panic forgets it.
+A Markov chain of notes: a line in the patch scale, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved: reopening or Panic forgets it.
 
 | | |
 |---|---|
-| ID | `core.seq.markov` |
+| ID | `core.seq.melody-chain` |
 | Version | 1 |
 | Family | Time and rhythm |
 | Category | Sequencer |
@@ -80,7 +80,7 @@ Open `patch-library/patches/markov-learner.ron` to hear it learn from the built-
 
 ## Example patch
 
-A random line in the patch scale teaches Markov, and Markov plays a sine pluck from what it learned.
+A random line in the patch scale teaches Melody Chain, and Melody Chain plays a sine pluck from what it learned.
 
 ```ron example
 Patch(
@@ -91,7 +91,7 @@ Patch(
         PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1/8"}),
         PatchModule(id: 3, kind: "core.mod.random@1"),
         PatchModule(id: 4, kind: "core.pitch.quantise@1"),
-        PatchModule(id: 5, kind: "core.seq.markov@1", params: {"learn": "On"}),
+        PatchModule(id: 5, kind: "core.seq.melody-chain@1", params: {"learn": "On"}),
         PatchModule(id: 6, kind: "core.osc.sine@1"),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.3}),

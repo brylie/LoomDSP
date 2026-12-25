@@ -1,12 +1,12 @@
-# One-Pole
+# Gentle Filter
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
+A one-pole filter, with a gentle slope of 6 dB per octave and low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
 | | |
 |---|---|
-| ID | `core.filter.one-pole` |
+| ID | `core.filter.gentle` |
 | Version | 1 |
 | Family | Filters and effects |
 | Category | Filter |
@@ -43,7 +43,7 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 
 ## When to use it
 
-Use One-Pole for a gentle slope: soften a bright sound, take away some low end, or smooth a stepped control signal. It cuts 6 dB per octave and has no resonance, so it never rings.
+Use Gentle Filter for a gentle slope: soften a bright sound, take away some low end, or smooth a stepped control signal. It cuts 6 dB per octave and has no resonance, so it never rings.
 
 Low-pass and High-pass come from the same cutoff, so together they split a signal into a low part and a high part. The cutoff input tracks pitch at 0.1 per octave.
 
@@ -57,7 +57,7 @@ Patch(
     metadata: Metadata(name: "Filtered Noise"),
     modules: [
         PatchModule(id: 1, kind: "core.osc.noise@1"),
-        PatchModule(id: 2, kind: "core.filter.one-pole@1", params: {"cutoff": 800}),
+        PatchModule(id: 2, kind: "core.filter.gentle@1", params: {"cutoff": 800}),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [
@@ -70,4 +70,4 @@ Patch(
 ## See also
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
-- [SVF](core.filter.multimode.md)
+- [Multimode Filter](core.filter.multimode.md)

@@ -111,5 +111,5 @@ Patch(
 ## See also
 
 - [Echoes and reverberation](../learn/echoes-and-reverberation.md)
-- [Delay Line](core.fx.delay-line.md), the bare buffer for building your own loops
+- [Simple Delay](core.fx.simple-delay.md), the bare buffer for building your own loops
 - [Clock](core.clock.clock.md), whose note lengths Notes mode shares

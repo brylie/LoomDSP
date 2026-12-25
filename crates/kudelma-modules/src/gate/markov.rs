@@ -1,7 +1,7 @@
-//! Markov (MT-SEQ-10): plays a line in the patch scale, each note picked from
+//! Melody Chain (MT-SEQ-10): plays a line in the patch scale, each note picked from
 //! chances that depend on the note before. The chances start from a style,
 //! published statistics of how melodies move, and notes played into it add
-//! to them (`docs/design/generators.md`, Markov). Background:
+//! to them (`docs/design/generators.md`, Melody Chain). Background:
 //! `docs/learn/markov-chains.md`.
 
 use super::gate_output;
@@ -42,7 +42,7 @@ const SAME: f64 = 0.5;
 // The face draws every note of a register.
 const _: () = assert!(CHAIN_NOTES == MAX_STATES);
 
-/// Where each part of Markov's read-out sits, in words (telemetry.md,
+/// Where each part of Melody Chain's read-out sits, in words (telemetry.md,
 /// Module read-outs). `readout` writes them and `chain_state` reads them,
 /// so the two never disagree.
 mod words {
@@ -91,7 +91,7 @@ fn half(words: &[u32], index: usize) -> u16 {
     }
 }
 
-/// Reads the chain its face draws back from Markov's read-out.
+/// Reads the chain its face draws back from Melody Chain's read-out.
 fn chain_state(read: &[u32]) -> ChainState {
     let at = |i: usize| read.get(i).copied().unwrap_or(0);
     let tail = |from: usize| read.get(from..).unwrap_or(&[]);
@@ -117,7 +117,7 @@ fn chain_state(read: &[u32]) -> ChainState {
     state
 }
 
-/// Markov's face: the register's notes, the moves out of the note now by
+/// Melody Chain's face: the register's notes, the moves out of the note now by
 /// their chance, the learned moves, and the note now (module-faces.md, The
 /// chain form).
 static MARKOV_FACE: FaceSpec = FaceSpec {
@@ -209,16 +209,16 @@ fn degree_text(read: &kudelma_core::PanelRead<'_>) -> String {
     text
 }
 
-/// `core.seq.markov` (MT-SEQ-10): plays a line in the patch scale, each note
+/// `core.seq.melody-chain` (MT-SEQ-10): plays a line in the patch scale, each note
 /// picked from a style's chances for what follows the note before, with
 /// learned moves added.
 pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
-    id: "core.seq.markov",
+    id: "core.seq.melody-chain",
     version: 1,
-    name: "Markov",
+    name: "Melody Chain",
     category: "Sequencer",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Plays a line in the patch scale that moves as melodies do, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved yet: reopening or Panic forgets it.",
+    description: "A Markov chain of notes: a line in the patch scale, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved: reopening or Panic forgets it.",
     inputs: &[
         PortSpec {
             name: "phase",
@@ -462,8 +462,8 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Markov's streams: one lane, the picks.
-pub(crate) const MARKOV_STREAMS: Streams = Streams::of(&MARKOV, 1);
+/// Melody Chain's streams: one lane, the picks.
+pub(crate) const MARKOV_STREAMS: Streams = Streams::of(&MARKOV, 1).first_named("seq.markov");
 
 /// A whole-number parameter's value as a count.
 fn count(value: f32) -> u32 {
@@ -609,7 +609,7 @@ impl Register {
     }
 }
 
-/// State for `core.seq.markov`.
+/// State for `core.seq.melody-chain`.
 #[derive(Clone)]
 struct Markov {
     source: bool,
@@ -654,7 +654,7 @@ struct Markov {
     size: usize,
     /// The pitch out, held between steps.
     pitch: f32,
-    /// The steps, from the phase or the clock (shared with Automaton).
+    /// The steps, from the phase or the clock (shared with Growing Pattern).
     follower: StepFollower,
     /// How long the step playing now holds its gate.
     hit: HitLength,

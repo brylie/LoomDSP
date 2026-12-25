@@ -7,7 +7,7 @@
 //!
 //! The difference is the cost of per-sample feedback regions.
 //!
-//! The `modulation` groups measure parameter modulation (#139): an SVF
+//! The `modulation` groups measure parameter modulation (#139): a Multimode Filter
 //! whose cutoff is moved by a sine LFO, and one parameter with 0 to 16
 //! assignments, to show how the engine's fill scales. The
 //! `modulation/changes` group sends assignment changes every block, as a
@@ -125,7 +125,7 @@ fn feedback_regions(c: &mut Criterion) {
         for n in [1usize, 10, 50] {
             group.throughput(Throughput::Elements((n * BLOCK) as u64));
             for feedback in [false, true] {
-                // The SVF's input is named "in", not "a"; use the add chain
+                // The Multimode Filter's input is named "in", not "a"; use the add chain
                 // shape with a mul in front for it.
                 let mut parts = if kind.id == filter::SVF.id {
                     svf_chain(n, feedback)
@@ -145,7 +145,7 @@ fn feedback_regions(c: &mut Criterion) {
     }
 }
 
-/// Like `chain`, but with SVF filters (a heavier module).
+/// Like `chain`, but with Multimode Filters (a heavier module).
 fn svf_chain(n: usize, feedback: bool) -> EngineParts {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
@@ -246,7 +246,7 @@ fn patches(c: &mut Criterion) {
     group.finish();
 }
 
-/// How an SVF's cutoff is moved in [`modulated_svf`].
+/// How a Multimode Filter's cutoff is moved in [`modulated_svf`].
 #[derive(Clone, Copy)]
 enum Cutoff {
     /// Not moved: the knob stays one value per block.
@@ -257,7 +257,7 @@ enum Cutoff {
     Assigned,
 }
 
-/// Noise into an SVF low-pass, with a sine LFO at about 2 Hz. The LFO runs
+/// Noise into a Multimode Filter low-pass, with a sine LFO at about 2 Hz. The LFO runs
 /// in every case and goes to the right output, so only the cutoff path
 /// differs between cases.
 fn modulated_svf(cutoff: Cutoff) -> EngineParts {
@@ -296,7 +296,7 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
     parts
 }
 
-/// Noise into an SVF low-pass, with 16 constants. The first `n` constants
+/// Noise into a Multimode Filter low-pass, with 16 constants. The first `n` constants
 /// are assigned to the cutoff, so the fill adds `n` sources per sample.
 /// All 16 run in every case, so the module work stays the same.
 fn assigned_svf(n: usize) -> EngineParts {
@@ -699,7 +699,7 @@ fn fixed_blocks() -> bool {
     true
 }
 
-/// Benchmarks a modulated SVF cutoff against an unmodulated one, and the
+/// Benchmarks a modulated Multimode Filter cutoff against an unmodulated one, and the
 /// fill with 0, 1, 4, and 16 assignments on one parameter (#139).
 fn modulation(c: &mut Criterion) {
     let mut left = vec![0.0f32; BLOCK];
@@ -782,7 +782,7 @@ fn dynamics(c: &mut Criterion) {
 }
 
 /// One Additive with `partials` partials, the rest at their defaults, to
-/// the audio output; `synced`, a Phase module at its default rate on
+/// the audio output; `synced`, a Phase Generator at its default rate on
 /// `sync`, so hard sync plays.
 fn additive_alone(partials: f32, synced: bool) -> EngineParts {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
@@ -832,7 +832,7 @@ fn additive(c: &mut Criterion) {
     group.finish();
 }
 
-/// One voice definition, `key`: a phase into a saw into an SVF.
+/// One voice definition, `key`: a phase into a saw into a Multimode Filter.
 fn voice(key: &str) -> String {
     format!(
         r#""{key}": SubPatch(
@@ -1153,7 +1153,7 @@ fn polysynth_large_share() {
     time_polysynth("polysynth-large", parts);
 }
 
-/// Widen a running two-second Delay Line 200 times. Measure only the first
+/// Widen a running two-second Simple Delay 200 times. Measure only the first
 /// audio callback after each widening. The channels carry the same known
 /// signal so a silent or discontinuous transition fails the rehearsal.
 fn delay_widening() {

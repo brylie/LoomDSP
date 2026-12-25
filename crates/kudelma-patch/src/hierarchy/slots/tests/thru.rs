@@ -6,7 +6,7 @@ use kudelma_core::{input, output};
 use kudelma_modules::{filter, io, level, osc, structure};
 
 /// A sine into a Voice stacked `copies` times whose Filter slot (holding
-/// an SVF when `part`, else empty) feeds an Amplifier inside the Voice,
+/// a Multimode Filter when `part`, else empty) feeds an Amplifier inside the Voice,
 /// into the output. A Noise inside the Voice feeds nothing, for a cable
 /// to be moved onto. With `fed` false, nothing feeds the Voice's input.
 fn stacked_thru(copies: u32, part: bool, fed: bool) -> String {
@@ -155,8 +155,8 @@ fn remove_part_inside_a_stack_fades_each_copy_to_its_own_thru() {
 
 /// A swap into an empty Filter slot inside a stack of four fades every
 /// copy in from its own thru signal: a fade per copy at that copy's slot
-/// path, `a` on the sine, `b` on that copy's new SVF, `out` into that
-/// copy's Amplifier. Finishing leaves each SVF feeding its Amplifier
+/// path, `a` on the sine, `b` on that copy's new Multimode Filter, `out` into that
+/// copy's Amplifier. Finishing leaves each Multimode Filter feeding its Amplifier
 /// (ADR-0046).
 #[test]
 fn a_swap_into_an_empty_slot_inside_a_stack_fades_each_copy_in() {
@@ -390,7 +390,7 @@ fn drop_removal_fades_lets_every_copy_go_at_once() {
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(controller.free_module_slots(), free - 4, "four fades");
     let gone = hierarchy.drop_removal_fades(&mut controller, slot);
-    assert_eq!(gone.len(), 4, "every copy's SVF goes");
+    assert_eq!(gone.len(), 4, "every copy's Multimode Filter goes");
     assert!(
         gone.iter()
             .all(|id| controller.graph().node(*id).unwrap().descriptor.id == filter::SVF.id)

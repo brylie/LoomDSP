@@ -1,4 +1,4 @@
-//! Tests for the Delay Line's time as a note at the tempo (delay.md, rules
+//! Tests for the Simple Delay's time as a note at the tempo (delay.md, rules
 //! 13 to 15).
 
 use super::*;
@@ -13,7 +13,7 @@ fn note(name: &str) -> f32 {
     NOTE_LENGTHS.iter().position(|n| *n == name).expect("a note length") as f32
 }
 
-/// A Delay Line in Notes at `name`, settled.
+/// A Simple Delay in Notes at `name`, settled.
 fn in_notes(name: &str) -> Box<dyn Module> {
     let mut m = make_delay(RATE, 0.2);
     m.set_param(Delay::TIME_MODE, 1.0);

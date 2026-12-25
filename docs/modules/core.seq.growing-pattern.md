@@ -1,12 +1,12 @@
-# Automaton
+# Growing Pattern
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Plays a row of steps as gates, and each time round grows the next row from it by a rule over each step and its two neighbours. Some rules give order, some look random, and some build moving shapes.
+A cellular automaton: plays a row of steps as gates, and each time round grows the next row by a rule over each step and its neighbours. Some rules give order, some look random, and some build moving shapes.
 
 | | |
 |---|---|
-| ID | `core.seq.automaton` |
+| ID | `core.seq.growing-pattern` |
 | Version | 1 |
 | Family | Time and rhythm |
 | Category | Sequencer |
@@ -53,7 +53,7 @@ Plays a row of steps as gates, and each time round grows the next row from it by
 
 ## When to use it
 
-Use Automaton for a rhythm that keeps changing but is never random: the same rule and start row always give the same rows. With nothing patched it follows the bar, so it plays one row of sixteenths per bar and grows the next row on each bar line. Patch a phase to play the row at another speed, or set Source to Clock and step it with a clock.
+Use Growing Pattern for a rhythm that keeps changing but is never random: the same rule and start row always give the same rows. With nothing patched it follows the bar, so it plays one row of sixteenths per bar and grows the next row on each bar line. Patch a phase to play the row at another speed, or set Source to Clock and step it with a clock.
 
 Rule picks how the row grows. Each step of the next row looks at three steps of the row before: itself and its two neighbours. The row is a ring, so the first and last steps are neighbours. Some rules to try:
 
@@ -77,7 +77,7 @@ Patch(
     metadata: Metadata(name: "Growing Rhythm"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.seq.automaton@1", params: {"length": 0.5}),
+        PatchModule(id: 2, kind: "core.seq.growing-pattern@1", params: {"length": 0.5}),
         PatchModule(id: 3, kind: "core.osc.noise@1"),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),

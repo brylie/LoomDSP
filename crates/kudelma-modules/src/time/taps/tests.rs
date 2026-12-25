@@ -1,4 +1,4 @@
-//! Tests for the taps faces of the Delay Line and the All-Pass: each
+//! Tests for the taps faces of the Simple Delay and the Diffuser: each
 //! module's time is the time its `process` reads at.
 
 use super::*;
@@ -11,7 +11,7 @@ const TEMPO: Tempo = Tempo {
     quarters_per_bar: 4.0,
 };
 
-/// The Delay Line's parameters, at their defaults but for `values`.
+/// The Simple Delay's parameters, at their defaults but for `values`.
 fn line_params(values: &[(usize, f32)]) -> Vec<f32> {
     let mut params: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
     for &(index, value) in values {
@@ -47,7 +47,7 @@ fn time_now(d: &kudelma_core::ModuleDescriptor, time: usize, rate: f32, seconds:
     values[0]
 }
 
-/// The Delay Line's face takes its time from the code its `process` runs:
+/// The Simple Delay's face takes its time from the code its `process` runs:
 /// its `TapsTime` equals the `time_now` it publishes, at 48 kHz and at
 /// 8 kHz, where its shortest knob is under its 1-sample floor and held
 /// there (module-faces.md, The stems).
@@ -68,7 +68,7 @@ fn the_delay_lines_time_is_its_time_now() {
     );
 }
 
-/// The Delay Line's picture is one stem at its time, at full level, and the
+/// The Simple Delay's picture is one stem at its time, at full level, and the
 /// Time handle at the knob's value, at height 1; its words are its name and
 /// its time (module-faces.md, The taps face, by module).
 #[test]
@@ -94,7 +94,7 @@ fn the_delay_line_draws_one_stem_and_says_its_time() {
         inputs_cabled: 0,
         link: None,
     };
-    assert_eq!(line_words(&read), "Delay Line. 200 ms.");
+    assert_eq!(line_words(&read), "Simple Delay. 200 ms.");
     let FaceDraw::Taps {
         axis,
         beats,
@@ -132,7 +132,7 @@ fn the_delay_line_draws_and_says_its_note() {
     assert_eq!(picture.handle_stems, [None, Some(0)]);
     assert_eq!(
         said(&params, picture.time, TEMPO),
-        "Delay Line. 375 ms, a dotted eighth."
+        "Simple Delay. 375 ms, a dotted eighth."
     );
     let slow = Tempo { bpm: 40.0, ..TEMPO };
     let bar = NOTE_LENGTHS.iter().position(|n| *n == "1 bar").unwrap() as f32;
@@ -141,10 +141,10 @@ fn the_delay_line_draws_and_says_its_note() {
     assert_eq!((picture.time, picture.held), (2.0, true));
     assert_eq!(picture.handles[1], [6.0, 1.0], "at the note's own length");
     assert_eq!(picture.handle_stems, [None, None]);
-    assert_eq!(said(&params, picture.time, slow), "Delay Line. Held at 2.0 s, 1 bar.");
+    assert_eq!(said(&params, picture.time, slow), "Simple Delay. Held at 2.0 s, 1 bar.");
 }
 
-/// The All-Pass's face takes its time from the code its `process` runs:
+/// The Diffuser's face takes its time from the code its `process` runs:
 /// its `TapsTime` equals the `time_now` it publishes, at 48 kHz and at
 /// 8 kHz, where its shortest knob is under its 2-sample floor and held
 /// there (module-faces.md, The stems).
@@ -162,7 +162,7 @@ fn the_all_pass_time_is_its_time_now() {
     assert_eq!(pass_time(&[0.0001, 0.5], TEMPO, 8_000.0), (2.0 / 8_000.0, true));
 }
 
-/// The All-Pass's impulse response from its own `process`, at `gain` and
+/// The Diffuser's impulse response from its own `process`, at `gain` and
 /// 10 ms at 48 kHz, a whole 480 samples, run in blocks of `block` frames.
 fn pass_response(gain: f32, block: usize, length: usize) -> Vec<f32> {
     let ModuleRole::Dsp(create) = ALLPASS.role else {
@@ -191,7 +191,7 @@ fn pass_response(gain: f32, block: usize, length: usize) -> Vec<f32> {
     response
 }
 
-/// The All-Pass's stems are its impulse response, rendered by its own
+/// The Diffuser's stems are its impulse response, rendered by its own
 /// `process` at a time of a whole number of samples, at block sizes 1, 77,
 /// and 512: each stem comes out at its time at its level, signed, and the
 /// stems after the first are every echo above -60 dB, so one function's
@@ -224,7 +224,7 @@ fn the_all_pass_stems_are_its_impulse_response() {
     }
 }
 
-/// The All-Pass's words: its name, its time, its gain with its sign in
+/// The Diffuser's words: its name, its time, its gain with its sign in
 /// words, and its echoes above -60 dB, or "a plain delay" at a gain of 0
 /// (module-faces.md, The taps face, by module).
 #[test]
@@ -242,16 +242,16 @@ fn the_all_pass_says_its_time_gain_and_echoes() {
     };
     assert_eq!(
         words(0.5),
-        "All-Pass. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
+        "Diffuser. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
     );
     assert_eq!(
         words(-0.5),
-        "All-Pass. 10.0 ms, feedback \u{2212}50%, 10 echoes above minus 60 dB."
+        "Diffuser. 10.0 ms, feedback \u{2212}50%, 10 echoes above minus 60 dB."
     );
-    assert_eq!(words(0.0), "All-Pass. 10.0 ms, feedback 0%, a plain delay.");
+    assert_eq!(words(0.0), "Diffuser. 10.0 ms, feedback 0%, a plain delay.");
     assert_eq!(
         words(0.95),
-        "All-Pass. 10.0 ms, feedback 95%, 90 echoes above minus 60 dB."
+        "Diffuser. 10.0 ms, feedback 95%, 90 echoes above minus 60 dB."
     );
     let FaceDraw::Taps {
         axis, beats, signed, ..
@@ -264,8 +264,8 @@ fn the_all_pass_says_its_time_gain_and_echoes() {
     assert!(signed, "its stems hang below the axis");
 }
 
-/// The Time handle names the stem it sits on, by index: the Delay Line's
-/// one stem at a knob that is no whole number of samples, the All-Pass's
+/// The Time handle names the stem it sits on, by index: the Simple Delay's
+/// one stem at a knob that is no whole number of samples, the Diffuser's
 /// first echo after its stem at 0, and none while the time is held at its
 /// floor (module-faces.md, Close stems merge).
 #[test]
@@ -311,7 +311,7 @@ fn a_held_time_is_said_held_in_the_words() {
     let floor = kudelma_core::seconds_text(t, None);
     assert_eq!(
         said(line_words, t, &line),
-        format!("Delay Line. 0.10 ms, held at {floor}.")
+        format!("Simple Delay. 0.10 ms, held at {floor}.")
     );
     let mut pass: Vec<f32> = ALLPASS.params.iter().map(|p| p.default).collect();
     pass[PASS_TIME] = 0.0001;
@@ -319,7 +319,7 @@ fn a_held_time_is_said_held_in_the_words() {
     assert!(held, "the floor of 2 samples holds it");
     let floor = kudelma_core::seconds_text(t, None);
     assert!(
-        said(pass_words, t, &pass).starts_with(&format!("All-Pass. 0.10 ms, held at {floor}, feedback 50%")),
+        said(pass_words, t, &pass).starts_with(&format!("Diffuser. 0.10 ms, held at {floor}, feedback 50%")),
         "{}",
         said(pass_words, t, &pass)
     );
@@ -327,5 +327,5 @@ fn a_held_time_is_said_held_in_the_words() {
     line[LINE_TIME] = 0.2;
     let (t, held) = line_time(&line, TEMPO, 48_000.0);
     assert!(!held);
-    assert_eq!(said(line_words, t, &line), "Delay Line. 200 ms.");
+    assert_eq!(said(line_words, t, &line), "Simple Delay. 200 ms.");
 }

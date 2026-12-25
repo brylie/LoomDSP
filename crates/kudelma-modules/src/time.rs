@@ -28,14 +28,14 @@ const NOTES: &[u32] = &[1];
 /// "1/8 dotted", the default note length, as the Delay's.
 const DOTTED_EIGHTH: f32 = 16.0;
 
-/// `core.fx.delay-line`: interpolated delay line (`MT-DELAY-02`).
+/// `core.fx.simple-delay`: interpolated delay line (`MT-DELAY-02`).
 pub static DELAY: ModuleDescriptor = ModuleDescriptor {
-    id: "core.fx.delay-line",
+    id: "core.fx.simple-delay",
     version: 1,
-    name: "Delay Line",
+    name: "Simple Delay",
     category: "Effect",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "Plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it.",
+    description: "A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -129,14 +129,14 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// `core.filter.all-pass`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
+/// `core.fx.diffuser`: Schroeder delay-line all-pass filter (`MT-DELAY-03`).
 pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
-    id: "core.filter.all-pass",
+    id: "core.fx.diffuser",
     version: 1,
-    name: "All-Pass",
-    category: "Filter",
+    name: "Diffuser",
+    category: "Effect",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers.",
+    description: "An all-pass filter made with a delay: it passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -290,7 +290,7 @@ fn time_now_text(read: &kudelma_core::PanelRead<'_>) -> String {
     kudelma_core::seconds_text(f64::from(seconds), None)
 }
 
-/// A knob on a curved mapping: the Delay Line's time, the Reverb's Decay
+/// A knob on a curved mapping: the Simple Delay's time, the Reverb's Decay
 /// and Pre-delay, and every effect's Output in decibels. It glides in its
 /// 0 to 1 position, as the engine's fill does, so an assignment added during
 /// a glide does not bend it, and at rest it is the knob's exact value, not
@@ -356,7 +356,7 @@ impl MappedKnob {
     }
 }
 
-/// The time in seconds the Delay Line's Note length `note` lasts at
+/// The time in seconds the Simple Delay's Note length `note` lasts at
 /// `tempo`, held at the longest time the line keeps, and true when it is
 /// held there (delay.md, rule 13). `process` and the taps face both take a
 /// note's time from here.
@@ -366,7 +366,7 @@ fn note_time(note: f32, tempo: Tempo) -> (f32, bool) {
     (seconds.min(most), seconds > most)
 }
 
-/// Runtime state for `core.fx.delay-line`.
+/// Runtime state for `core.fx.simple-delay`.
 struct Delay {
     sample_rate: f64,
     /// The time it reads at, before the Time input. It glides to the Time
@@ -529,7 +529,7 @@ impl Module for Delay {
     }
 }
 
-/// Runtime state for `core.filter.all-pass`.
+/// Runtime state for `core.fx.diffuser`.
 struct Allpass {
     sample_rate: f64,
     time: MappedKnob,
@@ -613,7 +613,7 @@ impl Module for Allpass {
         values[0] = self.time_now;
     }
 
-    /// Updates the target delay time or the All-Pass's feedback.
+    /// Updates the target delay time or the Diffuser's feedback.
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::TIME => self.time.set_target(value),

@@ -93,8 +93,8 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
         .shown_when("time_mode", &[1]),
         whole("repeats", "Repeats", "How many repeats each note gets.", 1.0, 16.0, 4.0).shown_when("pattern", &[0, 2]),
         ParamSpec {
-            name: "velocity",
-            label: "Velocity",
+            name: "repeat_velocity",
+            label: "Repeat velocity",
             description: "Each repeat's velocity, as a share of the one before.",
             min: 0.0,
             max: 1.0,
@@ -151,7 +151,7 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
             // At most one of the two time knobs shows, by the mode (ADR-0030).
             Widget::knob(0, 6, "time"),
             Widget::knob(0, 6, "note").captioned("Time"),
-            Widget::knob(5, 6, "velocity"),
+            Widget::knob(5, 6, "repeat_velocity"),
             Widget::knob(10, 6, "ratio"),
             Widget::knob(15, 6, "gate_length"),
         ]),
@@ -250,7 +250,7 @@ impl Repeat {
     const TIME: usize = param_index!(REPEAT, "time");
     const NOTE: usize = param_index!(REPEAT, "note");
     const REPEATS: usize = param_index!(REPEAT, "repeats");
-    const VELOCITY: usize = param_index!(REPEAT, "velocity");
+    const VELOCITY: usize = param_index!(REPEAT, "repeat_velocity");
     const RATIO: usize = param_index!(REPEAT, "ratio");
     const SCALE_STEPS: usize = param_index!(REPEAT, "scale_steps");
     const GATE_LENGTH: usize = param_index!(REPEAT, "gate_length");

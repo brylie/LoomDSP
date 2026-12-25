@@ -26,11 +26,9 @@ ID `core.role.effect` · Version 1
 
 ## Modules that fill this role
 
-- [All-Pass](core.filter.all-pass.md)
 - [Bit Reducer](core.distort.reducer.md)
-- [Buffer Repeat](core.fx.buffer-repeat.md)
 - [Delay](core.fx.delay.md)
-- [Delay Line](core.fx.delay-line.md)
+- [Diffuser](core.fx.diffuser.md)
 - [Drive](core.distort.drive.md)
 - [Dynamics](core.fx.dynamics.md)
 - [EQ](core.filter.eq.md)
@@ -38,6 +36,8 @@ ID `core.role.effect` · Version 1
 - [Phaser](core.fx.phaser.md)
 - [Reverb](core.fx.reverb.md)
 - [Ring Modulator](core.fx.ring.md)
+- [Simple Delay](core.fx.simple-delay.md)
+- [Stutter](core.fx.stutter.md)
 - [Subharmonic](core.fx.subharmonic.md)
 - [Tape](core.fx.tape.md)
 

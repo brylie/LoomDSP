@@ -1,15 +1,15 @@
-# Note Values
+# Notes to Gates
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Reads every voice of a chord: how many keys are held, and a gate for each note name they are on.
+Reads the note values of a chord's voices: how many keys are held, and a gate for each note name they are on.
 
 | | |
 |---|---|
-| ID | `core.mod.note-values` |
+| ID | `core.note.to-gates` |
 | Version | 1 |
-| Family | Modulation |
-| Category | Modulation source |
+| Family | Notes and pitch |
+| Category | Note |
 
 ## Inputs
 
@@ -55,10 +55,10 @@ Use Note values to let the chord you hold switch things. Count says how many key
 
 ## Keytracking
 
-Note values reads the whole chord at once, so it has no output per voice. For keytracking, patch the pitch through Factor and Offset (`core.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C.
+Notes to Gates reads the whole chord at once, so it has no output per voice. For keytracking, patch the pitch through Depth and Offset (`core.level.depth-offset`) into the cutoff jack: Depth is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C.
 
 ```text
-MIDI Note pitch ──▶ Factor and Offset (factor 0.5, offset 0) ──▶ Filter cutoff jack
+MIDI Note pitch ──▶ Depth and Offset (depth 0.5, offset 0) ──▶ Filter cutoff jack
 ```
 
 At factor 0.5 the cutoff moves half an octave for each octave played. Each voice gets its own copy, so every note of a chord tracks its own pitch.
@@ -76,7 +76,7 @@ Patch(
         PatchModule(id: 2, kind: "core.osc.sine@1"),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.01, "release": 0.3}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.25}),
-        PatchModule(id: 5, kind: "core.mod.note-values@1"),
+        PatchModule(id: 5, kind: "core.note.to-gates@1"),
         PatchModule(id: 6, kind: "core.osc.noise@1"),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"mode": "AR", "attack": 0.5, "release": 1.0}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.1}),

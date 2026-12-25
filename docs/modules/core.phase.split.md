@@ -57,7 +57,7 @@ Drive a different voice, envelope, or shape from each part, or use one part's ph
 
 ## Example patch
 
-A noise hit on the third beat of each bar only. Phase 2 runs across the second beat and drops to 0 as the third beat starts, and a Phase that follows it fires its **Trigger** on that drop. It also fires once on its first frame, where Phase 2 starts at 0.
+A noise hit on the third beat of each bar only. Phase 2 runs across the second beat and drops to 0 as the third beat starts, and a Phase Generator that follows it fires its **Trigger** on that drop. It also fires once on its first frame, where Phase 2 starts at 0.
 
 ```ron example
 Patch(
@@ -85,4 +85,4 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)

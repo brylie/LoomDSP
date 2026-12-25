@@ -14,7 +14,7 @@ const TWO_SCALES: &str = r#"Patch(
         PatchModule(id: 4, kind: "core.pitch.scale@1"),
     ],
     cables: [
-        PatchCable(from: (2, "root"), to: (1, "clock")),
+        PatchCable(from: (2, "root"), to: (1, "trigger")),
         PatchCable(from: (2, "root"), to: (3, "in")),
     ],
 )"#;

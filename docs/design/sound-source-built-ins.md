@@ -30,7 +30,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed in the module b
 | Sustain | `core.math.constant` | 0 | out to Sustain amount `level` |
 | Sustain amount | `core.level.amplifier` | gain 1 | out to Even sustain `in` |
 | Even sustain | `core.level.amplifier` | gain 1 | Even sustain gain into `level`; out to Sustain level |
-| Sustain level | `core.level.factor-offset` | factor 0.61 | out to Excitation `in2` |
+| Sustain level | `core.level.depth-offset` | factor 0.61 | out to Excitation `in2` |
 | Excitation | `core.mix.mixer` | | out to Pick `in` |
 | Pick point | `core.pitch.math` | ratio 6 / 1 | Patch input `pitch` into `pitch`; `pitch` to Pick `frequency` |
 | Pick | `core.filter.comb` | Notches, 261.63 Hz, depth 1 | out to Makeup `in` |
@@ -85,13 +85,13 @@ A built-in abstraction: one operator for frequency modulation synthesis. A playe
 |---|---|---|---|
 | Ratio | `core.pitch.math` | ratio 1/1 | Patch input `pitch` into `pitch`; `pitch` to Pitch sum `a` |
 | Fine span | `core.pitch.constant` | 1 st | out to Fine `in` |
-| Fine | `core.level.factor-offset` | factor 0 | out to Pitch sum `b` |
+| Fine | `core.level.depth-offset` | factor 0 | out to Pitch sum `b` |
 | Pitch sum | `core.math.add` | | out to Osc `pitch` |
 | Osc | `core.osc.sine` | | Patch input `phase mod` into `phase_mod`; out to Amp `in` |
 | Envelope | `core.mod.envelope` | ADSR, attack 0.005 s, decay 0.3 s, sustain 0.7, release 0.3 s | Patch input `gate` into `gate`; out to Velocity `in` |
 | Velocity | `core.level.amplifier` | gain 1 | Patch input `velocity` into `level`; out to Amp `level` |
 | Amp | `core.level.amplifier` | gain 1 | out to Level `in` |
-| Level | `core.level.factor-offset` | factor 1 | out to Patch output `out` |
+| Level | `core.level.depth-offset` | factor 1 | out to Patch output `out` |
 
 - **Surface, in order:** `ratio` and `divide` (Ratio's ratio top and bottom, 1 to 16), `fine` (−1 to 1, which is ±1 semitone at the ends), `attack`, `decay`, `sustain`, `release` (the Envelope's own ranges), and `level` (0 to 4, linear). Ratio, divide, fine, and level have their own hover text ([sub-patches](sub-patches.md#patch-file), `hover`).
 - **Panel** (designed, 23 by 8 units): number boxes Ratio and Divide, then knobs Fine and Level in the first row; knobs Attack, Decay, Sustain, and Release in the second. The first row starts at the panel's top row, so no empty band sits between the ports and the controls.
@@ -124,7 +124,7 @@ A built-in abstraction: one template for a kick, snare, hat, or other percussion
 | Module | Kind | Part and values | Wiring |
 |---|---|---|---|
 | Sweep envelope | `core.mod.envelope` | AD, attack 0.5 ms, decay 50 ms, curve 0.6 | Patch input `gate` into `gate`; out to Sweep span |
-| Sweep span | `core.level.factor-offset` | factor 0.3 | out to Pitch sum `b` |
+| Sweep span | `core.level.depth-offset` | factor 0.3 | out to Pitch sum `b` |
 | Pitch sum | `core.math.add` | | Patch input `pitch` into `a`; out to Phase `pitch` |
 | Phase | `core.phase.generator` | octave −2 | Patch input `gate` into `reset`; `phase` to Exciter `phase` |
 | Exciter | Sound source slot | Sine | out to Body mix `a` |
@@ -133,12 +133,12 @@ A built-in abstraction: one template for a kick, snare, hat, or other percussion
 | Body mix | `core.math.add` | | out to Amp `in` |
 | Amp envelope | Envelope slot | Envelope, AD, attack 1 ms, decay 0.4 s, curve 0.6 | Patch input `gate` into `gate`; out to Velocity `in` |
 | Velocity | `core.level.amplifier` | gain 1 | Patch input `velocity` into `level`; out to Amp `level` |
-| Amp | `core.level.amplifier` | gain 1 | out to Shaper `in` |
-| Shaper | Shaper slot | Drive, Warm, drive 0.2, low cut 20 Hz | out to Filter `in` |
-| Filter | Filter slot | SVF, cutoff 8 kHz, resonance 0 | out to Level `in` |
+| Amp | `core.level.amplifier` | gain 1 | out to Wave Shaper `in` |
+| Wave Shaper | Shaper slot | Drive, Warm, drive 0.2, low cut 20 Hz | out to Filter `in` |
+| Filter | Filter slot | Multimode Filter, cutoff 8 kHz, resonance 0 | out to Level `in` |
 | Level | `core.level.amplifier` | gain 0.5 | out to Patch output `out` |
 
-- **Surface, in order:** `tune` (the Phase's tune, −24 to 24 st), `sweep` (Sweep span's factor, 0 to 0.5), `sweep time` (the Sweep envelope's decay, 1 ms to 0.5 s), `noise` (Noise level's gain, 0 to 1), `drive` (the Shaper slot's drive), `cutoff` and `res` (the Filter slot's cutoff and resonance), `decay` (the Amp envelope slot's decay, 1 ms to 2 s), and `level` (Level's gain, 0 to 1). Tune, sweep, sweep time, and noise have their own hover text. The slot parameters are role parameters, so their controls follow the slot across swaps ([slots](sub-patches.md#slots)).
+- **Surface, in order:** `tune` (the Phase Generator's tune, −24 to 24 st), `sweep` (Sweep span's factor, 0 to 0.5), `sweep time` (the Sweep envelope's decay, 1 ms to 0.5 s), `noise` (Noise level's gain, 0 to 1), `drive` (the Shaper slot's drive), `cutoff` and `res` (the Filter slot's cutoff and resonance), `decay` (the Amp envelope slot's decay, 1 ms to 2 s), and `level` (Level's gain, 0 to 1). Tune, sweep, sweep time, and noise have their own hover text. The slot parameters are role parameters, so their controls follow the slot across swaps ([slots](sub-patches.md#slots)).
 - **Panel** (designed, 29 by 8 units, the first row at the panel's top row): knobs Tune, Sweep, Sweep time, Noise, and Drive in the first row, the body of the hit; Cutoff, Resonance, Decay, and Level in the second, its colour and length.
 
 Rules:
@@ -181,7 +181,7 @@ A built-in abstraction: two sines, A and B, that change each other by frequency 
 | B | `core.osc.sine` | tune 12 st | Patch input `pitch` into `pitch`; out to B to A `a` and Ring product `a` |
 | One | `core.math.constant` | 1 | out to Sync `in` |
 | Sync | `core.route.mute` | off, fades 0 | out to Sync on |
-| Sync on | `core.level.factor-offset` | factor -1, offset 1 | out to Sync phase `b` |
+| Sync on | `core.level.depth-offset` | factor -1, offset 1 | out to Sync phase `b` |
 | Sync phase | `core.math.multiply` | | out to B `sync` |
 | FM A to B | `core.math.constant` | 0 | out to A to B `b` |
 | A to B | `core.math.multiply` | | out to B `phase_mod` |
@@ -190,7 +190,7 @@ A built-in abstraction: two sines, A and B, that change each other by frequency 
 | Ring | `core.math.constant` | 0 | out to Ring of A `b` and Ring less `b` |
 | Ring of A | `core.math.multiply` | | out to Ring less `a` |
 | Ring less | `core.math.subtract` | | out to Ring gain |
-| Ring gain | `core.level.factor-offset` | factor 1, offset 1 | out to Ring product `b` |
+| Ring gain | `core.level.depth-offset` | factor 1, offset 1 | out to Ring product `b` |
 | Ring product | `core.math.multiply` | | out to Patch output `out` |
 
 - **Surface, in order:** `Ratio` (B's tune, -24 to 36 st), `FM A to B` (0 to 1), `FM B to A` (0 to 1), `Ring` (Ring's value, 0 to 1), `Sync` (the Mute's switch, Off or On). Each has its own hover text.
@@ -227,14 +227,14 @@ A built-in abstraction: a Shepard-Risset tone. Eight sines an octave apart glide
 | Reversed | `core.phase.mirror` | turn 0% | `phase` to Direction `in2` |
 | One | `core.math.constant` | 1 | out to Down `in` |
 | Down | `core.route.mute` | off, fades 0 | out to Direction select |
-| Direction select | `core.level.factor-offset` | factor -0.5, offset 0.5 | out to Direction `select` |
+| Direction select | `core.level.depth-offset` | factor -0.5, offset 0.5 | out to Direction `select` |
 | Direction | `core.route.selector` | Select, count 2, fade 0 | out to Partials `glide` |
 | Lowest | `core.pitch.constant` | -48 st | out to Base `b` |
 | Base | `core.math.add` | | Patch input `pitch` into `a`; out to Partials `pitch` |
 | Partials | sub-patch `partial`, Stack, 8 copies | spread on Place 0.21875 | out to Level |
 | Level | `core.level.amplifier` | gain 0.5 | out to Patch output `out` |
 
-- **Inside Partials** (each copy): Place (`core.phase.shift`, offset 0.5, exposed as `Place` on 0 to 1) moves the glide phase; Octaves (`core.level.factor-offset`, factor 0.8) turns it into pitch above Base (Partial pitch, `core.math.add`) for a sine (Partial); Window (`core.mod.lfo`, driven by Place's phase, amount -0.5, offset 0.5) gives the level on `out90`; Partial level (`core.level.amplifier`) multiplies the sine by it.
+- **Inside Partials** (each copy): Place (`core.phase.shift`, offset 0.5, exposed as `Place` on 0 to 1) moves the glide phase; Octaves (`core.level.depth-offset`, factor 0.8) turns it into pitch above Base (Partial pitch, `core.math.add`) for a sine (Partial); Window (`core.mod.lfo`, driven by Place's phase, amount -0.5, offset 0.5) gives the level on `out90`; Partial level (`core.level.amplifier`) multiplies the sine by it.
 - **Surface, in order:** `Lowest` (-48 to 0 st), `Rate` (0.01 to 0.25 Hz), `Down` (Off or On), `Level` (0 to 2). Each but Level has its own hover text.
 - **Panel** (designed, 17 by 9 units): knobs Lowest, Rate, and Level in the first row; the Down switch under Rate.
 
