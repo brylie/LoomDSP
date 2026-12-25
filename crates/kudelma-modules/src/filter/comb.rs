@@ -194,6 +194,7 @@ static FACE: FaceSpec = FaceSpec {
         peaks: None,
         turns: Some(turns),
         whole: None,
+        follows_scale: false,
         line: Some(spoken_line),
     },
 };

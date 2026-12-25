@@ -26,19 +26,21 @@ pub(super) fn fill_face(
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
+    let tables = crate::faces::scale_in_force(controller, face);
+    let context = crate::faces::context(controller, &tables);
     let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
-    let key = crate::faces::face_key(d, face, node, sample_rate, tempo, &patched);
+    let key = crate::faces::face_key(d, face, node, &context, tempo, &patched);
     let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
     // The ramp alone moved it when the kept picture is the one at the tempo
     // before the ramp.
     let ramped = ramped_from.is_some_and(|from| {
         kept.is_some_and(|kept| {
-            kept.key != key && kept.key == crate::faces::face_key(d, face, node, sample_rate, from, &patched)
+            kept.key != key && kept.key == crate::faces::face_key(d, face, node, &context, from, &patched)
         })
     });
     let face_value = match kept {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, tempo, &patched),
+        _ => crate::faces::value(d, face, node, context, tempo, &patched),
     };
     let slot = hierarchy.slot_of_part(id);
     // Its description: the settings, what moves each frequency, and the

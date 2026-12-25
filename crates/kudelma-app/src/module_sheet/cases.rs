@@ -234,6 +234,30 @@ const FORMANT: &[Case] = &[Case::of(
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
 
+/// The Filter Bank's cases: narrow bands with room between them, narrow
+/// bands so close that they fill the face, and a harmonic bank whose top
+/// bands are silent (filters.md, rules 37 and 40).
+const BANK: &[Case] = &[
+    Case::of("Resonance 80%", &[("resonance", Number(0.8))]),
+    Case::of(
+        "Close and narrow: 16 bands, 0.05 oct",
+        &[
+            ("bands", Number(16.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Harmonic, 3 kHz, 16 bands, 7 sound",
+        &[
+            ("tuning", Choice("Harmonic")),
+            ("frequency", Number(3_000.0)),
+            ("bands", Number(16.0)),
+            ("resonance", Number(0.8)),
+        ],
+    ),
+];
+
 /// The Comb Filter's cases: teeth so close that the face fills them, the
 /// same with damping, and the peaks an octave down that a negative Feedback
 /// gives (module-faces.md, A curve with many teeth; filters.md, rule 20).
@@ -386,7 +410,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -408,6 +432,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&display::NUMBER, NUMBER),
     (&filter::comb::COMB, COMB),
     (&filter::formant::FORMANT, FORMANT),
+    (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),

@@ -76,12 +76,12 @@ pub(crate) enum Held {
 
 /// The responses a face draws at `params`, the values in use now, each
 /// compared with the solid curve of its output in `solid`.
-pub(crate) fn live_curves(
+pub(crate) fn live_curves<'c>(
     d: &ModuleDescriptor,
     face: &FaceSpec,
     solid: &[FaceCurve],
     params: &[f32],
-    sample_rate: f32,
+    context: impl Into<ResponseContext<'c>>,
     patched: &dyn Fn(&str) -> bool,
 ) -> Vec<LiveCurve> {
     let FaceDraw::ResponseCurve {
@@ -91,7 +91,7 @@ pub(crate) fn live_curves(
         return Vec::new();
     };
     let apart = MOVED_DB / (range_db[1] - range_db[0]);
-    curve_lines(d, face, params, sample_rate, patched, true)
+    curve_lines(d, face, params, &context.into(), patched, true)
         .into_iter()
         .map(|Line { index, points, .. }| {
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);

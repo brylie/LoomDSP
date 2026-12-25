@@ -203,7 +203,7 @@ impl App {
                     // step).
                     if let kudelma_core::WidgetKind::Grid { spec } = w.kind {
                         // One that draws one lane at a time reads which.
-                        // The same entry as `chord_scale_light`'s.
+                        // The same entry as `scale_light`'s.
                         if let Some(choice) = spec.one_of {
                             return (d.display_index(choice.display))
                                 .map(|display| {
@@ -275,7 +275,7 @@ impl App {
                     .filter(|(_, node)| node.descriptor.panel.spoken.is_some())
                     .flat_map(|(id, node)| text_lights(id.0, node.descriptor)),
             )
-            .chain(self.chord_scale_light())
+            .chain(self.scale_light())
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
                 // A contour face's voice lights read one voice each.
@@ -332,17 +332,22 @@ impl App {
     }
 
     /// The patch's Scale module's `active` display, watched wherever its
-    /// tile is while any Chord has chord lists: the Root list offers the
-    /// active scale's steps, so a scale switched by a cable reaches the
-    /// lists even with the Scale module off screen and nothing else moving
-    /// (p2-modules.md, The chord picker). On screen, it is the same light
+    /// tile is while any Chord has chord lists, or a face follows the scale:
+    /// the Root list offers the active scale's steps, and the Filter Bank's
+    /// face draws its bands on them, so a scale switched by a cable reaches
+    /// both even with the Scale module off screen and nothing else moving
+    /// (p2-modules.md, The chord picker; module-faces.md, The curve's
+    /// points). On screen, it is the same light
     /// as its grid's own, so it is watched once.
-    fn chord_scale_light(&self) -> Option<Wanted> {
+    fn scale_light(&self) -> Option<Wanted> {
         let graph = self.session.controller.graph();
-        let lists = graph
+        let follows = |w: &kudelma_core::Widget| {
+            w.picks_chord().is_some() || w.face_spec().is_some_and(crate::faces::follows_scale)
+        };
+        let followed = graph
             .nodes()
-            .any(|(_, node)| node.descriptor.panel.widgets.iter().any(|w| w.picks_chord().is_some()));
-        if !lists {
+            .any(|(_, node)| node.descriptor.panel.widgets.iter().any(follows));
+        if !followed {
             return None;
         }
         let id = graph.scale_module()?;

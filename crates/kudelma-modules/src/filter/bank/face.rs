@@ -2,9 +2,9 @@
 //! (`docs/design/filters.md`, rule 40). It places the bands with the same
 //! code as the sound, so the picture is the sound.
 
-use super::{BANK, Bank, HIGHEST_SHARE, MOST, band_hz, bands_from, damping_of, tuned_hz, tuning_index};
+use super::{BANK, Bank, HIGHEST_SHARE, MOST, band_hz, bands_from, damping_of, spoken_line, tuned_hz, tuning_index};
 use kudelma_core::signal::pitch;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, ScaleTables, ScaleView};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, ResponseContext};
 use kudelma_dsp::filter::prewarp;
 use kudelma_dsp::filter::svf::band_sum_db;
 
@@ -22,7 +22,8 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         peaks: Some(places),
         turns: None,
         whole: Some(levels),
-        line: None,
+        follows_scale: true,
+        line: Some(spoken_line),
     },
 };
 
@@ -40,9 +41,10 @@ pub(super) struct Settled {
 }
 
 impl Settled {
-    /// The bank at `params`, following `scale`. A value that is not a number
+    /// The bank at `params`, following the scale of `context`. A value that is not a number
     /// reads as the default, and the rest are held to their ranges.
-    pub(super) fn new(params: &[f32], scale: ScaleView<'_>, sample_rate: f32) -> Self {
+    pub(super) fn new(params: &[f32], context: &ResponseContext<'_>) -> Self {
+        let sample_rate = context.sample_rate;
         let value = |index: usize| {
             let spec = &BANK.params[index];
             let value = params.get(index).copied().unwrap_or(spec.default);
@@ -56,7 +58,7 @@ impl Settled {
         let base = pitch::from_hz(tuned_hz(pitch::from_hz(value(Bank::FREQUENCY)), sample_rate));
         let mut hz = [0.0; MOST];
         let tuning = tuning_index(value(Bank::TUNING));
-        band_hz(tuning, base, value(Bank::SPACING), Some(scale), &mut hz);
+        band_hz(tuning, base, value(Bank::SPACING), Some(context.scale), &mut hz);
         // A band at or above the top is silent (rule 37).
         let sounds = |hz: &f32| *hz < HIGHEST_SHARE * sample_rate;
         Self {
@@ -74,27 +76,24 @@ impl Settled {
     }
 }
 
-/// The bank's level at one frequency, in dB, or NaN for a response it does
-/// not have.
+/// The bank's level at one frequency in a patch with no scale of its own, in
+/// dB, or NaN for a response it does not have. The face draws [`levels`],
+/// which follow the scale.
 fn magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
-    levels(params, response, &[at_hz], sample_rate)[0]
+    levels(params, response, &[at_hz], &sample_rate.into())[0]
 }
 
-/// [`magnitude`] at every place in `at_hz`, with the bands placed once.
-fn levels(params: &[f32], response: usize, at_hz: &[f32], sample_rate: f32) -> Vec<f32> {
+/// The bank's level at every place in `at_hz`, in dB, with the bands placed
+/// once on the scale in force.
+fn levels(params: &[f32], response: usize, at_hz: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
     if response != 0 {
         return vec![f32::NAN; at_hz.len()];
     }
-    settled(params, sample_rate).levels(at_hz, sample_rate)
+    Settled::new(params, context).levels(at_hz, context.sample_rate)
 }
 
 /// The frequency of every band that sounds, for a point at its top and a tick
 /// under it (module-faces.md, The curve's points).
-fn places(params: &[f32], sample_rate: f32) -> Vec<f32> {
-    settled(params, sample_rate).hz
-}
-
-/// The bank at `params` in a patch with no scale of its own.
-fn settled(params: &[f32], sample_rate: f32) -> Settled {
-    Settled::new(params, ScaleTables::DEFAULT.view(0), sample_rate)
+fn places(params: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
+    Settled::new(params, context).hz
 }

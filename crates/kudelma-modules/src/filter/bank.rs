@@ -160,7 +160,7 @@ pub static BANK: ModuleDescriptor = ModuleDescriptor {
     displays: &[DisplaySpec {
         name: "frequency",
         label: "Frequency",
-        description: "The lowest band's frequency now, after the frequency input and assignments. In Scale, the bands start at the scale note at or below it.",
+        description: "The frequency the bands start from now, after the frequency input and assignments. In Scale, the first band is the scale note at or below it.",
         kind: DisplayKind::Level,
         range: DisplayRange {
             min: 0.0,
@@ -174,7 +174,7 @@ pub static BANK: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// "Filter Bank, 8 bands, spaced half an octave from 110 Hz. Resonance
+/// "Filter Bank. 8 bands, spaced half an octave from 110 Hz. Resonance
 /// 30%." (rule 40). Harmonic says "on the harmonics of", and Scale "on the
 /// scale from".
 fn spoken_line(read: &PanelRead<'_>) -> String {
@@ -192,7 +192,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
         HARMONIC => format!("on the harmonics of {frequency}"),
         _ => format!("on the scale from {frequency}"),
     };
-    format!("Filter Bank, {count}, {tuning}. Resonance {}.", text(Bank::RESONANCE))
+    format!("Filter Bank. {count}, {tuning}. Resonance {}.", text(Bank::RESONANCE))
 }
 
 /// A spacing in words: "half an octave", "an octave", "2 octaves", or

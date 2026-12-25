@@ -28,7 +28,7 @@ pub(super) fn one(id: &'static kudelma_core::ModuleDescriptor) -> (Controller, M
 }
 
 /// The face of `node`'s module.
-fn face_of(node: &Node) -> &'static FaceSpec {
+pub(super) fn face_of(node: &Node) -> &'static FaceSpec {
     node.descriptor.face().expect("a face").1
 }
 
@@ -565,8 +565,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 9,
-        "SVF, One-Pole, Ladder, Slope, Comb, EQ, Crossover, Spectrum, and Formant"
+        faces[0], 10,
+        "SVF, One-Pole, Ladder, Slope, Comb, Filter Bank, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
         faces[1], 8,

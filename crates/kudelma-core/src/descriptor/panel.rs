@@ -2592,6 +2592,14 @@ impl ModuleDescriptor {
             return Err(format!("reads `{read}`: no such display value"));
         }
         self.check_face_draws(face)?;
+        if let FaceDraw::ResponseCurve {
+            follows_scale: true,
+            whole: None,
+            ..
+        } = face.draws
+        {
+            return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
+        }
         if face.kind == FaceKind::ResponseCurve {
             for handle in face.handles {
                 let hz = self

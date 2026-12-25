@@ -469,10 +469,14 @@ fn a_whole_curve_is_the_magnitude_at_each_place() {
     let hz: Vec<f32> = (0..60).map(|i| 20.0 * 1.12_f32.powi(i)).collect();
     for count in [1.0, 3.0, 5.0] {
         let v = values(&[(Formant::PEAKS, count), (Formant::RESONANCE, 0.8)]);
-        let whole = levels(&v, 0, &hz, RATE);
+        let whole = levels(&v, 0, &hz, &RATE.into());
         for (&hz, level) in hz.iter().zip(whole) {
             assert_eq!(level.to_bits(), magnitude(&v, 0, hz, RATE).to_bits(), "{hz} Hz");
         }
     }
-    assert!(levels(&values(&[]), 1, &hz, RATE).iter().all(|level| level.is_nan()));
+    assert!(
+        levels(&values(&[]), 1, &hz, &RATE.into())
+            .iter()
+            .all(|level| level.is_nan())
+    );
 }

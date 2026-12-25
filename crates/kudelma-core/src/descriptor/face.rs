@@ -169,6 +169,29 @@ impl Handle {
     }
 }
 
+/// What a response curve is drawn for, beside the module's own parameters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ResponseContext<'a> {
+    /// The engine's sample rate, in Hz.
+    pub sample_rate: f32,
+    /// The patch's tuning and its scale in force, for a face that
+    /// `follows_scale`; twelve equal steps, all of them in, for the rest.
+    pub scale: crate::ScaleView<'a>,
+}
+
+impl From<f32> for ResponseContext<'static> {
+    /// At a sample rate, in a patch with no scale of its own.
+    fn from(sample_rate: f32) -> Self {
+        Self {
+            sample_rate,
+            scale: crate::ScaleView {
+                tuning: &crate::scale::Tuning::EQUAL_12,
+                scale: &crate::scale::Scale::CHROMATIC,
+            },
+        }
+    }
+}
+
 /// The magnitude of one response of a module, in dB: the module's parameter
 /// values, the response's index in [`FaceDraw::ResponseCurve::responses`], a
 /// frequency in Hz, and the sample rate. It runs on the control thread when
@@ -178,11 +201,11 @@ impl Handle {
 pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
 
 /// Where a response curve has a peak narrower than its even points, in Hz:
-/// the module's parameter values and the sample rate. The face puts a point
+/// the module's parameter values and what the curve is drawn for. The face puts a point
 /// on each, so the peak is drawn to its full height, as Formant's are
 /// (module-faces.md, The curve's points). It runs on the control thread,
 /// with the magnitude.
-pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
+pub type ResponsePeaks = fn(&[f32], &ResponseContext<'_>) -> Vec<f32>;
 
 /// Where a response curve turns, in Hz, low to high: every peak and every
 /// floor, by turns, of a curve that may have more of them than it has points,
@@ -193,10 +216,11 @@ pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
 pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
 
 /// The levels of a response at many places at once: the module's parameter
-/// values, the response's index, the places in Hz, and the sample rate. It
+/// values, the response's index, the places in Hz, and what the curve is
+/// drawn for. It
 /// gives what the magnitude gives at each place, and runs on the control
 /// thread (module-faces.md, The live curve).
-pub type ResponseLevels = fn(&[f32], usize, &[f32], f32) -> Vec<f32>;
+pub type ResponseLevels = fn(&[f32], usize, &[f32], &ResponseContext<'_>) -> Vec<f32>;
 
 /// What a ruler of a number line reads in, for its tick labels and its
 /// spacing.
@@ -529,6 +553,11 @@ pub enum FaceDraw {
         /// module that works out one thing for the whole curve, as Formant's
         /// trim; `None` asks `magnitude` for each place.
         whole: Option<ResponseLevels>,
+        /// True when `peaks` and `whole` read the patch's scale, as the
+        /// Filter Bank's: the picture is then drawn again when the tuning or
+        /// the scale in force changes. The registry refuses it without
+        /// `whole`, since `magnitude` is given no scale.
+        follows_scale: bool,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).

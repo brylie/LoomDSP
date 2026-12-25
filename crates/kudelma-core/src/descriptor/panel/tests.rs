@@ -670,6 +670,7 @@ static FACE: FaceSpec = FaceSpec {
         peaks: None,
         turns: None,
         whole: None,
+        follows_scale: false,
         line: None,
     },
 };
@@ -832,6 +833,7 @@ fn the_registry_refuses_each_bad_face() {
             peaks: None,
             turns: None,
             whole: None,
+            follows_scale: false,
             line: None,
         },
         ..FACE
@@ -852,6 +854,7 @@ fn the_registry_refuses_each_bad_face() {
             peaks: None,
             turns: None,
             whole: None,
+            follows_scale: false,
             line: None,
         },
         ..FACE
@@ -862,6 +865,27 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(3, 4, "gain"),
     ];
     refused(&WHOLE, &NONE_PANEL, 7, "at least one response");
+    // One that follows the scale with only the magnitude, which gets none.
+    static NO_SCALE: FaceSpec = FaceSpec {
+        draws: FaceDraw::ResponseCurve {
+            responses: &["low"],
+            magnitude: flat,
+            range_db: [-48.0, 24.0],
+            every_response: false,
+            peaks: None,
+            turns: None,
+            whole: None,
+            follows_scale: true,
+            line: None,
+        },
+        ..FACE
+    };
+    static NO_SCALE_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &NO_SCALE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &NO_SCALE_PANEL, 7, "follows the scale needs `whole`");
     // A measured output the module does not have.
     static MEASURES: FaceSpec = FaceSpec {
         handles: &[],

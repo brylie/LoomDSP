@@ -1,7 +1,7 @@
 use super::*;
 use crate::filter::test_support::{CONFIG, RATE, amplitude_at, params_with, process, sine, spoken, with_params};
-use kudelma_core::ScaleTables;
 use kudelma_core::scale::{Scale, ScaleSet, Tuning};
+use kudelma_core::{ResponseContext, ScaleTables};
 
 /// C major's classes in a 12-note tuning.
 const MAJOR: [usize; 7] = [0, 2, 4, 5, 7, 9, 11];
@@ -222,12 +222,12 @@ fn the_spoken_line() {
     let params = params_with(BANK.params, &[]);
     assert_eq!(
         spoken(spoken_line, &params),
-        "Filter Bank, 8 bands, spaced half an octave from 110 Hz. Resonance 30%."
+        "Filter Bank. 8 bands, spaced half an octave from 110 Hz. Resonance 30%."
     );
     let harmonic = params_with(BANK.params, &[(Bank::TUNING, 1.0), (Bank::BANDS, 1.0)]);
     assert_eq!(
         spoken(spoken_line, &harmonic),
-        "Filter Bank, 1 band, on the harmonics of 110 Hz. Resonance 30%."
+        "Filter Bank. 1 band, on the harmonics of 110 Hz. Resonance 30%."
     );
 }
 
@@ -243,7 +243,7 @@ fn the_sound_matches_the_face() {
             (Bank::RESONANCE, 0.4),
         ];
         let params = params_with(BANK.params, &set);
-        let face = face::Settled::new(&params, ScaleTables::DEFAULT.view(0), RATE);
+        let face = face::Settled::new(&params, &RATE.into());
         assert!(face.hz.iter().all(|&hz| hz < top));
         if base > 1_000.0 {
             assert!(face.hz.len() < 8, "the top bands are silent: {:?}", face.hz);
@@ -266,7 +266,13 @@ fn the_face_follows_the_scale() {
     let tables = tables();
     let set = [(Bank::TUNING, SCALE as f32), (Bank::FREQUENCY, 450.0)];
     let params = params_with(BANK.params, &set);
-    let first = |scale| face::Settled::new(&params, tables.view(scale), RATE).hz[0];
+    let first = |scale| {
+        let context = ResponseContext {
+            sample_rate: RATE,
+            scale: tables.view(scale),
+        };
+        face::Settled::new(&params, &context).hz[0]
+    };
     assert!((f64::from(first(0)) - 440.0).abs() < 0.1, "{}", first(0));
     assert!((f64::from(first(1)) - equal(-1.0)).abs() < 0.1, "{}", first(1));
 }

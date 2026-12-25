@@ -137,6 +137,8 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `bands` | Bands | 1 to 16 | 8 | Whole numbers. |
 | `resonance` | Resonance | 0 to 1 | 0.3 | Q from 1 to 500, logarithmic. |
 
+Display: `frequency`, the frequency used now (Hz), after the input and assignments. In Scale it is the frequency the scale is read from, not the first band. The face's live curve reads it.
+
 ### Filter Bank rules
 
 35. **Band `i`** (from 0) is at `f × 2^(i × spacing)` in Spaced, `f × (i + 1)` in Harmonic, and in Scale at scale step `i` counted upward from the step of `f`, by the one rule for [counting scale steps](scale-and-tuning.md#following-the-scale): step 0 is the scale note at or below `f`, and a frequency set on a note counts that note: a frequency up to 0.01 cent below a note counts as on it, because the stored pitch may round below the note by an `f32` step, about 4e-4 cent on that path. So the bank is the scale, built upward from the base. It reads the patch scale with `ctx.scale_at`, and follows a change of the scale at the next frame. It has no `scale` setting of its own: it reads no notes and counts from no root of its own, so it follows the patch scale only.
@@ -144,7 +146,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 37. **A band above `0.45 × f_s` is silent** rather than clamped, so the top bands of a Harmonic bank at a high base do not pile up on one frequency. Its state is cleared, and it fades in over 10 ms if it comes back below.
 38. **High resonance:** at Q 500 a band rings for about `Q / (π f)` seconds per neper. A short click into the bank gives a chord of decaying sines. The help page says so, and that the bank is quiet with a click, because a narrow band takes little energy.
 39. **Bands** changes count with a 10 ms fade of the bands that come or go; the rest keep running.
-40. **Face:** none yet; it takes the Response curve. **Spoken line:** "Filter Bank, 8 bands, spaced half an octave from 110 Hz. Resonance 30%." Harmonic says "on the harmonics of 110 Hz", and Scale "on the scale from 110 Hz".
+40. **Face:** the Response curve, of the whole sum: the bands' outputs added as complex numbers, because bands that overlap add with their phases, times `1 / sqrt(bands)`. The range is −48 to +24 dB, since a close bank adds up above 0 dB. The curve has a point, and the axis a tick, at each band; a band the module silences (rule 37) has neither. One handle, Frequency (x), on the curve; Resonance is on its knob. In Scale the bands stand on the patch's tuning and the scale in force now, and the picture is drawn again when one of them changes, not when the playhead moves. **Spoken line**, the face's own (`line`): "Filter Bank. 8 bands, spaced half an octave from 110 Hz. Resonance 30%." Harmonic says "on the harmonics of 110 Hz", and Scale "on the scale from 110 Hz".
 
 ## Formant (MT-FILTER-08)
 
