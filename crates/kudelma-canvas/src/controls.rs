@@ -360,7 +360,7 @@ type Band = (String, [f32; 2]);
 #[derive(Debug, Clone, Default)]
 pub struct PanelValues {
     values: HashMap<(u32, usize), WidgetValue>,
-    /// The side each upright handle of a face stands on while a drag holds it
+    /// How each handle of a face stands off its point while a drag holds it
     /// ([`PanelValues::hold_sides`]).
     held_sides: HashMap<(u32, usize), Vec<Option<crate::Lift>>>,
     /// Each face's bands, keyed by (module, widget, read): the read is the
@@ -483,9 +483,9 @@ impl PanelValues {
         }
     }
 
-    /// Holds the handles of a face on `sides`, in the face's order, until
-    /// [`PanelValues::release_sides`]: an upright one then keeps its side when
-    /// its point moves up or down, so it cannot jump while a drag holds it
+    /// Holds the handles of a face as `sides` says, in the face's order, until
+    /// [`PanelValues::release_sides`]: each then keeps its lift, or its place
+    /// on its point, as the points move, so none can jump while a drag holds it
     /// (module-faces.md, The look of a handle). A face held already stays as
     /// it was at first.
     pub fn hold_sides(&mut self, module: u32, widget: usize, sides: Vec<Option<crate::Lift>>) {
@@ -498,15 +498,13 @@ impl PanelValues {
         !std::mem::take(&mut self.held_sides).is_empty()
     }
 
-    /// Puts each upright handle of a face on the side it is held on.
+    /// Stands each handle of a face as it is held.
     fn keep_sides(&self, key: (u32, usize), value: &mut WidgetValue) {
         let (Some(sides), Some(face)) = (self.held_sides.get(&key), value.face.as_mut()) else {
             return;
         };
         for (place, side) in face.handles.iter_mut().zip(sides) {
-            if place.lifted == Some(crate::Lift::Upright) {
-                place.lifted = side.or(place.lifted);
-            }
+            place.lifted = *side;
         }
     }
 

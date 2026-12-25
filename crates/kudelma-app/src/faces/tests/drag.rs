@@ -141,3 +141,49 @@ fn an_upright_handle_keeps_its_side_for_the_drag() {
     place(&mut ui, 1.0, true);
     assert_eq!(side(&ui), Some(Lift::Below), "let go");
 }
+
+/// A stage's dot that hangs under the peak stays hung while a drag gives the
+/// stage length, and stands on its own corner once the drag ends; and one that
+/// loses its length in a drag hangs only after it (module-faces.md, The look
+/// of a handle, A lifted handle).
+#[test]
+fn a_hanging_dot_keeps_its_lift_for_the_drag() {
+    use crate::Message;
+    use kudelma_canvas::{CanvasEvent, ControlPart, Lift};
+    use kudelma_modules::env::ENVELOPE;
+    let mut ui = Ui::open("subtractive.ron");
+    let envelope = 5;
+    let widgets = &ENVELOPE.panel.widgets;
+    let face = widgets.iter().position(|w| w.face_spec().is_some()).expect("a face");
+    let hold = widgets
+        .iter()
+        .position(|w| w.is_control() && w.binds("hold"))
+        .expect("a box for the hold");
+    let lift = |ui: &Ui| {
+        ui.app()
+            .session
+            .values
+            .get(envelope, face)
+            .unwrap()
+            .face
+            .as_ref()
+            .unwrap()
+            .handles[2]
+            .lifted
+    };
+    let drag = |ui: &mut Ui, position: f32, held: Option<Lift>, after: Option<Lift>| {
+        let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::GestureStart));
+        let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::SetControl {
+            module: envelope,
+            widget: hold,
+            part: ControlPart::Main,
+            position,
+        }));
+        assert_eq!(lift(ui), held, "held, to {position}");
+        let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::GestureEnd));
+        assert_eq!(lift(ui), after, "let go at {position}");
+    };
+    assert_eq!(lift(&ui), Some(Lift::Below), "the hold starts at 0");
+    drag(&mut ui, 0.8, Some(Lift::Below), None);
+    drag(&mut ui, 0.0, None, Some(Lift::Below));
+}
