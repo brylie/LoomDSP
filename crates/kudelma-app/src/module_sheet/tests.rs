@@ -998,7 +998,7 @@ fn each_case_holds_what_it_names() {
     let module = delay.module;
     let notes = cell(
         &delay,
-        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
+        "Notes, 2 bars dotted at 30 BPM: held at 16.0 s, the band from an LFO on Note",
     );
     let held = params(&delay, &notes);
     let spec = |name| &module.params[module.param_index(name).unwrap()];
@@ -1008,7 +1008,7 @@ fn each_case_holds_what_it_names() {
     );
     assert_eq!(
         param::format(spec("note"), held[param!(fx::delay::DELAY, "note").index()]),
-        "1 bar dotted"
+        "2 bars dotted"
     );
     let graph = delay.patches[notes.patch].session.controller.graph();
     let transport = graph

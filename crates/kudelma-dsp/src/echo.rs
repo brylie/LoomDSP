@@ -458,7 +458,7 @@ pub struct ReverserNow {
 /// - Over its two halves a head's level is a Hann window, the raised-cosine
 ///   splice of Dattorro 1997, Part 2, section 6.2.12, so no restart clicks.
 /// - A head born in a half of `H_1` and falling in one of `H_2` ends below
-///   `2 + 2(H_1 + H_2)`, so a window of at most 4 s reads within 8 s.
+///   `2 + 2(H_1 + H_2)`, so a window of at most 8 s reads within 16 s and 2 samples.
 ///
 /// [`start`](Self::start) puts the falling head at `2 + 2H`, as if it had
 /// already lived one half, so the first frame is a full-level read.

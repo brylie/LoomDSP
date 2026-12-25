@@ -247,8 +247,8 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     assert_eq!(view.name, "Delay taps, Reverse mode");
 }
 
-/// A held time: Notes at 1 bar and 20 BPM holds at 8 s, so the Note
-/// readout and the line say "held at 8.0 s", and the Note handle, at 12 s,
+/// A held time: Notes at 1 bar dotted and 20 BPM holds at 16 s, so the Note
+/// readout and the line say "held at 16.0 s", and the Note handle, at 18 s,
 /// is past the axis end (module-faces.md, Marks outside the axis).
 #[test]
 fn a_held_note_says_held_and_points_past_the_end() {
@@ -258,7 +258,7 @@ fn a_held_note_says_held_and_points_past_the_end() {
         .params
         .iter()
         .find(|p| p.name == "note")
-        .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar"))
+        .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar dotted"))
         .unwrap();
     controller
         .set(id, param!(fx::delay::DELAY, "note"), bar as f32)
@@ -272,9 +272,9 @@ fn a_held_note_says_held_and_points_past_the_end() {
     let value = crate::faces::value(node.descriptor, face, node, 48_000.0, slow, &|_| false);
     assert_eq!(
         value.readouts[0],
-        ("Note length".to_string(), "1 bar, held at 8.0 s".to_string())
+        ("Note length".to_string(), "1 bar dotted, held at 16.0 s".to_string())
     );
-    assert!(value.line.contains("Held at 8.0 s, 1 bar."), "{}", value.line);
+    assert!(value.line.contains("Held at 16.0 s, a dotted bar."), "{}", value.line);
     let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
         panic!("a taps picture")
     };
@@ -474,11 +474,11 @@ fn a_held_handle_says_where_it_is_held() {
     let time = tree.node("Time handle").description();
     assert!(time.is_some_and(|d| d.starts_with("10.0 ms, held at ")), "{time:?}");
     set(&mut ui, "mode", mode_index("Clean"));
-    notes_at(&mut ui, 20.0, 4.0, "1 bar");
+    notes_at(&mut ui, 20.0, 4.0, "2 bars");
     let tree = ui.a11y_tree();
     assert_eq!(
         tree.node("Note length handle").description(),
-        Some("1 bar, held at 8.0 s")
+        Some("2 bars, held at 16.0 s")
     );
 }
 

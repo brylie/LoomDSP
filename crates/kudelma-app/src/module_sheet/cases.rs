@@ -170,11 +170,16 @@ const DELAY: &[Case] = &[
         &[("taps", Number(4.0)), ("feedback", Number(0.25))],
     ),
     Case::of(
-        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
-        &[("time_mode", Choice("Notes")), ("note", Choice("1 bar dotted"))],
+        "Notes, 2 bars dotted at 30 BPM: held at 16.0 s, the band from an LFO on Note",
+        &[("time_mode", Choice("Notes")), ("note", Choice("2 bars dotted"))],
     )
     .at(30.0)
     .assigned("note"),
+    Case::of(
+        "Notes, 4 bars at 60 BPM: 16.0 s, past the end of the axis",
+        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars"))],
+    )
+    .at(60.0),
     Case::of(
         "1 ms, feedback 99%",
         &[("time", Number(0.001)), ("feedback", Number(0.99))],
