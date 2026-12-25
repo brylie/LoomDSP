@@ -38,8 +38,8 @@ use kudelma_canvas::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz,
     axis_position,
 };
-use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, display, param};
-use kudelma_modules::{display, math};
+use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, param};
+use kudelma_modules::display;
 
 /// Points sampled across a response curve's axis: smooth at the largest
 /// face's width on screen, and few enough to sample on every change.
@@ -762,23 +762,8 @@ pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Ve
         .collect()
 }
 
-/// "a", "a and b", "a, b, and c".
-fn join_and(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [a, b] => format!("{a} and {b}"),
-        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
-    }
-}
-
-/// `text` with its first letter capital.
-fn sentence_case(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
-}
+mod words;
+use words::{join_and, sentence_case};
 
 /// True when an output of module `id` named `output` has a cable.
 pub(crate) fn is_patched(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, output: &str) -> bool {
@@ -795,71 +780,7 @@ pub(crate) fn is_fed(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, input: &
     };
     graph.cables().any(|(_, to)| to.module == id && to.port == port)
 }
-/// A parameter's value in a face's one fixed format for its unit (rule 8;
-/// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB as
-/// its knob shows it, a time in the one format for seconds, and any other
-/// number with two decimals and its unit.
-/// So every face says a value of one unit the same way, whatever the knob's
-/// range. A negative number shows the minus sign, as the knob does
-/// ([`crate::param::with_minus_signs`]), and a signed value shows its
-/// plus at 0 and above, as the knob does ([`crate::param::with_sign`]).
-pub(crate) fn value_words(spec: &kudelma_core::ParamSpec, value: f32) -> String {
-    crate::param::with_sign(spec, crate::param::with_minus_signs(&words_of(spec, value)))
-}
-
-/// [`value_words`] before its hyphens become minus signs.
-fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
-    // A named choice reads its name, "1/8 dotted", and a percent in whole
-    // points, "40%", as the spoken line says it (delay-effect.md, When the
-    // face is built).
-    if !spec.options.choices.is_empty() {
-        return crate::param::format(spec, value);
-    }
-    // A percent with words for its ends says them, "Off" and "Full", as
-    // its knob does.
-    if spec.options.percent {
-        return spec.value_text(value);
-    }
-    match spec.unit {
-        "Hz" => hz_words(value),
-        "dB" | "s" => crate::param::format(spec, value),
-        "" => format!("{value:.2}"),
-        unit => format!("{value:.2} {unit}"),
-    }
-}
-
-/// A frequency in the face's spoken words: "220 Hz", "1.2 kHz".
-pub(crate) fn hz_words(hz: f32) -> String {
-    crate::param::hz_text(hz)
-}
-
-/// A level in the face's spoken words: "minus 12 dB", "0 dB".
-fn db_words(db: f32) -> String {
-    let rounded = db.round();
-    if rounded < 0.0 {
-        format!("minus {} dB", -rounded)
-    } else {
-        format!("{rounded} dB")
-    }
-}
-
-/// Spectrum's words after its name: the peak, "Peak at 220 Hz, minus 12
-/// dB.", or "Silent." before its first analysis and while nothing is above
-/// the floor; then the settings that change the drawing, each only while it
-/// is on (module-faces.md, Spectrum's face).
-pub(crate) fn spectrum_words(peak: Option<[f32; 2]>, tilt: bool, hold: bool) -> Vec<String> {
-    let mut words = vec![match peak {
-        Some([hz, db]) => format!("Peak at {}, {}.", hz_words(hz), db_words(db)),
-        None => "Silent.".to_string(),
-    }];
-    if tilt {
-        words.push("Tilt 4.5 dB per octave.".to_string());
-    }
-    if hold {
-        words.push("Hold on.".to_string());
-    }
-    words
-}
+pub(crate) use words::{spectrum_words, value_words};
 
 /// Whether the choice parameter `key` of `node` is on.
 fn is_on(node: &Node, key: kudelma_core::ParamKey) -> bool {
@@ -892,19 +813,8 @@ pub(crate) fn voices(controller: &kudelma_core::Controller, id: ModuleId) -> u32
         .map_or(1, |voices| u32::try_from(voices).unwrap_or(u32::MAX))
 }
 
-/// What the status line says when a Divide's counts are reset.
-pub(crate) const COUNTS_RESET: &str = "Counts reset";
-
-/// A Divide's counts as read at its last reset, and the engine generation
-/// they were read from (module-faces.md, How the counts are kept).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct CountReset {
-    /// The engine they were read from: a new engine starts its counts at 0,
-    /// so a reset from another is dropped.
-    pub(crate) generation: u64,
-    /// The guard and clip counts at the reset.
-    pub(crate) counts: [f32; 2],
-}
+mod counts;
+pub(crate) use counts::CountReset;
 
 /// What the number lines read now, for a refresh of the panel values: each
 /// probed output's last sample, and each Divide's counts since its reset,
@@ -1233,111 +1143,6 @@ impl crate::App {
                 | FaceDraw::Notes(_)
                 | FaceDraw::StateSpace(_) => false,
             })
-    }
-
-    /// The Divide a face at `widget` of tile `module` shows the counts of:
-    /// the module itself, or a slot's part, when its face is a quotient.
-    pub(crate) fn counts_face(&self, module: u32, widget: usize) -> Option<ModuleId> {
-        let id = self
-            .session
-            .hierarchy
-            .slot(ModuleId(module))
-            .and_then(|slot| slot.part)
-            .map_or(ModuleId(module), ModuleId);
-        let node = self.session.controller.graph().node(id)?;
-        let face = node.descriptor.panel.widgets.get(widget)?.face_spec()?;
-        matches!(
-            face.draws,
-            FaceDraw::NumberLine {
-                form: kudelma_core::LineForm::Quotient { .. }
-            }
-        )
-        .then_some(id)
-    }
-
-    /// A Divide's face widget and its two counts as the module last
-    /// published them.
-    fn raw_counts(&self, id: ModuleId) -> Option<(usize, [f32; 2])> {
-        let node = self.session.controller.graph().node(id)?;
-        let widget = node
-            .descriptor
-            .panel
-            .widgets
-            .iter()
-            .position(|w| w.face_spec().is_some())?;
-        self.counts_face(id.0, widget)?;
-        // From the display table, not the lights on screen, so a reset off
-        // screen keeps the module's counts (#947 fixes, item 11).
-        let controller = &self.session.controller;
-        let reader = controller.display_reader();
-        let read = |key: kudelma_core::DisplayKey| {
-            let index = key.is_of(node.descriptor).then(|| key.index())?;
-            Some(reader.read(controller.display_source(id, index)?))
-        };
-        let (guards, clips) = (display!(math::DIV, "guards"), display!(math::DIV, "clips"));
-        Some((widget, [read(guards).unwrap_or(0.0), read(clips).unwrap_or(0.0)]))
-    }
-
-    /// Drops each kept reset that a count has fallen below: the module's
-    /// counts went back to 0, as after a Panic, which resets every module,
-    /// so the kept value no longer says where the counting starts (#947
-    /// fixes, item 10).
-    pub(crate) fn drop_stale_count_resets(&mut self) {
-        let stale: Vec<u32> = self
-            .session
-            .count_resets
-            .iter()
-            .filter(|(id, reset)| {
-                self.raw_counts(ModuleId(**id))
-                    .is_none_or(|(_, raw)| raw[0] < reset.counts[0] || raw[1] < reset.counts[1])
-            })
-            .map(|(&id, _)| id)
-            .collect();
-        for id in stale {
-            self.session.count_resets.remove(&id);
-        }
-    }
-
-    /// A Divide's counts since its last reset, each with whether the
-    /// module's own count has stopped at the cap, so its "+" shows reset or
-    /// not. A reset kept from another engine is dropped, and a count never
-    /// shows below 0 (module-faces.md, How the counts are kept).
-    pub(crate) fn divide_counts(&self, id: ModuleId) -> Option<[(f32, bool); 2]> {
-        let (_, raw) = self.raw_counts(id)?;
-        let base = self
-            .session
-            .count_resets
-            .get(&id.0)
-            .filter(|reset| reset.generation == self.generation)
-            .map_or([0.0; 2], |reset| reset.counts);
-        let one = |i: usize| ((raw[i] - base[i]).max(0.0), raw[i] >= number_line::COUNT_CAP);
-        Some([one(0), one(1)])
-    }
-
-    /// Resets a Divide's counts: keeps what it has counted so far, and its
-    /// face shows each count less that. Nothing goes to the engine, and it
-    /// is no undo step (module-faces.md, Divide near zero).
-    pub(crate) fn reset_counts(&mut self, module: u32) {
-        let id = self
-            .session
-            .hierarchy
-            .slot(ModuleId(module))
-            .and_then(|slot| slot.part)
-            .map_or(ModuleId(module), ModuleId);
-        let Some((_, counts)) = self.raw_counts(id) else {
-            return;
-        };
-        self.session.count_resets.insert(
-            id.0,
-            CountReset {
-                generation: self.generation,
-                counts,
-            },
-        );
-        // A reset changes nothing a player sees until the next event, so
-        // the status line says it happened (#947 fixes, item 12).
-        self.alerts.say(COUNTS_RESET);
-        self.refresh_values();
     }
 
     /// A moving face's newest picture: from the faces' own store, or, while

@@ -421,7 +421,11 @@ fn divides_counts_reset_from_the_inspector_by_tab_enter_and_space() {
         ui.tap(key, Modifiers::NONE);
         ui.redraw();
         assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"], "{key:?}");
-        assert_eq!(ui.app().alerts.status(), crate::faces::COUNTS_RESET, "it says so");
+        assert_eq!(
+            ui.app().alerts.status(),
+            crate::faces::counts::COUNTS_RESET,
+            "it says so"
+        );
         guard_once(&mut ui, zero);
         assert_eq!(notes_of(&ui, divide, widget), ["Guards 1   Clips 0"], "counting again");
     }
@@ -477,7 +481,7 @@ fn a_double_click_on_divides_face_resets_its_counts() {
     double_click(&mut ui, add_at);
     assert_ne!(
         ui.app().alerts.status(),
-        crate::faces::COUNTS_RESET,
+        crate::faces::counts::COUNTS_RESET,
         "Add has no counts"
     );
     assert_eq!(ui.app().session.count_resets.len(), kept);
