@@ -107,6 +107,8 @@ impl ModuleDescriptor {
     fn check_taps_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Taps {
             axis,
+            follows_tempo,
+            beats,
             choice_place,
             edge,
             ..
@@ -116,6 +118,9 @@ impl ModuleDescriptor {
         };
         if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
             return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
+        }
+        if beats && !follows_tempo {
+            return Err("draws beat ticks, but does not follow the tempo".to_string());
         }
         if let Some(edge) = edge
             && !face.reads.contains(&edge)

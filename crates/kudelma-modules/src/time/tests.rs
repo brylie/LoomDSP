@@ -12,7 +12,7 @@ fn make_delay(sample_rate: f32, time: f32) -> Box<dyn Module> {
         sample_rate,
         max_block: 512,
     });
-    m.set_param(0, time);
+    m.set_param(Delay::TIME, time);
     m.reset();
     m
 }
@@ -304,10 +304,10 @@ fn reset_clears_buffered_echoes_and_settles_smoothers() {
         &[],
     );
     assert!(out.iter().any(|&x| x != 0.0));
-    delay.set_param(0, 0.05);
-    assert!(delay.param_glide(0).is_some());
+    delay.set_param(Delay::TIME, 0.05);
+    assert!(delay.param_glide(Delay::TIME).is_some());
     delay.reset();
-    assert!(delay.param_glide(0).is_none());
+    assert!(delay.param_glide(Delay::TIME).is_none());
     run(
         delay.as_mut(),
         1_000.0,
@@ -800,7 +800,7 @@ fn a_quality_change_crossfades_the_allpass() {
     assert!(peak(&switched) <= peak(&standard).max(peak(&high)) * 1.05);
 }
 
-/// Quality is a select list in the same place on both panels, right under
+/// Quality is a select list in the same row on both panels, right under
 /// the face and above the knobs, with the same choices, Standard by
 /// default, and it takes no modulation (dsp-algorithms.md, Quality).
 #[test]
@@ -813,7 +813,6 @@ fn quality_is_the_same_setting_on_both_lines() {
         assert!(!spec.takes_modulation(), "{}", descriptor.id);
         let widget = descriptor.panel.widgets.iter().find(|w| w.binds("quality")).unwrap();
         assert_eq!(widget.kind, kudelma_core::WidgetKind::Select);
-        assert_eq!(widget.x, 2, "{}", descriptor.id);
         let face = descriptor
             .panel
             .widgets
@@ -905,3 +904,5 @@ fn a_copy_taken_mid_fade_plays_as_the_original() {
         );
     }
 }
+
+mod notes;

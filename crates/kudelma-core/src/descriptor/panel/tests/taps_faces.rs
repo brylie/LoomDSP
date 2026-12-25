@@ -59,6 +59,7 @@ static TAPS: FaceSpec = FaceSpec {
         stems: no_stems,
         line: no_words,
         axis: [0.001, 10.0],
+        follows_tempo: false,
         beats: false,
         signed: false,
         choice_place: Some(by_index),
@@ -120,6 +121,7 @@ fn the_registry_refuses_each_bad_taps_face() {
                 stems: no_stems,
                 line: no_words,
                 axis,
+                follows_tempo: false,
                 beats: false,
                 signed: false,
                 choice_place: Some(by_index),
@@ -130,6 +132,23 @@ fn the_registry_refuses_each_bad_taps_face() {
         }));
         refused(face, &TIME_NOW, "two positive ends");
     }
+    // Beat ticks on a face that does not follow the tempo.
+    static STILL_TICKS: FaceSpec = FaceSpec {
+        draws: FaceDraw::Taps {
+            time: one_second,
+            stems: no_stems,
+            line: no_words,
+            axis: [0.001, 10.0],
+            follows_tempo: false,
+            beats: true,
+            signed: false,
+            choice_place: Some(by_index),
+            band: 0,
+            edge: None,
+        },
+        ..TAPS
+    };
+    refused(&STILL_TICKS, &TIME_NOW, "does not follow the tempo");
     // No `time_now` read.
     static NO_READ: FaceSpec = FaceSpec { reads: &[], ..TAPS };
     refused(&NO_READ, &TIME_NOW, "reads `time_now`");
@@ -162,6 +181,7 @@ fn the_registry_refuses_each_bad_taps_face() {
             stems: no_stems,
             line: no_words,
             axis: [0.001, 10.0],
+            follows_tempo: false,
             beats: false,
             signed: false,
             choice_place: None,

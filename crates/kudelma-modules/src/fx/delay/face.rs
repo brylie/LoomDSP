@@ -151,6 +151,7 @@ pub(super) static DELAY_FACE: FaceSpec = FaceSpec {
         stems: delay_stems,
         line: face_line,
         axis: [0.001, MOST_SECONDS as f32],
+        follows_tempo: true,
         beats: true,
         signed: false,
         choice_place: Some(note_place),

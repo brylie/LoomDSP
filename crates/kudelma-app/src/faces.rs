@@ -334,8 +334,8 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&st
 }
 
 /// A face's [`value_key`], with the tempo and the quarter notes in a bar for
-/// a taps face with beat ticks, the Delay's, whose time and ticks follow
-/// them (module-faces.md, The taps face, Drawing). Other faces have no
+/// a taps face that follows the tempo, the Delay's and the Delay Line's,
+/// whose time follows them (module-faces.md, The taps face, Drawing). Other faces have no
 /// tempo, so a tempo change leaves their key.
 pub(crate) fn face_key(
     d: &ModuleDescriptor,
@@ -347,7 +347,13 @@ pub(crate) fn face_key(
 ) -> u64 {
     use std::hash::{Hash, Hasher};
     let key = value_key(d, node, sample_rate, patched);
-    if !matches!(face.draws, FaceDraw::Taps { beats: true, .. }) {
+    if !matches!(
+        face.draws,
+        FaceDraw::Taps {
+            follows_tempo: true,
+            ..
+        }
+    ) {
         return key;
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();

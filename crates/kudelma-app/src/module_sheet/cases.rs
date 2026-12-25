@@ -206,11 +206,26 @@ const DELAY: &[Case] = &[
     ),
 ];
 
-/// The Delay Line's cases: the ends of its time and the middle.
+/// The Delay Line's cases: the ends of its time and the middle, a note at
+/// the tempo, a note held at 2 s, and the longest words.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
+    Case::of("Notes, 1/8 dotted", &[("time_mode", Choice("Notes"))]),
+    Case::of(
+        "Notes, 1/16 triplet at High quality",
+        &[
+            ("time_mode", Choice("Notes")),
+            ("note", Choice("1/16 triplet")),
+            ("quality", Choice("High")),
+        ],
+    ),
+    Case::of(
+        "Notes, 4 bars triplet at 40 BPM: held at 2.0 s",
+        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    )
+    .at(40.0),
 ];
 
 /// The All-Pass's cases: its feedback near both ends, at half each way, and

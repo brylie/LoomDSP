@@ -10,7 +10,7 @@
 //! complete.
 
 use kudelma_core::{ModuleDescriptor, ModuleRole, PortDefault};
-use kudelma_modules::{clock, env, fx, gate, lfo, note, phase, seq, transport};
+use kudelma_modules::{clock, env, fx, gate, lfo, note, phase, seq, time, transport};
 
 /// Every module source file under `crates/kudelma-modules/src` that calls
 /// `ctx.transport()`, with the name of each module descriptor it declares
@@ -61,6 +61,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ),
     ("phase/span.rs", &[("SPAN", &phase::SPAN)]),
     ("seq/lanes.rs", &[("LANES", &seq::LANES)]),
+    ("time.rs", &[("DELAY", &time::DELAY), ("ALLPASS", &time::ALLPASS)]),
     ("transport.rs", &[("TRANSPORT", &transport::TRANSPORT)]),
 ];
 

@@ -37,7 +37,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Comb Filter](core.filter.comb.md) | `core.filter.comb` | A short tuned delay that boosts or cuts a series of harmonics; with feedback near 100% it rings like a string. The frequency input adds pitch: each +0.1 raises it one octave. |
 | [Crossover](core.filter.crossover.md) | `core.filter.crossover` | Splits a signal into two or three frequency bands that sum to a flat level. |
 | [Delay](core.fx.delay.md) | `core.fx.delay` | Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides. |
-| [Delay Line](core.fx.delay-line.md) | `core.fx.delay-line` | Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
+| [Delay Line](core.fx.delay-line.md) | `core.fx.delay-line` | Plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it. |
 | [Drive](core.distort.drive.md) | `core.distort.drive` | Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how hard to push it. |
 | [Dynamics](core.fx.dynamics.md) | `core.fx.dynamics` | Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal. |
 | [EQ](core.filter.eq.md) | `core.filter.eq` | Shapes the balance of frequencies with two cuts, two shelves, and a mid band. |

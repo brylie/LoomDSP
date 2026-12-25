@@ -50,11 +50,12 @@ fn the_delay_lines_face_shows_its_time() {
     assert!(!picture.stems[0].faded);
     assert!(picture.stems[0].holds_handle, "the Time handle sits on it");
     assert_eq!(picture.first_echo, 0, "no stem at 0");
-    assert_eq!(value.handles.len(), 1);
+    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
+    assert_eq!(shown, [true, false], "Time in Seconds, and no Note");
     assert!((value.handles[0].x - at).abs() < 1e-6 && value.handles[0].y == 1.0);
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
     assert_eq!(value.line, "Delay Line. 200 ms.");
-    let view = crate::faces::view(d, face, 9, 5, &node.params);
+    let view = crate::faces::view(d, face, 13, 5, &node.params);
     assert_eq!(
         view.archetype,
         kudelma_canvas::Archetype::Taps { signed: false, band: 0 }
@@ -107,10 +108,11 @@ fn the_all_pass_face_shows_its_impulse_response() {
 /// modulation).
 #[test]
 fn the_delay_lines_band_runs_from_its_time_to_time_now() {
+    const TIME: usize = param_index!(time::DELAY, "time");
     let (controller, line) = one(&time::DELAY);
     let node = controller.graph().node(line).unwrap();
     let face = node.descriptor.face().unwrap().1;
-    let (anchor, axis, spec) = crate::faces::band_terms(face, node, 0, 48_000.0, TEMPO).unwrap();
+    let (anchor, axis, spec) = crate::faces::band_terms(face, node, TIME, 48_000.0, TEMPO).unwrap();
     assert_eq!(anchor, 0.2);
     assert_eq!(axis, BandAxis::Seconds { ends: [0.0001, 2.0] });
     let still = BandSources {
@@ -791,12 +793,13 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
     };
     assert_eq!(beats_at(&fx::delay::DELAY, slow), places(&[0.75, 1.5, 3.0, 6.0]));
     for module in [&time::DELAY, &time::ALLPASS] {
-        assert!(beats_at(module, TEMPO).is_empty(), "{module} has no tempo");
+        assert!(beats_at(module, TEMPO).is_empty(), "{module} draws no ticks");
     }
 }
 
 /// The Delay's cache key holds the tempo and the quarter notes in a bar;
-/// the Delay Line's does not, since it has no tempo (module-faces.md, The
+/// so does the Delay Line's, and the All-Pass's does not, since it has no
+/// tempo (module-faces.md, The
 /// taps face, Drawing).
 #[test]
 fn the_delays_key_holds_the_tempo_and_the_bar() {
@@ -814,7 +817,12 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
     let delay = key(&fx::delay::DELAY, TEMPO);
     assert_ne!(delay, key(&fx::delay::DELAY, faster));
     assert_ne!(delay, key(&fx::delay::DELAY, three));
-    assert_eq!(key(&time::DELAY, TEMPO), key(&time::DELAY, faster));
+    assert_ne!(
+        key(&time::DELAY, TEMPO),
+        key(&time::DELAY, faster),
+        "a note follows the tempo"
+    );
+    assert_eq!(key(&time::ALLPASS, TEMPO), key(&time::ALLPASS, faster));
 }
 
 /// The Delay's face under a tempo ramp, an LFO at 8 Hz on the Transport's
