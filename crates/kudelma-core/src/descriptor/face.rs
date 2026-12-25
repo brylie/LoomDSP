@@ -834,6 +834,8 @@ pub enum BodyShape {
     Shell {
         /// How many beads are drawn. They stand for many more.
         beads: u8,
+        /// How large it is, in percent of the largest: 55 to 100.
+        size: u8,
     },
     /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {

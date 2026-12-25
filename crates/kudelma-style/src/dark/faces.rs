@@ -112,6 +112,7 @@ pub(crate) const FACES: Faces = Faces {
         edge: 1.5,
         line: 4.0,
         hold: 4.0,
+        bead: 2.0,
         mallet: 0.6,
     },
     contour: FaceContour {

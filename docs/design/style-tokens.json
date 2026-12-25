@@ -8602,6 +8602,16 @@
           }
         }
       },
+      "bead": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A shaken shell's bead: its radius, one size at every Size, so a larger shell has more room round its beads.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "mallet": {
         "$type": "number",
         "$value": 0.6,

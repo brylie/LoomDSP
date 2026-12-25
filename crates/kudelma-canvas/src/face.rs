@@ -1141,8 +1141,10 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
     // on its curve, a wave's on its cycle, a bell's Beats on its beat line
-    // (module-faces.md, The bells form), and a lifted one has its own line.
-    let bell = matches!(&value.picture, FacePicture::Body(picture) if picture.bells.is_some());
+    // (module-faces.md, The bells form), a shell's Size on its edge, and a
+    // lifted one has its own line.
+    let bell = matches!(&value.picture, FacePicture::Body(picture)
+        if picture.bells.is_some() || matches!(picture.shape, body::BodyShape::Shell { .. }));
     let lined = !matches!(
         value.picture,
         FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)

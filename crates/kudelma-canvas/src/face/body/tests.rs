@@ -159,7 +159,10 @@ fn played(shape: BodyShape, place: f32, swing: f32) -> Vec<Shape> {
 fn what_a_hand_moves_goes_with_it() {
     let layout = layout();
     let plot = layout.plot;
-    for shape in [BodyShape::Shell { beads: 8 }, BodyShape::Shell { beads: 40 }] {
+    for shape in [
+        BodyShape::Shell { beads: 8, size: 55 },
+        BodyShape::Shell { beads: 40, size: 100 },
+    ] {
         assert!(!drawn(shape, 0.0, true).is_empty(), "{shape:?} is gone at rest");
         assert!(!drawn(shape, 0.0, false).is_empty(), "{shape:?} is gone when small");
         let middle = |place: f32| centre(&played(shape, place, 0.0)[0]).x;
@@ -180,8 +183,8 @@ fn what_a_hand_moves_goes_with_it() {
 /// leave the shell.
 #[test]
 fn beads_fly_inside_the_shell() {
-    let rect = shell(layout().plot, 0.5);
-    let radius = kudelma_style::DARK.faces.body.line;
+    let rect = shell(layout().plot, 0.5, 100);
+    let radius = kudelma_style::DARK.faces.body.bead;
     let mean = |swing| beads(rect, 40, swing, radius).map(|bead| bead.y).sum::<f32>() / 40.0;
     assert!(mean(0.0) > rect.y + rect.height * 0.7);
     assert!(mean(1.0) < mean(0.5) && mean(0.5) < mean(0.0));
@@ -297,4 +300,5 @@ fn a_string_opens_from_its_bridge() {
 }
 
 mod plucked;
+mod shell;
 mod skin;

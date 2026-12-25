@@ -46,6 +46,8 @@ pub enum BodyShape {
     Shell {
         /// How many beads are drawn.
         beads: u8,
+        /// How large it is, in percent of the largest: 55 to 100.
+        size: u8,
     },
     /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
@@ -225,9 +227,12 @@ fn stations(plot: Rect, shape: BodyShape, place: f32) -> Vec<Station> {
         .collect()
 }
 
-/// The shell when the hand is at `place`, from 0 at the left to 1 at the right.
-fn shell(plot: Rect, place: f32) -> Rect {
+/// The shell `size` percent of the largest, when the hand is at `place`, from 0
+/// at the left to 1 at the right. It grows about its middle.
+fn shell(plot: Rect, place: f32, size: u8) -> Rect {
     let [across, down, y, way] = SHELL;
+    let scale = f32::from(size.clamp(1, 100)) / 100.0;
+    let (across, down) = (across * scale, down * scale);
     let x = 0.5 + way * (2.0 * place.clamp(0.0, 1.0) - 1.0);
     Rect::new(
         Point::new(plot.x + plot.width * (x - across), plot.y + plot.height * (y - down)),
@@ -395,7 +400,7 @@ fn beads(shell: Rect, count: u8, swing: f32, radius: f32) -> impl Iterator<Item 
 
 /// The overlay's shapes of what a hand moves: the shell with its beads.
 fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> Vec<Shape> {
-    let BodyShape::Shell { beads: count } = shape else {
+    let BodyShape::Shell { beads: count, size } = shape else {
         return Vec::new();
     };
     let body = &style.faces.body;
@@ -404,7 +409,7 @@ fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> 
     } else {
         0.0
     };
-    let at = shell(plot, live.moves.unwrap_or(0.5));
+    let at = shell(plot, live.moves.unwrap_or(0.5), size);
     let mut shapes = vec![Shape::new(
         at,
         at.height * 0.5,
@@ -419,8 +424,8 @@ fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> 
         style.surfaces.text_dim
     };
     shapes.extend(
-        beads(at, count, swing, body.line)
-            .map(|bead| super::chain::dot(bead, body.line, color, Color::TRANSPARENT, 0.0)),
+        beads(at, count, swing, body.bead)
+            .map(|bead| super::chain::dot(bead, body.bead, color, Color::TRANSPARENT, 0.0)),
     );
     shapes
 }
@@ -637,12 +642,10 @@ fn mallet(layout: &FaceLayout, picture: &BodyPicture, style: &Style) -> Option<S
 pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
     let share = share.clamp(0.0, 1.0);
     let (x, y) = match shape {
-        BodyShape::Bar
-        | BodyShape::Tube
-        | BodyShape::Bowl
-        | BodyShape::Tine
-        | BodyShape::String
-        | BodyShape::Shell { .. } => (share, 0.5),
+        BodyShape::Bar | BodyShape::Tube | BodyShape::Bowl | BodyShape::Tine | BodyShape::String => (share, 0.5),
+        // The shell's right edge with the hand in the middle, at the shell's
+        // middle height: `share` is its size, as a share of the largest.
+        BodyShape::Shell { .. } => (0.5 + SHELL[0] * share, 1.0 - SHELL[2]),
         BodyShape::Bowed { .. } => ((share / BOWING[0]).min(1.0), 0.5),
         // Across its width from the left rim: the layout places it on the
         // circle.

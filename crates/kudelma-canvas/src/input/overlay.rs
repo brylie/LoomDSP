@@ -104,6 +104,22 @@ impl CanvasModel<'_> {
                     .body((module, widget))
                     .or_else(|| values.body_live(module, widget))
                 {
+                    // A dragged shell holds at the middle, so its edge stays
+                    // under the pointer (module-faces.md, The body form).
+                    let dragged = matches!(
+                        state.interaction,
+                        Interaction::Handle { module: m, widget: w, .. } if (m, w) == (module, widget)
+                    );
+                    let held;
+                    let live = if dragged && live.moves.is_some() {
+                        held = crate::BodyLive {
+                            moves: None,
+                            ..live.clone()
+                        };
+                        &held
+                    } else {
+                        live
+                    };
                     shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
                 } else if let Some(bells) = &picture.bells {
                     // A bell's tones show before it has run, at rest.

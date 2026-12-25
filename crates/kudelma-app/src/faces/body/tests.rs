@@ -261,8 +261,9 @@ fn settled_beads_are_at_rest() {
     assert_eq!(swings.last(), Some(&0.0));
 }
 
-/// A body has a row for its readout only while it shows a handle: a shaker has none,
-/// nor a kalimba, which is plucked in one place, nor a bell.
+/// A body has a row for its readout only while it shows a handle: a shaker has
+/// one, for Size, and a kalimba, which is plucked in one place, has none, nor a
+/// bell.
 #[test]
 fn only_a_handle_has_a_readout_row() {
     let rows = |module: &'static ModuleDescriptor, instrument: f32| {
@@ -271,7 +272,7 @@ fn only_a_handle_has_a_readout_row() {
         values[module.param_index("instrument").expect("a list")] = instrument;
         crate::faces::view(module, face, 12, 6, &values).readout_rows
     };
-    assert_eq!(rows(&SHAKER, 0.0), 0);
+    assert_eq!(rows(&SHAKER, 0.0), 1, "a shaker's Size");
     assert_eq!(rows(&BARS, 0.0), 1, "a marimba");
     assert_eq!(rows(&BARS, 5.0), 0, "a kalimba");
     assert_eq!(rows(&BELLS, 0.0), 0, "tubular bells");

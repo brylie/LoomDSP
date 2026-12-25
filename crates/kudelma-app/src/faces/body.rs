@@ -62,7 +62,7 @@ fn shape(shape: kudelma_core::BodyShape) -> kudelma_canvas::BodyShape {
         kudelma_core::BodyShape::Tine => kudelma_canvas::BodyShape::Tine,
         kudelma_core::BodyShape::String => kudelma_canvas::BodyShape::String,
         kudelma_core::BodyShape::Skin { wires } => kudelma_canvas::BodyShape::Skin { wires },
-        kudelma_core::BodyShape::Shell { beads } => kudelma_canvas::BodyShape::Shell { beads },
+        kudelma_core::BodyShape::Shell { beads, size } => kudelma_canvas::BodyShape::Shell { beads, size },
         kudelma_core::BodyShape::Bowed { bows, weight, turns } => {
             kudelma_canvas::BodyShape::Bowed { bows, weight, turns }
         }
@@ -132,10 +132,10 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
         handles.push(kudelma_canvas::body_handle_place(shape, place(params), shown));
-        // A skin's dot stays under the pointer (module-faces.md, The body
-        // form, The place it is struck).
-        if let kudelma_canvas::BodyShape::Skin { .. } = shape {
-            tracks.push(place_track(spec, (index, params), place));
+        // A skin's dot and a shell's edge stay under the pointer
+        // (module-faces.md, The body form).
+        if let kudelma_canvas::BodyShape::Skin { .. } | kudelma_canvas::BodyShape::Shell { .. } = shape {
+            tracks.push(place_track(spec, (index, params), (of, place)));
         }
         let words = super::value_words(spec, params[index]);
         if shown {
@@ -171,20 +171,31 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     }
 }
 
+/// A body module's function from its parameters to what the face draws.
+type ShapeOf = fn(&[f32]) -> kudelma_core::BodyShape;
+
+/// A body module's function from its parameters to where its handle stands.
+type PlaceOf = fn(&[f32]) -> f32;
+
 /// The knob position of parameter `index`, `spec`, that stands a handle at
-/// each of [`TRACK`] places across a body, from 0 to 1, by the module's
-/// `place` at the other `params`: so a drag keeps the dot under the
-/// pointer. A place past the last one a position reaches, beyond the
+/// each of [`TRACK`] places along its axis, from 0 to 1, by the module's
+/// shape `of` and `place` at the other `params`: so a drag keeps the dot
+/// under the pointer. A place past the last one a position reaches, beyond the
 /// middle, holds the knob at its end, so a quick drag there still reaches
 /// 100%; one before the first holds it at 0. The place grows with the
 /// position, as on every body, so one sweep finds each.
-fn place_track(spec: &kudelma_core::ParamSpec, (index, params): (usize, &[f32]), place: fn(&[f32]) -> f32) -> Vec<f32> {
+fn place_track(
+    spec: &kudelma_core::ParamSpec,
+    (index, params): (usize, &[f32]),
+    (of, place): (ShapeOf, PlaceOf),
+) -> Vec<f32> {
     let mut at = params.to_vec();
     let samples: Vec<(f32, f32)> = (0..=TRACK)
         .map(|step| {
             let position = step as f32 / TRACK as f32;
             at[index] = spec.denormalize(position);
-            (place(&at), position)
+            let x = kudelma_canvas::body_handle_place(shape(of(&at)), place(&at), true).x;
+            (x, position)
         })
         .collect();
     let mut low = 0;
