@@ -141,7 +141,7 @@ impl Reader<'_> {
                     None => TileIcon::Module(node.descriptor.id),
                     Some(_) => TileIcon::Unknown,
                 },
-                sink: matches!(node.descriptor.role, ModuleRole::AudioOutput),
+                sink: matches!(node.descriptor.role, ModuleRole::AudioOutput(_)),
                 sub_patch: false,
             });
         }

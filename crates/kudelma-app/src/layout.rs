@@ -75,7 +75,7 @@ pub fn auto_layout_levels(
                 Some(Tile::Port(Direction::Output, _)) => true,
                 Some(Tile::Module) => graph
                     .node(ModuleId(id))
-                    .is_some_and(|node| matches!(node.descriptor.role, ModuleRole::AudioOutput)),
+                    .is_some_and(|node| matches!(node.descriptor.role, ModuleRole::AudioOutput(_))),
                 _ => false,
             };
             let tiles: BTreeMap<u32, PlacedTile> = scene

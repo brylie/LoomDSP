@@ -144,7 +144,7 @@ impl ModuleDescriptor {
         let (across, index) = if let Some(index) = self.output_index(port) {
             (self.inputs.len(), index)
         } else if let Some(index) = self.input_index(port) {
-            if !matches!(self.role, ModuleRole::AudioOutput) {
+            if !matches!(self.role, ModuleRole::AudioOutput(_)) {
                 return Err(format!(
                     "`{port}` is an input, and only an audio output module meters its input"
                 ));

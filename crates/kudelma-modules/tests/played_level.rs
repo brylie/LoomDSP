@@ -364,3 +364,177 @@ fn a_played_probe_only_reads() {
     c.remove_module(out).unwrap();
     assert_eq!(c.probe(probe), None, "removed with its module");
 }
+
+/// Audio Out as it was with no Level: the engine plays it at full level.
+static BARE_OUT: kudelma_core::ModuleDescriptor = kudelma_core::ModuleDescriptor {
+    id: "test.bare-out",
+    params: &[],
+    role: kudelma_core::ModuleRole::AudioOutput(None),
+    ..io::AUDIO_OUT
+};
+
+/// An engine with [`BARE_OUT`], and output safety in `mode`.
+fn engine_in(mode: OutputSafety) -> EngineParts {
+    let mut registry = Registry::new();
+    register_all(&mut registry).unwrap();
+    test_modules::register(&mut registry).unwrap();
+    registry.register(&BARE_OUT).unwrap();
+    let config = EngineConfig {
+        output_safety: mode,
+        ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+    };
+    create_engine(Arc::new(registry), config)
+}
+
+/// Five voices at `value`, each on both sides, into `out` at `level`.
+fn chord_into(mode: OutputSafety, out: &'static kudelma_core::ModuleDescriptor, value: f32) -> (EngineParts, ModuleId) {
+    let mut parts = engine_in(mode);
+    let id = parts.controller.add_module(out).unwrap();
+    let amp = voices(&mut parts, 5.0, value);
+    let c = &mut parts.controller;
+    let pan = c.add_module(&mix::PAN).unwrap();
+    c.set(pan, param!(mix::PAN, "pan"), 0.4).unwrap();
+    c.connect_ports(amp, output!(level::AMP, "out"), pan, input!(mix::PAN, "in"))
+        .unwrap();
+    let from = c.output(pan, output!(mix::PAN, "out")).unwrap();
+    c.connect(from, kudelma_core::InputRef { module: id, port: 0 }).unwrap();
+    c.commit().unwrap();
+    (parts, id)
+}
+
+/// Audio Out's Level.
+const LEVEL: kudelma_core::ParamKey = param!(io::AUDIO_OUT, "level");
+
+/// At 0 dB the output is bit for bit what it is with no Level at all, from
+/// the first frame (output-safety.md, rule 12).
+#[test]
+fn a_level_of_0_db_changes_no_bit() {
+    for mode in [OutputSafety::Off, OutputSafety::LowLatency] {
+        let [bare, own] = [&BARE_OUT, &io::AUDIO_OUT].map(|out| {
+            let (mut parts, _) = chord_into(mode, out, 0.05);
+            let (left, right, _) = run(&mut parts, OPEN, 512);
+            left.into_iter().chain(right).map(f32::to_bits).collect::<Vec<_>>()
+        });
+        assert!(bare == own, "{mode:?}");
+    }
+}
+
+/// Level scales every voice on both sides, and the meter reads the level
+/// after it, at every block size.
+#[test]
+fn level_scales_what_plays_and_the_meter_follows() {
+    for block in BLOCKS {
+        let full = {
+            let (mut parts, _) = chord_into(OutputSafety::Off, &io::AUDIO_OUT, 0.05);
+            run(&mut parts, OPEN, block);
+            run(&mut parts, 2_048, block)
+        };
+        let (mut parts, out) = chord_into(OutputSafety::Off, &io::AUDIO_OUT, 0.05);
+        let c = &mut parts.controller;
+        c.set(out, LEVEL, 0.5).unwrap();
+        let probe = c.add_probe(ProbeTarget::Played(out), ProbeKind::Meter).unwrap();
+        c.commit().unwrap();
+        run(&mut parts, OPEN, block);
+        let half = run(&mut parts, 2_048, block);
+        assert!(level_of(&half.0).0 > 0.02, "block {block}: it plays");
+        let halved = |side: &[f32]| side.iter().map(|x| x * 0.5).collect::<Vec<_>>();
+        assert_eq!(half.0, halved(&full.0), "block {block}: left");
+        assert_eq!(half.1, halved(&full.1), "block {block}: right");
+        assert_reads_the_output(probe, &half, &format!("block {block}"));
+
+        parts.controller.set(out, LEVEL, 0.0).unwrap();
+        run(&mut parts, OPEN, block);
+        assert_eq!(
+            level_of(&run(&mut parts, 512, block).0),
+            (0.0, 0.0),
+            "at the bottom it is silent"
+        );
+    }
+}
+
+/// A change of Level glides, with no step, and the same at every block size.
+#[test]
+fn level_glides_the_same_at_every_block_size() {
+    /// A whole number of buffers of every size.
+    const FRAMES: usize = 77 * 512;
+    let runs = BLOCKS.map(|block| {
+        let mut parts = engine();
+        let c = &mut parts.controller;
+        let steady = c.add_module(&math::CONSTANT).unwrap();
+        c.set(steady, param!(math::CONSTANT, "value"), 0.5).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let from = c.output(steady, output!(math::CONSTANT, "out")).unwrap();
+        c.connect(from, kudelma_core::InputRef { module: out, port: 0 })
+            .unwrap();
+        c.commit().unwrap();
+        run(&mut parts, FRAMES, block);
+        parts.controller.set(out, LEVEL, 0.0).unwrap();
+        run(&mut parts, FRAMES, block).0
+    });
+    assert_eq!(runs[0], runs[1]);
+    assert_eq!(runs[0], runs[2]);
+    let step = runs[0].windows(2).fold(0.0f32, |most, w| most.max((w[1] - w[0]).abs()));
+    assert!(
+        runs[0][0] > 0.45 && step < 0.02,
+        "it starts at {} and steps {step}",
+        runs[0][0]
+    );
+    assert_eq!(runs[0].last(), Some(&0.0));
+}
+
+/// Level comes before the safety stage: turned up, the stage still holds the
+/// output under its ceiling.
+#[test]
+fn output_safety_holds_a_level_turned_up() {
+    let peak = |mode| {
+        let (mut parts, out) = chord_into(mode, &io::AUDIO_OUT, 0.15);
+        parts.controller.set(out, LEVEL, 2.0).unwrap();
+        run(&mut parts, OPEN, 512);
+        level_of(&run(&mut parts, 4_096, 512).1).0
+    };
+    assert_eq!(peak(OutputSafety::Off), 1.0, "with no stage it clips");
+    assert!(peak(OutputSafety::LowLatency) < 0.8913, "the stage holds it");
+}
+
+/// An assignment moves Level as it moves any parameter.
+#[test]
+fn an_assignment_moves_level() {
+    let (mut parts, out) = chord_into(OutputSafety::Off, &io::AUDIO_OUT, 0.05);
+    let c = &mut parts.controller;
+    let steady = c.add_module(&math::CONSTANT).unwrap();
+    c.set(steady, param!(math::CONSTANT, "value"), -1.0).unwrap();
+    let from = c.output(steady, output!(math::CONSTANT, "out")).unwrap();
+    c.add_assignment(from, out, LEVEL.index(), 1.0).unwrap();
+    c.commit().unwrap();
+    run(&mut parts, OPEN, 512);
+    assert_eq!(level_of(&run(&mut parts, 512, 512).0).0, 0.0, "pulled to the bottom");
+}
+
+/// Measures what Level costs at 0 dB, on one voice at the app's block size:
+/// `cargo test --release -p kudelma-modules --test integration -- --ignored
+/// --nocapture what_level_costs`.
+#[test]
+#[ignore = "a measurement, run by hand in a release build"]
+fn what_level_costs() {
+    let time = |out| {
+        let (mut parts, _) = chord_into(OutputSafety::LowLatency, out, 0.05);
+        run(&mut parts, OPEN, 512);
+        let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+        let mut times: Vec<_> = (0..4_000)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                parts.engine.process(&mut left, &mut right);
+                start.elapsed()
+            })
+            .collect();
+        times.sort_unstable();
+        times[times.len() / 2]
+    };
+    for _ in 0..3 {
+        println!(
+            "512 frames: {:?} with no Level, {:?} with it",
+            time(&BARE_OUT),
+            time(&io::AUDIO_OUT)
+        );
+    }
+}

@@ -92,7 +92,7 @@ static WIDE: ModuleDescriptor = descriptor!(
 );
 static OUT: ModuleDescriptor = descriptor!(
     "test.out",
-    ModuleRole::AudioOutput,
+    ModuleRole::AudioOutput(None),
     &[port("in", SignalType::Audio, Channels::Stereo)],
     &[]
 );

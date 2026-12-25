@@ -258,7 +258,7 @@ impl Inputs {
                         | ModuleRole::Transport { .. }
                         | ModuleRole::Scale { .. }
                         | ModuleRole::Link { .. } => self.downmixes[v].push(downmix),
-                        ModuleRole::AudioOutput => self.output_downmixes.push(downmix),
+                        ModuleRole::AudioOutput(_) => self.output_downmixes.push(downmix),
                         ModuleRole::UnitDelay => continue,
                     }
                     self.downmixed.insert((input, voice), output);

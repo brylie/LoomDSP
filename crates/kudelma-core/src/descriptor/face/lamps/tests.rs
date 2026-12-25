@@ -250,7 +250,7 @@ fn a_meter_stands_in_a_row_with_an_empty_half() {
     static ON_OUTPUT: [Widget; 1] = [Widget::port_meter("high")];
     let (inputs, outputs) = (NAMED.inputs, NAMED.outputs);
     assert_eq!(
-        check_port_meter(inputs, &[], ModuleRole::AudioOutput, &ON_INPUT),
+        check_port_meter(inputs, &[], ModuleRole::AudioOutput(None), &ON_INPUT),
         Ok(())
     );
     assert_eq!(check_port_meter(&[], outputs, NAMED.role, &ON_OUTPUT), Ok(()));
@@ -283,7 +283,7 @@ fn a_port_meter_needs_its_port_and_its_room() {
         "the other half",
     );
     refused(
-        check_port_meter(inputs, outputs, ModuleRole::AudioOutput, &ON_INPUT),
+        check_port_meter(inputs, outputs, ModuleRole::AudioOutput(None), &ON_INPUT),
         "the other half",
     );
     refused(check_port_meter(&[], outputs, NAMED.role, &MISSING), "is no port");

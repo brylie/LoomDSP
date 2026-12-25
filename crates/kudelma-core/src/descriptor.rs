@@ -100,9 +100,12 @@ pub enum ModuleRole {
     /// takes no parameters, display values, or data slots.
     UnitDelay,
     /// Sends its two inputs (left, right) to the engine output.
-    /// It has one stereo input and no outputs, and like the unit delay
-    /// no parameters, display values, or data slots.
-    AudioOutput,
+    /// It has one stereo input and no outputs. The engine adds its input to
+    /// the output, times the level its instance works out
+    /// ([`Module::output_level`](crate::Module::output_level)), before the
+    /// output safety stage. With no factory it plays at full level, and like
+    /// the unit delay has no parameters, display values, or data slots.
+    AudioOutput(Option<ModuleFactory>),
     /// One end of a named link, a Send or a Receive (ADR-0083). The control
     /// thread joins the two ends as a cable before it compiles the graph, so
     /// neither runs while joined. An unjoined Receive runs, and outputs 0.
@@ -133,7 +136,8 @@ impl ModuleRole {
             | Self::Transport { create, .. }
             | Self::Scale { create, .. }
             | Self::Link { create, .. } => Some(create),
-            Self::UnitDelay | Self::AudioOutput => None,
+            Self::AudioOutput(create) => create,
+            Self::UnitDelay => None,
         }
     }
 
@@ -180,7 +184,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Transport { .. } => f.write_str("Transport"),
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
-            ModuleRole::AudioOutput => f.write_str("AudioOutput"),
+            ModuleRole::AudioOutput(_) => f.write_str("AudioOutput"),
             ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),
         }
     }

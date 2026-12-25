@@ -134,7 +134,7 @@ impl Controller {
         match target {
             ProbeTarget::Output(output) => self.check_output(output)?,
             ProbeTarget::Played(module) => {
-                if !matches!(self.node(module)?.descriptor.role, crate::ModuleRole::AudioOutput) {
+                if !matches!(self.node(module)?.descriptor.role, crate::ModuleRole::AudioOutput(_)) {
                     return Err(KudelmaError::NotAnAudioOutput(module));
                 }
                 if kind.scope() {

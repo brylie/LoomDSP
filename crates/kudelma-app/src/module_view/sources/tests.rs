@@ -138,7 +138,7 @@ fn a_driven_audio_out_is_silent() {
     // No other driven patch holds an audio output at all.
     let outputs: BTreeSet<_> = every_module()
         .into_iter()
-        .filter(|d| matches!(d.role, ModuleRole::AudioOutput))
+        .filter(|d| matches!(d.role, ModuleRole::AudioOutput(None)))
         .map(|d| d.kind())
         .collect();
     for descriptor in every_module().into_iter().filter(|d| d.id != out.id) {

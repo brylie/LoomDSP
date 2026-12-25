@@ -268,6 +268,9 @@ pub(crate) struct Read {
 pub(crate) struct OutputOp {
     pub left: *const f32,
     pub right: *const f32,
+    /// The slot of the instance that works out the module's level, or
+    /// `None` for one that plays at full level.
+    pub slot: Option<u32>,
 }
 
 /// A probe on what an audio output module plays: the run of

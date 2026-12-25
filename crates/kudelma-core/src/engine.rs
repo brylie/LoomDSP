@@ -7,7 +7,9 @@
 //! through its own queues and is dropped when they are full (NFR-RT-07).
 
 use crate::cable_fade::InputFade;
-use crate::compile::{AssignmentRuntime, DownmixOp, ModSource, ModuleOp, ParamFill, Schedule, Step, partner, partners};
+use crate::compile::{
+    AssignmentRuntime, DownmixOp, ModSource, ModuleOp, OutputOp, ParamFill, Schedule, Step, partner, partners,
+};
 use crate::descriptor::{MAX_DISPLAYS, MAX_VOICE_VALUES, Polarity};
 use crate::display::DisplayTable;
 use crate::graph::AssignmentId;
@@ -1241,6 +1243,7 @@ impl Engine {
             for i in 0..frames {
                 let (mut l, mut r) = (0.0f32, 0.0f32);
                 for output in outputs {
+                    let level = output_level(&self.slots, output).get(i).copied().unwrap_or(1.0);
                     // SAFETY: output pointers reference schedule buffers of
                     // `max_block` floats, and `i < frames <= max_block`.
                     // `run_block` has returned, so nothing writes to them
@@ -1248,8 +1251,8 @@ impl Engine {
                     // adds the outputs up after its last module has run
                     // (`the_played_level_holds_where_buffers_are_shared`).
                     unsafe {
-                        l += *output.left.add(i);
-                        r += *output.right.add(i);
+                        l += *output.left.add(i) * level;
+                        r += *output.right.add(i) * level;
                     }
                 }
                 left.add(l);
@@ -1717,11 +1720,11 @@ impl Engine {
                     std::slice::from_raw_parts(output.right, frames),
                 )
             };
-            for (out, value) in left.iter_mut().zip(l) {
-                *out += value;
-            }
-            for (out, value) in right.iter_mut().zip(r) {
-                *out += value;
+            let level = output_level(slots, output);
+            for (i, (left, right)) in left.iter_mut().zip(right.iter_mut()).enumerate().take(frames) {
+                let level = level.get(i).copied().unwrap_or(1.0);
+                *left += l[i] * level;
+                *right += r[i] * level;
             }
         }
         let counts = self.safety.process(left, right);
@@ -1735,6 +1738,13 @@ impl Engine {
 
         self.transport.end_block();
     }
+}
+
+/// The level of each frame that `output`'s module worked out in the last
+/// block. Empty for one that plays at full level.
+fn output_level<'a>(slots: &'a [Option<Box<dyn Module>>], output: &OutputOp) -> &'a [f32] {
+    let module = output.slot.and_then(|slot| slots[slot as usize].as_ref());
+    module.map_or(&[], |module| module.output_level())
 }
 
 /// Sets the base value of a mapped parameter and of every parameter that

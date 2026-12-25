@@ -342,7 +342,13 @@ impl<'l, 'a> Builder<'l, 'a> {
         let in_start = self.schedule.input_ptrs.len() as u32;
         let right_start = self.schedule.right_ptrs.len() as u32;
         let fade_start = self.schedule.cable_fades.len() as u32;
-        let (connected, defaulted) = self.add_inputs(v, channel);
+        // An audio output's instance works out a level only: the engine reads
+        // the cable itself, and its fades with it.
+        let (connected, defaulted) = if matches!(node.descriptor.role, ModuleRole::AudioOutput(_)) {
+            (0, 0)
+        } else {
+            self.add_inputs(v, channel)
+        };
         let fade_end = self.schedule.cable_fades.len() as u32;
         let out_start = self.schedule.output_ptrs.len() as u32;
         self.add_outputs(v, channel);
@@ -745,7 +751,11 @@ impl<'l, 'a> Builder<'l, 'a> {
                 };
                 let left = side(voice * 2);
                 let right = side(voice * 2 + 1);
-                outputs.push(OutputOp { left, right });
+                outputs.push(OutputOp {
+                    left,
+                    right,
+                    slot: layout.nodes[v].slot.map(|slot| slot as u32),
+                });
             }
             runs.insert(layout.ids[v], (start, outputs.len() as u32));
         }

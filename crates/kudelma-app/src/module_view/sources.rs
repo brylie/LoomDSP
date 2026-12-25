@@ -299,7 +299,7 @@ impl Bench<'_> {
         match signal {
             // A driven view never plays a sound nobody asked for: noise at
             // full scale here would go straight to the speakers.
-            _ if matches!(descriptor.role, ModuleRole::AudioOutput) => {
+            _ if matches!(descriptor.role, ModuleRole::AudioOutput(_)) => {
                 (self.add(&math::CONSTANT, Side::Left, &[("value", 0.0)]), "out")
             }
             SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {

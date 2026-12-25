@@ -1193,7 +1193,7 @@ fn added_voices_start_reset_and_surviving_voices_keep_state() {
 #[test]
 fn removed_voice_copies_return_to_the_control_thread() {
     let mut parts = engine_with(EngineConfig {
-        max_modules: 9,
+        max_modules: 10,
         output_safety: OutputSafety::Off,
         ..EngineConfig::default()
     });
@@ -1306,7 +1306,7 @@ fn a_bundle_output_module_is_never_copied() {
 fn fresh_structural_edits_do_not_publish_an_incomplete_graph() {
     use std::sync::atomic::Ordering;
     let mut parts = engine_with(EngineConfig {
-        command_capacity: 3,
+        command_capacity: 4,
         output_safety: OutputSafety::Off,
         ..EngineConfig::default()
     });
@@ -1350,10 +1350,13 @@ fn queued_voice_copies_start_with_the_latest_ordinary_value() {
         output_safety: OutputSafety::Off,
         ..EngineConfig::default()
     });
+    // Audio Out first, so its instance has left the queue.
+    let out = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
+    parts.controller.commit().unwrap();
+    render(&mut parts);
     let c = &mut parts.controller;
     let source = c.add_module(&test_modules::VOICES).unwrap();
     let scale = c.add_module(&level::SCALE).unwrap();
-    let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(source, param!(test_modules::VOICES, "value"), 0.0).unwrap();
     c.connect_ports(
         source,
