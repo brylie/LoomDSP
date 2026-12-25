@@ -3,7 +3,7 @@
 //! from the still picture.
 
 use super::{LiveScope, LiveSource, live_shape};
-use crate::faces::HeldCurves;
+use crate::faces::{Held, HeldCurves};
 use crate::lights::Light;
 use kudelma_canvas::PanelValues;
 use kudelma_core::{Controller, FaceDraw, FaceSpec, ModuleId, Node};
@@ -70,12 +70,27 @@ pub(crate) fn update_live_curves(
                 .then(|| params_now(controller, (id, node, index, face), lights, source))
                 .flatten();
             let solid = values.get(id.0, index).and_then(|value| value.face.as_ref());
+            // Several outputs share their frequencies, so a mark at each one
+            // stands for them all.
+            let several = solid.is_some_and(|solid| solid.curves.len() > 1);
+            let marks: Vec<f32> = match &params {
+                Some(params) if several => {
+                    let width = f32::from(w.kind.size().0) * kudelma_style::tile::GRID;
+                    crate::faces::live_marks(d, face, (&node.params, params), sample_rate, width)
+                        .into_iter()
+                        .filter(|mark| held.keeps(key, Held::Mark(mark.param), mark.moved, now))
+                        .map(|mark| mark.place)
+                        .collect()
+                }
+                _ => Vec::new(),
+            };
             let curves = match (params, solid) {
+                (Some(_), Some(_)) if several => Vec::new(),
                 (Some(params), Some(solid)) => {
                     let patched = |output: &str| crate::faces::is_patched(graph, id, d, output);
                     crate::faces::live_curves(d, face, &solid.curves, &params, sample_rate, &patched)
                         .into_iter()
-                        .filter(|curve| held.keeps(key, curve, now))
+                        .filter(|curve| held.keeps(key, Held::Curve(curve.output), curve.moved, now))
                         .map(|curve| curve.points)
                         .collect()
                 }
@@ -87,6 +102,7 @@ pub(crate) fn update_live_curves(
             let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
             for tile in slot.into_iter().chain([id.0]) {
                 values.set_live_curves(tile, index, &curves);
+                values.set_live_marks(tile, index, &marks);
             }
         }
     }

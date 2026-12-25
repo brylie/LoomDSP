@@ -30,7 +30,7 @@ pub(crate) mod time_trace;
 pub(crate) mod transfer;
 pub(crate) mod wave;
 pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz};
-pub(crate) use live_curve::{HeldCurves, live_curves};
+pub(crate) use live_curve::{Held, HeldCurves, live_curves, live_marks};
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{

@@ -106,10 +106,10 @@ fn a_cable_into_the_combs_feedback_moves_its_live_curve() {
     assert!(height_at(&curves[0], at) > height_at(&solid.points, at) + 0.05);
 }
 
-/// Crossover draws a live curve only for each output an assignment moved:
-/// the low split moves Low and Mid, and leaves High.
+/// A response is moved only where the values in use changed it: Crossover's
+/// low split moves Low and Mid, and leaves High.
 #[test]
-fn only_the_outputs_that_moved_have_a_live_curve() {
+fn only_the_outputs_a_value_reaches_are_moved() {
     let (controller, crossover) = one(&filter::CROSSOVER);
     let node = controller.graph().node(crossover).unwrap();
     let d = node.descriptor;
@@ -124,6 +124,65 @@ fn only_the_outputs_that_moved_have_a_live_curve() {
         .map(|curve| curve.moved)
         .collect();
     assert_eq!(moved, [true, true, false]);
+}
+
+/// With two outputs in use, SVF marks the cutoff in use with one line and
+/// draws no live curve; back to one output, it draws the curve again.
+#[test]
+fn several_outputs_share_one_live_mark() {
+    let (mut app, [svf, constant, _]) = app_with(&filter::SVF);
+    let c = &mut app.session.controller;
+    c.set(constant, param!(math::CONSTANT, "value"), 0.1).unwrap();
+    c.connect_ports(
+        constant,
+        output!(math::CONSTANT, "out"),
+        svf,
+        input!(filter::SVF, "cutoff"),
+    )
+    .unwrap();
+    let mut outs = Vec::new();
+    for port in [output!(filter::SVF, "low_pass"), output!(filter::SVF, "band_pass")] {
+        let out = c.add_module(&kudelma_modules::io::AUDIO_OUT).unwrap();
+        c.connect_ports(svf, port, out, input!(kudelma_modules::io::AUDIO_OUT, "in"))
+            .unwrap();
+        outs.push(out);
+    }
+    app.commit();
+    play_and_read(&mut app);
+    let marks = app.session.values.live_marks(svf.0, 0);
+    assert_eq!(marks.len(), 1, "one mark for both outputs");
+    let hz = place_hz(marks[0]);
+    assert!((hz / 2_000.0 - 1.0).abs() < 0.01, "at 2 kHz, not {hz} Hz");
+    assert!(app.session.values.live_curves(svf.0, 0).is_empty(), "and no curve");
+
+    app.session.controller.remove_module(outs[1]).unwrap();
+    app.commit();
+    play_and_read(&mut app);
+    assert!(app.session.values.live_marks(svf.0, 0).is_empty());
+    assert_eq!(app.session.values.live_curves(svf.0, 0).len(), 1);
+}
+
+/// Crossover marks each split on its own, from 2 px away, and a knob over
+/// the module's ceiling is no move.
+#[test]
+fn a_mark_shows_from_two_px_away() {
+    let d = &filter::CROSSOVER;
+    let face = d.face().unwrap().1;
+    let knobs: Vec<f32> = d.params.iter().map(|param| param.default).collect();
+    let [low, high] = [
+        param_index!(filter::CROSSOVER, "low_split"),
+        param_index!(filter::CROSSOVER, "high_split"),
+    ];
+    let moved = |knobs: &[f32], params: &[f32]| {
+        let marks = live_marks(d, face, (knobs, params), 48_000.0, 200.0);
+        marks.iter().map(|mark| (mark.param, mark.moved)).collect::<Vec<_>>()
+    };
+    assert_eq!(moved(&knobs, &knobs), [(low, false), (high, false)]);
+    let mut params = knobs.clone();
+    params[low] = place_hz(axis_position(knobs[low]) + 1.5 / 200.0);
+    assert!(!moved(&knobs, &params)[0].1, "1.5 px is too near");
+    params[low] = place_hz(axis_position(knobs[low]) + 2.5 / 200.0);
+    assert_eq!(moved(&knobs, &params), [(low, true), (high, false)]);
 }
 
 /// An assignment moves EQ's live curve on each live frame, with no light
@@ -178,19 +237,14 @@ fn with_reduced_motion_there_is_a_band_and_no_live_curve() {
 #[test]
 fn a_settled_curve_stays_a_quarter_second() {
     let start = Instant::now();
-    let curve = |moved| LiveCurve {
-        output: 0,
-        points: Vec::new(),
-        moved,
-    };
     let mut held = HeldCurves::default();
-    assert!(!held.keeps((1, 0), &curve(false), start), "it never moved");
-    assert!(held.keeps((1, 0), &curve(true), start));
+    assert!(!held.keeps((1, 0), Held::Curve(0), false, start), "it never moved");
+    assert!(held.keeps((1, 0), Held::Curve(0), true, start));
     assert!(!held.waiting(), "a moving curve waits for nothing");
-    assert!(held.keeps((1, 0), &curve(false), start + HOLD / 2));
+    assert!(held.keeps((1, 0), Held::Curve(0), false, start + HOLD / 2));
     assert!(held.waiting());
     held.begin();
-    assert!(!held.keeps((1, 0), &curve(false), start + HOLD));
+    assert!(!held.keeps((1, 0), Held::Curve(0), false, start + HOLD));
     assert!(!held.waiting());
 }
 
