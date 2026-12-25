@@ -1260,17 +1260,17 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 
 The note picture (Agreed):
 
-- [ ] The bars of each of the five modules equal the note-ons and note-offs the engine makes for the same settings and the same example, at block sizes 1 and 512.
-- [ ] The example notes are the ones in the table, and a random picture equals the engine's first notes after a reset.
+- [x] The bars of each of the five modules equal the note-ons and note-offs the engine makes for the same settings and the same example, at block sizes 1, 77, and 512 (`strums_picture_is_what_it_plays`, and one such test for each of the others).
+- [x] The example notes are the ones in the table, and a random picture equals the engine's first notes after a reset (the same tests).
 - [x] The picture changes with the tempo in Note mode, and with the scale in force while Scale steps is not 0; it stays the same object while the module plays.
-- [ ] Every control of Note Variation changes its picture, and at the largest Scale steps its bars stay above its columns.
+- [x] Every control of Note Variation changes its picture, and at the largest Scale steps its bars stay above its columns (`every_control_shows_in_variations_picture`, `variations_run_has_room_for_every_change`).
 - [x] No bar is under 3 px high.
 - [x] Under an assignment on Strum's Time, the bars keep their places and the dashed line moves.
 - [x] Echo's gaps are drawn equal, and Bounce's change by Ratio.
 - [x] Each handle moves its twin as the twin's own arrow keys do, and is reached by keys alone.
 - [x] The span does not change during a drag.
-- [ ] The Arpeggiator's read-out allocates nothing on the audio thread.
-- [ ] While keys are down the Arpeggiator draws them, the notes that its steps played, and the ones to come; the page turns after eight steps, and a new chord starts a page.
+- [x] The Arpeggiator's read-out allocates nothing on the audio thread (`note_sources_never_allocate_with_full_lists`).
+- [x] While keys are down the Arpeggiator draws them, the notes that its steps played, and the ones to come; the page turns after eight steps, and a new chord starts a page (`the_arpeggiator_reports_what_it_plays`, `the_arpeggiator_follows_the_keys`, `a_long_pattern_is_shown_in_pages`).
 - [ ] Each of the five sheets is looked at by the module designer, at rest, driven, at Reduced zoom and with reduced motion.
 
 ## Decisions made for this spec
