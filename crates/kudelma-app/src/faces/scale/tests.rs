@@ -145,3 +145,31 @@ fn close_narrow_bands_keep_the_dips_between_them() {
         );
     }
 }
+
+/// A band past the axis has no tick, though it sounds: from 3 kHz a harmonic
+/// bank has seven bands that sound, and the seventh is at 21 kHz. Formant's
+/// peaks keep the same rule.
+#[test]
+fn a_peak_past_the_axis_has_no_tick() {
+    let ticks = |d: &'static ModuleDescriptor, set: &[(&str, f32)]| {
+        let (mut controller, id) = one(d);
+        for &(param, to) in set {
+            controller.set_param_named(id, param, to).unwrap();
+        }
+        let node = controller.graph().node(id).unwrap();
+        value(d, face_of(node), node, 48_000.0, TEMPO, &|_| false).ticks
+    };
+    let bank = ticks(
+        &filter::bank::BANK,
+        &[("tuning", 1.0), ("frequency", 3_000.0), ("bands", 16.0)],
+    );
+    assert_eq!(bank.len(), 6, "{bank:?}");
+    assert!(bank.iter().all(|&x| x < 1.0), "{bank:?}");
+    // The top peak is 2.1 octaves up from 5 kHz, at 21.4 kHz, below 0.45 of
+    // the sample rate.
+    let formant = ticks(
+        &filter::formant::FORMANT,
+        &[("center", 5_000.0), ("spacing", 1.05), ("peaks", 5.0)],
+    );
+    assert_eq!(formant.len(), 4, "{formant:?}");
+}

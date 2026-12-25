@@ -617,13 +617,13 @@ fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], context: 
     };
     // Two peaks with no even point sure to fall between them get one there,
     // or the dip between them would not be drawn.
-    let peaks: Vec<f32> = peaks.into_iter().map(axis_position).collect();
+    let peaks: Vec<f32> = on_axis(peaks).collect();
     let close = peaks.windows(2).filter(|pair| (pair[1] - pair[0]).abs() * last < 2.0);
     let dips: Vec<f32> = close.map(|pair| (pair[0] + pair[1]) * 0.5).collect();
     let mut places: Vec<f32> = (0..CURVE_POINTS)
         .map(|i| i as f32 / last)
         .chain(handles.map(|i| axis_position(params[i])))
-        .chain(peaks.into_iter().chain(dips).filter(|x| (0.0..=1.0).contains(x)))
+        .chain(peaks.into_iter().chain(dips))
         .collect();
     places.sort_by(f32::total_cmp);
     places.dedup();
@@ -653,6 +653,13 @@ fn curve_turns(face: &FaceSpec, params: &[f32], sample_rate: f32) -> Option<Vec<
     Some(places.filter(|&x| x >= 0.0).collect())
 }
 
+/// The places of the frequencies in `hz` that lie on the axis. One outside it
+/// has none: [`axis_position`] would hold it at the axis's end.
+fn on_axis(hz: Vec<f32>) -> impl Iterator<Item = f32> {
+    let inside = |hz: &f32| (AXIS_LOW_HZ..=AXIS_HIGH_HZ).contains(hz);
+    hz.into_iter().filter(inside).map(axis_position)
+}
+
 /// Where a face's peaks are along the axis, for their ticks: each place the
 /// module's `peaks` names that lies on the axis (module-faces.md, The
 /// curve's points).
@@ -660,8 +667,7 @@ fn peak_ticks(face: &FaceSpec, params: &[f32], context: &ResponseContext<'_>) ->
     let FaceDraw::ResponseCurve { peaks: Some(peaks), .. } = face.draws else {
         return Vec::new();
     };
-    let places = peaks(params, context).into_iter().map(axis_position);
-    places.filter(|x| (0.0..=1.0).contains(x)).collect()
+    on_axis(peaks(params, context)).collect()
 }
 
 /// A curve's height at `x` on the axis, between its points, and on the
