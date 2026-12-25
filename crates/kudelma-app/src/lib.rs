@@ -1603,6 +1603,7 @@ impl App {
         if !reduced {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
+            self.session.ring_steps = crate::faces::phase_ring::RingSteps::default();
         }
         self.drop_stale_count_resets();
         let mut readings = self.face_readings();

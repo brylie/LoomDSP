@@ -84,8 +84,9 @@ pub struct RingLive {
     /// as phases (module-faces.md, Handles on the number line and the phase
     /// ring).
     pub shift: Option<[f32; 2]>,
-    /// The part that plays, from 0 (Phase Split).
-    pub part: Option<usize>,
+    /// The part that plays, from 0, and of how many: modulation can make
+    /// them more or fewer than the set parts of the picture (Phase Split).
+    pub part: Option<(usize, usize)>,
     /// Each phase on the ring, from 0 to 1 (Coupled Phases).
     pub runners: [Option<f32>; RUNNERS],
     /// Whether each of them has just started a cycle.
@@ -357,7 +358,7 @@ pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive)
     let (centre, radius) = (frame(layout).0, radius(layout, picture));
     let mut words = Vec::new();
     let middle = match live.part {
-        Some(part) if picture.parts > 0 => (part + 1).to_string(),
+        Some((part, _)) if picture.parts > 0 => (part + 1).to_string(),
         _ => picture.centre.clone(),
     };
     let lines = (picture.starts > 0 && !live.caption.is_empty())
@@ -632,7 +633,7 @@ pub(crate) fn marks(
         // would run over the cells it has passed and hide the hits.
         let lit = if picture.parts > 0 {
             live.part
-                .map(|part| [part, part + 1].map(|end| end as f32 / picture.parts as f32))
+                .map(|(part, parts)| [part, part + 1].map(|end| end as f32 / parts.max(1) as f32))
         } else {
             picture.steps.is_empty().then_some([0.0, phase])
         };

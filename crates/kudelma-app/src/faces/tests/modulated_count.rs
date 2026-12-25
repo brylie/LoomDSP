@@ -23,7 +23,7 @@ fn lines(
     }
     let lfo = c.add_module(&lfo::LFO).unwrap();
     c.set(lfo, param!(lfo::LFO, "rate"), 20.0).unwrap();
-    let wave = if module.id == phase::SCALE.id {
+    let wave = if [phase::SCALE.id, phase::SPLIT.id].contains(&module.id) {
         output!(lfo::LFO, "phase")
     } else {
         output!(lfo::LFO, "out")
@@ -103,4 +103,20 @@ fn a_turn_past_the_set_ratio_stands_alone() {
     assert!(says(&said, "turn 2 of 2."), "{said:?}");
     assert!(says(&said, "turn 4."), "{said:?}");
     assert!(!says(&said, "turn 4 of"), "{said:?}");
+}
+
+/// Phase Split set to 4 parts and modulated to 8 says the part that plays,
+/// up to the eighth, and of how many, and still says its 4 set parts.
+#[test]
+fn a_part_past_the_set_parts_is_the_one_that_plays() {
+    let parts = param!(phase::SPLIT, "parts");
+    let spec = &phase::SPLIT.params[parts.index()];
+    let said = lines(
+        &phase::SPLIT,
+        input!(phase::SPLIT, "phase"),
+        &[(parts, 4.0)],
+        (parts, 4.0 / (spec.max - spec.min)),
+    );
+    assert!(says(&said, "4 parts."), "{said:?}");
+    assert!(says(&said, "part 8 of 8 plays."), "{said:?}");
 }

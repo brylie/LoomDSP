@@ -502,6 +502,9 @@ pub enum RingForm {
     Split {
         /// The phase input.
         input: &'static str,
+        /// The display value that counts the parts as the module plays
+        /// them, with modulation counted.
+        parts_now: &'static str,
         /// How many parts there are, and the part a phase is in, counted
         /// from 0, by the module's own function.
         part: PartOf,
@@ -558,9 +561,10 @@ impl RingForm {
     /// The display values it reads, which its face must name.
     pub fn reads(&self) -> Vec<&'static str> {
         match *self {
-            Self::One { .. } | Self::Two { .. } | Self::Split { .. } => Vec::new(),
+            Self::One { .. } | Self::Two { .. } => Vec::new(),
             Self::Euclid { step, .. } => vec![step],
             Self::Ratio { turn, .. } => vec![turn],
+            Self::Split { parts_now, .. } => vec![parts_now],
             Self::Runners { fired, together, .. } => fired.into_iter().chain([together]).collect(),
         }
     }

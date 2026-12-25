@@ -519,7 +519,7 @@ fn a_ring_of_parts_lights_one_and_says_its_number() {
     };
     let live = RingLive {
         outer: Some(0.3),
-        part: Some(1),
+        part: Some((1, 4)),
         ..RingLive::default()
     };
     let lit = |live: &RingLive| {
@@ -544,6 +544,18 @@ fn a_ring_of_parts_lights_one_and_says_its_number() {
     assert_eq!(lit(&moved).len(), part.len(), "the whole part, wherever the hand is");
     let said = words(&layout, &picture, &live);
     assert_eq!((said[0].text.as_str(), said[0].main, said[0].at), ("2", true, centre));
+    // Modulated to 8 parts, the last one is half as wide and says 8.
+    let more = RingLive {
+        outer: Some(0.9),
+        part: Some((7, 8)),
+        ..RingLive::default()
+    };
+    let last = lit(&more);
+    assert!(!last.is_empty());
+    assert!(last.iter().all(|at| at.x < centre.x + 2.0 && at.y < centre.y + 2.0));
+    let across = |places: &[Point]| places.iter().map(|at| (at.x - centre.x).abs()).fold(0.0, f32::max);
+    assert!(across(&last) < 0.8 * across(&part), "an eighth, not a quarter");
+    assert_eq!(words(&layout, &picture, &more)[0].text, "8");
     let ratio = RingPicture {
         starts: 3,
         centre: "3/2".to_string(),

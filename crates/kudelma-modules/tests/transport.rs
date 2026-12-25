@@ -657,5 +657,7 @@ fn a_run_keeps_its_quarters_over_a_new_signature_and_tempo() {
             let step = phase[i] - phase[i - 1];
             assert!((0.0..=most).contains(&step), "block {block}, frame {i}: {step}");
         }
+        let last = phase[ends[0] - 1];
+        assert!(last >= 1.0 - 2.0 * most, "block {block}: the phase ends at {last}");
     }
 }

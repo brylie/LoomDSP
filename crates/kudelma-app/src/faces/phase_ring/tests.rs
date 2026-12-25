@@ -1178,7 +1178,8 @@ fn phase_split_lights_the_part_under_its_hand() {
                 ..RingInputs::default()
             };
             let (shown, _) = live(&form, node, &now);
-            let part = shown.part.expect("a part");
+            let (part, of) = shown.part.expect("a part");
+            assert_eq!(of, parts);
             let ends = [part, part + 1].map(|end| end as f32 / parts as f32);
             assert!(phase >= ends[0] - 1e-6 && phase < ends[1] + 1e-6, "{phase} in {ends:?}");
         }
@@ -1267,4 +1268,27 @@ fn with_reduced_motion_a_start_shows_at_one_step() {
     }
     let all: Vec<u64> = (0..2_000).step_by(20).collect();
     assert!(shows(&all) >= 5, "it never goes dark for good");
+}
+
+/// A start that ended before motion was reduced stays dark at the first
+/// step, and one that still shows then shows at that step only.
+#[test]
+fn turning_reduced_motion_on_shows_no_old_start() {
+    let first = |age: u64| {
+        let (mut fires, mut rings) = (RunnerFires::default(), RingSteps::default());
+        let start = Instant::now() + Duration::from_secs(1);
+        let mut note = |lamp: f32, now| RingInputs {
+            fired: fires.note((1, 0), [lamp, 0.0, 0.0, 0.0], false, now),
+            ..RingInputs::default()
+        };
+        note(1.0, start);
+        let mut step = |ms: u64| {
+            let now = start + Duration::from_millis(ms);
+            let held = rings.step((1, 0), note(0.0, now), false, (false, false), true, now);
+            held.fired.shown[0]
+        };
+        [step(age), step(age + 250)]
+    };
+    assert_eq!(first(100), [true, false]);
+    assert_eq!(first(400), [false, false]);
 }

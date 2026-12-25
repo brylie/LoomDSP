@@ -356,8 +356,10 @@ impl Module for PhaseMirror {
             // The input's wrap is where the way out starts, at any Turn.
             *trigger_out = self.start.tick(phase[i], wrap(phase[i]), wrap);
         }
-        if let Some(&now) = phase.last().filter(|now| now.is_finite()) {
-            self.now = [wrap(now), out.last().copied().unwrap_or(0.0)];
+        // The last finite phase of the block, so the face shows the same
+        // whatever the block's size.
+        if let Some((&phase, &out)) = phase.iter().zip(&*out).rfind(|(phase, _)| phase.is_finite()) {
+            self.now = [wrap(phase), out];
         }
     }
 
