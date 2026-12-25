@@ -390,8 +390,13 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/phase_axis.rs",
-        "LETTERS",
-        "how tall a capital is for its text size, to tell whether a curve crosses a label: a measure of the font",
+        "ASCENT",
+        "how far a label's letters reach over their row's middle, for their text size: a measure of the font",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/phase_axis.rs",
+        "DESCENT",
+        "how far a label's letters reach under their row's middle, for their text size: a measure of the font",
     ),
     behaviour(
         "crates/kudelma-app/src/faces/live_curve.rs",

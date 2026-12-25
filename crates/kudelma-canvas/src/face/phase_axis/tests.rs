@@ -60,16 +60,51 @@ fn a_label_moves_out_of_the_curves_way() {
         places(&middle),
         [("0", Side::Start), ("½ cycle", Side::Start), ("1 cycle", Side::Start)]
     );
-    let low = phase(&[[0.0, 0.75], [0.1, 0.55], [1.0, 0.5]], [0.0, 0.75]);
-    let low = places(&low);
-    assert_eq!(low[0], ("0", Side::End), "the handle's line is at the left");
-    assert_eq!(low.len(), 3, "{low:?}");
+    let low = phase(&[[0.0, 0.75], [0.1, 0.55], [1.0, 0.5]], [0.1, 0.55]);
+    assert_eq!(
+        places(&low),
+        [("0", Side::Start), ("½ cycle", Side::End), ("1 cycle", Side::End)],
+        "the handle's line runs through the two wide ones, and past the 0"
+    );
 }
 
-/// A label with the curve through both its ends is left out, and none ever
-/// stands on the curve.
+/// A label is raised where the curve lies on its line at both ends, so the
+/// axis's end keeps its name, and its letters, the tail of the y included,
+/// stay clear of the curve and the line. "0" goes down the same way.
+#[test]
+fn a_label_is_raised_off_a_curve_on_its_line() {
+    let layout = layout();
+    let clear = DARK.faces.phase_label_clear + DARK.faces.curve.width * 0.5 - 0.02;
+    let size = crate::tile_text::LABEL_SIZE;
+    for (y, name) in [(0.0, "1 cycle"), (0.05, "1 cycle"), (1.0, "0"), (0.95, "0")] {
+        let value = phase(&[[0.0, y], [1.0, y]], [0.5, y]);
+        let labels = labels(&layout, &value);
+        assert_eq!(labels.len(), 3, "{name} has a place at {y}");
+        let (_, at, _) = labels.iter().find(|(text, ..)| *text == name).unwrap();
+        let curve = layout.at(0.0, y).y;
+        let gap = if y < 0.5 {
+            curve - (at.y + size * DESCENT)
+        } else {
+            (at.y - size * ASCENT) - curve
+        };
+        assert!(gap >= clear, "{name}: {gap} px from the curve at {y}");
+    }
+}
+
+/// A label with a handle's line at one end and a curve over the whole height
+/// at the other has no free place, so it is left out.
 #[test]
 fn a_label_with_no_free_place_is_left_out() {
-    let flat = phase(&[[0.0, 0.03], [1.0, 0.03]], [0.5, 0.03]);
-    assert_eq!(places(&flat), [("0", Side::Start), ("½ cycle", Side::Start)]);
+    let blocked = phase(
+        &[
+            [0.0, 0.5],
+            [0.8, 0.0],
+            [0.955, 0.0],
+            [0.965, 1.0],
+            [0.975, 0.0],
+            [0.985, 1.0],
+        ],
+        [0.05, 0.0],
+    );
+    assert_eq!(places(&blocked), []);
 }
