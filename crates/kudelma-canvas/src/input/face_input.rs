@@ -427,8 +427,8 @@ impl CanvasModel<'_> {
 
     /// Moves the face handle held by the pointer, now at `screen`, by how
     /// far the pointer moved since the last move. A falling handle's value
-    /// rises as the pointer moves down, so its drag's up and down turn
-    /// over (module-faces.md, The level form).
+    /// rises as the pointer moves down, or left for a sideways handle, so
+    /// that axis of its drag turns over (module-faces.md, The level form).
     pub(super) fn move_handle(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
         let pointer = state.camera.to_world(screen);
         let fine = state.modifiers.shift;
@@ -445,7 +445,13 @@ impl CanvasModel<'_> {
         };
         let moved = screen - *last;
         *last = screen;
-        let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
+        // A level handle has no axis across, so its up and down turn over; a
+        // sideways handle's left and right do.
+        let moved = match (*falls, axes[0].is_some()) {
+            (false, _) => moved,
+            (true, false) => Vector::new(moved.x, -moved.y),
+            (true, true) => Vector::new(-moved.x, moved.y),
+        };
         self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
     }
 

@@ -121,9 +121,16 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
-        // No readouts: the knobs under it show every value (module-faces.md,
-        // The level form).
-        FaceDraw::Transfer(draw) => (kudelma_canvas::Archetype::Transfer { band: draw.band }, 0),
+        // No readouts: its words stand beside the plot (module-faces.md,
+        // rule G8 on a transfer face), and the level form's axis ends
+        // under it.
+        FaceDraw::Transfer(draw) => (
+            kudelma_canvas::Archetype::Transfer {
+                band: draw.band,
+                ends: draw.form.level().is_some(),
+            },
+            0,
+        ),
         // One row for the voices' notes, on a face that writes them
         // (module-faces.md, The Waveform face).
         FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),

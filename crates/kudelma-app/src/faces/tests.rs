@@ -588,7 +588,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[9], 6,
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
     );
-    assert_eq!(faces[10], 1, "the Dynamics");
+    assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(
         faces[11], 7,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"

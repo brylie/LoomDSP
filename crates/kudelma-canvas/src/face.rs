@@ -120,6 +120,10 @@ pub enum Archetype {
         /// The title band over the plot, in grid units, where the mode
         /// stands.
         band: u8,
+        /// True when the axis's two ends are written under the plot, as the
+        /// level form's "−60 dB" and "0 dB", which keeps a label band
+        /// there. The signal form has none: its words say its settings.
+        ends: bool,
     },
     /// One cycle of a wave at its settings (module-faces.md, The Waveform
     /// face).
@@ -159,7 +163,7 @@ impl Archetype {
     /// (module-faces.md, The title band).
     pub const fn band(self) -> u8 {
         match self {
-            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band } => band,
+            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } => band,
             Self::ResponseCurve
             | Self::NumberLine
             | Self::PhaseRing(_)
@@ -308,8 +312,9 @@ pub struct FaceValue {
     pub handle_meanings: Vec<&'static str>,
     /// For each handle, in handle order, true when it goes down as its
     /// parameter rises now, as the Dynamics' Ratio handle does with Manual
-    /// make-up: a drag that starts then turns its up and down over, so the
-    /// handle follows the pointer. Its keys stay its twin's. Empty for most
+    /// make-up, or for a handle that moves sideways, left, as the Wave Shaper's
+    /// Bias handle does: a drag that starts then turns that axis over, so
+    /// the handle follows the pointer. Its keys stay its twin's. Empty for most
     /// faces (module-faces.md, The level form).
     pub falls: Vec<bool>,
     /// The handles that give way on a tie, by index: where one stands
@@ -436,6 +441,10 @@ pub struct FaceLayout {
     /// How many rows of readouts it holds: what the painter splits the
     /// readouts into, so the rows drawn and the rows laid out are one count.
     pub readout_rows: u8,
+    /// The column right of a transfer face's square plot that holds its
+    /// words, top-aligned with the plot. `None` on other faces, or where
+    /// the well leaves no room.
+    pub words: Option<Rect>,
     /// True when the area is at least the kind's minimum size, so the face
     /// draws its picture; otherwise it shows its spoken line as text.
     pub fits: bool,
@@ -504,7 +513,7 @@ impl FaceLayout {
         // floor too.
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
-            Archetype::Transfer { .. } => transfer::LABEL_BAND,
+            Archetype::Transfer { ends: true, .. } => transfer::LABEL_BAND,
             _ if face.measured => FREQUENCY_BAND,
             _ => 0.0,
         };
@@ -526,12 +535,15 @@ impl FaceLayout {
             }
         }
         // A transfer plot is read by its slopes, so it is square: the same
-        // px per dB across and up, the 1:1 line at 45 degrees. The width
-        // left over goes to equal margins (module-faces.md, The level form).
+        // px per dB across and up, the 1:1 line at 45 degrees. It stands at
+        // the left, and its words at its right, one fact a line
+        // (module-faces.md, rule G8 on a transfer face).
         if matches!(face.archetype, Archetype::Transfer { .. }) && layout.plot.width > layout.plot.height {
-            let spare = layout.plot.width - layout.plot.height;
-            layout.plot.x += spare * 0.5;
             layout.plot.width = layout.plot.height;
+            let x = layout.plot.x + layout.plot.width + DARK.faces.curve.words_gap;
+            let right = layout.area.x + layout.area.width - WELL_PADDING;
+            layout.words =
+                (right > x).then(|| Rect::new(Point::new(x, layout.plot.y), Size::new(right - x, layout.plot.height)));
         }
         layout
     }
@@ -628,6 +640,7 @@ impl FaceLayout {
             plot,
             legend,
             readouts,
+            words: None,
             fits: rect.width >= min[0] && rect.height >= min[1],
             archetype: Archetype::ResponseCurve,
         }
@@ -1344,23 +1357,27 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
     };
     curve_pieces(layout, curve, width, style)
         .into_iter()
-        .map(|(from, to)| {
-            let delta = to - from;
-            let length = delta.x.hypot(delta.y) + width;
-            let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
-            Shape::new(
-                Rect::new(
-                    Point::new(centre.x - length * 0.5, centre.y - width * 0.5),
-                    Size::new(length, width),
-                ),
-                width * 0.5,
-                audio,
-                Color::TRANSPARENT,
-                0.0,
-            )
-            .turned(delta.y.atan2(delta.x))
-        })
+        .map(|(from, to)| capsule(from, to, width, audio))
         .collect()
+}
+
+/// A line from `from` to `to` as a shape, for the overlay: a turned capsule
+/// `width` wide, whose round ends reach half its width past them.
+fn capsule(from: Point, to: Point, width: f32, colour: Color) -> Shape {
+    let delta = to - from;
+    let length = delta.x.hypot(delta.y) + width;
+    let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
+    Shape::new(
+        Rect::new(
+            Point::new(centre.x - length * 0.5, centre.y - width * 0.5),
+            Size::new(length, width),
+        ),
+        width * 0.5,
+        colour,
+        Color::TRANSPARENT,
+        0.0,
+    )
+    .turned(delta.y.atan2(delta.x))
 }
 
 /// The orange dashed line through a handle, the face's height, at its

@@ -507,4 +507,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "GATE_LOW_TOP",
         "one brightness level under full, so a gate light's value says whether the gate is high: a reading, not a look",
     ),
+    // #1350: the reach on Drive's and Wave Shaper's curve.
+    behaviour(
+        "crates/kudelma-app/src/faces/transfer.rs",
+        "LEAST_REACH",
+        "the input peak under which no reach is drawn, as silence: measuring",
+    ),
 ];

@@ -633,7 +633,8 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
 /// place, as the transport moves through it; a taps face's running edge;
-/// a transfer face's level and reduction, which its dot follows; and a
+/// a transfer face's level and reduction, which its dot follows, or its
+/// reach; and a
 /// waveform's phase.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
     match draws {
@@ -643,7 +644,7 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         kudelma_core::FaceDraw::Contour(draw) => draw.place == name,
         kudelma_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
         kudelma_core::FaceDraw::Taps { edge, .. } => edge == Some(name),
-        kudelma_core::FaceDraw::Transfer(draw) => draw.level == name || draw.reduction == name,
+        kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
         _ => false,
     }

@@ -169,6 +169,18 @@ impl Style {
         with_alpha(self.roles.value, self.faces.handle.glow_alpha)
     }
 
+    /// A curve's turns drawn as one band: the Audio colour at
+    /// `faces.curve.turn_alpha` (module-faces.md, The signal form).
+    pub const fn turn_band(&self) -> Color {
+        with_alpha(self.roles.audio, self.faces.curve.turn_alpha)
+    }
+
+    /// The part of a band of turns the sound uses: the "now" white at
+    /// `faces.curve.turn_alpha` (module-faces.md, The signal form).
+    pub const fn turn_band_now(&self) -> Color {
+        with_alpha(self.faces.now, self.faces.curve.turn_alpha)
+    }
+
     /// Phase Wrap and Fold's 0 to 1 zone: the Phase colour at
     /// `faces.line.zone_alpha` (G22).
     pub const fn face_zone(&self) -> Color {

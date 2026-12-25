@@ -140,6 +140,17 @@ crate::group! {
         /// How far in from the plot's right edge a line that runs past it
         /// starts to fade out, so it reads as going on, not as cut off.
         fade: Size,
+        /// How close a curve's turns may come before they are drawn as one
+        /// band, as close stems merge: closer lines would alias into a
+        /// ragged block (module-faces.md, The signal form).
+        turn_gap: Size,
+        /// How strongly that band is filled with the curve's colour.
+        turn_alpha: Ratio,
+        /// How far a transfer face's words stand right of its square plot
+        /// (module-faces.md, rule G8, on a transfer face).
+        words_gap: Size,
+        /// How far apart the lines of those words are, one fact a line.
+        words_line: Size,
     }
 }
 

@@ -7859,6 +7859,46 @@
             "kind": "size"
           }
         }
+      },
+      "turn_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "How close a curve's turns may come before they are drawn as one band, as close stems merge: closer lines would alias into a ragged block (module-faces.md, The signal form).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "turn_alpha": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How strongly that band is filled with the curve's colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "words_gap": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "How far a transfer face's words stand right of its square plot (module-faces.md, rule G8, on a transfer face).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "words_line": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "How far apart the lines of those words are, one fact a line.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "legend": {

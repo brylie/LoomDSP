@@ -227,16 +227,16 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a transfer face: its level axis, the displays it draws, and its one-axis handles.
+    /// Checks a transfer face: its axis, the displays it draws, and its one-axis handles.
     fn check_transfer_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Transfer(draw) = face.draws else {
             return Ok(());
         };
-        let [low, high] = draw.range_db;
+        let [low, high] = draw.range;
         if !(low.is_finite() && high.is_finite() && low < high) {
-            return Err(format!("level axis {:?}: needs two ends, low then high", draw.range_db));
+            return Err(format!("level axis {:?}: needs two ends, low then high", draw.range));
         }
-        for name in [draw.level, draw.reduction] {
+        for name in draw.form.reads() {
             if !face.reads.contains(&name) {
                 return Err(format!("a transfer face draws `{name}`, so it must read it"));
             }

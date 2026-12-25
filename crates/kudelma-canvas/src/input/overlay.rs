@@ -151,6 +151,15 @@ impl CanvasModel<'_> {
                     .or_else(|| values.transfer_live(module, widget))
                 {
                     shapes.extend(crate::face::transfer::marks(layout, live, self.style));
+                    if let Some(ends) = live.reach {
+                        shapes.extend(crate::face::transfer::reach_marks(
+                            layout,
+                            value,
+                            ends,
+                            full,
+                            self.style,
+                        ));
+                    }
                 }
             }
             (

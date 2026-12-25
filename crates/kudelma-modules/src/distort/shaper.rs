@@ -4,6 +4,7 @@
 //! Tone is [`kudelma_dsp::filter::tone`]. Explainer:
 //! `docs/learn/distortion-and-aliasing.md`.
 
+use super::reach::{self, Reach};
 use crate::fade::Fading;
 use crate::fx::{OUTPUT_TOP, TONE_WORDS, output_level};
 use crate::time::MappedKnob;
@@ -152,7 +153,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     // Harmonic, a count shown only for the Harmonic curve, is a Number
     // beside the Curve it belongs to (module audit A-30).
     panel: Panel::new(15, 12, &[
-            Widget::shape(0, 0, 15, "out", "Shape", |params, x, _| shape_preview(params, x)).decoration(),
+            Widget::face(0, 0, 15, 6, &face::FACE),
             Widget::select(0, 6, "curve").wide(7),
             Widget::number(7, 6, "harmonic").wide(4),
             Widget::toggle(12, 6, "match"),
@@ -163,7 +164,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(12, 9, "output"),
         ])
     .spoken(spoken_line),
-    displays: &[],
+    displays: &[reach::DISPLAY],
     data: &[],
     roles: &[FillsRole::of(&roles::SHAPER)],
 };
@@ -180,7 +181,7 @@ fn drive_gain(drive: f32) -> f32 {
     db_to_gain(SHAPER_MOST_DB * drive)
 }
 
-/// The shape preview: `in` from -1 to 1 across, and `w` for it at the
+/// The face's curve: `in` from -1 to 1 across, and `w` for it at the
 /// current drive and bias up, from -1 to 1, clipped at the edges. It calls
 /// the same curve function as the audio.
 fn shape_preview(params: &[f32], x: f32) -> f32 {
@@ -194,17 +195,22 @@ fn shape_preview(params: &[f32], x: f32) -> f32 {
     (((w + 1.0) / 2.0) as f32).clamp(0.0, 1.0)
 }
 
-/// The tile's spoken line, until its face is built: "Wave Shaper, Saturate.
+/// The curve's name, and in Harmonic which: "Saturate", "Harmonic 3".
+fn curve_name(params: &[f32]) -> String {
+    let curve = (params[Shaper::CURVE].round().max(0.0) as usize).min(CURVES.len() - 1);
+    if curve == HARMONIC_CHOICE[0] as usize {
+        format!("Harmonic {}", params[Shaper::HARMONIC].round())
+    } else {
+        CURVES[curve].to_string()
+    }
+}
+
+/// The tile's spoken line: "Wave Shaper, Saturate.
 /// Drive +9 dB, bias 0, mix 100%." Harmonic names its harmonic, and Match
 /// off ends ", match off".
 fn spoken_line(read: &PanelRead<'_>) -> String {
     let params = read.params;
-    let curve = (params[Shaper::CURVE].round().max(0.0) as usize).min(CURVES.len() - 1);
-    let name = if curve == HARMONIC_CHOICE[0] as usize {
-        format!("Harmonic {}", params[Shaper::HARMONIC].round())
-    } else {
-        CURVES[curve].to_string()
-    };
+    let name = curve_name(params);
     let spec = |index: usize| &SHAPER.params[index];
     let drive = spec(Shaper::DRIVE).value_text(params[Shaper::DRIVE]);
     let bias = spec(Shaper::BIAS).value_text(params[Shaper::BIAS]);
@@ -281,6 +287,8 @@ struct Shaper {
     tone_coefficients: tone::Coefficients,
     /// The Tone value the coefficients are for; NaN before the first frame.
     last_tone: f32,
+    /// How far the input reaches, for the face.
+    reach: Reach,
 }
 
 impl Shaper {
@@ -316,6 +324,7 @@ impl Shaper {
             tone_filter: Tone::new(),
             tone_coefficients: tone::Coefficients::new(0.0, rate),
             last_tone: f32::NAN,
+            reach: Reach::new(rate),
         }
     }
 
@@ -351,6 +360,7 @@ impl Module for Shaper {
         let ([input], [out]) = io.split::<1, 1>();
         for i in 0..input.len() {
             let dry = kudelma_dsp::guard(input[i]);
+            self.reach.tick(dry);
             // A drive that is not a number is 0, as the table reads it.
             let drive = drive_p.at_or(i, self.drive.tick());
             let drive = if drive >= 0.0 { drive.min(1.0) } else { 0.0 };
@@ -421,8 +431,14 @@ impl Module for Shaper {
         self.dc.reset();
         self.tone_filter.reset();
         self.last_tone = f32::NAN;
+        self.reach.reset();
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.reach.value();
     }
 }
 
+mod face;
 #[cfg(test)]
 mod tests;
