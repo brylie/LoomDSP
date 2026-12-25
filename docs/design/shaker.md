@@ -69,7 +69,7 @@ The shell, from side to side with the hand, over a line that is its way. Its bea
 
 The shell is larger with Size, not to scale: its width and height run evenly from 55% of the largest at 0.6 to the whole at 1.6, so Size 1 is 73%. It grows about its middle. *Why not to scale:* at 0.6 a shell in proportion leaves too little room for 40 beads. The beads keep one size at every Size, so a large shell looks roomy.
 
-The handle is Size's. Its dot stands where the shell's right edge is with the hand in the middle, and the shell moves past it. It has no dashed line: the shell's edge marks the place, and a line would cross the corner words. Dragged left or right, it keeps under the pointer, and the shell holds in the middle while it is dragged. *Why the dot stays:* the hand moves the shell far to each side, and a dot that rode on it could not be caught. The readout is Size's, "Size 1.00".
+The handle is Size's. Its dot stands where the shell's right edge is with the hand in the middle, and the shell moves past it. It has no dashed line: the shell's edge marks the place, and a line would cross the corner words. Dragged left or right, it keeps under the pointer, and the shell holds in the middle while it is dragged. *Why the dot stays:* the hand moves the shell far to each side, and a dot that rode on it could not be caught. The readout is Size's, "Size 1.00". The dot is drawn over the shell, whole, at rest and while it plays. A modulated Size grows and shrinks the shell as it plays, while the dot and the readout stay at the knob's value.
 
 The words at the top right are how long the beads take to settle, "Settles 140 ms".
 

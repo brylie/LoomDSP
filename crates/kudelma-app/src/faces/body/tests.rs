@@ -501,3 +501,24 @@ fn a_bells_line_says_its_beat_then_how_long_it_rings() {
     assert!(line.starts_with("Bells body, Tubular bells instrument."), "{line}");
     assert!(beats < tick && tick < rings, "{line}");
 }
+
+/// A modulated Size gives the shell the size it plays, while the set size
+/// stays the handle's; with the played Size at the knob's, or on a drum,
+/// there is none (module-faces.md, The body form, A shaken shell).
+#[test]
+fn a_shell_plays_at_its_modulated_size() {
+    use kudelma_modules::acoustic::DRUM;
+    let (controller, id) = one(&SHAKER);
+    let node = controller.graph().node(id).unwrap();
+    let face = SHAKER.face().unwrap().1;
+    let size = kudelma_core::param_index!(SHAKER, "size");
+    let mut live = node.params.clone();
+    assert_eq!(played_size(face, node, &live), None, "at the knob's Size");
+    live[size] = 1.6;
+    assert_eq!(played_size(face, node, &live), Some(100));
+    live[size] = 0.6;
+    assert_eq!(played_size(face, node, &live), Some(55));
+    let (controller, id) = one(&DRUM);
+    let node = controller.graph().node(id).unwrap();
+    assert_eq!(played_size(DRUM.face().unwrap().1, node, &node.params), None);
+}

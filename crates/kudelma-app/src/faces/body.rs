@@ -219,6 +219,22 @@ fn place_track(
         .collect()
 }
 
+/// On a shaken shell, the size it plays at `live`, the parameters it plays
+/// now, in percent of the largest, while that differs from the set one;
+/// `None` on any other body, and where the two are one, so the overlay draws
+/// the set size (module-faces.md, The body form, A shaken shell).
+pub(crate) fn played_size(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<u8> {
+    let FaceDraw::Body { shape: of, .. } = face.draws else {
+        return None;
+    };
+    let (kudelma_core::BodyShape::Shell { size: set, .. }, kudelma_core::BodyShape::Shell { size: now, .. }) =
+        (of(&node.params), of(live))
+    else {
+        return None;
+    };
+    (now != set).then_some(now)
+}
+
 /// On a bell, how many times a second its slowest pair beats at the Beats of
 /// `live`, the parameters it plays now, while that differs from the set rate
 /// by more than a thousandth; `None` on any other body, and where the two are

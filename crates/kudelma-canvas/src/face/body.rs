@@ -104,6 +104,10 @@ pub struct BodyLive {
     /// over the set beat line; `None` with nothing modulated, or where the two
     /// are one (module-faces.md, The bells form, The beat).
     pub played: Option<f32>,
+    /// On a shaken shell whose Size is modulated, the size it plays now, in
+    /// percent of the largest, which the overlay draws in place of the set
+    /// one; `None` with nothing modulated. The handle stays at the set size.
+    pub size: Option<u8>,
 }
 
 /// A shaken shell: half its width and height, its middle's height, and how far the
@@ -409,7 +413,7 @@ fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> 
     } else {
         0.0
     };
-    let at = shell(plot, live.moves.unwrap_or(0.5), size);
+    let at = shell(plot, live.moves.unwrap_or(0.5), live.size.unwrap_or(size));
     let mut shapes = vec![Shape::new(
         at,
         at.height * 0.5,
@@ -505,7 +509,13 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         return shapes;
     }
     if picture.shape.is_moved() {
-        return moved_marks(layout.plot, picture.shape, live, style);
+        let mut shapes = moved_marks(layout.plot, picture.shape, live, style);
+        // The shell is filled, so its handle is drawn again over it, and a
+        // player can take hold of Size while it plays.
+        if full {
+            shapes.extend(super::handle_marks(layout, value, style));
+        }
+        return shapes;
     }
     let reach = widest(layout.plot, picture.shape) * live.swing.clamp(0.0, 1.0);
     // A swing thinner than the body's line is hidden by it.
