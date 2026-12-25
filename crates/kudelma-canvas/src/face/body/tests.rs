@@ -299,6 +299,7 @@ fn a_string_opens_from_its_bridge() {
     assert!(top < layout().plot.height * 0.4);
 }
 
+mod plates;
 mod plucked;
 mod shell;
 mod skin;

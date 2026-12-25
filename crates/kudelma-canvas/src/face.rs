@@ -696,6 +696,19 @@ impl FaceLayout {
     /// [`Self::handle_point`] across, so a handle with a track stays under
     /// the pointer.
     pub fn handle_share(&self, x: f32) -> f32 {
+        self.handle_share_along(x)
+    }
+
+    /// Where `y`, a height in the world, stands along the axis that an
+    /// upright handle's `y` is read on: a share of the plot's height from
+    /// its bottom. The inverse of [`Self::at`] up, so an upright handle with
+    /// a track stays under the pointer, as a hi-hat's top plate does.
+    pub fn handle_share_up(&self, y: f32) -> f32 {
+        (self.plot.y + self.plot.height - y) / self.plot.height.max(f32::EPSILON)
+    }
+
+    /// [`Self::handle_share`]'s working.
+    fn handle_share_along(&self, x: f32) -> f32 {
         let (from, width) = match self.archetype {
             Archetype::Body { round: true } => body::handle_span(self),
             _ => (self.plot.x, self.plot.width),
@@ -1141,10 +1154,11 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
     // on its curve, a wave's on its cycle, a bell's Beats on its beat line
-    // (module-faces.md, The bells form), a shell's Size on its edge, and a
-    // lifted one has its own line.
+    // (module-faces.md, The bells form), a shell's Size on its edge, a
+    // hi-hat's Pedal on its top plate, and a lifted one has its own line.
     let bell = matches!(&value.picture, FacePicture::Body(picture)
-        if picture.bells.is_some() || matches!(picture.shape, body::BodyShape::Shell { .. }));
+        if picture.bells.is_some()
+            || matches!(picture.shape, body::BodyShape::Shell { .. } | body::BodyShape::Plates { .. }));
     let lined = !matches!(
         value.picture,
         FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)

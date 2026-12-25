@@ -229,6 +229,7 @@ fn the_built_faces_match_their_archetype() {
         (acoustic::BARS.id, Body),
         (acoustic::BELLS.id, Body),
         (acoustic::DRUM.id, Body),
+        (acoustic::CYMBAL.id, Body),
         (acoustic::SHAKER.id, Body),
         (acoustic::BOWED_STRING.id, Body),
         (acoustic::STRING_SECTION.id, Body),

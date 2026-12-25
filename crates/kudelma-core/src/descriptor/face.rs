@@ -810,6 +810,8 @@ pub enum BodyWords {
     Says(&'static str),
     /// A number of something: "8 players".
     Counts(u8, &'static str),
+    /// No words: the readout says what matters, as a hi-hat's "Closed".
+    Nothing,
 }
 
 /// What rings on a body face: its outline, and how it swings.
@@ -845,6 +847,11 @@ pub enum BodyShape {
         weight: u8,
         /// Whether a bow has ends, and turns there.
         turns: bool,
+    },
+    /// Two plates on a rod, seen from the side, which a foot opens and closes.
+    Plates {
+        /// The gap between them, in percent of the widest: 0 is closed.
+        gap: u8,
     },
 }
 

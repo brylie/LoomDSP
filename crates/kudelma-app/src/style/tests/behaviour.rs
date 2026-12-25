@@ -496,6 +496,31 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "a drum's skin's radius, as a share of the plot's shorter side: the picture's own shape, not a size in px",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "HALF",
+        "half a hi-hat plate's width, as a share of the plot's: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "RIM",
+        "where a hi-hat plate's right rim stands, as a share of the plot's width: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "LOW",
+        "how far down a hi-hat's bottom plate stands, as a share of the plot's height: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "OPEN",
+        "a hi-hat's widest gap, as a share of the plot's height: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "REACH",
+        "how far a hi-hat plate's swing reaches, as a share of the plot's height: how the picture moves, not a size in px",
+    ),
+    behaviour(
         "crates/kudelma-app/src/scene/face_fill.rs",
         "HELD_BEND",
         "how deep a plucked string's bend holds with motion reduced, as a share of its deepest: how the picture moves, not a size in px",

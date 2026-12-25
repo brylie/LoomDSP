@@ -1391,6 +1391,75 @@ fn a_body_glows_with_a_parameter_it_has() {
     assert!(HAS.draws == HAS.draws && HAS.draws != LACKS.draws);
 }
 
+/// A body face has one handle at most, along the body or a level, and never
+/// one with a second axis.
+#[test]
+fn a_body_has_one_handle_on_one_axis() {
+    static READS: [DisplaySpec; 2] = [
+        DisplaySpec {
+            name: "swing",
+            label: "Swing",
+            description: "How it moves.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "rings",
+            label: "Rings",
+            description: "How long it rings.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ];
+    const fn body(handles: &'static [Handle]) -> FaceSpec {
+        FaceSpec {
+            kind: FaceKind::Body,
+            handles,
+            reads: &["swing", "rings"],
+            draws: FaceDraw::Body {
+                shape: |_| crate::BodyShape::String,
+                place: |_| 0.5,
+                glow: None,
+                swing: "swing",
+                rings: "rings",
+                rattle: None,
+                moves: None,
+                hardness: None,
+                words: |_| crate::BodyWords::Time("Rings"),
+                tones: None,
+            },
+            ..FACE
+        }
+    }
+    static ALONG: FaceSpec = body(&[Handle::along("gain")]);
+    static LEVEL: FaceSpec = body(&[Handle::level("gain")]);
+    static BOTH: FaceSpec = body(&[Handle::both("gain", "cutoff")]);
+    static TWO: FaceSpec = body(&[Handle::along("gain"), Handle::level("cutoff")]);
+    static GAINS: [ParamSpec; 2] = [GAIN, CUTOFF];
+    let check = |face: &'static FaceSpec| {
+        let widgets: &'static [Widget] = Box::leak(Box::new([
+            Widget::face(0, 0, 8, 4, face),
+            Widget::knob(0, 4, "gain"),
+            Widget::knob(4, 4, "cutoff"),
+        ]));
+        ModuleDescriptor {
+            params: &GAINS,
+            panel: Panel::new(15, 7, widgets),
+            displays: &READS,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&ALONG), Ok(()));
+    assert_eq!(check(&LEVEL), Ok(()));
+    for refused in [&BOTH, &TWO] {
+        let error = check(refused).unwrap_err();
+        assert!(error.contains("one handle at most, on one axis"), "{error}");
+    }
+}
+
 /// An empty contour, for the title band tests.
 fn no_contour(_: &[f32]) -> crate::descriptor::Contour {
     crate::descriptor::Contour::new(1.0)

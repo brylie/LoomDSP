@@ -144,3 +144,62 @@ fn a_track_reads_between_its_places() {
     assert_eq!(along_track(&track, 0.5), Some(1.0));
     assert_eq!(along_track(&[], 0.5), None);
 }
+
+/// An upright handle's track is read up the plot: a drag up or down sets the
+/// track's value at the handle's height plus how far the pointer has moved up,
+/// and a move sideways sets nothing, as a hi-hat's top plate follows the
+/// pointer (module-faces.md, The body form, Two plates).
+#[test]
+fn an_upright_tracked_handle_stays_under_the_pointer() {
+    let place = HandlePlace {
+        x: 0.5,
+        y: 0.4,
+        shown: true,
+        lifted: None,
+    };
+    let upright = HandleView {
+        upright: true,
+        ..handle(1, None)
+    };
+    let scene = Scene::new(vec![face_module(vec![upright])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = tracked(place);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let now = Instant::now();
+    let at = state.camera.to_screen(layout.handle_centre(place));
+    drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    assert!(set(&drive(&canvas, &mut state, &press, at, now)).is_empty());
+    let zoom = state.camera.to_screen(Point::new(0.0, 1.0)).y - state.camera.to_screen(Point::ORIGIN).y;
+    let sideways = Point::new(at.x + 30.0, at.y);
+    assert!(
+        set(&drive(
+            &canvas,
+            &mut state,
+            &Event::Pointer(PointerEvent::Moved),
+            sideways,
+            now
+        ))
+        .is_empty()
+    );
+    for share in [0.2f32, -0.3, 0.1] {
+        // Up the plot is up the screen.
+        let to = Point::new(at.x, at.y - share * layout.plot.height * zoom);
+        let changes = set(&drive(
+            &canvas,
+            &mut state,
+            &Event::Pointer(PointerEvent::Moved),
+            to,
+            now,
+        ));
+        let want = along_track(&track(), place.y + share).unwrap();
+        assert_eq!(changes.len(), 1, "{share}: {changes:?}");
+        assert!(
+            (changes[0].1 - want).abs() < 1e-4,
+            "{share}: {} for {want}",
+            changes[0].1
+        );
+    }
+}

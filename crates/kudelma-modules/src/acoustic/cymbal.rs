@@ -5,9 +5,9 @@
 
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index,
-    param_index,
+    BodyShape, BodyWords, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle,
+    Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
+    PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
 };
 use kudelma_dsp::cymbals::{Cymbal as Plates, Instrument, Settings};
 
@@ -21,6 +21,39 @@ use crate::rand::{Streams, seed_from, seed_param};
 fn instrument_of(value: f32) -> Instrument {
     Instrument::ALL[(value.round() as usize).min(Instrument::ALL.len() - 1)]
 }
+
+/// The plates' swing after the hardest stroke the knobs allow: velocity 1 on
+/// the open hat at the smallest Size, struck in the middle, measured over
+/// Size, Position, Ring and seeds. The display is the root of the swing's
+/// share of it, so the loudest reaches 1 and nothing clamps, while the
+/// default stroke (about 0.12) shows at 0.5 and the largest plate (about
+/// 0.025) at 0.23: louder is always wider, and a fading ring shrinks
+/// smoothly to nothing.
+const LOUDEST_SWING: f32 = 0.48;
+
+/// The two plates, the gap the foot leaves between them, and the swing
+/// (cymbal.md, Face). The top plate is Pedal's handle.
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Body,
+    handles: &[Handle::level("pedal")],
+    reads: &["swing", "pedal"],
+    mode: Some("instrument"),
+    draws: FaceDraw::Body {
+        shape: |params| BodyShape::Plates {
+            gap: ((1.0 - params[Cymbal::PEDAL].clamp(0.0, 1.0)) * 100.0).round() as u8,
+        },
+        place: |params| params[Cymbal::PEDAL],
+        glow: None,
+        swing: "swing",
+        // A hi-hat shows no ring time: its words are none.
+        rings: "swing",
+        rattle: None,
+        moves: Some("pedal"),
+        hardness: None,
+        words: |_| BodyWords::Nothing,
+        tones: None,
+    },
+};
 
 /// `core.acoustic.cymbal` (MT-ACOUS-13): struck plates, one for each voice.
 pub static CYMBAL: ModuleDescriptor = ModuleDescriptor {
@@ -148,22 +181,23 @@ pub static CYMBAL: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Cymbal::new(config))),
     panel: Panel::new(
         15,
-        6,
+        12,
         &[
-            Widget::select(0, 0, "instrument").wide(5),
-            Widget::number(10, 0, "seed"),
-            Widget::knob(0, 3, "position"),
-            Widget::knob(3, 3, "pedal"),
-            Widget::knob(6, 3, "ring"),
-            Widget::knob(9, 3, "size"),
-            Widget::knob(12, 3, "variation"),
+            Widget::face(0, 0, 15, 6, &FACE),
+            Widget::select(0, 6, "instrument").wide(5),
+            Widget::number(10, 6, "seed"),
+            Widget::knob(0, 9, "position"),
+            Widget::knob(3, 9, "pedal"),
+            Widget::knob(6, 9, "ring"),
+            Widget::knob(9, 9, "size"),
+            Widget::knob(12, 9, "variation"),
         ],
     ),
     displays: &[
         DisplaySpec {
             name: "swing",
             label: "Swing",
-            description: "How far the plates swing now, from 0 at rest to 1 for a hard stroke.",
+            description: "The square root of how far the plates swing now, from 0 at rest to 1 for the hardest stroke, so a quiet stroke shows too.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
             text: None,
@@ -172,6 +206,15 @@ pub static CYMBAL: ModuleDescriptor = ModuleDescriptor {
             name: "sizzle",
             label: "Sizzle",
             description: "How loud the plates hiss against each other now, from 0 to 1.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "pedal",
+            label: "Pedal",
+            description: "The foot the plates follow now, from the cable or the knob: 0 is up and open, 1 is down \
+                          and closed.",
             kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
             text: None,
@@ -208,6 +251,9 @@ struct Cymbal {
     variation: f32,
     /// The controls that act at once.
     knobs: Knobs<2>,
+    /// The foot in the last frame, from the cable or the knob: a display
+    /// value, which the face's gap shows.
+    pedal: f32,
     /// The knob's seed, the seed in use, and the copy it was taken for.
     seed: u32,
     active: u32,
@@ -238,6 +284,7 @@ impl Cymbal {
             size: default(Self::SIZE),
             variation: default(Self::VARIATION),
             knobs: Knobs::new(CYMBAL.params, [Self::PEDAL, Self::RING], config.sample_rate),
+            pedal: default(Self::PEDAL),
             seed,
             active: seed,
             channel: 0,
@@ -267,6 +314,7 @@ impl Module for Cymbal {
         self.size = other.size;
         self.variation = other.variation;
         self.knobs = other.knobs;
+        self.pedal = other.pedal;
         self.seed = other.seed;
         self.active = other.active;
         self.channel = other.channel;
@@ -306,6 +354,7 @@ impl Module for Cymbal {
             } else {
                 1.0
             };
+            self.pedal = pedal;
             let mut place = position;
             let stroke = self.gate.rising(gate[i]).then(|| {
                 let aimed = Stroke {
@@ -350,11 +399,13 @@ impl Module for Cymbal {
         self.knobs.gliding(index)
     }
 
-    /// How far the plates swing and how loud they sizzle.
+    /// How far the plates swing, as a root of their share of the loudest
+    /// swing, how loud they sizzle, and the foot they follow.
     fn displays(&self, values: &mut [f32]) {
-        if let [swing, sizzle] = values {
-            *swing = self.plates.swing().min(1.0);
+        if let [swing, sizzle, pedal] = values {
+            *swing = (self.plates.swing() / LOUDEST_SWING).sqrt().min(1.0);
             *sizzle = self.plates.sizzles();
+            *pedal = self.pedal;
         }
     }
 
@@ -365,6 +416,8 @@ impl Module for Cymbal {
         self.hand = Hand::new(word(self.active, self.channel, HAND));
         self.gate.reset();
         self.knobs.settle();
+        // As a new instance's, until the next frame reads the foot.
+        self.pedal = CYMBAL.params[Self::PEDAL].default;
     }
 }
 

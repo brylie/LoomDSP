@@ -148,7 +148,8 @@ pub(super) fn fill_body(
     (reaches, source): (&Reaches, &mut LiveSource<'_>),
 ) {
     let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
-    let face_value = crate::faces::body::value(node.descriptor, face, node);
+    let fed = |input: &str| crate::faces::is_fed(controller.graph(), id, node.descriptor, input);
+    let face_value = crate::faces::body::value_fed(node.descriptor, face, node, &fed);
     let plucked = matches!(&face_value.picture, kudelma_canvas::FacePicture::Body(body)
         if body.shape == kudelma_canvas::BodyShape::String);
     let corner = crate::faces::body::corner(face, node, now);

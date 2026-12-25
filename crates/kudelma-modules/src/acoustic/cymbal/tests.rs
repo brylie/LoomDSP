@@ -110,3 +110,68 @@ fn no_variation_moves_nothing() {
         assert_eq!(hand.stroke(0.0, aimed), aimed);
     }
 }
+
+/// The face's gap reads the foot in use: the cable's when one is in Pedal,
+/// else the knob's (cymbal.md, Face).
+#[test]
+fn the_pedal_display_is_the_foot_in_use() {
+    let shown = |module: &dyn kudelma_core::Module| {
+        let mut values = [0.0; 3];
+        module.displays(&mut values);
+        values[2]
+    };
+    let frames = 4096;
+    let (gate, velocity) = (vec![0.0; frames], vec![1.0; frames]);
+    let mut knob = make(&CYMBAL, &[(Cymbal::PEDAL, 0.3)]);
+    play_default_pedal(knob.as_mut(), &gate, &velocity);
+    assert!((shown(knob.as_ref()) - 0.3).abs() < 1e-3, "{}", shown(knob.as_ref()));
+    let mut cabled = make(&CYMBAL, &[(Cymbal::PEDAL, 0.3)]);
+    play(cabled.as_mut(), 256, &[&gate, &velocity, &vec![0.8; frames]], 1);
+    assert!(
+        (shown(cabled.as_ref()) - 0.8).abs() < 1e-6,
+        "{}",
+        shown(cabled.as_ref())
+    );
+}
+
+/// The face's gap is the knob's foot: closed at 100%, widest at 0%.
+#[test]
+fn the_face_draws_the_knobs_gap() {
+    let Some((_, face)) = CYMBAL.face() else {
+        panic!("a face");
+    };
+    let FaceDraw::Body { shape, .. } = face.draws else {
+        panic!("a body");
+    };
+    let mut params: Vec<f32> = CYMBAL.params.iter().map(|p| p.default).collect();
+    for (pedal, gap) in [(1.0, 0), (0.7, 30), (0.0, 100)] {
+        params[Cymbal::PEDAL] = pedal;
+        assert_eq!(shape(&params), BodyShape::Plates { gap }, "Pedal {pedal}");
+    }
+}
+
+/// A hard stroke on the open hat shows a swing the face can draw: at least
+/// 0.4 at the default settings and 0.15 at the largest Size, never past 1,
+/// so the band cannot fade from the picture again (cymbal.md, Face).
+#[test]
+fn a_hard_open_stroke_swings_visibly() {
+    let peak = |size: f32| {
+        let mut module = make(&CYMBAL, &[(Cymbal::PEDAL, 0.0), (Cymbal::SIZE, size)]);
+        let mut peak = 0.0_f32;
+        for block in 0..100 {
+            let mut gate = vec![1.0; 64];
+            if block == 0 {
+                gate[0] = 0.0;
+            }
+            play_default_pedal(module.as_mut(), &gate, &[1.0; 64]);
+            let mut values = [0.0; 3];
+            module.displays(&mut values);
+            peak = peak.max(values[0]);
+        }
+        peak
+    };
+    let (default, largest) = (peak(1.0), peak(1.6));
+    assert!((0.4..=1.0).contains(&default), "the default stroke: {default}");
+    assert!((0.15..=1.0).contains(&largest), "the largest plate: {largest}");
+    assert!(largest < default, "a bigger plate swings less");
+}

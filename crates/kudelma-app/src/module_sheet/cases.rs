@@ -522,11 +522,19 @@ const DRUM: &[Case] = &[
     Case::of("Struck: in the middle", &[("position", Number(1.0))]).driven(),
 ];
 
-/// The hi-hat closed, half open, and open.
+/// The hi-hat closed, half open, and open: at rest, where the knob is the foot
+/// and its handle shows, and struck while it rings, the knob still the foot.
+/// Last, a cable in Pedal at half, which hides the handle.
 const CYMBAL: &[Case] = &[
-    Case::of("Closed", &[("pedal", Number(1.0))]).driven(),
-    Case::of("Half open", &[("pedal", Number(0.6))]).driven(),
-    Case::of("Open", &[("pedal", Number(0.0))]).driven(),
+    Case::of("At rest: closed", &[("pedal", Number(1.0))]),
+    Case::of("At rest: halfway", &[("pedal", Number(0.5))]),
+    Case::of("At rest: open", &[("pedal", Number(0.0))]),
+    Case::of("Struck: closed", &[("pedal", Number(1.0))]).driven(),
+    Case::of("Struck: half open", &[("pedal", Number(0.6))]).driven(),
+    Case::of("Struck: open", &[("pedal", Number(0.0))]).driven(),
+    Case::of("Struck: a cable in Pedal at half", &[])
+        .driven()
+        .holding("pedal", 0.5),
 ];
 
 /// The fewest and the most beads.

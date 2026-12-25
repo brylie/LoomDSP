@@ -273,6 +273,7 @@ fn only_a_handle_has_a_readout_row() {
         crate::faces::view(module, face, 12, 6, &values).readout_rows
     };
     assert_eq!(rows(&SHAKER, 0.0), 1, "a shaker's Size");
+    assert_eq!(rows(&kudelma_modules::acoustic::CYMBAL, 0.0), 1, "a hi-hat's Pedal");
     assert_eq!(rows(&BARS, 0.0), 1, "a marimba");
     assert_eq!(rows(&BARS, 5.0), 0, "a kalimba");
     assert_eq!(rows(&BELLS, 0.0), 0, "tubular bells");
@@ -521,4 +522,111 @@ fn a_shell_plays_at_its_modulated_size() {
     let (controller, id) = one(&DRUM);
     let node = controller.graph().node(id).unwrap();
     assert_eq!(played_size(DRUM.face().unwrap().1, node, &node.params), None);
+}
+
+/// A hi-hat's readout names Pedal's ends, its handle falls, and a cable in
+/// Pedal hides the handle and empties the readout, while the row stays
+/// (module-faces.md, The body form, Two plates).
+#[test]
+fn a_hi_hats_pedal_says_its_ends_and_hides_under_a_cable() {
+    use kudelma_modules::acoustic::CYMBAL;
+    let face = CYMBAL.face().unwrap().1;
+    let pedal = param!(CYMBAL, "pedal");
+    let (mut controller, id) = one(&CYMBAL);
+    // Just inside an end, where the number reads as the end, the end is named.
+    for (at, said) in [
+        (1.0, "100%  Closed"),
+        (0.999, "100%  Closed"),
+        (0.7, "70%"),
+        (0.001, "0%  Open"),
+        (0.0, "0%  Open"),
+    ] {
+        controller.set(id, pedal, at).unwrap();
+        let shown = value(&CYMBAL, face, controller.graph().node(id).unwrap());
+        assert_eq!(shown.readouts, vec![("Pedal".to_string(), said.to_string())]);
+        assert_eq!(shown.falls, vec![true]);
+        assert!(shown.handles[0].shown);
+    }
+    let node = controller.graph().node(id).unwrap();
+    let cabled = value_fed(&CYMBAL, face, node, &|input| input == "pedal");
+    assert!(!cabled.handles[0].shown, "a handle under a cable");
+    assert_eq!(cabled.readouts, vec![(String::new(), String::new())]);
+    assert!(!cabled.line.contains("Pedal"), "{}", cabled.line);
+    let values: Vec<f32> = CYMBAL.params.iter().map(|spec| spec.default).collect();
+    assert_eq!(
+        crate::faces::view(&CYMBAL, face, 15, 6, &values).readout_rows,
+        1,
+        "the row stays"
+    );
+}
+
+/// In the app, a cable into a hi-hat's Pedal hides its handle, empties its
+/// readout and drops Pedal from the spoken line; taken out, the handle is back
+/// (module-faces.md, The body form, Two plates).
+#[test]
+fn a_cable_in_pedal_hides_the_hi_hats_handle() {
+    use kudelma_modules::acoustic::CYMBAL;
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let cymbal = c.add_module(&CYMBAL).unwrap();
+    let lfo = c.add_module(&kudelma_modules::lfo::LFO).unwrap();
+    app.commit();
+    let widget = CYMBAL
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .unwrap();
+    let face = |app: &mut crate::App| {
+        let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(
+            vec![cymbal.0],
+        )));
+        app.process(64);
+        app.session
+            .values
+            .get(cymbal.0, widget)
+            .and_then(|v| v.face.clone())
+            .expect("a face")
+    };
+    let free = face(&mut app);
+    assert!(free.handles[0].shown);
+    assert_eq!(free.readouts[0].0, "Pedal");
+    assert!(!free.tracks[0].is_empty(), "the plate follows the pointer");
+    app.session
+        .controller
+        .connect_named(lfo, "out", cymbal, "pedal")
+        .unwrap();
+    app.commit();
+    let cabled = face(&mut app);
+    assert!(!cabled.handles[0].shown, "a handle under a cable");
+    assert_eq!(
+        cabled.readouts,
+        vec![(String::new(), String::new())],
+        "the row stays, empty"
+    );
+    assert!(!cabled.line.contains("Pedal"), "{}", cabled.line);
+    let pedal = kudelma_core::InputRef {
+        module: cymbal,
+        port: kudelma_core::input_index!(CYMBAL, "pedal"),
+    };
+    app.session.controller.disconnect(pedal).unwrap();
+    app.commit();
+    assert!(face(&mut app).handles[0].shown, "out again, the handle is back");
+}
+
+/// A hi-hat's track reads up the plot: the top plate's height at a Pedal gives
+/// that Pedal back, so the plate stays under the pointer.
+#[test]
+fn a_hi_hats_plate_stays_under_the_pointer() {
+    use kudelma_modules::acoustic::CYMBAL;
+    let face = CYMBAL.face().unwrap().1;
+    let (controller, id) = one(&CYMBAL);
+    let shown = value(&CYMBAL, face, controller.graph().node(id).unwrap());
+    let track = &shown.tracks[0];
+    for pedal in [0.1f32, 0.3, 0.7, 0.9] {
+        let height = kudelma_canvas::body_handle_place(kudelma_canvas::BodyShape::Plates { gap: 0 }, pedal, true).y;
+        // The track's knob position nearest that height, as a drag reads it.
+        let got = track[(height * (track.len() - 1) as f32).round() as usize];
+        assert!((got - pedal).abs() < 0.01, "Pedal {pedal}: {got}");
+    }
 }

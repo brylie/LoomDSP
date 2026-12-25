@@ -6,6 +6,7 @@
 use super::MODULE;
 use kudelma_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use kudelma_modules::{
+    acoustic::CYMBAL,
     chaos,
     clock::{CLOCK, START_RESET},
     display, gate,
@@ -219,8 +220,13 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// The Oscillator keeps its own phase, so the pitch source plays it and its
 /// face names the note: a phase cable would leave it no pitch of its own
 /// (module-faces.md, The Waveform face).
+/// The Cymbal's Pedal keeps its normal, the knob: a cable there replaces the
+/// knob, so each case's foot would be the cable's, and the cases would show
+/// one picture under different names.
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
-    if descriptor.id == phys::BOUNCE.id {
+    if descriptor.id == CYMBAL.id {
+        input.name != "pedal"
+    } else if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
     } else if descriptor.id == phys::PENDULUM.id {
         input.name != "release"
