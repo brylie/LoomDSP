@@ -174,7 +174,7 @@ fn a_high_bit_past_the_count_still_lights() {
     assert_eq!(words, "Code 40: bits 4 and 6 high.");
 }
 
-/// Note Values holding C, E and G lights those three keys and no others,
+/// Notes to Gates holding C, E and G lights those three keys and no others,
 /// and the spoken line names them, commas between, so a screen reader
 /// pauses; with nothing held it says so (module-faces.md, The lamp column,
 /// Keys; modulation-sources.md, Note values).
@@ -206,7 +206,7 @@ fn the_key_column_has_twelve_keys_and_no_count() {
         panic!("a lamp picture");
     };
     assert_eq!((picture.cells, picture.rows, picture.keys), (12, 12, true));
-    assert_eq!(value.line, "Note Values key column.");
+    assert_eq!(value.line, "Notes to Gates key column.");
     let FaceDraw::Lamps(draw) = face.draws else {
         panic!("a lamp column");
     };

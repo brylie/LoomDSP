@@ -1,26 +1,26 @@
 # Filters Specification
 
-Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`MT-FILTER-04`), the Comb Filter (`MT-FILTER-05`), the Low-Pass Gate (`MT-FILTER-06`), Formant (`MT-FILTER-08`), the Filter Bank (`MT-FILTER-09`), the Hilbert Pair (`MT-FILTER-10`), the Biquad (`MT-FILTER-11`), and the All-Pass Stage (`MT-FILTER-12`).
+Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`MT-FILTER-04`), the Comb Filter (`MT-FILTER-05`), the Low-Pass Gate (`MT-FILTER-06`), Formant (`MT-FILTER-08`), the Filter Bank (`MT-FILTER-09`), the Quarter-Cycle Pair (`MT-FILTER-10`), the Biquad (`MT-FILTER-11`), and the All-Pass Stage (`MT-FILTER-12`).
 
 - **Status:** Agreed, M3 (navigator, 2026-12-08). The answers to the review's questions are under [Decisions](#decisions).
-- **Requirements:** FR-LIB-03 (filters), FR-LIB-15 (comb, all-pass, and resonator filters). The Low-Pass Gate, Formant, the Hilbert Pair, and the Biquad are new catalogue entries.
+- **Requirements:** FR-LIB-03 (filters), FR-LIB-15 (comb, all-pass, and resonator filters). The Low-Pass Gate, Formant, the Quarter-Cycle Pair, and the Biquad are new catalogue entries.
 - **Background:** [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md). [Poles, zeros, and the biquad](../learn/poles-and-zeros.md). [Formants](../learn/formants.md).
 - **Prior art:** analogue synthesizer filters, the low-pass gates of West Coast synthesis, vocoders' filter banks, and frequency shifters, and the formant filters of speech synthesis, named only to explain an idea. Each module is designed from its purpose and the sources under [Sources](#sources).
 - **Code:** the algorithms are in `kudelma_dsp::filter` (`crates/kudelma-dsp/src/filter/`): `butterworth.rs` (the Slope Filter's sections), `comb.rs`, `hilbert.rs`, and `biquad.rs`. Formant's peaks are `kudelma_dsp::filter::eq`'s matched bell, the EQ's own section. The all-pass outputs are methods on the existing `svf::Outputs` and `one_pole::Outputs`. The modules are in `crates/kudelma-modules/src/filter/`, one file each. The fade between two settings that several modules share is `crates/kudelma-modules/src/fade.rs`.
 
 ## Goal
 
-> I want a steeper low-pass than the SVF, so I add a Slope Filter at 48 dB per octave. A Comb Filter tuned to the note turns noise into a plucked string. A Low-Pass Gate struck by a trigger gives a woody, decaying pluck. Four All-Pass Stages and an LFO make a phaser. A Filter Bank tuned to the patch scale makes a drone ring in key. Formant gives a saw the colour of an "ah", and an LFO on its center makes it say "wah". The Hilbert Pair and two sines shift a guitar by 7 Hz. And when I read a filter recipe in a book, I type its five numbers into a Biquad.
+> I want a steeper low-pass than the Multimode Filter, so I add a Slope Filter at 48 dB per octave. A Comb Filter tuned to the note turns noise into a plucked string. A Low-Pass Gate struck by a trigger gives a woody, decaying pluck. Four All-Pass Stages and an LFO make a phaser. A Filter Bank tuned to the patch scale makes a drone ring in key. Formant gives a saw the colour of an "ah", and an LFO on its centre makes it say "wah". The Quarter-Cycle Pair and two sines shift a guitar by 7 Hz. And when I read a filter recipe in a book, I type its five numbers into a Biquad.
 
 ## Rules for all seven
 
-1. **Every filter is a bilinear transform with pre-warping** (Zavalishin, the trapezoidal integrator and the SVF, as `svf.rs` cites), except the Comb Filter and the Biquad, whose structures are their definitions. So each filter is stable while its frequency moves at audio rate, and its tuned frequency lands where the knob says.
-2. **Frequencies are clamped to 5 Hz and to `0.45 × f_s`**, as Ladder and Crossover are, and a NaN frequency reads 1 kHz for that frame, as the SVF does. *Why 0.45:* above it the warped prototype climbs steeply and a small cutoff change moves the response a lot ([Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)).
-3. **A frequency's jack adds pitch, 0.1 per octave**, so `f = knob × 2^(10 × jack)`, as the SVF's `cutoff` input does.
+1. **Every filter is a bilinear transform with pre-warping** (Zavalishin, the trapezoidal integrator and the Multimode Filter, as `svf.rs` cites), except the Comb Filter and the Biquad, whose structures are their definitions. So each filter is stable while its frequency moves at audio rate, and its tuned frequency lands where the knob says.
+2. **Frequencies are clamped to 5 Hz and to `0.45 × f_s`**, as Ladder and Crossover are, and a NaN frequency reads 1 kHz for that frame, as the Multimode Filter does. *Why 0.45:* above it the warped prototype climbs steeply and a small cutoff change moves the response a lot ([Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)).
+3. **A frequency's jack adds pitch, 0.1 per octave**, so `f = knob × 2^(10 × jack)`, as the Multimode Filter's `cutoff` input does.
 4. **Mono code, stereo by copies.** Audio inputs are `Channels::PerChannel`, and every other input is `Channels::Downmix`. Each copy has its own state.
-5. **Non-finite input is replaced by 0 for that frame,** and a non-finite value that reaches a filter's state clears that state, as `tests/non_finite.rs` asks. The Hilbert Pair and the Filter Bank (and the All-Pass, [delay, rule 12](delay.md#rules)) extend the shared input guard (`kudelma_dsp::guard`, which holds a finite input at 300 dB) for their long-ringing linear filters: they hold their audio input to ±1000 (+60 dB), far above any real signal. The hold is inside the module, so the cable is untouched and is never clipped (ADR-0007), as for the overflow rule ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). *Why:* their lowest poles and resonant bands ring for seconds, so a peak at 300 dB would still be huge long after the input returns to normal. Below the limit they are exactly linear. The Hilbert Pair's ring at +60 dB still outlasts the huge-input check's settling time, so that check names it as an exception that stays bounded (`tests/extreme.rs`).
-6. **Silence in, silence out:** zeros in give exact zeros out from `new` and from `reset`, for every module. After the input stops, a filter's ring decays, and a state below 1e-20 is set to 0, so it reaches exact zeros and never runs on subnormal numbers. The ring decays once the filter's settings hold still. A Biquad whose Back jacks keep swapping coefficients that grow its sums (rule 47) is driven, not silent: from a zero state it stays at 0, but a ringing state grows to the state limit and stays there until the swapping stops, and the output safety stage (ADR-0019) handles that level. The SVF and one-pole sections do this with their `flush` method, called once per sample after `tick`; an SVF's two values are cleared together, once both are below 1e-20, because clearing one alone leaves the other to fall far more slowly.
-7. **A change of a choice parameter** (a response, a slope, a tuning, a form, an order) crossfades over 10 ms between the old and the new filter, with both running, through the shared `fade.rs`, as the Shaper and Drive do. The incoming filter starts from rest, except in the Low-Pass Gate, whose one filter runs in every mode (rule 21). The Comb Filter and the Low-Pass Gate use `kudelma_dsp::blend::MemberFade` directly, because a comb's line is not `Copy` and the gate fades between outputs, not between filters. *Why:* a cascade's sections and its state change shape, so a jump would click.
+5. **Non-finite input is replaced by 0 for that frame,** and a non-finite value that reaches a filter's state clears that state, as `tests/non_finite.rs` asks. The Quarter-Cycle Pair and the Filter Bank (and the Diffuser, [delay, rule 12](delay.md#rules)) extend the shared input guard (`kudelma_dsp::guard`, which holds a finite input at 300 dB) for their long-ringing linear filters: they hold their audio input to ±1000 (+60 dB), far above any real signal. The hold is inside the module, so the cable is untouched and is never clipped (ADR-0007), as for the overflow rule ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). *Why:* their lowest poles and resonant bands ring for seconds, so a peak at 300 dB would still be huge long after the input returns to normal. Below the limit they are exactly linear. The Quarter-Cycle Pair's ring at +60 dB still outlasts the huge-input check's settling time, so that check names it as an exception that stays bounded (`tests/extreme.rs`).
+6. **Silence in, silence out:** zeros in give exact zeros out from `new` and from `reset`, for every module. After the input stops, a filter's ring decays, and a state below 1e-20 is set to 0, so it reaches exact zeros and never runs on subnormal numbers. The ring decays once the filter's settings hold still. A Biquad whose Back jacks keep swapping coefficients that grow its sums (rule 47) is driven, not silent: from a zero state it stays at 0, but a ringing state grows to the state limit and stays there until the swapping stops, and the output safety stage (ADR-0019) handles that level. The Multimode Filter and one-pole sections do this with their `flush` method, called once per sample after `tick`; a Multimode Filter's two values are cleared together, once both are below 1e-20, because clearing one alone leaves the other to fall far more slowly.
+7. **A change of a choice parameter** (a response, a slope, a tuning, a form, an order) crossfades over 10 ms between the old and the new filter, with both running, through the shared `fade.rs`, as the Wave Shaper and Drive do. The incoming filter starts from rest, except in the Low-Pass Gate, whose one filter runs in every mode (rule 21). The Comb Filter and the Low-Pass Gate use `kudelma_dsp::blend::MemberFade` directly, because a comb's line is not `Copy` and the gate fades between outputs, not between filters. *Why:* a cascade's sections and its state change shape, so a jump would click.
 8. **Continuous parameters are smoothed** with `kudelma_rt::Smoothed` over 10 ms and report their glide in `Module::param_glide`. Frequencies are smoothed in octaves, so a sweep sounds even.
 9. **State is handed over on a swap** with `Module::copy_state_from` (ADR-0022), and block size never changes the output.
 10. **Help text, value text, and the panel** follow [port and parameter text](port-and-parameter-text.md). The parameter names, saved units, and jack rules follow the naming decision of the module audit (PR B).
@@ -44,8 +44,8 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
     - It is a chain of `floor(N / 2)` second-order sections and, when `N` is odd, one first-order section, all at the same pre-warped cutoff. Section `i` of `N / 2` has damping `k_i = 2 sin((2i - 1) π / (2N))`, the pole angles of the analogue Butterworth prototype.
     - Each second-order section is a `svf::Svf`, and the first-order section is a `one_pole::OnePole` (Zavalishin, as `one_pole.rs` and `svf.rs` cite). Low-pass takes each section's low output, high-pass its high output, and all-pass its all-pass output, chained.
     - The sections are ordered from the highest damping to the lowest, so the section with a peak comes last. *Why:* the level inside the chain then never rises far above the output's, which keeps the state small and easy to check.
-12. **The all-pass output of a section** is `x - 2 k × band` for the SVF and `low - high` for the one-pole. Both are the bilinear transform of the analogue all-pass with the same poles. They have a magnitude of exactly 1, and at the cutoff the chain's phase is `-N × 90°`.
-13. **No resonance.** The response is fixed at Butterworth. *Why:* the SVF and the Ladder are the resonant filters; this one is the clean, steep one. A blend of its stages to give other response shapes is out of scope, as the catalogue marks it proposed.
+12. **The all-pass output of a section** is `x - 2 k × band` for the Multimode Filter and `low - high` for the one-pole. Both are the bilinear transform of the analogue all-pass with the same poles. They have a magnitude of exactly 1, and at the cutoff the chain's phase is `-N × 90°`.
+13. **No resonance.** The response is fixed at Butterworth. *Why:* the Multimode Filter and the Ladder are the resonant filters; this one is the clean, steep one. A blend of its stages to give other response shapes is out of scope, as the catalogue marks it proposed.
 14. **Face:** none yet; it takes the Response curve, from `butterworth::magnitude_db`. **Spoken line:** "Slope Filter, low-pass, 24 dB per octave. Cutoff 1000 Hz."
 
 ## Comb Filter (MT-FILTER-05)
@@ -88,12 +88,12 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `mode` | Mode | Both, Filter only, Amplifier only | Both | Choice. |
 | `open` | Open | 0 to 1 | 0 | Shown as a percent. 0 is closed and silent in Both. |
 | `decay` | Decay | 10 ms to 5 s | 400 ms | Logarithmic. How long a strike takes to fade out almost completely: the output falls to -60 dB. |
-| `resonance` | Resonance | 0 to 1 | 0 | As the SVF's. Shown in Both and Filter only. |
+| `resonance` | Resonance | 0 to 1 | 0 | As the Multimode Filter's. Shown in Both and Filter only. |
 
 ### Low-Pass Gate rules
 
 21. **One control value `c` closes both.** `c = clamp(open + jack + strike, 0, 1)`, then it passes through the **response** of rule 22 to give `r`.
-    - The filter is the SVF's low-pass (12 dB per octave) at `20 Hz × 1000^r`, so `r` of 0 is 20 Hz and 1 is 20 kHz.
+    - The filter is the Multimode Filter's low-pass (12 dB per octave) at `20 Hz × 1000^r`, so `r` of 0 is 20 Hz and 1 is 20 kHz.
     - The amplifier multiplies by `r²`. *Why squared:* at half open the sound is 12 dB down and noticeably darker, the shared fall of loudness and brightness that is the point of the module. With `r` alone, the level falls too slowly against the brightness.
     - Both uses both; Filter only keeps the amplifier at 1; Amplifier only keeps the filter open (bypassed, not at 20 kHz).
     - The filter runs in every mode, so a change of mode crossfades (rule 7) between outputs of one running filter, and none starts from rest.
@@ -105,7 +105,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## All-Pass Stage (MT-FILTER-12)
 
-`core.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser." It is not the All-Pass (`core.filter.all-pass`), which is a delay with feedback for reverbs; the help pages of both link each other.
+`core.filter.all-pass-stage`, name "All-Pass Stage", category Filter. Description: "Passes every frequency at the same level and shifts their phase around a chosen frequency, which pitch can move. Chain several and mix with the dry signal for a phaser." It is not the Diffuser (`core.fx.diffuser`), which is a delay with feedback for reverbs; the help pages of both link each other.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -114,7 +114,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `out` (output) | Out | audio | | |
 | `order` | Order | First, Second | First | Choice. |
 | `frequency` | Frequency | 20 Hz to 20 kHz | 1 kHz | Logarithmic. Where the phase shift is half its total: 90 degrees in First, 180 in Second. |
-| `resonance` | Resonance | 0 to 1 | 0.2 | As the SVF's. Shown in Second. Narrows the frequency range over which the phase turns. |
+| `resonance` | Resonance | 0 to 1 | 0.2 | As the Multimode Filter's. Shown in Second. Narrows the frequency range over which the phase turns. |
 
 ### All-Pass Stage rules
 
@@ -140,7 +140,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 ### Filter Bank rules
 
 35. **Band `i`** (from 0) is at `f × 2^(i × spacing)` in Spaced, `f × (i + 1)` in Harmonic, and in Scale at scale step `i` counted upward from the step of `f`, by the one rule for [counting scale steps](scale-and-tuning.md#following-the-scale): step 0 is the scale note at or below `f`, and a frequency set on a note counts that note: a frequency up to 0.01 cent below a note counts as on it, because the stored pitch may round below the note by an `f32` step, about 4e-4 cent on that path. So the bank is the scale, built upward from the base. It reads the patch scale with `ctx.scale_at`, and follows a change of the scale at the next frame. It has no `scale` setting of its own: it reads no notes and counts from no root of its own, so it follows the patch scale only.
-36. **Each band** is the SVF's band output times `k` (a peak gain of 1), with `k = 1 / Q`. The sum is multiplied by `1 / sqrt(bands)`, so 1 band and 16 bands are about as loud on noise.
+36. **Each band** is the Multimode Filter's band output times `k` (a peak gain of 1), with `k = 1 / Q`. The sum is multiplied by `1 / sqrt(bands)`, so 1 band and 16 bands are about as loud on noise.
 37. **A band above `0.45 × f_s` is silent** rather than clamped, so the top bands of a Harmonic bank at a high base do not pile up on one frequency. Its state is cleared, and it fades in over 10 ms if it comes back below.
 38. **High resonance:** at Q 500 a band rings for about `Q / (π f)` seconds per neper. A short click into the bank gives a chord of decaying sines. The help page says so, and that the bank is quiet with a click, because a narrow band takes little energy.
 39. **Bands** changes count with a 10 ms fade of the bands that come or go; the rest keep running.
@@ -148,56 +148,56 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Formant (MT-FILTER-08)
 
-`core.filter.formant`, name "Formant", category Filter. Description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave."
+`core.filter.formant`, name "Formant", category Filter. Description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The centre input adds pitch: each +0.1 raises every peak one octave."
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
 | `in` (input) | In | audio | 0 | |
-| `center` (input) | Center | pitch | 0 | Adds pitch to every peak, 0.1 per octave. |
+| `centre` (input) | Centre | pitch | 0 | Adds pitch to every peak, 0.1 per octave. |
 | `out` (output) | Out | audio | | |
-| `center` | Center | 100 Hz to 5 kHz | 1.4 kHz | Logarithmic. The middle of the peaks. |
+| `centre` | Centre | 100 Hz to 5 kHz | 1.4 kHz | Logarithmic. The middle of the peaks. |
 | `spacing` | Spacing | 0.25 to 2 oct | 0.85 oct | The distance between neighbouring peaks. A share of an octave, so the registry's whole-octave check names it as its exception, as for the Filter Bank. |
 | `peaks` | Peaks | 1 to 5 | 3 | Whole numbers. A Number. |
 | `depth` | Depth | 0 to 24 dB | 12 dB | The gain of every peak. |
 | `resonance` | Resonance | 0 to 1 | 0.4 | Q = 20^r, from 1 to 20. |
 
-Display: `center`, the centre used now (Hz), after the input and assignments. The face's band reads it.
+Display: `centre`, the centre used now (Hz), after the input and assignments. The face's band reads it.
 
 The defaults put three peaks at 780 Hz, 1.4 kHz, and 2.5 kHz, close to the first three formants of the vowel in "hod" ("father") in men's voices ([formants](../learn/formants.md)).
 
 ### Formant rules
 
-51. **Peak `i`** (from 0) of `n` is at `center × 2^((i − m) × spacing)`, where `m = (n − 1) / 2`, so the peaks sit evenly in octaves around Center, which is the middle peak for an odd count and halfway between the two middle peaks for an even one. Frequencies are clamped to 5 Hz and `0.45 × f_s` (rule 2), and a NaN Center reads the default. Center itself, after its input, is held within 8 octaves past those two limits, so an extreme center input keeps it finite and above 0. No peak is more than 8 octaves from Center, so at that point every peak is already at its limit and the hold moves none.
+51. **Peak `i`** (from 0) of `n` is at `centre × 2^((i − m) × spacing)`, where `m = (n − 1) / 2`, so the peaks sit evenly in octaves around Centre, which is the middle peak for an odd count and halfway between the two middle peaks for an even one. Frequencies are clamped to 5 Hz and `0.45 × f_s` (rule 2), and a NaN Centre reads the default. Centre itself, after its input, is held within 8 octaves past those two limits, so an extreme centre input keeps it finite and above 0. No peak is more than 8 octaves from Centre, so at that point every peak is already at its limit and the hold moves none.
 52. **Each peak is a bell,** the matched peaking section of the EQ (`kudelma_dsp::filter::eq::Shape::Bell`, after Vicanek), with gain Depth and Q from Resonance. The peaks run in series. *Departure:* the formant filters of speech synthesis use all-pole resonators, whose skirts fall away and so tilt the sound. Bells pass the rest of the spectrum at 0 dB, so Depth 0 is an exact bypass and the module colours any sound without darkening it.
 53. **The level is trimmed** so the top of the summed response is 0 dB: the output is multiplied by the inverse of the highest point of the analogue response of the peaks that sound. The top is found near each peak and each midpoint between neighbours, by one parabola step through three points an eighth of the gap each side (at least 0.01 oct). The search misses the true top by under 0.08 dB over every count, spacing, depth, and Q. So the loudest frequency comes out no louder than it went in, and Depth shapes the sound without making it louder. *Why:* close peaks add up (five peaks at 24 dB a quarter octave apart reach about +92 dB at Resonance 0), and a trim keeps the module safe to sweep.
-54. **The trim follows the gliding values.** It is computed again when the place relative to Center of a peak that sounds, a peak's gain, or Q changes, and is cached otherwise. A peak at gain 0 adds nothing to the sum, so its place does not count. A peak inside the range uses its ideal offset in octaves, so a moving Center or a center input does not recompute the trim; a sounding peak held at 5 Hz or `0.45 × f_s` uses its real place. The trim needs no smoothing of its own, because every value it reads already glides (rule 8). The trim is 1 exactly when every gain is 0.
+54. **The trim follows the gliding values.** It is computed again when the place relative to Centre of a peak that sounds, a peak's gain, or Q changes, and is cached otherwise. A peak at gain 0 adds nothing to the sum, so its place does not count. A peak inside the range uses its ideal offset in octaves, so a moving Centre or a centre input does not recompute the trim; a sounding peak held at 5 Hz or `0.45 × f_s` uses its real place. The trim needs no smoothing of its own, because every value it reads already glides (rule 8). The trim is 1 exactly when every gain is 0.
 55. **Peaks changes count without a step.** The offset `m` glides over 10 ms to its new value, so the peaks that stay slide to their new places, and a peak that comes or goes fades its gain in or out over 10 ms. A section whose fade reaches 0 is reset at that frame, so a peak that comes back starts from rest, and the output does not depend on the block size.
-56. **A peak at or above `0.45 × f_s`** fades its gain to 0 dB over 10 ms rather than piling onto the limit, and fades back in when it comes below. So a high Center with wide Spacing has fewer peaks than its count.
+56. **A peak at or above `0.45 × f_s`** fades its gain to 0 dB over 10 ms rather than piling onto the limit, and fades back in when it comes below. So a high Centre with wide Spacing has fewer peaks than its count.
 57. **A fast sweep does not click.** Spacing or Resonance swept from end to end and back in 50 ms on a sine moves no sample further than 1.2 times a sine of the local level can, and the level swells by less than 3 dB. *Why a swell:* a narrow peak widened fast lets out the energy it stored.
-58. **Face:** the Response curve, from the sum of the matched bells' gains plus the trim, on the shared 20 Hz to 20 kHz axis and a 30 dB range, from −27 to +3 dB. One handle, Center (x) and Resonance (y); its x sits at Center, which is between the two middle peaks for an even count. The readouts are Center and Resonance, from the handle. The face's curve adds a point at each peak (`peaks`), so a narrow peak is drawn at its true height, and a tick under each peak inside the axis, which stays at Depth 0. A peak below 20 Hz or above 20 kHz has no tick. The band shows the reach of the center input, from the `center` display.
+58. **Face:** the Response curve, from the sum of the matched bells' gains plus the trim, on the shared 20 Hz to 20 kHz axis and a 30 dB range, from −27 to +3 dB. One handle, Centre (x) and Resonance (y); its x sits at Centre, which is between the two middle peaks for an even count. The readouts are Centre and Resonance, from the handle. The face's curve adds a point at each peak (`peaks`), so a narrow peak is drawn at its true height, and a tick under each peak inside the axis, which stays at Depth 0. A peak below 20 Hz or above 20 kHz has no tick. The band shows the reach of the centre input, from the `centre` display.
 59. **Spoken line**, the face's own (`line`): "Formant. 3 peaks: 780 Hz, 1.4 kHz, 2.5 kHz. Depth 12 dB, resonance 0.40." Frequencies are given to two figures. When a peak is left out because it is at or above `0.45 × f_s` (rule 56), the line says how many of the count sound: "4 of 5 peaks: ...", so the words do not disagree with the Peaks control. At Depth 0: "Formant. Depth 0 dB: the sound passes unchanged. Resonance 0.40." The line reads the peaks at 48 kHz, because a panel's read carries no sample rate; only a peak near the top of the range can differ.
 60. **Stereo** by copies, rule 4; Formant has no choice parameter, so rule 7 does not apply.
 
-## Hilbert Pair (MT-FILTER-10)
+## Quarter-Cycle Pair (MT-FILTER-10)
 
-`core.filter.hilbert`, name "Hilbert Pair", category Filter. Description: "Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple." Trait Quality.
+`core.filter.quarter-cycle-pair`, name "Quarter-Cycle Pair", category Filter. Description: "Splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple." Trait Quality.
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
 | `in` (input) | In | audio | 0 | |
-| `real` (output) | Real | audio | | The input, with its phase moved. |
-| `imaginary` (output) | Imaginary | audio | | The same, 90 degrees behind Real at every frequency in the band. |
+| `out0` (output) | 0° | audio | | The input, with its phase moved. |
+| `out90` (output) | 90° | audio | | The same, 90 degrees behind the 0° output at every frequency in the band. |
 | `envelope` (output) | Envelope | modulation, 0 to 1 | | `sqrt(real² + imaginary²)`: the input's amplitude, without the ripple of a rectifier. Never negative. |
 
 No parameters.
 
-### Hilbert Pair rules
+### Quarter-Cycle Pair rules
 
 41. **Two chains of first-order all-pass sections in parallel,** seven in each, whose phase responses differ by 90 degrees over the band (Gold, Oppenheim, and Rader 1969; Oppenheim and Schafer, chapter 12). Each section is `y = a (x - y[n-1]) + x[n-1]`, so both outputs have a magnitude of exactly 1 at every frequency.
 42. **The design:** the 14 coefficients are fixed digital constants, the same at every sample rate. They minimise the largest error of the phase difference over the band from `1.04e-4 × f_s` to `0.45 × f_s`, an equiripple fit: 20 Hz to 86 kHz at 192 kHz, and 4.6 Hz to 19.8 kHz at 44.1 kHz. So the band covers 20 Hz to `0.45 × f_s` at every sample rate up to 192 kHz. The coefficients are computed once, by `scripts/hilbert_pair_fit.py`, whose output is the same on every run (a fixed start and no random search), and stored as constants in `hilbert.rs` with the script's command. Over the band, the phase difference is 90 degrees within 0.501 degree (the fit reaches 0.5007), and a test checks it, with both magnitudes flat within 0.01 dB. The fit is equiripple: the error touches ±0.501 degree 15 times across the band. *Why seven sections in each chain:* six reach only ±1.19 degrees, and a frequency shifter's mirror image is about 40 dB down at 1.19 degrees and about 47 dB down at 0.501 degree. *Why fixed digital constants:* a fixed analogue design mapped by the bilinear transform is warped, so its band in Hz would move with the sample rate.
 43. **Outside the band** the difference drifts from 90 degrees, and the help page says that a shifter then lets some of the mirror image through.
 44. **Neither output is the input delayed:** both have their phase moved. *Why:* that is the price of an all-pass design without latency; a linear-phase FIR would add a delay of many milliseconds to reach 20 Hz.
-45. **Face:** none yet; it takes the Time trace, with the two outputs and the envelope. **Spoken line:** "Hilbert Pair. 90 degrees from 20 Hz up."
+45. **Face:** none yet; it takes the Time trace, with the two outputs and the envelope. **Spoken line:** "Quarter-Cycle Pair. 90 degrees from 20 Hz up."
 
 ## Biquad (MT-FILTER-11)
 
@@ -223,22 +223,22 @@ The defaults pass the input unchanged. The hover text names each knob's symbol i
 
 ## Panels
 
-Each panel is sized from its sibling and drawn in a module sheet before review. All controls are knobs, and choices are select lists, as on the SVF and the Shaper.
+Each panel is sized from its sibling and drawn in a module sheet before review. All controls are knobs, and choices are select lists, as on the Multimode Filter and the Wave Shaper.
 
 | Module | Sibling | Widgets |
 |---|---|---|
-| Slope Filter | SVF | Response and Slope selects; Cutoff knob |
-| Comb Filter | SVF | Form select; Frequency, Feedback or Depth, Damping knobs |
+| Slope Filter | Multimode Filter | Response and Slope selects; Cutoff knob |
+| Comb Filter | Multimode Filter | Form select; Frequency, Feedback or Depth, Damping knobs |
 | Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
-| All-Pass Stage | One-Pole | Order select; Frequency and Resonance knobs |
-| Formant | SVF | the Response curve face, 12 wide; Peaks number; Center, Spacing, Depth, Resonance knobs in one row |
+| All-Pass Stage | Gentle Filter | Order select; Frequency and Resonance knobs |
+| Formant | Multimode Filter | the Response curve face, 12 wide; Peaks number; Centre, Spacing, Depth, Resonance knobs in one row |
 | Filter Bank | EQ | Tuning select; Frequency, Spacing, Resonance knobs; Bands number |
-| Hilbert Pair | Multiply | no controls; the ports only |
+| Quarter-Cycle Pair | Multiply | no controls; the ports only |
 | Biquad | EQ | five knobs in one row |
 
 ## Help pages and explainers
 
-- A help page per module, generated, with notes and an example patch below the marker: a string from noise (Comb), a struck pluck (Low-Pass Gate), a four-stage phaser (All-Pass Stage), a saw that sings "ah" with an LFO on its center (Formant), a drone ringing in the scale (Filter Bank), a frequency shifter (Hilbert Pair), and a low-pass from the cookbook (Biquad).
+- A help page per module, generated, with notes and an example patch below the marker: a string from noise (Comb), a struck pluck (Low-Pass Gate), a four-stage phaser (All-Pass Stage), a saw that sings "ah" with an LFO on its centre (Formant), a drone ringing in the scale (Filter Bank), a frequency shifter (Quarter-Cycle Pair), and a low-pass from the cookbook (Biquad).
 - **Explainer, "Formants"** (`docs/learn/formants.md`): why a vowel keeps its colour on every note, the source and the filter, and a table of average formants derived from Hillenbrand et al. (1995), with how it was derived.
 - **Explainer, "Poles, zeros, and the biquad"** (`docs/learn/poles-and-zeros.md`): what the five numbers do, the stability triangle, and why the cutoff moves with the sample rate.
 
@@ -252,21 +252,21 @@ The navigator's rulings on the review questions, 2026-12-08.
 | Low-Pass Gate's Open | Default 0, closed. |
 | Low-Pass Gate's modes | Both, Filter only, Amplifier only. |
 | Filter Bank level | `1 / sqrt(bands)`. |
-| Hilbert outputs | Real and Imaginary, with an Envelope output. |
+| Hilbert outputs | 0° and 90°, with an Envelope output. |
 | Biquad names | `forward0` to `forward2`, `back1`, `back2`, with the books' symbols in the help text and the books' sign (rule 46). |
 | Faces | No new face work: every module is "none yet" with the archetype it takes. |
 | Filter Bank and the scale | Scale builds the scale's steps upward from the base, and follows the patch scale only. |
 | Shared fade | `distort/fade.rs` becomes `fade.rs`, moved with the reference renders bit-identical. |
-| Formant controls | Center, Spacing, Peaks, Depth, Resonance: evenly spaced bells, not a vowel morph. The vowels are recipes on the help page (navigator, 2026-12-14). |
+| Formant controls | Centre, Spacing, Peaks, Depth, Resonance: evenly spaced bells, not a vowel morph. The vowels are recipes on the help page (navigator, 2026-12-14). |
 | Formant level | The trim to 0 dB at the top of the response (rule 53). |
 | Formant face | The Response curve with a point at each peak, and its own spoken line; the design board's layout (2026-12-14). |
 
 ## Out of scope
 
 - A blend of the Slope Filter's stages for other shapes (the catalogue's proposal).
-- Resonance on the Slope Filter: the SVF and the Ladder are the resonant filters.
+- Resonance on the Slope Filter: the Multimode Filter and the Ladder are the resonant filters.
 - A vowel morph, a vowel table, or a per-peak control on Formant: even spacing gives a vowel-like colour, and a patch of EQ bells sets formants one by one.
-- A frequency shifter module: a patch builds it from the Hilbert Pair, a sine pair, and math, and the help page shows how.
+- A frequency shifter module: a patch builds it from the Quarter-Cycle Pair, a sine pair, and math, and the help page shows how.
 - A stereo spread of the Filter Bank's bands.
 - Oversampling (the Quality trait), which waits for #538.
 
@@ -277,11 +277,11 @@ The navigator's rulings on the review questions, 2026-12-08.
 - [x] Low-Pass Gate: Open 0 settles to exact zeros in Both and Amplifier only; a strike rises within 5 ms; in Amplifier only with a DC input of 1, a strike's output falls to -60 dB at Decay within 10% for Decay of 0.4 s and more; an impulse in Filter only at Open 0 rings down to exact zeros; at Open 0.5 settled, the level is -12 dB within 0.1 dB in Amplifier only. (unit test)
 - [x] All-Pass Stage: flat within 0.01 dB; phase at Frequency is -90 and -180 degrees within 0.5 degree. (unit test)
 - [x] Filter Bank: in each tuning the bands peak where rule 35 says within 1%; in Scale they follow a change of scale. (unit test)
-- [x] Hilbert Pair: the phase difference is 90 degrees, within 0.501 degree (rule 42), from 20 Hz to `0.45 f_s` at 44.1, 48, 96, and 192 kHz; both outputs are flat within 0.01 dB; the envelope of a 1 kHz sine of amplitude 0.5 is 0.5 within 1% after settling. (unit test)
+- [x] Quarter-Cycle Pair: the phase difference is 90 degrees, within 0.501 degree (rule 42), from 20 Hz to `0.45 f_s` at 44.1, 48, 96, and 192 kHz; both outputs are flat within 0.01 dB; the envelope of a 1 kHz sine of amplitude 0.5 is 0.5 within 1% after settling. (unit test)
 - [x] Biquad: matches a direct-form reference in `f64` within 1e-6 for the cookbook's low-pass, high-pass, and peaking recipes; unstable coefficients (`back2` 1, and `back1` -2.1) with full-scale noise in for 10 s stay bounded, under `(|b0| + |b1| + |b2|) / (1 - R)²` times the input's peak, the bound no filter with both poles within `R` can pass, and report "Held stable"; cookbook low-passes from 20 Hz at Q 2 are not held at any rate up to 192 kHz. (unit test)
 - [x] Biquad: Back 1 swapping between 1.8 and -1.8 every frame, with Back 2 at 0.81 and full-scale noise in for 1 s, gives finite output within the state limit, and silence after it gives exact zeros. (unit test)
 - [x] Formant: the peaks sit where rule 51 says within 2% (found as the face curve's maxima); the sound matches the face within 0.5 dB; Depth 0 passes the input exactly; the trimmed curve's top is 0 dB within 0.5 dB on a grid of settings; the trim is 0 with no gain and below 0 otherwise; the defaults sit within 1.5 semitones of the Hillenbrand means for "hod"; at the default Resonance, neighbouring peaks are more than 6 dB above the dip between them. (unit test)
-- [x] Formant: a fast sweep of Spacing and of Resonance, and a change of Peaks every 10 ms, do not click (rule 57); a new peak fades in over 10 ms; a peak above the top fades out; the center input moves every peak an octave per 0.1. (unit test)
+- [x] Formant: a fast sweep of Spacing and of Resonance, and a change of Peaks every 10 ms, do not click (rule 57); a new peak fades in over 10 ms; a peak above the top fades out; the centre input moves every peak an octave per 0.1. (unit test)
 - [ ] Every module: a reference render identical at block sizes 1, 77, and 512; silence in gives exact silence out (rule 6); no allocation, non-finite, reset, copy state, and glide checks pass. (test)
 - [ ] A choice change crossfades without a step larger than the input's level allows. (unit test)
 - [ ] Help pages, catalogue status, module sheets. (review)
@@ -290,7 +290,7 @@ The navigator's rulings on the review questions, 2026-12-08.
 
 - J. O. Smith III, *Introduction to Digital Filters with Audio Applications*, W3K Publishing, 2007 (online at CCRMA): "Butterworth Lowpass Design", "Allpass Filter Sections", "Transposed Direct-Forms", "Stability Revisited".
 - J. O. Smith III, *Physical Audio Signal Processing*, W3K Publishing, 2010 (online at CCRMA): "Feedforward Comb Filters", "Feedback Comb Filters", "The Karplus-Strong Algorithm" for a damped loop.
-- V. Zavalishin, *The Art of VA Filter Design*, revision 2.1.2, 2020: the trapezoidal one-pole and SVF and pre-warping, as `one_pole.rs` and `svf.rs` already cite it. The all-pass outputs follow from those filters' transfer functions.
+- V. Zavalishin, *The Art of VA Filter Design*, revision 2.1.2, 2020: the trapezoidal one-pole and Multimode Filter and pre-warping, as `one_pole.rs` and `svf.rs` already cite it. The all-pass outputs follow from those filters' transfer functions.
 - R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021: biquad recipes, and the peaking EQ that Formant's analogue response follows.
 - M. Vicanek, "Matched Second Order Digital Filters", 2016: the matched bell that Formant's peaks are.
 - J. O. Smith III, *Introduction to Digital Filters*, "Formant Filtering Example", and *Physical Audio Signal Processing*, "Formant Synthesis Models": the source and filter model of a voice.

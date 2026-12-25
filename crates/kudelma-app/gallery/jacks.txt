@@ -116,7 +116,7 @@ Canvas.text text "Mode" style=TextStyle { size: 9.0, line_height: 1.2, weight: R
 Canvas.text text "Legato" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Voices" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "1" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "Phase" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Phase Generator" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Pitch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Reset" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -136,7 +136,7 @@ Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regul
 Canvas.text text "Tune" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "+0oct" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "SVF" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "Multimode Filter" style=TextStyle { size: 9.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
@@ -235,9 +235,9 @@ canvas.scene.shapes 460 440 440 340 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 19.75 494.5 1.5 4.25 #9aa0adff #00000000 0.75 0 1 0 0 0 0 0
 canvas.scene.shapes 19.75 497.25 3.25 1.5 #9aa0adff #00000000 0.75 0 1 0 0 0 0 0
 canvas.scene.shapes 34 18.25 70.68001 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
-canvas.scene.shapes 494 18.25 43.575005 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
+canvas.scene.shapes 494 18.25 119.055 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 914 18.25 30.9 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
-canvas.scene.shapes 1314 18.25 28.845001 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
+canvas.scene.shapes 1314 18.25 114.46501 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 34 458.25 28.83 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 34 1738.25 69.329994 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 494 458.25 65.700005 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
@@ -1315,16 +1315,26 @@ canvas.controls.over 1411.9165 212 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 1411.9165 218 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 1411.9165 224 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.over 1411.9165 230 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 1406.2915 226.12677 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
-canvas.controls.over 22.625 703 20 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.controls.over 317.375 665.625 20 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.controls.over 96.3125 660.625 10 20 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.controls.over 476 688.75 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
-canvas.controls.over 481.80515 572 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
-canvas.controls.over 481.80515 572 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
-canvas.controls.over 597.9081 607.025 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
-canvas.controls.over 643.87683 608.65 20 10 #f5a623ff #9aa0adff 5 1.5 1 0 0 0 0 0
-canvas.controls.over 870.75 688.75 13.25 13.25 #f5a623ff #9aa0adff 6.625 1.5 1 0 0 0 0 0
+canvas.controls.over 1404.2915 224.12677 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
+canvas.controls.over 1406.2915 226.12677 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
+canvas.controls.over 20.625 701 24 14 #1e2025ff #00000000 7 0 1 0 0 0 0 0
+canvas.controls.over 22.625 703 20 10 #f5a623ff #00000000 5 0 1 0 0 0 0 0
+canvas.controls.over 315.375 663.625 24 14 #1e2025ff #00000000 7 0 1 0 0 0 0 0
+canvas.controls.over 317.375 665.625 20 10 #f5a623ff #00000000 5 0 1 0 0 0 0 0
+canvas.controls.over 94.3125 658.625 14 24 #1e2025ff #00000000 7 0 1 0 0 0 0 0
+canvas.controls.over 96.3125 660.625 10 20 #f5a623ff #00000000 5 0 1 0 0 0 0 0
+canvas.controls.over 474 686.75 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
+canvas.controls.over 476 688.75 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
+canvas.controls.over 479.80515 570 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
+canvas.controls.over 481.80515 572 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
+canvas.controls.over 479.80515 570 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
+canvas.controls.over 481.80515 572 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
+canvas.controls.over 595.9081 605.025 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
+canvas.controls.over 597.9081 607.025 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
+canvas.controls.over 641.87683 606.65 24 14 #1e2025ff #00000000 7 0 1 0 0 0 0 0
+canvas.controls.over 643.87683 608.65 20 10 #f5a623ff #00000000 5 0 1 0 0 0 0 0
+canvas.controls.over 868.75 686.75 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
+canvas.controls.over 870.75 688.75 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
 canvas.overlay.shapes 350 488 20 20 #00000000 #7ce08aff 10 1.5 1 0 0 0 0 0
 canvas.overlay.shapes -10 48 20 20 #00000000 #7ce08aff 10 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 209.5 47.5 21 21 #00000000 #7ce08aff 10.5 1.5 1 0 0 0 0 0

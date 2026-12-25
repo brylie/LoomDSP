@@ -27,7 +27,7 @@ fn attractor_henon() {
         .check(reference!("attractor_henon"));
 }
 
-/// Reference render for `core.pattern.iterated-map` at full Chaos: twenty
+/// Reference render for `core.pattern.chaos-steps` at full Chaos: twenty
 /// steps of the logistic map at r = 4.
 #[test]
 fn iterated_map() {

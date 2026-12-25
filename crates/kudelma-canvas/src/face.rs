@@ -17,6 +17,7 @@ pub mod bar;
 pub mod body;
 pub mod chain;
 pub mod contour;
+pub(crate) mod handle;
 pub mod lamps;
 pub mod number_line;
 pub mod phase_ring;
@@ -396,6 +397,10 @@ pub struct HandlePlace {
     pub y: f32,
     /// False when every axis of the handle is hidden by a mode.
     pub shown: bool,
+    /// True when the dot stands `faces.handle.lift` over its point, tied to
+    /// it by a thin line, where a dot on the point would hide what is there
+    /// (module-faces.md, The look of a handle).
+    pub lifted: bool,
 }
 
 /// Where a face's parts lie inside its widget's rectangle.
@@ -615,9 +620,20 @@ impl FaceLayout {
         )
     }
 
-    /// The centre of a handle at `place`: on a phase ring, by its phase
-    /// and its radius; else by its place on the axes.
+    /// The centre of a handle at `place`: its point, or over it where it is
+    /// lifted. The mark, the press target, and the focus ring are round it.
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
+        let point = self.handle_point(place);
+        if place.lifted {
+            handle::lifted(point, self.plot)
+        } else {
+            point
+        }
+    }
+
+    /// The point a handle moves: on a phase ring, by its phase and its
+    /// radius; else by its place on the axes.
+    pub fn handle_point(&self, place: HandlePlace) -> Point {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps { .. } => taps::handle_centre(self, place),
@@ -1064,37 +1080,21 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> 
 /// no curve runs over the part the player takes hold of (H3). The overlay
 /// draws them again over a thicker curve.
 pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
-    // A contour draws each handle as its picture does: a disc for a time, a
-    // bar for the level.
-    if let FacePicture::Contour(picture) = &value.picture {
-        return contour::handle_discs(layout, value, picture, style);
-    }
-    if let FacePicture::Wave(picture) = &value.picture {
-        return wave::handle_marks(layout, value, picture, style);
-    }
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
-    // (module-faces.md, The contour form).
-    // A transfer face's handles stand on its curve, which needs no line.
-    let lined = !matches!(value.picture, FacePicture::Contour(_) | FacePicture::Transfer(_));
-    for place in value.handles.iter().filter(|place| place.shown) {
-        if lined {
+    // (module-faces.md, The contour form). A transfer face's handles stand
+    // on its curve, a wave's on its cycle, and a lifted one has its own line.
+    let lined = !matches!(
+        value.picture,
+        FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)
+    );
+    for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
+        if lined && !place.lifted {
             cutoff_line(layout, *place, style, &mut shapes);
         }
-        shapes.push(handle_disc(layout.handle_rect(*place), style));
+        shapes.extend(handle::marks(layout, value, index, style));
     }
     shapes
-}
-
-/// A handle's orange disc in `rect`, with its edge.
-fn handle_disc(rect: Rect, style: &Style) -> Shape {
-    Shape::new(
-        rect,
-        rect.width * 0.5,
-        style.roles.value,
-        style.canvas.controls.handle_edge,
-        style.canvas.controls.handle_edge_width,
-    )
 }
 
 /// Handle `handle`'s mark alone, as the face's picture draws it: the overlay
@@ -1106,15 +1106,11 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         return Vec::new();
     };
     match &value.picture {
-        FacePicture::Contour(picture) => contour::handle_mark(layout, value, picture, handle, style)
-            .into_iter()
-            .collect(),
-        FacePicture::Wave(picture) => wave::handle_mark(layout, value, picture, handle, style)
-            .into_iter()
-            .collect(),
-        FacePicture::Response | FacePicture::Body(_) | FacePicture::Transfer(_) => {
-            vec![handle_disc(layout.handle_rect(*place), style)]
-        }
+        FacePicture::Contour(_)
+        | FacePicture::Wave(_)
+        | FacePicture::Response
+        | FacePicture::Body(_)
+        | FacePicture::Transfer(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)

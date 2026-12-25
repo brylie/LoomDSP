@@ -88,7 +88,7 @@ fn tile_named(app: &App, title: &str) -> u32 {
 fn physical_brackets_follow_a_cable_and_return_to_the_start() {
     let mut ui = Ui::open("subtractive.ron");
     let saw = tile_named(ui.app(), "Saw");
-    let filter = tile_named(ui.app(), "SVF");
+    let filter = tile_named(ui.app(), "Multimode Filter");
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![saw])));
     let initial = ui.app().session.edits.history.len();
     physical(&mut ui, Code::BracketRight, '+', NONE);
@@ -303,7 +303,7 @@ fn region(ui: &mut Ui, backwards: bool) {
 
 /// Selects a tile, opens its multi-target jump list, and checks the spoken choice.
 fn open_branch(ui: &mut Ui) {
-    let filter = tile_named(ui.app(), "SVF");
+    let filter = tile_named(ui.app(), "Multimode Filter");
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![filter])));
     physical(ui, Code::BracketRight, ']', NONE);
     let jump = ui.app().session.outline.jump.as_ref().expect("two destinations");
@@ -371,7 +371,7 @@ fn leaving_a_tab_or_deleting_the_jump_source_dismisses_the_list() {
         crate::matrix::Tab::Inspector,
     )));
     open_branch(&mut ui);
-    let filter = tile_named(ui.app(), "SVF");
+    let filter = tile_named(ui.app(), "Multimode Filter");
     let centre = ui.canvas().bounds.center();
     ui.move_to(centre);
     ui.tap(Key::Delete, NONE);
@@ -383,7 +383,7 @@ fn leaving_a_tab_or_deleting_the_jump_source_dismisses_the_list() {
 #[test]
 fn ctrl_tab_restores_canvas_and_inspector_focus_in_both_directions() {
     let mut ui = Ui::open("subtractive.ron");
-    let filter = tile_named(ui.app(), "SVF");
+    let filter = tile_named(ui.app(), "Multimode Filter");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(filter)));
     ui.tap(Key::Enter, NONE);
@@ -421,7 +421,7 @@ fn f6(ui: &mut Ui, backwards: bool) {
 #[test]
 fn f6_moves_between_regions_as_ctrl_tab_does() {
     let mut ui = Ui::open("subtractive.ron");
-    let filter = tile_named(ui.app(), "SVF");
+    let filter = tile_named(ui.app(), "Multimode Filter");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(filter)));
     ui.tap(Key::Enter, NONE);
@@ -568,7 +568,7 @@ fn region_keys_wrap_around_and_restore_the_outline_row() {
 #[test]
 fn a_module_row_enters_the_canvas_and_o_returns_to_the_same_row() {
     let mut ui = Ui::open("subtractive.ron");
-    let filter = tile_named(ui.app(), "SVF");
+    let filter = tile_named(ui.app(), "Multimode Filter");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(filter)));
     ui.tap(Key::Enter, NONE);
@@ -631,7 +631,7 @@ fn assignment_depth_and_enabled_state_have_separate_map_updates() {
     use kudelma_core::AssignmentId;
     let mut app = crate::ui_test::open_app("modulation.ron");
     let lfo = tile_named(&app, "LFO");
-    let filter = tile_named(&app, "SVF");
+    let filter = tile_named(&app, "Multimode Filter");
     let map = &app.session.patch_map;
     let order = map.order.clone();
     let id = map
@@ -787,7 +787,7 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
     let initial = app.session.patch_map.generation;
     let scope = tile_named(app, "Scope");
     let saw = tile_named(app, "Saw");
-    let scale = tile_named(app, "Scale");
+    let scale = tile_named(app, "Depth and Offset");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(scope)));
     let mut camera = ui.canvas().camera;
@@ -840,7 +840,7 @@ fn feedback_fixture(with_delay: bool) -> (App, kudelma_core::ModuleId, kudelma_c
         c.connect_ports(b, output!(io::UNIT_DELAY, "out"), a, input!(level::SCALE, "in"))
             .unwrap();
     } else {
-        c.assign(b, output!(math::MUL, "out"), a, param!(level::SCALE, "factor"), 0.25)
+        c.assign(b, output!(math::MUL, "out"), a, param!(level::SCALE, "depth"), 0.25)
             .unwrap();
     }
     app.commit();
@@ -865,7 +865,7 @@ fn loop_rows_describe_user_delays_and_assignment_delays() {
         } else {
             assert_eq!(report.inserted_assignment_delays.len(), 1);
             format!(
-                "Delay inserted on {}'s modulation of {} Factor",
+                "Delay inserted on {}'s modulation of {} Depth",
                 structure.name(b.0),
                 structure.name(a.0)
             )
@@ -917,7 +917,7 @@ fn assignments_from_an_output_keep_distinct_rows() {
     use kudelma_core::ModuleId;
     let mut app = crate::ui_test::open_app("modulation.ron");
     let lfo = tile_named(&app, "LFO");
-    let filter = tile_named(&app, "SVF");
+    let filter = tile_named(&app, "Multimode Filter");
     let second = app
         .session
         .controller
@@ -947,7 +947,7 @@ fn assignments_from_an_output_keep_distinct_rows() {
 fn outline_cable_choices_reveal_a_destination_in_a_collapsed_section() {
     let mut ui = Ui::open("subtractive.ron");
     let saw = tile_named(ui.app(), "Saw");
-    let filter = tile_named(ui.app(), "SVF");
+    let filter = tile_named(ui.app(), "Multimode Filter");
     let scope = tile_named(ui.app(), "Scope");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(saw)));

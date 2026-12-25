@@ -76,4 +76,4 @@ Patch(
 ## See also
 
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)

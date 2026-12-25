@@ -107,7 +107,7 @@ cargo run --release -p kudelma-app -- --generate 300 --bench            # canvas
 cargo run --release -p kudelma-app -- patch-library/patches/fm-feedback.ron --measure --bench-seconds 10   # frame rate as text, camera still, then exit
 cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron --measure-idle --bench-seconds 10   # frames, rebuild counts, causes, and process CPU percent
 cargo run --release -p kudelma-app -- --generate 300 --measure-idle --measure-tree --bench-seconds 10   # the same with the accessibility tree forced on: its build count
-cargo run --release -p kudelma-app -- --generate 300 --moving --measure --bench-seconds 10   # moving faces: an LFO on every SVF's cutoff and a Spectrum on every third voice's filter, opened at the default zoom; the line counts face_draws, face_skips, face_unit_ns, and faces_simplified (the frame budget)
+cargo run --release -p kudelma-app -- --generate 300 --moving --measure --bench-seconds 10   # moving faces: an LFO on every Multimode Filter's cutoff and a Spectrum on every third voice's filter, opened at the default zoom; the line counts face_draws, face_skips, face_unit_ns, and faces_simplified (the frame budget)
 ```
 
 ## Driving the app

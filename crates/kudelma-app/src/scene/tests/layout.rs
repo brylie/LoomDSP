@@ -282,6 +282,7 @@ fn a_band_controls_ring_clears_the_plot_and_its_neighbours() {
                     x: 0.0,
                     y: 1.0,
                     shown: true,
+                    lifted: false,
                 });
                 assert!(
                     ring.y + ring.height <= full.y,

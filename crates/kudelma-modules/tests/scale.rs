@@ -51,7 +51,7 @@ fn two_keys(parts: &mut EngineParts) -> ModuleId {
         bar,
         output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     scale
@@ -128,7 +128,7 @@ fn a_loop_through_the_follow_edge_delays_its_cable() {
             follower,
             output!(test_modules::FOLLOW, "root"),
             scale,
-            input!(pitch::SCALE, "clock"),
+            input!(pitch::SCALE, "trigger"),
         )
         .unwrap();
         c.connect_ports(
@@ -174,7 +174,7 @@ fn a_loop_through_the_follow_edge_and_an_assignment_delays_each_once() {
         follower,
         output!(test_modules::FOLLOW, "root"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     c.connect_ports(
@@ -216,7 +216,7 @@ fn only_a_patch_follower_makes_a_follow_edge() {
         follower,
         output!(test_modules::FOLLOW, "root"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     c.connect_ports(scale, output!(pitch::SCALE, "root"), out, input!(io::AUDIO_OUT, "in"))
@@ -298,7 +298,7 @@ fn a_poly_next_gives_one_scale_buffer() {
         voices,
         output!(test_modules::VOICES, "out"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     c.connect_ports(
@@ -326,7 +326,7 @@ fn no_scale_module_gives_twelve_equal_divisions_chromatic() {
     let follower = c.add_module(&test_modules::FOLLOW).unwrap();
     let scaled = c.add_module(&level::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.set(scaled, param!(level::SCALE, "factor"), 0.01).unwrap();
+    c.set(scaled, param!(level::SCALE, "depth"), 0.01).unwrap();
     c.connect_ports(
         follower,
         output!(test_modules::FOLLOW, "notes"),
@@ -385,7 +385,7 @@ fn a_scales_edit_reaches_the_tables_in_the_same_block() {
     let follower = c.add_module(&test_modules::FOLLOW).unwrap();
     let scaled = c.add_module(&level::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.set(scaled, param!(level::SCALE, "factor"), 0.01).unwrap();
+    c.set(scaled, param!(level::SCALE, "depth"), 0.01).unwrap();
     c.connect_ports(
         follower,
         output!(test_modules::FOLLOW, "notes"),
@@ -443,7 +443,7 @@ fn the_loop_breaker_picks_a_member_that_does_not_wait_on_a_follow_edge() {
         q,
         output!(test_modules::FOLLOW, "root"),
         s,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     c.connect_ports(a, output!(math::ADD, "out"), s, input!(pitch::SCALE, "select"))
@@ -574,7 +574,7 @@ fn a_data_edit_to_an_unused_scale_module_changes_nothing() {
     let follower = c.add_module(&test_modules::FOLLOW).unwrap();
     let scaled = c.add_module(&level::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.set(scaled, param!(level::SCALE, "factor"), 0.01).unwrap();
+    c.set(scaled, param!(level::SCALE, "depth"), 0.01).unwrap();
     c.connect_ports(
         follower,
         output!(test_modules::FOLLOW, "notes"),

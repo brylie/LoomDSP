@@ -311,7 +311,7 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
 
 /// The responses a face draws, by index in its responses: each patched
 /// output's, or the first when none is patched; or every response the mode
-/// has, for a face that draws them all (module-faces.md, SVF's responses).
+/// has, for a face that draws them all (module-faces.md, Multimode Filter's responses).
 fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(Port<'_>) -> bool) -> Vec<usize> {
     let FaceDraw::ResponseCurve {
         responses,
@@ -494,7 +494,12 @@ pub(crate) fn value(
                     .reduce(f32::max)
                     .unwrap_or(0.5),
             };
-            HandlePlace { x, y, shown }
+            HandlePlace {
+                x,
+                y,
+                shown,
+                lifted: false,
+            }
         })
         .collect();
     let parts = spoken(d, face, node, &curves);

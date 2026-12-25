@@ -31,7 +31,7 @@ cargo run --release -p kudelma-app -- --module all --module-sheet /tmp/sheets
 mise run module-sheets   # all of them, in target/module-sheets, with the commit in each header
 ```
 
-One picture shows the module close up, at each level of detail, with the pointer or the keys on a part, each face handle focused and dragged, at its extremes, in its own named cases, modulated, driven, and as three kinds of colour vision see it. A module's named cases are sets of values chosen together, such as a delay time held at its limit; add them in `crates/kudelma-app/src/module_sheet/cases.rs` ([visual system, One module at a time](../design/visual-system.md#one-module-at-a-time), rule 15). Add `--scale 1` for a smaller picture. A GPU is needed. Nothing compares these pictures: they are for your eyes.
+One picture shows the module close up, at each level of detail, with the pointer or the keys on a part, each face handle focused, pointed at, and dragged, at its extremes, in its own named cases, modulated, driven, and as three kinds of colour vision see it. A module's named cases are sets of values chosen together, such as a delay time held at its limit; add them in `crates/kudelma-app/src/module_sheet/cases.rs` ([visual system, One module at a time](../design/visual-system.md#one-module-at-a-time), rule 15). Add `--scale 1` for a smaller picture. A GPU is needed. Nothing compares these pictures: they are for your eyes.
 
 ## What to look for
 

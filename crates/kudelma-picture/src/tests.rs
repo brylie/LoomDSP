@@ -72,11 +72,11 @@ fn row(names: &[&str], cables: &[(u32, u32)]) -> Level {
 /// The description the specification gives for the feedback patch.
 #[test]
 fn the_words_follow_the_signal_and_say_what_feeds_back() {
-    let names = ["MIDI Note", "Add", "Sine", "Amplifier", "Audio Out", "Scale"];
+    let names = ["MIDI Note", "Add", "Sine", "Amplifier", "Audio Out", "Depth and Offset"];
     let level = row(&names, &[(0, 1), (1, 2), (2, 5), (2, 3), (3, 4), (5, 1)]);
     assert_eq!(
         describe(&level),
-        "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
+        "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset."
     );
 }
 
@@ -620,7 +620,10 @@ fn a_picture_needs_no_positions_and_is_stable() {
         module.position = None;
     }
     let (_, words) = picture(&patch);
-    assert!(words.contains("Sine feeds back to Add through Scale."), "{words}");
+    assert!(
+        words.contains("Sine feeds back to Add through Depth and Offset."),
+        "{words}"
+    );
     assert_eq!(picture(&patch), picture(&patch));
     assert_eq!(picture(&patch), picture(&bare));
 }

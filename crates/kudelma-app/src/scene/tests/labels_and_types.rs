@@ -198,7 +198,7 @@ fn the_inspector_marks_a_hidden_parameter() {
     assert_eq!(note("Attack"), None);
 }
 
-/// The Shaper's inspector keeps Harmonic, hidden in every curve but
+/// The Wave Shaper's inspector keeps Harmonic, hidden in every curve but
 /// Harmonic, and names the curve that does not use it (shapers.md,
 /// Parameters).
 #[test]
@@ -213,7 +213,7 @@ fn the_shaper_s_inspector_says_why_harmonic_is_hidden() {
         shaper.0,
     )));
     let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
-        panic!("the Shaper's rows");
+        panic!("the Wave Shaper's rows");
     };
     let note = |label: &str| rows.params.iter().find(|p| p.label == label).unwrap().unused.clone();
     assert_eq!(note("Harmonic").as_deref(), Some("Not used in Fold"));

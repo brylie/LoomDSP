@@ -9,7 +9,7 @@ Patch(
         PatchModule(id: 4, kind: "core.display.meter@1"),
         PatchModule(id: 5, kind: "core.osc.sine@1"),
         PatchModule(id: 6, kind: "core.osc.sine@1"),
-        PatchModule(id: 7, kind: "core.mix.join@1"),
+        PatchModule(id: 7, kind: "core.mix.stereo-join@1"),
         PatchModule(id: 8, kind: "core.io.audio-out@1"),
     ],
     cables: [

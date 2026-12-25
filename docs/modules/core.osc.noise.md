@@ -66,4 +66,4 @@ Patch(
 ## See also
 
 - [Sample and Hold](core.mod.sample-hold.md)
-- [SVF](core.filter.multimode.md)
+- [Multimode Filter](core.filter.multimode.md)

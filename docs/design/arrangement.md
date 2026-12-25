@@ -47,7 +47,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 - **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. The first wrap comes on trigger N + 1, because the first trigger only plays the first step. After that, it comes every N triggers. *Why:* a wrap means every step has had its turn, which is what "after N times" counts.
 - **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it, and the count is 0. With one step, the count stays 0 and `wrap` does not fire. It is the rule of [Clock Divide](clock.md#clock-divide-details), which fires on that trigger.
 - **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
-- **At N = 2, neither the trigger of a phase module nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
+- **At N = 2, neither the trigger of a phase module nor Phase Ratio sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
 - **The face** counts steps from 1, as a musician counts: the bar form in rows of 16, with "Step 3" and "of 16" under the cells ([module faces](module-faces.md#counting-steps)). *Why the words stay:* they say the exact step, which a small drawing of up to 64 steps does not.
 - **No latency.** The outputs change on the frame of the trigger.
 
@@ -56,7 +56,7 @@ Acceptance criteria:
 - [x] N triggers give the steps in order. The first wrap comes on trigger N + 1, and after that one every N triggers. A reset alone gives the first step and no wrap. With one step, a trigger on the same frame as a reset does not wrap (test).
 - [x] For N and readers from 1 to 64, a reader of the phase is on the right step (test).
 - [x] The first trigger does not move, at the start and after a reset (test).
-- [x] At N = 2, a wrap detector stays low after its first frame, and Phase Scale counts no wraps (test).
+- [x] At N = 2, a wrap detector stays low after its first frame, and Phase Ratio counts no wraps (test).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
 ### Step Select details

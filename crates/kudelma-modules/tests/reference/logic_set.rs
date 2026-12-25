@@ -36,7 +36,7 @@ fn counter() {
         .frames(2_400)
         .param(param!(logic::COUNTER, "steps"), 3.0)
         .input(
-            input!(logic::COUNTER, "clock"),
+            input!(logic::COUNTER, "trigger"),
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 100 < 10)),
         )
         .input(
@@ -135,7 +135,7 @@ fn shift_register_loop() {
         .param(param!(logic::SHIFT_REGISTER, "change"), 0.3)
         .param(param!(logic::SHIFT_REGISTER, "seed"), 9.0)
         .input(
-            input!(logic::SHIFT_REGISTER, "clock"),
+            input!(logic::SHIFT_REGISTER, "trigger"),
             Signal::from_fn(|frame| trigger(frame % 96 < 48)),
         );
     harness.check_reset();
@@ -158,7 +158,7 @@ fn shift_register_values() {
             Signal::from_fn(|frame| (frame as f32 * 0.002).sin()),
         )
         .input(
-            input!(logic::SHIFT_REGISTER, "clock"),
+            input!(logic::SHIFT_REGISTER, "trigger"),
             Signal::from_fn(|frame| trigger(frame % 240 < 120)),
         );
     harness.check_reset();
@@ -192,7 +192,7 @@ fn state_machine() {
     harness.check(reference!("state_machine"));
 }
 
-/// Reference render for `core.logic.value-stack`: a slow sine pushed on one
+/// Reference render for `core.logic.value-queue`: a slow sine pushed on one
 /// clock and popped on another, as a Queue of 4, with a clear part way.
 #[test]
 fn value_stack() {

@@ -120,7 +120,7 @@ fn crossfade_follows_a_modulated_law() {
             amount,
             output!(test_modules::LINEAR, "out"),
             fade,
-            param!(mix::CROSSFADE, "law"),
+            param!(mix::CROSSFADE, "curve"),
             1.0,
         )
         .unwrap();

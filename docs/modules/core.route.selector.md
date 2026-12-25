@@ -23,7 +23,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 | **In 6** (`in6`) | audio | 0 | A signal to pick. In use while Count is 6 or more. |
 | **In 7** (`in7`) | audio | 0 | A signal to pick. In use while Count is 7 or more. |
 | **In 8** (`in8`) | audio | 0 | A signal to pick. In use while Count is 8. |
-| **Clock** (`clock`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
+| **Trigger** (`trigger`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the input. 0 is the first. With N inputs, 1 / N is the second, and so on. |
 | **Reset** (`reset`) | gate | 0 | A rising edge goes to input 1 and restarts the random picks from the seed. |
 
@@ -81,7 +81,7 @@ Patch(
         PatchModule(id: 8, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "on_beat"), to: (5, "clock")),
+        PatchCable(from: (1, "on_beat"), to: (5, "trigger")),
         PatchCable(from: (2, "out"), to: (5, "in1")),
         PatchCable(from: (3, "out"), to: (5, "in2")),
         PatchCable(from: (4, "out"), to: (5, "in3")),

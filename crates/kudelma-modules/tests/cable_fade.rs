@@ -3,7 +3,7 @@
 //! When a schedule swap changes what feeds an input, the input holds the
 //! last value it read and moves in a straight line to the new signal over
 //! 5 ms. Gate, trigger, and phase inputs switch on the swap frame. Nothing
-//! fades before the engine has played its first block. A Scale at factor 1
+//! fades before the engine has played its first block. A Depth and Offset at depth 1
 //! and offset 0 is an exact pass-through, so its output shows what its input reads.
 //! Spec: `docs/design/live-patching.md`, rule 9.
 
@@ -75,7 +75,7 @@ fn render_changing(
     left
 }
 
-/// A sine at middle C, from a Phase module into a Sine module.
+/// A sine at middle C, from a Phase Generator into a Sine module.
 fn sine(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
@@ -93,7 +93,7 @@ fn constant(parts: &mut EngineParts, value: f32) -> ModuleId {
     module
 }
 
-/// A Scale whose output goes to the audio output: a window on its `in` input.
+/// A Depth and Offset whose output goes to the audio output: a window on its `in` input.
 fn window(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let scale = c.add_module(&level::SCALE).unwrap();
@@ -1788,7 +1788,7 @@ fn an_assignment_from_a_gate_ramps() {
 // Assignment changes (#762): the old setting blends into the new one over
 // 5 ms while the source plays (rule 9, Turned off or on). The source is a
 // sine of about 200 Hz, played on the right side, so each test knows the
-// sample `x_k` the engine read on every frame. The left side plays a Scale
+// sample `x_k` the engine read on every frame. The left side plays a Depth and Offset
 // whose offset the sine modulates, so it shows the contribution.
 
 /// One setting of an assignment, as the test works it out from the rule.
@@ -1851,12 +1851,12 @@ impl Blends {
 }
 
 /// A sine of about 200 Hz on the right side, assigned at `depth` to the
-/// offset of a Scale on the left side. Returns the assignment.
+/// offset of a Depth and Offset on the left side. Returns the assignment.
 fn blend_patch(parts: &mut EngineParts, depth: f32) -> kudelma_core::AssignmentId {
     blend_patch_on(parts, depth, 0.0)
 }
 
-/// [`blend_patch`] with the Scale's offset at `base`. An offset of 0 comes
+/// [`blend_patch`] with the Depth and Offset's offset at `base`. An offset of 0 comes
 /// back exactly through the parameter's 0 to 1 position; most others do
 /// not, so a fill that adds even 0 changes the base bits.
 fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> kudelma_core::AssignmentId {
@@ -2399,7 +2399,7 @@ fn a_panic_ends_a_setting_blend() {
     }
 }
 
-/// A Phase module at `tune` semitones, with a meter on its output so it
+/// A Phase Generator at `tune` semitones, with a meter on its output so it
 /// runs from the first frame even before a cable reaches it (rule 8).
 fn probed_phase(parts: &mut EngineParts, tune: f32) -> ModuleId {
     let c = &mut parts.controller;

@@ -70,7 +70,7 @@ fn each_phase_ring_says_its_line() {
         "Clock phase ring, 1/4 note length. Cycle phase 0.50, from the transport."
     );
     let phase = add(&mut c, &phase::PHASE, &[]);
-    assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");
+    assert_eq!(line(&c, phase, &out(0.37)), "Phase Generator phase ring. Phase 0.37.");
     let scale = add(
         &mut c,
         &phase::SCALE,
@@ -81,7 +81,7 @@ fn each_phase_ring_says_its_line() {
     );
     assert_eq!(
         line(&c, scale, &both(0.37, true, 0.56)),
-        "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
+        "Phase Ratio phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
     );
     let shift = add(&mut c, &phase::SHIFT, &[(param!(phase::SHIFT, "offset"), 0.1)]);
     assert_eq!(
@@ -243,7 +243,7 @@ fn a_cable_into_a_clock_mode_euclid_reaches_its_ring() {
 
 /// The transport drives Clock's ring, an unpatched phase
 /// input, and one cabled from Clock or Transport, directly or through
-/// Phase, Phase Scale, and Phase Shift; not Phase's own ring, a ring
+/// Phase Generator, Phase Ratio, and Phase Shift; not Phase Generator's own ring, a ring
 /// after Phase Mirror or Phase Warp, a ring cabled from a trigger or another
 /// output, nor
 /// Euclidean Rhythm in Clock mode with no phase cable. A phase cable from
@@ -342,10 +342,16 @@ fn which_rings_the_transport_drives() {
     assert!(driven(&c, mirror), "Mirror's own ring, on Clock");
     assert!(!driven(&c, after_warp), "a ring after Phase Warp");
     assert!(!driven(&c, after_mirror), "a ring after Phase Mirror");
-    assert!(!driven(&c, phase), "Phase's own ring");
+    assert!(!driven(&c, phase), "Phase Generator's own ring");
     assert!(!driven(&c, on_lfo), "a ring cabled from an LFO");
-    assert!(!driven(&c, after_free), "a ring after a Phase that runs by itself");
-    assert!(driven(&c, after_follower), "a ring after a Phase that follows Clock");
+    assert!(
+        !driven(&c, after_free),
+        "a ring after a Phase Generator that runs by itself"
+    );
+    assert!(
+        driven(&c, after_follower),
+        "a ring after a Phase Generator that follows Clock"
+    );
     assert!(!driven(&c, on_a_trigger), "a trigger is not a phase");
     assert!(!driven(&c, euclid), "Euclidean Rhythm in Clock mode");
     assert!(driven(&c, cabled_euclid), "Clock mode, with a cable from Clock");
@@ -612,7 +618,7 @@ fn a_polyphonic_ring_says_voice_1() {
     assert!(words(&ui).contains(crate::faces::VOICE_ONE), "{}", words(&ui));
 }
 
-/// Phase Scale says where its two rings meet at 0, always, from the
+/// Phase Ratio says where its two rings meet at 0, always, from the
 /// divisor over the greatest common divisor: in bars when its input is the
 /// bar phase, in input cycles when a cable brings another phase, and with
 /// no reading yet (module-faces.md, the phase ring's row; #947 Checkpoint B
@@ -741,7 +747,7 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
         transport_probe(&ui, ProbeTarget::BeatPhase).is_some(),
         "reduced, driven ring shown"
     );
-    // Phase's own ring is not driven.
+    // Phase Generator's own ring is not driven.
     show(&mut ui, vec![2]);
     assert!(
         transport_probe(&ui, ProbeTarget::BeatPhase).is_none(),

@@ -1,12 +1,12 @@
-# Value Stack
+# Value Queue
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Stores values on a trigger and gives them back on another, oldest first or newest first. On one frame it clears, then pops, then pushes.
+A queue or a stack of values: stores them on a trigger and gives them back on another, oldest first or newest first. On one frame it clears, then pops, then pushes.
 
 | | |
 |---|---|
-| ID | `core.logic.value-stack` |
+| ID | `core.logic.value-queue` |
 | Version | 1 |
 | Family | Logic and math |
 | Category | Logic |
@@ -61,7 +61,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.mod.random@1", params: {"low": 0.0, "high": 0.2}),
-        PatchModule(id: 3, kind: "core.logic.value-stack@1", params: {"size": 4}),
+        PatchModule(id: 3, kind: "core.logic.value-queue@1", params: {"size": 4}),
         PatchModule(id: 4, kind: "core.osc.saw@1"),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),

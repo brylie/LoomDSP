@@ -7,7 +7,7 @@
 // crates/kudelma-app/library/Euclidean rings.ron, which a test checks.
 //
 // Turn a ring's hits, steps, rotation, or length on the tile, or open it to
-// see the four Euclidean Rhythm modules. Patch a Phase Scale into its phase
+// see the four Euclidean Rhythm modules. Patch a Phase Ratio into its phase
 // input to play all four rings at another speed together.
 //
 // The four amplifiers sum to at most 0.9, under -1 dBFS (0.891) only when

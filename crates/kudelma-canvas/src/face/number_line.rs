@@ -10,6 +10,7 @@
 //! Places along a ruler run from 0 at its left end to 1 at its right. A
 //! value past an end sits at that end with an arrow pointing out (G23).
 
+use super::handle::Outline;
 use super::{FaceLayout, HandlePlace};
 use kudelma_style::{DARK, FaceLine, SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -174,6 +175,7 @@ pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> Handl
         x: at,
         y: level(ruler, rulers, shared),
         shown: true,
+        lifted: false,
     }
 }
 
@@ -288,14 +290,8 @@ pub(crate) fn build(
         }
     }
     for place in handles.iter().filter(|place| full && place.shown) {
-        let handle = layout.handle_rect(*place);
-        shapes.push(Shape::new(
-            handle,
-            handle.width * 0.5,
-            style.roles.value,
-            style.canvas.controls.handle_edge,
-            style.canvas.controls.handle_edge_width,
-        ));
+        shapes.extend(super::handle::tie(layout, *place, style));
+        shapes.extend(Outline::dot(layout.handle_rect(*place)).mark(style.surfaces.face_well, style));
     }
 }
 

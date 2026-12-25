@@ -22,16 +22,16 @@ fn view_of(signed: bool) -> FaceView {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
-        name: "Delay Line taps".to_string(),
+        name: "Simple Delay taps".to_string(),
     }
 }
 
-/// The Delay Line's face at 100% zoom: 9 by 5 units.
+/// The Simple Delay's face at 100% zoom: 9 by 5 units.
 fn delay_line_rect() -> Rect {
     Rect::new(Point::new(0.0, 0.0), Size::new(180.0, 100.0))
 }
 
-/// The Delay Line's picture: one stem at 200 ms on 0.1 ms to 2 s.
+/// The Simple Delay's picture: one stem at 200 ms on 0.1 ms to 2 s.
 fn delay_line() -> EchoPicture {
     let at = crate::face::log_position(0.2, [0.0001, 2.0]);
     EchoPicture {
@@ -107,19 +107,21 @@ fn a_handle_stays_one_radius_inside_the_plot() {
         x: 0.5,
         y: 1.0,
         shown: true,
+        lifted: false,
     });
     assert_eq!(top.y, layout.plot.y + radius);
     let bottom = layout.handle_centre(HandlePlace {
         x: 0.5,
         y: 0.0,
         shown: true,
+        lifted: false,
     });
     assert_eq!(bottom.y, axis_y(&layout) - radius);
     assert_eq!(top.x, layout.at(0.5, 0.0).x, "x is its place on the axis");
 }
 
 /// The end labels always show, at the axis's ends; a decade label shows
-/// only with room on both sides, so on the Delay Line's narrow face the
+/// only with room on both sides, so on the Simple Delay's narrow face the
 /// labels never touch (module-faces.md, Decade ticks).
 #[test]
 fn the_end_labels_show_and_a_decade_label_keeps_its_room() {
@@ -168,12 +170,13 @@ fn the_stem_stands_on_the_axis_at_its_level() {
         x: picture.stems[0].at,
         y: 1.0,
         shown: true,
+        lifted: false,
     };
     let style = &DARK;
     let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], true);
     // Axis, four ticks, and one stem; the handle over them.
     assert_eq!(shapes.len(), 1 + 4 + 1);
-    assert_eq!(over.len(), 1, "the handle");
+    assert_eq!(over.len(), 2, "the handle and its gap");
     assert!(lines.is_empty(), "one stem merges with nothing");
     let audio = kudelma_ui::paint::packed(style.signal(SignalRole::Audio));
     let stem = shapes.iter().find(|s| s.fill() == audio).expect("the stem");
@@ -260,6 +263,7 @@ fn a_reduced_all_pass_keeps_its_stem_at_0_and_its_first_echo() {
         x: picture.stems[1].at,
         y: 0.75,
         shown: true,
+        lifted: false,
     };
     let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], false);
     let audio = kudelma_ui::paint::packed(DARK.signal(SignalRole::Audio));
@@ -315,6 +319,7 @@ fn a_signed_faces_negative_stem_hangs_below_its_axis_hollow() {
         x: picture.stems[1].at,
         y: 0.75,
         shown: true,
+        lifted: false,
     });
     assert!(handle.y + crate::face::HANDLE_SIZE * 0.5 <= middle + 0.01);
 }
@@ -425,11 +430,13 @@ fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
         x: picture.stems[0].at,
         y: 1.0,
         shown: true,
+        lifted: false,
     };
     let feedback = HandlePlace {
         x: 1.0,
         y: 0.5,
         shown: true,
+        lifted: false,
     };
     let (_, lines, over) = drawn(&layout, &picture, &[time, feedback], &[], true);
     let value = kudelma_ui::paint::packed(DARK.roles.value);
@@ -449,9 +456,10 @@ fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
         (from.x - centre.x).abs() < 0.01 && from.y >= top && to.y <= axis_y(&layout) + 0.01
     }));
     let right = layout.plot.x + layout.plot.width;
-    // The Time handle, the ring, then the arrow's two arms.
-    assert_eq!(over.len(), 4);
-    assert!(over[2..].iter().all(|arm| {
+    // The Time handle and the ring, each with its gap, then the arrow's
+    // two arms.
+    assert_eq!(over.len(), 6);
+    assert!(over[4..].iter().all(|arm| {
         let [left, _, width, _] = arm.rect();
         arm.fill() == value && left + width * 0.5 <= right
     }));

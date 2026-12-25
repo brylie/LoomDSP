@@ -668,7 +668,12 @@ pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
             (x + across * (2.0 * share - 1.0), 1.0 - y)
         }
     };
-    HandlePlace { x, y, shown }
+    HandlePlace {
+        x,
+        y,
+        shown,
+        lifted: false,
+    }
 }
 
 /// Where the corner words go: they end at the plot's top right.

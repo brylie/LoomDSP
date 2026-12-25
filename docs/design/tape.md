@@ -45,9 +45,9 @@ A Tape module (`MT-FX-18`) that gives a sound the colour of analogue tape, and t
 | `dropouts` | Dropouts | 0 to 1, shown as 0 to 100% | 0 | Linear, not smoothed. How often the tape lifts from the head ([rule 15](#dropouts)) |
 | `mix` | Mix | 0 to 1, shown as 0 to 100% | 1 | Linear blend ([rule 18](#mix-and-output)). Smoothed 10 ms |
 | `seed` | Seed | 1 to 65,535 | 1 | Whole number. Picks the hiss, the dropouts, and the wow's drift ([rule 16](#seeds-state-and-safety)). In the inspector |
-| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | As the Shaper's |
+| `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | As the Wave Shaper's |
 
-Every parameter takes modulation (ADR-0014), the choices too, one value per frame. **Every value, saved or modulated, is clamped to its range on each frame, before any smoothing or glide,** as the Delay does: a modulated Wow of 3 is read as 1, and a modulated Head bump of 5 as 1. A modulated `speed` glides as a turned one does (rule 9), and a modulated `match` moves its weight over 10 ms, as the Shaper's does.
+Every parameter takes modulation (ADR-0014), the choices too, one value per frame. **Every value, saved or modulated, is clamped to its range on each frame, before any smoothing or glide,** as the Delay does: a modulated Wow of 3 is read as 1, and a modulated Head bump of 5 as 1. A modulated `speed` glides as a turned one does (rule 9), and a modulated `match` moves its weight over 10 ms, as the Wave Shaper's does.
 
 ### Signal path
 
@@ -147,7 +147,7 @@ For each side, every frame:
 
 ### Mix and output
 
-18. **`mix` is a linear blend.** *Why:* the wet and dry are read at the same base delay `B`, whatever the amounts, so they stay close in phase and their amplitudes add, as in the Shaper ([shapers, rule 13](shapers.md#shaper-rules)). With Wow or Flutter on, a partial mix moves the two apart and back: a slow chorus, which is a known use of tape.
+18. **`mix` is a linear blend.** *Why:* the wet and dry are read at the same base delay `B`, whatever the amounts, so they stay close in phase and their amplitudes add, as in the Wave Shaper ([shapers, rule 13](shapers.md#wave-shaper-rules)). With Wow or Flutter on, a partial mix moves the two apart and back: a slow chorus, which is a known use of tape.
     - **Beside its own dry sound there is no comb, but the treble falls.** The tape's filters turn the phase of the treble, so an even mix with the dry sound at 15 ips and 48 kHz is 0.9 dB down at 5 kHz, 2.7 dB at 8 kHz, and 4.7 dB at 10 kHz. It has one broad dip, 10.9 dB down near 14 kHz, and comes back to 6 dB down, the dry sound alone. At slower speeds the dip is lower: 7.9 dB down near 4.8 kHz at 1⅞ ips. The help page says so. At 1 kHz the tape is 0.9 samples late in phase through the stage, and 1.1 samples with the read's low-pass (rule 15). *Why not delay the dry sound to match:* the phase differs at each frequency, so no one delay matches it.
 19. **`reset` clears the buffers, the filters, the stage, and the dropout, restarts every stream from its seed, and snaps every smoother, the speed's glide, and the Wow and Flutter amounts to their knobs.** `param_glide` gives the value now of Drive, Head bump, Hiss, Mix, and Output while they glide, and the amount now of Wow and Flutter while it moves. Speed is a choice and reports nothing. `copy_state_from` is in rule 16.
 20. **A non-finite input is read as 0** before the stage, so it never reaches a filter's memory. A non-finite modulated value is read as the parameter's default before the clamp.
