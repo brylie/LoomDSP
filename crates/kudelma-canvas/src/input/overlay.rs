@@ -155,6 +155,7 @@ impl CanvasModel<'_> {
             }
             (
                 crate::face::FacePicture::Response
+                | crate::face::FacePicture::Phase
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Chain(_),
                 _,

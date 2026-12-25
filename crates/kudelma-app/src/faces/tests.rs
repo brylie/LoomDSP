@@ -565,8 +565,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 10,
-        "SVF, One-Pole, Ladder, Slope, Comb, Filter Bank, EQ, Crossover, Spectrum, and Formant"
+        faces[0], 11,
+        "SVF, One-Pole, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
         faces[1], 8,

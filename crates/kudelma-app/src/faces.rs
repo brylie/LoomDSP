@@ -35,6 +35,7 @@ pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz
 pub(crate) use live_curve::{Held, HeldCurves, live_curves, live_marks};
 pub(crate) use ring::BandRing;
 
+use crate::gestures::HeldFace;
 use kudelma_canvas::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz,
     axis_position,
@@ -43,7 +44,7 @@ use kudelma_core::{
     FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, ResponseContext, WidgetKind, display, param,
 };
 use kudelma_modules::{display, math};
-pub(crate) use scale::{context, follows_scale, scale_in_force};
+pub(crate) use scale::{context, follows_scale, response_picture, scale_in_force};
 
 /// Points sampled across a response curve's axis: smooth at the largest
 /// face's width on screen, and few enough to sample on every change.
@@ -309,6 +310,10 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
     // lamp column, Keys).
     let kind = match face.draws {
         FaceDraw::Lamps(draw) if draw.cells == kudelma_core::LampCells::Keys => "key column",
+        FaceDraw::ResponseCurve {
+            axis: kudelma_core::ResponseAxis::Phase,
+            ..
+        } => "phase",
         _ => face.kind.words(),
     };
     let base = format!("{} {kind}", d.name);
@@ -529,7 +534,7 @@ pub(crate) fn value<'c>(
         handles,
         line: parts.join(" "),
         parts,
-        picture: kudelma_canvas::FacePicture::Response,
+        picture: response_picture(face),
         choices: Vec::new(),
         handle_meanings: Vec::new(),
         falls: Vec::new(),
@@ -563,18 +568,16 @@ fn curve_lines(
     live: bool,
 ) -> Vec<Line> {
     let FaceDraw::ResponseCurve {
-        magnitude,
-        range_db,
-        whole,
-        ..
+        magnitude, axis, whole, ..
     } = face.draws
     else {
         return Vec::new();
     };
+    let range = axis.range();
     let places = curve_places(d, face, params, context);
     let turns = curve_turns(face, params, context.sample_rate);
     let line = |index: usize| {
-        let level = |x: f32| height(magnitude(params, index, place_hz(x), context.sample_rate), range_db);
+        let level = |x: f32| height(magnitude(params, index, place_hz(x), context.sample_rate), range);
         let (points, columns) = match &turns {
             Some(turns) if live => (teeth::tops(turns, level), Vec::new()),
             Some(turns) => teeth::teeth(turns, level),
@@ -584,7 +587,7 @@ fn curve_lines(
                         let hz: Vec<f32> = places.iter().map(|&x| place_hz(x)).collect();
                         let levels = whole(params, index, &hz, context);
                         let pairs = places.iter().zip(levels);
-                        pairs.map(|(&x, db)| [x, height(db, range_db)]).collect()
+                        pairs.map(|(&x, db)| [x, height(db, range)]).collect()
                     }
                     None => places.iter().map(|&x| [x, level(x)]).collect(),
                 };
@@ -596,7 +599,7 @@ fn curve_lines(
     drawn(face, params, context, patched).into_iter().map(line).collect()
 }
 
-/// A level's height on a face whose axis is `range_db`, from 0 at its floor
+/// A level's height on a face whose axis is `range`, from 0 at its floor
 /// to 1 at its top. A level past the axis keeps its height, so its line is
 /// cut where it crosses the edge, at its own slope, as far as one graph past
 /// the edge: that keeps an infinite level finite, and its slope is less
@@ -604,11 +607,11 @@ fn curve_lines(
 /// draws no line. One NaN among levels would draw a slope down to the floor
 /// on both sides; no response has one, for `drawn` leaves out a response
 /// with no level.
-fn height(db: f32, range_db: [f32; 2]) -> f32 {
+fn height(db: f32, range: [f32; 2]) -> f32 {
     if db.is_nan() {
         return -1.0;
     }
-    ((db - range_db[0]) / (range_db[1] - range_db[0])).clamp(-1.0, 2.0)
+    ((db - range[0]) / (range[1] - range[0])).clamp(-1.0, 2.0)
 }
 
 /// Where a curve's points are across the axis, left to right: evenly
@@ -910,7 +913,7 @@ pub(crate) struct FaceReadings {
     pub(crate) ramped_from: Option<kudelma_core::Tempo>,
     /// The span each contour face's axis is held at during a drag, by
     /// (module, widget) (module-faces.md, The contour form).
-    pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), f32>,
+    pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), HeldFace>,
     /// Each waveform face's last whole captured cycle, as heights on its
     /// axis, by (module, widget), while it captures (module-faces.md, The
     /// Waveform face, Captured).
@@ -1034,24 +1037,26 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour face of tile `module` where it is
-    /// now, for the rest of the drag, so a handle stays under the pointer
-    /// (module-faces.md, The contour form), and the mark each response
-    /// curve's handle stands on (A handle on a distance). The first edit of the drag
-    /// holds it, before it moves anything.
-    pub(crate) fn hold_contour_axes(&mut self, module: ModuleId) {
+    /// Holds each contour face's axis on tile `module`, and the mark and the
+    /// lift of a response curve's handle on `param`, the one dragged, for the
+    /// rest of the drag, so it stays under the pointer (module-faces.md, The
+    /// contour form, A handle on a distance). The first edit holds them.
+    pub(crate) fn hold_contour_axes(&mut self, module: ModuleId, param: usize) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            let place = (module.0, widget);
             if let Some(face) = w.face_spec()
                 && let Some(band) = stand::now(&self.session.controller, face, &node.params)
+                && let lifted @ Some(_) = stand::lift_of(&self.session.values, place, node.descriptor, face, param)
             {
-                self.session.gestures.hold_axis((module.0, widget), band as f32);
+                let at = band as f32;
+                self.session.gestures.hold_axis(place, HeldFace { at, lifted });
             }
             if let Some(FaceDraw::Contour(draw)) = w.face_spec().map(|face| face.draws) {
-                let seconds = (draw.contour)(&node.params).seconds();
-                self.session.gestures.hold_axis((module.0, widget), seconds);
+                let at = (draw.contour)(&node.params).seconds();
+                self.session.gestures.hold_axis(place, HeldFace { at, lifted: None });
             }
         }
     }

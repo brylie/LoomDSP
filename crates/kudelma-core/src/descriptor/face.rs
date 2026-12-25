@@ -536,6 +536,27 @@ impl RingForm {
     }
 }
 
+/// What the axis up a response curve reads. One face has one kind, and its
+/// name says which (module-faces.md, The phase axis).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ResponseAxis {
+    /// A level in dB, between these ends, bottom and top.
+    Level([f32; 2]),
+    /// A phase in cycles, from one cycle late at the bottom to 0 at the top,
+    /// for a module that changes only the phase.
+    Phase,
+}
+
+impl ResponseAxis {
+    /// The axis's bottom and top, in its own unit.
+    pub const fn range(self) -> [f32; 2] {
+        match self {
+            Self::Level(range) => range,
+            Self::Phase => [-1.0, 0.0],
+        }
+    }
+}
+
 /// What a face's archetype needs from its module.
 #[derive(Debug, Clone, Copy)]
 pub enum FaceDraw {
@@ -543,12 +564,12 @@ pub enum FaceDraw {
     ResponseCurve {
         /// The outputs that have a response, in output order.
         responses: &'static [&'static str],
-        /// The magnitude of each response.
+        /// Each response's value at a frequency, in the unit of `axis`.
         magnitude: Magnitude,
-        /// The axis's dB range, bottom and top: what the picture means, so
+        /// What the axis up reads, and its ends: what the picture means, so
         /// part of the face, not a token. A line outside it is cut at the
         /// edge (module-faces.md, Past the axis).
-        range_db: [f32; 2],
+        axis: ResponseAxis,
         /// True to draw every response the mode has, as Crossover draws each
         /// band; false to draw each patched output's, and the first when
         /// none is patched, as SVF does (module-faces.md, SVF's responses).
@@ -952,13 +973,13 @@ impl PartialEq for FaceDraw {
             (
                 Self::ResponseCurve {
                     responses: a,
-                    range_db: ar,
+                    axis: ar,
                     every_response: ae,
                     ..
                 },
                 Self::ResponseCurve {
                     responses: b,
-                    range_db: br,
+                    axis: br,
                     every_response: be,
                     ..
                 },

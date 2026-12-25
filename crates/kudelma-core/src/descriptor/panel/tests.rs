@@ -665,7 +665,7 @@ static FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["low"],
         magnitude: flat,
-        range_db: [-48.0, 24.0],
+        axis: crate::ResponseAxis::Level([-48.0, 24.0]),
         every_response: false,
         peaks: None,
         turns: None,
@@ -817,7 +817,7 @@ fn the_registry_refuses_each_bad_face() {
         draws: FaceDraw::ResponseCurve {
             responses: &["band"],
             magnitude: flat,
-            range_db: [-48.0, 24.0],
+            axis: crate::ResponseAxis::Level([-48.0, 24.0]),
             every_response: false,
             peaks: None,
             turns: None,
@@ -839,7 +839,7 @@ fn the_registry_refuses_each_bad_face() {
         draws: FaceDraw::ResponseCurve {
             responses: &[],
             magnitude: flat,
-            range_db: [-48.0, 24.0],
+            axis: crate::ResponseAxis::Level([-48.0, 24.0]),
             every_response: false,
             peaks: None,
             turns: None,
@@ -861,7 +861,7 @@ fn the_registry_refuses_each_bad_face() {
         draws: FaceDraw::ResponseCurve {
             responses: &["low"],
             magnitude: flat,
-            range_db: [-48.0, 24.0],
+            axis: crate::ResponseAxis::Level([-48.0, 24.0]),
             every_response: false,
             peaks: None,
             turns: None,

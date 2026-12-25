@@ -20,6 +20,7 @@ pub mod contour;
 pub(crate) mod handle;
 pub mod lamps;
 pub mod number_line;
+pub(crate) mod phase_axis;
 pub mod phase_ring;
 pub mod taps;
 pub mod time_trace;
@@ -341,6 +342,9 @@ pub enum FacePicture {
     /// [`FaceValue::curves`] and needs nothing more.
     #[default]
     Response,
+    /// A response curve that reads a phase: the lines and labels of its axis
+    /// under [`FaceValue::curves`] (module-faces.md, The phase axis).
+    Phase,
     /// A number line's rulers, ticks, zone, guard line, and notes.
     NumberLine(number_line::LinePicture),
     /// A phase ring's one ring or two, its steps, and its fire mark.
@@ -366,6 +370,14 @@ pub enum FacePicture {
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
     /// in the trace buffer, so the still picture is the well alone.
     TimeTrace,
+}
+
+impl FacePicture {
+    /// Whether it is a response curve, of a level or of a phase, whose lines
+    /// are [`FaceValue::curves`].
+    pub fn is_response(&self) -> bool {
+        matches!(self, Self::Response | Self::Phase)
+    }
 }
 
 /// One response curve.
@@ -946,7 +958,8 @@ pub(crate) fn build(
             );
             return;
         }
-        FacePicture::Response => {}
+        FacePicture::Phase if full => shapes.extend(phase_axis::lines(layout, style)),
+        FacePicture::Response | FacePicture::Phase => {}
     }
     let plot = layout.plot;
     for x in octave_lines().filter(|_| full) {
@@ -1121,8 +1134,9 @@ pub(crate) fn shown_slots<'a>(
 /// The labels a face writes under its plot, each with its text, anchor, and
 /// side: a taps face's ends and decades, and a transfer face's ends and
 /// what its axis reads. None on other faces.
-pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> Vec<(&'a str, Point, taps::Side)> {
-    match picture {
+pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<(&'a str, Point, taps::Side)> {
+    match &value.picture {
+        FacePicture::Phase => phase_axis::labels(layout, value),
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         _ => Vec::new(),
@@ -1162,6 +1176,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::Contour(_)
         | FacePicture::Wave(_)
         | FacePicture::Response
+        | FacePicture::Phase
         | FacePicture::Body(_)
         | FacePicture::Transfer(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),

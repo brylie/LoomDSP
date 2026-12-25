@@ -8,7 +8,7 @@ use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::filter::comb::{self, Comb as CombLine, Form, Settings};
@@ -189,7 +189,7 @@ static FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude,
-        range_db: FILTER_RANGE_DB,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
         peaks: None,
         turns: Some(turns),

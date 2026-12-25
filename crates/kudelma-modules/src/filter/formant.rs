@@ -12,7 +12,7 @@ use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, ResponseContext, SignalType, Widget, param_index,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, ResponseContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::filter::eq::{Coefficients, Section, Shape};
 use kudelma_rt::Smoothed;
@@ -184,7 +184,7 @@ static FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude,
-        range_db: RANGE_DB,
+        axis: ResponseAxis::Level(RANGE_DB),
         every_response: false,
         peaks: Some(peak_places),
         turns: None,

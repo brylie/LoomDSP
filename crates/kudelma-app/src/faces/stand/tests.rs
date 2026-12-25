@@ -109,6 +109,45 @@ fn a_drag_keeps_the_handle_on_its_band() {
     assert!((place(&app) - axis_position(16_000.0)).abs() < 1e-3);
 }
 
+/// The dragged handle keeps the lift it had when the drag began, so it stays
+/// under the pointer, and takes the lift its place needs on release. A drag
+/// of another control holds no lift.
+#[test]
+fn a_drag_keeps_the_handles_lift() {
+    let knob = |name: &str| (BANK.panel.widgets.iter()).position(|w| w.bind() == name).unwrap();
+    let send = |(app, bank): (&mut App, ModuleId), name: &str, position| {
+        let _ = app.send(Message::Canvas(CanvasEvent::SetControl {
+            module: bank.0,
+            widget: knob(name),
+            part: ControlPart::Main,
+            position,
+        }));
+    };
+    for (from, to) in [(0.0, 1.0), (1.0, 0.0)] {
+        let (mut app, bank) = bank_at(&[(param!(BANK, "bands"), 2.0)]);
+        let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![bank.0])));
+        send((&mut app, bank), "spacing", from);
+        let lifted = |app: &App| shown(app, bank).handles[1].lifted;
+        let before = lifted(&app);
+        assert_eq!(before, from == 0.0, "lifted where the bands are close");
+        let _ = app.send(Message::Canvas(CanvasEvent::GestureStart));
+        for position in [0.5, to] {
+            send((&mut app, bank), "spacing", position);
+            assert_eq!(lifted(&app), before, "it stays as it was at {position}");
+        }
+        let _ = app.send(Message::Canvas(CanvasEvent::GestureEnd));
+        assert_eq!(lifted(&app), !before, "it takes its lift on release");
+    }
+    // Fewer bands bring the highest close to the lowest.
+    let set = [(param!(BANK, "bands"), 16.0), (param!(BANK, "spacing"), 0.05)];
+    let (mut app, bank) = bank_at(&set);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![bank.0])));
+    assert!(!shown(&app, bank).handles[1].lifted);
+    let _ = app.send(Message::Canvas(CanvasEvent::GestureStart));
+    send((&mut app, bank), "bands", 0.2);
+    assert!(shown(&app, bank).handles[1].lifted, "not held, so free to lift");
+}
+
 /// With one band the handle has nowhere to stand: it is hidden, and a screen
 /// reader has no slider for it, while the knob stays.
 #[test]

@@ -417,8 +417,29 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// The All-Pass Stage's cases: both orders, a steep turn, and the places
+/// where its axis's labels must move out of the curve's way.
+const ALL_PASS_STAGE: &[Case] = &[
+    Case::of("Second, Resonance 0.2", &[("order", Choice("Second"))]),
+    Case::of(
+        "Second, Resonance 90%, 300 Hz",
+        &[
+            ("order", Choice("Second")),
+            ("resonance", Number(0.9)),
+            ("frequency", Number(300.0)),
+        ],
+    ),
+    Case::of("First at 20 Hz", &[("frequency", Number(20.0))]),
+    Case::of("First at 20 kHz", &[("frequency", Number(20_000.0))]),
+    Case::of(
+        "Second at 40 Hz",
+        &[("order", Choice("Second")), ("frequency", Number(40.0))],
+    ),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 30] = [
+    (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),

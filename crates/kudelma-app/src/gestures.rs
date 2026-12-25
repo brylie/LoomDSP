@@ -13,6 +13,20 @@ use kudelma_ui_core::Point;
 /// A parameter: module ID and parameter index.
 pub type Param = (u32, usize);
 
+/// What a drag holds still on a face, from its first edit to its end, so a
+/// handle stays under the pointer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeldFace {
+    /// A contour's axis in seconds, or the number of the mark a standing
+    /// handle is on (module-faces.md, The contour form, A handle on a
+    /// distance).
+    pub at: f32,
+    /// Whether the dragged handle was lifted when the drag began; `None`
+    /// when the drag moves something else, whose lift is then free
+    /// (module-faces.md, The look of a handle).
+    pub lifted: Option<bool>,
+}
+
 /// An output dragged over the window toward an inspector row.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AssignDrag {
@@ -86,7 +100,7 @@ pub struct Gestures {
     /// first moved one of its parameters, by (module, face widget), so the
     /// axis holds still under the pointer until the drag ends
     /// (module-faces.md, The contour form).
-    contour_axes: std::collections::BTreeMap<(u32, usize), f32>,
+    contour_axes: std::collections::BTreeMap<(u32, usize), HeldFace>,
 }
 
 impl Gestures {
@@ -204,14 +218,13 @@ impl Gestures {
         self.depth_drag = Some(target);
     }
 
-    /// Holds contour face `face`'s axis at `seconds`, unless the drag holds
-    /// it already.
-    pub fn hold_axis(&mut self, face: (u32, usize), seconds: f32) {
-        self.contour_axes.entry(face).or_insert(seconds);
+    /// Holds face `face` as `held` says, unless the drag holds it already.
+    pub fn hold_axis(&mut self, face: (u32, usize), held: HeldFace) {
+        self.contour_axes.entry(face).or_insert(held);
     }
 
     /// Every axis a drag holds, by (module, face widget).
-    pub fn held_axes(&self) -> &std::collections::BTreeMap<(u32, usize), f32> {
+    pub fn held_axes(&self) -> &std::collections::BTreeMap<(u32, usize), HeldFace> {
         &self.contour_axes
     }
 

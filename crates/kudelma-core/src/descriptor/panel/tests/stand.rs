@@ -12,7 +12,7 @@ fn at_one(_: &[f32], _: &crate::ResponseContext<'_>, _: Option<usize>) -> Option
 const STANDS: FaceDraw = FaceDraw::ResponseCurve {
     responses: &["low"],
     magnitude: flat,
-    range_db: [-48.0, 24.0],
+    axis: crate::ResponseAxis::Level([-48.0, 24.0]),
     every_response: false,
     peaks: None,
     turns: None,

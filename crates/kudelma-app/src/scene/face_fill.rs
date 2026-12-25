@@ -22,7 +22,7 @@ pub(super) fn fill_face(
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     (reading, tempo, ramped_from): (Option<f32>, kudelma_core::Tempo, Option<kudelma_core::Tempo>),
-    (reduced, held): (Option<&FaceRanges>, Option<f32>),
+    (reduced, held): (Option<&FaceRanges>, Option<crate::gestures::HeldFace>),
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
@@ -200,7 +200,7 @@ pub(super) fn fill_contour(
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
 ) {
-    let held = readings.held_axes.get(&(id.0, index)).copied();
+    let held = readings.held_axes.get(&(id.0, index)).map(|held| held.at);
     // A few hundred points: cheap to lay out again, and the panel values
     // keep the picture when its key has not changed.
     let face_value = crate::faces::contour::value(node.descriptor, face, node, held);

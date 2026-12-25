@@ -15,6 +15,18 @@ pub(crate) fn follows_scale(face: &FaceSpec) -> bool {
     )
 }
 
+/// The still picture of a response curve: with the phase axis's lines and
+/// labels where the face draws a phase (module-faces.md, The phase axis).
+pub(crate) fn response_picture(face: &FaceSpec) -> kudelma_canvas::FacePicture {
+    match face.draws {
+        FaceDraw::ResponseCurve {
+            axis: kudelma_core::ResponseAxis::Phase,
+            ..
+        } => kudelma_canvas::FacePicture::Phase,
+        _ => kudelma_canvas::FacePicture::Response,
+    }
+}
+
 /// The patch's tuning and scales with the index of the scale in force, for a
 /// face that follows the scale; `None` for every other face, which needs no
 /// tables built.

@@ -11,6 +11,10 @@ use std::time::{Duration, Instant};
 /// to be drawn.
 const MOVED_DB: f32 = 0.5;
 
+/// How far from the solid curve, in cycles, a live phase must be at some
+/// place to be drawn.
+const MOVED_CYCLES: f32 = 0.01;
+
 /// How far from the knob's place, in px at 100% zoom, a live mark must be to
 /// be drawn.
 const MARK_APART: f32 = 2.0;
@@ -25,7 +29,8 @@ pub(crate) struct LiveCurve {
     pub(crate) output: usize,
     /// Its line, left to right, as the solid curve's.
     pub(crate) points: Vec<[f32; 2]>,
-    /// True when it is at least [`MOVED_DB`] from the solid curve somewhere.
+    /// True when it is at least [`MOVED_DB`], or [`MOVED_CYCLES`], from the
+    /// solid curve somewhere.
     pub(crate) moved: bool,
 }
 
@@ -84,13 +89,15 @@ pub(crate) fn live_curves<'c>(
     context: impl Into<ResponseContext<'c>>,
     patched: &dyn Fn(&str) -> bool,
 ) -> Vec<LiveCurve> {
-    let FaceDraw::ResponseCurve {
-        responses, range_db, ..
-    } = face.draws
-    else {
+    let FaceDraw::ResponseCurve { responses, axis, .. } = face.draws else {
         return Vec::new();
     };
-    let apart = MOVED_DB / (range_db[1] - range_db[0]);
+    let moved = match axis {
+        kudelma_core::ResponseAxis::Level(_) => MOVED_DB,
+        kudelma_core::ResponseAxis::Phase => MOVED_CYCLES,
+    };
+    let [low, high] = axis.range();
+    let apart = moved / (high - low);
     curve_lines(d, face, params, &context.into(), patched, true)
         .into_iter()
         .map(|Line { index, points, .. }| {

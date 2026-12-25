@@ -120,7 +120,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 26. **First** is the first-order all-pass of a `one_pole::OnePole`, `low - high`; **Second** is the second-order all-pass of an `svf::Svf`, `x - 2 k × band` (rule 12). Their magnitude is exactly 1, and their phases are `-2 atan(w)` and `-2 atan2(k w, 1 - w²)` of the warped frequency `w` (Zavalishin, as `one_pole.rs` and `svf.rs` cite; Smith, *Introduction to Digital Filters*, "Allpass Filter Sections").
 27. **A phaser:** the help page and the example patch chain four stages, sum them with the dry signal at equal level in a Mixer, and move all four Frequency jacks from one LFO. Each First stage then gives one notch per two stages.
-28. **Face:** none yet; it takes the Response curve, drawing the phase instead of the magnitude. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
+28. **Face:** the Response curve on [the phase axis](module-faces.md#the-phase-axis): the stage's phase, worked out from the filter's own formula, with a handle for Frequency (x) that lies on the line, half way through the turn. Its level is the same at every frequency, so a level curve would say nothing. The axis is a whole cycle in both orders, so First is seen to turn half as far as Second. Resonance is the steepness of the line, and is on its knob. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
 
 ## Filter Bank (MT-FILTER-09)
 

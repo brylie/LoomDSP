@@ -1416,7 +1416,7 @@ impl ControlGeometry {
                         };
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
-                        if value.is_some_and(|value| value.picture == crate::FacePicture::Response) {
+                        if value.is_some_and(|value| value.picture.is_response()) {
                             lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
                         }
                     }

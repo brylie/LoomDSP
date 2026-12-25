@@ -6,7 +6,7 @@ use super::{
     BANK, Bank, HIGHEST_SHARE, MOST, SPACED, band_hz, bands_from, damping_of, spoken_line, tuned_hz, tuning_index,
 };
 use kudelma_core::signal::pitch;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, HandleStand, ResponseContext};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, HandleStand, ResponseAxis, ResponseContext};
 use kudelma_dsp::filter::prewarp;
 use kudelma_dsp::filter::svf::band_sum_db;
 
@@ -20,7 +20,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude,
-        range_db: [-48.0, 24.0],
+        axis: ResponseAxis::Level([-48.0, 24.0]),
         every_response: false,
         peaks: Some(places),
         turns: None,
