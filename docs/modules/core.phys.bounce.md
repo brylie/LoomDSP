@@ -61,7 +61,7 @@ Patch(
         PatchModule(id: 2, kind: "core.phys.bounce@1", params: {"fall": 0.6, "keep": 0.7}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.08}),
         PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {"depth": 0.2}),
-        PatchModule(id: 5, kind: "core.osc.sine@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],

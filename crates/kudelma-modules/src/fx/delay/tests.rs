@@ -10,9 +10,12 @@ pub(super) fn note(name: &str) -> f32 {
     NOTE_NAMES.iter().position(|&n| n == name).expect("a note name") as f32
 }
 
-/// Every parameter at its default, then `changes` set.
+/// Every parameter at its default, but Time mode in Seconds and Ping-pong at
+/// 0, the settings these tests were written for, then `changes` set.
 pub(super) fn params(changes: &[(usize, f32)]) -> Vec<f32> {
     let mut values: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+    values[Delay::TIME_MODE] = 0.0;
+    values[Delay::SPREAD] = 0.0;
     for &(index, value) in changes {
         values[index] = value;
     }
@@ -160,6 +163,21 @@ fn tone_reads_in_words() {
     assert_eq!(tone.value_text(-0.4), "Dark 40%");
     assert_eq!(tone.value_text(0.0), "Flat");
     assert_eq!(tone.value_text(0.4), "Thin 40%");
+}
+
+/// Ping-pong, saved as `spread`, reads "Off" at 0, its percent between,
+/// and "Full" at 1, and takes the words typed (delay-effect.md,
+/// Parameters).
+#[test]
+fn ping_pong_reads_off_and_full_at_its_ends() {
+    let spread = &DELAY.params[Delay::SPREAD];
+    assert_eq!((spread.name, spread.label), ("spread", "Ping-pong"));
+    assert_eq!(spread.value_text(0.0), "Off");
+    assert_eq!(spread.value_text(0.5), "50%");
+    assert_eq!(spread.value_text(1.0), "Full");
+    assert_eq!(spread.parse_value_text("full"), Ok(1.0));
+    assert_eq!(spread.parse_value_text("Off"), Ok(0.0));
+    assert!(spread.check_choices().is_ok());
 }
 
 /// In Notes at 20 BPM, "1 bar" is 12 s, so it is held at 8 s with `held` 1;

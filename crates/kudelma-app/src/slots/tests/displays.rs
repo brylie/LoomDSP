@@ -24,7 +24,7 @@ fn lit_comb() -> String {
                 PatchModule(id: 5, kind: "core.math.constant@1", params: {"value": 0.75}),
                 PatchModule(id: 6, kind: "core.mod.envelope@1"),
                 PatchModule(id: 7, kind: "core.display.meter@1"),
-                PatchModule(id: 8, kind: "core.osc.sine@1"),
+                PatchModule(id: 8, kind: "core.osc.oscillator@1"),
                 PatchModule(id: 9, kind: "core.display.scope@1"),
                 PatchModule(id: 10, kind: "core.clock.clock@2"),
             ],

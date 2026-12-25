@@ -87,7 +87,7 @@ pub fn shift_place(phase: f32) -> HandlePlace {
         x: phase,
         y: (1.0 + INNER) * 0.5,
         shown: true,
-        lifted: false,
+        lifted: None,
     }
 }
 

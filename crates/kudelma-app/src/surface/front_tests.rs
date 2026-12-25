@@ -18,7 +18,7 @@ fn patch(cutoff: f32, exposed: &str) -> String {
     version: 1,
     metadata: Metadata(name: "Front"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.filter.multimode@2", params: {{"cutoff": {cutoff:?}}}, position: Some((300.0, 0.0))),
         PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {{"depth": 0.0003}}, position: Some((0.0, 400.0))),

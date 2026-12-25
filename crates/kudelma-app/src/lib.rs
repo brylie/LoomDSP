@@ -151,6 +151,8 @@ mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
+#[cfg(test)]
+mod two_way_tests;
 mod ui_ids;
 #[cfg(any(test, feature = "test-ui"))]
 #[expect(dead_code, reason = "the crate's unit tests use the rest of this harness")]

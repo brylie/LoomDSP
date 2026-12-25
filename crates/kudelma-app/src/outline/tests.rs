@@ -68,7 +68,7 @@ fn subtractive_outline_starts_with_the_source_and_ends_with_the_output() {
 
 /// Finds the Saw by its title so the test still follows it if its local ID changes.
 fn row_id_for_saw(app: &App) -> UiId {
-    row(tile_named(app, "Saw"))
+    row(tile_named(app, "Oscillator"))
 }
 
 /// Finds a tile by the shared title.
@@ -87,7 +87,7 @@ fn tile_named(app: &App, title: &str) -> u32 {
 #[test]
 fn physical_brackets_follow_a_cable_and_return_to_the_start() {
     let mut ui = Ui::open("subtractive.ron");
-    let saw = tile_named(ui.app(), "Saw");
+    let saw = tile_named(ui.app(), "Oscillator");
     let filter = tile_named(ui.app(), "Multimode Filter");
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![saw])));
     let initial = ui.app().session.edits.history.len();
@@ -132,7 +132,7 @@ fn physical_brackets_follow_a_cable_and_return_to_the_start() {
 fn outline_keyboard_moves_and_expands_rows_without_editing() {
     let mut ui = Ui::open("subtractive.ron");
     let first_count = ui.app().session.scene.modules().len();
-    let saw = tile_named(ui.app(), "Saw");
+    let saw = tile_named(ui.app(), "Oscillator");
     ui.tap(Key::Character('o'), NONE);
     assert_eq!(focused(&mut ui), row_id("summary".into()));
     ui.tap(Key::Down, NONE);
@@ -144,7 +144,7 @@ fn outline_keyboard_moves_and_expands_rows_without_editing() {
     assert_eq!(focused(&mut ui), end);
     ui.tap(Key::Home, NONE);
     assert_eq!(focused(&mut ui), row_id("summary".into()));
-    ui.tap(Key::Character('s'), NONE);
+    ui.tap(Key::Character('o'), NONE);
     assert_eq!(focused(&mut ui), row(saw));
     ui.tap(Key::Right, NONE);
     ui.tap(Key::Right, NONE);
@@ -222,9 +222,9 @@ fn a_newly_ready_tile_can_precede_an_independent_source() {
     use kudelma_core::{InputRef, OutputRef};
     let mut app = crate::tests::app();
     let controller = &mut app.session.controller;
-    let a = controller.add_module(&osc::SINE).unwrap();
+    let a = controller.add_module(&osc::OSCILLATOR).unwrap();
     let b = controller.add_module(&filter::SVF).unwrap();
-    let c = controller.add_module(&osc::SINE).unwrap();
+    let c = controller.add_module(&osc::OSCILLATOR).unwrap();
     controller
         .connect(OutputRef { module: a, port: 0 }, InputRef { module: b, port: 0 })
         .unwrap();
@@ -786,7 +786,7 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
     let app = ui.app();
     let initial = app.session.patch_map.generation;
     let scope = tile_named(app, "Scope");
-    let saw = tile_named(app, "Saw");
+    let saw = tile_named(app, "Oscillator");
     let scale = tile_named(app, "Depth and Offset");
     ui.tap(Key::Character('o'), NONE);
     ui.send(Message::OutlineRow(row(scope)));
@@ -810,7 +810,7 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
         .controller
         .connect_ports(
             kudelma_core::ModuleId(saw),
-            output!(osc::SAW, "out"),
+            output!(osc::OSCILLATOR, "out"),
             kudelma_core::ModuleId(scale),
             input!(level::SCALE, "in"),
         )
@@ -946,7 +946,7 @@ fn assignments_from_an_output_keep_distinct_rows() {
 #[test]
 fn outline_cable_choices_reveal_a_destination_in_a_collapsed_section() {
     let mut ui = Ui::open("subtractive.ron");
-    let saw = tile_named(ui.app(), "Saw");
+    let saw = tile_named(ui.app(), "Oscillator");
     let filter = tile_named(ui.app(), "Multimode Filter");
     let scope = tile_named(ui.app(), "Scope");
     ui.tap(Key::Character('o'), NONE);
@@ -985,10 +985,10 @@ fn down_visits_every_tile_and_monitor_only_sections_survive_a_pan() {
     let mut app = crate::ui_test::open_app("subtractive.ron");
     let scope = tile_named(&app, "Scope");
     let c = &mut app.session.controller;
-    let monitor = c.add_module(&osc::SINE).unwrap();
+    let monitor = c.add_module(&osc::OSCILLATOR).unwrap();
     c.connect_ports(
         monitor,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         kudelma_core::ModuleId(scope),
         input!(display::SCOPE, "in"),
     )
@@ -1027,7 +1027,7 @@ fn an_all_heard_patch_has_no_not_heard_section() {
         version: 1,
         metadata: Metadata(name: "Heard"),
         modules: [
-            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 1, kind: "core.osc.oscillator@1"),
             PatchModule(id: 2, kind: "core.io.audio-out@1"),
             PatchModule(id: 3, kind: "core.clock.transport@1"),
         ],
@@ -1047,8 +1047,8 @@ fn tile_moves_reorder_independent_modules_only_at_the_end() {
     use kudelma_canvas::CanvasEvent;
     use kudelma_ui_core::Vector;
     let mut app = crate::tests::app();
-    let first = app.session.controller.add_module(&osc::SINE).unwrap();
-    let second = app.session.controller.add_module(&osc::SINE).unwrap();
+    let first = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
+    let second = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.session.positions.insert(first.0, (0.0, 0.0));
     app.session.positions.insert(second.0, (0.0, 500.0));
     app.commit();

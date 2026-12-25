@@ -66,7 +66,7 @@ Patch(
         PatchModule(id: 3, kind: "core.field.drifting-cells@1", params: {"seeds": 6.0, "drift": 0.2}),
         PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {"depth": 0.5}),
         PatchModule(id: 5, kind: "core.pitch.quantise@1"),
-        PatchModule(id: 6, kind: "core.osc.sine@1"),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.002, "decay": 0.3}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 9, kind: "core.io.audio-out@1"),

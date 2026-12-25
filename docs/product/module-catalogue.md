@@ -11,9 +11,9 @@ Status: **Draft** (2026-10-17). Open for discussion.
 
 ## How to read it
 
-Each entry is a **module type**, not a module ID. A type says what a module does. A built module has an ID such as `core.osc.sine`. IDs never change after the first release (AGENTS.md, hard rule 5); before it, a rename that improves the design is allowed.
+Each entry is a **module type**, not a module ID. A type says what a module does. A built module has an ID such as `core.osc.oscillator`. IDs never change after the first release (AGENTS.md, hard rule 5); before it, a rename that improves the design is allowed.
 
-- One type can be built as more than one module. For example, the Oscillator type is built today as `core.osc.sine`, `core.osc.saw`, `core.osc.pulse`, and `core.osc.triangle`. A cheap special-purpose module is often worth keeping next to a general one.
+- One type can be built as more than one module. For example, the Oscillator type is built today as `core.osc.oscillator` and `core.osc.wavetable`. A cheap special-purpose module is often worth keeping next to a general one.
 - **A built module's ID prefix is its category's slug,** from the table in [Module IDs and categories](../design/port-and-parameter-text.md#module-ids-and-categories). A job becomes a category once this catalogue holds three entries for it, so a new module finds its prefix there (ADR-0075).
 - **Catalogue IDs** look like `MT-FILTER-02` (MT for "module type"). They are stable, like requirement IDs: if an entry is dropped, mark it **Withdrawn** instead of reusing the ID. Issues say "Implements MT-FILTER-02", so the link survives renames.
 - **Primitive** entries are modules with one job. **Abstraction** entries are open patches made from primitives (FR-LIB-24): they work as one module, and you can open and change them.

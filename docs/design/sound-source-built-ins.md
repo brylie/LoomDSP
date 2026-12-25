@@ -87,7 +87,7 @@ A built-in abstraction: one operator for frequency modulation synthesis. A playe
 | Fine span | `core.pitch.constant` | 1 st | out to Fine `in` |
 | Fine | `core.level.depth-offset` | factor 0 | out to Pitch sum `b` |
 | Pitch sum | `core.math.add` | | out to Osc `pitch` |
-| Osc | `core.osc.sine` | | Patch input `phase mod` into `phase_mod`; out to Amp `in` |
+| Osc | `core.osc.oscillator` | | Patch input `phase mod` into `phase_mod`; out to Amp `in` |
 | Envelope | `core.mod.envelope` | ADSR, attack 0.005 s, decay 0.3 s, sustain 0.7, release 0.3 s | Patch input `gate` into `gate`; out to Velocity `in` |
 | Velocity | `core.level.amplifier` | gain 1 | Patch input `velocity` into `level`; out to Amp `level` |
 | Amp | `core.level.amplifier` | gain 1 | out to Level `in` |
@@ -127,7 +127,7 @@ A built-in abstraction: one template for a kick, snare, hat, or other percussion
 | Sweep span | `core.level.depth-offset` | factor 0.3 | out to Pitch sum `b` |
 | Pitch sum | `core.math.add` | | Patch input `pitch` into `a`; out to Phase `pitch` |
 | Phase | `core.phase.generator` | octave −2 | Patch input `gate` into `reset`; `phase` to Exciter `phase` |
-| Exciter | Sound source slot | Sine | out to Body mix `a` |
+| Exciter | Sound source slot | Oscillator | out to Body mix `a` |
 | Noise | `core.osc.noise` | white | out to Noise level |
 | Noise level | `core.level.amplifier` | gain 0 | out to Body mix `b` |
 | Body mix | `core.math.add` | | out to Amp `in` |
@@ -177,8 +177,8 @@ A built-in abstraction: two sines, A and B, that change each other by frequency 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
 | Phase A | `core.phase.generator` | | Patch input `pitch` into `pitch`; `phase` to A `phase` and Sync phase `a` |
-| A | `core.osc.sine` | | out to A to B `a` and Ring of A `a` |
-| B | `core.osc.sine` | tune 12 st | Patch input `pitch` into `pitch`; out to B to A `a` and Ring product `a` |
+| A | `core.osc.oscillator` | | out to A to B `a` and Ring of A `a` |
+| B | `core.osc.oscillator` | tune 12 st | Patch input `pitch` into `pitch`; out to B to A `a` and Ring product `a` |
 | One | `core.math.constant` | 1 | out to Sync `in` |
 | Sync | `core.route.mute` | off, fades 0 | out to Sync on |
 | Sync on | `core.level.depth-offset` | factor -1, offset 1 | out to Sync phase `b` |

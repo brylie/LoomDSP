@@ -583,3 +583,40 @@ fn a_signed_value_keeps_its_plus_on_a_unipolar_range() {
     let depth = scale_factor().in_range(kudelma_core::ParamRange::new(0.0, 1.0));
     assert_eq!(format(&depth, 0.5), "+0.50");
 }
+
+/// A new Voice Spread starts on its finest range, where its starting amount
+/// reads as itself and sits off the middle of the knob, so a player sees it
+/// and can turn it.
+#[test]
+fn a_new_voice_spread_shows_its_amount() {
+    use kudelma_modules::voice::{SPREAD, SPREAD_DEFAULT_RANGE};
+    let amount = SPREAD
+        .params
+        .iter()
+        .find(|p| p.name == "amount")
+        .expect("Voice Spread has an amount");
+    let knob = amount.in_range(SPREAD_DEFAULT_RANGE);
+    assert_eq!(format(&knob, amount.default), "+0.0003");
+    assert!(
+        knob.normalize(amount.default) > 0.51,
+        "the knob shows the amount off its middle"
+    );
+}
+
+/// The Delay's Ping-pong shows "Off", "50%" and "Full" on its tile and in
+/// its field, while its position, the number a screen reader gives, stays
+/// the saved value.
+#[test]
+fn ping_pong_shows_its_words_and_keeps_its_number() {
+    use kudelma_modules::fx::delay::DELAY;
+    let spread = DELAY
+        .params
+        .iter()
+        .find(|p| p.name == "spread")
+        .expect("the Delay has a spread");
+    for (value, text) in [(0.0, "Off"), (0.5, "50%"), (1.0, "Full")] {
+        assert_eq!(format(spread, value), text);
+        assert_eq!(format_exact(spread, value), text);
+        assert_eq!(spread.normalize(value), value);
+    }
+}

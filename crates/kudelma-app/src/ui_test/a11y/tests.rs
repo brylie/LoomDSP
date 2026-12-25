@@ -141,7 +141,7 @@ fn a_tiles_name_says_its_family() {
     let svf = tree.node_by_id(&crate::a11y::tree::tile_id(4));
     assert_eq!(svf.name(), Some("Multimode Filter, Filters and effects"));
     let saw = tree.node_by_id(&crate::a11y::tree::tile_id(3));
-    assert_eq!(saw.name(), Some("Saw, Sources"));
+    assert_eq!(saw.name(), Some("Oscillator, Sources"));
     let mut nested = Ui::open("nested-subtractive.ron");
     let tree = nested.a11y_tree();
     let sub = tree.node_by_id(&crate::a11y::tree::tile_id(2));

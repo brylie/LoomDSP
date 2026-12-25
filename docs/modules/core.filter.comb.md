@@ -30,7 +30,7 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Form** (`form`) | Peaks or Notches | Peaks | Peaks boosts the harmonics of the frequency. Notches cuts between them. |
-| **Frequency** (`frequency`) | 20 to 5000 Hz, logarithmic | 220 Hz | The fundamental of the harmonic series. |
+| **Frequency** (`frequency`) | 20 to 5000 Hz, logarithmic | 261.63 Hz | The fundamental of the harmonic series. |
 | **Feedback** (`feedback`) | -1 to 1 (shown as −100% to 100%) | 90% | Peaks only. How strongly the echo is fed back. Near 100% it rings; below 0 the peaks move to the odd harmonics an octave down. |
 | **Depth** (`depth`) | 0 to 1 (shown as 0% to 100%) | 100% | Notches only. How deep the notches are. At 100% they reach silence. |
 | **Damping** (`damping`) | 0 to 1 (shown as 0% to 100%) | 0% | Darkens the echo, so the high harmonics fade first, as on a plucked string. |

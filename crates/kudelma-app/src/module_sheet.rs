@@ -447,7 +447,12 @@ impl Sheet {
             }
         }
         // Without the keys on it, only such a control shows its text.
-        let shown = self.widest_control(|kind| matches!(kind, WidgetKind::Number { .. } | WidgetKind::Select));
+        let shown = self.widest_control(|kind| {
+            matches!(
+                kind,
+                WidgetKind::Number { .. } | WidgetKind::Select | WidgetKind::TwoWay
+            )
+        });
         if let Some((widget, wide)) = shown {
             let name = self.widget_name(widget);
             let label = format!("Every control at its widest text: {name} {}", wide.words);

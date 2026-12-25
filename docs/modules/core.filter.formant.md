@@ -86,7 +86,7 @@ Patch(
     metadata: Metadata(name: "Singing Saw"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.formant@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
         PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"sync": "Free", "rate": 0.3, "shape": "Sine"}),

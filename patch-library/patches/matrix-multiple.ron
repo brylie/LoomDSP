@@ -12,7 +12,7 @@ Patch(
         self_playing: true,
     ),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.saw@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.route.matrix@1", params: {"in1_to_out2": 1.0, "in1_to_out3": 1.0, "in1_to_out4": 1.0, "in2_to_out2": 0.0, "in3_to_out3": 0.0, "in4_to_out4": 0.0}, position: Some((440.0, 0.0))),
         PatchModule(id: 3, kind: "core.filter.multimode@2", label: Some("Filter 1"), params: {"cutoff": 300.0, "resonance": 0.3}, position: Some((1060.0, 0.0))),
         PatchModule(id: 4, kind: "core.filter.multimode@2", label: Some("Filter 2"), params: {"cutoff": 800.0, "resonance": 0.3}, position: Some((1060.0, 440.0))),

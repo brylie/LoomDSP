@@ -48,7 +48,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Fixed Offset"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.saw@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 2, kind: "core.math.constant@1", params: {"value": 0.2}),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

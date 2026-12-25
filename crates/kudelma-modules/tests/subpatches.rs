@@ -77,7 +77,7 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
                 }},
                 modules: [
                     PatchModule(id: 1, kind: "core.phase.generator@1"),
-                    PatchModule(id: 2, kind: "core.osc.sine@1"),
+                    PatchModule(id: 2, kind: "core.osc.oscillator@1"),
                     PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("fb")),
                     PatchModule(id: 4, kind: "core.io.audio-out@1"),
                     PatchModule(id: 5, kind: "core.clock.transport@1"),
@@ -126,7 +126,7 @@ fn a_collapse_renders_bit_identical_to_the_flat_patch() {
     let oscillator = flat
         .modules
         .iter()
-        .filter(|m| [osc::SAW.kind(), filter::SVF.kind()].contains(&m.kind))
+        .filter(|m| [osc::OSCILLATOR.kind(), filter::SVF.kind()].contains(&m.kind))
         .map(|m| m.id)
         .collect::<Vec<_>>();
     assert_eq!(oscillator.len(), 2, "the subtractive example has these two");
@@ -160,7 +160,7 @@ fn an_edit_inside_keeps_the_state_of_the_other_inner_modules() {
         if position >= 2_048 && !added {
             // As the app does for a module added inside the Voice: a new
             // flat module, unconnected, and one commit.
-            parts.controller.add_module(&osc::SINE).unwrap();
+            parts.controller.add_module(&osc::OSCILLATOR).unwrap();
             parts.controller.commit().unwrap();
             added = true;
         }
@@ -178,7 +178,7 @@ const THREE_SOURCES: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.phase.generator@1"),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"cutoff": 800.0, "resonance": 0.148354}),
         PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"rate": 3.0}),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0.3}),
