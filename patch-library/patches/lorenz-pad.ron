@@ -84,7 +84,7 @@ Patch(
         // One chord a bar, for four bars: I, vi, IV, and V, each as a 7th.
         // The gate is high for nearly the whole bar, so each chord strikes anew.
         PatchModule(id: 3, kind: "core.gate.euclidean@1", label: Some("Chord gate"), params: {"steps": 1.0, "hits": 1.0, "length": 0.97}, position: Some((0.0, 0.0))),
-        PatchModule(id: 4, kind: "core.note.chord@1", params: {"steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
+        PatchModule(id: 4, kind: "core.seq.chords@1", params: {"voice_leading": "Off", "steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale7"),
                 1: Chord(root: Degree(6), shape: "scale7"),

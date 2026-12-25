@@ -83,7 +83,7 @@ What the player sees.
 
 ### The voice count
 
-12. **The voice count is a parameter, `voices`, from 1 to 16, on every source.** Its default is 1, so an existing patch with a Note input keeps playing as it did. [Chord](p2-modules.md#chord-mt-note-02), and the note effects that play several notes at once ([Note hold, Strum, and Note repeat](note-effects.md#rules-for-sources)), start at 8: a chord needs voices. It changes the graph, so it is not modulatable, as the stack's Copies is ([sub-patches](sub-patches.md#modes)). It is kept in the inspector and saved with the patch. Changing it is one undo step. *Why on the source:* FR-VOICE-01 asks that a patch or sub-patch can be polyphonic with a voice count. The count belongs to whatever hands out the voices, and a patch or a sub-patch is polyphonic wherever a bundle flows through it. A sub-patch's Patch input passes a bundle's width through unchanged, and a sub-patch with a source inside has that source's count. A sub-patch that wants a count of its own, whatever feeds it, puts a Voice assigner at its input. Nothing is marked. A module with `FixedVoices` outputs is not a source: it hands out no voices and has no allocator, so it has no `voices` parameter, and the registry refuses one with both.
+12. **The voice count is a parameter, `voices`, from 1 to 16, on every source.** Its default is 1, so an existing patch with a Note input keeps playing as it did. [Chord Sequencer](p2-modules.md#chord-sequencer-mt-seq-07), and the note effects that play several notes at once ([Note hold, Strum, and Note repeat](note-effects.md#rules-for-sources)), start at 8: a chord needs voices. It changes the graph, so it is not modulatable, as the stack's Copies is ([sub-patches](sub-patches.md#modes)). It is kept in the inspector and saved with the patch. Changing it is one undo step. *Why on the source:* FR-VOICE-01 asks that a patch or sub-patch can be polyphonic with a voice count. The count belongs to whatever hands out the voices, and a patch or a sub-patch is polyphonic wherever a bundle flows through it. A sub-patch's Patch input passes a bundle's width through unchanged, and a sub-patch with a source inside has that source's count. A sub-patch that wants a count of its own, whatever feeds it, puts a Voice assigner at its input. Nothing is marked. A module with `FixedVoices` outputs is not a source: it hands out no voices and has no allocator, so it has no `voices` parameter, and the registry refuses one with both.
 
 13. **Stack mode and voices multiply.** A stacked sub-patch fed a bundle runs copies times voices. *Why allowed:* unison of a polyphonic voice is a normal instrument. The cost is the product, and the inspector shows it as it shows any module's load.
 
@@ -626,17 +626,17 @@ How it is built (technical design, 2026-11-15, [#787](https://github.com/brylie/
 
 ### A chord sequencer into the same synth (M3)
 
-Chord sequencer (MT-SEQ-07: a library item of one Chord, which holds its own chord lane, [P2 modules](p2-modules.md#chord-mt-note-02)) replaces Note input. The synth is unchanged.
+The Chord Sequencer (MT-SEQ-07, `core.seq.chords`, which holds its own chord lane, [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07)) replaces Note input. The synth is unchanged.
 
-1. The Chord module is a source: it has `voices` (8) and `mode`, and a `Channels::Voices` output. On each step it reads the chord symbol from its own lane, resolves it to pitches against the patch scale, and sends note-offs for the pitches that left and note-ons for the pitches that arrived (rule 23).
-2. C major in second inversion (G4 C5 E5) to A minor (A4 C5 E5): C and E stay. Their voices keep their gates high and their envelopes do not restart. G leaves, and A arrives and takes the voice free longest. The inversion keeps the shared notes in one octave ([Chord](p2-modules.md#chord-mt-note-02), Resolving a chord).
+1. The Chord Sequencer is a source: it has `voices` (8) and `mode`, and a `Channels::Voices` output. On each step it reads the chord symbol from its own lane, resolves it to pitches against the patch scale, and sends note-offs for the pitches that left and note-ons for the pitches that arrived (rule 23).
+2. C major (C4 E4 G4) to A minor, with Voice leading on, voices A minor as C4 E4 A4: C and E stay. Their voices keep their gates high and their envelopes do not restart. G leaves, and A arrives and takes the voice free longest. Voice leading picks the inversion that keeps the shared notes in one octave ([Chord Sequencer](p2-modules.md#voice-leading)).
 3. A 5-note chord into a count of 4 plays four notes; the fifth steals the oldest (rule 25).
-4. A Strum between Chord and the synth is a note effect: it reads the bundle on `Channels::Voices` inputs and re-sends each note-on later by its offset through the same allocator, so it is a source too.
+4. A Strum between the Chord Sequencer and the synth is a note effect: it reads the bundle on `Channels::Voices` inputs and re-sends each note-on later by its offset through the same allocator, so it is a source too.
 5. The last step written as a scale step: when a trigger switches the scale, the next step resolves to the new scale's pitches. Steps written by name with a fixed shape do not change.
 
-#### Notes from building: Chord
+#### Notes from building: Chord Sequencer
 
-Chord (`core.note.chord`) is the first source that plays more than one note from data of its own. It checks the model of [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) against a real use.
+The Chord Sequencer (`core.seq.chords`, built as Chord) is the first source that plays more than one note from data of its own. It checks the model of [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) against a real use.
 
 - **The model held.** Rule 23 works as written over one allocator: on each step Chord takes the difference between the pitches it holds and the new chord's, and sends only that. A pitch the two chords share keeps its voice and its gate. Nothing in the allocator had to change; Chord shares Voice assigner's output ports and its `voices` and `mode` parameters.
 - **A note is its pitch.** Chord keys each note on the bits of its resolved pitch, so two chord notes that land on one pitch merge into one note, and a note that moves with a tuning change is a new note at the next step.
@@ -764,7 +764,7 @@ Cost:
 - **Event cables.** Decided against in ADR-0038. A later ADR can add them beside bundles.
 - **SIMD across voices** (NFR-PERF-03). A later engine optimisation; the rules here do not change for it.
 - **Release velocity**, and per-note expression stored in clips (a later addition to [notes](module-data.md#notes)).
-- **The M3 sources:** the note cycle (MT-ARR-01), Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules; the note effects are in [Note effects and players](note-effects.md). Chord and the chord sequencer have theirs in [P2 modules](p2-modules.md#chord-mt-note-02).
+- **The M3 sources:** the note cycle (MT-ARR-01), Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules; the note effects are in [Note effects and players](note-effects.md). Chord and the chord sequencer have theirs in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).
 - **Recording notes** (OQ-15) and **launching cycles** ([arrangement](arrangement.md)).
 - **MIDI out** beyond the sketch above ([#510](https://github.com/brylie/LoomDSP/issues/510)).
 - **Retuning MIDI notes to the tuning** ([scale and tuning](scale-and-tuning.md#out-of-scope)).

@@ -81,6 +81,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Chance](core.gate.chance.md) | `core.gate.chance` | Passes each trigger or gate to output A with a set chance, and to output B otherwise. |
+| [Chord Sequencer](core.seq.chords.md) | `core.seq.chords` | Plays a row of chords from its own lane, as notes on several voices, and moves each note to a near note of the next chord. |
 | [Clock](core.clock.clock.md) | `core.clock.clock` | A phase, trigger, and gate at a musical rate, locked to the transport's bar 1. For a gate at another rate, patch the trigger into Clock Divide, or add a second Clock: every Clock counts from the same bar 1. |
 | [Clock Divide](core.clock.divide.md) | `core.clock.divide` | With Offset 0 it fires on the first clock after the start or a reset, then once every Division clocks. Offset makes each firing later: with Division 4 and Offset 3 it fires on the 4th, 8th, and 12th clock. |
 | [Clock Quantise](core.clock.quantise.md) | `core.clock.quantise` | Holds a trigger or a gate until the next grid point, so a launch lands on time: the next bar, the next quarter note, or any note length. A phase or a clock can set the grid too. |
@@ -110,7 +111,6 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Arpeggiator](core.note.arpeggiator.md) | `core.note.arpeggiator` | Plays the held notes one at a time, in a pattern, at a rate. |
-| [Chord](core.note.chord.md) | `core.note.chord` | Plays a progression of chords from its own lane, as notes on several voices. |
 | [Note Hold](core.note.hold.md) | `core.note.hold` | Sets or scales how long notes last, or keeps them sounding after the keys are released. |
 | [Note Repeat](core.note.repeat.md) | `core.note.repeat` | Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. |
 | [Note Split](core.note.split.md) | `core.note.split` | A note filter with two ways out: passes notes inside a pitch and velocity range on one gate, and the rest on another. |

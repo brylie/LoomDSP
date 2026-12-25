@@ -29,11 +29,10 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     (
         &[
             param!(midi::NOTE_IN, "voices"),
-            param!(note::CHORD, "voices"),
-            param!(note::CHORD, "division"),
-            param!(note::CHORD, "steps"),
-            param!(note::CHORD, "inversion"),
-            param!(note::CHORD, "spread"),
+            param!(note::CHORD_SEQUENCER, "voices"),
+            param!(note::CHORD_SEQUENCER, "division"),
+            param!(note::CHORD_SEQUENCER, "steps"),
+            param!(note::CHORD_SEQUENCER, "inversion"),
             param!(seq::LANES, "division"),
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
@@ -145,7 +144,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(level::REMAP, "out_high"),
             param!(level::SLEW, "rise"),
             param!(level::SLEW, "fall"),
-            param!(note::CHORD, "octave"),
+            param!(note::CHORD_SEQUENCER, "octave"),
             param!(osc::OSCILLATOR, "octave"),
             param!(osc::WAVETABLE, "octave"),
             param!(osc::SWEEP, "start"),
@@ -288,7 +287,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&midi::NOTE_IN, &voice::ASSIGN, &note::ARPEGGIATOR], &["gate"]),
     // Chord's light stays on the panel: it names four states, and a lamp
     // only says on or off.
-    (&[&note::CHORD], &["gate"]),
+    (&[&note::CHORD_SEQUENCER], &["gate"]),
     (&[&io::AUDIO_IN], &["active"]),
     (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&logic::MEMORY], &["state"]),

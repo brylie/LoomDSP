@@ -102,7 +102,7 @@
   "core.mod.drawn-envelope": "Shorten [Length] until the volume pattern fits between beats. Stretch it out and listen for the next beat to interrupt it.",
   "core.mod.slope": "Listen to the gaps in the steady tone. Raise [Threshold] until only the steepest part of each upward swing lets sound through.",
   "core.note.arpeggiator": "Follow the notes up and back down. Change [Octaves] from two to one to shorten the climb, then raise [Gate length] to close the gaps.",
-  "core.note.chord": "Listen for notes that stay in place as the chords change. Raise [Octave] by one and follow the same progression in a higher register.",
+  "core.seq.chords": "Listen for notes that stay in place as the chords change. Raise [Octave] by one and follow the same progression in a higher register.",
   "core.note.split": "Listen for a change in tone at middle C. The low notes sound round and pure, while the higher ones have a buzzy edge.",
   "core.note.hold": "Set [Factor] to one to hear the gaps between notes. Ease it back toward two and listen for the notes to overlap.",
   "core.note.repeat": "Listen to the rising flurry after each note. Move [Ratio] from 0.75 toward 1 to turn the accelerating bounce into evenly spaced repeats.",

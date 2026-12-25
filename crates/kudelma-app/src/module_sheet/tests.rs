@@ -195,7 +195,7 @@ fn each_pose_shows() {
                 "Selected and focused",
             ],
         ),
-        (note::CHORD.id, &["Step grid cell focused"]),
+        (note::CHORD_SEQUENCER.id, &["Step grid cell focused"]),
         (test_modules::SEQUENCE.id, &["Curve hover text", "Curve point focused"]),
     ];
     for &(id, words) in poses {

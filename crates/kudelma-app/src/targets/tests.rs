@@ -334,10 +334,10 @@ fn every_display_kind_has_its_word() {
 #[test]
 fn a_chord_list_is_named_by_its_field_and_slot() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let chord = app.session.controller.add_module(&note::CHORD).unwrap().0;
+    let chord = app.session.controller.add_module(&note::CHORD_SEQUENCER).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    let widgets = note::CHORD.panel.widgets;
+    let widgets = note::CHORD_SEQUENCER.panel.widgets;
     for field in kudelma_core::ChordField::ALL {
         let index = widgets
             .iter()
