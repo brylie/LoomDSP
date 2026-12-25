@@ -135,7 +135,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mode",
             label: "Mode",
-            description: "Step: each trigger on Next moves to the next scale. Select: the Select input picks the scale.",
+            description: "Step: each rising edge at Trigger moves to the next scale. Select: the Select input picks the scale.",
             min: 0.0,
             max: 1.0,
             default: 0.0,

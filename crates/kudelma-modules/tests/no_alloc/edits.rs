@@ -211,13 +211,19 @@ fn cable_fades_never_allocate() {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let svf = c.add_module(&filter::SVF).unwrap();
-    let other = c.add_module(&osc::SAW).unwrap();
+    let other = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.set(other, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
     let lfo = c.add_module(&lfo::LFO).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.commit().unwrap();
@@ -237,11 +243,11 @@ fn cable_fades_never_allocate() {
     type Edit = fn(&mut kudelma_core::Controller, [kudelma_core::ModuleId; 5], [InputRef; 2]);
     let edits: [Edit; 7] = [
         |c, [sine, ..], [svf_in, _]| {
-            c.connect(c.output(sine, output!(osc::SINE, "out")).unwrap(), svf_in)
+            c.connect(c.output(sine, output!(osc::OSCILLATOR, "out")).unwrap(), svf_in)
                 .unwrap();
         },
         |c, [_, _, other, ..], [svf_in, _]| {
-            c.connect(c.output(other, output!(osc::SAW, "out")).unwrap(), svf_in)
+            c.connect(c.output(other, output!(osc::OSCILLATOR, "out")).unwrap(), svf_in)
                 .unwrap();
         },
         |c, _, [svf_in, _]| {
@@ -387,22 +393,33 @@ fn phase_cable_changes_never_allocate() {
     let first = c.add_module(&phase::PHASE).unwrap();
     let other = c.add_module(&phase::PHASE).unwrap();
     let shift = c.add_module(&phase::SHIFT).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let svf = c.add_module(&filter::SVF).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.connect_ports(shift, output!(phase::SHIFT, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+    c.connect_ports(
+        shift,
+        output!(phase::SHIFT, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "in"))
         .unwrap();
     c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
-    c.assign(sine, output!(osc::SINE, "out"), svf, param!(filter::SVF, "cutoff"), 0.3)
-        .unwrap();
+    c.assign(
+        sine,
+        output!(osc::OSCILLATOR, "out"),
+        svf,
+        param!(filter::SVF, "cutoff"),
+        0.3,
+    )
+    .unwrap();
     let probe = c.output(other, output!(phase::PHASE, "phase")).unwrap();
     c.add_probe(probe, kudelma_core::ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     let shift_in = c.input(shift, input!(phase::SHIFT, "phase")).unwrap();
-    let sine_in = c.input(sine, input!(osc::SINE, "phase")).unwrap();
+    let sine_in = c.input(sine, input!(osc::OSCILLATOR, "phase")).unwrap();
     let mut left = [0.0; 256];
     let mut right = [0.0; 256];
     for _ in 0..3 {
@@ -467,7 +484,7 @@ fn a_slot_swap_inside_a_stack_never_allocates() {
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),

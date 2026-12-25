@@ -45,6 +45,8 @@ mod front_tests;
 #[cfg(test)]
 mod grid_access_tests;
 #[cfg(test)]
+mod grid_held_tests;
+#[cfg(test)]
 mod grid_table_tests;
 #[cfg(test)]
 pub(crate) mod grid_tests;

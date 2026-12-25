@@ -39,7 +39,7 @@ The second is a parameter that only some parts have. The catalogue's first draft
 
 ### Why a sound source takes a pitch and a phase
 
-Every Kudelma oscillator is driven by a **phase**, a ramp from 0 to 1 ([Phase and cycles](phase-and-cycles.md)). But it makes that phase itself from its `pitch` input, so a note cabled into an oscillator plays, as on any synthesizer. A cable into its `phase` input takes over, so one phase can drive several shapes in lock, or a bent phase can make a new wave ([oscillators](../design/oscillators.md)). The role has both inputs, and both are optional, because noise has neither. Its `tune` and `octave` knobs are optional role parameters, so a Saw swapped for a Pulse keeps its tuning.
+Every Kudelma oscillator is driven by a **phase**, a ramp from 0 to 1 ([Phase and cycles](phase-and-cycles.md)). But it makes that phase itself from its `pitch` input, so a note cabled into an oscillator plays, as on any synthesizer. A cable into its `phase` input takes over, so one phase can drive several shapes in lock, or a bent phase can make a new wave ([oscillators](../design/oscillators.md)). The role has both inputs, and both are optional, because noise has neither. Its `tune` and `octave` knobs are optional role parameters, so an Oscillator swapped for a Wavetable keeps its tuning.
 
 ## What a slot is, and what it is not
 

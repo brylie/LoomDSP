@@ -59,7 +59,7 @@ impl Hierarchy {
         for part in parts {
             if let PanelPart::Widget(name) = part
                 && !self.surface_items(level).iter().any(|e| e.name == *name && stays(e))
-                && self.unexpose_name(level, name)
+                && (self.unexpose_name(level, name) || self.unexpose_control(level, name))
             {
                 removed.controls += 1;
             }

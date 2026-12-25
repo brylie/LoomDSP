@@ -229,7 +229,7 @@ const LFO_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "LFO slot"),
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
-        PatchModule(id: 2, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
         PatchModule(id: 5, kind: "core.clock.transport@1"),
@@ -736,7 +736,7 @@ const SINE_EMPTY: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Sine empty"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1"))),
@@ -753,7 +753,7 @@ const SINE_PLAIN: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Sine"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
     ],
@@ -874,7 +874,7 @@ const STACKED_SLOT: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
@@ -1115,7 +1115,7 @@ const ENVELOPE_INTO_LEVEL: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Envelope into level"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.level.amplifier@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
@@ -1222,7 +1222,7 @@ const THRU_INTO_STACK: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 20.0}),
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
@@ -1384,7 +1384,7 @@ const PM_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "Phase mod slot"),
     modules: [
         PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.additive@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.source@1", part: Some(2)))),
@@ -1396,11 +1396,11 @@ const PM_SLOT: &str = r#"Patch(
 )
 "#;
 
-/// Swapping a Sound source slot from a Saw to a Sine keeps its `phase_mod` cable:
-/// once the fade is done, the Constant feeds the Sine's `phase_mod`, because
+/// Swapping a Sound source slot from an Additive to an Oscillator keeps its `phase_mod` cable:
+/// once the fade is done, the Constant feeds the Oscillator's `phase_mod`, because
 /// `phase_mod` is part of the role (oscillators.md, Phase modulation).
 #[test]
-fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
+fn a_swap_from_additive_to_oscillator_keeps_the_pm_cable() {
     let (mut parts, mut hierarchy) = load(PM_SLOT);
     let layout = |_: u32| Layout::default();
     let constant = ModuleId(1);
@@ -1414,12 +1414,12 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
         })
     };
     assert!(
-        feeds_pm(&parts, osc::SAW.id),
-        "the Saw's phase_mod is fed before the swap"
+        feeds_pm(&parts, osc::ADDITIVE.id),
+        "the Additive's phase_mod is fed before the swap"
     );
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::SINE.kind())
-        .expect("the Sine fills Sound source");
+        .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::OSCILLATOR.kind())
+        .expect("the Oscillator fills Sound source");
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
     let mut left = vec![0.0; FRAMES];
@@ -1429,8 +1429,8 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
     assert!(
-        feeds_pm(&parts, osc::SINE.id),
-        "the Sine's phase_mod is fed after the swap"
+        feeds_pm(&parts, osc::OSCILLATOR.id),
+        "the Oscillator's phase_mod is fed after the swap"
     );
-    assert!(!feeds_pm(&parts, osc::SAW.id), "the Saw is gone");
+    assert!(!feeds_pm(&parts, osc::ADDITIVE.id), "the Additive is gone");
 }

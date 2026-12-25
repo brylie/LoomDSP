@@ -129,7 +129,7 @@ pub(crate) fn value(
             x,
             y,
             shown,
-            lifted: false,
+            lifted: None,
         });
         if handle.level {
             marks.push(WaveMark::Level);

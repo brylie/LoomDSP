@@ -5,7 +5,7 @@ use std::fmt;
 
 /// An inner parameter or display exposed on the sub-patch
 /// (`docs/design/sub-patches.md`, Exposing). A whole crossing grid is one
-/// entry in the file, of [`ItemKind::Grid`]; the hierarchy opens it into one
+/// entry in the file, of [`ItemKind::Control`]; the hierarchy opens it into one
 /// member entry for each parameter, each with its [`Exposed::grid`], and
 /// closes them into one again when it writes the file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,7 +79,7 @@ impl Exposed {
     ) -> Option<(&'a Exposed, &'n str)> {
         exposed
             .iter()
-            .filter(|e| e.is_grid())
+            .filter(|e| e.is_control())
             .filter_map(|grid| Some((grid, name.strip_prefix(grid.name.as_str())?.strip_prefix(' ')?)))
             .filter(|(grid, param)| has(grid, param) != Some(false))
             .max_by_key(|(grid, _)| grid.name.len())
@@ -92,7 +92,7 @@ impl Exposed {
     pub fn gives_param(&self, name: &str) -> bool {
         match self.item.kind {
             ItemKind::Param => self.name == name,
-            ItemKind::Grid => name
+            ItemKind::Control => name
                 .strip_prefix(self.name.as_str())
                 .is_some_and(|rest| rest.starts_with(' ')),
             ItemKind::Display | ItemKind::Output => false,
@@ -101,8 +101,8 @@ impl Exposed {
 
     /// True for a grid entry that is not opened, as the file has it, or as a
     /// placeholder module keeps it.
-    pub fn is_grid(&self) -> bool {
-        self.item.kind == ItemKind::Grid
+    pub fn is_control(&self) -> bool {
+        self.item.kind == ItemKind::Control
     }
 
     /// The inner parameter's name, or `None` for a display. Code about
@@ -136,9 +136,10 @@ pub enum ItemKind {
     Display,
     /// An output's probe, which a meter or a scope shows.
     Output,
-    /// A whole crossing grid, by its key (sub-patches.md, Exposing a whole
-    /// crossing grid).
-    Grid,
+    /// A whole control of the module's panel, by its key: one surface item
+    /// for everything it binds. Today only a crossing grid has a key
+    /// (sub-patches.md, Exposing a whole crossing grid).
+    Control,
 }
 
 impl ItemKind {
@@ -148,7 +149,7 @@ impl ItemKind {
             Self::Param => "parameter",
             Self::Display => "display",
             Self::Output => "output",
-            Self::Grid => "grid",
+            Self::Control => "control",
         }
     }
 }
@@ -189,10 +190,10 @@ impl ItemRef {
         }
     }
 
-    /// The crossing grid called `name`.
-    pub fn grid(name: impl Into<String>) -> Self {
+    /// The whole control whose key is `name`, such as a crossing grid.
+    pub fn control(name: impl Into<String>) -> Self {
         Self {
-            kind: ItemKind::Grid,
+            kind: ItemKind::Control,
             name: name.into(),
         }
     }
@@ -225,6 +226,11 @@ struct RawExposed {
     #[serde(default, skip_serializing_if = "Option::is_none", with = "plain")]
     output: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "plain")]
+    control: Option<String>,
+    /// The key a whole control had before it was `control`. It is read only
+    /// to be refused by name, never written, so an old file says what to
+    /// change and never drops the control's values without a word.
+    #[serde(default, skip_serializing, with = "plain")]
     grid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     range: Option<(f32, f32)>,
@@ -250,32 +256,38 @@ mod plain {
 impl TryFrom<RawExposed> for Exposed {
     type Error = String;
 
-    /// Refuses an entry with no key or with two, and a range on a
-    /// display, an output, or a grid, naming the item.
+    /// Refuses an entry with no key or with two, the old `grid` key, and a
+    /// range on a display, an output, or a whole control, naming the item.
     fn try_from(raw: RawExposed) -> Result<Self, Self::Error> {
+        if let Some(key) = &raw.grid {
+            return Err(format!(
+                "exposed item `{}` uses `grid`, which is now `control`: write `control: \"{key}\"`",
+                raw.name
+            ));
+        }
         let mut keys = [
             raw.param.map(ItemRef::param),
             raw.display.map(ItemRef::display),
             raw.output.map(ItemRef::output),
-            raw.grid.map(ItemRef::grid),
+            raw.control.map(ItemRef::control),
         ]
         .into_iter()
         .flatten();
         let Some(item) = keys.next() else {
             return Err(format!(
-                "exposed item `{}` needs one of `param`, `display`, `output`, and `grid`",
+                "exposed item `{}` needs one of `param`, `display`, `output`, and `control`",
                 raw.name
             ));
         };
         if keys.next().is_some() {
             return Err(format!(
-                "exposed item `{}` has more than one of `param`, `display`, `output`, and `grid`",
+                "exposed item `{}` has more than one of `param`, `display`, `output`, and `control`",
                 raw.name
             ));
         }
-        if raw.range.is_some() && item.kind == ItemKind::Grid {
+        if raw.range.is_some() && item.kind == ItemKind::Control {
             return Err(format!(
-                "exposed item `{}` is a grid, and only a parameter has a range",
+                "exposed item `{}` is a whole control, and only a parameter has a range",
                 raw.name
             ));
         }
@@ -299,13 +311,13 @@ impl TryFrom<RawExposed> for Exposed {
 impl From<Exposed> for RawExposed {
     /// The entry's one key, and its range.
     fn from(exposed: Exposed) -> Self {
-        let (mut param, mut display, mut output, mut grid) = (None, None, None, None);
+        let (mut param, mut display, mut output, mut control) = (None, None, None, None);
         let name = Some(exposed.item.name);
         match exposed.item.kind {
             ItemKind::Param => param = name,
             ItemKind::Display => display = name,
             ItemKind::Output => output = name,
-            ItemKind::Grid => grid = name,
+            ItemKind::Control => control = name,
         }
         Self {
             name: exposed.name,
@@ -313,7 +325,8 @@ impl From<Exposed> for RawExposed {
             param,
             display,
             output,
-            grid,
+            control,
+            grid: None,
             range: exposed.range,
             hover: exposed.hover,
         }

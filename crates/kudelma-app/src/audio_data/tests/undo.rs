@@ -374,7 +374,7 @@ fn a_held_part_counts_once_its_slot_is_gone() {
         });
         app.finish_all_fades();
     };
-    swap(&mut app, &osc::SINE.kind());
+    swap(&mut app, &osc::OSCILLATOR.kind());
     limit(&mut app, 0);
     assert!(!app.alerts.status().contains("Undo memory"), "the patch holds it");
     delete(&mut app, slot);
@@ -745,7 +745,7 @@ fn a_held_part_keeps_the_audio_that_another_goes_without() {
         });
         app.finish_all_fades();
     };
-    swap(&mut app, first, &osc::SINE.kind());
+    swap(&mut app, first, &osc::OSCILLATOR.kind());
     app.session.selection = [first.0].into();
     let text = taken(&mut app, App::copy);
     let second = paste(&mut app, &text);
@@ -870,7 +870,7 @@ fn hold_in_slot(app: &mut App, module: ModuleId) -> ModuleId {
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
     let _ = app.send(AppMessage::SwapSlot {
         slot: slot.0,
-        to: crate::slots::SwapTarget::Module(osc::SINE.kind()),
+        to: crate::slots::SwapTarget::Module(osc::OSCILLATOR.kind()),
     });
     app.finish_all_fades();
     slot
@@ -1048,7 +1048,11 @@ fn what_a_step_leaves_is_known_before() {
         role: "core.role.source".to_string(),
     });
     let slot = app.session.hierarchy.slot_of_part(module).unwrap();
-    for kind in [&osc::SINE.kind(), &test_modules::DATA.kind(), &osc::SINE.kind()] {
+    for kind in [
+        &osc::OSCILLATOR.kind(),
+        &test_modules::DATA.kind(),
+        &osc::OSCILLATOR.kind(),
+    ] {
         let _ = app.send(AppMessage::SwapSlot {
             slot: slot.0,
             to: crate::slots::SwapTarget::Module(kind.to_string()),

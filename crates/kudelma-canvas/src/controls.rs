@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod dashes;
 mod face_live;
+mod live_curves;
 mod meter;
 mod range_cell;
 mod sounding;
@@ -360,6 +361,9 @@ type Band = (String, [f32; 2]);
 #[derive(Debug, Clone, Default)]
 pub struct PanelValues {
     values: HashMap<(u32, usize), WidgetValue>,
+    /// The side each upright handle of a face stands on while a drag holds it
+    /// ([`PanelValues::hold_sides`]).
+    held_sides: HashMap<(u32, usize), Vec<Option<crate::Lift>>>,
     /// Each face's bands, keyed by (module, widget, read): the read is the
     /// frequency a handle sets, by its parameter's name. A band runs from
     /// the knob's value to the value the module uses, as places on the
@@ -451,6 +455,7 @@ impl PanelValues {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         Self {
             values: HashMap::new(),
+            held_sides: HashMap::new(),
             bands: HashMap::new(),
             live_curves: HashMap::new(),
             live_marks: HashMap::new(),
@@ -478,11 +483,39 @@ impl PanelValues {
     /// Sets a widget's value. The generation changes only if the value did,
     /// so setting the same value does not redraw. The steady generation
     /// moves with it.
-    pub fn set(&mut self, module: u32, widget: usize, value: WidgetValue) {
+    pub fn set(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
+        self.keep_sides((module, widget), &mut value);
         if self.values.get(&(module, widget)) != Some(&value) {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.steady = self.generation;
+        }
+    }
+
+    /// Holds the handles of a face on `sides`, in the face's order, until
+    /// [`PanelValues::release_sides`]: an upright one then keeps its side when
+    /// its point moves up or down, so it cannot jump while a drag holds it
+    /// (module-faces.md, The look of a handle). A face held already stays as
+    /// it was at first.
+    pub fn hold_sides(&mut self, module: u32, widget: usize, sides: Vec<Option<crate::Lift>>) {
+        self.held_sides.entry((module, widget)).or_insert(sides);
+    }
+
+    /// Lets every held side go, from the next time a face is set. True if any
+    /// was held.
+    pub fn release_sides(&mut self) -> bool {
+        !std::mem::take(&mut self.held_sides).is_empty()
+    }
+
+    /// Puts each upright handle of a face on the side it is held on.
+    fn keep_sides(&self, key: (u32, usize), value: &mut WidgetValue) {
+        let (Some(sides), Some(face)) = (self.held_sides.get(&key), value.face.as_mut()) else {
+            return;
+        };
+        for (place, side) in face.handles.iter_mut().zip(sides) {
+            if place.lifted == Some(crate::Lift::Upright) {
+                place.lifted = side.or(place.lifted);
+            }
         }
     }
 
@@ -495,7 +528,8 @@ impl PanelValues {
     /// for a display's reading or a control's live dot: the live
     /// generation moves with it, and the steady one does not, so what
     /// follows only steady values does not rebuild while audio plays.
-    pub fn set_live(&mut self, module: u32, widget: usize, value: WidgetValue) {
+    pub fn set_live(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
+        self.keep_sides((module, widget), &mut value);
         if self.values.get(&(module, widget)) != Some(&value) {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
@@ -543,40 +577,6 @@ impl PanelValues {
         }
         self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         self.live = self.generation;
-    }
-
-    /// Sets a response curve's live curves, as a live value: one line per
-    /// output that has moved, none while nothing has. The generation moves
-    /// only if the lines did.
-    pub fn set_live_curves(&mut self, module: u32, widget: usize, curves: &[Vec<[f32; 2]>]) {
-        if self.live_curves(module, widget) == curves {
-            return;
-        }
-        self.live_curves.insert((module, widget), curves.to_vec());
-        self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-        self.live = self.generation;
-    }
-
-    /// Sets a response curve's live marks, as a live value: a place from 0 to
-    /// 1 for each frequency that has moved. The generation moves only if the
-    /// marks did.
-    pub fn set_live_marks(&mut self, module: u32, widget: usize, marks: &[f32]) {
-        if self.live_marks(module, widget) == marks {
-            return;
-        }
-        self.live_marks.insert((module, widget), marks.to_vec());
-        self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-        self.live = self.generation;
-    }
-
-    /// A response curve's live marks, empty while nothing moves it.
-    pub fn live_marks(&self, module: u32, widget: usize) -> &[f32] {
-        self.live_marks.get(&(module, widget)).map_or(&[], Vec::as_slice)
-    }
-
-    /// A response curve's live curves, empty while nothing moves it.
-    pub fn live_curves(&self, module: u32, widget: usize) -> &[Vec<[f32; 2]>] {
-        self.live_curves.get(&(module, widget)).map_or(&[], Vec::as_slice)
     }
 
     /// Sets a face's description, as a live value: the live generation
@@ -1207,6 +1207,9 @@ impl ControlGeometry {
                             shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
                         }
                     }
+                    WidgetViewKind::TwoWay { .. } => {
+                        shapes.extend(two_way_box(rect, widget.kind.name_side(), position, style))
+                    }
                     WidgetViewKind::Light { name, beside } => {
                         shapes.extend(light(rect, *name, beside.is_some(), position, style))
                     }
@@ -1416,9 +1419,7 @@ impl ControlGeometry {
                         };
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
-                        if value.is_some_and(|value| value.picture == crate::FacePicture::Response) {
-                            lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
-                        }
+                        lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
@@ -1631,6 +1632,43 @@ pub(crate) fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
 /// Scrolling).
 pub(crate) fn triangle(centre: Point, pointing: Pointing, base: f32, style: &Style) -> Vec<Shape> {
     wedge(centre, pointing, [base, base / 2.0], style)
+}
+
+/// A two-way box in `rect`, with its name on `side`: the same sunk box as
+/// a select list, so the two line up in a row, and its two pips
+/// (panel-widgets.md, Two-way box).
+fn two_way_box(rect: Rect, side: NameSide, position: f32, style: &Style) -> [Shape; 3] {
+    let box_rect = control_box(rect, side, style);
+    let radius = style.canvas.controls.box_radius;
+    let body = if side == NameSide::OnFace {
+        slot(box_rect, radius, style)
+    } else {
+        sunk(box_rect, radius, style)
+    };
+    let [first, second] = two_way_pips(box_rect, position, style);
+    [body, first, second]
+}
+
+/// A two-way box's two pips side by side, centred where a list's arrow is:
+/// the chosen one filled, the other a ring, both in `text_dim`, so the
+/// shape says which is chosen and not only a colour (panel-widgets.md,
+/// Two-way box). `position` 0 is the first choice and 1 the second.
+pub(crate) fn two_way_pips(box_rect: Rect, position: f32, style: &Style) -> [Shape; 2] {
+    let controls = &style.canvas.controls;
+    let centre_x = box_rect.x + box_rect.width - controls.arrow_inset + controls.arrow[0] * 0.5;
+    let radius = controls.two_way_pip * 0.5;
+    let offset = (controls.two_way_pip + controls.two_way_pip_gap) * 0.5;
+    let dim = style.surfaces.text_dim;
+    let second = position >= 0.5;
+    let pip = |x: f32, chosen: bool| {
+        let centre = Point::new(x, box_rect.center_y());
+        if chosen {
+            circle(centre, radius, dim, Color::TRANSPARENT, 0.0)
+        } else {
+            circle(centre, radius, Color::TRANSPARENT, dim, controls.two_way_pip_ring)
+        }
+    };
+    [pip(centre_x - offset, !second), pip(centre_x + offset, second)]
 }
 
 /// [`triangle`], `size[0]` wide at its back and `size[1]` deep.
@@ -2072,7 +2110,9 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         WidgetViewKind::Toggle { letter: Some(_), name } => (letter_button(rect, *name, style).expand(boxed.gap), boxed.radius),
         WidgetViewKind::Toggle { name, .. } => (toggle_track(rect, *name, style).expand(round.gap), round.radius),
         WidgetViewKind::Number { .. } => (number_area(kind, rect, style), boxed.radius),
-        WidgetViewKind::Select { .. } => (control_box(rect, kind.name_side(), style).expand(boxed.gap), boxed.radius),
+        WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } => {
+            (control_box(rect, kind.name_side(), style).expand(boxed.gap), boxed.radius)
+        }
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
         // Round the whole keyboard; the focused key has its own ring and
         // bar inside (panel-widgets.md, Keys).
@@ -2120,7 +2160,7 @@ pub fn armed_in_focus(kind: &WidgetViewKind, rect: Rect, style: &Style, px: f32)
     let focus = style.chrome.focus.width * px;
     let inner = ring.expand(-focus);
     match kind {
-        WidgetViewKind::Select { .. } | WidgetViewKind::Number { .. } => {
+        WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } | WidgetViewKind::Number { .. } => {
             let width = style.canvas.learn_armed_width * px;
             // In a symbol's cell the bars run down the symbol and end a
             // little above its value's digits, so the value stays whole
@@ -3110,7 +3150,9 @@ pub fn arrow_step(
         WidgetViewKind::Knob { steps } | WidgetViewKind::Fader { steps, .. } | WidgetViewKind::Number { steps, .. } => {
             Some((knob_step(main, up, fine, *steps), second))
         }
-        WidgetViewKind::Toggle { .. } => Some((if up { 1.0 } else { 0.0 }, second)),
+        // Two ends, as a toggle's: the second choice is "up", and a key
+        // stops there (panel-widgets.md, Two-way box).
+        WidgetViewKind::Toggle { .. } | WidgetViewKind::TwoWay { .. } => Some((if up { 1.0 } else { 0.0 }, second)),
         // A choice's position is the index of its option. A step passes over
         // the options the list leaves out, and stays put when no other is
         // left that way.

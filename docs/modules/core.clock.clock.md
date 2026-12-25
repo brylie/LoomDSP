@@ -59,6 +59,8 @@ Stop works as a note-off: the gate goes low, the phase holds where it stopped, a
 
 Swing makes the second cycle of each pair start late. At 50 % the cycles are even; at about 67 % the second one starts two thirds of the way through the pair, a triplet feel; 80 % is the most. Pairs start again at each bar line, so bar 1 stays on the grid. Cycles of a bar or longer are not swung, so at a note length of 1 bar the Swing knob does nothing.
 
+Swing changes this Clock's own outputs only. To swing a sequencer, set its Source to Clock, patch this Clock's Trigger into its Clock input, and set Note length to the length of one step, such as 1/16.
+
 ## Other rates
 
 Each output can feed as many cables as you like. For a gate at another rate, use another module. Every Clock counts from the same bar 1, so they all stay in step:

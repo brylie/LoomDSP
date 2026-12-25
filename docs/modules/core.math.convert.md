@@ -53,7 +53,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": -6}),
         PatchModule(id: 2, kind: "core.math.convert@1", params: {"mode": "dB to level"}),
-        PatchModule(id: 3, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

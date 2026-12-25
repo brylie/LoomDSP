@@ -1734,7 +1734,7 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
             .map(|p| p.connects.clone())
             .unwrap_or_else(|| panic!("the {label} input"))
     };
-    assert!(connects("In").starts_with("From Saw "), "{}", connects("In"));
+    assert!(connects("In").starts_with("From Oscillator "), "{}", connects("In"));
     assert!(ui.text(&connects("In")).is_some(), "the line is shown");
     // Saw's phase input is free, and says what it reads.
     ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));
@@ -2130,7 +2130,7 @@ fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
     let (ring, sine) = {
         let app = ui.app_mut();
         let ring = app.session.controller.add_module(&fx::ring::RING).unwrap();
-        let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+        let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.session.positions.insert(ring.0, (900.0, 600.0));
         app.session.positions.insert(sine.0, (600.0, 600.0));
         app.commit();
@@ -2161,7 +2161,7 @@ fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
         .controller
         .connect_ports(
             sine,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             ring,
             input!(fx::ring::RING, "modulator"),
         )

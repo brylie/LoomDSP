@@ -258,7 +258,7 @@ impl Family {
 /// Everything the engine and editor need to know about a module type.
 #[derive(Debug)]
 pub struct ModuleDescriptor {
-    /// Stable, namespaced ID, for example `"core.osc.sine"`.
+    /// Stable, namespaced ID, for example `"core.osc.oscillator"`.
     pub id: &'static str,
     /// Version of the module's ports and parameters. Increase it when they
     /// change in a way that needs a patch migration.

@@ -20,13 +20,13 @@ fn offered(pipe: PipeReader) -> Result<(PipeReader, String), Error> {
 #[test]
 fn text_from_the_owner_is_text() {
     let (reader, mut writer) = pipe().unwrap();
-    writer.write_all(b"core.osc.sine").unwrap();
+    writer.write_all(b"core.osc.oscillator").unwrap();
     drop(writer);
     assert_eq!(
         answer(offered(reader), LIMIT),
         // Kept as text (ADR-0080): plain clipboard text; kudelma-ui knows no modules.
         // ast-grep-ignore: module-id-literal
-        ClipboardText::Text("core.osc.sine".to_owned())
+        ClipboardText::Text("core.osc.oscillator".to_owned())
     );
 }
 
