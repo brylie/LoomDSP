@@ -83,7 +83,9 @@ pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{BarLive, BarPicture};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
-pub use face::chord_keys::{ChordKeysPicture, c_names as chord_keys_c_names};
+pub use face::chord_keys::{
+    ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
+};
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};

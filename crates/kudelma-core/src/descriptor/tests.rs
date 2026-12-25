@@ -493,3 +493,16 @@ fn a_hidden_lamp_does_not_widen_the_outputs() {
     assert!(!LAMPED.has_port_lamp(&[0.0]));
     assert!(LAMPED.has_port_lamp(&[1.0]));
 }
+
+/// One note text with any spelling: the sharps by default, and a table of
+/// names when a chord spells its notes, in the same form, with the true
+/// minus and the cents.
+#[test]
+fn a_note_text_takes_its_names() {
+    let flats = format::CHORD_NAMES;
+    assert_eq!(note_text(3.0 / 120.0), "D#4");
+    assert_eq!(format::note_text_in(3.0 / 120.0, &flats), "Eb4");
+    assert_eq!(format::note_text_in(-62.0 / 120.0, &flats), "Bb\u{2212}2");
+    assert_eq!(format::note_text_in(10.14 / 120.0, &flats), "Bb4 +14¢");
+    assert_eq!(format::note_text_in(0.0, &format::SHARP_NAMES), note_text(0.0));
+}

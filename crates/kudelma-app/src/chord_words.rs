@@ -82,8 +82,9 @@ pub(crate) const SHAPES: [(ChordShape, Word); 14] = [
     (ChordShape::Scale7, Word::same("scale seventh")),
 ];
 
-/// The Root list's names, one spelling for each pitch class, from C.
-pub(crate) const ROOT_NAMES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+/// The Root list's names, one spelling for each pitch class, from C: the
+/// chord words' spelling, kept in core.
+pub(crate) const ROOT_NAMES: [&str; 12] = kudelma_core::CHORD_NAMES;
 
 /// The Root list's choice that clears a cell, so it goes on with the entry
 /// before it.

@@ -42,6 +42,7 @@ use kudelma_core::{
 use kudelma_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
 use kudelma_theory::chord::lead::Leading;
 use kudelma_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
+use rows::Rows;
 
 /// The most steps a chord lane holds.
 const MAX_STEPS: usize = 64;
@@ -378,6 +379,8 @@ struct ChordPlayer {
     root: u8,
     /// The `gate` display's value.
     light: f32,
+    /// The lane's voice-leading rows, kept between step entries.
+    rows: Rows,
 }
 
 impl ChordPlayer {
@@ -418,6 +421,7 @@ impl ChordPlayer {
             reader: StepReader::new(),
             lane: LaneEntry::new(Enter::OnCount),
             gate: GateReader::new(),
+            rows: Rows::new(),
             entry: Pitches::default(),
             held: [None; MAX_NOTES],
             read: Source::from_value(CHORD_SEQUENCER.params[Self::READ].default),
@@ -470,12 +474,12 @@ impl ChordPlayer {
         chord::resolve(root, shape, voicing, tuning, scale)
     }
 
-    /// The pitches step `step` plays with voice leading: its entry, voiced
-    /// from the lane's first chord up through every chord before it, in lane
-    /// order (p2-modules.md, Chord Sequencer, Voice leading). Rests, empty
-    /// steps, and chords this build does not know are passed over. Searches
-    /// at most the lane's 64 steps, with no allocation.
+    /// The pitches step `step` plays with voice leading, as
+    /// [`Self::led_from_anchor`] gives them, from the rows kept in `rows`:
+    /// only the steps no entry has voiced yet are voiced (p2-modules.md,
+    /// Chord Sequencer, Voice leading, the cost). Never allocates.
     fn resolve_led(
+        rows: &mut Rows,
         pattern: &kudelma_core::Pattern,
         step: usize,
         steps: usize,
@@ -485,12 +489,52 @@ impl ChordPlayer {
     ) -> Pitches {
         let steps = steps.clamp(1, MAX_STEPS);
         let step = step.min(steps - 1);
-        // The step whose own entry plays: the step itself, or the last entry
-        // at or before it, wrapping round the lane.
-        let Some(own) = (0..steps)
+        let Some(own) = Self::own_step(pattern, step, steps) else {
+            return Pitches::default();
+        };
+        let entry = pattern.chord(0, own);
+        let Some(chord) = entry.and_then(ChordEntry::chord) else {
+            // A Rest plays nothing.
+            return Pitches::default();
+        };
+        let (Some(root), Some(shape)) = (chord.root.theory(), chord.shape.theory()) else {
+            // A chord the row passes over plays the chord before it: rare,
+            // so it is voiced from the anchor.
+            return Self::led_from_anchor(pattern, step, steps, voicing, tuning, scale);
+        };
+        let voicing_here = Voicing {
+            spread: chord.octave_spread.unwrap_or(voicing.spread),
+            ..voicing
+        };
+        let mut row = rows.before(pattern, own, voicing, tuning, scale);
+        row.next(root, shape, voicing_here, chord.inversion, tuning, scale)
+    }
+
+    /// The step whose own entry plays at `step`: the step itself, or the last
+    /// entry at or before it, wrapping round the lane.
+    fn own_step(pattern: &kudelma_core::Pattern, step: usize, steps: usize) -> Option<usize> {
+        (0..steps)
             .map(|back| (step + steps - back) % steps)
             .find(|&at| pattern.chord(0, at).is_some_and(|entry| !entry.is_unknown()))
-        else {
+    }
+
+    /// The pitches step `step` plays with voice leading: its entry, voiced
+    /// from the lane's first chord up through every chord before it, in lane
+    /// order (p2-modules.md, Chord Sequencer, Voice leading). Rests, empty
+    /// steps, and chords this build does not know are passed over. Searches
+    /// at most the lane's 64 steps, with no allocation. [`Self::resolve_led`]
+    /// gives the same pitches from the kept rows.
+    fn led_from_anchor(
+        pattern: &kudelma_core::Pattern,
+        step: usize,
+        steps: usize,
+        voicing: Voicing,
+        tuning: &Tuning,
+        scale: Scale,
+    ) -> Pitches {
+        let steps = steps.clamp(1, MAX_STEPS);
+        let step = step.min(steps - 1);
+        let Some(own) = Self::own_step(pattern, step, steps) else {
             return Pitches::default();
         };
         let mut row = Leading::new();
@@ -655,7 +699,15 @@ impl Module for ChordPlayer {
                 };
                 let leading = at(voice_leading, Self::VOICE_LEADING, i32::from(self.voice_leading)) == 1;
                 self.entry = if leading {
-                    Self::resolve_led(pattern, step as usize, steps_now as usize, voicing, &tuning, scale)
+                    Self::resolve_led(
+                        &mut self.rows,
+                        pattern,
+                        step as usize,
+                        steps_now as usize,
+                        voicing,
+                        &tuning,
+                        scale,
+                    )
                 } else {
                     Self::resolve(
                         pattern.chord_entry_at(0, step as usize, steps_now as usize),
@@ -740,6 +792,7 @@ impl Module for ChordPlayer {
         self.entry = Pitches::default();
         self.held = [None; MAX_NOTES];
         self.light = 0.0;
+        self.rows = Rows::new();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -751,6 +804,8 @@ impl Module for ChordPlayer {
         values[1] = self.light;
     }
 }
+
+mod rows;
 
 #[cfg(test)]
 mod tests;

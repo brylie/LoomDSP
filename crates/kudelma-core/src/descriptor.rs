@@ -37,7 +37,10 @@ pub use face::{
     Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine,
     TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw, no_marks,
 };
-pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
+pub use format::{
+    CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, note_text, note_text_in, number_text, percent_points,
+    percent_text, shown_number,
+};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{

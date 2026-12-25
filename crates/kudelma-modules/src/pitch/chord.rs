@@ -15,8 +15,9 @@ use kudelma_core::{
 use kudelma_theory::chord::{self, Drop, MAX_NOTES, Pitches, Root, Shape, Voicing, intervals};
 use kudelma_theory::tuning::Tuning;
 
-/// The notes a root list names, as the Chord Sequencer's Root list does.
-const NOTES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+/// The notes a root list names, in the chord words' spelling, as the
+/// Chord Sequencer's Root list does.
+const NOTES: [&str; 12] = kudelma_core::CHORD_NAMES;
 
 /// What `root` plays unplugged, for each of [`NOTES`].
 const PLAYS: [&str; 12] = ["plays the note in the octave Octave sets"; 12];

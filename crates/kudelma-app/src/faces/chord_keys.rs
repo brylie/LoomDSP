@@ -4,7 +4,8 @@
 //! the app: they live in the picture the tile shows, are never saved, and
 //! start again from the set values on a new sheet.
 
-use kudelma_canvas::{ChordKeysPicture, FacePicture, FaceValue};
+use crate::chord_words::ROOT_NAMES;
+use kudelma_canvas::{ChordKeysPicture, ChordRootMark, FacePicture, FaceValue};
 use kudelma_core::{ChordKeysState, Controller, FaceDraw, FaceSpec, MAX_READOUT, ModuleId, Node};
 
 /// The fewest octaves the keyboard shows.
@@ -46,17 +47,33 @@ pub(crate) fn span(state: &ChordKeysState) -> i32 {
     keys(state).map_or(0, |(low, high)| high - low)
 }
 
+/// The C at or under `key`.
+fn c_under(key: i32) -> i32 {
+    key.div_euclid(OCTAVE) * OCTAVE
+}
+
 /// The first C of a keyboard `octaves` wide that started at `first`, once
-/// `state` is drawn: it stays while every note is on it, and otherwise
-/// moves, by whole octaves, to the C at or under the lowest note.
+/// `state` is drawn. The keyboard ends on a C, so its keys run from
+/// `first` to `first + 12 × octaves`, both drawn. It stays while every
+/// note and R are on it. Otherwise it moves, by whole octaves, to the C at
+/// or under the lowest of the notes and R, if every note then fits, and
+/// else to the C at or under the lowest note, so the notes always come
+/// before R.
 pub(crate) fn first_c(first: i32, octaves: u8, state: &ChordKeysState) -> i32 {
     let Some((low, high)) = keys(state) else {
         return first;
     };
-    if low >= first && high < first + OCTAVE * i32::from(octaves) {
-        first
+    let root = key_of(state.root);
+    let last = |first: i32| first + OCTAVE * i32::from(octaves);
+    let holds = |first: i32, key: i32| (first..=last(first)).contains(&key);
+    if holds(first, low) && holds(first, high) && holds(first, root) {
+        return first;
+    }
+    let with_root = c_under(low.min(root));
+    if high <= last(with_root) {
+        with_root
     } else {
-        low.div_euclid(OCTAVE) * OCTAVE
+        c_under(low)
     }
 }
 
@@ -73,19 +90,26 @@ pub(crate) fn octaves_now(set: &ChordKeysState, now: &ChordKeysState, shown: Opt
     set.max(shown.unwrap_or(set)).max(octaves_for(span(now)))
 }
 
-/// The picture of `state` on a keyboard `octaves` wide from `first`.
+/// The picture of `state` on a keyboard `octaves` wide from `first`, its
+/// closing C included. R stands over the root's key, or at the end it is
+/// past, with an arrow; a picture with no chord has no R.
 pub(crate) fn picture(state: &ChordKeysState, octaves: u8, first: i32) -> ChordKeysPicture {
-    let count = OCTAVE * i32::from(octaves);
+    let count = kudelma_canvas::chord_keys_count(octaves) as i32;
     let on_face = |pitch: f32| {
         let key = key_of(pitch) - first;
         (0..count).contains(&key).then_some(key as usize)
     };
     let notes = &state.pitches[..state.notes.min(state.pitches.len())];
+    let root = (!notes.is_empty()).then(|| match key_of(state.root) - first {
+        key if key < 0 => ChordRootMark::Below,
+        key if key >= count => ChordRootMark::Above,
+        key => ChordRootMark::On(key as usize),
+    });
     ChordKeysPicture {
         octaves,
         first,
         lit: notes.iter().filter_map(|&p| on_face(p)).collect(),
-        root: on_face(state.root),
+        root,
         c_names: kudelma_canvas::chord_keys_c_names(first, octaves),
     }
 }
@@ -163,14 +187,11 @@ pub(crate) fn set_value(face: &FaceSpec, node: &Node) -> FaceValue {
     value(name, words, &set, octaves, first_c(START, octaves, &set))
 }
 
-/// The written names of the 12 notes from C, as the Root list writes them.
-const NAMES: [&str; 12] = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-
 /// A cabled root's words: its nearest 12-note name, with its cents when it
 /// is off by more than 1, "D +14¢".
 pub(crate) fn cabled_root(pitch: f32) -> String {
     let key = key_of(pitch);
-    let name = NAMES[key.rem_euclid(OCTAVE) as usize];
+    let name = ROOT_NAMES[key.rem_euclid(OCTAVE) as usize];
     let cents = (f64::from(pitch) * 12_000.0 - f64::from(key) * 100.0).round() as i32;
     if cents.abs() > 1 {
         // A true minus, U+2212, as every shown negative.
@@ -213,7 +234,9 @@ pub(crate) fn value(name: String, words: String, state: &ChordKeysState, octaves
     let notes = &state.pitches[..state.notes.min(state.pitches.len())];
     let names: Vec<String> = notes
         .iter()
-        .map(|&p| crate::faces::chain::note_name((f64::from(p) * 12_000.0).round() as i32))
+        // In the Note Monitor's form, with a true minus under C0, but with
+        // the chord words' spelling, so "Eb major" plays Eb4, not D#4.
+        .map(|&p| kudelma_core::note_text_in(p, &ROOT_NAMES))
         .collect();
     let mut readout = if names.is_empty() {
         format!("{words}: no notes")
