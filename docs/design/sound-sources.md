@@ -3,7 +3,7 @@
 Sources that are not a plain oscillator: a sine that sweeps from one frequency to another, a bank of modes that rings like a body, a tone built from many partials, and the signal of a chaotic system. For players who want a sound with a shape of its own from one module, and for anyone who needs a test signal.
 
 - **Kind:** living specification.
-- **Status:** Swept sine and Modal resonator Implemented, 2026-12-13, and Additive oscillator Implemented, 2026-12-14, as agreed with the navigator (M3, [#1005](https://github.com/brylie/LoomDSP/issues/1005)). Chaotic source follows in its own section.
+- **Status:** Swept sine and Modal resonator Implemented, 2026-12-13, and Additive oscillator Implemented, 2026-12-14, and its version 2 on 2026-12-25, as agreed with the navigator (M3, [#1005](https://github.com/brylie/LoomDSP/issues/1005)). Chaotic source follows in its own section.
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-15 (modal resonator), NFR-SND-03.
 - **Background:** [phase and cycles](../learn/phase-and-cycles.md), [pitch at 0.1 per octave](../learn/pitch.md), [block-size invariance](../learn/block-size-invariance.md).
 - **Issues:** [#1005](https://github.com/brylie/LoomDSP/issues/1005).
@@ -103,7 +103,7 @@ Rules:
 
 ## Additive oscillator (MT-SRC-03)
 
-**Status:** Draft, version 2, built with [#1005](https://github.com/brylie/Kudelma/issues/1005). The sound rules are agreed (navigator, 2026-12-24), and Drift stays by Brylie's ruling of the same day. The look and the final sound wait for Brylie. The version goes up because a saved Slope changes meaning ([port and parameter text](port-and-parameter-text.md), rule 5 on saved values): version 1's Slope `s` is `1 − s` here.
+**Status:** Agreed and Implemented, version 2, with [#1005](https://github.com/brylie/Kudelma/issues/1005). Brylie agreed to the design of the look, and to the sound after listening (2026-12-25). The version goes up because a saved Slope changes meaning ([port and parameter text](port-and-parameter-text.md), rule 5 on saved values): version 1's Slope `s` is `1 − s` here.
 
 `core.osc.additive`, Oscillator, version 2. A tone built from up to 64 sine partials whose levels the player draws, tilted brighter or darker, with odd or even partials turned down, spread above the harmonics like a stiff string, and drifting slowly when the player wants a shimmer. It is an oscillator with an own phase: it takes the same `pitch`, `phase`, `phase_mod`, and `sync` inputs and the same Tune and Octave as Sine ([oscillators](oscillators.md)), and fills the Sound source role.
 
