@@ -6,6 +6,7 @@
 //! It also finds the example patch in a page's hand-written notes: the one
 //! fenced block whose info string is `ron example` (help-pages.md, rule 8).
 
+use super::format::list_text;
 use super::{Channels, ModuleDescriptor, Polarity, PortSpec};
 
 /// What help shows of a module's ports and parameters.
@@ -25,8 +26,9 @@ pub struct Reference {
 pub struct PortRef {
     /// The port's name, as a patch file writes it.
     pub name: &'static str,
-    /// The port's label.
-    pub label: &'static str,
+    /// The port's label. For an input that has a label for each mode, all
+    /// of them: "Set, Toggle, or Data".
+    pub label: String,
     /// What the port carries, in one sentence.
     pub description: &'static str,
     /// The signal type's name, such as `audio`.
@@ -88,7 +90,7 @@ impl PortRef {
         };
         Self {
             name: p.name,
-            label: p.label,
+            label: p.label.to_string(),
             description: p.description,
             signal: p.signal.name(),
             stereo: p.channels == Channels::Stereo,
@@ -130,7 +132,15 @@ impl ModuleDescriptor {
     /// decibels by a choice reads with the default choice's span.
     pub fn reference(&self) -> Reference {
         Reference {
-            inputs: self.inputs.iter().map(|p| PortRef::of(p, self)).collect(),
+            inputs: self
+                .inputs
+                .iter()
+                .enumerate()
+                .map(|(input, p)| PortRef {
+                    label: list_text(&self.input_labels(input)),
+                    ..PortRef::of(p, self)
+                })
+                .collect(),
             outputs: self.outputs.iter().map(|p| PortRef::of(p, self)).collect(),
             params: (0..self.params.len())
                 .filter_map(|index| {

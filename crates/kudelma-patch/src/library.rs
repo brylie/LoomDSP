@@ -28,7 +28,7 @@ use crate::{
     DataIssue, Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData,
     PatchModule, SubPatch, unique_name,
 };
-use kudelma_core::{Registry, SCALE_MODULE};
+use kudelma_core::{ModuleDescriptor, Registry, SCALE_MODULE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -383,14 +383,29 @@ fn inner_label(modules: &[PatchModule], registry: &Registry, direction: Directio
     let label = match direction {
         Direction::Input => descriptor
             .input_index(&end.1)
-            .and_then(|i| descriptor.inputs.get(i))
-            .map(|spec| spec.label),
+            .filter(|&i| i < descriptor.inputs.len())
+            .map(|i| descriptor.input_label(i, &saved_params(module, descriptor))),
         Direction::Output => descriptor
             .output_index(&end.1)
             .and_then(|i| descriptor.outputs.get(i))
             .map(|spec| spec.label),
     };
     label.map_or_else(|| end.1.clone(), str::to_string)
+}
+
+/// The parameter values of `module` in the order of `descriptor`: the saved
+/// value where it has one that fits, and the default otherwise.
+fn saved_params(module: &PatchModule, descriptor: &ModuleDescriptor) -> Vec<f32> {
+    descriptor
+        .params
+        .iter()
+        .map(|spec| {
+            let saved = module.params.get(spec.name);
+            saved
+                .and_then(|value| spec.read_saved(value).ok())
+                .unwrap_or(spec.default)
+        })
+        .collect()
 }
 
 /// Exposes the parameter `target` of a module in `definition`, under its
@@ -1198,5 +1213,7 @@ fn rename_module_keys(modules: &mut [PatchModule], renamed: &BTreeMap<String, St
     }
 }
 
+#[cfg(test)]
+mod port_label_tests;
 #[cfg(test)]
 mod tests;

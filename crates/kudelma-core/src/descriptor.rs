@@ -48,8 +48,8 @@ pub use panel::{
     XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
-    BoundsPerChoice, Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions,
-    ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
+    BoundsPerChoice, Centred, CountChoices, DbSpan, InputLabels, MixWords, NotANumber, ParamMapper, ParamMapping,
+    ParamOptions, ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
@@ -491,6 +491,47 @@ impl ModuleDescriptor {
         let value = self.effective_value(mode, values);
         let choice = (value - self.params[mode].min).round();
         when.choices.iter().any(|&c| c as f32 == choice)
+    }
+
+    /// The label input `input` shows for these values: the word its mode's
+    /// stored choice gives it, such as Memory's "Clock" in Data, or its own
+    /// label (port-and-parameter-text.md, A label that follows a mode). Every
+    /// view that names an input of a placed module asks here. An `input` past
+    /// the end gives "".
+    pub fn input_label(&self, input: usize, values: &[f32]) -> &'static str {
+        let Some(spec) = self.inputs.get(input) else {
+            return "";
+        };
+        self.params
+            .iter()
+            .enumerate()
+            .find_map(|(index, param)| {
+                let labels = param.options.input_labels.iter().find(|l| l.input == spec.name)?;
+                let choice = param.clamp(self.effective_value(index, values)) - param.min;
+                labels.labels.get(choice.round().max(0.0) as usize).copied()
+            })
+            .unwrap_or(spec.label)
+    }
+
+    /// Every label input `input` can show, each once, in the order of the
+    /// choices that give them. An input with no labels for a mode has its
+    /// own label alone, and an `input` past the end has none.
+    pub fn input_labels(&self, input: usize) -> Vec<&'static str> {
+        let Some(spec) = self.inputs.get(input) else {
+            return Vec::new();
+        };
+        let by_mode = self
+            .params
+            .iter()
+            .flat_map(|param| param.options.input_labels)
+            .find(|labels| labels.input == spec.name);
+        let mut labels = Vec::new();
+        for &label in by_mode.map_or(&[spec.label][..], |by_mode| by_mode.labels) {
+            if !labels.contains(&label) {
+                labels.push(label);
+            }
+        }
+        labels
     }
 
     /// What unconnected input `input` plays now, in words that follow

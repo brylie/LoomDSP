@@ -809,9 +809,10 @@ fn layout_row(widgets: &[WidgetView], widget: &WidgetView) -> u8 {
 
 /// The values the panel layout depends on: each mode parameter that some
 /// `shown_when` names, by module (ADR-0030), and each that says what an
-/// input plays unplugged, since the port's hover text follows it
-/// (ADR-0066). The app rebuilds the scene when this changes, which is a
-/// mode click, never a knob turn.
+/// input plays unplugged or is called, since the port's texts follow it
+/// (ADR-0066, and port-and-parameter-text.md, A label that follows a
+/// mode). The app rebuilds the scene when this changes, which is a mode
+/// click, never a knob turn.
 pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     let mut key = Vec::new();
     for (id, node) in controller.graph().nodes() {
@@ -825,7 +826,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             // A parameter with no choices that sets an input's source
             // says the same words at every value (ADR-0078), so only a
             // mode's choice is part of the key.
-            if p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty()) {
+            if p.options.shapes_graph
+                || !p.options.input_labels.is_empty()
+                || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
+            {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
             if let Some(when) = p.options.shown_when
@@ -2394,7 +2398,13 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     follows_transport: transport_default(spec)
                         .filter(|_| !cabled.contains(&InputRef { module: id, port })),
-                    ..port_view(spec, d, &node.params, input_width(port))
+                    ..port_view(
+                        d.input_label(port, &node.params),
+                        spec,
+                        d,
+                        &node.params,
+                        input_width(port),
+                    )
                 })
                 .collect();
             let mut outputs: Vec<PortView> = d
@@ -2404,6 +2414,7 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     badge: badges.get(&OutputRef { module: id, port }).copied().unwrap_or(0),
                     ..port_view(
+                        spec.label,
                         spec,
                         d,
                         &node.params,

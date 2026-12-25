@@ -1,5 +1,6 @@
 use super::*;
 
+mod input_labels;
 mod pattern_slots;
 
 /// A port for test descriptors.

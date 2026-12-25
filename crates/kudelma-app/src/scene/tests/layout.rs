@@ -569,12 +569,12 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             inputs: d
                 .inputs
                 .iter()
-                .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+                .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
                 .collect(),
             outputs: d
                 .outputs
                 .iter()
-                .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+                .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
                 .collect(),
             panel: panel_for(d, &values),
         };

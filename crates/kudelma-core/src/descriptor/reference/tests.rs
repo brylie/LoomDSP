@@ -99,7 +99,10 @@ static ONE: crate::ModuleDescriptor = crate::ModuleDescriptor {
 fn the_reference_reads_the_descriptor() {
     let reference = ONE.reference();
     let input = &reference.inputs[0];
-    assert_eq!((input.name, input.label, input.description), ("in", "In", "The sound."));
+    assert_eq!(
+        (input.name, input.label.as_str(), input.description),
+        ("in", "In", "The sound.")
+    );
     assert_eq!(input.signal_text(), "audio, stereo");
     assert_eq!(input.unconnected, INPUTS[0].default.text());
     assert_eq!(input.polarity_text(), "bipolar");

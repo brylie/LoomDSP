@@ -372,11 +372,18 @@ impl Hierarchy {
         let Some(node) = self.ids.get(&path).and_then(|id| graph.node(id)) else {
             return end.1.clone();
         };
-        let spec = match direction {
-            Direction::Input => node.input_index(&end.1).and_then(|i| node.descriptor.inputs.get(i)),
-            Direction::Output => node.output_index(&end.1).and_then(|i| node.descriptor.outputs.get(i)),
+        let d = node.descriptor;
+        let label = match direction {
+            Direction::Input => node
+                .input_index(&end.1)
+                .filter(|&i| i < d.inputs.len())
+                .map(|i| d.input_label(i, &node.params)),
+            Direction::Output => node
+                .output_index(&end.1)
+                .and_then(|i| d.outputs.get(i))
+                .map(|spec| spec.label),
         };
-        spec.map_or_else(|| end.1.clone(), |spec| spec.label.to_string())
+        label.map_or_else(|| end.1.clone(), str::to_string)
     }
 
     /// Puts an instance's inside back into its level (the reverse of

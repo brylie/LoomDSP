@@ -1792,9 +1792,9 @@ impl App {
                 .inputs
                 .iter()
                 .enumerate()
-                .map(|(port, p)| (false, port, p))
-                .chain(d.outputs.iter().enumerate().map(|(port, p)| (true, port, p)))
-                .map(|(output, port, p)| {
+                .map(|(port, p)| (false, port, p, d.input_label(port, &node.params)))
+                .chain(d.outputs.iter().enumerate().map(|(port, p)| (true, port, p, p.label)))
+                .map(|(output, port, p, label)| {
                     let [min, max] = <[f32; 2]>::from(p.range_at(d, &node.params)).map(kudelma_core::shown_number);
                     let module = ModuleId(id);
                     let source = if output {
@@ -1830,7 +1830,7 @@ impl App {
                     }
                     PortRow {
                         direction: if output { "Output" } else { "Input" },
-                        label: p.label,
+                        label,
                         description: format!("{} Usually {min} to {max}.", p.description),
                         details,
                         connects,

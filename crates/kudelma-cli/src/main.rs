@@ -392,9 +392,9 @@ fn write_modules(out: &mut impl Write, registry: &Registry, verbose: bool) -> st
         if !verbose {
             continue;
         }
-        for p in d.inputs {
+        for (input, p) in d.inputs.iter().enumerate() {
             writeln!(out, "    in   {:<12} {}", p.name, p.signal.name())?;
-            write_text(out, p.label, p.description)?;
+            write_text(out, &d.reference().inputs[input].label, p.description)?;
         }
         for p in d.outputs {
             writeln!(out, "    out  {:<12} {}", p.name, p.signal.name())?;

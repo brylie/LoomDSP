@@ -125,6 +125,11 @@ pub struct ParamOptions {
     /// play something other than the input's default. Set with
     /// [`ParamSpec::unplugged`] (ADR-0066).
     pub unplugged: Option<Unplugged>,
+    /// The labels of the module's inputs whose job changes with this
+    /// choice, one entry per input. Set with [`ParamSpec::input_labels`],
+    /// read with [`crate::ModuleDescriptor::input_label`]
+    /// (`docs/design/port-and-parameter-text.md`, A label that follows a mode).
+    pub input_labels: &'static [InputLabels],
     /// What one arrow key press adds on a number widget, in the parameter's
     /// unit, for a value whose useful step is a whole unit, not 1% of its
     /// range. Shift is 10 times finer. Set with [`ParamSpec::key_step`]
@@ -275,6 +280,16 @@ pub struct ShownWhen {
     pub choices: &'static [u32],
 }
 
+/// The label of one input for each choice of a mode parameter, such as
+/// Memory's "Set", "Toggle", and "Data". Its saved name stays the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InputLabels {
+    /// The input's name.
+    pub input: &'static str,
+    /// The label for each choice, from the first.
+    pub labels: &'static [&'static str],
+}
+
 /// What a cable in an input does when a mode picks the input's unplugged
 /// source (ADR-0066).
 const MODE_CABLED: &str = "drives the module in every mode";
@@ -352,6 +367,7 @@ impl ParamOptions {
         default_range: None,
         shown_when: None,
         unplugged: None,
+        input_labels: &[],
         key_step: None,
         percent: false,
         share_of_range: false,
@@ -1175,6 +1191,18 @@ impl ParamSpec {
             cabled: MODE_CABLED,
             unused,
         });
+        self
+    }
+
+    /// Gives inputs a label for each choice of this parameter, for a jack
+    /// whose job changes with the mode (ADR-0104). The label follows the
+    /// stored choice, never a modulated one. The registry refuses a
+    /// parameter without choice names, an input the module does not have or
+    /// that has its labels already, a count that does not match the
+    /// choices, an empty label, and an input whose own label is not the
+    /// one of the default choice.
+    pub const fn input_labels(mut self, labels: &'static [InputLabels]) -> Self {
+        self.options.input_labels = labels;
         self
     }
 

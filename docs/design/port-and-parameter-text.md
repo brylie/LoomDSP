@@ -3,7 +3,7 @@
 Every port and parameter carries a short label and a one-sentence description, so users can learn what a control does where they use it.
 
 - **Kind:** living specification.
-- **Status:** Implemented, for ports, parameters, and display values ([#118](https://github.com/brylie/LoomDSP/issues/118)). [Module names and summaries](#module-names-and-summaries): Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). [Module IDs and categories](#module-ids-and-categories): Agreed and implemented, M3 (ADR-0075). [Levels and saved values](#levels-and-saved-values): Agreed and implemented, M3 (ADR-0076).
+- **Status:** Implemented, for ports, parameters, and display values ([#118](https://github.com/brylie/LoomDSP/issues/118)). [Module names and summaries](#module-names-and-summaries): Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). [Module IDs and categories](#module-ids-and-categories): Agreed and implemented, M3 (ADR-0075). [Levels and saved values](#levels-and-saved-values): Agreed and implemented, M3 (ADR-0076). [A label that follows a mode](#a-label-that-follows-a-mode): Agreed and implemented, M3 (ADR-0104).
 - **Decision behind it:** [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md)
 - **Use case and requirements:** FR-LIB-11, FR-SDK-01, NFR-UX-04
 - **Issues:** #115 (fields and checks), #43 (help pages), [#118](https://github.com/brylie/LoomDSP/issues/118) (display values)
@@ -62,6 +62,37 @@ params: &[
 - [x] Every built-in port and parameter has a label and a description, and the crate does not compile if one is empty.
 - [x] The harness fails on missing text unless `.allow_undocumented()` is called.
 - [x] The registry loads a module with missing text and keeps a note; `kudelma check` prints the notes.
+
+## A label that follows a mode
+
+A jack whose job changes with a mode has a label for each choice of that mode ([ADR-0104](../adr/0104-module-names-say-what-a-player-hears-or-does.md)). Memory's two inputs read Set and Reset, Toggle and Reset, or Data and Clock.
+
+1. **The label follows the choice that is set, not a modulated one.** *Why:* a label that changes with modulation cannot be read. The words for an unplugged jack follow the set choice too (ADR-0066). The mode's description says that modulation changes what the jacks do, but not their labels.
+2. **Every view of a placed module uses the same word:** the tile, the hover text, the inspector, the other end of a cable, a port made when a sub-patch is made, and the accessibility tree. They all ask `ModuleDescriptor::input_label`.
+3. **The saved name, the cable, and the description do not change with the mode.** The description is one text that explains every mode.
+4. **The tile keeps its size in every mode.** *Why:* a tile that changes size with a mode moves the patch around it.
+5. **Help lists every label once,** as "Set, Toggle, or Data". The module is not placed there, so it has no set choice.
+6. **The labels stand on the mode parameter,** one list for each input:
+
+    ```rust
+    .choices(&["Set/Reset", "Toggle", "Data"])
+    .input_labels(&[
+        InputLabels { input: "a", labels: &["Set", "Toggle", "Data"] },
+        InputLabels { input: "b", labels: &["Reset", "Reset", "Clock"] },
+    ])
+    ```
+
+    The registry refuses labels on a parameter without choice names, an input the module does not have or that has its labels already, a count that is not the count of choices, an empty label, and a default choice whose label is not the input's own `label`.
+
+Only inputs have such labels. A face, a crossing grid, and the words for a control that a cable takes over name a jack by its own label, as no module with such words has a jack that follows a mode.
+
+### Acceptance criteria: a label that follows a mode
+
+- [x] The label follows each choice, and a value past the last choice reads as the last. The registry refuses each mistake in rule 6.
+- [x] The tile, the inspector, the other end of a cable, and the accessibility tree name Memory's jacks by the mode, after a change of Mode and after an undo.
+- [x] Modulation of the mode leaves the labels.
+- [x] A port made by a collapse, or by a patch dropped as a sub-patch, takes the label of the saved mode.
+- [x] A change of mode leaves the tile's size and its cables.
 
 ## Display values
 
