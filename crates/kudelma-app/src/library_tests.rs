@@ -22,7 +22,7 @@ const VOICE_FILE: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
@@ -44,7 +44,7 @@ const ARP_FILE: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((0.0, 200.0))),
         PatchModule(id: 6, kind: "core.pitch.scale@1", position: Some((0.0, 300.0))),
@@ -951,7 +951,7 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
         version: 1,
         metadata: Metadata(name: "Host"),
         modules: [
-            PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+            PatchModule(id: 1, kind: "core.osc.oscillator@1", position: Some((0.0, 0.0))),
             PatchModule(id: 2, kind: "core.pitch.scale@1", position: Some((200.0, 0.0))),
             PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
         ],
@@ -970,12 +970,12 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
     app.session.selection = [1, 2, 3].into_iter().collect();
     let text = app.copy().expect("the sine copies");
     app.answer_write(kudelma_ui::ClipboardWritten::Accepted);
-    assert_eq!(app.ui_snapshot().status, "Copied Sine");
+    assert_eq!(app.ui_snapshot().status, "Copied Oscillator");
     let copied = Patch::from_ron(&text).unwrap();
     assert_eq!(copied.modules.len(), 1);
-    assert_eq!(copied.modules[0].kind, osc::SINE.kind());
+    assert_eq!(copied.modules[0].kind, osc::OSCILLATOR.kind());
     app.duplicate();
-    assert_eq!(app.ui_snapshot().status, "Duplicated Sine");
+    assert_eq!(app.ui_snapshot().status, "Duplicated Oscillator");
     assert_eq!(
         app.session.controller.graph().nodes().count(),
         4,
@@ -984,7 +984,7 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
     app.session.selection = [1, 2, 3].into_iter().collect();
     app.cut();
     app.answer_write(kudelma_ui::ClipboardWritten::Accepted);
-    assert_eq!(app.ui_snapshot().status, "Cut Sine");
+    assert_eq!(app.ui_snapshot().status, "Cut Oscillator");
     assert!(app.session.controller.graph().node(ModuleId(1)).is_none());
     assert!(
         app.session.controller.graph().node(ModuleId(2)).is_some(),

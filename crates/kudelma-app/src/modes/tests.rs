@@ -20,7 +20,7 @@ const VOICE: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
                 PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-                PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+                PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
                 PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}, position: Some((600.0, 0.0))),
                 PatchModule(id: 6, kind: "core.math.multiply@1", position: Some((600.0, 200.0))),
@@ -226,7 +226,7 @@ fn select_members_and_the_member_control() {
     mode(&mut app, Message::RemoveMember(rows.members[0].id));
     assert_eq!(app.alerts.status(), modes::last_member(Mode::Select));
     app.show_level(&ModulePath::top(2));
-    let refused = app.refuses_kind(osc::SAW.id);
+    let refused = app.refuses_kind(osc::OSCILLATOR.id);
     assert_eq!(refused, Some(modes::only_members(Mode::Select)));
 }
 

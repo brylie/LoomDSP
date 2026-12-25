@@ -173,6 +173,10 @@ pub struct ParamOptions {
     /// number, such as a MIDI channel's "All", or `None`. Typing the word
     /// sets 0. Set with [`ParamSpec::reads_zero_as`].
     pub zero_word: Option<&'static str>,
+    /// The word a saved value of exactly 1 reads as, on a percent whose top
+    /// means something of its own, such as the Delay's Ping-pong "Full", or
+    /// `None`. Typing the word sets 1. Set with [`ParamSpec::reads_one_as`].
+    pub one_word: Option<&'static str>,
     /// The decimals a value typed from a book or a design tool keeps, on
     /// the tile and in the field alike, such as a filter coefficient's 4,
     /// so the tile shows what was typed. Set with [`ParamSpec::typed`].
@@ -363,6 +367,7 @@ impl ParamOptions {
         whole_one: None,
         note_name: false,
         zero_word: None,
+        one_word: None,
         typed_digits: None,
         transient: false,
         unmodulated: false,
@@ -595,6 +600,11 @@ impl ParamSpec {
         {
             return Ok(0.0);
         }
+        if let Some(word) = self.options.one_word
+            && lower == word.to_lowercase()
+        {
+            return Ok(1.0);
+        }
         if self.options.note_name
             && let Some(semitones) = read_note_name(&lower)
         {
@@ -777,6 +787,12 @@ impl ParamSpec {
         if let Some(word) = self.options.zero_word
             && value == 0.0
         {
+            word.to_string()
+        } else if let Some(word) = self.options.one_word
+            && value == 1.0
+        {
+            // The saved 1 itself, not the top of a narrowed range, so a
+            // surface control from 0 to 50% never reads the word at 50%.
             word.to_string()
         } else if self.options.note_name {
             note_text(value / 120.0)
@@ -993,6 +1009,15 @@ impl ParamSpec {
     /// noise that 0 turns off, and a typed "-inf" still sets 0.
     pub const fn reads_zero_as(mut self, word: &'static str) -> Self {
         self.options.zero_word = Some(word);
+        self
+    }
+
+    /// Reads a saved value of exactly 1 as `word`, on a percent from 0 to 1
+    /// whose top is a setting of its own, such as "Full" for the Delay's
+    /// Ping-pong. Typing the word sets 1, and every other value reads as its
+    /// percent: 0.996 reads "100%" (port-and-parameter-text.md, rule 8).
+    pub const fn reads_one_as(mut self, word: &'static str) -> Self {
+        self.options.one_word = Some(word);
         self
     }
 

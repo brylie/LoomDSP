@@ -62,7 +62,7 @@ Patch(
             "curve": Curve(points: [(0.0, 0.0, 0.0), (0.1, 1.0, 0.0), (0.3, 1.0, 0.0), (0.3, 0.5, 0.5), (1.0, 0.0, 0.0)]),
         }),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.4}),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.4}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],

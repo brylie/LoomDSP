@@ -114,7 +114,7 @@ Patch(
         PatchModule(id: 2, kind: "core.gate.euclidean@1", label: Some("Kick"), params: {"hits": 4.0}, position: Some((0.0, -300.0))),
         PatchModule(id: 3, kind: "core.mod.envelope@1", label: Some("Kick level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((360.0, -300.0))),
         PatchModule(id: 4, kind: "core.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((360.0, -680.0))),
-        PatchModule(id: 5, kind: "core.osc.sine@1", params: {"octave": -2.0}, position: Some((880.0, -680.0))),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"octave": -2.0}, position: Some((880.0, -680.0))),
         PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.7}, position: Some((1180.0, -300.0))),
         // Snare: beats 2 and 4.
         PatchModule(id: 7, kind: "core.gate.euclidean@1", label: Some("Snare"), params: {"hits": 2.0, "rotation": 4.0}, position: Some((0.0, 280.0))),

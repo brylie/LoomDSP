@@ -7,6 +7,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(osc::NOISE, "seed"), par
 
 /// The osc set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(osc::OSCILLATOR, "shape"),
     param!(osc::NOISE, "colour"),
     param!(osc::SWEEP, "curve"),
     param!(osc::SWEEP, "repeat"),

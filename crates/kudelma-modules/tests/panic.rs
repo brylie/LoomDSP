@@ -44,7 +44,7 @@ fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
     let note = c.add_module(&midi::NOTE_IN).unwrap();
     let adsr = c.add_module(&env::ENVELOPE).unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let vca = c.add_module(&math::MUL).unwrap();
     c.connect_ports(
         note,
@@ -60,9 +60,14 @@ fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
         input!(phase::PHASE, "pitch"),
     )
     .unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), vca, input!(math::MUL, "a"))
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), vca, input!(math::MUL, "a"))
         .unwrap();
     c.connect_ports(adsr, output!(env::ENVELOPE, "out"), vca, input!(math::MUL, "b"))
         .unwrap();
@@ -76,10 +81,15 @@ fn tone(mode: OutputSafety) -> EngineParts {
     let mut parts = engine(mode);
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
-    play(&mut parts, sine, output!(osc::SINE, "out"));
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    play(&mut parts, sine, output!(osc::OSCILLATOR, "out"));
     parts
 }
 
@@ -274,10 +284,15 @@ fn panic_is_the_same_at_every_block_size() {
             .map(|&block| {
                 let (mut parts, _) = held_note(OutputSafety::LowLatency);
                 let phase = parts.controller.add_module(&phase::PHASE).unwrap();
-                let sine = parts.controller.add_module(&osc::SINE).unwrap();
+                let sine = parts.controller.add_module(&osc::OSCILLATOR).unwrap();
                 parts
                     .controller
-                    .connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                    .connect_ports(
+                        phase,
+                        output!(phase::PHASE, "phase"),
+                        sine,
+                        input!(osc::OSCILLATOR, "phase"),
+                    )
                     .unwrap();
                 parts.controller.commit().unwrap();
                 render_panic(&mut parts, at + 4 * fade(), block, at)

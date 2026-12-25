@@ -76,7 +76,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     args.bench.bench_seconds = Some(30.0);
     let mut app = App::new(args);
     let report = format!("{:?}", app.reporter);
-    let added = app.session.controller.add_module(&osc::SINE).unwrap();
+    let added = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.commit();
 
     // What goes with the patch.
@@ -410,7 +410,7 @@ fn midi_learn_ends_with_the_patch_and_not_before() {
 
     // An unsaved change makes New ask first.
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     start(&mut ui);

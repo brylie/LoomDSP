@@ -151,6 +151,8 @@ mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
+#[cfg(test)]
+mod two_way_tests;
 mod ui_ids;
 #[cfg(any(test, feature = "test-ui"))]
 #[expect(dead_code, reason = "the crate's unit tests use the rest of this harness")]
@@ -162,6 +164,7 @@ mod watching;
 mod wave_capture;
 mod whole_audio;
 mod window_now;
+mod window_start;
 mod xy;
 
 use clap::Parser;
@@ -396,13 +399,7 @@ pub fn run() -> Result<(), kudelma_ui::shell::Error> {
         app,
         layers::AppLayers::new(),
         services::AppServices,
-        kudelma_ui::shell::Options {
-            size: WINDOW,
-            // The window is open: the watchers start on the first turn.
-            first: vec![Message::StartWatching],
-            // `--measure-tree` builds the tree as if a screen reader listened.
-            reader: args.bench.measure_tree,
-        },
+        window_start::options(args.bench.measure_tree),
     );
     // A control script that stopped early asks for its own status.
     match control::exit_status() {

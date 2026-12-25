@@ -53,7 +53,7 @@ Patch(
     metadata: Metadata(name: "Manual Gate Button"),
     modules: [
         PatchModule(id: 1, kind: "core.control.button@1", params: {"mode": "Toggle", "on": "On"}),
-        PatchModule(id: 2, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 3, kind: "core.level.amplifier@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
     ],

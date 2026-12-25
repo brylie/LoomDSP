@@ -966,6 +966,10 @@ enum Heard {
     Moved(Option<UiId>),
     /// A key press reached the app's shortcuts.
     Key,
+    /// Show the element `late` and focus it, before it is laid out.
+    Open,
+    /// The result of work on another thread.
+    Work,
 }
 
 /// An app that keeps a copy of the focus from the runtime's reports, and
@@ -973,6 +977,8 @@ enum Heard {
 struct Copy {
     copy: Option<UiId>,
     heard: Vec<Heard>,
+    /// The view shows the element `late`.
+    open: bool,
 }
 
 impl App for Copy {
@@ -993,6 +999,10 @@ impl App for Copy {
                 assert_eq!(cx.focused(), self.copy.as_ref(), "the copy drifted before {other:?}");
                 match other {
                     Heard::Focus(id) => Effects::focus(id),
+                    Heard::Open => {
+                        self.open = true;
+                        Effects::focus(id("bar", "late"))
+                    }
                     _ => Effects::none(),
                 }
             }
@@ -1000,7 +1010,9 @@ impl App for Copy {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("bar"), Layer::Panels, (), |_| row(&["a", "b"]));
+        view.panel_with(UiId::panel("bar"), Layer::Panels, self.open, |open| {
+            row(if *open { &["a", "b", "late"] } else { &["a", "b"] })
+        });
     }
 
     fn window(&self) -> WindowSpec {
@@ -1030,6 +1042,7 @@ fn a_report_waiting_in_the_queue_runs_before_the_next_key() {
         Copy {
             copy: None,
             heard: Vec::new(),
+            open: false,
         },
         WindowState::new(Size::new(400.0, 200.0)),
         std::sync::Arc::new(|| {}),
@@ -1063,6 +1076,72 @@ fn a_report_waiting_in_the_queue_runs_before_the_next_key() {
             Heard::Key
         ]
     );
+}
+
+/// A focus that waits for its element is taken by the layout, outside a
+/// turn. A result of background work that came to the queue before that
+/// layout still runs after the report, so it finds the app's copy current
+/// (section 7, rule 7). A press outside a turn is told the same way.
+#[test]
+fn a_focus_a_layout_takes_is_heard_before_work_that_waited() {
+    use crate::headless::Headless;
+    let mut runtime = crate::Runtime::new(
+        Copy {
+            copy: None,
+            heard: Vec::new(),
+            open: false,
+        },
+        WindowState::new(Size::new(400.0, 200.0)),
+        std::sync::Arc::new(|| {}),
+    );
+    let mut driver = Headless::new();
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    runtime.lay_out(&mut Mono::default());
+    runtime.waker().send(Heard::Open);
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    assert_eq!(runtime.app().heard, [Heard::Open], "the focus waits for the layout");
+    runtime.waker().send(Heard::Work);
+    runtime.lay_out(&mut Mono::default());
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    let late = Heard::Moved(Some(id("bar", "late")));
+    assert_eq!(runtime.app().heard, [Heard::Open, late, Heard::Work]);
+
+    runtime.waker().send(Heard::Work);
+    runtime.focus_at(Point::new(2.0, 2.0));
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    let pressed = Heard::Moved(Some(id("bar", "a")));
+    assert_eq!(runtime.app().heard[3..], [pressed, Heard::Work]);
+}
+
+/// A focus moved outside a turn wakes the loop, so the app hears of it
+/// with nothing else to run a turn. One already told wakes nothing.
+#[test]
+fn a_focus_moved_outside_a_turn_wakes_the_loop() {
+    use crate::headless::Headless;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let wakes = std::sync::Arc::new(AtomicU32::new(0));
+    let count = wakes.clone();
+    let mut runtime = crate::Runtime::new(
+        Copy {
+            copy: None,
+            heard: Vec::new(),
+            open: false,
+        },
+        WindowState::new(Size::new(400.0, 200.0)),
+        std::sync::Arc::new(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        }),
+    );
+    let mut driver = Headless::new();
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    runtime.lay_out(&mut Mono::default());
+    let before = wakes.load(Ordering::Relaxed);
+    runtime.focus_at(Point::new(2.0, 2.0));
+    assert_eq!(wakes.load(Ordering::Relaxed), before + 1);
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    assert_eq!(runtime.app().heard, [Heard::Moved(Some(id("bar", "a")))]);
+    runtime.focus_at(Point::new(2.0, 2.0));
+    assert_eq!(wakes.load(Ordering::Relaxed), before + 1, "nothing moved");
 }
 
 /// A link inside a rich text has a node of its own, a link with Click and
@@ -1232,6 +1311,7 @@ fn a_report_runs_between_two_messages_of_one_turn() {
         Copy {
             copy: None,
             heard: Vec::new(),
+            open: false,
         },
         WindowState::new(Size::new(400.0, 200.0)),
         std::sync::Arc::new(|| {}),

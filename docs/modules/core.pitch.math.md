@@ -60,7 +60,7 @@ Put a pitch through it to move it in ways a player means: a third up in key, an 
 - **Octave** and **Semitones** add whole octaves and semitones. **Ratio top** over **Ratio bottom** adds a frequency ratio: 3 over 2 is a just fifth, 5 over 4 a just third.
 - **Add** sums a second pitch in, so an LFO or a Pitch Constant there moves every voice.
 - **Low** and **High** are the pitch less and plus half the **Spread**, in cents. Two oscillators on them give a detuned pair.
-- For keytracking, use [Scale](core.level.depth-offset.md) after a pitch, not this module.
+- For keytracking, use [Depth and Offset](core.level.depth-offset.md) after a pitch, not this module.
 
 ## Example patch
 
@@ -80,9 +80,9 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.random@1", params: {"low": -0.05, "high": 0.1}),
         PatchModule(id: 4, kind: "core.pitch.quantise@1"),
         PatchModule(id: 5, kind: "core.pitch.math@1", params: {"scale_steps": 2, "spread": 12}),
-        PatchModule(id: 6, kind: "core.osc.saw@1"),
-        PatchModule(id: 7, kind: "core.osc.saw@1"),
-        PatchModule(id: 8, kind: "core.osc.saw@1"),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
+        PatchModule(id: 7, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
+        PatchModule(id: 8, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 9, kind: "core.mix.mixer@1"),
         PatchModule(id: 10, kind: "core.mod.envelope@1", params: {"release": 0.4}),
         PatchModule(id: 11, kind: "core.level.amplifier@1", params: {"gain": 0.15}),

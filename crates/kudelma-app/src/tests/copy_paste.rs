@@ -92,7 +92,7 @@ fn cut_copies_and_deletes_as_one_step() {
     let (sine, vca) = two_selected(&mut app);
     let before = app.session.controller.graph().nodes().count();
     let text = app.cut().unwrap();
-    assert!(text.contains(osc::SINE.id));
+    assert!(text.contains(osc::OSCILLATOR.id));
     assert_eq!(
         app.session.controller.graph().nodes().count(),
         before,
