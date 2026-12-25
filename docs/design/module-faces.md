@@ -856,7 +856,7 @@ A module built on a mathematical system draws the State space archetype in this 
 
 A map played as a tone has one control that takes it from steady into noise. A player asks where the tone changes. This form of the State space archetype answers it: the control across, and up, every value the system settles on at that setting. One line that splits into two is a tone that drops an octave. A filled column is noise.
 
-- **Its place.** It stands beside the module's XY scope, which shows the system now. It is 8 by 6 grid units, as high as the scope.
+- **Its place.** It stands beside the module's XY scope, which shows the system now. It is 8 by 6 grid units, and its well has the same top and bottom as the scope's.
 - **The dots** are `faces.splits.dot` wide (1.2 px) in the output's signal colour, mixed toward the well at `faces.splits.shade` (0.6), which passes 3:1. None are joined. The module gives them from the arithmetic it plays (`SplitsDraw::dots`), on the control thread, works them out once, and keeps them, so the face copies nothing when a knob moves. Dots of a column under a px apart are one.
 - **The line and its handle.** An upright line in the value colour, `faces.splits.line` wide (1.5 px), stands at the control's value. A round handle stands at its foot, over the line. It moves sideways, as an arrow on its knob twin does (rule 1).
 - **Modulation.** While the control is modulated, a dashed line in the assignment colour stands where it is now, as a contour's dashed curve does. The solid line and the handle stay at the set value.
@@ -1443,6 +1443,7 @@ The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/iss
 The split picture (Agreed):
 
 - [x] The registry refuses a split picture of an output its module does not have, with no handle or a level one, or of another kind (`a_split_picture_runs_along_one_control`).
+- [x] The well is level with the scope beside it (`the_well_is_level_with_the_scope_beside_it`).
 - [x] The dots are never joined, and pass 3:1 against the well (`a_dot_for_each_value_and_none_joined`, `a_dot_is_a_mark_on_the_well`).
 - [x] The line and the handle stand at the control's value, and the words say it (`the_line_stands_at_the_value_with_the_handle_at_its_foot`, `the_handle_and_the_words_follow_chaos`).
 - [x] A modulated control has a dashed line where it is now (`a_modulated_value_has_a_dashed_line`, `the_dashed_line_stands_at_the_modulated_chaos`).

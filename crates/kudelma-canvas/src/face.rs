@@ -1184,6 +1184,18 @@ fn column_shapes(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<S
         .collect()
 }
 
+/// Where the well of a face lies. A split picture stands beside a scope, so
+/// its well has the scope's top and bottom (module-faces.md, The split
+/// picture).
+fn well_rect(layout: &FaceLayout, face: &FaceView) -> Rect {
+    let mut rect = layout.well();
+    if face.archetype == Archetype::Splits {
+        let scope = crate::trace::trace_area(layout.area);
+        (rect.y, rect.height) = (scope.y, scope.height);
+    }
+    rect
+}
+
 /// The sunk well behind a face. The face is as wide as the tile, and its
 /// well stands inside the tile's edge, so the edge shows along the face
 /// too. A lamp column's cells stand beside their jacks on the tile itself,
@@ -1193,7 +1205,7 @@ fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
         return None;
     }
     let shape = Shape::new(
-        layout.well(),
+        well_rect(layout, face),
         style.faces.well.radius,
         style.surfaces.face_well,
         Color::TRANSPARENT,

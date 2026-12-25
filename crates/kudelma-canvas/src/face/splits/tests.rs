@@ -6,9 +6,9 @@ use kudelma_ui::paint::packed;
 /// Three dots: one value at the left, split into two at the right.
 static DOTS: [[f32; 2]; 3] = [[0.0, 0.5], [1.0, 0.2], [1.0, 0.8]];
 
-/// A split picture's layout, 120 by 90 px.
-fn layout() -> FaceLayout {
-    let view = FaceView {
+/// A split picture of 8 by 6 grid units.
+fn view() -> FaceView {
+    FaceView {
         archetype: Archetype::Splits,
         width: 8,
         height: 6,
@@ -18,8 +18,12 @@ fn layout() -> FaceLayout {
         legend: Vec::new(),
         measured: false,
         name: String::new(),
-    };
-    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 90.0)), &view)
+    }
+}
+
+/// A split picture's layout, 120 by 90 px.
+fn layout() -> FaceLayout {
+    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 90.0)), &view())
 }
 
 /// The picture's lines and what lies over them, with its handle at `x` and
@@ -105,4 +109,21 @@ fn a_dot_is_a_mark_on_the_well() {
     let dot = DARK.face_fade(SignalRole::Audio, DARK.faces.splits.shade);
     let ratio = kudelma_style::measure::contrast_ratio(dot, DARK.surfaces.face_well);
     assert!(ratio >= 3.0, "{ratio}");
+}
+
+/// The well has the same top and bottom as the scope beside it, on the same
+/// grid rows (module-faces.md, The split picture).
+#[test]
+fn the_well_is_level_with_the_scope_beside_it() {
+    let layout = layout();
+    let well = super::super::well_rect(&layout, &view());
+    let beside = Rect::new(Point::new(-90.0, layout.area.y), Size::new(90.0, layout.area.height));
+    let scope = crate::trace::trace_draw_area(
+        beside,
+        &crate::WidgetViewKind::XyScope {
+            signal: SignalRole::Audio,
+        },
+        false,
+    );
+    assert_eq!((well.y, well.height), (scope.y, scope.height));
 }
