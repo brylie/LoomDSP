@@ -381,7 +381,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 30] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 31] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -400,6 +400,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 30] = [
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
+    (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
@@ -629,6 +630,36 @@ const NOISE: &[Case] = &[
     Case::of("Brown", &[("colour", Choice("Brown"))]),
     Case::of("Pink at the default zoom", &[("colour", Choice("Pink"))]).zoomed(kudelma_canvas::DEFAULT_ZOOM),
     Case::of("Colour modulated, Brown in use", &[("colour", Choice("Pink"))]).assigned("colour"),
+];
+
+/// The Swept Sine's cases: each curve while it plays, a sweep down, the axis's
+/// two ends, two ends that are the same, a modulated end, a cable in Phase,
+/// and a handle with the keys (module-faces.md, The sweep face).
+const SWEPT_SINE: &[Case] = &[
+    Case::of(
+        "Exponential, 80 Hz to 6 kHz, playing",
+        &[("start", Number(80.0)), ("end", Number(6_000.0))],
+    )
+    .driven(),
+    Case::of(
+        "Linear, 80 Hz to 6 kHz, playing",
+        &[
+            ("start", Number(80.0)),
+            ("end", Number(6_000.0)),
+            ("curve", Choice("Linear")),
+        ],
+    )
+    .driven(),
+    Case::of("Down", &[("start", Number(5_000.0)), ("end", Number(50.0))]),
+    Case::of("The whole axis", &[("start", Number(1.0))]),
+    Case::of(
+        "Both ends the same, no dot",
+        &[("start", Number(440.0)), ("end", Number(440.0))],
+    )
+    .driven(),
+    Case::of("End modulated", &[("end", Number(2_000.0))]).assigned("end"),
+    Case::of("A cable in Phase", &[]).holding("phase", 0.25),
+    Case::of("Start focused", &[]).focused("start"),
 ];
 
 /// The Ring Modulator's cases: each end of Mix and its middle, a spacing

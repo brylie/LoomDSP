@@ -565,7 +565,8 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)
-                | crate::face::FacePicture::Slopes(_) => {
+                | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Sweep(_) => {
                     for (text, anchor, side) in crate::face::axis_labels(&layout, &value.picture) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,

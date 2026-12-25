@@ -23,6 +23,7 @@ pub mod number_line;
 pub mod phase_ring;
 pub mod slopes;
 pub mod split;
+pub mod sweep;
 pub mod taps;
 pub mod time_trace;
 pub mod transfer;
@@ -139,6 +140,9 @@ pub enum Archetype {
     /// A line for each choice of a list, from low frequencies to high
     /// (module-faces.md, The slopes face).
     Slopes,
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep,
 }
 
 impl Archetype {
@@ -157,7 +161,7 @@ impl Archetype {
             Self::Bar => DARK.faces.min.bar,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
-            Self::Waveform => DARK.faces.min.waveform,
+            Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
         }
@@ -178,7 +182,8 @@ impl Archetype {
             | Self::Waveform
             | Self::TimeTrace { .. }
             | Self::Split
-            | Self::Slopes => 0,
+            | Self::Slopes
+            | Self::Sweep => 0,
         }
     }
 }
@@ -378,6 +383,8 @@ pub enum FacePicture {
     Split(split::SplitPicture),
     /// A slopes face's other lines and its words.
     Slopes(slopes::SlopesPicture),
+    /// A sweep face's axis and its other path.
+    Sweep(sweep::SweepPicture),
 }
 
 /// One response curve.
@@ -516,6 +523,12 @@ impl FaceLayout {
             layout.plot.y += split::TOP_BAND;
             layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
         }
+        // A sweep face keeps a column left of its plot for its axis's labels.
+        if matches!(face.archetype, Archetype::Sweep) {
+            let column = sweep::label_column().min(layout.plot.width);
+            layout.plot.x += column;
+            layout.plot.width -= column;
+        }
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as
@@ -579,7 +592,8 @@ impl FaceLayout {
             | Archetype::Transfer { .. }
             | Archetype::Waveform
             | Archetype::Split
-            | Archetype::Slopes => Self::new(rect, face),
+            | Archetype::Slopes
+            | Archetype::Sweep => Self::new(rect, face),
         }
     }
 
@@ -665,7 +679,7 @@ impl FaceLayout {
         match self.archetype {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps { .. } => taps::handle_centre(self, place),
-            Archetype::Waveform => wave::handle_centre(self, place),
+            Archetype::Waveform | Archetype::Sweep => wave::handle_centre(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
@@ -912,6 +926,17 @@ pub(crate) fn build(
             return;
         }
         FacePicture::TimeTrace => return,
+        FacePicture::Sweep(picture) => {
+            sweep::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+            return;
+        }
         FacePicture::Slopes(picture) => {
             slopes::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
             return;
@@ -981,6 +1006,23 @@ pub(crate) fn build(
         }
         FacePicture::Response => {}
     }
+    let mut picture = Picture { shapes, lines, over };
+    build_response(layout, face, value, bands, full, style, &mut picture);
+}
+
+/// A response curve face's picture over its well, bottom to top (H3): the
+/// octave grid, the bands, the ticks, the curves with the first output's on
+/// top, the legend's samples, and the handles.
+fn build_response(
+    layout: &FaceLayout,
+    face: &FaceView,
+    value: &FaceValue,
+    bands: &[[f32; 2]],
+    full: bool,
+    style: &Style,
+    picture: &mut Picture<'_>,
+) {
+    let Picture { shapes, lines, over } = picture;
     let plot = layout.plot;
     for x in octave_lines().filter(|_| full) {
         let at = layout.at(x, 0.0);
@@ -1120,6 +1162,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> 
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         FacePicture::Split(picture) => split::labels(layout, picture),
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
+        FacePicture::Sweep(picture) => sweep::labels(layout, picture),
         _ => Vec::new(),
     }
 }
@@ -1134,7 +1177,11 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     // on its curve, a wave's on its cycle, a split face's on its stem, and a lifted one has its own line.
     let lined = !matches!(
         value.picture,
-        FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_) | FacePicture::Split(_)
+        FacePicture::Contour(_)
+            | FacePicture::Transfer(_)
+            | FacePicture::Wave(_)
+            | FacePicture::Split(_)
+            | FacePicture::Sweep(_)
     );
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
         if lined && !place.lifted {
@@ -1159,6 +1206,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Response
         | FacePicture::Body(_)
         | FacePicture::Split(_)
+        | FacePicture::Sweep(_)
         | FacePicture::Transfer(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::NumberLine(_)

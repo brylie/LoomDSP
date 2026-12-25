@@ -49,6 +49,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Bounce, Fractal noise, Bit Reducer | The last few seconds: input faint, output bright, thresholds dashed | Thresholds and times on the trace | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
 | **Split** | Ring Modulator | An example tone on a linear frequency axis, and the difference and the sum it splits into ([The split face](#the-split-face)) | The sum: along for the spacing, up for the mix | On change | "Ring Modulator sum and difference. Frequency 100 Hz, mix Ring." On focus. | No change needed: nothing moves. |
 | **Slopes** | Noise | A line for each choice of a list, from low frequencies to high, the chosen one bright ([The slopes face](#the-slopes-face)) | None: the list picks the line | On change | "Noise spectrum slope. Colour Pink, softer highs." On focus. | No change needed: nothing moves. |
+| **Sweep** | Swept Sine | The path of a frequency from its start to its end, time across and frequency up; a white dot where it is now ([The sweep face](#the-sweep-face)) | Start and End, up and down | While playing | "Swept Sine frequency path. Start 20 Hz, end 20.0 kHz, time 2.0 s, curve Exponential." On focus. | The dot steps every 250 ms. |
 | **Transfer curve** | Envelope, Amplifier, Dynamics, Crossfade, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
 | **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Repeater, Shift Register, State Machine, Growing Pattern, Polymeter | Gate blocks and trigger ticks per lane; a lamp per output | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
 | **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Voice Spread, Phrase, Fugue | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. |
@@ -123,6 +124,7 @@ Which built modules use each of the faces M2.5 builds:
 | Time trace | Compare, Slew, Sample and Hold, Random, Multiply |
 | Split | Ring Modulator |
 | Slopes | Noise |
+| Sweep | Swept Sine |
 
 That is 43 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
@@ -1024,6 +1026,22 @@ A module whose list picks how much low and high sound it makes shows each choice
 - **Reduced zoom (68%).** The words are dropped. The lines stay.
 - **Screen reader.** The name, then the choice and its words: "Noise spectrum slope. Colour Pink, softer highs." While another choice plays, one more sentence says so: "Now Brown."
 
+### The sweep face
+
+**Status:** Implemented for the Swept Sine, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Sweep` and `SweepDraw` in `kudelma-core`, `kudelma-canvas/src/face/sweep.rs`, `kudelma-app/src/faces/sweep.rs`.
+
+A module whose frequency moves from a start to an end draws that path, so a player sees what the curve does before hearing it.
+
+- **The axes.** Time goes across, one whole sweep wide at any Time. Frequency goes up on a logarithmic axis, 1 Hz to 20 kHz, the range of Start and End. *Why the whole range:* the axis holds still while a bar is dragged. Faint lines at 10 Hz, 100 Hz, 1 kHz, and 10 kHz have their labels in a column left of the plot, so the path runs over no word.
+- **The path** is the frequency the module plays at each place (`SweepDraw::path`), bright, at the response curve's width. Exponential spends the same time on each octave, so it is a straight line. Linear bends. The path of the curve not chosen is faint and thin behind it (`SweepDraw::other`).
+- **The handles.** Start at the left end and End at the right are short level bars, which move up and down only, each with its own knob's drag. Time is under the face and not on it: the plot is always one sweep wide, so a handle for it would have nowhere to go.
+- **The dot.** A white dot stands where the sweep is now. The face reads the frequency from a probe on the module's own Pitch output (`SweepDraw::now`), as Divide's face reads its output, and finds its place on the path. While Start and End are the same, every place has the same frequency, so there is no dot. Once leaves it at End.
+- **Modulation.** While Start, End, or Curve is modulated, the path the module plays is dashed in the assignment colour, and the dot runs on it. The handles stay on the set path.
+- **Readouts** (G8). A row under the plot says "Start 20 Hz" and "End 20.0 kHz", the two values the handles set.
+- **Reduced motion.** The dot steps every 250 ms.
+- **Reduced zoom (68%).** The words and the handles are dropped. The lines, the paths, and the dot stay.
+- **Screen reader.** The name, both ends, the time, and the curve. With a cable in Phase, Time sets nothing, so the line leaves it out and says "Following the Phase input." S adds the frequency now: "Now 440 Hz."
+
 ### One voice
 
 **Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947)).
@@ -1205,6 +1223,15 @@ The slopes face:
 - [x] The words stand under the plot, clear of the lines, and the spoken line says the colour and its words (`the_words_stand_under_the_plot`, `the_line_says_what_the_colour_sounds_like`), and the hover text points at the list (`the_hover_text_points_at_the_list`).
 - [x] A modulated choice draws and says the one that plays, only while it differs from the list's (`a_modulated_colour_shows_the_one_that_plays`, `the_playing_line_is_solid_over_the_rest`).
 - [x] The registry refuses a slopes face whose lines do not match the list's choices, that has a line that rises, or that has a handle (`the_registry_refuses_each_bad_slopes_face`).
+
+The sweep face:
+
+- [x] Exponential is straight and Linear bends, both from Start to End, with the one not chosen behind (`exponential_is_straight_and_linear_bends`), and the bars stand at the path's ends, also on a sweep down (`the_bars_stand_at_the_ends_of_the_path`).
+- [x] The dot stands at the frequency on Pitch, on both curves, up and down, and there is none before a reading or while both ends are the same (`the_dot_follows_the_pitch_output`, `a_frequency_says_where_the_sweep_is`).
+- [x] The modulated path is drawn only while it differs (`a_modulated_path_is_drawn_where_it_plays`).
+- [x] The labels stand clear of the path and of each other, and the bars inside the plot (`the_labels_stand_clear_of_the_path_and_of_each_other`, `the_bars_stay_inside_the_plot`).
+- [x] The spoken line says the settings, and the cable in place of Time (`the_line_says_the_sweep`, `the_face_sees_a_cable_in_phase`).
+- [x] The registry refuses a sweep face with a bad axis, output, input, parameter, or handle (`the_registry_refuses_each_bad_sweep_face`).
 
 The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 

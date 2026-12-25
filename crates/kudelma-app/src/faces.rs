@@ -25,6 +25,7 @@ pub(crate) mod phase_ring;
 mod ring;
 pub(crate) mod slopes;
 pub(crate) mod split;
+pub(crate) mod sweep;
 pub(crate) mod taps;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
@@ -148,6 +149,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
+        FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -442,6 +444,7 @@ pub(crate) fn value(
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),
         FaceDraw::Slopes(_) => return slopes::value(d, face, node),
+        FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -1056,6 +1059,7 @@ impl crate::App {
                 | FaceDraw::Chain { .. }
                 | FaceDraw::Split(_)
                 | FaceDraw::Slopes(_)
+                | FaceDraw::Sweep(_)
                 | FaceDraw::TimeTrace(_) => false,
             })
     }
@@ -1359,6 +1363,16 @@ impl crate::App {
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {
                 return Some(split::value(d, face, node, split::cabled(graph, id, d, face), None).line);
+            }
+            FaceDraw::Sweep(draw) => {
+                let mut words = vec![sweep::value(d, face, node, sweep::follows(graph, id, d, draw)).line];
+                if let Some(hz) = sweep::now(id, d, draw, &self.face_readings()) {
+                    words.push(format!("Now {}.", hz_words(hz)));
+                }
+                if voices(controller, id) > 1 {
+                    words.push(VOICE_ONE.to_string());
+                }
+                return Some(words.join(" "));
             }
             FaceDraw::Slopes(draw) => {
                 let mut words = vec![slopes::value(d, face, node).line];

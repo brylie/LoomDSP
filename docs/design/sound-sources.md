@@ -53,7 +53,7 @@ Rules:
 6. **A phase cable replaces the own position,** like a normalled jack. The position is the cable wrapped to 0 to 1, and `done` fires when it wraps: a jump of more than half in either direction, so a phase running backward wraps too, and on the first frame only at position 0. This is the shared wrap rule (`WrapDetector`, [phase and cycles](../learn/phase-and-cycles.md)), so `done` counts the same cycles as every other module that follows a phase. `trigger`, `time`, and `repeat` do nothing while the cable is there, and the own position holds. *Why:* a bar phase from the transport gives a sweep a bar long, so timing in beats needs no switch of its own (TR-02, navigator ruling, 2026-12-13).
 7. **Bounds.** The frequency is held below half the sample rate (the phase step of `Phasor::step_for`). Start and End stay in their range, and Time in its range, on a modulated value too. A setting that is not a finite number keeps the last good one, and a phase cable that is not a finite number holds the position.
 8. **Pitch out** is `log2(f / middle C) × 0.1`, the frequency the wave plays on that frame, also while Once is silent (End's).
-9. **Face:** none yet. The panel is Start, End, and Time knobs over select lists for Curve and Repeat ([select lists](panel-widgets.md)). Its look comes from the module designer's boards, after the working build.
+9. **Face:** the path from Start to End, with a dot where the sweep is now ([the sweep face](module-faces.md#the-sweep-face)). Under it stand select lists for Curve and Repeat ([select lists](panel-widgets.md)), then Start, End, and Time.
 
 ## Modal resonator (MT-SRC-06)
 

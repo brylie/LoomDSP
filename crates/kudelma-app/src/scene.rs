@@ -1105,6 +1105,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1222,6 +1223,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         for w in d.panel.widgets {
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
                 Some(kudelma_core::FaceDraw::NumberLine { form }) => ([Some(form.output()), None], form.inputs()),
+                // A sweep's dot reads the module's own pitch output.
+                Some(kudelma_core::FaceDraw::Sweep(draw)) => ([Some(draw.now), None], Vec::new()),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).

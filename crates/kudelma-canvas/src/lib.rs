@@ -89,6 +89,7 @@ pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, Rule
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
+pub use face::sweep::SweepPicture;
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::wave::{WaveMark, WavePicture};

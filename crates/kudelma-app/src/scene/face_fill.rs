@@ -475,9 +475,48 @@ pub(super) fn fill_split(
     }
 }
 
+/// Sets a sweep face's picture, its words, and its dot, a live value, where
+/// the module's own pitch output says it is (module-faces.md, The sweep
+/// face).
+fn fill_sweep(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
+    (draw, readings): (kudelma_core::SweepDraw, &crate::faces::FaceReadings),
+) {
+    use crate::faces::sweep;
+    let d = node.descriptor;
+    let follows = sweep::follows(controller.graph(), id, d, draw);
+    let mut face_value = sweep::value(d, face, node, follows);
+    // The modulated path is a live value, set apart: keep the one shown.
+    let shown = values
+        .get(id.0, index)
+        .and_then(|v| v.face.as_ref())
+        .map(|f| &f.picture);
+    if let (Some(kudelma_canvas::FacePicture::Sweep(old)), kudelma_canvas::FacePicture::Sweep(new)) =
+        (shown, &mut face_value.picture)
+    {
+        new.live.clone_from(&old.live);
+    }
+    let live = sweep::live(controller, (id, node), draw, sweep::now(id, d, draw, readings));
+    let text = format!("{} {}", face_value.parts[1..].join(" "), crate::faces::PRESS_S);
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_contour_live(tile, index, live);
+    }
+}
+
 /// The modulated curve of a face drawn with a dashed one, at the live
 /// parameters `live`: a contour's, a transfer face's, a waveform's, a taps
-/// face's tail, a split face's sum, and a slopes face's playing line. `None` for every other face.
+/// face's tail, a split face's sum, a slopes face's playing line, and a
+/// sweep's path. `None` for every other face.
 pub(super) fn modulated(
     face: &kudelma_core::FaceSpec,
     node: &Node,
@@ -491,6 +530,7 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Waveform(draw) => crate::faces::wave::live_points(draw, set, live),
         kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Slopes(draw) => crate::faces::slopes::live_points(node.descriptor, draw, set, live),
+        kudelma_core::FaceDraw::Sweep(draw) => crate::faces::sweep::live_points(draw, set, live),
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
@@ -590,6 +630,13 @@ pub(super) fn fill_any_face(
             let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
+            return;
+        }
+        kudelma_core::FaceDraw::Sweep(draw) => {
+            fill_sweep(values, controller, hierarchy, (id, node, index, face), (draw, readings));
+            let modulated = |live: &[f32]| crate::faces::sweep::live_points(draw, &node.params, live);
+            let modulation = (controller, reaches, &mut *source);
+            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
             return;
         }
         kudelma_core::FaceDraw::Split(draw) => {

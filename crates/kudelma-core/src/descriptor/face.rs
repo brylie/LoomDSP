@@ -8,11 +8,13 @@ mod contour;
 mod lamps;
 mod slopes;
 mod split;
+mod sweep;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use slopes::{Slope, SlopesDraw};
 pub use split::SplitDraw;
+pub use sweep::SweepDraw;
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -69,6 +71,9 @@ pub enum FaceKind {
     /// A line for each choice of a list, from low frequencies to high
     /// (module-faces.md, The slopes face).
     Slopes,
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep,
 }
 
 impl FaceKind {
@@ -90,6 +95,7 @@ impl FaceKind {
             Self::TimeTrace => "time trace",
             Self::Split => "sum and difference",
             Self::Slopes => "spectrum slope",
+            Self::Sweep => "frequency path",
         }
     }
 }
@@ -615,6 +621,9 @@ pub enum FaceDraw {
     /// A line for each choice of a list, from low frequencies to high
     /// (module-faces.md, The slopes face).
     Slopes(SlopesDraw),
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep(SweepDraw),
 }
 
 /// What a level-form transfer face needs from its module (module-faces.md,
@@ -958,6 +967,7 @@ impl PartialEq for FaceDraw {
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
             (Self::Split(a), Self::Split(b)) => a == b,
             (Self::Slopes(a), Self::Slopes(b)) => a == b,
+            (Self::Sweep(a), Self::Sweep(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -975,7 +985,8 @@ impl PartialEq for FaceDraw {
                 | Self::Waveform(_)
                 | Self::TimeTrace(_)
                 | Self::Split(_)
-                | Self::Slopes(_),
+                | Self::Slopes(_)
+                | Self::Sweep(_),
                 _,
             ) => false,
         }
@@ -1004,7 +1015,8 @@ impl FaceDraw {
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Split(_)
-            | Self::Slopes(_) => 0,
+            | Self::Slopes(_)
+            | Self::Sweep(_) => 0,
         }
     }
 }
@@ -1027,7 +1039,8 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Split(_)
-            | FaceDraw::Slopes(_) => None,
+            | FaceDraw::Slopes(_)
+            | FaceDraw::Sweep(_) => None,
         }
     }
 
@@ -1064,7 +1077,8 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Split(_)
-            | FaceDraw::Slopes(_) => &[],
+            | FaceDraw::Slopes(_)
+            | FaceDraw::Sweep(_) => &[],
         }
     }
 

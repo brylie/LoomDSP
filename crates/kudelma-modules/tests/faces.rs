@@ -222,7 +222,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, Contour, Lamps, NumberLine, PhaseRing, ResponseCurve, Slopes, Split, Taps, TimeTrace,
+        Bar, Body, Chain, Contour, Lamps, NumberLine, PhaseRing, ResponseCurve, Slopes, Split, Sweep, Taps, TimeTrace,
         Transfer, Waveform,
     };
     let built = [
@@ -280,6 +280,7 @@ fn the_built_faces_match_their_archetype() {
         (rand::SAMPLE_HOLD.id, TimeTrace),
         (fx::ring::RING.id, Split),
         (osc::NOISE.id, Slopes),
+        (osc::SWEEP.id, Sweep),
         (math::MUL.id, TimeTrace),
     ];
     let registry = kudelma_modules::registry();
