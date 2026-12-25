@@ -297,7 +297,7 @@ pub(crate) enum Picture {
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
-/// at most, the hands, the step, the lamp, and the handle.
+/// at most, the hands, the step, and the handle.
 const RING_UNITS: u32 = 100;
 
 /// About how many shapes a swinging body builds: its band, the band's two

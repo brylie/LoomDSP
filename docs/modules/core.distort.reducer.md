@@ -102,4 +102,4 @@ Patch(
 ## See also
 
 - [Distortion and aliasing](../learn/distortion-and-aliasing.md)
-- [Shaper](core.distort.shaper.md), which clips before the Bit Reducer when you want a clip
+- [Wave Shaper](core.distort.wave-shaper.md), which clips before the Bit Reducer when you want a clip

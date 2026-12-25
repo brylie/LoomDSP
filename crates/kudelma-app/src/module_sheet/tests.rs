@@ -242,7 +242,7 @@ fn holds(sheet: &Sheet, cells: &[Held<'_>]) {
 }
 
 /// Every cell of two sheets, written out, so a cell that shows other values,
-/// another zoom, or another vision than its label says fails. The SVF has
+/// another zoom, or another vision than its label says fails. The Multimode Filter has
 /// knobs alone, so it has no widest text cell; Euclid has number boxes.
 #[test]
 fn each_cell_holds_what_its_label_says() {
@@ -265,6 +265,7 @@ fn each_cell_holds_what_its_label_says() {
             // The first of the longest texts, where every letter is as wide.
             ("Cutoff focused, widest text 10.2 kHz", 1.0, Normal, &[10_187.4, 0.2]),
             ("Face handle focused", 1.0, Normal, plain),
+            ("Pointer on face handle", 1.0, Normal, plain),
             // 40 px right of a 200 px throw is a fifth of the cutoff's three
             // decades, about 3.98 times; 20 px up adds 0.1 to the resonance.
             ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3]),
@@ -528,7 +529,8 @@ fn the_number_of_cells_follows_the_modes() {
             "{}",
             module.id
         );
-        // Each handle shown has a focused cell and a dragged cell.
+        // Each handle shown has a focused cell, one with the pointer on it,
+        // and a dragged cell.
         let handles = sheet.face_handles().map_or(0, |(_, shown)| shown.len());
         let grid = module
             .panel
@@ -570,7 +572,7 @@ fn the_number_of_cells_follows_the_modes() {
         let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
         assert_eq!(
             sheet.cells.len(),
-            20 + 2 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
+            20 + 3 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
             "{}",
             module.id
         );
@@ -699,7 +701,7 @@ fn a_held_button_is_never_set() {
 #[test]
 fn every_control_is_modulated() {
     let svf = module_view::find(filter::SVF.id, false).unwrap();
-    let patch = modulated(svf).expect("the SVF takes modulation");
+    let patch = modulated(svf).expect("the Multimode Filter takes modulation");
     let targets: BTreeSet<_> = patch.modulation.iter().map(|m| m.target.1.as_str()).collect();
     assert!(
         targets.contains("cutoff") && targets.contains("resonance"),
@@ -714,7 +716,7 @@ fn every_control_is_modulated() {
 fn the_header_says_what_it_is() {
     let svf = sheet(filter::SVF.id, SHORT);
     let lines = svf.header(2.0, None);
-    assert_eq!(lines[0], format!("SVF: {}", svf.module.kind()));
+    assert_eq!(lines[0], format!("Multimode Filter: {}", svf.module.kind()));
     assert_eq!(lines[1], "Scale 2");
     assert!(lines[2].contains("Cutoff 1.0 kHz"), "{lines:?}");
     assert_eq!(svf.header(1.5, Some("abc1234"))[1], "Scale 1.5, commit abc1234");
@@ -850,7 +852,7 @@ fn only_the_sheet_steps_the_clock() {
     assert_eq!(found, ["module_sheet.rs", "ui_test.rs"]);
 }
 
-/// With a GPU, each cell of the SVF's sheet draws: it has many colours or
+/// With a GPU, each cell of the Multimode Filter's sheet draws: it has many colours or
 /// differs from an empty cell, and its tile's own area is not the
 /// background. The whole sheet is a PNG file that opens.
 #[test]

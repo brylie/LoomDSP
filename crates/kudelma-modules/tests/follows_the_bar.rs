@@ -1,13 +1,13 @@
 //! Modules that follow the bar while their phase input has no cable: they
 //! hold still while the transport is stopped and start again from bar 1 on a
-//! transport reset, as Phase Trigger does (module audit A-13 and A-25,
+//! transport reset, as a phase module's trigger does (module audit A-13 and A-25,
 //! `docs/research/2026-12-06-module-audit.md`).
 
 use crate::common;
 
 use common::*;
 use kudelma_core::{EngineConfig, OutputSafety, TimeSignature, TransportSettings, input, output, param};
-use kudelma_modules::{clock, gate, io, math, phase, transport};
+use kudelma_modules::{clock, gate, io, lfo, math, phase, transport, ui};
 use kudelma_test::Harness;
 
 /// Frames in one bar at 120 BPM in 4/4 and 48 kHz.
@@ -177,7 +177,7 @@ fn only_the_jump_frame_is_judged_as_a_jump() {
     assert_eq!(after, [22_500], "the first boundary after the jump fires");
 }
 
-/// An unpatched Phase Scale with Divide 4 starts its four-bar cycle again
+/// An unpatched Phase Ratio with Divide 4 starts its four-bar cycle again
 /// on a transport reset: right after the reset it reads 0, and one bar later
 /// a quarter.
 #[test]
@@ -214,7 +214,7 @@ fn an_unpatched_phase_scale_restarts_on_a_transport_reset() {
     );
 }
 
-/// An unpatched Phase Scale with Divide 4, added in the middle of bar 7,
+/// An unpatched Phase Ratio with Divide 4, added in the middle of bar 7,
 /// reads the same as a Clock of 4 bars: its count of bars starts from the
 /// song position, not from 0. The two are compared through a subtraction,
 /// so a difference of 1 at a wrap counts as none.
@@ -268,7 +268,7 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     }
 }
 
-/// An unpatched Phase Scale with Divide 4 whose `bar_phase` cable comes from a
+/// An unpatched Phase Ratio with Divide 4 whose `bar_phase` cable comes from a
 /// 2-bar Clock: pulling the cable at bar 6.5 hands it to the bar, and it
 /// counts from the song position, so it reads the same as a Clock of 4 bars
 /// from then on. The two are compared through a subtraction, so a
@@ -330,5 +330,65 @@ fn a_pulled_cable_hands_phase_scale_to_the_bar() {
             "frame {frame}: the two differ by {}",
             left[frame]
         );
+    }
+}
+
+/// A synced LFO restarted in the middle of a bar stays off the bar line for
+/// as long as the song plays on, and is in line with the bar again after a
+/// return to bar 1 and after a new time signature, at every block size.
+#[test]
+fn a_restarted_synced_lfo_is_in_line_again_after_a_jump() {
+    // Both start a block at every size. The jump is not a whole number of
+    // bars after the press, so a restarted phase that stays does not pass.
+    let (pressed, jump) = (24_640, 6 * 24_640);
+    for by_reset in [true, false] {
+        for block in [1, 64, 385] {
+            let config = EngineConfig {
+                max_block: block,
+                output_safety: OutputSafety::Off,
+                ..EngineConfig::with_sample_rate(48_000.0)
+            };
+            let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
+            let c = &mut parts.controller;
+            let transport = c.add_module(&transport::TRANSPORT).unwrap();
+            let button = c.add_module(&ui::BUTTON).unwrap();
+            let lfo = c.add_module(&lfo::LFO).unwrap();
+            let out = c.add_module(&io::AUDIO_OUT).unwrap();
+            c.set(lfo, param!(lfo::LFO, "sync"), 1.0).unwrap();
+            c.connect_ports(button, output!(ui::BUTTON, "gate"), lfo, input!(lfo::LFO, "reset"))
+                .unwrap();
+            c.connect_ports(lfo, output!(lfo::LFO, "phase"), out, input!(io::AUDIO_OUT, "in"))
+                .unwrap();
+            c.commit().unwrap();
+            let (phase, _) = render_with(&mut parts, jump + 10_000, block, &[], |frame, parts| {
+                let c = &mut parts.controller;
+                if frame == pressed {
+                    c.set(button, param!(ui::BUTTON, "on"), 1.0).unwrap();
+                }
+                if frame == jump && by_reset {
+                    c.set(transport, param!(transport::TRANSPORT, "reset"), 1.0).unwrap();
+                } else if frame == jump {
+                    c.set(transport, param!(transport::TRANSPORT, "beats"), 3.0).unwrap();
+                }
+            });
+            let near = |frame: usize, want: f64| {
+                let got = f64::from(phase[frame]);
+                assert!(
+                    (got - want).abs() < 1e-4,
+                    "by reset {by_reset}, block {block}, frame {frame}: {got}, not {want}"
+                );
+            };
+            let bar = BAR as f64;
+            near(pressed - 1, (pressed - 1) as f64 / bar);
+            near(pressed, 0.0);
+            near(BAR + 100, (BAR + 100 - pressed) as f64 / bar);
+            // 9 000 frames after the jump: from bar 1, or in the new 3/4 bars.
+            let frame = jump + 9_000;
+            if by_reset {
+                near(frame, 9_000.0 / bar);
+            } else {
+                near(frame, (frame as f64 / (0.75 * bar)).fract());
+            }
+        }
     }
 }

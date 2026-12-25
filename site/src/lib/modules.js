@@ -1,6 +1,7 @@
 // Build-time catalogue. Only the repository's own help Markdown is rendered.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { helpFiles } from "./help-files.js";
 import { detail, index } from "./library.js";
 
 const folder = join(process.cwd(), "..", "docs", "modules");
@@ -25,8 +26,7 @@ function readHelp(file) {
   };
 }
 
-export const pages = readdirSync(folder)
-  .filter((file) => file.startsWith("core.") && file.endsWith(".md"))
+export const pages = helpFiles(folder)
   .map(readHelp)
   .sort((a, b) => a.name.localeCompare(b.name, "en"));
 export const modules = pages.filter((page) => page.family);

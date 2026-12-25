@@ -10,6 +10,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | Version | 1 |
 | Family | Sources |
 | Category | Acoustic |
+| Held back | Yes: only patches that already use it have it |
 
 ## Inputs
 

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::panel::MAX_SIDE;
-use crate::panel::kinds::{Behind, Indexes, ItemKinds, facts, named_facts};
+use crate::panel::kinds::{Behind, Indexes, ItemKinds, facts, panel_facts};
 use crate::warning::LISTED_REPAIRS;
 use crate::{ItemFacts, PanelItem, PanelRepair};
 
@@ -103,8 +103,18 @@ impl ItemKinds for LiveKinds<'_> {
         let definition = self.hierarchy.instances.get(&member);
         if let Some((key, definition)) = definition.and_then(|i| self.hierarchy.definitions.get_key_value(&i.key)) {
             let index = self.indexes.of(key, &definition.exposed, definition.panel.as_ref());
-            return match index.entry(&exposed.item) {
-                Some(entry) => Behind::Surface(member, entry.clone(), index.shown(&entry.name)),
+            // The surface inside has its grids opened: a whole grid is the
+            // entry its parts close into.
+            let entry = index.entry(&exposed.item).cloned().or_else(|| {
+                (exposed.is_grid())
+                    .then(|| super::grids::close(&definition.exposed))
+                    .and_then(|closed| closed.into_iter().find(|e| e.is_grid() && e.is_outward(&exposed.item)))
+            });
+            return match entry {
+                Some(entry) => {
+                    let shown = index.shown(&entry.name);
+                    Behind::Surface(member, entry, shown)
+                }
                 None => Behind::Nothing,
             };
         }
@@ -123,11 +133,12 @@ impl Hierarchy {
         facts(&kinds, level, exposed)
     }
 
-    /// Every item on the surface of `level`, in the order exposed, by its
-    /// name, and what is known of it.
+    /// Every item a panel of `level` has a widget for, by its name and in
+    /// the order exposed, and what is known of it: a crossing grid is one
+    /// item under its own name (`panel_facts`).
     pub fn item_facts_at(&self, graph: &Graph, level: &ModulePath) -> Vec<PanelItem> {
         let kinds = LiveKinds::new(self, graph);
-        named_facts(&kinds, level, self.surface_items(level))
+        panel_facts(&kinds, level, self.surface_items(level))
     }
 
     /// The designed panel of the tile `instance`, or `None` for a surface
@@ -180,13 +191,14 @@ impl Hierarchy {
             .chain(self.instances.keys().cloned())
             .filter(|level| self.panel_at(level).is_some())
             .collect();
+        self.set_held_widgets_aside(graph);
         // Settling never changes what a saved kind is shown as, so every
         // surface is read before any is settled.
         let kinds = LiveKinds::new(self, graph);
         let items: Vec<(ModulePath, Vec<PanelItem>)> = levels
             .into_iter()
             .map(|level| {
-                let items = named_facts(&kinds, &level, self.surface_items(&level));
+                let items = panel_facts(&kinds, &level, self.surface_items(&level));
                 (level, items)
             })
             .collect();
@@ -210,7 +222,7 @@ impl Hierarchy {
             }
         }
         self.give_mark_keys();
-        self.note_no_room(true);
+        self.note_no_room(graph, true);
     }
 
     /// Gives a key to each label and frame that has none, which has just
@@ -231,14 +243,14 @@ impl Hierarchy {
 
     /// Takes the items that have no widget as they are, so that only a
     /// later one is said: what opened the patch says the ones it found.
-    pub(super) fn note_panels(&mut self) {
-        self.note_no_room(false);
+    pub(super) fn note_panels(&mut self, graph: &Graph) {
+        self.note_no_room(graph, false);
     }
 
     /// Notes the items that have no widget on their panel. With `say`, each
     /// that had one, or was not there, at the last sync is said. One on a
     /// panel that was not there is not: what brought the panel says it.
-    fn note_no_room(&mut self, say: bool) {
+    fn note_no_room(&mut self, graph: &Graph, say: bool) {
         let mut notes = std::mem::take(&mut self.panel_notes);
         let mut no_room = BTreeMap::new();
         for level in std::iter::once(ModulePath::root()).chain(self.instances.keys().cloned()) {
@@ -249,8 +261,12 @@ impl Hierarchy {
             let before = notes.no_room.remove(&key);
             let shown: BTreeSet<&str> = panel.widgets.iter().map(|w| w.bind.as_str()).collect();
             let mut now = NoRoom::default();
-            for item in self.surface_items(&level) {
-                if shown.contains(item.name.as_str()) {
+            // A grid is one item, under its own name. One that cannot be
+            // drawn has no widget for another reason (`ItemFacts::is_held`).
+            for item in &grids::close(self.surface_items(&level)) {
+                if shown.contains(item.name.as_str())
+                    || (item.is_grid() && self.item_facts(graph, &level, item).is_held())
+                {
                     continue;
                 }
                 if say && before.as_ref().is_some_and(|before| !before.knows(item)) {
@@ -292,7 +308,7 @@ impl Hierarchy {
             return true;
         };
         let kinds = LiveKinds::new(self, graph);
-        let items = named_facts(&kinds, level, self.surface_items(level));
+        let items = panel_facts(&kinds, level, self.surface_items(level));
         let new = Exposed {
             hover: None,
             name: String::new(),

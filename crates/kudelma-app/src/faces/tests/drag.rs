@@ -4,7 +4,7 @@
 
 use super::*;
 
-/// The example patch at 100%, with the pointer over SVF's face.
+/// The example patch at 100%, with the pointer over Multimode Filter's face.
 fn svf_at_full() -> Ui {
     at_full("subtractive.ron", SVF_TILE)
 }
@@ -45,7 +45,7 @@ fn zoom_to_full(ui: &mut Ui, id: u32) {
 /// Longer than a double-click, which would reset the handle's control.
 const BETWEEN_DRAGS: std::time::Duration = std::time::Duration::from_millis(450);
 
-/// The SVF tile's face handle, as its target's centre, and its tile's place.
+/// The Multimode Filter tile's face handle, as its target's centre, and its tile's place.
 fn svf_handle(ui: &mut Ui) -> (kudelma_ui_core::Point, (f32, f32)) {
     first_handle(ui, SVF_TILE)
 }
@@ -62,9 +62,9 @@ fn first_handle(ui: &mut Ui, id: u32) -> (kudelma_ui_core::Point, (f32, f32)) {
     (on_screen(ui, centre), place)
 }
 
-/// A drag on SVF's handle moves its twins, the cutoff and the resonance, by
+/// A drag on Multimode Filter's handle moves its twins, the cutoff and the resonance, by
 /// their mappings, and not the tile (module-faces.md, How a handle moves;
-/// headless `Ui` test on SVF).
+/// headless `Ui` test on Multimode Filter).
 #[test]
 fn a_drag_on_svfs_handle_moves_its_twins_and_not_the_tile() {
     let mut ui = svf_at_full();
@@ -81,7 +81,7 @@ fn a_drag_on_svfs_handle_moves_its_twins_and_not_the_tile() {
     assert_eq!(ui.app().session.positions[&SVF_TILE], place, "the tile stays");
 }
 
-/// A drag on SVF's face away from its handle moves the tile and no
+/// A drag on Multimode Filter's face away from its handle moves the tile and no
 /// parameter (module-faces.md, A face as a focus stop).
 #[test]
 fn a_drag_on_svfs_face_away_from_the_handle_moves_the_tile() {

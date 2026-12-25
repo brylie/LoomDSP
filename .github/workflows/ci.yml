@@ -365,7 +365,7 @@ jobs:
   # Docs: https://docs.github.com/en/code-security/how-tos/maintain-quality-code/set-up-code-coverage
   coverage:
     name: Coverage
-    needs: [changes, coverage-shard, sweeps]
+    needs: [changes, coverage-shard, sweeps, loopback]
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -388,7 +388,7 @@ jobs:
         run: python -m unittest discover -s scripts/tests -p test_coverage_merge.py
       - uses: actions/download-artifact@v7
         with:
-          pattern: "{coverage-shard-*,module-sweeps}"
+          pattern: "{coverage-shard-*,module-sweeps,loopback-coverage}"
           path: shards
       # Writes target/coverage/lcov.info, cobertura.xml, and coverage.txt,
       # and fails under KUDELMA_COVERAGE_MIN, or if a shard's report is missing
@@ -450,9 +450,11 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         run: echo "set=$([ -n "$CODECOV_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       # Optional: set the CODECOV_TOKEN repository secret to publish reports
-      # and PR comments on codecov.io. Without it, this step is skipped. One
-      # upload, the merged report, so `after_n_builds` in codecov.yml still
-      # counts this job and the loopback job.
+      # and PR comments on codecov.io. Without it, the uploads are skipped.
+      # Two uploads, the merged report and the loopback job's, which is what
+      # `after_n_builds` in codecov.yml counts. Both are sent here, at the
+      # end: a merge to main cancels the run before it, and a run that had
+      # sent only the small loopback report left main at 4% on codecov.io.
       - name: Upload to Codecov
         if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && hashFiles('target/coverage/lines.info') != '' }}
         uses: codecov/codecov-action@v7
@@ -463,6 +465,17 @@ jobs:
           # (scripts/coverage_merge.py says why).
           files: target/coverage/lines.info
           disable_search: true
+          fail_ci_if_error: false
+      # Only beside the merged report, never alone.
+      - name: Upload the loopback report to Codecov
+        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && hashFiles('target/coverage/lines.info') != '' && hashFiles('shards/loopback-coverage/lcov.info') != '' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          slug: brylie/Kudelma
+          files: shards/loopback-coverage/lcov.info
+          disable_search: true
+          flags: loopback
           fail_ci_if_error: false
       # Every shard's JUnit report, and the sweeps', also after a test failure, so Codecov
       # shows which tests failed.
@@ -596,33 +609,19 @@ jobs:
         env:
           KUDELMA_LOOPBACK: pipewire
       # A separate step, so the report is written even when a test failed.
-      # Codecov waits for this report and the Coverage job's
-      # (`after_n_builds` in codecov.yml); without it, no status is posted.
+      # Codecov waits for this report and the merged one (`after_n_builds` in
+      # codecov.yml); without it, no status is posted.
       # The step above still fails the job.
       - name: Loopback coverage report
         if: ${{ !cancelled() }}
         run: cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --lcov --output-path lcov.info
-      # Only this step and the uploads see the Codecov token. The steps
-      # above build and run code from the pull request, so the token is not
-      # in the job's env. This step only says whether the secret is set.
-      - name: Codecov token
-        id: codecov
-        if: ${{ !cancelled() }}
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-        run: echo "set=$([ -n "$CODECOV_TOKEN" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      # Codecov merges this report with the Coverage job's. Without the
-      # secret (a pull request from a fork), this step is skipped.
-      - name: Upload to Codecov
-        if: ${{ !cancelled() && steps.codecov.outputs.set == 'true' && hashFiles('lcov.info') != '' }}
-        uses: codecov/codecov-action@v7
+      # The Coverage job sends it to Codecov, right after its own report.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('lcov.info') != '' }}
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          slug: brylie/Kudelma
-          files: lcov.info
-          disable_search: true
-          flags: loopback
-          fail_ci_if_error: false
+          name: loopback-coverage
+          path: lcov.info
+          retention-days: 1
 
   # Code metrics for the architecture review skill: sizes, cognitive
   # complexity per function (rust-code-analysis), churn, and the rule checks.

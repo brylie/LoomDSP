@@ -7,8 +7,8 @@
 // somewhere else on each stroke: round in the middle, and thin near the rim.
 //
 // No Pitch input has a cable, so each drum plays its own usual note. Try
-// Instrument: the same rhythm on a hand drum or a frame drum. Turn up Pitch drop
-// to hear the skin stretch.
+// Instrument: the tom's rhythm on the kick drum. Turn up Pitch drop to hear the
+// skin stretch.
 Patch(
     version: 1,
     metadata: Metadata(

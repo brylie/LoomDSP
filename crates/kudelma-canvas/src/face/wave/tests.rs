@@ -58,6 +58,7 @@ fn what_goes_in_is_thin_and_under_the_wave() {
             x: 0.5,
             y: 0.5,
             shown: true,
+            ..HandlePlace::default()
         }],
         ..FaceValue::default()
     };
@@ -67,6 +68,10 @@ fn what_goes_in_is_thin_and_under_the_wave() {
         under: vec![[0.0, 0.5], [0.25, 0.7], [0.5, 0.5]],
         tick: Some(0.25),
         ..WavePicture::default()
+    };
+    let value = FaceValue {
+        picture: crate::face::FacePicture::Wave(picture.clone()),
+        ..value
     };
     let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
     let mut out = Picture {
@@ -85,8 +90,8 @@ fn what_goes_in_is_thin_and_under_the_wave() {
     let [x, y, width, height] = shapes[1].rect();
     let foot = layout.at(0.25, 0.0);
     assert!((x + width * 0.5 - foot.x).abs() < 1e-3 && (y + height - foot.y).abs() < 1e-3);
-    // The handle is as wide as it is high.
-    assert_eq!(over.len(), 1);
-    let [_, _, width, height] = over[0].rect();
+    // The handle is its gap, then its solid part, as wide as it is high.
+    assert_eq!(over.len(), 2);
+    let [_, _, width, height] = over[1].rect();
     assert_eq!(width, height);
 }

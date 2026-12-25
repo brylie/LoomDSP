@@ -7620,6 +7620,58 @@
           }
         }
       },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The gap round it in the well's colour, which keeps it clear of a line it stands on and of an orange bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "glow": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How far the glow reaches out past the gap, while the pointer is over the handle or drags it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "glow_alpha": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "The opacity of the glow, in the value colour. An extra cue: the pointer's own shape changes too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "lift": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "How far a lifted handle's centre stands from its point.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "tie": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the line that ties a lifted handle to its point.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "apart": {
         "$type": "dimension",
         "$value": { "value": 5.25, "unit": "px" },
@@ -8114,7 +8166,7 @@
       }
     },
     "ring": {
-      "$description": "A phase ring's rings, hands, step marks, fire mark, and lamp (G18 to G21).",
+      "$description": "A phase ring's rings, hands, and step marks (G18 to G21).",
       "input_width": {
         "$type": "dimension",
         "$value": { "value": 5.25, "unit": "px" },
@@ -8199,37 +8251,6 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
-          }
-        }
-      },
-      "fire_mark": {
-        "$type": "dimension",
-        "$value": { "value": 5.25, "unit": "px" },
-        "$description": "The width of Phase Trigger's fire mark at the wrap (G20).",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      },
-      "lamp": {
-        "$type": "dimension",
-        "$value": { "value": 21.25, "unit": "px" },
-        "$description": "Phase Trigger's lamp in the ring's middle, its largest radius (G20): layout.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
-      "lamp_share": {
-        "$type": "number",
-        "$value": 0.4,
-        "$description": "The lamp's radius as its largest share of the ring's inner edge, so at the smallest size it leaves the track, arc, and hand in view: layout.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "ratio"
           }
         }
       },
@@ -8661,6 +8682,74 @@
           "org.kudelma": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "levels": {
+      "$description": "A step grid's level bars, which stand on a face's well (panel-widgets.md, Step grid, The bars layout).",
+      "body": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.5412, 0.4078, 0.1765], "alpha": 1.0000, "hex": "#8a682d" },
+        "$description": "A bar's body, at 3:1 on the well, so its height reads without its top edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.18 }],
+            "nearest_role": { "role": "roles.warning", "delta_e": 10.9, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "top": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The height of its top edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "gap": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "The share of a bar's place left empty beside it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The room between the well's edge and the bars, on every side.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 1.75, "unit": "px" },
+        "$description": "The height of the white line at the level a bar sounds at now.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "ring_clear": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The least room between the focused bar's ring and the bar on each side of it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
           }
         }
       }

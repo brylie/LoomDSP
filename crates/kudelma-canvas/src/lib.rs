@@ -60,7 +60,9 @@ pub use controls::{
     WidgetValue, armed_in_focus, fader_bar_point, focus_ring, knob_range_ring, modulation_dot_centre, preview_distance,
     xy_area, xy_edge_point,
 };
-pub use controls::{arrow_share, arrow_step, part_bounds, range_bar_point, range_handle_target, range_piece_step};
+pub use controls::{
+    arrow_share, arrow_step, listed_options, part_bounds, range_bar_point, range_handle_target, range_piece_step,
+};
 pub use crossings::{
     CrossingCell, CrossingsValue, CrossingsView, Turn as CrossingTurn, cell_at as crossing_at,
     cell_rect as crossing_rect, feeds_now as crossing_feeds_now,
@@ -71,9 +73,11 @@ pub use curve_view::{
     flag_places,
 };
 pub use data_view::{
-    BAR_ARROW, BAR_UNITS, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS, CHORD_LISTS_HINT, ChordMark, DataViews, GridCell,
-    GridData, GridLaneView, GridLayout, GridNotes, GridPlace, GridView, LABEL_UNITS, LaneForm, NOTES_ACROSS, NoteSet,
-    ROOT_WORD, chord_prompt, chord_text_room, step_number,
+    BAR_ARROW, BAR_NOT_A_NUMBER, BAR_STEP, BAR_UNITS, BARS_DB, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS,
+    CHORD_LISTS_HINT, ChordMark, DataViews, GridCell, GridData, GridLaneView, GridLayout, GridNotes, GridPlace,
+    GridUnit, GridView, LABEL_UNITS, LaneForm, NOTES_ACROSS, NoteSet, ROOT_WORD, bar_decibels, bar_field_text,
+    bar_field_value, bar_gain, bar_height, bar_height_at, bar_says, bar_words, chord_prompt, chord_text_room,
+    step_number,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{BarLive, BarPicture};
@@ -95,8 +99,8 @@ pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
-    ARROW_WAIT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP, SCROLL_HINT, SCROLL_STEP,
-    SCROLLS_TAIL, THUMB_HOVER, VALUE_SCROLL_HINT,
+    ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,
+    SCROLL_STEP, SCROLLS_TAIL, VALUE_SCROLL_HINT, bar_step,
 };
 pub use input::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,

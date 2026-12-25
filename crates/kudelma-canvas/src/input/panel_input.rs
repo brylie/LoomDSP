@@ -570,7 +570,12 @@ impl CanvasModel<'_> {
         handled
     }
 
+    /// Nothing for a toggle a cable decides over: it shows the cable's state
+    /// (panel-widgets.md, A toggle a cable drives).
     pub(super) fn set_part(&self, out: &mut Reaction, module: u32, widget: usize, part: ControlPart, position: f32) {
+        if self.values.is_some_and(|values| values.is_driven(module, widget)) {
+            return;
+        }
         self.emit(
             out,
             CanvasEvent::SetControl {

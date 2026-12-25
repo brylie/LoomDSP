@@ -449,8 +449,8 @@ impl Hierarchy {
     }
 
     /// The name the tile of the member `member` of `level` shows, which goes
-    /// in front of an exposed name that is taken: "SVF 2" where the level
-    /// shows more than one SVF.
+    /// in front of an exposed name that is taken: "Multimode Filter 2" where the level
+    /// shows more than one Multimode Filter.
     pub(super) fn member_text(&self, graph: &Graph, level: &ModulePath, member: u32) -> Option<String> {
         let id = self.ids.get(&level.child(member))?;
         self.tile_name(id)

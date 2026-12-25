@@ -298,7 +298,8 @@ const PARTS: usize = 4;
 /// place in the list, so its changes do not depend on how the patches are
 /// split.
 fn changed_patches_load_safely(part: usize) {
-    let patches = ron_files(&crate_path("../../patch-library/patches"));
+    let mut patches = ron_files(&crate_path("../../patch-library/patches"));
+    patches.extend(ron_files(&crate_path("../../examples/held")));
     assert!(!patches.is_empty(), "patch-library/patches holds patches");
     let mut loaded = 0;
     for (index, patch) in patches.iter().enumerate().filter(|(index, _)| index % PARTS == part) {

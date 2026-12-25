@@ -45,7 +45,7 @@ fn bundled_and_example_patches_name_themselves_in_metadata() {
         );
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for folder in ["patch-library/patches", "examples/dev"] {
+    for folder in ["patch-library/patches", "examples/held", "examples/dev"] {
         for entry in std::fs::read_dir(root.join(folder)).expect("patch folder") {
             let path = entry.expect("entry").path();
             if path.extension().is_some_and(|e| e == "ron") {
@@ -423,7 +423,7 @@ fn inspector_ports_are_one_line_each() {
     let mut ui = Ui::open("subtractive.ron");
     let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::Select(vec![4])));
     let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
-        panic!("the SVF's rows");
+        panic!("the Multimode Filter's rows");
     };
     let input = &rows.ports[0];
     assert_eq!((input.label, input.details.as_str()), ("In", "audio, \u{2212}1 to 1"));

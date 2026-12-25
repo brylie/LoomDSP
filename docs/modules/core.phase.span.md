@@ -1,4 +1,4 @@
-# Span Phase
+# Phase Span
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
@@ -41,7 +41,7 @@ None.
 
 ## When to use it
 
-Use Span Phase for anything that should take a number of bars: a filter sweep over 8 bars, a pattern that changes every 4. Its phase is counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.
+Use Phase Span for anything that should take a number of bars: a filter sweep over 8 bars, a pattern that changes every 4. Its phase is counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.
 
 Trigger fires at the start of each span, and Bar number says which bar of the span plays now, as a count Step Select can read.
 

@@ -21,7 +21,7 @@ fn patch(cutoff: f32, exposed: &str) -> String {
         PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.filter.multimode@2", params: {{"cutoff": {cutoff:?}}}, position: Some((300.0, 0.0))),
         PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
-        PatchModule(id: 4, kind: "core.level.factor-offset@1", params: {{"factor": 0.0003}}, position: Some((0.0, 400.0))),
+        PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {{"depth": 0.0003}}, position: Some((0.0, 400.0))),
         PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((300.0, 400.0))),
     ],
     cables: [
@@ -103,11 +103,11 @@ fn expose_at_the_top_puts_an_item_on_the_front_panel() {
 #[test]
 fn deleting_a_module_takes_its_items_off_the_front_panel() {
     let exposed = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
-        Exposed(name: "Detune", module: 4, param: "factor")"#;
+        Exposed(name: "Detune", module: 4, param: "depth")"#;
     let mut app = app_of(&patch(1000.0, exposed));
     assert!(app.delete_modules(&[2]));
     assert_eq!(names(&app), ["Detune"]);
-    assert_eq!(value(&app, 4, "factor"), 0.0003);
+    assert_eq!(value(&app, 4, "depth"), 0.0003);
     assert_eq!(shown(&app, "Detune").text, "+0.00");
 }
 
@@ -296,7 +296,7 @@ fn a_front_panel_does_not_change_how_a_file_plays() {
 /// or on the inner control, it is the plain number.
 #[test]
 fn a_share_of_a_narrow_range_reads_as_a_percent() {
-    let item = |range: &str| format!(r#"Exposed(name: "Detune", module: 4, param: "factor"{range})"#);
+    let item = |range: &str| format!(r#"Exposed(name: "Detune", module: 4, param: "depth"{range})"#);
     let mut app = app_of(&patch(1000.0, &item(", range: Some((0.0, 0.003))")));
     assert_eq!(shown(&app, "Detune").text, "10%");
     for (typed, text, set) in [
@@ -307,7 +307,7 @@ fn a_share_of_a_narrow_range_reads_as_a_percent() {
     ] {
         type_on(&mut app, "Detune", typed);
         assert_eq!(shown(&app, "Detune").text, text, "{typed}");
-        assert!((value(&app, 4, "factor") - set).abs() < 1e-7, "{typed}");
+        assert!((value(&app, 4, "depth") - set).abs() < 1e-7, "{typed}");
     }
     assert!(app.typed_check(FRONT_PANEL.0, 0, "half").is_err());
     let Some(target) = item_target(
@@ -323,7 +323,7 @@ fn a_share_of_a_narrow_range_reads_as_a_percent() {
     let Inspector::Module(rows) = app.inspector_model() else {
         panic!("a module's inspector");
     };
-    let row = rows.params.iter().find(|row| row.label == "Factor").expect("factor");
+    let row = rows.params.iter().find(|row| row.label == "Depth").expect("depth");
     assert_eq!(row.value, "+0.003", "the inner row keeps its number");
     for range in ["", ", range: Some((-0.003, 0.003))"] {
         let app = app_of(&patch(1000.0, &item(range)));
@@ -337,7 +337,7 @@ fn a_share_of_a_narrow_range_reads_as_a_percent() {
 #[test]
 fn undo_brings_back_what_a_delete_took_off_the_front_panel() {
     let designed = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
-        Exposed(name: "Gain", module: 4, param: "factor"),
+        Exposed(name: "Gain", module: 4, param: "depth"),
     ],
     panel: Some(Panel(size: (6, 6), widgets: [
         Widget(kind: Knob, at: (0, 0), bind: "Gain"),
@@ -366,8 +366,8 @@ fn what_was_put_right_on_the_front_panel_is_saved_only_by_the_player() {
     let folder = kudelma_test::TempDir::new("front-repair");
     let path = folder.0.join("front.ron");
     let items = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
-        Exposed(name: "Cutoff", module: 4, param: "factor"),
-        Exposed(name: "Gone", module: 9, param: "factor"),"#;
+        Exposed(name: "Cutoff", module: 4, param: "depth"),
+        Exposed(name: "Gone", module: 9, param: "depth"),"#;
     let text = patch(90_000.0, items);
     std::fs::write(&path, &text).expect("written");
     let mut app = app_of(&patch(1000.0, ""));
@@ -423,11 +423,11 @@ fn expose_on_a_full_front_panel_is_refused() {
 #[test]
 fn unexpose_takes_off_the_item_it_stands_beside() {
     let items = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
-        Exposed(name: "Cutoff", module: 4, param: "factor"),"#;
+        Exposed(name: "Cutoff", module: 4, param: "depth"),"#;
     let mut ui = Ui::with_app(app_of(&patch(1000.0, items)));
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     let _ = ui.redraw();
-    press(&mut ui, &ids::expose(&ids::row(4, ids::Kind::Param, "factor"), false));
+    press(&mut ui, &ids::expose(&ids::row(4, ids::Kind::Param, "depth"), false));
     assert_eq!(names(ui.app()), ["Cutoff"]);
     let target = ui.app().session.hierarchy.exposed_target(FRONT_PANEL, ItemIndex(0));
     assert_eq!(target.expect("a target").module, ModuleId(2));

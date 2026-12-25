@@ -179,8 +179,17 @@ impl GridSend {
 /// `pattern`, or `None` when it changes nothing. `default` is the slot's
 /// played default, which a reset brings the shown part of a step back to:
 /// its gate and value in the Value view, or else the attribute alone
-/// (panel-widgets.md, Step grid, Step attributes).
-pub(crate) fn edited(pattern: &Pattern, default: &Pattern, edit: &GridEdit, shows: GridAttribute) -> Option<Pattern> {
+/// (panel-widgets.md, Step grid, Step attributes). On `bars`, a value in the
+/// edit is a bar's height, and the pattern gets its plain gain.
+pub(crate) fn edited(
+    pattern: &Pattern,
+    default: &Pattern,
+    edit: &GridEdit,
+    shows: GridAttribute,
+    bars: bool,
+) -> Option<Pattern> {
+    let level = |value: f32| if bars { kudelma_canvas::bar_gain(value) } else { value };
+    let reset = |lane: usize, step: usize| (step, reset(pattern.step(lane, step), default.step(lane, step), shows));
     let (lane, changes): (usize, Vec<(usize, Step)>) = match edit {
         GridEdit::Set { lane, steps, on } => (
             *lane,
@@ -191,32 +200,11 @@ pub(crate) fn edited(pattern: &Pattern, default: &Pattern, edit: &GridEdit, show
         ),
         GridEdit::Value { lane, step, value } => (
             *lane,
-            vec![(*step, set_value(pattern.step(*lane, *step), shows, *value))],
+            vec![(*step, set_value(pattern.step(*lane, *step), shows, level(*value)))],
         ),
-        GridEdit::Draw { lane, from, to } => (*lane, drawn(pattern, *lane, *from, *to, shows)),
-        GridEdit::Reset { lane, step } => {
-            let (now, to) = (pattern.step(*lane, *step), default.step(*lane, *step));
-            let reset = match shows {
-                GridAttribute::Value => Step {
-                    on: to.on,
-                    value: to.value,
-                    ..now
-                },
-                GridAttribute::Chance => Step {
-                    chance: to.chance,
-                    ..now
-                },
-                GridAttribute::Repeat => Step {
-                    repeat: to.repeat,
-                    ..now
-                },
-                GridAttribute::Accent => Step {
-                    accent: to.accent,
-                    ..now
-                },
-            };
-            (*lane, vec![(*step, reset)])
-        }
+        GridEdit::Draw { lane, from, to } => (*lane, drawn(pattern, *lane, *from, *to, shows, level)),
+        GridEdit::Reset { lane, step } => (*lane, vec![reset(*lane, *step)]),
+        GridEdit::ResetAll { lane } => (*lane, (0..Pattern::MAX_STEPS).map(|step| reset(*lane, step)).collect()),
     };
     let changes: Vec<(usize, Step)> = changes
         .into_iter()
@@ -226,6 +214,30 @@ pub(crate) fn edited(pattern: &Pattern, default: &Pattern, edit: &GridEdit, show
         return None;
     }
     pattern.with_steps(lane, &changes)
+}
+
+/// The step `now` with the part its view `shows` brought back to that of
+/// `to`, its default.
+fn reset(now: Step, to: Step, shows: GridAttribute) -> Step {
+    match shows {
+        GridAttribute::Value => Step {
+            on: to.on,
+            value: to.value,
+            ..now
+        },
+        GridAttribute::Chance => Step {
+            chance: to.chance,
+            ..now
+        },
+        GridAttribute::Repeat => Step {
+            repeat: to.repeat,
+            ..now
+        },
+        GridAttribute::Accent => Step {
+            accent: to.accent,
+            ..now
+        },
+    }
 }
 
 /// `step` with the gate of the Value view, or the accent of the Accent
@@ -257,13 +269,15 @@ fn set_value(step: Step, shows: GridAttribute, value: f32) -> Step {
 
 /// The steps an Alt-draw from `from` to `to` passes, each step and value
 /// on a straight line between the two, so a fast move leaves no gap. The
-/// value is the one the view `shows`.
+/// value is the one the view `shows`, and `level` turns it into what the
+/// step holds, after the line, so a line on bars is straight to the eye.
 fn drawn(
     pattern: &Pattern,
     lane: usize,
     from: (usize, f32),
     to: (usize, f32),
     shows: GridAttribute,
+    level: impl Fn(f32) -> f32,
 ) -> Vec<(usize, Step)> {
     let (first, last) = (from.0.min(to.0), from.0.max(to.0));
     (first..=last)
@@ -274,7 +288,7 @@ fn drawn(
                 let along = (step as f32 - from.0 as f32) / (to.0 as f32 - from.0 as f32);
                 from.1 + (to.1 - from.1) * along
             };
-            (step, set_value(pattern.step(lane, step), shows, value))
+            (step, set_value(pattern.step(lane, step), shows, level(value)))
         })
         .collect()
 }
@@ -293,6 +307,28 @@ impl App {
             .data_slot()
             .and_then(|name| d.data_index(name))?;
         matches!(d.data[slot].kind, DataKind::Pattern(_)).then_some((module, slot))
+    }
+
+    /// True when the step grid `widget` on `tile` is in the bars layout.
+    pub(crate) fn grid_is_bars(&self, tile: u32, widget: usize) -> bool {
+        let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
+        let node = self.session.controller.graph().node(module);
+        let kind = node.and_then(|node| Some(node.descriptor.panel.widgets.get(widget)?.kind));
+        matches!(kind, Some(WidgetKind::Grid { spec }) if matches!(spec.layout, kudelma_core::GridLayout::Bars { .. }))
+    }
+
+    /// The step grid `widget` on `tile` as `view` draws it, with the levels
+    /// its bars sound at, for a screen reader and the readout.
+    pub(crate) fn grid_cells(
+        &self,
+        view: crate::canvas::View,
+        tile: u32,
+        widget: usize,
+    ) -> crate::a11y::tree::GridCells {
+        crate::a11y::tree::GridCells {
+            sounding: self.session.values.grid_sounding(tile, widget).map(<[f32]>::to_vec),
+            ..self.session.data_widgets.cells_in(view, tile, widget)
+        }
     }
 
     /// Scrolls the step grid `widget` on `tile` to show step `first` first,
@@ -453,6 +489,7 @@ impl App {
                 GridEdit::Set { lane, steps, .. } => (*lane, *steps.start()),
                 GridEdit::Value { lane, step, .. } | GridEdit::Reset { lane, step } => (*lane, *step),
                 GridEdit::Draw { lane, from, .. } => (*lane, from.0),
+                GridEdit::ResetAll { lane } => (*lane, 0),
             };
             let cell = GridCell {
                 tile,
@@ -464,8 +501,9 @@ impl App {
         }
         // The canvas counts the lanes it draws; the slot may hold more.
         let lane = self.session.data_widgets.slot_lane(tile, widget, edit.lane());
+        let bars = self.grid_is_bars(tile, widget);
         if let Some((pattern, default)) = self.grid_pattern(module, slot)
-            && let Some(next) = edited(&pattern, &default, &edit.in_lane(lane), shows)
+            && let Some(next) = edited(&pattern, &default, &edit.in_lane(lane), shows, bars)
         {
             let had_notes = !self.session.data_widgets.no_notes(tile, widget);
             self.put_unsent(module, slot, SlotData::Pattern(Arc::new(next)), moving);
@@ -533,6 +571,26 @@ impl App {
             &session.hierarchy,
             session.grid.newest_any(),
             &session.lights,
+        );
+        self.refresh_sounding();
+    }
+
+    /// Works out the level each bar of every bars grid sounds at now, after
+    /// its levels or a parameter changed. An assignment's moves come with
+    /// the live dots ([`App::update_live_values`]).
+    pub(crate) fn refresh_sounding(&mut self) {
+        let (reduced, now) = (self.motion_reduced(), self.clock.now());
+        let session = &mut self.session;
+        let mut source = session
+            .held_positions
+            .source(&session.controller, reduced, self.generation, now);
+        crate::scene::update_sounding(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            crate::scene::LiveScope::All,
+            session.data_widgets.views(),
+            &mut source,
         );
     }
 

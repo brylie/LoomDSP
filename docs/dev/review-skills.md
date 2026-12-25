@@ -64,8 +64,8 @@ The skills already in use are `practitioner-review`, `review-architecture`, `rev
 ### Musical patches and music theory
 
 - **Status:** Planned.
-- **Scope:** whether example patches play themselves and sound musical, and whether the theory is right. A patch is built from modules in the [module catalogue](../product/module-catalogue.md). It renders the same twice, it starts and keeps playing with no input, and it has a reference render. Scales, chords, voicings, and Markov presets match their theory and cite it.
-- **Triggers on:** `patch-library/patches`, `crates/kudelma-theory`, and the theory modules in `crates/kudelma-modules/src/note` and `crates/kudelma-modules/src/pitch`, and the Markov module.
+- **Scope:** whether example patches play themselves and sound musical, and whether the theory is right. A patch is built from modules in the [module catalogue](../product/module-catalogue.md). It renders the same twice, it starts and keeps playing with no input, and it has a reference render. Scales, chords, voicings, and Melody Chain presets match their theory and cite it.
+- **Triggers on:** `patch-library/patches`, `crates/kudelma-theory`, and the theory modules in `crates/kudelma-modules/src/note` and `crates/kudelma-modules/src/pitch`, and the Melody Chain module.
 - **Points to:** [patch library](../design/patch-library.md), [theory catalogue](../product/theory-catalogue.md), [scale and tuning](../design/scale-and-tuning.md), the explainers on [chords and voicings](../learn/chords-and-voicings.md) and [Markov chains](../learn/markov-chains.md).
 
 ### Clean room and licences

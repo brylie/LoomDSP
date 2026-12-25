@@ -1,4 +1,8 @@
 //! Reference renders of the phase set's modules.
+//!
+//! Most files hold the phase outputs only: they were made before the modules
+//! had a trigger, so they prove that it changed no phase. The tests in
+//! `src/phase/cycle/tests.rs` check the triggers.
 
 use super::*;
 use kudelma_core::{input, output, param};
@@ -14,19 +18,19 @@ fn phase() {
         )
         .input(input!(phase::PHASE, "reset"), Signal::gate(0.05, 0.06))
         .param(param!(phase::PHASE, "tune"), 7.0)
+        .reference_outputs(&[output!(phase::PHASE, "phase")])
         .check(reference!("phase"));
 }
 
+/// A 40 Hz phase from a bar line fires on frame 0 and then every 1200 frames.
 #[test]
 fn phase_trigger() {
-    // A 40 Hz phase from a bar line, so it fires on frame 0 and then every
-    // 1200 frames.
-    let render = Harness::new(&phase::PHASE_TRIGGER)
+    let render = Harness::new(&phase::PHASE)
         .seconds(0.1)
-        .input(input!(phase::PHASE_TRIGGER, "phase"), Signal::phase(40.0))
-        .check(reference!("phase_trigger"));
+        .input(input!(phase::PHASE, "phase"), Signal::phase(40.0))
+        .check_block_sizes();
     let fired: Vec<usize> = render
-        .output(output!(phase::PHASE_TRIGGER, "trigger"))
+        .output(output!(phase::PHASE, "trigger"))
         .iter()
         .enumerate()
         .filter(|&(_, &value)| value == 1.0)
@@ -35,23 +39,26 @@ fn phase_trigger() {
     assert_eq!(fired, [0, 1_200, 2_400, 3_600]);
 }
 
-/// Reference render for `core.phase.reset`: a 40 Hz phase restarted twice.
+/// Reference render for `core.phase.generator` with a cable: a 40 Hz phase
+/// restarted twice.
 /// The reset lands on the same sample at every block size (the harness
 /// compares them), and the output is 0 there.
 #[test]
 fn phase_reset() {
     const RESETS: [usize; 2] = [500, 1700];
-    let render = Harness::new(&phase::RESET)
+    let render = Harness::new(&phase::PHASE)
         .seconds(0.1)
-        .input(input!(phase::RESET, "phase"), Signal::phase(40.0))
+        .input(input!(phase::PHASE, "phase"), Signal::phase(40.0))
         .input(
-            input!(phase::RESET, "reset"),
+            input!(phase::PHASE, "reset"),
             Signal::from_fn(|frame| if RESETS.contains(&frame) { 1.0 } else { 0.0 }),
         )
+        .reference_outputs(&[output!(phase::PHASE, "phase")])
+        .tolerance(0.0)
         .check(reference!("phase_reset"));
     for frame in RESETS {
         assert_eq!(
-            render.output(output!(phase::RESET, "phase"))[frame],
+            render.output(output!(phase::PHASE, "phase"))[frame],
             0.0,
             "frame {frame}"
         );
@@ -70,16 +77,32 @@ fn phase_shift() {
             input!(phase::SHIFT, "offset"),
             Signal::from_fn(|frame| 0.1 * (frame as f32 * std::f32::consts::TAU * 15.0 / 48_000.0).sin()),
         )
+        .reference_outputs(&[output!(phase::SHIFT, "phase")])
         .check(reference!("phase_shift"));
 }
 
-/// Reference render for `core.phase.reverse`: a phase run backward.
+/// Reference render for `core.phase.mirror` at a Turn of 0%: a phase run
+/// backward.
 #[test]
 fn phase_reverse() {
-    Harness::new(&phase::REVERSE)
+    Harness::new(&phase::MIRROR)
         .seconds(0.1)
-        .input(input!(phase::REVERSE, "phase"), Signal::phase(40.0))
+        .param(param!(phase::MIRROR, "turn"), 0.0)
+        .input(input!(phase::MIRROR, "phase"), Signal::phase(40.0))
+        .reference_outputs(&[output!(phase::MIRROR, "phase")])
+        .tolerance(0.0)
         .check(reference!("phase_reverse"));
+}
+
+/// Reference render for `core.phase.mirror` that turns back at three quarters
+/// of the cycle.
+#[test]
+fn phase_mirror_late_turn() {
+    Harness::new(&phase::MIRROR)
+        .seconds(0.1)
+        .param(param!(phase::MIRROR, "turn"), 0.75)
+        .input(input!(phase::MIRROR, "phase"), Signal::phase(40.0))
+        .check(reference!("phase_mirror_late_turn"));
 }
 
 /// Reference render for `core.phase.warp` with a bend.
@@ -89,6 +112,7 @@ fn phase_warp() {
         .seconds(0.1)
         .param(param!(phase::WARP, "amount"), 0.6)
         .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
+        .reference_outputs(&[output!(phase::WARP, "phase")])
         .check(reference!("phase_warp"));
 }
 
@@ -100,6 +124,7 @@ fn phase_warp_s_curve() {
         .param(param!(phase::WARP, "shape"), 1.0)
         .param(param!(phase::WARP, "amount"), -0.8)
         .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
+        .reference_outputs(&[output!(phase::WARP, "phase")])
         .check(reference!("phase_warp_s_curve"));
 }
 
@@ -111,6 +136,7 @@ fn phase_warp_skew() {
         .param(param!(phase::WARP, "shape"), 2.0)
         .param(param!(phase::WARP, "amount"), 0.3)
         .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
+        .reference_outputs(&[output!(phase::WARP, "phase")])
         .check(reference!("phase_warp_skew"));
 }
 
@@ -120,6 +146,7 @@ fn phase_mirror() {
     Harness::new(&phase::MIRROR)
         .seconds(0.1)
         .input(input!(phase::MIRROR, "phase"), Signal::phase(40.0))
+        .reference_outputs(&[output!(phase::MIRROR, "phase")])
         .check(reference!("phase_mirror"));
 }
 
@@ -134,6 +161,10 @@ fn from_clock() {
             input!(phase::FROM_CLOCK, "clock"),
             Signal::from_fn(|frame| trigger(TICKS.iter().any(|&t| (t..t + 50).contains(&frame)))),
         )
+        .reference_outputs(&[
+            output!(phase::FROM_CLOCK, "phase"),
+            output!(phase::FROM_CLOCK, "running"),
+        ])
         .check(reference!("from_clock"));
 }
 
@@ -147,7 +178,20 @@ fn phase_split() {
         .input(input!(phase::SPLIT, "phase"), Signal::phase(20.0));
     harness.check_reset();
     assert!(harness.check_copy_state(1_000));
-    harness.check(reference!("phase_split"));
+    harness
+        .reference_outputs(&[
+            output!(phase::SPLIT, "part_phase"),
+            output!(phase::SPLIT, "part_number"),
+            output!(phase::SPLIT, "phase1"),
+            output!(phase::SPLIT, "phase2"),
+            output!(phase::SPLIT, "phase3"),
+            output!(phase::SPLIT, "phase4"),
+            output!(phase::SPLIT, "phase5"),
+            output!(phase::SPLIT, "phase6"),
+            output!(phase::SPLIT, "phase7"),
+            output!(phase::SPLIT, "phase8"),
+        ])
+        .check(reference!("phase_split"));
 }
 
 /// Reference render for `core.phase.span`: spans of 1 bar at 300 BPM, a
@@ -211,6 +255,7 @@ fn phase_wrap() {
             input!(phase::WRAP, "in"),
             Signal::from_fn(|frame| frame as f32 / 240.0 - 1.0),
         )
+        .reference_outputs(&[output!(phase::WRAP, "out")])
         .check(reference!("phase_wrap"));
 }
 
@@ -224,6 +269,7 @@ fn phase_fold() {
             Signal::from_fn(|frame| frame as f32 / 240.0 - 1.0),
         )
         .param(param!(phase::WRAP, "mode"), 1.0)
+        .reference_outputs(&[output!(phase::WRAP, "out")])
         .check(reference!("phase_fold"));
 }
 
@@ -235,6 +281,7 @@ fn phase_scale() {
         .input(input!(phase::SCALE, "phase"), Signal::phase(100.0))
         .param(param!(phase::SCALE, "multiply"), 3.0)
         .param(param!(phase::SCALE, "divide"), 2.0)
+        .reference_outputs(&[output!(phase::SCALE, "phase")])
         .check(reference!("phase_scale"));
 }
 

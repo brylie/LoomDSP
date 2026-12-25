@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Says how many modules the level has, how its cables run, what modulates
 /// what, and which modules nothing joins: "6 modules. MIDI Note to Add to
-/// Sine to Amplifier to Audio Out. Sine feeds back to Add through Scale."
+/// Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset."
 ///
 /// Each pair of tiles that cables join is said once.
 pub fn describe(level: &Level) -> String {

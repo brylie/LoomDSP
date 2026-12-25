@@ -32,7 +32,8 @@ fn sine_wave(hz: f64, level: f64, frames: usize) -> Vec<f32> {
         .collect()
 }
 
-/// `module` over `input`, on both sides, with `voice` of 16.
+/// `module` over `input`, on both sides, with `voice` of 16. Every sample must
+/// be finite: the largest steps and the dips below pass over a NaN.
 fn render_voice(module: &mut Tape, input: &[f32], voice: usize) -> [Vec<f32>; 2] {
     let stereo = BundleLayout::new(vec![kudelma_core::Width { voices: 1, sides: 2 }]);
     let [mut left, mut right] = [vec![0.0; input.len()], vec![0.0; input.len()]];
@@ -46,6 +47,7 @@ fn render_voice(module: &mut Tape, input: &[f32], voice: usize) -> [Vec<f32>; 2]
         &stereo,
         &mut [&mut left, &mut right],
     );
+    assert!(left.iter().chain(&right).all(|x| x.is_finite()), "a bad sample");
     [left, right]
 }
 
@@ -56,10 +58,11 @@ fn render(module: &mut Tape, input: &[f32]) -> Vec<f32> {
 }
 
 /// `module` over `input` with parameter `index` modulated to `values`: the
-/// left side.
+/// left side, every sample finite.
 fn render_modulated(module: &mut Tape, input: &[f32], index: usize, values: &[f32]) -> Vec<f32> {
     let mut out = vec![0.0; input.len()];
     run_assigned(module, RATE, &[input], &[true], &mut [&mut out], &[(index, values)]);
+    assert!(out.iter().all(|x| x.is_finite()), "a bad sample");
     out
 }
 

@@ -120,7 +120,7 @@ fn crossfade_follows_a_modulated_law() {
             amount,
             output!(test_modules::LINEAR, "out"),
             fade,
-            param!(mix::CROSSFADE, "law"),
+            param!(mix::CROSSFADE, "curve"),
             1.0,
         )
         .unwrap();
@@ -486,21 +486,11 @@ fn chance_follows_a_modulated_mode() {
         1.0,
     );
     let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
-    let clock = parts.controller.add_module(&phase::PHASE_TRIGGER).unwrap();
     parts
         .controller
         .connect_ports(
             ramp,
-            output!(phase::PHASE, "phase"),
-            clock,
-            input!(phase::PHASE_TRIGGER, "phase"),
-        )
-        .unwrap();
-    parts
-        .controller
-        .connect_ports(
-            clock,
-            output!(phase::PHASE_TRIGGER, "trigger"),
+            output!(phase::PHASE, "trigger"),
             chance,
             input!(rand::CHANCE, "trigger"),
         )
@@ -576,23 +566,13 @@ fn sample_hold_follows_a_modulated_mode() {
 fn a_random_walk_stays_in_a_modulated_range() {
     let mut parts = engine();
     let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
-    let clock = parts.controller.add_module(&phase::PHASE_TRIGGER).unwrap();
-    parts
-        .controller
-        .connect_ports(
-            ramp,
-            output!(phase::PHASE, "phase"),
-            clock,
-            input!(phase::PHASE_TRIGGER, "phase"),
-        )
-        .unwrap();
     let amount = source(&mut parts.controller, 1.0);
     let random = parts.controller.add_module(&rand::RANDOM).unwrap();
     parts
         .controller
         .connect_ports(
-            clock,
-            output!(phase::PHASE_TRIGGER, "trigger"),
+            ramp,
+            output!(phase::PHASE, "trigger"),
             random,
             input!(rand::RANDOM, "trigger"),
         )
@@ -635,20 +615,10 @@ fn seeded_on_a_clock(
     let kind = trigger.descriptor();
     let mut parts = engine();
     let ramp = parts.controller.add_module(&phase::PHASE).unwrap();
-    let clock = parts.controller.add_module(&phase::PHASE_TRIGGER).unwrap();
-    parts
-        .controller
-        .connect_ports(
-            ramp,
-            output!(phase::PHASE, "phase"),
-            clock,
-            input!(phase::PHASE_TRIGGER, "phase"),
-        )
-        .unwrap();
     let module = parts.controller.add_module(kind).unwrap();
     parts
         .controller
-        .connect_ports(clock, output!(phase::PHASE_TRIGGER, "trigger"), module, trigger)
+        .connect_ports(ramp, output!(phase::PHASE, "trigger"), module, trigger)
         .unwrap();
     if modulate_seed {
         let amount = source(&mut parts.controller, 1.0);

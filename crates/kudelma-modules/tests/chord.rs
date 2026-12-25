@@ -687,19 +687,11 @@ fn major_then_minor(parts: &mut EngineParts, multiply: f32) {
         .unwrap();
     let times = c.add_module(&phase::SCALE).unwrap();
     c.set(times, param!(phase::SCALE, "multiply"), multiply).unwrap();
-    let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
     c.connect_ports(
         times,
-        output!(phase::SCALE, "phase"),
-        trigger,
-        input!(phase::PHASE_TRIGGER, "phase"),
-    )
-    .unwrap();
-    c.connect_ports(
-        trigger,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
 }

@@ -44,6 +44,9 @@ const PARAMS: [ParamSpec; CONTROLS + 2] = {
     let seed = seed_param(
         "Picks the noise of the hair and how the hand drifts. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke.",
     );
+    // Every instrument is held back, and so the module is. String Section
+    // offers them all.
+    let a = a.held_back(&[0, 1, 2, 3, 4, 5]);
     let vibrato = ParamSpec {
         name: "vibrato",
         label: "Vibrato",

@@ -46,7 +46,7 @@ fn noise(mode: OutputSafety, gain: f32) -> (EngineParts, ModuleId) {
     let scale = c.add_module(&level::SCALE).unwrap();
     c.connect_ports(noise, output!(osc::NOISE, "out"), scale, input!(level::SCALE, "in"))
         .unwrap();
-    set_wide(c, scale, param!(level::SCALE, "factor"), gain);
+    set_wide(c, scale, param!(level::SCALE, "depth"), gain);
     play(&mut parts, scale, output!(level::SCALE, "out"));
     parts.controller.commit().unwrap();
     (parts, scale)
@@ -96,25 +96,17 @@ fn full_scale_noise_is_held_under_the_ceiling() {
 fn each_mode_adds_its_latency() {
     for sample_rate in [44_100.0, 48_000.0] {
         for mode in MODES {
-            // A trigger once per cycle of a Phase at 5 octaves below middle C,
+            // A trigger once per cycle of a Phase Generator at 5 octaves below middle C,
             // scaled to 0.5: impulses under the ceiling.
             let mut parts = engine(mode, sample_rate);
             let c = &mut parts.controller;
             let phase = c.add_module(&phase::PHASE).unwrap();
-            let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
             let scale = c.add_module(&level::SCALE).unwrap();
             c.set(phase, param!(phase::PHASE, "octave"), -5.0).unwrap();
-            c.set(scale, param!(level::SCALE, "factor"), 0.5).unwrap();
+            c.set(scale, param!(level::SCALE, "depth"), 0.5).unwrap();
             c.connect_ports(
                 phase,
-                output!(phase::PHASE, "phase"),
-                trigger,
-                input!(phase::PHASE_TRIGGER, "phase"),
-            )
-            .unwrap();
-            c.connect_ports(
-                trigger,
-                output!(phase::PHASE_TRIGGER, "trigger"),
+                output!(phase::PHASE, "trigger"),
                 scale,
                 input!(level::SCALE, "in"),
             )
@@ -396,7 +388,7 @@ fn a_runaway_loop_raises_the_clipped_warning() {
         c.set(shift, param!(level::SCALE, "offset"), 1.0).unwrap();
         c.set_range(scale, 0, kudelma_core::ParamRange::new(-10.0, 10.0))
             .unwrap();
-        c.set(scale, param!(level::SCALE, "factor"), 10.0).unwrap();
+        c.set(scale, param!(level::SCALE, "depth"), 10.0).unwrap();
         c.connect_ports(shift, output!(level::SCALE, "out"), scale, input!(level::SCALE, "in"))
             .unwrap();
         c.connect_ports(scale, output!(level::SCALE, "out"), shift, input!(level::SCALE, "in"))

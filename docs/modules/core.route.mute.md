@@ -44,7 +44,7 @@ Silences a signal while its button is on, with a fade out and a fade in so it ne
 
 ## When to use it
 
-Use it to silence a part on stage without a click. The button mutes by hand. While a cable is in the **Mute gate**, the gate decides instead: high mutes and low plays, so a sequencer or an LFO can mute on time. Pull the cable and the button decides again, as with Transport's **Run**.
+Use it to silence a part on stage without a click. The button mutes by hand. While a cable is in the **Mute gate**, the gate decides instead: high mutes and low plays, so a sequencer or an LFO can mute on time. The button then shows whether the gate mutes now, and takes no press. Pull the cable and the button decides again, as with Transport's **Run**.
 
 **Fade out** and **Fade in** set each direction on its own, from 0 to 30 s. Both are 5 ms by default, long enough that nothing clicks and short enough to sound instant. Set a quick fade out and a long fade in for a cut that swells back. The gain follows a quarter sine, so a fade in is heard at once and ends with no corner. A change part way through a fade turns back from where it is, with no jump. At 0 the change is instant and clicks on audio, which suits chopping a signal with a fast gate. While the signal is fully muted, the output is exactly 0.
 

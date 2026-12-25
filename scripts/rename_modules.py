@@ -18,7 +18,9 @@ What it does, in order:
    new one, as when a module was renamed twice before release),
    and every new ID's prefix is a category slug.
 2. With --apply, moves each help page `docs/modules/<old>.md` to `<new>.md`
-   with `git mv`, so its hand-written notes move with it. A page whose new
+   with `git mv`, so its hand-written notes move with it, and each icon
+   `crates/kudelma-style/icons/<old>.svg` and site example
+   `site/examples/<old>.ron` the same way. A file whose new
    name is already taken is reported and left. Run `mise run help-pages`
    afterwards.
 3. Replaces every old ID, as a whole word, in the tracked text files. Frozen
@@ -50,6 +52,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAPPING = os.path.join(ROOT, "scripts", "rename-modules.json")
 CATEGORY_SOURCE = os.path.join(ROOT, "crates", "kudelma-core", "src", "descriptor", "category.rs")
 DESCRIPTORS = "crates/kudelma-modules/src/"
+# The files named after a module's ID, which move with it.
+NAMED_FILES = ("docs/modules/{}.md", "crates/kudelma-style/icons/{}.svg", "site/examples/{}.ron")
 
 # A module ID token: `core.` and two parts of lowercase letters, digits, `-`, `_`.
 ID_TOKEN = re.compile(r"(?<![A-Za-z0-9_.-])core\.([a-z0-9_-]+)\.([a-z0-9_-]+)(?![A-Za-z0-9_-])")
@@ -210,19 +214,20 @@ def unknown_prefixes(text, path, mapping):
     return found
 
 
-def help_page_moves(mapping, root=ROOT):
-    """The (old, new) help page paths whose old page exists, and the pages that cannot move.
+def named_file_moves(mapping, root=ROOT):
+    """The (old, new) paths of the help pages, icons, and site examples that exist, and those that cannot move.
 
-    A page cannot move when its new name is already taken.
+    A file cannot move when its new name is already taken.
     """
     moves, blocked = [], []
     for old, new in mapping["ids"].items():
-        src, dst = f"docs/modules/{old}.md", f"docs/modules/{new}.md"
-        if os.path.exists(os.path.join(root, src)):
-            if os.path.exists(os.path.join(root, dst)):
-                blocked.append(f"{src}: {dst} already exists")
-            else:
-                moves.append((src, dst))
+        for name in NAMED_FILES:
+            src, dst = name.format(old), name.format(new)
+            if os.path.exists(os.path.join(root, src)):
+                if os.path.exists(os.path.join(root, dst)):
+                    blocked.append(f"{src}: {dst} already exists")
+                else:
+                    moves.append((src, dst))
     return moves, blocked
 
 
@@ -256,7 +261,7 @@ def run(apply, mapping, root=ROOT, out=sys.stdout):
             print("mapping: " + p, file=out)
         return 2
 
-    moves, blocked = help_page_moves(mapping, root)
+    moves, blocked = named_file_moves(mapping, root)
     for src, dst in moves:
         print(f"move: {src} -> {dst}", file=out)
         if apply:
@@ -299,7 +304,7 @@ def run(apply, mapping, root=ROOT, out=sys.stdout):
     left.extend(old_ids_elsewhere(mapping, pattern, read, root))
     fmt_failed = apply and not format_rust(root)
 
-    print(f"{len(moves)} help pages to move, {total_ids} IDs and {total_categories} categories to change.", file=out)
+    print(f"{len(moves)} named files to move, {total_ids} IDs and {total_categories} categories to change.", file=out)
     for path in approval:
         print(f"needs approval, not written: {path} names an old ID", file=out)
     status = 0
@@ -307,7 +312,7 @@ def run(apply, mapping, root=ROOT, out=sys.stdout):
         print("guard: cargo fmt --all failed; run it by hand", file=out)
         status = 1
     for line in blocked:
-        print("guard: help page not moved: " + line, file=out)
+        print("guard: file not moved: " + line, file=out)
         status = 1
     for line in left:
         print("guard: old ID left: " + line, file=out)

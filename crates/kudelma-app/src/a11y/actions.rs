@@ -106,30 +106,6 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         Some((_, next)) if part == ControlPart::Second && next != second => set(part, next),
         _ => Vec::new(),
     };
-    // The events that set a part to the number a screen reader sent. NaN has
-    // no place on a control, and clamping would pass it on. A number in the
-    // parameter's units goes in as it is, since its place on the control rounds.
-    // `stop` is where a range handle stops, and takes the other handle's exact
-    // value: two values can share a place, so a place cannot say which is meant.
-    let set_sent = |widget: usize, part: ControlPart, spec: Option<&kudelma_core::ParamSpec>, stop: Option<Stop>| {
-        let Some(number) = request.number.filter(|v| !v.is_nan()).map(|v| v as f32) else {
-            return Vec::new();
-        };
-        vec![match spec {
-            Some(spec) => CanvasEvent::SetValue {
-                module,
-                widget,
-                value: spec.clamp(stop.map_or(number, |stop| stop.limit(number))),
-                part,
-            },
-            None => CanvasEvent::SetControl {
-                module,
-                widget,
-                position: number.clamp(0.0, 1.0),
-                part,
-            },
-        }]
-    };
     let one_number = matches!(
         detail.kind,
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. }
@@ -143,65 +119,8 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         let (own, others) = if high { (second, main) } else { (main, second) };
         range.then(|| Stop::at(other, own, others, high))
     };
-    // A handle's axis is its knob twin's: an arrow there, a value in the
-    // twin's units (module-faces.md, A face as a panel widget; ADR-0055).
     if let Piece::Axis(n) = piece {
-        let Some((twin, second)) = super::tree::face_axes(&detail.kind)
-            .get(n)
-            .map(|axis| (axis.twin, axis.second))
-        else {
-            return Vec::new();
-        };
-        let (Some(twin_widget), Some(twin_detail)) = (
-            snapshot
-                .tile(module)
-                .and_then(|t| t.widgets.get(twin))
-                .filter(|w| !w.hidden),
-            ids.detail(module, twin),
-        ) else {
-            return Vec::new();
-        };
-        // The piece of the twin the axis moves: a range's high is its
-        // second value.
-        let part = if second { ControlPart::Second } else { ControlPart::Main };
-        let (low, high) = (
-            twin_widget.position,
-            twin_widget.second.as_ref().map_or(0.0, |second| second.position),
-        );
-        let position = if second { high } else { low };
-        let set_twin = |position: f32| {
-            vec![CanvasEvent::SetControl {
-                module,
-                widget: twin,
-                position,
-                part,
-            }]
-        };
-        let up = request.action == Action::Increment;
-        return match request.action {
-            Action::Increment | Action::Decrement => {
-                let next = match &twin_detail.kind {
-                    WidgetViewKind::Range { .. } => {
-                        let (low, high) = kudelma_canvas::range_piece_step(part, low, high, up, false);
-                        Some(if second { high } else { low })
-                    }
-                    kind => arrow_step(kind, ControlPart::Main, position, 0.0, up, false).map(|(next, _)| next),
-                };
-                match next {
-                    Some(next) if next != position => set_twin(next),
-                    _ => Vec::new(),
-                }
-            }
-            Action::SetValue => {
-                let spec = if second {
-                    twin_detail.second.as_ref()
-                } else {
-                    twin_detail.main.as_ref()
-                };
-                set_sent(twin, part, spec, None)
-            }
-            _ => Vec::new(),
-        };
+        return axis_events(snapshot, ids, (module, detail), n, request);
     }
     match (request.action, piece) {
         (Action::Increment | Action::Decrement, Piece::Whole)
@@ -210,7 +129,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
             step(ControlPart::Main, request.action == Action::Increment)
         }
         (Action::SetValue, Piece::Whole) if one_number => {
-            set_sent(index, ControlPart::Main, detail.main.as_ref(), None)
+            sent_events(module, index, ControlPart::Main, detail.main.as_ref(), None, request)
         }
         (Action::Increment | Action::Decrement, Piece::Main | Piece::Second) if two_numbers => {
             let part = if piece == Piece::Main {
@@ -223,13 +142,27 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         // A range's handles do not pass each other: each stops at the
         // other, from the side it is on now. A typed value can leave low
         // above high, and then low stays above.
-        (Action::SetValue, Piece::Main) if two_numbers => {
-            set_sent(index, ControlPart::Main, detail.main.as_ref(), stops(false))
-        }
-        (Action::SetValue, Piece::Second) if two_numbers => {
-            set_sent(index, ControlPart::Second, detail.second.as_ref(), stops(true))
-        }
-        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle { .. }) => {
+        (Action::SetValue, Piece::Main) if two_numbers => sent_events(
+            module,
+            index,
+            ControlPart::Main,
+            detail.main.as_ref(),
+            stops(false),
+            request,
+        ),
+        (Action::SetValue, Piece::Second) if two_numbers => sent_events(
+            module,
+            index,
+            ControlPart::Second,
+            detail.second.as_ref(),
+            stops(true),
+            request,
+        ),
+        // One a cable decides over takes no press (panel-widgets.md, A
+        // toggle a cable drives).
+        (Action::Click, Piece::Whole)
+            if matches!(detail.kind, WidgetViewKind::Toggle { .. }) && widget.driven.is_none() =>
+        {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
         (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {
@@ -249,6 +182,106 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
             }
             _ => Vec::new(),
         },
+        _ => Vec::new(),
+    }
+}
+
+/// The events that set a part to the number a screen reader sent. NaN has
+/// no place on a control, and clamping would pass it on. A number in the
+/// parameter's units goes in as it is, since its place on the control rounds.
+/// `stop` is where a range handle stops, and takes the other handle's exact
+/// value: two values can share a place, so a place cannot say which is meant.
+fn sent_events(
+    module: u32,
+    widget: usize,
+    part: ControlPart,
+    spec: Option<&kudelma_core::ParamSpec>,
+    stop: Option<Stop>,
+    request: CanvasRequest<'_>,
+) -> Vec<CanvasEvent> {
+    let Some(number) = request.number.filter(|v| !v.is_nan()).map(|v| v as f32) else {
+        return Vec::new();
+    };
+    vec![match spec {
+        Some(spec) => CanvasEvent::SetValue {
+            module,
+            widget,
+            value: spec.clamp(stop.map_or(number, |stop| stop.limit(number))),
+            part,
+        },
+        None => CanvasEvent::SetControl {
+            module,
+            widget,
+            position: number.clamp(0.0, 1.0),
+            part,
+        },
+    }]
+}
+
+/// The events for a request on axis `n` of a face's handle. The axis is its
+/// knob twin's: an arrow there, a value in the twin's units
+/// (module-faces.md, A face as a panel widget; ADR-0055).
+fn axis_events(
+    snapshot: &UiSnapshot,
+    ids: &WidgetIds,
+    (module, detail): (u32, &super::tree::Detail),
+    n: usize,
+    request: CanvasRequest<'_>,
+) -> Vec<CanvasEvent> {
+    let Some((twin, second)) = super::tree::face_axes(&detail.kind)
+        .get(n)
+        .map(|axis| (axis.twin, axis.second))
+    else {
+        return Vec::new();
+    };
+    let (Some(twin_widget), Some(twin_detail)) = (
+        snapshot
+            .tile(module)
+            .and_then(|t| t.widgets.get(twin))
+            .filter(|w| !w.hidden),
+        ids.detail(module, twin),
+    ) else {
+        return Vec::new();
+    };
+    // The piece of the twin the axis moves: a range's high is its
+    // second value.
+    let part = if second { ControlPart::Second } else { ControlPart::Main };
+    let (low, high) = (
+        twin_widget.position,
+        twin_widget.second.as_ref().map_or(0.0, |second| second.position),
+    );
+    let position = if second { high } else { low };
+    let set_twin = |position: f32| {
+        vec![CanvasEvent::SetControl {
+            module,
+            widget: twin,
+            position,
+            part,
+        }]
+    };
+    let up = request.action == Action::Increment;
+    match request.action {
+        Action::Increment | Action::Decrement => {
+            let next = match &twin_detail.kind {
+                WidgetViewKind::Range { .. } => {
+                    let (low, high) = kudelma_canvas::range_piece_step(part, low, high, up, false);
+                    Some(if second { high } else { low })
+                }
+                kind => arrow_step(kind, ControlPart::Main, position, 0.0, up, false).map(|(next, _)| next),
+            };
+            match next {
+                Some(next) if next != position => set_twin(next),
+                _ => Vec::new(),
+            }
+        }
+        Action::SetValue => {
+            let spec = if second {
+                twin_detail.second.as_ref()
+            } else {
+                twin_detail.main.as_ref()
+            };
+            sent_events(module, twin, part, spec, None, request)
+        }
         _ => Vec::new(),
     }
 }
@@ -340,6 +373,8 @@ fn cell_events(
     let (form, cell) = (shows.form(lane_view.form), shows.cell(lane_view.form, *cell));
     let values = matches!(form, LaneForm::Values | LaneForm::Both);
     let gate = matches!(form, LaneForm::Gates | LaneForm::Both);
+    // A bar's number is its decibels, and a step one of them.
+    let bars = cells.data.is_bars();
     let edit = match request.action {
         Action::Click if gate => GridEdit::Set {
             lane,
@@ -347,7 +382,12 @@ fn cell_events(
             on: !cell.on,
         },
         Action::Increment | Action::Decrement if values => {
-            let value = shows.stepped(cell.value, request.action == Action::Increment);
+            let up = request.action == Action::Increment;
+            let value = if bars {
+                kudelma_canvas::bar_step(cell.value, up)
+            } else {
+                shows.stepped(cell.value, up)
+            };
             if value == cell.value {
                 return Vec::new();
             }
@@ -358,7 +398,11 @@ fn cell_events(
             Some(number) => GridEdit::Value {
                 lane,
                 step,
-                value: shows.from_number(number),
+                value: if bars {
+                    kudelma_canvas::bar_height_at(number as f32)
+                } else {
+                    shows.from_number(number)
+                },
             },
             None => return Vec::new(),
         },

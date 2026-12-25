@@ -22,6 +22,7 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | unipolar | The bent phase, from 0 to 1. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires at the start of each cycle. |
 
 ## Parameters
 
@@ -39,6 +40,7 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 - Knob: **Amount** (`amount`)
 - Readout: **At 0.25** (`quarter`): The output where the input is a quarter through its cycle.
 - Readout: **At 0.75** (`three_quarters`): The output where the input is three quarters through its cycle.
+- Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -56,7 +58,7 @@ At 0 it changes nothing. The knob's ends make the fastest part 8 times as fast.
 
 **At 0.25** and **At 0.75** say in numbers where the curve is. With **Amount** at 0 they show 0.25 and 0.75.
 
-A [Phase Trigger](core.phase.trigger.md) after it fires at the same moment as before it. This holds while **Amount** stands still. Moving it quickly moves the phase, and that can look like a wrap.
+**Trigger** fires at the start of each cycle, at the same moment as before the bend. Turning **Amount** never fires it.
 
 Two of them with opposite amounts undo each other, for Bend and S-curve.
 

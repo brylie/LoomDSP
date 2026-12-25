@@ -4,8 +4,9 @@
 use super::ramp;
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    display_index, input_index, output_index, param_index,
 };
 
 /// `core.route.mute` (MT-ROUTE-03): silences a signal while its button is on,
@@ -87,11 +88,23 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Mute::new(config))),
     panel: Panel::new(11, 3, &[
-            Widget::toggle(0, 0, "mute").lettered("Mute").wide(5).high(3),
+            Widget::toggle(0, 0, "mute").lettered("Mute").wide(5).high(3).driven_by("gate", "muted"),
             Widget::knob(5, 0, "fade_out"),
             Widget::knob(8, 0, "fade_in"),
         ]),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "muted",
+        label: "Muted",
+        description: "On while the signal is muted, by the button or by the gate.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 1.0,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
@@ -125,6 +138,8 @@ pub(super) struct Mute {
     /// fade. It moves in a straight line; the gain is `sin(progress × π/2)`.
     progress: f32,
     gate: GateReader,
+    /// Whether the last frame muted, for the `muted` display.
+    muted: bool,
     /// False until the first call, which sets the gain at once, so a Mute
     /// that starts muted, by its button or by a gate high from the start, is
     /// silent from its first frame (live patching, rule 7).
@@ -136,6 +151,7 @@ impl Mute {
     pub(super) const MUTE: usize = param_index!(MUTE, "mute");
     pub(super) const FADE_OUT: usize = param_index!(MUTE, "fade_out");
     pub(super) const FADE_IN: usize = param_index!(MUTE, "fade_in");
+    const MUTED: usize = display_index!(MUTE, "muted");
     const IN: usize = input_index!(MUTE, "in");
     const GATE: usize = input_index!(MUTE, "gate");
     const OUT: usize = output_index!(MUTE, "out");
@@ -148,6 +164,7 @@ impl Mute {
             fade_in: 0.005,
             progress: 1.0,
             gate: GateReader::new(),
+            muted: false,
             started: false,
             sample_rate: config.sample_rate,
         }
@@ -181,6 +198,7 @@ impl Module for Mute {
             } else {
                 mute_param.map_or(i, self.mute, |v| v >= 0.5)
             };
+            self.muted = muted;
             let target = if muted { 0.0 } else { 1.0 };
             if !self.started {
                 self.started = true;
@@ -203,6 +221,12 @@ impl Module for Mute {
             // leak as NaN.
             out[i] = if gain > 0.0 { input[i] * gain } else { 0.0 };
         }
+    }
+
+    /// What decides now: the gate while a cable is in it, and the button
+    /// otherwise.
+    fn displays(&self, values: &mut [f32]) {
+        values[Self::MUTED] = f32::from(u8::from(self.muted));
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

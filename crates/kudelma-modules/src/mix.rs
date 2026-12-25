@@ -570,8 +570,8 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         }
         .smooth(0.005),
         ParamSpec {
-            name: "law",
-            label: "Law",
+            name: "curve",
+            label: "Curve",
             description: "How the two signals share the mix: equal power, or linear.",
             min: 0.0,
             max: 1.0,
@@ -596,7 +596,7 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         11,
         6,
         &[
-            Widget::select(2, 0, "law").wide(7),
+            Widget::select(2, 0, "curve").wide(7),
             Widget::fader_horizontal(0, 3, "mix").wide(11),
         ],
     ),
@@ -613,7 +613,7 @@ struct Crossfade {
 
 impl Crossfade {
     const MIX: usize = param_index!(CROSSFADE, "mix");
-    const LAW: usize = param_index!(CROSSFADE, "law");
+    const LAW: usize = param_index!(CROSSFADE, "curve");
 }
 
 impl Module for Crossfade {
@@ -683,11 +683,11 @@ pub(crate) const fn stereo_port(
     }
 }
 
-/// `core.mix.join`: combines two mono signals into one stereo cable.
+/// `core.mix.stereo-join`: combines two mono signals into one stereo cable.
 pub static JOIN: ModuleDescriptor = ModuleDescriptor {
-    id: "core.mix.join",
+    id: "core.mix.stereo-join",
     version: 1,
-    name: "Join",
+    name: "Stereo Join",
     category: "Mix",
     family: kudelma_core::Family::LevelAndRouting,
     description: "Combines two signals into a stereo cable.",
@@ -733,11 +733,11 @@ impl Module for Join {
     }
 }
 
-/// `core.mix.split`: separates the sides of a stereo cable.
+/// `core.mix.stereo-split`: separates the sides of a stereo cable.
 pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
-    id: "core.mix.split",
+    id: "core.mix.stereo-split",
     version: 1,
-    name: "Split",
+    name: "Stereo Split",
     category: "Mix",
     family: kudelma_core::Family::LevelAndRouting,
     description: "Separates a stereo cable into its two sides.",

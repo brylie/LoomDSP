@@ -89,11 +89,11 @@ A module's display values (the lights and step positions of [panels](panels.md#d
 
 A module's name and one-line summary are the first text a user meets: in the browser, hover text, the inspector, and help. They speak to a musician.
 
-1. **Names are Title Case.** Every major word starts with a capital, including the part after a hyphen: All-Pass, One-Pole, 1-Sample Delay, Phase Wrap and Fold, Sample and Hold. Short joining words (and, or, of, the, a, to, in) stay lower case unless they come first. Acronyms keep their capitals (SVF, LFO, MIDI). *Why:* one rule, so names read as names and sort predictably.
+1. **Names are Title Case.** Every major word starts with a capital, including the part after a hyphen: Diffuser, Gentle Filter, 1-Sample Delay, Phase Wrap and Fold, Sample and Hold. Short joining words (and, or, of, the, a, to, in) stay lower case unless they come first. Acronyms keep their capitals (Multimode Filter, LFO, MIDI). *Why:* one rule, so names read as names and sort predictably.
 2. **The kind of value comes first in a name.** Constant, Level Constant, Pitch Constant. *Why:* parentheses read as an afterthought, and "Level Constant" says what it makes.
 3. **A summary is at most two sentences, and the first says what the module does for the user.** "A filter that keeps the low, band, high, or notch part of a sound", not "State variable filter (trapezoidal integration)". *Why:* the summary shows in a tooltip and the browser's description line.
 4. **No internal method names, no requirement IDs, no claims of sound quality** in a summary or any descriptor text. How it is built (polyBLEP, trapezoidal integration, cubic interpolation) goes in the hand-written notes, with an explainer link where a term needs one. Words like warm, rich, classic, pristine, or ideal are left out: the user can hear the sound. *Why:* the plain style in AGENTS.md, and readers with English as a second language.
-5. **A choice parameter's range is its choices,** such as "ADSR or AD", in help and the generated pages. A parameter with several control ranges gives its full range, then the control ranges as their own sentence.
+5. **A choice parameter's range is its choices,** such as "ADSR or AD", in help and the generated pages. It leaves out [choices held back](panels.md#choices-held-back). A parameter with several control ranges gives its full range, then the control ranges as their own sentence.
 6. **Hand-written notes follow the same style:** short sentences, plain words, facts that match the code, and module names as they are now.
 
 ### Acceptance criteria: module names and summaries
@@ -152,11 +152,22 @@ The table, in family order. It matches `CATEGORIES`.
 | Control | `control` | Interface | A control played by hand, and stored scenes. |
 | Structure | `struct` | Interface | The ports and parts of a sub-patch. |
 
+### Module names
+
+A module's name follows [ADR-0104](../adr/0104-module-names-say-what-a-player-hears-or-does.md), and its ID follows its name.
+
+- **A name says what the player hears or does.** Where no plain word does, it uses the word modular players know, as Slew does.
+- **Two modules never share a word that means two things.** "Scale" is for musical scales, so the module that scales a signal is Depth and Offset.
+- **The word a textbook uses stands in the description,** so a search for "Melody Chain" finds Melody Chain.
+- **An input is `clock` when the module takes its timing from the pulses,** as a sequencer does. An input that moves a position on, or makes one thing happen, is `trigger`, as on Counter and Selector.
+- **A renamed module keeps its random numbers.** It states the name its streams were first drawn for (`Streams::first_named`). *Why:* a new name must not change how a patch sounds.
+
 ### Acceptance criteria: module IDs and categories
 
 - [x] Every built-in module ID's prefix is a slug in `CATEGORIES`, its `category` is that slug's name, its `family` is that slug's family, and its name is lowercase words joined by hyphens (test over the registry).
 - [x] Category names and slugs are unique, and every family holds at least one category (test).
 - [x] The rename mapping's category table matches `CATEGORIES` (test in `scripts/tests`).
+- [x] A renamed random module draws the numbers of its first name (`a_renamed_module_keeps_its_random_numbers`).
 
 ## Levels and saved values
 
@@ -173,8 +184,8 @@ For the parameters of modules a player can add, the label says what the control 
 | **Gain** | dB | a linear factor, with the decibel mapping | A fixed trim on a signal that passes through: Amplifier, Audio In. An EQ band's boost or cut ("Low gain") is a number of dB, saved as dB. |
 | **Level** | dB | a linear factor, with the decibel mapping; dB on Level Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Level Constant. |
 | **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because Dynamics' make-up gain can be set by hand here, and Auto make-up stops at +24 dB too. |
-| **Factor** | a plain number, which may be negative | the number | A multiplier: Factor and Offset, Sum, Dynamics' Factor output. |
-| **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, All-Pass. |
+| **Factor** | a plain number, which may be negative | the number | A multiplier: Sum, Hold, Dynamics' Factor output. Depth and Offset's is Depth, as its name says. |
+| **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, Diffuser. |
 | **Drive** | 0 to 1; the text may show the gain in dB | 0 to 1 | How hard a signal is pushed into a curve. |
 | **Mix** | a share | 0 to 1 | The share of the processed signal. |
 
