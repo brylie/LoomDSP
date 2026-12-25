@@ -73,7 +73,7 @@ The face shows what rings: a tube that hangs by one end, or a bowl on its foot. 
 
 ## Example patch
 
-Tubular bells, slow. A Markov melody plays them, and their pairs beat at 1.5 Hz.
+Tubular bells, slow. A Melody Chain melody plays them, and their pairs beat at 1.5 Hz.
 
 ```ron example
 Patch(
@@ -81,7 +81,7 @@ Patch(
     metadata: Metadata(name: "Slow Bells"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 60.0}),
-        PatchModule(id: 2, kind: "core.seq.markov@1"),
+        PatchModule(id: 2, kind: "core.seq.melody-chain@1"),
         PatchModule(id: 3, kind: "core.acoustic.bells@1", params: {"instrument": "Tubular bells", "beats": 1.5}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
     ],
@@ -97,4 +97,4 @@ Patch(
 
 - [How struck things ring](../learn/how-struck-things-ring.md): why a bar, a bell, and a skin sound as they do.
 - [Bars](core.acoustic.bars.md): the marimba, the vibraphone, the kalimba, and more.
-- [Modal Resonator](core.osc.modal.md)
+- [Resonant Body](core.acoustic.resonant-body.md)
