@@ -148,6 +148,7 @@ pub(crate) fn band_terms(
         | FaceDraw::Bar(_)
         | FaceDraw::Lamps(_)
         | FaceDraw::Voices(_)
+        | FaceDraw::Fan(_)
         | FaceDraw::Transfer(_)
         | FaceDraw::Waveform(_)
         | FaceDraw::TimeTrace(_)

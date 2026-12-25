@@ -9,9 +9,9 @@ use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{GateReader, hold_finite};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
-    input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
+    SignalType, Widget, display_index, input_index, output_index, param_index,
 };
 use kudelma_dsp::random::Drift;
 use kudelma_rt::Smoothed;
@@ -444,24 +444,137 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
         options: ParamOptions::DEFAULT,
     }
     .integer()],
-    role: ModuleRole::Dsp(|_| Box::new(Split { first: 1 })),
-    panel: Panel::new(5, 3, &[Widget::number(0, 0, "first")]).beside_ports(),
-    displays: &[],
+    role: ModuleRole::Dsp(|_| Box::new(Split::new())),
+    panel: Panel::new(
+        12,
+        7,
+        &[
+            // It takes its place from the outputs, so it stands with First
+            // here, where it does not push that row off its centre.
+            Widget::face(4, 0, 0, 0, &SPLIT_FACE),
+            Widget::number(4, 0, "first"),
+            Widget::readout_text(0, 4, 12, "voices", split_text).high(3).in_well(2),
+        ],
+    )
+    .beside_ports(),
+    displays: &[
+        DisplaySpec {
+            name: "first",
+            label: "First voice",
+            description: "The voice on Out 1 now, counted from 1.",
+            kind: DisplayKind::Level,
+            range: VOICE_RANGE,
+            text: None,
+        },
+        DisplaySpec {
+            name: "voices",
+            label: "Voices in",
+            description: "How many voices the cable into In carries. It is 1 with no cable.",
+            kind: DisplayKind::Level,
+            range: VOICE_RANGE,
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
 };
 
-/// State for `core.voice.split`: only the knob's `first`.
+/// How many outputs Voice split has.
+pub const SPLIT_OUTPUTS: usize = 8;
+
+/// The voice that output `output`, from 0, carries, counted from 1, when
+/// `out1` carries voice `first` and the cable has `voices`: what
+/// [`SPLIT`] sends and what its lamps say. `None` past the last voice.
+pub fn split_voice(first: usize, voices: usize, output: usize) -> Option<usize> {
+    let voice = first.max(1).saturating_add(output);
+    (voice <= voices).then_some(voice)
+}
+
+/// The range of a display that is a voice's number or a number of voices.
+const VOICE_RANGE: DisplayRange = DisplayRange {
+    min: 1.0,
+    max: kudelma_dsp::voice::MAX_VOICES as f32,
+    unit: "",
+    format: DisplayFormat::Number { decimals: 0 },
+};
+
+/// Voice Split's face: beside each output, the number of the voice it
+/// carries (module-faces.md, Voice numbers in the lamps).
+static SPLIT_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    kind: kudelma_core::FaceKind::Lamps,
+    handles: &[],
+    reads: &["first", "voices"],
+    mode: None,
+    draws: kudelma_core::FaceDraw::Lamps(kudelma_core::LampsDraw {
+        outputs: true,
+        first: 0,
+        cells: kudelma_core::LampCells::Voices(SPLIT_OUTPUTS),
+        lit: kudelma_core::LampLit::Voices {
+            first: "first",
+            count: "voices",
+        },
+        fade: None,
+        noun: "voices",
+        words: kudelma_core::LampWords::Voices,
+        off: None,
+        names: true,
+    }),
+};
+
+/// `count` whole numbers from `first` in words: "3", "3 and 4", "3 to 6".
+pub fn run_words(first: usize, count: usize) -> String {
+    let last = first + count.max(1) - 1;
+    match count {
+        0 | 1 => first.to_string(),
+        2 => format!("{first} and {last}"),
+        _ => format!("{first} to {last}"),
+    }
+}
+
+/// The first voice and the number of voices that Voice Split shows, or `None`
+/// before its first reading.
+fn shown_split(read: &kudelma_core::PanelRead<'_>) -> Option<(usize, usize)> {
+    let whole = |index: usize| read.displays.get(index).map(|value| value.round().max(0.0) as usize);
+    whole(Split::SHOWN_FIRST)
+        .zip(whole(Split::SHOWN_VOICES))
+        .filter(|(first, voices)| *first > 0 && *voices > 0)
+}
+
+/// The two lines in Voice Split's well: how many voices come in, "In: 4
+/// voices", and which outputs carry which, "Out 1 and 2 carry 3 and 4".
+fn split_text(read: &kudelma_core::PanelRead<'_>) -> String {
+    let Some((first, voices)) = shown_split(read) else {
+        return String::new();
+    };
+    let carried = (0..SPLIT_OUTPUTS)
+        .filter(|&output| split_voice(first, voices, output).is_some())
+        .count();
+    let s = if voices == 1 { "" } else { "s" };
+    let carried = match carried {
+        0 => "No voice on any output".to_string(),
+        1 => format!("Out 1 carries {first}"),
+        _ => format!("Out {} carry {}", run_words(1, carried), run_words(first, carried)),
+    };
+    format!("In: {voices} voice{s}\n{carried}")
+}
+
+/// State for `core.voice.split`: the knob's `first`, and what it shows.
 #[derive(Clone)]
 struct Split {
     /// The voice on `out1`, from 1.
     first: usize,
+    /// The one used on the last frame, which an assignment can move.
+    used: usize,
+    /// How many voices the cable into `in` carries.
+    voices: usize,
 }
 
 impl Split {
     const IN: usize = input_index!(SPLIT, "in");
     const FIRST: usize = param_index!(SPLIT, "first");
-    const OUTS: [usize; 8] = [
+    const SHOWN_FIRST: usize = display_index!(SPLIT, "first");
+    const SHOWN_VOICES: usize = display_index!(SPLIT, "voices");
+    const OUTS: [usize; SPLIT_OUTPUTS] = [
         output_index!(SPLIT, "out1"),
         output_index!(SPLIT, "out2"),
         output_index!(SPLIT, "out3"),
@@ -478,6 +591,15 @@ impl Split {
         _ => panic!("Voice split's `in` has a fixed-value default"),
     };
 
+    /// At the parameter's default, with no cable.
+    fn new() -> Self {
+        Self {
+            first: 1,
+            used: 1,
+            voices: 1,
+        }
+    }
+
     /// A value of `first` as a whole voice number from 1 to 16.
     fn first_from(value: f32) -> usize {
         value.round().clamp(1.0, kudelma_dsp::voice::MAX_VOICES as f32) as usize
@@ -485,21 +607,22 @@ impl Split {
 }
 
 impl Module for Split {
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        kudelma_core::copy_state(self, other)
+    }
+
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         // Checked before any `voice_input` call, which fans a one-voice cable
         // out to every voice: a mono cable is voice 1 only.
         let voices = io.input_width(Self::IN).voices;
+        self.voices = voices;
         let first = io.param(Self::FIRST);
         for frame in 0..io.frames() {
-            let start = first.map_or(frame, self.first, Self::first_from).saturating_sub(1);
+            self.used = first.map_or(frame, self.first, Self::first_from);
             for (k, &port) in Self::OUTS.iter().enumerate() {
-                let voice = start.saturating_add(k);
+                let voice = split_voice(self.used, voices, k);
                 for side in 0..io.output_width(port).sides {
-                    let value = if voice < voices {
-                        io.voice_input(Self::IN, voice, side)[frame]
-                    } else {
-                        Self::DEFAULT
-                    };
+                    let value = voice.map_or(Self::DEFAULT, |voice| io.voice_input(Self::IN, voice - 1, side)[frame]);
                     io.voice_output(port, 0, side)[frame] = value;
                 }
             }
@@ -510,6 +633,11 @@ impl Module for Split {
         if index == Self::FIRST {
             self.first = Self::first_from(value);
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[Self::SHOWN_FIRST] = self.used as f32;
+        values[Self::SHOWN_VOICES] = self.voices as f32;
     }
 }
 
@@ -612,17 +740,47 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Spread::new(config))),
     panel: Panel::new(
         12,
-        3,
+        8,
         &[
-            Widget::select(0, 0, "mode"),
-            Widget::knob(6, 0, "amount"),
-            Widget::knob(9, 0, "drift"),
+            Widget::face(0, 0, 12, 5, &SPREAD_FACE),
+            Widget::select(0, 5, "mode"),
+            Widget::knob(6, 5, "amount"),
+            Widget::knob(9, 5, "drift"),
         ],
     ),
     displays: &[],
     data: &[],
     roles: &[],
 };
+
+/// Voice Spread's face: a dot for each voice, at the offset it gets, and a
+/// handle on Amount (module-faces.md, The voice fan).
+static SPREAD_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    kind: kudelma_core::FaceKind::Fan,
+    handles: &[kudelma_core::Handle::along("amount")],
+    reads: &[],
+    mode: Some("mode"),
+    draws: kudelma_core::FaceDraw::Fan(kudelma_core::FanDraw {
+        amount: "amount",
+        fan: spread_fan,
+    }),
+};
+
+/// What Voice Spread's face draws for a cable of `count` voices at the
+/// settings `params`.
+fn spread_fan(params: &[f32], count: usize) -> kudelma_core::VoiceFan {
+    let value = |index: usize| SPREAD.params[index].clamp(params[index]);
+    let mode = SpreadMode::from_value(value(Spread::MODE));
+    kudelma_core::VoiceFan {
+        offsets: spread_offsets(params, count),
+        wander: spread_wander(params, count),
+        reach: match mode {
+            SpreadMode::Series => [0.0, 1.0],
+            SpreadMode::Even | SpreadMode::Random => [-1.0, 1.0],
+        },
+        seed: (mode == SpreadMode::Random).then(|| seed_from(value(Spread::SEED))),
+    }
+}
 
 /// Voice spread's streams: lane 0 for its Random offsets, lane 1 for each
 /// voice's wander.
@@ -708,6 +866,35 @@ impl Offsets {
             SpreadMode::Series => self.series,
             SpreadMode::Random => self.random,
         }
+    }
+}
+
+/// The offset of each of `count` voices at the settings `params`, before
+/// Amount: what [`SPREAD`] uses and what its face draws.
+pub fn spread_offsets(params: &[f32], count: usize) -> Vec<f32> {
+    let value = |index: usize| SPREAD.params[index].clamp(params[index]);
+    let mode = SpreadMode::from_value(value(Spread::MODE));
+    let seed = seed_from(value(Spread::SEED));
+    (1..=count)
+        .map(|voice| Offsets::new(voice, count, seed).get(mode))
+        .collect()
+}
+
+/// Whether the voices of a cable of `count` wander in `mode`. Only Random
+/// wanders: Even and Series keep their exact places. One voice has nothing to
+/// spread against, so it never wanders.
+fn wanders(mode: SpreadMode, count: usize) -> bool {
+    count > 1 && mode == SpreadMode::Random
+}
+
+/// How far each of `count` voices may wander from its offset at the settings
+/// `params`, before Amount: Drift where the module wanders, and else 0.
+pub fn spread_wander(params: &[f32], count: usize) -> f32 {
+    let value = |index: usize| SPREAD.params[index].clamp(params[index]);
+    if wanders(SpreadMode::from_value(value(Spread::MODE)), count) {
+        value(Spread::DRIFT)
+    } else {
+        0.0
     }
 }
 
@@ -807,13 +994,11 @@ impl Module for Spread {
             let wander = self.wander.tick() as f32;
             let mode = mode_param.map_or(i, self.mode, SpreadMode::from_value);
             let place = self.offsets.get(mode);
-            // Only Random wanders: Even and Series keep their exact places.
-            // One voice has nothing to spread against, so it never wanders.
             // At Drift 0 the offset is the place itself, bit for bit.
-            let offset = if count <= 1 || mode != SpreadMode::Random {
-                place
-            } else {
+            let offset = if wanders(mode, count) {
                 place + drift * wander
+            } else {
+                place
             };
             *out = if offset == 0.0 {
                 x

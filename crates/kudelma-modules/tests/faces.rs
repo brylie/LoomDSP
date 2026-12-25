@@ -282,8 +282,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, Contour, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, StateSpace, Taps, TimeTrace,
-        Transfer, Voices, Waveform,
+        Bar, Body, Chain, Contour, Fan, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, StateSpace, Taps,
+        TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -354,6 +354,8 @@ fn the_built_faces_match_their_archetype() {
         (math::MUL.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
         (voice::MERGE.id, Voices),
+        (voice::SPLIT.id, Lamps),
+        (voice::SPREAD.id, Fan),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();

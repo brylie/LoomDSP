@@ -860,6 +860,7 @@ impl Widget {
                 empty: None,
                 status: None,
                 strip: false,
+                lines: 0,
             },
             x,
             y,
@@ -889,6 +890,7 @@ impl Widget {
                 empty: None,
                 status: None,
                 strip: false,
+                lines: 0,
             },
             x,
             y,
@@ -942,6 +944,7 @@ impl Widget {
                 text,
                 empty,
                 strip,
+                lines,
                 ..
             } => Self {
                 kind: WidgetKind::Readout {
@@ -951,6 +954,7 @@ impl Widget {
                     empty,
                     status: Some(status),
                     strip,
+                    lines,
                 },
                 ..self
             },
@@ -965,6 +969,18 @@ impl Widget {
     pub const fn strip(mut self) -> Self {
         if let WidgetKind::Readout { ref mut strip, .. } = self.kind {
             *strip = true;
+        }
+        self
+    }
+
+    /// A readout whose own text is `lines` lines, split at each line break,
+    /// from the left in a sunk well: words that a module shows, such as Voice
+    /// Split's two (panel-widgets.md, Readout, Lines in a well). Any other
+    /// widget is returned as it is.
+    #[must_use]
+    pub const fn in_well(mut self, count: u8) -> Self {
+        if let WidgetKind::Readout { ref mut lines, .. } = self.kind {
+            *lines = count;
         }
         self
     }
@@ -1278,6 +1294,9 @@ pub enum WidgetKind {
         /// True to draw the display value, 0 to 1, as a strip along the
         /// box's bottom edge.
         strip: bool,
+        /// How many lines its own text has, one under the other in a well,
+        /// or 0 for one line in no well ([`Widget::in_well`]).
+        lines: u8,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -1543,6 +1562,7 @@ impl PartialEq for WidgetKind {
                     height: ah,
                     status: sa,
                     strip: xa,
+                    lines: la,
                     ..
                 },
                 Self::Readout {
@@ -1550,9 +1570,10 @@ impl PartialEq for WidgetKind {
                     height: bh,
                     status: sb,
                     strip: xb,
+                    lines: lb,
                     ..
                 },
-            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb,
+            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb && la == lb,
             (Self::Number { symbol: a }, Self::Number { symbol: b }) => a == b,
             (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
             (Self::Knob, Self::Knob)
@@ -2288,9 +2309,19 @@ impl ModuleDescriptor {
                 text,
                 status,
                 strip,
+                lines,
                 ..
             } = widget.kind
             {
+                if lines > 0 && (text.is_none() || status.is_some() || strip) {
+                    return Err(name(
+                        "a readout's lines need its own text, with no status line and no strip",
+                    ));
+                }
+                // The well has room for its lines and a row for its edges.
+                if lines > 0 && self.widget_size(widget).1 <= lines {
+                    return Err(name("a readout's well is a row taller than its lines"));
+                }
                 if height < 2 {
                     return Err(name("a readout is at least 2 grid rows tall"));
                 }

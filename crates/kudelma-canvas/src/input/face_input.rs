@@ -454,8 +454,11 @@ impl CanvasModel<'_> {
     pub(super) fn move_handle(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
         let pointer = state.camera.to_world(screen);
         let fine = state.modifiers.shift;
+        let zoom = state.camera.zoom;
         let Interaction::Handle {
             module,
+            widget,
+            handle,
             last,
             axes,
             falls,
@@ -474,7 +477,52 @@ impl CanvasModel<'_> {
             (true, false) => Vector::new(moved.x, -moved.y),
             (true, true) => Vector::new(-moved.x, moved.y),
         };
+        if choice.is_none()
+            && let Some(axis) = axes[0].as_mut()
+            && let Some((_, layout, value)) = self.face_parts(*module, *widget)
+            && let Some(ends) = value.travel.get(*handle).copied().flatten()
+        {
+            self.drag_along(*module, axis, (moved.x, layout.plot.width * zoom, ends), fine, out);
+            // A drag is no click: a quick next drag must not reset the value.
+            state.last_handle_click = None;
+            return;
+        }
         self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
+    }
+
+    /// A handle dragged by `moved` screen pixels along a plot `wide` pixels
+    /// wide, whose ends are the positions `ends` of its twin: it follows the
+    /// pointer and stops at the ends, Shift 10 times finer. The face's axis is
+    /// held first, so the ends stay until the release (module-faces.md, The
+    /// voice fan).
+    fn drag_along(
+        &self,
+        module: u32,
+        (twin, part, position): &mut (usize, ControlPart, f32),
+        (moved, wide, [low, high]): (f32, f32, [f32; 2]),
+        fine: bool,
+        out: &mut Reaction,
+    ) {
+        if !self.twin_shown(module, *twin) {
+            return;
+        }
+        let share = moved / wide.max(f32::EPSILON) * if fine { 0.1 } else { 1.0 };
+        let next = (*position + share * (high - low)).clamp(low, high);
+        if next == *position {
+            return;
+        }
+        *position = next;
+        let (widget, part) = (*twin, *part);
+        self.emit(out, CanvasEvent::HoldAxis { module, widget, part });
+        self.emit(
+            out,
+            CanvasEvent::SetControl {
+                module,
+                widget,
+                part,
+                position: next,
+            },
+        );
     }
 
     /// A handle dragged by `moved` screen pixels: across moves `along`,

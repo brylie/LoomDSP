@@ -38,9 +38,11 @@ Takes the voices of a bundle out on separate outputs, from voice First on. For t
 
 ## Panel
 
-5 by 3 grid units.
+12 by 7 grid units.
 
+- Lamp column face
 - Number: **First** (`first`)
+- Readout: **Voices in** (`voices`): How many voices the cable into In carries. It is 1 with no cable.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 

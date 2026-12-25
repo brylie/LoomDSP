@@ -326,3 +326,103 @@ fn with_reduced_motion_the_lamps_step_every_250_ms() {
         assert!(ms % 250 < 33, "only at a step, at {ms} ms: {reduced:?}");
     }
 }
+
+/// Voice Split's lamps carry the number of the voice on each output, for every
+/// First and every cable, and an output past the last voice carries none
+/// (module-faces.md, Voice numbers in the lamps).
+#[test]
+fn voice_splits_lamps_number_the_voices() {
+    use kudelma_modules::voice::SPLIT;
+    let (app, id, widget) = with_face(&SPLIT);
+    for voices in [1, 4, 8, 16_u8] {
+        for first in 1..=16_u8 {
+            let (live, _) = live_and_words(&app, id, widget, &[f32::from(first), f32::from(voices)]);
+            for output in 0..8_u8 {
+                let voice = first + output;
+                let want = if voice <= voices { voice } else { 0 };
+                let cell = usize::from(output);
+                assert_eq!(live.numbers[cell], want, "First {first} of {voices}, output {output}");
+                assert_eq!(live.fills[cell] > 0.0, want > 0);
+            }
+        }
+    }
+}
+
+/// What Voice Split's lamps say for several outputs, for two, for one, and for
+/// none, and for one voice.
+#[test]
+fn voice_splits_lamps_say_which_output_carries_what() {
+    use kudelma_modules::voice::SPLIT;
+    let (app, id, widget) = with_face(&SPLIT);
+    for (first, voices, want) in [
+        (3.0, 6.0, "6 voices in. Outputs 1 to 4 carry voices 3 to 6."),
+        (3.0, 4.0, "4 voices in. Outputs 1 and 2 carry voices 3 and 4."),
+        (4.0, 4.0, "4 voices in. Output 1 carries voice 4."),
+        (5.0, 4.0, "4 voices in. No output carries a voice."),
+        (1.0, 1.0, "1 voice in. Output 1 carries voice 1."),
+    ] {
+        assert_eq!(live_and_words(&app, id, widget, &[first, voices]).1, want);
+    }
+    let node = app.session.controller.graph().node(id).unwrap();
+    let face = SPLIT.face().unwrap().1;
+    assert_eq!(value(&SPLIT, face, node).line, "Voice Split lamp column.");
+}
+
+/// The numbers follow the cable's voices and an assignment on First, from the
+/// engine to the tile.
+#[test]
+fn voice_splits_lamps_follow_the_cable_and_first() {
+    use kudelma_core::{input, output};
+    use kudelma_modules::level::CONSTANT;
+    use kudelma_modules::voice::{ASSIGN, SPLIT};
+    let (mut app, id, widget) = with_face(&SPLIT);
+    let source = app.session.controller.add_module(&ASSIGN).unwrap();
+    let controller = &mut app.session.controller;
+    controller.set(source, param!(ASSIGN, "voices"), 4.0).unwrap();
+    controller
+        .connect_ports(source, output!(ASSIGN, "gate"), id, input!(SPLIT, "in"))
+        .unwrap();
+    controller.set(id, param!(SPLIT, "first"), 3.0).unwrap();
+    app.commit();
+    let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(
+        vec![id.0],
+    )));
+    let said = |app: &mut crate::App| {
+        app.process(9_600);
+        let read = app.watched_lights().expect("the face reads its displays").read();
+        let _ = app.send(crate::Message::Lights(read));
+        app.session
+            .values
+            .face_text(id.0, widget)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let words = said(&mut app);
+    assert!(
+        words.contains("4 voices in. Outputs 1 and 2 carry voices 3 and 4."),
+        "{words}"
+    );
+    app.session
+        .controller
+        .set(source, param!(ASSIGN, "voices"), 8.0)
+        .unwrap();
+    app.commit();
+    let words = said(&mut app);
+    assert!(
+        words.contains("8 voices in. Outputs 1 to 6 carry voices 3 to 8."),
+        "{words}"
+    );
+    // An assignment that adds 2 of First's 15 steps.
+    let controller = &mut app.session.controller;
+    let level = controller.add_module(&CONSTANT).unwrap();
+    controller.set(level, param!(CONSTANT, "level"), 1.0).unwrap();
+    controller
+        .assign(level, output!(CONSTANT, "out"), id, param!(SPLIT, "first"), 2.0 / 15.0)
+        .unwrap();
+    app.commit();
+    let words = said(&mut app);
+    assert!(
+        words.contains("8 voices in. Outputs 1 to 4 carry voices 5 to 8."),
+        "{words}"
+    );
+}

@@ -84,6 +84,7 @@ pub use face::bar::{self, BarLive, BarPicture};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
+pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
 pub use face::notes::{LEVELS, NoteMark, NotesPicture};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};

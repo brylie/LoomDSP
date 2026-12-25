@@ -41,6 +41,15 @@ impl ModuleDescriptor {
                     return Err("a body face has one handle at most, along the body".to_string());
                 }
             }
+            FaceDraw::Fan(draw) => {
+                if self.param_index(draw.amount).is_none() {
+                    return Err(format!("a voice fan spreads by `{}`: no such parameter", draw.amount));
+                }
+                let one = matches!(face.handles, [h] if h.along == draw.amount && h.across.is_none() && !h.level);
+                if !one {
+                    return Err(format!("a voice fan has one handle, on `{}`", draw.amount));
+                }
+            }
             FaceDraw::Voices(draw) => {
                 if draw.words == 0 || draw.words > crate::MAX_READOUT {
                     return Err(format!(

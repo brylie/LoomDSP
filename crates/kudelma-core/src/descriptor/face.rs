@@ -5,6 +5,7 @@
 //! face as a panel widget.
 
 mod contour;
+mod fan;
 mod lamps;
 mod notes;
 mod pitch_line;
@@ -12,6 +13,7 @@ mod state;
 mod trace;
 mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use fan::{FanDraw, VoiceFan};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
@@ -60,6 +62,9 @@ pub enum FaceKind {
     /// The Event lanes archetype in its voice form: a cell for each voice a
     /// module sees (module-faces.md, The voice cells).
     Voices,
+    /// The Voice lanes archetype in its fan form: a dot for each voice, at the
+    /// offset it gets (module-faces.md, The voice fan).
+    Fan,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -95,6 +100,7 @@ impl FaceKind {
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
             Self::Voices => "voice cells",
+            Self::Fan => "voice fan",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -712,6 +718,9 @@ pub enum FaceDraw {
     /// A cell for each voice the module sees: which are held, and which go
     /// to its output (module-faces.md, The voice cells).
     Voices(VoicesDraw),
+    /// A dot for each voice, at the offset the module adds to it
+    /// (module-faces.md, The voice fan).
+    Fan(FanDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -1141,6 +1150,7 @@ impl PartialEq for FaceDraw {
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
+            (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
             }
@@ -1169,6 +1179,7 @@ impl PartialEq for FaceDraw {
                 | Self::Bar(_)
                 | Self::Lamps(_)
                 | Self::Voices(_)
+                | Self::Fan(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_)
@@ -1200,6 +1211,7 @@ impl FaceDraw {
             | Self::Bar(_)
             | Self::Lamps(_)
             | Self::Voices(_)
+            | Self::Fan(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Notes(_)
@@ -1223,6 +1235,7 @@ impl FaceSpec {
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
             | FaceDraw::Voices(_)
+            | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
@@ -1269,6 +1282,7 @@ impl FaceSpec {
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
             | FaceDraw::Voices(_)
+            | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)

@@ -1080,6 +1080,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             empty: None,
             status: None,
             strip: false,
+            lines: 0,
         },
         WidgetKind::Meter,
         WidgetKind::Scope,

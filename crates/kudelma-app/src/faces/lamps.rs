@@ -20,12 +20,13 @@ pub(crate) fn rows(d: &ModuleDescriptor, draw: &LampsDraw) -> usize {
     match draw.cells {
         LampCells::Count(count) => d.param_index(count).map_or(0, |i| d.params[i].max as usize),
         LampCells::Keys => LampCells::KEYS,
+        LampCells::Voices(cells) => cells,
     }
     .min(MAX_LAMPS)
 }
 
 /// How many ports are in use now, by the count parameter, within the
-/// column: every key of a key column.
+/// column: every cell of a column with no count.
 fn in_use(d: &ModuleDescriptor, draw: &LampsDraw, params: &[f32]) -> usize {
     let Some(count) = draw.cells.count() else {
         return rows(d, draw);
@@ -37,20 +38,20 @@ fn in_use(d: &ModuleDescriptor, draw: &LampsDraw, params: &[f32]) -> usize {
 
 /// The still picture and its words: a cell for each port in use, and the
 /// face's name and count, as "Step Select lamp column. 4 steps.", or for a
-/// key column, which has no count, its name alone.
+/// column with no count, its name alone.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let Some(draw) = draw_of(face) else {
         return FaceValue::default();
     };
-    let keys = draw.cells == LampCells::Keys;
     let picture = LampPicture {
         rows: rows(d, &draw),
         cells: in_use(d, &draw, &node.params),
-        keys,
+        keys: draw.cells == LampCells::Keys,
+        voices: matches!(draw.cells, LampCells::Voices(_)),
     };
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
-    if !keys {
+    if draw.cells.count().is_some() {
         parts.push(format!("{} {}.", picture.cells, draw.noun));
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -100,6 +101,13 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
             }
             return live;
         }
+        LampLit::Voices { first, count } => {
+            let whole = |name| read(id, widget, face, name, readings).map(|value| value.round().max(0.0) as usize);
+            if let (Some(first), Some(count)) = (whole(first), whole(count)) {
+                lit_by_voices(&mut live, first, count, cells);
+            }
+            return live;
+        }
     };
     let Some(lit) = read(id, widget, face, port, readings).and_then(|port| cell(port, cells)) else {
         return live;
@@ -134,6 +142,19 @@ fn lit_by_mask(live: &mut LampsLive, mask: f32, cells: usize) {
     }
 }
 
+/// Lights each of the column's `cells` rows whose port carries a voice, with
+/// the voice's number: voice `first` on the first port of a cable of `count`
+/// voices, by the function the module itself sends with.
+fn lit_by_voices(live: &mut LampsLive, first: usize, count: usize, cells: usize) {
+    live.voices = u8::try_from(count).unwrap_or(u8::MAX);
+    for (output, (fill, number)) in live.fills.iter_mut().zip(&mut live.numbers).enumerate().take(cells) {
+        if let Some(voice) = kudelma_modules::voice::split_voice(first, count, output) {
+            *fill = 1.0;
+            *number = u8::try_from(voice).unwrap_or(u8::MAX);
+        }
+    }
+}
+
 /// The name of the port at cell `index`, as its label: "Gate 3".
 fn port_name(d: &ModuleDescriptor, draw: &LampsDraw, index: usize) -> &'static str {
     let ports = if draw.outputs { d.outputs } else { d.inputs };
@@ -151,6 +172,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
     match draw.words {
         LampWords::Code => return code_words(live),
         LampWords::Notes => return note_words(live),
+        LampWords::Voices => return voice_words(live),
         LampWords::Port(_) | LampWords::Numbered(_) => {}
     }
     let Some(now) = live.now else {
@@ -166,6 +188,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
         (None, LampWords::Port(verb)) => format!("{} {verb}.", port_name(d, &draw, now)),
         (None, LampWords::Code) => code_words(live),
         (None, LampWords::Notes) => note_words(live),
+        (None, LampWords::Voices) => voice_words(live),
     }
 }
 
@@ -180,6 +203,29 @@ fn note_words(live: &LampsLive) -> String {
     } else {
         format!("Held: {}.", names.join(", "))
     }
+}
+
+/// How many voices come in, and which outputs carry which: "4 voices in.
+/// Outputs 1 and 2 carry voices 3 and 4.", "1 voice in. Output 1 carries voice
+/// 1.", or "4 voices in. No output carries a voice." Empty before the first
+/// reading.
+fn voice_words(live: &LampsLive) -> String {
+    if live.voices == 0 {
+        return String::new();
+    }
+    let voices = if live.voices == 1 { "voice" } else { "voices" };
+    let carried = live.numbers.iter().filter(|number| **number > 0).count();
+    let first = usize::from(live.numbers[0]);
+    let said = match carried {
+        0 => "No output carries a voice.".to_string(),
+        1 => format!("Output 1 carries voice {first}."),
+        _ => format!(
+            "Outputs {} carry voices {}.",
+            kudelma_modules::voice::run_words(1, carried),
+            kudelma_modules::voice::run_words(first, carried)
+        ),
+    };
+    format!("{} {voices} in. {said}", live.voices)
 }
 
 /// The lit cells as a code and a list: "Code 5: bits 1 and 3 high.",

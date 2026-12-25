@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 
 mod cases;
 mod draw;
+mod extras;
 
 /// How far the dragged cell moves its handle from where it pressed, in
 /// logical pixels: right and up, so a handle with two axes moves on both,
@@ -1151,32 +1152,6 @@ fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
     found
 }
 
-/// A Scale and Tuning module playing C major, for a case played in it.
-const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
-    PatchModule(id: 1, kind: "core.pitch.scale@1", data: {
-        "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
-    }),
-])"#;
-
-/// Sources of many voices for [`cases::Case::voices`]: one slow square
-/// wave for each voice, spread over its cycle, so a voice may be held, let
-/// go, or not started yet when the run ends. Its first module, MIDI Note,
-/// sets the count.
-const VOICES: &str = r#"Patch(version: 1, metadata: Metadata(name: "Voices"), modules: [
-    PatchModule(id: 200, kind: "core.io.midi-note@1"),
-    PatchModule(id: 201, kind: "core.voice.spread@1", params: {"mode": "Series", "amount": 0.9}, ranges: {"amount": (-1.0, 1.0)}),
-    PatchModule(id: 202, kind: "core.mod.lfo@1", params: {"rate": 0.245}),
-    PatchModule(id: 203, kind: "core.phase.shift@1"),
-    PatchModule(id: 204, kind: "core.mod.lfo@1"),
-], cables: [
-    PatchCable(from: (200, "pitch"), to: (201, "in")),
-    PatchCable(from: (201, "out"), to: (203, "offset")),
-    PatchCable(from: (202, "phase"), to: (203, "phase")),
-    PatchCable(from: (203, "phase"), to: (204, "phase")),
-    PatchCable(from: (204, "out"), to: (1, "gate")),
-    PatchCable(from: (201, "out"), to: (1, "in")),
-])"#;
-
 /// How long the second run of a case with voices is, in frames: about as
 /// long as a new note's ring shows.
 const NEW_NOTE_FRAMES: usize = 4_800;
@@ -1265,21 +1240,10 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
         });
     }
     if let Some(voices) = case.voices {
-        let sources = Patch::from_ron(VOICES).expect("the voices' sources read");
-        for (at, mut source) in sources.modules.into_iter().enumerate() {
-            if at == 0 {
-                source.params.insert("voices".to_owned(), voices.into());
-            }
-            source.position = Some((module_view::sources::FAR, at as f32 * module_view::sources::APART));
-            patch.modules.push(source);
-        }
-        patch.cables.extend(sources.cables);
+        extras::voices(&mut patch, module, voices);
     }
     if case.in_major {
-        let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
-        let mut module = scale.modules.remove(0);
-        module.id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
-        patch.modules.push(module);
+        extras::c_major(&mut patch);
     }
     Ok(patch)
 }

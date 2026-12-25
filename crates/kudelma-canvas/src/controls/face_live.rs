@@ -198,6 +198,7 @@ impl PanelValues {
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
             | FacePicture::Notes(_)
+            | FacePicture::Fan(_)
             | FacePicture::StateSpace(_) => {
                 return None;
             }

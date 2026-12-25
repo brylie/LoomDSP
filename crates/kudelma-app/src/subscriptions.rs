@@ -157,6 +157,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
         | kudelma_core::FaceDraw::Voices(_)
+        | kudelma_core::FaceDraw::Fan(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::TimeTrace(_)

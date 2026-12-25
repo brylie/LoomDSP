@@ -14,13 +14,30 @@ pub enum LampLit {
     /// cell k is lit. A display keeps its exact bits, so a mask is never
     /// blended. The Bits pair.
     Mask(&'static str),
+    /// Every port that carries a voice, in order from the first: the display
+    /// value of the voice on the first port, counted from 1, and the one of
+    /// how many voices there are. Voice Split.
+    Voices {
+        /// The voice on the first port.
+        first: &'static str,
+        /// How many voices there are.
+        count: &'static str,
+    },
 }
 
 impl LampLit {
-    /// The display value it reads.
+    /// The display value it reads, the first of two for voices.
     pub const fn display(self) -> &'static str {
         match self {
-            Self::Port(name) | Self::Mask(name) => name,
+            Self::Port(name) | Self::Mask(name) | Self::Voices { first: name, .. } => name,
+        }
+    }
+
+    /// The second display value it reads, for voices.
+    const fn second(self) -> Option<&'static str> {
+        match self {
+            Self::Voices { count, .. } => Some(count),
+            Self::Port(_) | Self::Mask(_) => None,
         }
     }
 }
@@ -36,6 +53,10 @@ pub enum LampCells {
     /// natural and black for a sharp, each with its name inside. They are
     /// always in use. Notes to Gates (module-faces.md, The lamp column, Keys).
     Keys,
+    /// This many square cells, always in use, each with the number of the
+    /// voice its port carries. Voice Split (module-faces.md, Voice numbers in
+    /// the lamps).
+    Voices(usize),
 }
 
 impl LampCells {
@@ -46,7 +67,7 @@ impl LampCells {
     pub const fn count(self) -> Option<&'static str> {
         match self {
             Self::Count(name) => Some(name),
-            Self::Keys => None,
+            Self::Keys | Self::Voices(_) => None,
         }
     }
 }
@@ -65,6 +86,9 @@ pub enum LampWords {
     /// The names of the notes lit, with no number: "Held: C, E, G.", or
     /// "Nothing held."
     Notes,
+    /// How many voices come in, and which ports carry which: "4 voices in.
+    /// Outputs 1 and 2 carry voices 3 and 4."
+    Voices,
 }
 
 /// What a lamp column needs from its module: a cell beside each port of a
@@ -99,11 +123,14 @@ pub struct LampsDraw {
 }
 
 impl LampsDraw {
-    /// Every display value it reads, in a fixed order: the lit ports, then
+    /// Every display value it reads, in a fixed order: the lit ports' one or
+    /// two, then
     /// the fade's two.
     pub fn reads(&self) -> impl Iterator<Item = &'static str> + use<> {
         let fade = self.fade.map(|(from, mix)| [from, mix]);
-        core::iter::once(self.lit.display()).chain(fade.into_iter().flatten())
+        core::iter::once(self.lit.display())
+            .chain(self.lit.second())
+            .chain(fade.into_iter().flatten())
     }
 }
 
@@ -139,6 +166,7 @@ impl ModuleDescriptor {
         match draw.cells {
             LampCells::Count(name) => self.param_index(name).map_or(0, |i| self.params[i].max as usize),
             LampCells::Keys => LampCells::KEYS,
+            LampCells::Voices(cells) => cells,
         }
     }
 
@@ -175,7 +203,12 @@ impl ModuleDescriptor {
                 }
                 LampCells::KEYS
             }
+            LampCells::Voices(cells) => cells,
         };
+        let voices = matches!(draw.cells, LampCells::Voices(_));
+        if voices != matches!(draw.lit, LampLit::Voices { .. }) || voices != (draw.words == LampWords::Voices) {
+            return Err("a lamp column of voices has voices as its cells, its light, and its words".to_string());
+        }
         let side = if draw.outputs {
             self.outputs.len()
         } else {

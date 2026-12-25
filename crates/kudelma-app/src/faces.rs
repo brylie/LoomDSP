@@ -19,6 +19,7 @@ pub(crate) mod bar;
 pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
+pub(crate) mod fan;
 pub(crate) mod lamps;
 pub(crate) mod notes;
 pub(crate) mod number_line;
@@ -112,6 +113,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
         // One row: what goes to the output (module-faces.md, The voice cells).
         FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
+        // One row: how many voices, and the amount (module-faces.md, The voice
+        // fan).
+        FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
         // One row: where it is struck, on a body that shows a handle for it now
         // (module-faces.md, The body form).
         FaceDraw::Body { .. } => {
@@ -516,6 +520,9 @@ pub(crate) fn value(
         }
         // Its voices live in the read-out, as a chain's notes do.
         FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),
+        // With no controller here, it has no cable; the panel's live fill reads
+        // how many voices there are.
+        FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
@@ -571,6 +578,7 @@ pub(crate) fn value(
     let parts = spoken(d, face, node, &curves);
     let readouts = handle_readouts(d, face, node);
     FaceValue {
+        travel: Vec::new(),
         readouts,
         key: value_key(d, node, sample_rate, patched),
         curves,
@@ -1051,6 +1059,23 @@ impl crate::App {
         }
     }
 
+    /// Holds the axis of the voice fan of `module` where it is now, for the
+    /// rest of a drag of its handle (module-faces.md, The voice fan). Its knob
+    /// does not hold it.
+    pub(crate) fn hold_fan_axis(&mut self, module: ModuleId) {
+        let Some(node) = self.session.controller.graph().node(module) else {
+            return;
+        };
+        let voices = fan::count(&self.session.controller, module);
+        for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            if let Some(FaceDraw::Fan(draw)) = w.face_spec().map(|face| face.draws)
+                && let Some(side) = fan::side(&draw, node, voices)
+            {
+                self.session.gestures.hold_axis((module.0, widget), side);
+            }
+        }
+    }
+
     /// Holds each upright handle on the faces of `tile` on the side it stands
     /// on now, for the rest of the drag (module-faces.md, The look of a
     /// handle). The first edit of the drag holds it, before it moves anything.
@@ -1197,6 +1222,7 @@ impl crate::App {
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
+                | FaceDraw::Fan(_)
                 | FaceDraw::StateSpace(_) => false,
             })
     }
@@ -1375,6 +1401,7 @@ impl crate::App {
                 );
                 return Some(value.line);
             }
+            FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
             FaceDraw::Voices(_) => {
                 let cells = voice_cells::read_now(controller, id, face);
                 return Some(format!("{}. {}", value.line, voice_cells::live_words(&cells)));
@@ -1401,10 +1428,11 @@ impl crate::App {
                 line.push(bar::live_words(face, &live, bar::beats(face, node)));
                 return Some(line.join(" "));
             }
-            FaceDraw::Lamps(_) => {
+            FaceDraw::Lamps(draw) => {
                 let live = lamps::live(id, widget, face, node, &self.face_readings());
                 line.push(lamps::live_words(d, face, &live));
-                if voices(controller, id) > 1 {
+                let every = draw.words == kudelma_core::LampWords::Voices;
+                if !every && voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }
                 return Some(line.join(" "));

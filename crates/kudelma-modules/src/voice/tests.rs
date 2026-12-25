@@ -2,7 +2,7 @@
 //! specs, and the assigner's port builders.
 
 use super::rows;
-use super::{Assign, Merge};
+use super::{Assign, Merge, SPLIT_OUTPUTS, SPREAD, split_voice, spread_offsets, spread_wander};
 use kudelma_core::testing::{BundleLayout, run_bundles};
 use kudelma_core::{Followed, Module, ProcessContext, VoiceCells, Width, input, param};
 
@@ -195,4 +195,56 @@ fn merge_reads_out_only_what_changed() {
     swapped.reset();
     assert_ne!(swapped.readout_version(), version);
     assert_eq!(cells(&swapped), VoiceCells::default());
+}
+
+/// Each output of Voice split carries the voice after the one before it, and
+/// none past the cable's last voice.
+#[test]
+fn a_split_output_past_the_last_voice_carries_none() {
+    let carried = |first, voices| -> Vec<usize> {
+        (0..SPLIT_OUTPUTS)
+            .filter_map(|k| split_voice(first, voices, k))
+            .collect()
+    };
+    assert_eq!(carried(3, 4), [3, 4]);
+    assert_eq!(carried(1, 1), [1]);
+    assert_eq!(carried(2, 1), [0; 0]);
+    assert_eq!(carried(9, 16), [9, 10, 11, 12, 13, 14, 15, 16]);
+    assert_eq!(carried(16, 16), [16]);
+}
+
+/// The offsets that Voice spread's face draws: even from -1 to 1, a series
+/// from 0 to 1, and random inside -1 to 1, the same ones for the same seed.
+/// One voice has none.
+#[test]
+fn spread_offsets_follow_the_mode() {
+    let offsets = |mode: f32, seed: f32, count: usize| {
+        let mut params: Vec<f32> = SPREAD.params.iter().map(|spec| spec.default).collect();
+        params[param!(SPREAD, "mode").index()] = mode;
+        params[param!(SPREAD, "seed").index()] = seed;
+        spread_offsets(&params, count)
+    };
+    assert_eq!(offsets(0.0, 1.0, 3), [-1.0, 0.0, 1.0]);
+    assert_eq!(offsets(1.0, 1.0, 3), [0.0, 0.5, 1.0]);
+    let random = offsets(2.0, 1.0, 16);
+    assert!(random.iter().all(|offset| (-1.0..1.0).contains(offset)), "{random:?}");
+    assert_eq!(random[..4], offsets(2.0, 1.0, 4), "a voice keeps its offset");
+    assert_ne!(random, offsets(2.0, 2.0, 16));
+    for mode in [0.0, 1.0, 2.0] {
+        assert_eq!(offsets(mode, 1.0, 1), [0.0]);
+    }
+}
+
+/// The face's wander lines are Drift long in Random, and there are none in
+/// Even, in Series, or on a one-voice cable.
+#[test]
+fn only_random_voices_wander() {
+    let wander = |mode: f32, count: usize| {
+        let mut params: Vec<f32> = SPREAD.params.iter().map(|spec| spec.default).collect();
+        params[param!(SPREAD, "mode").index()] = mode;
+        params[param!(SPREAD, "drift").index()] = 0.25;
+        spread_wander(&params, count)
+    };
+    assert_eq!(wander(2.0, 4), 0.25);
+    assert_eq!([wander(0.0, 4), wander(1.0, 4), wander(2.0, 1)], [0.0; 3]);
 }

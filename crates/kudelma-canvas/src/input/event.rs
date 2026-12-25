@@ -190,6 +190,17 @@ pub enum CanvasEvent {
         /// Which of the control's values this sets.
         part: ControlPart,
     },
+    /// Hold the axis of the face whose handle moves this control where it is
+    /// until the gesture ends, so the axis does not move under the pointer
+    /// (module-faces.md, The voice fan). It comes before the drag's edit.
+    HoldAxis {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets of the handle's knob.
+        widget: usize,
+        /// Which of the control's values the handle moves.
+        part: ControlPart,
+    },
     /// Set a control on a module's panel. `position` is the knob position
     /// from 0 to 1, 0 or 1 for a toggle, or the option index for a
     /// select. A button reports [`CanvasEvent::ButtonPressed`] instead.
