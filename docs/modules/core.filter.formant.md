@@ -49,32 +49,9 @@ A few resonant peaks spread evenly around a centre frequency, for the coloured, 
 
 ## When to use it
 
-Use Formant to give a sound the body of a voice. It raises a few peaks, spread evenly around **Centre** on a log scale, and passes the rest. A bright sound with many harmonics, such as a saw, a pulse, or noise, shows the peaks best: they lift the harmonics that fall near them, and that colour reads as a vowel-like "ah", "oo", or "aw".
+Use Formant to give a sound the colour of a voice. It raises a few peaks in the sound, as a mouth does, and the ear hears something like "ah", "oo", or "aw". It works best on a bright sound, such as a saw, a pulse, or noise.
 
-- **Centre** is the middle of the peaks. The centre input moves every peak as pitch, 0.1 per octave, so an LFO or an envelope into it gives a "wah" or a "yah".
-- **Spacing** is the distance between neighbouring peaks in octaves: a small Spacing sounds like a small mouth, a large one like a big, open mouth.
-- **Peaks** is how many there are, 1 to 5. Peaks that come or go fade over 10 ms, and the others slide to their new places.
-- **Depth** is how far the peaks stand above the rest. At 0 dB the sound passes unchanged.
-- **Resonance** narrows every peak, from a Q of 1 to 20. Higher settings sound more like speech, and more nasal.
-
-The pitch of the sound and the peaks are separate. A note moves its harmonics, but the peaks stay where they are, so a melody keeps its vowel colour on every note. This is how a voice works: the vocal cords set the pitch, and the shape of the mouth sets the vowel ([formants](../learn/formants.md)).
-
-## The level
-
-The peaks boost, and close peaks add up: at Resonance 0, five peaks at 24 dB a quarter octave apart would sum to about +92 dB. So the module turns its output down by the height of its own highest point. **The loudest frequency comes out at the level it went in**, and the rest comes out quieter. Depth is therefore a shape control and not a volume control. A sound whose energy sits between the peaks comes out quieter as Depth rises; add a Level after the module if you want it louder.
-
-A peak placed at or above 0.45 of the sample rate fades out over 10 ms, so a high Centre with wide Spacing has fewer peaks than its count.
-
-## Vowel colours
-
-Evenly spaced peaks fit the back vowels well. These settings, with 3 peaks, put each peak within about a semitone of the average first three formants of men's voices in the Hillenbrand study (1995):
-
-- "hod", as in "father" (the default): Centre 1.4 kHz, Spacing 0.85.
-- "hood": Centre 1.1 kHz, Spacing 1.2.
-- "who'd": Centre 1.0 kHz, Spacing 1.3.
-- "hud": Centre 1.2 kHz, Spacing 1.0.
-
-Front vowels such as "heed" fit badly, because their second and third formants sit close together, far above the first. Even spacing cannot place them. Formant gives a vowel-like colour, not an exact vowel. For a woman's voice, raise Centre by 2 to 3 semitones, and further for a child's.
+**Try this:** play a saw through it and move Centre slowly. The sound says "wah" and "yah". Then turn Resonance up, and it sounds more like speech, and more through the nose.
 
 ## Example patch
 
@@ -102,8 +79,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **The vowel stays the same on every note.** A note moves the harmonics, but the peaks stay where they are. A voice works like this too: the vocal cords make the pitch, and the shape of the mouth makes the vowel.
+- **Centre is the size of the speaker, and Spacing is the vowel.** Raise Centre for a smaller speaker, such as a child. Widen Spacing, and an open "ah" closes towards "oo", because the lowest peak moves down.
+- **More Depth can sound quieter.** Close peaks add up and would become very loud. So the module turns itself down until its highest peak is at the level of the input. Depth changes the shape and not the volume. Put an [Amplifier](core.level.amplifier.md) after it to get the level back.
+- **Not every vowel is possible.** The peaks are evenly spaced, which fits "ah" and "oo" well. The "ee" in "heed" needs two peaks close together.
+
+[Formants](../learn/formants.md) explains the ideas and has settings for four vowels. The [design](../design/filters.md#formant-mt-filter-08) has every rule.
+
 ## See also
 
-- [Formants: why a vowel keeps its colour](../learn/formants.md)
 - [Filter Bank](core.filter.bank.md)
 - [EQ](core.filter.eq.md)

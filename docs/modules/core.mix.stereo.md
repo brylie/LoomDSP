@@ -73,15 +73,13 @@ Adds four signals into a stereo mix, each with its own level, mute, and pan, whi
 
 ## When to use it
 
-Use Stereo Mixer to add up to four signals into a stereo mix and place each one between left and right. Level and Mute work as on the Mixer.
+Use the Stereo Mixer to bring up to four sounds together and give each one a place between left and right. For more than four, patch one mixer into another.
 
-A mono input is panned with a constant-power law, so it keeps its loudness as it moves. In the centre it is 3 dB lower on each side than through the Mixer: raise its level by 3 dB to match. If the stereo mix is later summed to mono, a centred source is 3 dB louder than one panned hard to a side.
-
-A stereo input is balanced instead. A stereo source already has its own stereo image, so the centre takes nothing off: both sides pass at unity. Turning the knob lowers only the side it turns away from. At the end of the knob the far side is silent. When a cable changes between mono and stereo, the input glides from one law to the other over 5 ms.
+**Try this:** play the example patch and turn Pan 3. The hat moves across, and it stays as loud on the way. Then press Solo 1 to hear the kick alone.
 
 ## Example patch
 
-Places three drums across the stereo field: the kick centred and raised 3 dB, the snare a little left, and the hat to the right. This is the example patch [Panned Drums](../../patch-library/patches/panned-drums.ron).
+Three drums across the stereo field: the kick in the centre and raised 3 dB, the snare a little left, and the hat to the right. This is the example patch [Panned Drums](../../patch-library/patches/panned-drums.ron).
 
 ```ron example
 // A drum loop placed across the stereo field by the Stereo Mixer.
@@ -158,7 +156,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **A mono sound in the centre is 3 dB lower on each side** than through the plain Mixer. Two speakers play it there, and one at the end of the knob. This way it sounds as loud in both places. Raise its level by 3 dB to match the plain Mixer.
+- **A stereo sound is balanced, not panned.** It has its own left and right, so the centre changes nothing. The knob only turns down the side that you turn away from.
+- **In mono, the centre gets louder.** If someone hears your mix on one speaker, a sound in the centre is 3 dB louder than one at a side. Check your mix in mono.
+- **Mute wins over Solo.** An input that is muted stays silent when you solo it.
+
+[Stereo cables](../learn/stereo-cables.md) explains the ideas, and the [design](../design/p1-modules.md#stereo-mixer-coremixstereo) has every rule.
+
 ## See also
 
-- [Mixer](core.mix.mixer.md)
-- [Stereo cables](../learn/stereo-cables.md)
+- [Mixer](core.mix.mixer.md), when you do not need left and right
+- [Pan](core.mix.pan.md), to place one sound
