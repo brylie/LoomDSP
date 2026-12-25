@@ -109,6 +109,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         shape: of,
         place,
         glow,
+        hardness,
         tones,
         ..
     } = face.draws
@@ -143,6 +144,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             .and_then(|name| d.param_index(name))
             .map_or(0.0, |index| d.params[index].normalize(params[index])),
         bells: None,
+        // The ring stands round the handle, so it shows with it.
+        hardness: hardness
+            .and_then(|name| d.param_index(name))
+            .filter(|_| handles.iter().any(|handle| handle.shown))
+            .map(|index| d.params[index].normalize(params[index])),
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);

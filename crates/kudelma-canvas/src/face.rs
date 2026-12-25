@@ -89,7 +89,11 @@ pub enum Archetype {
     Chain,
     /// What rings, how far it swings, and where it is struck
     /// (module-faces.md, The body form).
-    Body,
+    Body {
+        /// True for a drum's round skin, whose handle the layout places on
+        /// the circle, which the plot's shape sizes.
+        round: bool,
+    },
     /// The shape a gate starts, with handles on its corners
     /// (module-faces.md, The contour form).
     Contour {
@@ -146,7 +150,7 @@ impl Archetype {
             Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
             Self::Taps { .. } => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
-            Self::Body => DARK.faces.min.body,
+            Self::Body { .. } => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
@@ -166,7 +170,7 @@ impl Archetype {
             | Self::NumberLine
             | Self::PhaseRing(_)
             | Self::Chain
-            | Self::Body
+            | Self::Body { .. }
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Waveform
@@ -559,7 +563,7 @@ impl FaceLayout {
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
             | Archetype::Chain
-            | Archetype::Body
+            | Archetype::Body { .. }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform => Self::new(rect, face),
@@ -649,13 +653,14 @@ impl FaceLayout {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps { .. } => taps::handle_centre(self, place),
             Archetype::Waveform => wave::handle_centre(self, place),
+            Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
             | Archetype::TimeTrace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
-            | Archetype::Body
+            | Archetype::Body { round: false }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
@@ -1316,7 +1321,12 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
 /// frequency (G9). It ties the handle to its frequency when the handle sits
 /// off the curve.
 fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
-    let x = layout.at(place.x, 0.0).x;
+    // A round skin places its handle on its circle.
+    let x = if layout.archetype == (Archetype::Body { round: true }) {
+        layout.handle_point(place).x
+    } else {
+        layout.at(place.x, 0.0).x
+    };
     let [dash, gap] = style.faces.cutoff_line.dash;
     let width = style.faces.cutoff_line.width;
     let (top, bottom) = (layout.area.y + WELL_PADDING, layout.plot.y + layout.plot.height);

@@ -1328,6 +1328,7 @@ fn a_body_glows_with_a_parameter_it_has() {
                 rings: "rings",
                 rattle: None,
                 moves: None,
+                hardness: None,
                 words: |_| crate::BodyWords::Time("Rings"),
                 tones: None,
             },

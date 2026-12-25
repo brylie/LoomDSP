@@ -605,6 +605,9 @@ pub enum FaceDraw {
         /// The display value of where the hand or the stick is, from 0 at the
         /// left to 1 at the right, on a module that a hand moves.
         moves: Option<&'static str>,
+        /// The parameter of the mallet, which the ring round the handle
+        /// shows, on a module that has a handle and a mallet.
+        hardness: Option<&'static str>,
         /// The words at its corner, by the module's parameters.
         words: fn(&[f32]) -> BodyWords,
         /// A bell's tones and the parameter of their beat, which make it the
@@ -822,8 +825,7 @@ pub enum BodyShape {
     Tine,
     /// A string from its bridge, on the left, to its nut, over a body.
     String,
-    /// A drum's round skin, seen from above at a slant. Its left end is the
-    /// rim.
+    /// A drum's round skin, seen from above. Its left end is the rim.
     Skin {
         /// Whether wires lie under it, as a snare drum's do.
         wires: bool,
@@ -947,6 +949,7 @@ impl PartialEq for FaceDraw {
                     rings: ar,
                     rattle: at,
                     moves: am,
+                    hardness: ah,
                     tones: an,
                     ..
                 },
@@ -956,6 +959,7 @@ impl PartialEq for FaceDraw {
                     rings: br,
                     rattle: bt,
                     moves: bm,
+                    hardness: bh,
                     tones: bn,
                     ..
                 },
@@ -965,6 +969,7 @@ impl PartialEq for FaceDraw {
                     && ar == br
                     && at == bt
                     && am == bm
+                    && ah == bh
                     && an.map(|t| (t.beats, t.hardness)) == bn.map(|t| (t.beats, t.hardness))
             }
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,

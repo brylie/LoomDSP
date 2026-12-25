@@ -486,9 +486,14 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "where a free bar's first mode stands still: physics",
     ),
     behaviour(
-        "crates/kudelma-canvas/src/face/body.rs",
+        "crates/kudelma-canvas/src/face/body/skin.rs",
         "WIRES_REACH",
-        "how far a drum's wires reach, as a share of the plot: the picture's own shape, not a size in px",
+        "how far a drum's wires reach towards its rim, as a share of the chord: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/skin.rs",
+        "RADIUS",
+        "a drum's skin's radius, as a share of the plot's shorter side: the picture's own shape, not a size in px",
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/body.rs",

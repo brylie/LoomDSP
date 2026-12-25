@@ -45,6 +45,7 @@ static FACE: FaceSpec = FaceSpec {
         rings: "rings",
         rattle: None,
         moves: None,
+        hardness: None,
         words: |_| BodyWords::Time("Rings"),
         tones: None,
     },

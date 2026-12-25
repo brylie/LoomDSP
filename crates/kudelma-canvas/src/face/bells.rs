@@ -177,7 +177,7 @@ fn body(plot: Rect, picture: &BellsPicture, full: bool, style: &Style, shapes: &
     let colour = style.surfaces.text;
     let well = Rect::new(Point::new(plot.x, plot.y), Size::new(plot.width * BODY, plot.height));
     let middle = well.x + well.width * 0.5;
-    let ring = super::mallet::radius(plot.height, picture.hardness);
+    let ring = super::mallet::radius(plot.height, picture.hardness, 0.0);
     let touch = if picture.tube {
         let half = (well.width * 0.12).min(plot.height * 0.1);
         let top = plot.y + plot.height * 0.14;

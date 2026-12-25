@@ -35,7 +35,7 @@ fn tube() -> BellsPicture {
 /// A bells face's layout, 600 by 200 px, with no readouts.
 fn layout() -> FaceLayout {
     let face = crate::face::FaceView {
-        archetype: Archetype::Body,
+        archetype: Archetype::Body { round: false },
         width: 17,
         height: 6,
         handles: Vec::new(),
