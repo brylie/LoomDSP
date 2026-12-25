@@ -52,9 +52,12 @@ fn added_while_playing(
 ) -> Vec<f32> {
     let mut parts = engine();
     // Something plays first, so the new modules join a running engine.
-    let running = parts.controller.add_module(&osc::SINE).unwrap();
+    let running = parts.controller.add_module(&osc::OSCILLATOR).unwrap();
     let speaker = parts.controller.add_module(&io::AUDIO_OUT).unwrap();
-    let out = parts.controller.output(running, output!(osc::SINE, "out")).unwrap();
+    let out = parts
+        .controller
+        .output(running, output!(osc::OSCILLATOR, "out"))
+        .unwrap();
     let left = parts.controller.input(speaker, input!(io::AUDIO_OUT, "in")).unwrap();
     parts.controller.connect(out, left).unwrap();
     parts.controller.commit().unwrap();

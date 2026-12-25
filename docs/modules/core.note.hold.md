@@ -80,7 +80,7 @@ Patch(
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 64, "smoothing": 0}),
         PatchModule(id: 3, kind: "core.note.hold@1", params: {"length_mode": "Scaled", "factor": 2}),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"release": 0.5}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 7, kind: "core.voice.merge@1"),

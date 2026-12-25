@@ -14,9 +14,12 @@ const TEMPO: Tempo = Tempo {
 /// The sample rate the faces are drawn at.
 const RATE: f64 = 48_000.0;
 
-/// Every parameter at its default, then `changes` set.
+/// Every parameter at its default, but Time mode in Seconds and Ping-pong at
+/// 0, the settings these tests were written for, then `changes` set.
 fn params(changes: &[(usize, f32)]) -> Vec<f32> {
     let mut values: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+    values[Delay::TIME_MODE] = 0.0;
+    values[Delay::SPREAD] = 0.0;
     for &(index, value) in changes {
         values[index] = value;
     }
@@ -178,8 +181,9 @@ fn the_stems_and_the_words_count_the_same_echoes() {
     }
 }
 
-/// The face's line is the spoken line, then what Spread does to the sides
-/// while it is above 0, and nothing more at 0. The repeats swap sides only
+/// The face's line is the spoken line, then what Ping-pong does to the
+/// sides while it is above Off, with the knob's words, and nothing more at
+/// Off. "Full" is only the saved 1: 99.6% says 100%. The repeats swap sides only
 /// above 50%, where the difference between the sides changes sign on each
 /// pass (module-faces.md, Stereo; delay-effect.md, rule 27).
 #[test]
@@ -196,12 +200,13 @@ fn the_line_says_the_spread() {
     });
     assert_eq!(
         line,
-        "Delay, Tape. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB. Spread 40%: repeats move to the centre."
+        "Delay, Tape. 375 ms, a dotted eighth. Feedback 40%, 8 echoes above minus 60 dB. Ping-pong 40%: repeats move to the centre."
     );
     for (spread, words) in [
-        (0.5, "Spread 50%: repeats after the first are centred."),
-        (0.75, "Spread 75%: repeats alternate sides and move to the centre."),
-        (1.0, "Spread 100%: repeats alternate sides."),
+        (0.5, "Ping-pong 50%: repeats after the first are centred."),
+        (0.75, "Ping-pong 75%: repeats alternate sides and move to the centre."),
+        (0.996, "Ping-pong 100%: repeats alternate sides."),
+        (1.0, "Ping-pong Full: repeats alternate sides."),
     ] {
         let set = params(&[(Delay::MODE, TAPE as f32), (Delay::SPREAD, spread)]);
         let line = face_line(&PanelRead {
@@ -225,7 +230,7 @@ fn the_line_says_the_spread() {
         inputs_cabled: 0,
         link: None,
     });
-    assert!(!line.contains("Spread"), "{line}");
+    assert!(!line.contains("Ping-pong"), "{line}");
 }
 
 /// Each handle names the stem it sits on, by index, not by comparing

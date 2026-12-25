@@ -111,7 +111,7 @@ Examples: the LFO's phase input defaults to bar phase, which it follows in Synce
 | **Phase Ratio** `core.phase.ratio` | phase, reset | phase, trigger | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
 | **Clock Quantise** `core.clock.quantise` | trigger, phase (bar phase), clock, reset | trigger, gate | source (Phase, Clock), steps (1 to 64) | Holds an event until the next grid point: the bar line, a part of the bar, or a clock. See Clock Quantise details. |
 | **Phase Split** `core.phase.split` | phase | part phase, part, phase 1 to 8, trigger | parts (2 to 8) | Divides each cycle into equal parts, with a phase for each part that runs 0 to 1 across it and reads 0 outside it. See Phase Split details. |
-| **Phase Span** `core.phase.span` | none | phase, trigger, bar | bars (1 to 64) | A phase over a number of bars, counted from bar 1, with a trigger at each start and the bar inside the span. See Phase Span details. |
+| **Phase Span** `core.phase.span` | start | phase, trigger, end, bar | mode (Repeat, Once), bars (1 to 64) | A phase over a number of bars, again and again from bar 1, or once from a trigger, with a trigger at each start and end and the bar inside the span. See Phase Span details. |
 | **Start and Reset Hub** `core.clock.start-reset` | run (play gate), reset (transport reset) | run, start, stop, reset | delay (0 to 10 s) | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after it starts. See Start and Reset Hub details. |
 
 *The `phase` input of Phase Ratio reads the bar phase when unpatched, as the LFO does in sync mode.* Why: a phase input held at 0 never wraps, so the module would do nothing on its own. On the bar phase, it makes a cycle locked to the bar, and its Trigger gives several triggers per bar.
@@ -278,21 +278,39 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 
 **Status:** Implemented ([#989](https://github.com/brylie/LoomDSP/issues/989), MT-PHASE-07). Code: `core.phase.span` in `kudelma-modules/src/phase/span.rs`.
 
-A phase that runs once across a number of bars, counted from bar 1.
+A phase that runs across a number of bars, again and again from bar 1, or once from a trigger.
 
 | | |
 |---|---|
-| Inputs | none |
-| Outputs | `phase` (phase), `trigger` (trigger), `bar_number` ("Bar number", phase) |
-| Parameters | `bars` ("Bars"): whole number 1 to 64, default 4 |
-| Panel | 13 by 7 grid units: the phase ring (one ring), a number for `bars`, and the trigger lamp `fired` beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The panel is 2 units wider than the ring needs, so "Bar number" keeps its whole word beside the lamp. |
+| Inputs | `start` (trigger, default 0), used in Once |
+| Outputs | `phase` (phase), `trigger` (trigger), `end` (trigger), `bar_number` ("Bar number", phase) |
+| Parameters | `mode` ("Mode"): 0 Repeat (default), 1 Once. `bars` ("Bars"): whole number 1 to 64, default 4 |
+| Panel | 13 by 7 grid units: the phase ring (one ring), a select list for `mode` and a number for `bars`, and the trigger lamps `fired` and `ended` beside the Trigger and End jacks ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The panel is 2 units wider than the ring needs, so "Bar number" keeps its whole word beside the lamp. |
+
+In Repeat:
 
 - **The phase** is `TransportInfo::phase_at(i, bars × quarters_per_bar)`: a function of the position alone, counted from position 0, as the Clock's phase is. So it has the same value at the same position after any stop, jump, or reset, and a Phase Span of 1 bar gives the bar phase bit for bit.
 - **`bar_number`** is the bar inside the span, `floor(phase × bars)`, as a count rounded up (`fraction`), so Step Select with `bars` steps reads it. The phase and the bar come from one quotient (`TransportInfo::span_at`), so the bar reads 0 on the frame the span starts. *Why:* two quotients, one for the span and one for the bar, can round apart at a span start, and the bar would read the last bar for one frame while the trigger fires. Inside a span the bar follows the span's phase, so where two quotients round apart it can change one frame before a bar clock's bar line.
 - **`trigger`** follows the Clock's trigger rules: it fires only while playing, and a stop, a jump, or a change of `bars` starts the wrap rule afresh, so the next playing frame fires only at exactly 0. A module added in the middle of a span does not fire.
+- **`end`** fires on the frame where one span ends and the next begins, with `trigger`. At the first start after a stop or a jump no span ends, so only `trigger` fires.
 - **A time signature change** is a jump (rule 10): spans are counted again from position 0 in the new bars, as the Clock's are.
+
+In Once:
+
+- **A rising edge on `start` starts one run** of `bars` bars, and `trigger` fires. The phase rises from 0. When the run is over, `end` fires once, and the phase waits at the last value below 1. *Why below 1:* 1 is the same place as 0, so a reader jumps back to the beginning. Before the first start the phase is 0.
+- **It runs from where it started,** so a start in the middle of a bar still lasts the full number of bars. To start on a bar line, put Clock Quantise before Start.
+- **The length is fixed at the start:** `bars` and the time signature are read there.
+- **It moves with the transport.** The run's place is the transport's position less its position at the start, read on each frame and never added up, so a tempo change does not matter. While the transport is stopped the phase holds. A jump that is not a return to bar 1, such as a new time signature or a song position from MIDI, moves the start by the same amount, so the run goes on from where it was.
+- **A start while the transport is stopped** waits at 0. The run begins, and `trigger` fires, when the transport starts.
+- **A start during a run** begins it again. `trigger` fires and `end` does not. On the frame where a run is over, a start fires both.
+- **A return to bar 1** (`TransportInfo::was_reset`) drops the run: the phase is 0 and waits for a start, and `end` does not fire. A start on the same frame counts. *Why:* a song that starts from the top must sound the same each time.
+- **`bar_number`** counts the bars of the run, and stays at the last one.
+
+In both:
+
+- **A change of `mode`** fires nothing. Once then waits at 0 for a start.
 - **Face.** One ring, from the transport. Spoken: "Phase Span. Span phase 0.31, from the transport."
-- *Why a module of its own:* Phase Ratio with no cable and a divide of N counts bars from bar 1 too, but it counts wraps of whatever is patched into it. Phase Span has no input and no count to disagree, reaches 64 bars, and gives the bar inside the span.
+- *Why a module of its own:* Phase Ratio with no cable and a divide of N counts bars from bar 1 too, but it counts wraps of whatever is patched into it. In Repeat, Phase Span has no count to disagree, reaches 64 bars, and gives the bar inside the span.
 
 ### Start and Reset Hub details
 
@@ -321,6 +339,8 @@ One run gate and one reset, turned into start, stop, and reset triggers for many
 - [x] Clock Quantise's `phase` is a switched input: a cable there sets the grid in either mode (`every_mode_source_input_is_switched`).
 - [x] Phase Split's part outputs each run 0 to 1 across their own part and read 0 outside it, a wrap detector on a part fires at its end, `part_number` reads back as its part, and a bad or large phase stays in range (`each_output_runs_across_its_own_part_only`, `a_part_wraps_at_its_end`, `the_part_reads_back_as_its_number`, `a_bad_or_large_phase_is_held_in_range`; reference `phase_split`).
 - [x] Phase Span of 1 bar is the bar phase bit for bit, its value depends on the position alone, its trigger fires only at span starts and never while stopped, and `bar_number` agrees with its phase on every frame, 0 at each start (`one_bar_is_the_bar_phase`, `the_value_depends_only_on_the_position`, `the_trigger_fires_only_at_span_starts`, `a_stopped_transport_holds_and_does_not_fire`, `the_bar_agrees_with_the_phase_at_every_span_start`; reference `span_phase` across a tempo change, a stop and a start, and 3/4).
+- [x] Phase Span in Once: a run of 4 bars started at bar 2, beat 3 fires `end` at bar 6, beat 3, to the frame, at block sizes 1, 77, and 512, and after it the phase never wraps by itself (`a_run_lasts_its_bars_from_where_it_started`). It keeps its length in bars across a tempo change, a stop, a turn of `bars`, and a jump (`a_run_follows_a_tempo_change`, `a_stop_holds_a_run`, `a_run_keeps_its_length`, `a_run_goes_on_over_a_jump`). A return to bar 1 drops it with no `end` (`a_return_to_bar_one_drops_a_run`), a new start begins it again (`a_new_start_begins_again`), and a start while stopped waits (`a_start_while_stopped_waits_for_the_transport`). Reference `span_once`.
+- [x] Phase Span: `end` in Repeat fires with each `trigger` but the first, and a change of mode fires nothing (`repeat_ends_each_span_where_the_next_begins`, `a_change_of_mode_fires_nothing`).
 - [x] The Start and Reset Hub resets and starts at once with no delay, waits `delay` and then resets and starts, passes Run and Reset on with start and stop triggers, and does not wait again after a live edit (`no_delay_resets_and_starts_at_once`, `a_delay_waits_then_resets_and_starts`, `run_and_reset_pass_through`, `a_copy_does_not_wait_again`). Its reference `start_reset` has no cables, so it plays through both normals: a stop, a start, a transport reset, and a tempo change, at block sizes 1, 77, and 512.
 - [x] The transport reset default reads 1 on the first frame after a return to bar 1 and 0 otherwise, never on a time signature change, at every block size and in a feedback loop (`transport_signals_do_not_depend_on_block_size` in kudelma-core; `the_transport_reset_default_fires_once_on_a_reset` in kudelma-test).
 

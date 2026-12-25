@@ -926,8 +926,10 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
 
     app.preferences(Message::Open);
     app.preferences(Message::PanicLearn);
+    // Controller 102 has no meaning of its own. 123 is All Notes Off, which
+    // MIDI Note follows at any value (polyphony.md, The sustain pedal).
     assert_eq!(app.panic_line(), "Waiting for MIDI...");
-    fake.play("Pad", &[0xB0, 123, 127]);
+    fake.play("Pad", &[0xB0, 102, 127]);
     assert!(
         (0..400).any(|_| {
             std::thread::sleep(Duration::from_millis(5));
@@ -936,17 +938,17 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
         "the control change reached the engine"
     );
     let _ = app.send(crate::Message::Midi);
-    assert_eq!(app.panic_line(), "Channel 1, controller 123");
+    assert_eq!(app.panic_line(), "Channel 1, controller 102");
     let saved = crate::preferences::load(&dir.join(FILE_NAME)).preferences.panic;
-    assert_eq!(saved, Some(crate::preferences::PanicPref::Cc(0, 123)));
+    assert_eq!(saved, Some(crate::preferences::PanicPref::Cc(0, 102)));
     let patch = app.current_patch().to_ron().unwrap();
-    assert!(!patch.contains("123"), "the trigger is not in the patch: {patch}");
+    assert!(!patch.contains("102"), "the trigger is not in the patch: {patch}");
 
     fake.play("Pad", &[0x90, 60, 100]);
     assert!(wait_for(&app, 1.0), "the note plays");
-    fake.play("Pad", &[0xB0, 123, 0]);
+    fake.play("Pad", &[0xB0, 102, 0]);
     assert!(!wait_for(&app, 0.0), "a value of 0 does nothing");
-    fake.play("Pad", &[0xB0, 123, 127]);
+    fake.play("Pad", &[0xB0, 102, 127]);
     assert!(wait_for(&app, 0.0), "127 runs panic and the note is released");
 
     app.preferences(Message::PanicClear);

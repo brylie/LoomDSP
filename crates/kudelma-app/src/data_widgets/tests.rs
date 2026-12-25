@@ -262,12 +262,17 @@ fn a_modulated_length_draws_its_base_value() {
     let c = &mut app.session.controller;
     let sequence = c.add_module(&test_modules::SEQUENCE).unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     c.assign(
         sine,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         sequence,
         param!(test_modules::SEQUENCE, "length"),
         1.0,

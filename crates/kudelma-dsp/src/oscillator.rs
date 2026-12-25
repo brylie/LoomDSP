@@ -38,6 +38,9 @@ use crate::saw_table::SawTable;
 use std::f32::consts::TAU as TAU_F32;
 use std::f64::consts::TAU;
 
+mod shaped;
+pub use shaped::{Basic, Blended, Shaped};
+
 /// A sine at `phase`, which wraps to 0 to 1. It has no harmonics, so it has
 /// nothing to band limit and no state.
 #[inline]

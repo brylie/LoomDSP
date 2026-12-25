@@ -226,7 +226,8 @@ fn synth(voices: usize, channel: u8) -> kudelma_core::EngineParts {
     c.set(note, param!(midi::NOTE_IN, "voices"), voices as f32).unwrap();
     c.set(note, param!(midi::NOTE_IN, "channel"), f32::from(channel))
         .unwrap();
-    let saw = c.add_module(&osc::SAW).unwrap();
+    let saw = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
     let filter = c.add_module(&filter::SVF).unwrap();
     let envelope = c.add_module(&env::ENVELOPE).unwrap();
     let amp = c.add_module(&level::AMP).unwrap();
@@ -234,8 +235,13 @@ fn synth(voices: usize, channel: u8) -> kudelma_core::EngineParts {
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(amp, param!(level::AMP, "gain"), 0.03).unwrap();
     for (from, port, to, input) in [
-        (note, output!(midi::NOTE_IN, "pitch"), saw, input!(osc::SAW, "pitch")),
-        (saw, output!(osc::SAW, "out"), filter, input!(filter::SVF, "in")),
+        (
+            note,
+            output!(midi::NOTE_IN, "pitch"),
+            saw,
+            input!(osc::OSCILLATOR, "pitch"),
+        ),
+        (saw, output!(osc::OSCILLATOR, "out"), filter, input!(filter::SVF, "in")),
         (filter, output!(filter::SVF, "low_pass"), amp, input!(level::AMP, "in")),
         (
             note,

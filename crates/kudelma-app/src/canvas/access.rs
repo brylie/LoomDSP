@@ -659,6 +659,9 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::Toggle { .. } => Role::Switch,
         WidgetViewKind::Button => Role::Button,
         WidgetViewKind::Select { .. } => Role::ComboBox,
+        // A button whose name says the choice; a switch's label must not
+        // change (panel-widgets.md, Two-way box).
+        WidgetViewKind::TwoWay { .. } => Role::Button,
         // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
         WidgetViewKind::Keys => Role::Toolbar,
@@ -764,6 +767,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             .value(Value::On(widget.position >= 0.5))
             .action(Action::Click),
         WidgetViewKind::Button => Access::new(role, detail.name.clone()).action(Action::Click),
+        // "Time mode: Seconds", "Press for Notes.", and no pressed state.
+        WidgetViewKind::TwoWay { .. } => {
+            let (now, other) = detail.kind.two_way_names(widget.position).unwrap_or_default();
+            description = Some(format!("Press for {other}."));
+            Access::new(role, format!("{}: {now}", detail.name)).action(Action::Click)
+        }
         // It says its chosen option, steps one option at a time, and opens
         // its list ([`select_access`]).
         WidgetViewKind::Select { .. } => {

@@ -51,8 +51,8 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Ring Modulation"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1", params: {"tune": 0}),
-        PatchModule(id: 2, kind: "core.osc.sine@1", params: {"tune": 7}),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"tune": 0}),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"tune": 7}),
         PatchModule(id: 3, kind: "core.math.multiply@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
@@ -69,5 +69,5 @@ Patch(
 ## See also
 
 - [Amplifier](core.level.amplifier.md)
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Divide](core.math.divide.md)

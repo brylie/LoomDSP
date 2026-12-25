@@ -16,11 +16,11 @@ fn between(widgets: &str) -> String {
                 PatchModule(id: 5, kind: "core.filter.multimode@2"),"#,
     )
     .replace(
-        r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+        r#"                Exposed(name: "Routing", module: 3, control: "crossings"),
             ],"#,
         &format!(
             r#"                Exposed(name: "Cutoff A", module: 4, param: "cutoff"),
-                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Routing", module: 3, control: "crossings"),
                 Exposed(name: "Cutoff B", module: 5, param: "cutoff"),
             ],
             panel: Some(Panel(size: (3, 3), widgets: [{widgets}])),"#
@@ -174,9 +174,9 @@ fn a_grids_widget_on_a_missing_module_is_kept_as_written() {
 #[test]
 fn a_grid_exposed_again_outside_has_a_widget_on_a_designed_panel() {
     let text = racked().replace(
-        r#"                Exposed(name: "Mixer", module: 2, grid: "Routing"),
+        r#"                Exposed(name: "Mixer", module: 2, control: "Routing"),
             ],"#,
-        r#"                Exposed(name: "Mixer", module: 2, grid: "Routing"),
+        r#"                Exposed(name: "Mixer", module: 2, control: "Routing"),
             ],
             panel: Some(Panel(size: (3, 3), widgets: [])),"#,
     );

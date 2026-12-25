@@ -16,9 +16,9 @@ fn resolve(text: &str, options: ResolveOptions) -> Result<Vec<ResolvedModule>, R
 /// and gets the registered module. A patch file may not.
 #[test]
 fn only_the_clipboard_accepts_a_kind_with_no_version() {
-    let text = r#"Patch(version: 1, modules: [(id: 1, kind: "core.osc.sine")])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 1, kind: "core.osc.oscillator")])"#;
     let pasted = resolve(text, ResolveOptions::CLIPBOARD).unwrap();
-    assert_eq!(pasted[0].descriptor.id, osc::SINE.id);
+    assert_eq!(pasted[0].descriptor.id, osc::OSCILLATOR.id);
     assert!(pasted[0].unknown.is_none());
     let loaded = resolve(text, ResolveOptions::FILE).unwrap_err();
     assert!(
@@ -35,7 +35,7 @@ fn only_the_clipboard_accepts_a_kind_with_no_version() {
 /// `PatchError::UnknownParam`; the clipboard names the module type.
 #[test]
 fn an_unknown_parameter_fails_both_with_the_module_name() {
-    let text = r#"Patch(version: 1, modules: [(id: 4, kind: "core.osc.sine@1", params: {"nope": 1.0})])"#;
+    let text = r#"Patch(version: 1, modules: [(id: 4, kind: "core.osc.oscillator@1", params: {"nope": 1.0})])"#;
     for options in [ResolveOptions::FILE, ResolveOptions::CLIPBOARD] {
         let error = resolve(text, options).unwrap_err();
         let ResolveError::UnknownParam {
@@ -46,7 +46,7 @@ fn an_unknown_parameter_fails_both_with_the_module_name() {
         else {
             panic!("{error:?}");
         };
-        assert_eq!((module, module_name, param.as_str()), (4, "Sine", "nope"));
+        assert_eq!((module, module_name, param.as_str()), (4, "Oscillator", "nope"));
         assert!(matches!(
             PatchError::from(error),
             PatchError::UnknownParam { module: 4, ref param } if param == "nope"

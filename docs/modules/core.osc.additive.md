@@ -64,7 +64,7 @@ The Additive builds its tone from sines, its partials: the first at the pitch, a
 - **Stretch** spreads the partials above their usual places, as a stiff string does. A little sounds like a piano's upper notes; a lot sounds like a bell.
 - **Drift** lets each partial wander slowly in pitch, so the tone lives and shimmers. It starts at 0.2; at 0, with Stretch also at 0, the tone is an exact harmonic wave that repeats cycle for cycle. **Seed**, in the inspector, picks the wandering: the same seed drifts the same way.
 
-**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on [Sine](core.osc.sine.md). With Stretch and Drift at 0, a phase cable reads the tone like a table, and hard sync repeats exactly.
+**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on the [Oscillator](core.osc.oscillator.md). With Stretch and Drift at 0, a phase cable reads the tone like a table, and hard sync repeats exactly.
 
 The tone stays within -1 to 1. With many partials and a low Slope, most of its energy is in the partials, so it can sound quieter than a saw at the same setting.
 
@@ -88,5 +88,5 @@ Patch(
 
 ## See also
 
-- [Sine](core.osc.sine.md)
+- [Oscillator](core.osc.oscillator.md)
 - [Resonant Body](core.acoustic.resonant-body.md)

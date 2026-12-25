@@ -49,7 +49,7 @@ Use the Slope Filter when you want a plain, steep cut with no character of its o
 
 All-pass leaves every frequency at the same level and only delays them by different amounts. Mixed with the dry signal it gives a phaser's notches; on its own it softens the edges of a click. Each 6 dB of Slope turns the phase a further 90 degrees at the cutoff, so 24 dB turns it a whole cycle there.
 
-The cutoff input adds pitch at 0.1 per octave.
+The cutoff input adds pitch at 0.1 per octave. To open the filter with an envelope, drag the envelope's output onto the Cutoff knob, then set how far it goes in the inspector.
 
 ## Example patch
 
@@ -61,7 +61,7 @@ Patch(
     metadata: Metadata(name: "Steep Sweep"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.slope@1", params: {"slope": "48 dB/oct", "cutoff": 800}),
         PatchModule(id: 4, kind: "core.mod.lfo@1", params: {"rate": 0.2}),
         PatchModule(id: 5, kind: "core.level.depth-offset@1", params: {"depth": 0.15}),

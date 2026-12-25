@@ -135,7 +135,7 @@ fn a_swap_and_back_keeps_the_audio() {
     set(&mut parts, part, &buffer);
     commit(&mut parts, &mut hierarchy);
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, &osc::SINE.kind())
+        .swap_to_module(&mut parts.controller, &layout, slot, &osc::OSCILLATOR.kind())
         .unwrap();
     commit(&mut parts, &mut hierarchy);
     hierarchy.finish_all_fades(&mut parts.controller);
@@ -265,7 +265,7 @@ fn a_swap_and_back_keeps_drawn_data() {
     }
     commit(&mut parts, &mut hierarchy);
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, slot, &osc::SINE.kind())
+        .swap_to_module(&mut parts.controller, &layout, slot, &osc::OSCILLATOR.kind())
         .unwrap();
     commit(&mut parts, &mut hierarchy);
     hierarchy.finish_all_fades(&mut parts.controller);
@@ -304,7 +304,7 @@ fn places_are_those_of_the_patch() {
     }
     commit(&mut parts, &mut hierarchy);
     let layout = |_: u32| Layout::default();
-    let swap = hierarchy.swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::SINE.kind());
+    let swap = hierarchy.swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::OSCILLATOR.kind());
     swap.unwrap();
     hierarchy.finish_fade(&mut parts.controller, ModuleId(9));
     commit(&mut parts, &mut hierarchy);

@@ -138,7 +138,8 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
             description: "The chance that the stage coming round the loop changes: it flips in Gates mode, and takes a new random value in Values mode. 0 gives a fixed loop.",
             min: 0.0,
             max: 1.0,
-            default: 0.0,
+            // 10%, so a new loop changes slowly, which is what it is for.
+            default: 0.1,
             unit: "",
             options: ParamOptions::DEFAULT,
         }

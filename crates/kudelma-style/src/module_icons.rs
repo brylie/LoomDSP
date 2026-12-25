@@ -11,7 +11,7 @@ use crate::Icon;
 
 include!(concat!(env!("OUT_DIR"), "/module_icons.rs"));
 
-/// The icon of the module with this ID, such as `core.osc.sine`, on the
+/// The icon of the module with this ID, such as `core.osc.oscillator`, on the
 /// same grid as the family icons. `None` for a module with no drawing.
 pub fn module_icon(id: &str) -> Option<Icon> {
     let at = MODULE_ICONS.binary_search_by(|(name, _)| (*name).cmp(id)).ok()?;

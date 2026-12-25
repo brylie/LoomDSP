@@ -153,5 +153,6 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0099](0099-the-project-is-named-kudelma.md) | The project is named Kudelma | Accepted |
 | [0100](0100-built-in-ids-start-with-core.md) | Built-in IDs start with core | Accepted |
 | [0102](0102-windows-gets-an-experimental-download.md) | Windows gets an experimental download | Accepted |
+| [0103](0103-one-oscillator-with-a-shape-list.md) | One Oscillator with a Shape list | Accepted |
 | [0104](0104-module-names-say-what-a-player-hears-or-does.md) | Module names say what a player hears or does | Accepted |
 <!-- adr-index end -->
