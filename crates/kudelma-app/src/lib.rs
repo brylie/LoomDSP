@@ -1602,6 +1602,7 @@ impl App {
         }
         self.drop_stale_count_resets();
         let mut readings = self.face_readings();
+        readings.fired_runners = self.note_runner_fires(&readings.reads, reduced, self.clock.now());
         // The taps faces take an edit of the tempo at once and a ramp at
         // most every 100 ms, or 250 ms with motion reduced.
         let every = if reduced {

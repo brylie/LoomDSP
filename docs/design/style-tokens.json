@@ -570,7 +570,7 @@
         "org.kudelma": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }, { "surface": "surfaces.well", "floor": "mark 3:1", "contrast": 6.21 }, { "surface": "surfaces.well_hovered", "floor": "mark 3:1", "contrast": 5.49 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.slot", "floor": "mark 3:1", "contrast": 6.84 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }, { "surface": "surfaces.well", "floor": "mark 3:1", "contrast": 6.21 }, { "surface": "surfaces.well_hovered", "floor": "mark 3:1", "contrast": 5.49 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -8264,10 +8264,10 @@
           }
         }
       },
-      "shape_width": {
+      "rest_edge": {
         "$type": "dimension",
-        "$value": { "value": 2.5, "unit": "px" },
-        "$description": "The width of the lines that join Euclidean Rhythm's hits.",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the edge round a rest on Euclidean Rhythm's ring.",
         "$extensions": {
           "org.kudelma": {
             "kind": "stroke",
@@ -8305,13 +8305,55 @@
           }
         }
       },
-      "step_centre": {
-        "$type": "number",
-        "$value": 0.5,
-        "$description": "The centre of the step it is on, as a share of its side: a hit's Gate-yellow centre, a rest's well-coloured one, so the white never hides which it is (WCAG 2.2, SC 1.4.1): layout.",
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A dot at a fixed place on a ring: where Phase Ratio's output starts again: layout.",
         "$extensions": {
           "org.kudelma": {
-            "kind": "ratio"
+            "kind": "size"
+          }
+        }
+      },
+      "phase": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A dot for a phase that moves round a ring, as Coupled Phases' four: wider than the ring, so it stands clear of it: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "stack": {
+        "$type": "dimension",
+        "$value": { "value": 11.25, "unit": "px" },
+        "$description": "How far apart the dots of a stack stand, inward from the ring: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "fired_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the white ring round the dot of a phase that starts a cycle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "part_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the line between two parts of Phase Split's ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       }
@@ -8713,6 +8755,16 @@
           "org.kudelma": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "handle_cell": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The narrowest a pulse's cell may be for its row to have handles: closer pulses could not be told apart under a pointer.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       }

@@ -407,10 +407,11 @@ pub(super) fn fill_ring(
     let graph = controller.graph();
     let sample_rate = controller.config().sample_rate;
     let patched = |output: &str| crate::faces::is_patched(graph, id, d, output);
-    let key = crate::faces::value_key(d, node, sample_rate, &patched);
+    let cabled = crate::faces::phase_ring::phase_cabled(graph, id, form);
+    let key = crate::faces::phase_ring::key(crate::faces::value_key(d, node, sample_rate, &patched), cabled);
     let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
         Some(kept) if kept.key == key => kept.clone(),
-        _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
+        _ => crate::faces::phase_ring::value(d, face, form, node, key, cabled),
     };
     let now = match readings.held_rings.get(&(id.0, index)) {
         Some(held) => held.clone(),

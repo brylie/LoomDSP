@@ -660,3 +660,21 @@ fn the_module_icons_are_modules_and_differ() {
         covers.push((id, cover));
     }
 }
+
+/// Phase Split's panel fills the height its outputs leave free beside them,
+/// and the outputs alone still set the tile's height.
+#[test]
+fn phase_splits_well_takes_only_free_height() {
+    let d = &kudelma_modules::phase::SPLIT;
+    let height = |panel: u8| {
+        tile_size_of(
+            d.inputs.len(),
+            d.outputs.len(),
+            (d.panel.width, panel),
+            kudelma_canvas::beside_columns(true, d.has_port_lamp(&[])),
+        )
+        .height
+    };
+    assert_eq!(height(d.panel.height), height(0), "the tile does not grow");
+    assert!(height(d.panel.height + 1) > height(0), "no height is left over");
+}

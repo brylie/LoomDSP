@@ -188,6 +188,7 @@ These details were settled while building the module.
 - **Reset and trigger on the same frame.** The reset comes first, so that trigger is the first one after the reset; at Offset 0 it fires. *Why:* a loop's end trigger and a section reset often arrive together, and the new section must start counting at once.
 - **Changing N.** The module counts every trigger since the reset, not the count modulo N. So after changing N, it fires as if N had been set at the reset.
 - **No latency.** The output fires on the same frame as the input trigger.
+- **The face** shows the group as a row of cells with the clock that goes through in yellow, and the clock it counted last ([module faces](module-faces.md#counting-pulses)). The panel is 12 by 7 grid units: the face, then the Division and Offset numbers. *Why:* two numbers do not show that one clock of each group goes through, or which.
 
 ### The trigger of a phase module
 
@@ -272,7 +273,7 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 - **Every other output reads 0**, and so do the outputs above `parts`. *Why 0:* a wrap detector on `phase{k}`, such as the Trigger of a Phase Generator that follows it, then fires once per cycle, on the frame the next part starts, which is the end of part `k`. It never fires at the part's start, because the output goes from 0 to a small value there. The one exception is its first frame: it reads a first 0 as a wrap, as it does on any phase that starts at 0. A phase has no 1 to rest at.
 - **`part_number`** is `k / N`, rounded up (`kudelma_dsp::phase::fraction`), so a reader with N steps, such as Step Select, reads the right part ([a count read back from a phase](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **Only the trigger has state.** A jump in the input moves every other output with it, and there is no latency.
-- **Face.** The phase ring with two rings: the input outside, `part_phase` inside. Spoken: "Phase Split. Input: bar phase 0.37, output 0.48." It has no handle; `parts` is its number. With reduced motion the hands step every 250 ms, as on every phase ring.
+- **Face.** One phase ring in parts: the input goes round it, the part that plays is lit, and its number stands in the middle ([module faces](module-faces.md#the-phase-ring-as-built)). Spoken: "Phase Split. 4 parts. Input: bar phase 0.37, part 2 plays." Its handle is `parts`, at the end of the first part, and the number is its twin.
 - *Why at most 8 parts:* eight outputs fit the tile. For more, Phase Ratio multiplies the phase and Step Select gives a gate per step.
 
 ### Phase Span details
@@ -573,7 +574,7 @@ The Transport module's parameters (tempo, time signature, run) are saved like an
 - [x] With no cable, Phase Ratio at 1 to 1, Phase Warp, Phase Shift at 0, and Phase Mirror fire on the bar, through a stop and a start (`with_no_cable_it_fires_on_the_bar`).
 - [x] Phase Mirror fires once per input cycle at a Turn of 0%, 1%, 50%, 99%, and 100%, forward and backward (`a_mirror_fires_once_per_input_cycle`).
 - [x] A graph swap in the middle of a cycle changes no trigger (`a_swap_goes_on`).
-- [ ] Phase Ratio ([#31](https://github.com/brylie/LoomDSP/issues/31)) with multiply 4 fires four triggers per input cycle. The first is on the input's wrap. The output is the same at block sizes 1, 32, and 1024.
+- [x] Phase Ratio ([#31](https://github.com/brylie/LoomDSP/issues/31)) with multiply 4 fires four triggers per input cycle. The first is on the input's wrap. The output is the same at block sizes 1, 32, and 1024 (`multiply_four_fires_four_triggers_per_cycle`).
 - [ ] A Phase Ratio with nothing connected to `phase` follows bar phase. A cable overrides it; removing the cable returns to the transport.
 - [x] An unpatched Phase Ratio with Divide 4 reads 0 right after a transport reset and 0.25 a bar later, and one added in the middle of bar 7 reads the same as a Clock of 4 bars (`follows_the_bar.rs`).
 - [ ] An LFO in sync mode with nothing connected follows bar phase. A cable overrides it; removing the cable returns to the transport.

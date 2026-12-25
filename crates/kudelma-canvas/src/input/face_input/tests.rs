@@ -712,45 +712,6 @@ fn the_legend_names_each_drawn_response_in_its_slot() {
     );
 }
 
-/// While a response is drawn thicker, the handle is drawn again over it, so
-/// the handle is on top of every curve (module-faces.md, H3).
-#[test]
-fn the_handle_stays_over_a_thicker_curve() {
-    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
-    let mut values = values(&[MIDDLE]);
-    values.set(
-        1,
-        0,
-        WidgetValue {
-            face: Some(FaceValue {
-                curves: vec![crate::face::FaceCurve {
-                    name: String::new(),
-                    output: 0,
-                    points: crate::face::FaceCurve::even(&[0.5; 9]),
-                }],
-                handles: vec![MIDDLE],
-                ..FaceValue::default()
-            }),
-            ..WidgetValue::default()
-        },
-    );
-    let selected = BTreeSet::from([1]);
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let mut state = CanvasInput::default();
-    let overlay = |state: &CanvasInput| canvas.overlay(state, &LinesCache::default()).shapes;
-    let value = kudelma_ui::paint::packed(DARK.roles.value);
-    assert!(overlay(&state).iter().all(|s| s.fill() != value), "nothing at rest");
-    state.focus = FocusState::at(1, 0, true, FocusMode::Browse);
-    let shapes = overlay(&state);
-    let audio = kudelma_ui::paint::packed(DARK.signal(kudelma_style::SignalRole::Audio));
-    let curve = shapes
-        .iter()
-        .rposition(|s| s.fill() == audio)
-        .expect("the thicker curve");
-    let handle = shapes.iter().rposition(|s| s.fill() == value).expect("the handle");
-    assert!(curve < handle, "the handle over the curve");
-}
-
 /// A press on a handle gives the face the focus with no ring, as a press on
 /// its knob twin does: the canvas rings keyboard focus only
 /// (module-faces.md, A face as a focus stop).
@@ -1261,7 +1222,7 @@ fn a_held_ring_reading_waits_for_the_tick_and_moves_no_draw_key() {
     use crate::input::LinesCache;
     let mut module = face_module(Vec::new());
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::PhaseRing(false);
+        face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
         face.readout_rows = 0;
     }
     let scene = Scene::new(vec![module], Vec::new());
@@ -1358,7 +1319,7 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
         let mut module = face_module(Vec::new());
         module.voices = voices;
         if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-            face.archetype = crate::face::Archetype::PhaseRing(false);
+            face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
             face.readout_rows = 0;
             // A ring face's width: 11 grid units.
             face.width = 11;
@@ -2113,6 +2074,7 @@ fn a_handles_hover_text_says_its_readout() {
 
 mod handle_look;
 mod level_handles;
+mod thicker_curve;
 
 /// Of two handles in one place, the later takes a press, unless it gives
 /// way, as an envelope's hold of no length does on the attack's peak. Where

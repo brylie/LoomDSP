@@ -20,10 +20,10 @@
 )]
 
 use kudelma_canvas::{
-    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, number_line,
+    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
 };
 use kudelma_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
-use kudelma_modules::{level, math};
+use kudelma_modules::{level, math, phase};
 use kudelma_style::SignalRole;
 
 /// How many times the image of a ruler is halved to find an output value's
@@ -394,6 +394,14 @@ pub(crate) fn picture(
         offset,
         rulers: views,
         zone: matches!(form, LineForm::Wrap { .. }).then(|| [place(&first, 0.0).0, place(&first, 1.0).0]),
+        ends: matches!(form, LineForm::Wrap { .. }).then(|| {
+            let mode = param!(phase::WRAP, "mode");
+            if mode.is_of(d) && params[mode.index()] >= 0.5 {
+                ZoneEnds::TurnBack
+            } else {
+                ZoneEnds::Jump
+            }
+        }),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
         shared: matches!(form, LineForm::Scale { .. }),

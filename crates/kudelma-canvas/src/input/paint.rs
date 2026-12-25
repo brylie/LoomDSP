@@ -443,8 +443,6 @@ impl CanvasModel<'_> {
             // A number line's tick labels under its rulers, and its notes,
             // such as Divide's counts. Every digit is one width, so a count
             // that grows keeps its place (module-faces.md, rule 8).
-            // A ring has no text of its own but "voice 1", beside its
-            // output's hand (One voice).
             match &value.picture {
                 // A chain face's words: the note now's name, the chip, the
                 // corner, and an empty face's two lines (module-faces.md,
@@ -491,6 +489,9 @@ impl CanvasModel<'_> {
                         .faces
                         .ring((module.id, widget))
                         .or_else(|| values.ring_live(module.id, widget));
+                    if let Some(live) = live {
+                        self.paint_ring_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
                     if module.voices > 1
                         && let Some(live) = live
                         && let Some((anchor, left)) = crate::face::phase_ring::voice_label(&layout, picture, live)

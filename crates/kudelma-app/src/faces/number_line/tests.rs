@@ -908,6 +908,24 @@ fn wrap_labels_its_zones_one() {
     assert!(labels.contains(&"1") && labels.contains(&"0"), "{labels:?}");
 }
 
+/// Phase Wrap and Fold's zone jumps at its ends in Wrap mode and turns back
+/// in Fold, and no other line has end marks.
+#[test]
+fn the_mode_decides_what_the_zones_ends_show() {
+    let mut c = controller();
+    let wrap = add(&mut c, &phase::WRAP, &[]);
+    let add_id = add(&mut c, &math::ADD, &[]);
+    let ends = |c: &Controller, id| {
+        let node = c.graph().node(id).unwrap();
+        let d = node.descriptor;
+        picture(d, d.face().unwrap().1, &form_of(c, id), node).0.ends
+    };
+    assert_eq!(ends(&c, wrap), Some(ZoneEnds::Jump));
+    c.set(wrap, param!(phase::WRAP, "mode"), 1.0).unwrap();
+    assert_eq!(ends(&c, wrap), Some(ZoneEnds::TurnBack));
+    assert_eq!(ends(&c, add_id), None);
+}
+
 /// A count says "once", "N times" grouped by thousands, and at the cap
 /// "at least 9,999,999 times" (#947 fixes, item 18).
 #[test]

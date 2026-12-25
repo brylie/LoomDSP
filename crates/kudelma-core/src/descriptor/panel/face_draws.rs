@@ -86,11 +86,18 @@ impl ModuleDescriptor {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
                     return Err(format!("ring on input `{input}`: no such input"));
                 }
-                if let Some(output) = form.output().filter(|o| !self.outputs.iter().any(|p| p.name == *o)) {
-                    return Err(format!("ring on output `{output}`: no such output"));
-                }
                 if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
                     return Err(format!("ring that runs with `{gate}`: no such output"));
+                }
+                if let Some(output) = form
+                    .outputs()
+                    .into_iter()
+                    .find(|o| !self.outputs.iter().any(|p| p.name == *o))
+                {
+                    return Err(format!("ring on output `{output}`: no such output"));
+                }
+                if let Some(read) = form.reads().into_iter().find(|r| !face.reads.contains(r)) {
+                    return Err(format!("a phase ring draws `{read}`, so it must read it"));
                 }
                 if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
                     return Err(format!(
@@ -221,8 +228,29 @@ impl ModuleDescriptor {
         {
             return Err(format!("a bar face counts by `{steps}`, a whole number from 1"));
         }
-        if !face.handles.is_empty() {
-            return Err("a bar face has no handles: the transport moves it".to_string());
+        if let BarDraw::Steps { fires: Some(fires), .. } = draw
+            && self
+                .param_index(fires)
+                .is_none_or(|i| !self.params[i].options.integer || self.params[i].min != 0.0)
+        {
+            return Err(format!("a bar face lets `{fires}` through, a whole number from 0"));
+        }
+        // The row's end is the count, and the pulse that goes through is its
+        // own cell: nothing else on the row has a place to hold.
+        let held = match draw {
+            BarDraw::Transport { .. } => [None, None],
+            BarDraw::Steps { steps, fires, .. } => [Some(steps), fires],
+        };
+        if let Some(handle) = face
+            .handles
+            .iter()
+            .find(|h| h.level || h.across.is_some() || !held.contains(&Some(h.along)))
+        {
+            return Err(format!(
+                "handle on `{}`: a bar face's handles are its count and the pulse it lets through, and the \
+                 transport moves its own",
+                handle.along
+            ));
         }
         Ok(())
     }
@@ -257,10 +285,12 @@ impl ModuleDescriptor {
         let FaceDraw::Waveform(draw) = face.draws else {
             return Ok(());
         };
-        if let Some(phase) = draw.phase
-            && !face.reads.contains(&phase)
+        if let Some(read) = [draw.phase, draw.out]
+            .into_iter()
+            .flatten()
+            .find(|read| !face.reads.contains(read))
         {
-            return Err(format!("a waveform face draws `{phase}`, so it must read it"));
+            return Err(format!("a waveform face draws `{read}`, so it must read it"));
         }
         if let Some(notes) = draw.notes
             && self

@@ -33,8 +33,9 @@ With Offset 0 it fires on the first clock after the start or a reset, then once 
 
 ## Panel
 
-6 by 3 grid units.
+12 by 7 grid units.
 
+- Bar face, with handles on **Division** (`division`), **Offset** (`offset`)
 - Number: **Division** (`division`)
 - Number: **Offset** (`offset`)
 - Light: **Fired** (`fired`): Flashes each time the output fires.

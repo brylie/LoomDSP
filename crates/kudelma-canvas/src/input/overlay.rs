@@ -97,6 +97,11 @@ impl CanvasModel<'_> {
                 if let Some(live) = Self::ring_shown(state, values, (module, widget)) {
                     shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
                 }
+                // A handle on the ring stands over the marks; Phase Shift's
+                // is part of its live arc.
+                if full && picture.discs() {
+                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
+                }
             }
             (crate::face::FacePicture::Body(_), Some(values)) => {
                 if let Some(live) = state
@@ -114,6 +119,9 @@ impl CanvasModel<'_> {
                     .or_else(|| values.bar_live(module, widget))
                 {
                     shapes.extend(crate::face::bar::marks(layout, picture, live, self.style));
+                }
+                if full {
+                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
             (crate::face::FacePicture::Lamps(picture), Some(values)) => {
@@ -201,10 +209,9 @@ impl CanvasModel<'_> {
                 if !layout.fits {
                     continue;
                 }
-                overlay
-                    .shapes
-                    .extend(self.live_marks(state, (module.id, widget), &layout, value, full));
+                let live = self.live_marks(state, (module.id, widget), &layout, value, full);
                 if !full {
+                    overlay.shapes.extend(live);
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));
@@ -229,6 +236,9 @@ impl CanvasModel<'_> {
                         .shapes
                         .extend(crate::face::handle_marks(&layout, value, self.style));
                 }
+                // What happens now goes over the thicker curve too, as it
+                // does over the picture at rest.
+                overlay.shapes.extend(live);
                 // The handle under the pointer, or else the one with the
                 // keys, is drawn again on top of the others (module-faces.md,
                 // Handles that overlap).

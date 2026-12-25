@@ -150,7 +150,7 @@ fn tiles_show_labels_not_names() {
     // says "Division", and its hover text gives no name, which reads the
     // same (ADR-0076: a key comes from its label).
     let divide = &logic::DIVIDE;
-    let knob = &panel_view(divide).widgets[0];
+    let knob = &panel_view(divide).widgets[1];
     assert_eq!(knob.label, "Division");
     assert_eq!(knob.hover.description, "How many clocks make one firing.");
     assert_eq!(knob.hover.name, None, "`division` reads the same as \"Division\"");

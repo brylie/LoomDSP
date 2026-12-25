@@ -501,6 +501,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "TRAVEL",
         "a crossing level's drag throw for its whole range: a gesture",
     ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/face_input.rs",
+        "SAME",
+        "how far apart two places on a control's range are the same whole number: a rounding, not a look",
+    ),
     // #951: gate lamps.
     behaviour(
         "crates/kudelma-app/src/lights.rs",

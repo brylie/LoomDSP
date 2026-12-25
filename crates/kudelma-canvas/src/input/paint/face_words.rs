@@ -1,5 +1,5 @@
 //! The words some faces write over their pictures: a waveform's notes,
-//! a bar's place, and a key column's names (module-faces.md, The Waveform
+//! a ring's ratio, a bar's place, and a key column's names (module-faces.md, The Waveform
 //! face, The bar form, The lamp column).
 
 use super::{CanvasModel, one_line};
@@ -44,6 +44,37 @@ impl CanvasModel<'_> {
             self.style.surfaces.text_dim,
             clip,
         ));
+    }
+
+    /// A phase ring's words: in its middle at the readout's size, and the
+    /// rest dim (module-faces.md, The phase ring as built).
+    pub(super) fn paint_ring_words(
+        &self,
+        picture: &crate::phase_ring::RingPicture,
+        live: &crate::phase_ring::RingLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for words in crate::phase_ring::words(layout, picture, live) {
+            let (size, colour) = if words.main {
+                // Quantised as the label's is.
+                let size = (crate::tile_text::READOUT_SIZE * zoom * 2.0).round() / 2.0;
+                (size, self.style.surfaces.text)
+            } else {
+                (label_px, self.style.surfaces.text_dim)
+            };
+            painter.text(&one_line(
+                &words.text,
+                size,
+                layout.area.width * zoom,
+                Align::Center,
+                to_screen(words.at),
+                colour,
+                clip,
+            ));
+        }
     }
 
     /// A bar face's words: the bar at the left, and the beat at the right

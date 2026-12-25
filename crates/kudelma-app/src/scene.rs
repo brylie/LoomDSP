@@ -1227,14 +1227,14 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         let d = node.descriptor;
         for w in d.panel.widgets {
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
-                Some(kudelma_core::FaceDraw::NumberLine { form }) => ([Some(form.output()), None], form.inputs()),
+                Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
                     let cabled = crate::faces::phase_ring::phase_cabled(graph, id, &form);
                     let reads = !crate::faces::phase_ring::clocked(&form, node, cabled);
                     let inputs = form.input().filter(|_| reads).into_iter().collect();
-                    ([form.output(), form.running()], inputs)
+                    (form.outputs(), inputs)
                 }
                 Some(
                     kudelma_core::FaceDraw::ResponseCurve { .. }
@@ -1253,7 +1253,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     continue;
                 }
             };
-            for name in own.into_iter().flatten() {
+            for name in own {
                 if let Some(port) = d.outputs.iter().position(|p| p.name == name) {
                     outputs.push(OutputRef { module: id, port });
                 }

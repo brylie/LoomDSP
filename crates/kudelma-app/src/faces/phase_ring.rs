@@ -17,7 +17,7 @@
 use super::number_line::{said, said_phase};
 use kudelma_canvas::{FaceValue, HandlePlace, RingLive, RingPicture, phase_ring};
 use kudelma_core::{
-    Controller, FaceSpec, InputKey, ModuleDescriptor, ModuleId, Node, PortDefault, RingForm, input, param,
+    Controller, FaceSpec, InputKey, ModuleDescriptor, ModuleId, Node, PortDefault, RUNNERS, RingForm, input, param,
 };
 use kudelma_modules::{clock, gate, phase};
 
@@ -42,6 +42,14 @@ pub(crate) struct RingInputs {
     /// True when the phase input has a cable, which drives the module in
     /// any mode (ADR-0066).
     pub cabled: bool,
+    /// Phase Ratio's cycle of the input, counted from 1.
+    pub turn: Option<f32>,
+    /// Coupled Phases' phases.
+    pub runners: [Option<f32>; RUNNERS],
+    /// When each of them last started a cycle, and which show it.
+    pub fired: Fired,
+    /// How many of them last started one together.
+    pub together: Option<f32>,
 }
 
 /// A phase wrapped into 0 to 1.
@@ -100,6 +108,14 @@ pub(crate) fn inputs_now(
         RingForm::Euclid { step, .. } => read(step),
         _ => None,
     };
+    let turn = match *form {
+        RingForm::Ratio { turn, .. } => read(turn),
+        _ => None,
+    };
+    let (runners, together) = match *form {
+        RingForm::Runners { outputs, together, .. } => (outputs.map(own), read(together)),
+        _ => Default::default(),
+    };
     RingInputs {
         input,
         output,
@@ -107,7 +123,84 @@ pub(crate) fn inputs_now(
         running,
         from_bar,
         cabled,
+        turn,
+        runners,
+        fired: readings.fired_runners.get(&(id.0, widget)).copied().unwrap_or_default(),
+        together,
     }
+}
+
+/// How long the white ring round a phase that starts a cycle stays in full
+/// motion: long enough to see (module-faces.md, Which phase ring is which).
+const FIRED_FOR: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// When each phase of a ring of runners last started a cycle, as its lamp
+/// told, and which of them show it now.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Fired {
+    /// When each last started a cycle.
+    pub(crate) at: [Option<std::time::Instant>; RUNNERS],
+    /// Whether each shows its white ring.
+    pub(crate) shown: [bool; RUNNERS],
+}
+
+/// The starts of each ring of runners on screen. The lamp beside a jack
+/// fades sooner than the white ring goes, so the ring keeps its own time.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RunnerFires {
+    /// By (module, widget): each lamp's last brightness, and the starts.
+    rings: std::collections::HashMap<(u32, usize), ([f32; RUNNERS], Fired)>,
+}
+
+impl RunnerFires {
+    /// Notes the lamps of ring `key` at `now`, and gives its starts.
+    ///
+    /// A lamp only fades or holds between two starts, so one that rises is
+    /// a start. Starts closer together than two readings keep a lamp full,
+    /// with no rise: a full lamp is a start then too, or, with motion
+    /// `reduced`, one that is full for longer than one start holds it.
+    pub(crate) fn note(
+        &mut self,
+        key: (u32, usize),
+        lamps: [f32; RUNNERS],
+        reduced: bool,
+        now: std::time::Instant,
+    ) -> Fired {
+        let (before, fired) = self.rings.entry(key).or_default();
+        for (n, &lamp) in lamps.iter().enumerate() {
+            let since = fired.at[n].map(|at| now.saturating_duration_since(at));
+            let again = !reduced || since.is_none_or(|since| since > crate::motion::STEP + ONE_READING);
+            if lamp > before[n] || (lamp >= 1.0 && again) {
+                fired.at[n] = Some(now);
+            }
+            fired.shown[n] = fired.at[n].is_some_and(|at| now.saturating_duration_since(at) < FIRED_FOR);
+        }
+        *before = lamps;
+        *fired
+    }
+
+    /// Forgets the rings not in `keep`, as when they leave the screen.
+    pub(crate) fn retain(&mut self, keep: &std::collections::BTreeMap<(u32, usize), Fired>) {
+        self.rings.retain(|key, _| keep.contains_key(key));
+    }
+}
+
+/// The lamps of a ring of runners, from its face's reads; all dark for
+/// another ring.
+pub(crate) fn lamps(
+    form: &RingForm,
+    face: &FaceSpec,
+    (id, widget): (u32, usize),
+    reads: &std::collections::BTreeMap<crate::lights::Light, f32>,
+) -> [f32; RUNNERS] {
+    let RingForm::Runners { fired, .. } = *form else {
+        return [0.0; RUNNERS];
+    };
+    fired.map(|name| {
+        let read = face.reads.iter().position(|r| *r == name);
+        read.and_then(|read| reads.get(&(id, widget, read)).copied())
+            .unwrap_or(0.0)
+    })
 }
 
 /// Phase Ratio's meeting point: both rings are at 0 together every
@@ -116,11 +209,6 @@ pub(crate) fn inputs_now(
 /// "Ratio and meeting point always").
 fn meeting(node: &Node, from_bar: bool) -> Option<String> {
     let (multiply, divide) = scale_ratio(node)?;
-    let (multiply, divide) = (multiply.round(), divide.round());
-    if !(multiply >= 1.0 && divide >= 1.0) {
-        return None;
-    }
-    let (multiply, divide) = (multiply as u64, divide as u64);
     let cycles = divide / gcd(multiply, divide);
     let unit = match (from_bar, cycles) {
         (true, 1) => "every bar".to_string(),
@@ -166,29 +254,62 @@ pub(crate) fn phase_cabled(graph: &kudelma_core::Graph, id: ModuleId, form: &Rin
 }
 
 /// The still picture of a phase ring and its handles' places: built when a
-/// parameter changes, never per frame.
-pub(crate) fn picture(form: &RingForm, node: &Node) -> (RingPicture, Vec<HandlePlace>) {
-    let steps = match *form {
+/// parameter changes, or, on a ring that can follow a phase, a cable goes in
+/// or out (`cabled`), never per frame.
+pub(crate) fn picture(form: &RingForm, node: &Node, cabled: bool) -> (RingPicture, Vec<HandlePlace>) {
+    let picture = match *form {
+        RingForm::One { follows, .. } => RingPicture {
+            follows: follows.is_some(),
+            two: follows.is_some() && cabled,
+            ..RingPicture::default()
+        },
+        RingForm::Two { .. } => RingPicture {
+            two: true,
+            ..RingPicture::default()
+        },
         RingForm::Euclid { pattern, .. } => {
             let (count, bits) = pattern(&node.params);
-            (0..count).map(|step| bits >> step & 1 == 1).collect()
+            RingPicture {
+                reads: true,
+                steps: (0..count).map(|step| bits >> step & 1 == 1).collect(),
+                ..RingPicture::default()
+            }
         }
-        _ => Vec::new(),
+        RingForm::Ratio { .. } => {
+            let (multiply, divide) = scale_ratio(node).unwrap_or((1, 1));
+            RingPicture {
+                // Over all its turns the output starts at every multiple of
+                // divide / multiply, which round one turn are the multiples
+                // of 1 / multiply with the shared factors taken out.
+                starts: usize::try_from(multiply / gcd(multiply, divide)).unwrap_or(1),
+                centre: if divide == 1 {
+                    format!("\u{d7}{multiply}")
+                } else {
+                    format!("{multiply}/{divide}")
+                },
+                ..RingPicture::default()
+            }
+        }
+        RingForm::Split { part, .. } => RingPicture {
+            parts: part(&node.params, 0.0).0,
+            ..RingPicture::default()
+        },
+        RingForm::Runners { .. } => RingPicture {
+            runners: true,
+            ..RingPicture::default()
+        },
     };
-    let picture = RingPicture {
-        two: matches!(form, RingForm::Two { .. }),
-        reads: matches!(form, RingForm::Euclid { .. }),
-        steps,
-    };
-    (picture, shift_handles(node, None))
+    (picture, handles(form, node, None))
 }
 
-/// Phase Ratio's multiply and divide, when `node` is a Phase Ratio.
-fn scale_ratio(node: &Node) -> Option<(f32, f32)> {
+/// Phase Ratio's multiply and divide, each at least 1, when `node` is a
+/// Phase Ratio.
+fn scale_ratio(node: &Node) -> Option<(u64, u64)> {
     let (multiply, divide) = (param!(phase::SCALE, "multiply"), param!(phase::SCALE, "divide"));
+    let whole = |key: kudelma_core::ParamKey| node.params[key.index()].round().max(1.0) as u64;
     multiply
         .is_of(node.descriptor)
-        .then(|| (node.params[multiply.index()], node.params[divide.index()]))
+        .then(|| (whole(multiply), whole(divide)))
 }
 
 /// Phase Shift's offset, if the module has one.
@@ -197,7 +318,70 @@ fn offset(node: &Node) -> Option<f32> {
     offset.is_of(node.descriptor).then(|| node.params[offset.index()])
 }
 
-/// The handles' places: Phase Shift's at the far end of its arc, the
+/// The step the pattern of a ring of steps starts on, where its handle
+/// stands, and how many steps there are: Rotation, round the ring.
+fn rotation(form: &RingForm, node: &Node) -> Option<(usize, usize)> {
+    let RingForm::Euclid { pattern, .. } = *form else {
+        return None;
+    };
+    let key = param!(gate::EUCLID, "rotation");
+    if !key.is_of(node.descriptor) {
+        return None;
+    }
+    let steps = pattern(&node.params).0.max(1) as usize;
+    // A turn past the last step goes round, as in the module.
+    Some((node.params[key.index()].round().max(0.0) as usize % steps, steps))
+}
+
+/// The handles' places on any ring that has them: outside the step the
+/// pattern starts on, or Phase Shift's.
+fn handles(form: &RingForm, node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
+    match *form {
+        // Where the output starts again first, and at 1 the top, where it
+        // starts again with the input.
+        RingForm::Ratio { .. } => scale_ratio(node)
+            .map(|(multiply, _)| vec![phase_ring::ring_place(1.0 / multiply as f32)])
+            .unwrap_or_default(),
+        // The end of the first part.
+        RingForm::Split { part, .. } => {
+            vec![phase_ring::ring_place(1.0 / part(&node.params, 0.0).0.max(1) as f32)]
+        }
+        _ => match rotation(form, node) {
+            Some((step, steps)) => vec![phase_ring::step_place(step, steps)],
+            None => shift_handles(node, input),
+        },
+    }
+}
+
+/// The stops of a ring's handle on a whole number: outside each step for
+/// Rotation, and for Multiply and Parts the first of as many equal parts of
+/// the ring (module-faces.md, A whole number's handle).
+fn stops(form: &RingForm, node: &Node) -> Vec<Vec<kudelma_canvas::HandleStop>> {
+    let parts = |param: &str| {
+        let Some(spec) = node
+            .descriptor
+            .param_index(param)
+            .map(|index| &node.descriptor.params[index])
+        else {
+            return Vec::new();
+        };
+        let counts = spec.min.max(1.0) as usize..=spec.max as usize;
+        let places = counts.map(|count| phase_ring::ring_place(1.0 / count as f32));
+        vec![super::stops(node, param, places)]
+    };
+    match *form {
+        RingForm::Ratio { .. } => parts(param!(phase::SCALE, "multiply").name()),
+        RingForm::Split { .. } => parts(param!(phase::SPLIT, "parts").name()),
+        _ => rotation(form, node)
+            .map(|(_, steps)| {
+                let places = (0..steps).map(|step| phase_ring::step_place(step, steps));
+                vec![super::stops(node, param!(gate::EUCLID, "rotation").name(), places)]
+            })
+            .unwrap_or_default(),
+    }
+}
+
+/// Phase Shift's handle: at the far end of its arc, the
 /// input's phase turned by the Offset knob, or at the offset itself
 /// before the first reading.
 fn shift_handles(node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
@@ -211,7 +395,25 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
     let input = now.input.map(|(v, _)| wrap(v));
     let mut live = RingLive::default();
     match *form {
+        RingForm::One { .. } if now.cabled => {
+            live.outer = input;
+            live.inner = now.output.map(wrap);
+        }
         RingForm::One { .. } => live.outer = now.output.map(wrap),
+        RingForm::Ratio { .. } => {
+            live.outer = input;
+            live.caption = turn(node, now).unwrap_or_default();
+        }
+        RingForm::Split { part, .. } => {
+            // The hand and the part that plays come from one reading.
+            live.outer = input;
+            live.part = input.map(|phase| part(&node.params, phase).1);
+        }
+        RingForm::Runners { .. } => {
+            live.runners = now.runners.map(|phase| phase.map(wrap));
+            live.fired = now.fired.shown;
+            live.caption = step_words(now.together, true);
+        }
         RingForm::Two { .. } => {
             live.outer = input;
             live.inner = now.output.map(wrap);
@@ -236,11 +438,33 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
             }
         }
     }
-    (live, shift_handles(node, input))
+    (live, handles(form, node, input))
 }
 
-/// The settings a ring says on focus: Phase Ratio's ratio, Phase Shift's
-/// offset, and Euclidean Rhythm's rotation when it is not 0.
+/// Which cycle of the input Phase Ratio is in, of those before both phases
+/// are at 0 together again: "1 of 2". `None` when that is every cycle,
+/// and for a reading from before a smaller Divide.
+fn turn(node: &Node, now: &RingInputs) -> Option<String> {
+    let (multiply, divide) = scale_ratio(node)?;
+    let turns = divide / gcd(multiply, divide);
+    let turn = now.turn?.round() as u64;
+    (turns > 1 && (1..=turns).contains(&turn)).then(|| format!("{turn} of {turns}"))
+}
+
+/// How many of Coupled Phases' phases fire together: "Fire together", "3 fire
+/// together, 1 apart", or "Drifting", which it is also before the first of them starts a
+/// cycle. `capital` for the words that stand alone.
+fn step_words(together: Option<f32>, capital: bool) -> String {
+    let count = together.map_or(0, |count| count.round() as usize).min(RUNNERS);
+    match count {
+        RUNNERS => if capital { "Fire together" } else { "fire together" }.to_string(),
+        0 | 1 => if capital { "Drifting" } else { "drifting" }.to_string(),
+        _ => format!("{count} fire together, {} apart", RUNNERS - count),
+    }
+}
+
+/// The settings a ring says on focus: Phase Ratio's ratio, Phase Split's
+/// parts, Phase Shift's offset, and Euclidean Rhythm's rotation when it is not 0.
 fn settings(d: &ModuleDescriptor, node: &Node) -> Vec<String> {
     let rotation = param!(gate::EUCLID, "rotation");
     let rotation = rotation.is_of(d).then(|| node.params[rotation.index()]);
@@ -248,7 +472,11 @@ fn settings(d: &ModuleDescriptor, node: &Node) -> Vec<String> {
         return vec![format!("Rotation {rotation}.")];
     }
     if let Some((multiply, divide)) = scale_ratio(node) {
-        return vec![format!("{} over {}.", multiply.round(), divide.round())];
+        return vec![format!("{multiply} over {divide}.")];
+    }
+    let parts = param!(phase::SPLIT, "parts");
+    if parts.is_of(d) {
+        return vec![format!("{} parts.", node.params[parts.index()].round())];
     }
     match offset(node) {
         Some(offset) => vec![format!("Offset {}.", said(offset, 2))],
@@ -277,16 +505,32 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
                 let from = if from_transport { ", from the transport" } else { "" };
                 let stopped = (now.running == Some(false)).then(|| "Stopped.".to_string());
                 let phase = format!("{words} {}{from}.", said_phase(wrap(v)));
-                stopped.into_iter().chain([phase]).collect()
+                let follows = now.cabled.then(|| "Following a cable.".to_string());
+                follows.into_iter().chain(stopped).chain([phase]).collect()
             })
             .unwrap_or_default(),
-        RingForm::Two { .. } => {
+        RingForm::Two { .. } | RingForm::Ratio { .. } => {
+            // The turn the ring shows as "2 of 3", with its noun.
+            let turn = turn(node, now).map_or(String::new(), |turn| format!(", turn {turn}"));
             let mut words = match (input(now), now.output) {
-                (Some(input), Some(out)) => vec![format!("{input}, output {}.", said_phase(wrap(out)))],
+                (Some(input), Some(out)) => vec![format!("{input}, output {}{turn}.", said_phase(wrap(out)))],
                 _ => Vec::new(),
             };
             words.extend(meeting(node, now.from_bar));
             words
+        }
+        RingForm::Split { part, .. } => {
+            let playing = now.input.map(|(v, _)| part(&node.params, wrap(v)).1 + 1);
+            input(now)
+                .zip(playing)
+                .map(|(input, part)| vec![format!("{input}, part {part} plays.")])
+                .unwrap_or_default()
+        }
+        RingForm::Runners { .. } => {
+            let words = step_words(now.together, false);
+            // "4 runners fire together." is a sentence, so it has no comma.
+            let comma = if words.starts_with("fire") { "" } else { "," };
+            vec![format!("{RUNNERS} runners{comma} {words}.")]
         }
         RingForm::Euclid { pattern, .. } => {
             let (count, bits) = pattern(&node.params);
@@ -313,7 +557,9 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// wraps, and a bent phase can be near 1 too briefly to be read there, so a
 /// ring after them could not tell how long its cycle is (module-faces.md,
 /// Reduced motion). Euclidean Rhythm in Clock mode with no phase cable
-/// counts a clock, not a phase, so it is never driven. Phase Generator's own ring runs at its own frequency.
+/// counts a clock, not a phase, so it is never driven. Phase Generator's
+/// own ring runs at its own frequency, and with a cable in its phase input it
+/// is driven as that cable is.
 pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) -> bool {
     let graph = controller.graph();
     let Some(node) = graph.node(id) else {
@@ -323,7 +569,11 @@ pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) 
         return false;
     }
     match *form {
-        RingForm::One { from_transport, .. } => from_transport,
+        RingForm::One {
+            from_transport: true, ..
+        } => true,
+        // A ring that can follow a phase is driven only through a cable.
+        RingForm::One { .. } if !phase_cabled(graph, id, form) => false,
         _ => form
             .input()
             .is_some_and(|name| input_is_driven(controller, id, name, 0)),
@@ -380,6 +630,8 @@ struct Held {
     last: Option<f32>,
     wrapped: Option<std::time::Instant>,
     cycle: Option<std::time::Duration>,
+    /// When it last took a reading.
+    taken: Option<std::time::Instant>,
 }
 
 /// The rings' steps while motion is reduced: the transport's beat phase as
@@ -488,7 +740,15 @@ impl RingSteps {
         let per_beat = driven && running && !short && slow_beats;
         let take = if per_beat { beat_wrapped } else { boundary };
         if take {
-            held.shown = now_inputs;
+            // A phase that started since the last step shows it for this one,
+            // so each start shows once, and none falls between two steps.
+            let since = held.taken.replace(now);
+            let mut taken = now_inputs;
+            taken.fired.shown = taken
+                .fired
+                .at
+                .map(|at| at.is_some_and(|at| since.is_none_or(|since| at > since)));
+            held.shown = taken;
         }
         RingInputs {
             running: phase_runs,
@@ -504,18 +764,38 @@ impl RingSteps {
 
 /// A phase ring's value for the canvas: its picture, its handles, and its
 /// spoken line's still sentences, the name and the settings.
-pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &RingForm, node: &Node, key: u64) -> FaceValue {
-    let (picture, handles) = picture(form, node);
+///
+/// `cabled` says whether its phase input has a cable: it changes the picture
+/// of a ring that can follow a phase, so `key` counts it ([`key`]).
+pub(crate) fn value(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    form: &RingForm,
+    node: &Node,
+    key: u64,
+    cabled: bool,
+) -> FaceValue {
+    let (picture, handles) = picture(form, node, cabled);
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     parts.extend(settings(d, node));
     FaceValue {
         handles,
+        stops: stops(form, node),
         line: parts.join(" "),
         parts,
         key,
         picture: kudelma_canvas::FacePicture::PhaseRing(picture),
         ..FaceValue::default()
     }
+}
+
+/// The key a phase ring's picture is cached on: `key`, the one every face
+/// has, and whether its phase input is `cabled`.
+pub(crate) fn key(key: u64, cabled: bool) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (key, cabled).hash(&mut hasher);
+    hasher.finish()
 }
 
 #[cfg(test)]

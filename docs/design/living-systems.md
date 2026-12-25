@@ -126,6 +126,8 @@ Here `f(p) = p (2 - p)`, so `p = 1 - sqrt(1 - x)`, which needs only exact arithm
 | Pull (`pull`) | 0 to 0.5, shown as a percent | 0.1 | How far each firing raises the other states. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks each `d_i` and each start. In the inspector. |
 
+The panel is a [phase ring](module-faces.md#the-phase-ring-as-built) with a dot for each phase, 11 by 9 grid units, above the Rate, Spread, and Pull knobs. The display `together` is how many of the phases last fired within 0.1 ms of one another, 0 before the first.
+
 Rules:
 
 1. **A late phase moves most.** Because `f` curves downward, the same rise in state moves a phase near the end of its cycle further than one that has just fired. *Why:* this is what makes the group converge (Mirollo and Strogatz, section 3).
@@ -301,7 +303,7 @@ The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, 
 - [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
 - [x] Wandering Particle's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
-- [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
+- [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests). `together` counts a slip of a frame as in step, seldom counts phases that run free, at two sample rates, and is the same at any block size (`a_slip_of_a_frame_is_still_in_step`, `free_phases_seldom_count_as_in_step`, `how_many_are_in_step_is_the_same_at_any_block_size`).
 - [x] Drifting Cells: the cell is the nearest seed by brute force; the edge is the distance to the bisector; seed points stay on the plane, wander smoothly, and repeat from the seed and the clock; Cross fires on each change of cell; Reset repeats the wander (`systems::voronoi` tests; `field` tests).
 - [x] Escape-Time Fractal: c = 0, -1, and i stay inside; c = 1 escapes on the third step; the cusp is at 1/4; the Julia set of 0 is the unit circle; a large Julia constant widens the radius; a named set uses its own `c`; the Count readout says inside; steps carry and are capped at 4 per frame (`systems::escape_time` tests; `pattern` tests).
 - [x] No module allocates, holds a non-finite value, or leaves an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).

@@ -337,7 +337,7 @@ fn no_still_mark_meets_a_tick_label() {
     };
     let mut shapes = Vec::new();
     build(&layout, &picture, &[], true, style, &mut shapes);
-    let letters = label_row(point(&layout, &picture, 0, 0.0)) - 0.36 * size;
+    let letters = label_row(&picture, point(&layout, &picture, 0, 0.0)) - 0.36 * size;
     for shape in &shapes {
         let [_, y, width, height] = shape.rect();
         let (sin, cos) = shape.angle().sin_cos();
@@ -672,4 +672,71 @@ fn scales_shared_labels_stay_inside_the_focus_ring() {
     let floor = inner.y + inner.height;
     assert!(bottom(true) <= floor + 1e-4, "{} under {floor}", bottom(true));
     assert!(bottom(false) > floor, "the unshared heights would cross the ring");
+}
+
+/// Wrap and Fold draw different marks at the zone's ends, over the axis for
+/// the high end and under it for the low one, clear of the output's ring,
+/// above the labels, and inside the face; none at the Reduced step.
+#[test]
+fn a_zones_ends_show_what_happens_past_them() {
+    let face = FaceView {
+        archetype: Archetype::NumberLine,
+        width: 11,
+        height: 5,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: "Phase Wrap and Fold number line".to_string(),
+    };
+    let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 100.0)), &face);
+    let style = &DARK;
+    let colour = kudelma_ui::paint::packed(style.roles.phase_text);
+    let mut drawn = Vec::new();
+    for ends in [ZoneEnds::Jump, ZoneEnds::TurnBack] {
+        let picture = LinePicture {
+            ends: Some(ends),
+            zero: None,
+            ..picture()
+        };
+        let axis = point(&layout, &picture, 0, 0.0);
+        let labels = label_row(&picture, axis) - 0.36 * crate::tile_text::LABEL_SIZE;
+        let mut shapes = Vec::new();
+        build(&layout, &picture, &[], true, style, &mut shapes);
+        let marks: Vec<Point> = shapes
+            .iter()
+            .filter(|shape| shape.fill() == colour)
+            .map(|shape| {
+                let [x, y, width, height] = shape.rect();
+                Point::new(x + width * 0.5, y + height * 0.5)
+            })
+            .collect();
+        let clear = LINE.output_dot * 0.5;
+        assert!(marks.iter().any(|at| at.y < axis.y) && marks.iter().any(|at| at.y > axis.y));
+        for at in &marks {
+            assert!((at.y - axis.y).abs() > clear, "{ends:?}: {at:?} meets the output's dot");
+            assert!(at.y > layout.area.y && at.y < labels, "{ends:?}: {at:?}");
+        }
+        let mut reduced = Vec::new();
+        build(&layout, &picture, &[], false, style, &mut reduced);
+        assert!(reduced.iter().all(|shape| shape.fill() != colour));
+        drawn.push(marks);
+    }
+    assert_ne!(drawn[0], drawn[1], "a jump and a turn back differ by form");
+}
+
+/// With marks at the zone's ends the labels are below them, so a dot hides
+/// none wherever it is: the numbers stand still while the phase moves.
+#[test]
+fn a_zones_labels_stand_still_while_the_dot_moves() {
+    let layout = layout();
+    let picture = LinePicture {
+        ends: Some(ZoneEnds::Jump),
+        ..labelled(["-1", "0", "1"])
+    };
+    for n in 0..=100 {
+        let marks = [dot(n as f32 / 100.0, true), dot(0.5, false)];
+        assert_eq!(shown_texts(&layout, &picture, &marks), ["-1", "0", "1"], "at {n}%");
+    }
 }

@@ -412,9 +412,13 @@ pub enum RingForm {
         /// The gate output that is low while the phase stands still, so the
         /// line says "Stopped." (Clock to Phase).
         running: Option<&'static str>,
+        /// The phase input whose cable the module follows. While it has
+        /// one, a thin ring outside shows the phase that comes in (Phase
+        /// Generator).
+        follows: Option<&'static str>,
     },
     /// Two rings: the phase input outside, the output phase inside (Phase
-    /// Mirror, Phase Ratio, Phase Shift).
+    /// Shift).
     Two {
         /// The phase input.
         input: &'static str,
@@ -434,22 +438,82 @@ pub enum RingForm {
         /// The pattern, from the module's own Euclidean function.
         pattern: StepPattern,
     },
+    /// One ring of the phase input, with a dot at each place where the
+    /// output starts again and the ratio in the middle (Phase Ratio).
+    Ratio {
+        /// The phase input.
+        input: &'static str,
+        /// The output phase.
+        output: &'static str,
+        /// The display value of the input's cycle it is in, counted from 1,
+        /// of the cycles after which the output meets the input again.
+        turn: &'static str,
+    },
+    /// One ring of the phase input in equal parts, with the part that plays
+    /// lit and its number in the middle (Phase Split).
+    Split {
+        /// The phase input.
+        input: &'static str,
+        /// How many parts there are, and the part a phase is in, counted
+        /// from 0, by the module's own function.
+        part: PartOf,
+    },
+    /// One dot for each of the module's phases, on one ring (Coupled
+    /// Phases).
+    Runners {
+        /// The output phases, in order.
+        outputs: [&'static str; RUNNERS],
+        /// The trigger display of each, lit when it starts a cycle.
+        fired: [&'static str; RUNNERS],
+        /// The display value of how many of them last fired together.
+        together: &'static str,
+    },
 }
+
+/// How many phases [`RingForm::Runners`] draws.
+pub const RUNNERS: usize = 4;
+
+/// The number of parts at a module's parameters, and the part a phase is in,
+/// counted from 0.
+pub type PartOf = fn(&[f32], f32) -> (usize, usize);
 
 impl RingForm {
     /// The phase input it draws, if it has one.
     pub fn input(&self) -> Option<&'static str> {
         match *self {
-            Self::One { .. } => None,
-            Self::Two { input, .. } | Self::Euclid { input, .. } => Some(input),
+            Self::One { follows, .. } => follows,
+            Self::Two { input, .. }
+            | Self::Euclid { input, .. }
+            | Self::Ratio { input, .. }
+            | Self::Split { input, .. } => Some(input),
+            Self::Runners { .. } => None,
         }
     }
 
     /// The output phase it draws, if it draws one.
     pub fn output(&self) -> Option<&'static str> {
         match *self {
-            Self::One { output, .. } | Self::Two { output, .. } => Some(output),
-            Self::Euclid { .. } => None,
+            Self::One { output, .. } | Self::Two { output, .. } | Self::Ratio { output, .. } => Some(output),
+            Self::Euclid { .. } | Self::Split { .. } | Self::Runners { .. } => None,
+        }
+    }
+
+    /// Every output it reads: its phase, or each runner's, and the gate that
+    /// says whether it runs.
+    pub fn outputs(&self) -> Vec<&'static str> {
+        match *self {
+            Self::Runners { outputs, .. } => outputs.to_vec(),
+            _ => self.output().into_iter().chain(self.running()).collect(),
+        }
+    }
+
+    /// The display values it reads, which its face must name.
+    pub fn reads(&self) -> Vec<&'static str> {
+        match *self {
+            Self::One { .. } | Self::Two { .. } | Self::Split { .. } => Vec::new(),
+            Self::Euclid { step, .. } => vec![step],
+            Self::Ratio { turn, .. } => vec![turn],
+            Self::Runners { fired, together, .. } => fired.into_iter().chain([together]).collect(),
         }
     }
 
@@ -654,6 +718,10 @@ pub struct WaveformDraw {
     /// rides; `None` for a face with no dot, as an audio-rate oscillator's,
     /// whose dot would blur.
     pub phase: Option<&'static str>,
+    /// The display value of what goes out now, for a picture of what comes
+    /// out over the phase that comes in: the face's whole line then says
+    /// both, "Input 0.37, output 0.74" (Phase Mirror); `None` for a cycle.
+    pub out: Option<&'static str>,
     /// The voice display of the pitch each voice sounds, in pitch units
     /// (ADR-0007), which the face writes as note names; `None` for none.
     pub notes: Option<&'static str>,
@@ -709,6 +777,11 @@ pub enum BarDraw {
         step: &'static str,
         /// The whole-number parameter that says how many steps there are.
         steps: &'static str,
+        /// The whole-number parameter, from 0, of the one step that goes
+        /// through, for a count of pulses that lets one in each group
+        /// through (module-faces.md, Counting pulses). A larger value
+        /// means the last. `None` for a plain count.
+        fires: Option<&'static str>,
     },
 }
 
@@ -878,8 +951,8 @@ impl PartialEq for FaceDraw {
             (Self::PhaseRing { form: a }, Self::PhaseRing { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)
                     && a.input() == b.input()
-                    && a.output() == b.output()
-                    && a.running() == b.running()
+                    && a.outputs() == b.outputs()
+                    && a.reads() == b.reads()
             }
             (Self::NumberLine { form: a }, Self::NumberLine { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)

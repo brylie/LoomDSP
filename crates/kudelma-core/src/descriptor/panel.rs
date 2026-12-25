@@ -2559,10 +2559,10 @@ impl ModuleDescriptor {
                     "handle on `{param}`: a choice needs a face that gives each choice a place"
                 ));
             }
-            if spec.options.integer && !choice {
-                return Err(format!(
-                    "handle on `{param}`: a handle needs a mapped number, not a whole number"
-                ));
+            // A whole number steps from value to value (module-faces.md, A
+            // whole number's handle); a button's press has no place to hold.
+            if spec.is_transient() {
+                return Err(format!("handle on `{param}`: a handle needs a value that stays"));
             }
             if seen.contains(&param) {
                 return Err(format!("handle on `{param}`: a parameter is on two axes"));

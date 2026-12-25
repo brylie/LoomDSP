@@ -267,6 +267,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         face_tempo: _,
         // The rings' held steps, rebuilt from the readings.
         ring_steps: _,
+        // The runners' starts, noted again from the new patch's lamps.
+        runner_fires: _,
         traces,
         face_traces,
         carrying,

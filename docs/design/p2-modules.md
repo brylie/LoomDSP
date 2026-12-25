@@ -193,7 +193,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Input | `phase` (phase, default **bar phase**) |
 | Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
 | Parameter | `turn` ("Turn"): 0% to 100%, saved 0 to 1, default 50%, smoothed over 5 ms |
-| Panel | A two-ring [face](module-faces.md#which-phase-ring-is-which), and a knob for `turn` |
+| Panel | A [waveform face](module-faces.md#the-waveform-face), the phase out over the phase in, with a handle for `turn`, and a knob for it. The display `phase_now` is the phase that comes in |
 
 - **Turn is the place in the cycle where the phase turns back.** With input `p` and turn `t`, the output is `p / t` while `p < t`, and `(1 − p) / (1 − t)` from there. Both parts always reach from end to end, so a shorter part runs faster. At 50% both run at twice the input's speed.
 - **At 100% the phase only runs forward:** the output is the input. **At 0% it only runs backward:** the output is `fract(1 − p)`. *Why `fract`:* an input of 0 then gives 0 and not 1, so the cycles still line up.
