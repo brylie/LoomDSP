@@ -196,30 +196,32 @@ fn plugging_or_pulling_b_fires_nothing() {
 
 /// An assignment on Threshold moves the level: A at 0.3 is above a
 /// Threshold of 0, and below it once a Constant at 1 at full depth lifts
-/// the level to the top of its range.
+/// the level to the top of its range, the same at every block size.
 #[test]
 fn a_modulated_threshold_moves_the_level() {
     for (depth, gate) in [(0.0, 1.0), (1.0, 0.0)] {
-        let mut parts = engine();
-        let a = constant(&mut parts, 0.3);
-        let amount = constant(&mut parts, 1.0);
-        let c = &mut parts.controller;
-        let compare = c.add_module(&COMPARE).unwrap();
-        c.connect_ports(a, output!(math::CONSTANT, "out"), compare, input!(COMPARE, "a"))
+        for block in BLOCKS {
+            let mut parts = engine();
+            let a = constant(&mut parts, 0.3);
+            let amount = constant(&mut parts, 1.0);
+            let c = &mut parts.controller;
+            let compare = c.add_module(&COMPARE).unwrap();
+            c.connect_ports(a, output!(math::CONSTANT, "out"), compare, input!(COMPARE, "a"))
+                .unwrap();
+            c.assign(
+                amount,
+                output!(math::CONSTANT, "out"),
+                compare,
+                param!(COMPARE, "threshold"),
+                depth,
+            )
             .unwrap();
-        c.assign(
-            amount,
-            output!(math::CONSTANT, "out"),
-            compare,
-            param!(COMPARE, "threshold"),
-            depth,
-        )
-        .unwrap();
-        let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(compare, output!(COMPARE, "gate"), out, input!(io::AUDIO_OUT, "in"))
-            .unwrap();
-        c.commit().unwrap();
-        let played = play(&mut parts, 1_024, 64);
-        assert_eq!(played[1_023], gate, "depth {depth}");
+            let out = c.add_module(&io::AUDIO_OUT).unwrap();
+            c.connect_ports(compare, output!(COMPARE, "gate"), out, input!(io::AUDIO_OUT, "in"))
+                .unwrap();
+            c.commit().unwrap();
+            let played = play(&mut parts, 1_024, block);
+            assert_eq!(played[1_023], gate, "depth {depth}, block {block}");
+        }
     }
 }
