@@ -53,17 +53,17 @@ fn each_output_runs_across_its_own_part_only() {
     }
 }
 
-/// A Phase Trigger on part K's output fires once per cycle, on the frame the
+/// A wrap detector on part K's output fires once per cycle, on the frame the
 /// next part starts: the end of part K, never its start.
 #[test]
-fn a_phase_trigger_on_a_part_fires_at_its_end() {
+fn a_part_wraps_at_its_end() {
     let phase: Vec<f32> = ramp(400).into_iter().cycle().take(1200).collect();
     let outs = outputs(module(4.0).as_mut(), &phase);
     for k in 0..4 {
         let mut wrap = WrapDetector::new();
         let fired: Vec<usize> = (0..phase.len())
             .filter(|&i| wrap.wrapped(outs[PhaseSplit::PHASE1_OUT + k][i]))
-            // Frame 0 is at exactly 0, which a Phase Trigger's first frame
+            // Frame 0 is at exactly 0, which a wrap detector's first frame
             // fires on whatever drives it.
             .filter(|&i| i > 0)
             .collect();

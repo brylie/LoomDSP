@@ -46,6 +46,18 @@ fn shown(controller: &Controller, module: ModuleId, slot: &str) -> GridData {
     )
 }
 
+/// What a grid's cells are called comes from its spec: steps, unless it says
+/// partials.
+#[test]
+fn a_grid_s_cells_are_called_what_its_spec_says() {
+    let (controller, module) = sequence();
+    let (_, widget, spec) = grid("scale");
+    let node = controller.graph().node(module).unwrap();
+    let unit = |spec: &GridSpec| grid_data(node, widget, spec, Cells::of(&SEQUENCE, widget, spec, 12), None).unit;
+    assert_eq!(unit(spec), kudelma_canvas::GridUnit::Step);
+    assert_eq!(unit(&spec.partials()), kudelma_canvas::GridUnit::Partial);
+}
+
 /// C major.
 fn c_major() -> Chord {
     Chord {

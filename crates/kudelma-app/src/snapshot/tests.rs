@@ -102,12 +102,12 @@ fn a_focused_mapped_caption_shows_its_mapping_in_learn_mode() {
     assert_eq!(shown(&app), value);
 }
 
-/// A label that fits has no `shown`. SVF's Resonance caption was cut
+/// A label that fits has no `shown`. Multimode Filter's Resonance caption was cut
 /// until labels could use the empty space beside them (#455).
 #[test]
 fn a_label_that_fits_has_no_shown() {
     let snapshot = open("subtractive.ron").ui_snapshot();
-    let svf = snapshot.tiles.iter().find(|t| t.title == "SVF").unwrap();
+    let svf = snapshot.tiles.iter().find(|t| t.title == "Multimode Filter").unwrap();
     for label in ["Resonance", "Cutoff"] {
         let widget = svf.widgets.iter().find(|w| w.label == label).unwrap();
         assert_eq!(widget.shown, None, "{label}");

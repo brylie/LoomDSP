@@ -171,7 +171,7 @@ fn a_ringing_delay_is_cleared() {
         .unwrap();
     c.connect_ports(delay, output!(time::DELAY, "out"), feedback, input!(level::SCALE, "in"))
         .unwrap();
-    c.set(feedback, param!(level::SCALE, "factor"), 0.9).unwrap();
+    c.set(feedback, param!(level::SCALE, "depth"), 0.9).unwrap();
     c.connect_ports(feedback, output!(level::SCALE, "out"), add, input!(math::ADD, "b"))
         .unwrap();
     c.connect_ports(add, output!(math::ADD, "out"), delay, input!(time::DELAY, "in"))
@@ -190,7 +190,7 @@ fn a_ringing_delay_is_cleared() {
     assert!(after[fade()..].iter().all(|&x| x == 0.0), "the delay is clear");
 }
 
-/// The transport keeps running at a continuous position: a Phase Scale
+/// The transport keeps running at a continuous position: a Phase Ratio
 /// that follows the bar reads the same with and without a panic.
 #[test]
 fn the_transport_keeps_running() {

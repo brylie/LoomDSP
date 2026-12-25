@@ -2,6 +2,20 @@
 
 use super::*;
 use crate::data_view::LaneForm;
+use crate::scene::PanelView;
+
+impl PanelView {
+    /// The hover title of handle `handle` of face `widget`: its parameter's
+    /// name, "Feedback", as its knob says it, so two handles that meet are
+    /// told apart; the word "handle" is in its spoken role (module-faces.md,
+    /// Handles that overlap). A box in a strip draws no label, so its handle
+    /// takes the parameter's own.
+    pub fn handle_title(&self, widget: usize, handle: usize) -> Option<&str> {
+        let axis = self.widgets.get(widget)?.face()?.handles.get(handle)?.axes.first()?;
+        let title = self.widgets.get(axis.twin)?.hover_title();
+        Some(if title.is_empty() { &axis.label } else { title })
+    }
+}
 
 impl CanvasModel<'_> {
     /// Updates hover text after an event (panels.md, Labels and hover
@@ -404,6 +418,17 @@ impl CanvasModel<'_> {
                         module.widget_bounds(widget)?,
                     ));
                 }
+                // A toggle a cable decides over says which cable, as its
+                // value line (panel-widgets.md, A toggle a cable drives).
+                let shown = self.values.and_then(|values| values.get(id, widget));
+                if let Some(why) = shown.and_then(|shown| shown.driven.as_deref()) {
+                    return Some((
+                        view.hover_title(),
+                        &view.hover,
+                        Some(why.into()),
+                        module.widget_bounds(widget)?,
+                    ));
+                }
                 // A curve says what its node says: its summary, then its
                 // points when there are few (panel-widgets.md, Curve).
                 if matches!(view.kind, WidgetViewKind::Curve(_)) {
@@ -427,11 +452,7 @@ impl CanvasModel<'_> {
                 let handle_view = face.handles.get(handle)?;
                 let twin = handle_view.axes.first()?.twin;
                 let view = module.panel.widgets.get(twin)?;
-                // Titled by its parameter, "Feedback", as its knob is, so
-                // two handles that meet are told apart; the word "handle"
-                // is in its spoken role (module-faces.md, Handles that
-                // overlap).
-                let title = view.label.as_str();
+                let title = module.panel.handle_title(widget, handle)?;
                 let (_, layout, face_value) = self.face_parts(id, widget)?;
                 let place = *face_value.handles.get(handle)?;
                 // The face's readout for the handle where it has one, so a
@@ -483,12 +504,7 @@ impl CanvasModel<'_> {
                 let scroll = &self.style.chrome.scroll;
                 let parts = view.bar_parts(place, data, scroll.width, scroll.min_thumb)?;
                 // Its one line; the grip's empty lines serve it too.
-                Some((
-                    super::grid_scroll::THUMB_HOVER,
-                    &crate::hover::GRIP_HOVER,
-                    None,
-                    parts.thumb,
-                ))
+                Some((data.unit.thumb_hover(), &crate::hover::GRIP_HOVER, None, parts.thumb))
             }
         }
     }
@@ -507,7 +523,12 @@ impl CanvasModel<'_> {
         let lane_view = view.lanes.get(lane)?;
         let cells = data.lanes.get(lane)?;
         let cell = cells.get(step)?;
-        let value = super::cell_value_text(cell.value);
+        let value = if data.is_bars() {
+            let sounding = self.values.and_then(|values| values.grid_sounding(id, widget));
+            crate::bar_says(data, sounding, step)
+        } else {
+            super::cell_value_text(cell.value)
+        };
         let gate = if cell.on { "on" } else { "off" };
         // An attribute view says the attribute; the Value view says
         // what the cell holds.
@@ -531,7 +552,12 @@ impl CanvasModel<'_> {
                 format!("{name}, {holds}")
             }
         } else {
-            format!("Step {} of {}, {holds}", data.number(step), data.drawn(lane))
+            format!(
+                "{} {} of {}, {holds}",
+                data.unit.one_first(),
+                data.number(step),
+                data.drawn(lane)
+            )
         };
         Some((
             data.lane_name(&lane_view.label),

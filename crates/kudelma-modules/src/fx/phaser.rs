@@ -142,7 +142,7 @@ pub static PHASER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "feedback",
             label: "Feedback",
-            description: "How much of the stages' output comes back to their input: deeper, ringing notches.",
+            description: "How much of the stages' output comes back to their input: ringing peaks between the notches. Far below 0 the peaks are where the notches were.",
             min: -MOST_FEEDBACK,
             max: MOST_FEEDBACK,
             default: 0.5,

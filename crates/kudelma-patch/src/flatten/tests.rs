@@ -136,7 +136,7 @@ fn exposed_values_assignments_and_mappings_reach_inside() {
 }
 
 /// An exposed value outside the inner module's saved range drops that
-/// range rather than reporting it: [`VOICE`] with a Scale whose factor
+/// range rather than reporting it: [`VOICE`] with a Depth and Offset whose depth
 /// saves 0 to 1, exposed and given 4 by the instance, loads on the first
 /// listed range that holds 4, with no note (control-ranges.md, rule 7).
 #[test]
@@ -144,18 +144,18 @@ fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
     let patch = VOICE
         .replace(
             r#"PatchModule(id: 6, kind: "core.level.amplifier@1"),"#,
-            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"), PatchModule(id: 8, kind: "core.level.factor-offset@1", ranges: {"factor": (0.0, 1.0)}),"#,
+            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"), PatchModule(id: 8, kind: "core.level.depth-offset@1", ranges: {"depth": (0.0, 1.0)}),"#,
         )
         .replace(
             r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
-            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "boost", module: 8, param: "factor"),"#,
+            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "boost", module: 8, param: "depth"),"#,
         )
         .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "boost": 4.0}"#);
     let (flat, _) = flatten(&patch);
     let scale = module(&flat, &[7, 8]);
-    let factor = param!(level::SCALE, "factor").index();
-    assert_eq!(scale.module.params[factor], 4.0);
-    let range = scale.module.ranges[factor].expect("factor offers ranges");
+    let depth = param!(level::SCALE, "depth").index();
+    assert_eq!(scale.module.params[depth], 4.0);
+    let range = scale.module.ranges[depth].expect("depth offers ranges");
     assert!(range.min <= 4.0 && 4.0 <= range.max, "{range:?}");
     assert!(flat.warnings.is_empty(), "{:?}", flat.warnings);
 }
@@ -635,11 +635,11 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": exposed item `x`: module 2 has no parameter `cutoff`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor"), Exposed(name: "x", module: 2, param: "factor")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.depth-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "depth"), Exposed(name: "x", module: 2, param: "depth")]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: it is exposed twice"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor", range: Some((1.0, 0.0)))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.depth-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "depth", range: Some((1.0, 0.0)))]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: its range (1, 0) is not a finite span"#,
         ),
         (
@@ -661,7 +661,7 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module 2 is the Scale and Tuning module, and a sub-patch cannot hold one"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.level.factor-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "factor"), depth: 0.5)]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.level.depth-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "depth"), depth: 0.5)]"#, ""),
             r#"in sub-patch "Def": module 2 is a Patch input, and an assignment cannot start at a port"#,
         ),
         (
@@ -695,7 +695,7 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module #3 has no input port `inn`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "core.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)"#),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.depth-offset@1")], midi: [PatchMidiMapping(target: (2, "depth"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "core.level.depth-offset@1")], midi: [PatchMidiMapping(target: (2, "depth"), channel: 0, controller: 1)"#),
             "two MIDI mappings use controller 1 on channel 0",
         ),
     ];

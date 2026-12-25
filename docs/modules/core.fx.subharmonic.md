@@ -86,4 +86,4 @@ Patch(
 
 - [Distortion and aliasing](../learn/distortion-and-aliasing.md)
 - [Subharmonic spec](../design/subharmonic.md)
-- [Hilbert Pair](core.filter.hilbert.md)
+- [Quarter-Cycle Pair](core.filter.quarter-cycle-pair.md)

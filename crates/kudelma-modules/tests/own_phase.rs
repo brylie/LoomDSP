@@ -9,7 +9,7 @@
 //! the Wavetable oscillator are added by their IDs while they are test
 //! modules, with the shared test audio and Basic (buffer-reader.md, rule 22). It runs its own `Phasor` (rule 3, a departure
 //! from ADR-0042 item 2), so it is checked for an own phase that moves and a
-//! cable that replaces it, and no check here matches it to a Phase module.
+//! cable that replaces it, and no check here matches it to a Phase Generator.
 
 use crate::common::slot_data;
 use kudelma_core::shared_names::own_phase::PHASE_MOD;
@@ -19,7 +19,7 @@ use kudelma_modules::sample;
 
 const RATE: f32 = 48_000.0;
 /// One second, so a module that steps once per cycle of its own phase moves
-/// at its default rate (Iterated Map steps at 2 Hz).
+/// at its default rate (Chaos Steps steps at 2 Hz).
 const FRAMES: usize = 48_000;
 
 /// Every registered DSP module with an input that defaults to its own phase,

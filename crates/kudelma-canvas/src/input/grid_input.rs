@@ -4,6 +4,10 @@
 //! and a second press on the same cell resets it. The canvas sends what
 //! the pointer did; the app edits the pattern and owns the undo step.
 
+mod bars;
+pub(super) use bars::arrow_by;
+pub use bars::{BARS_GRAB_HINT, BARS_HINT, bar_step};
+
 use super::*;
 use crate::data_view::{GridData, GridPlace, GridView, LaneForm};
 use crate::scene::WidgetViewKind;
@@ -61,8 +65,8 @@ pub(super) enum GridDrag {
         value: f32,
         on: bool,
     },
-    /// Alt held: each cell the pointer passes takes the value of its height
-    /// in the lane. `last` is the step and value sent last.
+    /// Alt held, or a plain drag on bars: each cell the pointer passes takes
+    /// the value of its height in the lane. `last` is the step and value sent last.
     Draw { last: (usize, f32) },
     /// The second press of a double-click reset the cell: the rest of the
     /// drag changes nothing.
@@ -205,7 +209,9 @@ impl CanvasModel<'_> {
             }) if idle => {
                 let scrolls = self.grid_can_scroll(module, widget);
                 let picks = self.grid_picks(module, widget);
+                let bars = self.grid_bars(module, widget);
                 self.lane_form(module, widget, lane).map(|form| match (form, scrolls) {
+                    _ if bars => BARS_HINT,
                     (LaneForm::Chords, _) if picks && self.larger => CHORD_LARGER_HINT,
                     (LaneForm::Chords, false) if picks => CHORD_PICK_HINT,
                     (LaneForm::Chords, true) if picks => CHORD_PICK_SCROLL_HINT,
@@ -339,7 +345,13 @@ impl CanvasModel<'_> {
                 shows,
             });
         };
-        let drawing = state.modifiers.alt && matches!(form, LaneForm::Values | LaneForm::Both);
+        // A bar draws with no key held, and Shift at the press makes a fine
+        // change of it alone (panel-widgets.md, The bars layout).
+        let drawing = if data.is_bars() {
+            !state.modifiers.shift
+        } else {
+            state.modifiers.alt && matches!(form, LaneForm::Values | LaneForm::Both)
+        };
         let drag = if again {
             edit(out, GridEdit::Reset { lane, step });
             GridDrag::Done
@@ -498,7 +510,9 @@ impl CanvasModel<'_> {
             }
             GridDrag::Value { drag, last, value } | GridDrag::Both { drag, last, value, .. } => {
                 let along = drag.along(screen);
-                let next = drag.moved(*value, along - *last, fine);
+                // Only a fine change moves a bar this way, so letting go of
+                // Shift in the middle never makes it jump.
+                let next = drag.moved(*value, along - *last, fine || data.is_bars());
                 *last = along;
                 if next != *value {
                     *value = next;
@@ -511,10 +525,15 @@ impl CanvasModel<'_> {
             }
             GridDrag::Draw { last } => {
                 last.0 = last.0.min(end);
-                let Some(now) = view.step_along(origin, data, (lane, last.0), world) else {
+                let reached = if data.is_bars() {
+                    bars::reached(view, origin, data, *last, world)
+                } else {
+                    view.step_along(origin, data, (lane, last.0), world)
+                        .map(|now| (now, view.value_at(origin, (lane, now), world.y, inset)))
+                };
+                let Some(next) = reached else {
                     return;
                 };
-                let next = (now, view.value_at(origin, (lane, now), world.y, inset));
                 if next != *last {
                     send(GridEdit::Draw {
                         lane,

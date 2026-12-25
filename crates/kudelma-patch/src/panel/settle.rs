@@ -2,7 +2,7 @@
 //! (`docs/design/panels.md`, Saved format).
 
 use super::grid::{Area, Board, Clear, MOST_ROWS};
-use super::kinds::{FileKinds, ItemFacts, grows, kind_of, named_facts, surface_items};
+use super::kinds::{FileKinds, ItemFacts, grows, kind_of, panel_facts, surface_items};
 use super::{DesignedPanel, FLOW_WIDTH, MAX_SIDE, MOST_MARKS, PanelFrame, PanelLabel, PanelWidget};
 use crate::data::name::shown;
 use crate::{LoadWarning, Patch, SubPatch, reachable_keys};
@@ -121,7 +121,7 @@ impl DesignedPanel {
         let mut repairs = Vec::new();
         let facts = by_name(items);
         self.cut_marks(&mut repairs);
-        let shown = self.settle_widgets(&facts, &mut repairs);
+        let shown = self.settle_widgets(&facts, &held(items), &mut repairs);
         self.settle_labels(&mut repairs);
         self.settle_frames(&mut repairs);
         let side = i64::from(MAX_SIDE);
@@ -159,13 +159,26 @@ impl DesignedPanel {
     }
 
     /// Keeps the first widget of each item there is, with a kind, a size,
-    /// and a slot it can have. Returns each kept widget's size.
-    fn settle_widgets(&mut self, facts: &BTreeMap<&str, &ItemFacts>, repairs: &mut Vec<PanelRepair>) -> Vec<(u8, u8)> {
+    /// and a slot it can have. A widget of a `held` grid is kept as it is.
+    /// Returns each kept widget's size.
+    fn settle_widgets(
+        &mut self,
+        facts: &BTreeMap<&str, &ItemFacts>,
+        held: &BTreeSet<&str>,
+        repairs: &mut Vec<PanelRepair>,
+    ) -> Vec<(u8, u8)> {
         let mut seen = BTreeSet::new();
         let mut slots = BTreeSet::new();
         let mut sizes = Vec::new();
         self.widgets.retain_mut(|widget| {
             let name = widget.bind.clone();
+            // A grid that cannot be drawn keeps its widget, with its kind
+            // and its place, for when its module is there again. It takes
+            // no room, as `placed` gives it.
+            if held.contains(name.as_str()) && seen.insert(name.clone()) {
+                sizes.push((1, 1));
+                return true;
+            }
             let Some(facts) = facts.get(name.as_str()) else {
                 repairs.push(PanelRepair::Gone(name));
                 return false;
@@ -327,6 +340,7 @@ impl DesignedPanel {
         let mut done = BTreeSet::new();
         let missing: Vec<&PanelItem> = items
             .iter()
+            .filter(|(_, facts)| !facts.is_held())
             .filter(|(name, _)| !has.contains(name.as_str()) && !no_room.contains(name) && done.insert(name))
             .collect();
         for (name, _) in missing {
@@ -417,13 +431,21 @@ impl PanelWidget {
 }
 
 /// The facts of each item, by its name. Of two items with one name, the
-/// first has it.
+/// first has it. A held grid is left out: it has no widget to draw.
 pub(super) fn by_name(items: &[PanelItem]) -> BTreeMap<&str, &ItemFacts> {
     let mut facts = BTreeMap::new();
-    for (name, item) in items {
+    for (name, item) in items.iter().filter(|(_, item)| !item.is_held()) {
         facts.entry(name.as_str()).or_insert(item);
     }
     facts
+}
+
+/// The names of the held grids among `items` ([`ItemFacts::is_held`]).
+fn held(items: &[PanelItem]) -> BTreeSet<&str> {
+    (items.iter())
+        .filter(|(_, item)| item.is_held())
+        .map(|(name, _)| name.as_str())
+        .collect()
 }
 
 /// The saved size a widget can have: none for one that cannot grow, and none
@@ -468,7 +490,7 @@ impl Patch {
             .into_iter()
             .filter_map(|key| {
                 let definition = self.subpatches.get(&key)?;
-                let items = named_facts(&kinds, &&definition.modules[..], &surface_items(definition));
+                let items = panel_facts(&kinds, &&definition.modules[..], &surface_items(definition));
                 Some((key, items))
             })
             .collect();
@@ -486,7 +508,7 @@ impl Patch {
         let mut repairs = self.settle_front(registry);
         if let Some(mut panel) = self.panel.take() {
             let kinds = FileKinds::new(registry, &self.subpatches);
-            repairs.extend(panel.settle(&named_facts(&kinds, &&self.modules[..], &self.exposed)));
+            repairs.extend(panel.settle(&panel_facts(&kinds, &&self.modules[..], &self.exposed)));
             self.panel = Some(panel);
         }
         notes.extend(note(None, repairs));
@@ -512,7 +534,7 @@ impl SubPatch {
         let mut notes = patch.settle_panels(registry);
         if let Some(mut panel) = self.panel.take() {
             let kinds = FileKinds::new(registry, &patch.subpatches);
-            let repairs = panel.settle(&named_facts(&kinds, &&self.modules[..], &surface_items(self)));
+            let repairs = panel.settle(&panel_facts(&kinds, &&self.modules[..], &surface_items(self)));
             self.panel = Some(panel);
             notes.extend(note(Some(self.metadata.name.clone()), repairs));
         }

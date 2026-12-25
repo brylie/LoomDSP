@@ -103,7 +103,7 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 | Outputs | `gate1` to `gate8` (gate), `state` (phase: the state as a count), `changed` (trigger) |
 | Parameters | `states` ("States"): whole number 2 to 8, default 4. For each state s and event e, `state{s}_event{e}` ("State s, event e"): Stay, or State 1 to State 8. |
 | Displays | `state`: the current state, counted from 1. `changed`: a trigger light. |
-| Panel | The lamp column beside `gate1` to `gate8`, lit for the state it is in ([module faces](module-faces.md#the-lamp-column)), a number for `states` across the row, and a lamp beside Changed ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The gate outputs draw no labels; each keeps its name as its hover text. The lamps show the state, so it has no readout. The 32 moves are in the inspector. |
+| Panel | The lamp column beside `gate1` to `gate8`, lit for the state it is in ([module faces](module-faces.md#the-lamp-column)), a number for `states` across the row, and a lamp beside Changed ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The gate outputs draw their labels, "State 1" to "State 8", beside their lamps, so a lamp does not read as the Event input's on its row. The lamps show the state, so it has no readout. The 32 moves are in the inspector. |
 
 - **The defaults make a cycle:** event 1 moves to the next state, and from the last state to State 1. Events 2 to 4 Stay.
 - **A target above `states`** counts as State 1.
@@ -112,7 +112,7 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 - **A move to the state it is in** is no change: `changed` does not fire. It still uses up its frame, so a later event on that frame is not used.
 - **On one frame:** a state above `states` goes to State 1, then `reset`, then the events in order. The first event that rises and does not Stay moves the machine; the other events on that frame are not used. *Why:* one move per frame gives the same result at any block size, and the result does not depend on the order cables were added.
 - **`changed`** fires on a move, not on a reset.
-- **`gate{s}`** is high while the machine is in state s. Gates above `states` stay low.
+- **`gate{s}`** is high while the machine is in state s. Gates above `states` stay low, and the hover text of each output from State 3 on says so: "Not in use while States is below 5".
 - **`state`** is the state as a count, `fraction(s − 1, states)`, by the Counter's rule ([arrangement](arrangement.md#counter-details)), so Step Select reading `states` steps reads the same state.
 - **Conditions are patched.** A Logic AND of an event and a gate gives an event that counts only while the gate is high: "go to the ending only when the loop has played". The help page shows it.
 - *Why numbered states and not named ones:* no kind of module data holds a table yet. Named states wait for a table kind.
@@ -153,7 +153,7 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 
 Four Euclidean rhythms read from one phase, each with its own steps, hits, rotation, and gate length. Source: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005.
 
-- **Inside:** four Euclidean Rhythm modules (`core.gate.euclidean`) in Phase mode. A Patch Input `phase` feeds the `phase` input of all four. With no cable in it, the Patch Input is removed as the patch flattens, and each ring reads its normal, the bar phase, so all four still read one phase ([sub-patches, Flattening](sub-patches.md#flattening), rule 2; ADR-0043). A Patch Output carries `trigger1` to `trigger4` and `gate1` to `gate4`.
+- **Inside:** four Euclidean Rhythm modules (`core.gate.euclidean`) in Phase mode. A Sub-patch Input `phase` feeds the `phase` input of all four. With no cable in it, the Sub-patch Input is removed as the patch flattens, and each ring reads its normal, the bar phase, so all four still read one phase ([sub-patches, Flattening](sub-patches.md#flattening), rule 2; ADR-0043). A Sub-patch Output carries `trigger1` to `trigger4` and `gate1` to `gate4`.
 - **On its surface:** the `steps`, `hits`, `rotation`, and `length` of each ring, in ring order: 16 controls, named `ring 1 steps`, `ring 1 hits`, `ring 1 rotation`, `ring 1 length`, and so on to `ring 4 length`. Each `length` works as on [Euclidean Rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02) and defaults to 100%. The rings' `accent` is not exposed.
 - **Defaults:** ring 1 16 steps, 4 hits; ring 2 16 steps, 2 hits, rotation 4; ring 3 16 steps, 7 hits; ring 4 16 steps, 3 hits, rotation 2. Four layers of one bar.
 - **Why the hits line up:** all four read one phase, so rings with the same steps share their step lines, and a hit of one ring lands on a step line of the others.

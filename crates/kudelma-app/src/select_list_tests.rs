@@ -433,3 +433,5 @@ fn alt_and_an_arrow_on_a_growable_tile_resize_it() {
     assert!(!is_open(&mut ui, &id));
     assert_eq!(value(&ui, scope, param!(display::XY, "range")), chosen);
 }
+
+mod held;

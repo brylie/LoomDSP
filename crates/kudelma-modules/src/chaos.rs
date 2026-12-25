@@ -31,7 +31,7 @@ const LORENZ_STEPS_PER_CYCLE: f64 = 1.0 / LORENZ_STEP;
 /// up (living-systems.md, Attractor, rule 5).
 const TRAIL_CYCLES: u16 = 16;
 
-/// How many steps Iterated Map's return map shows: enough for a cycle of 8
+/// How many steps Chaos Steps's return map shows: enough for a cycle of 8
 /// to come round four times, and for chaos to trace the parabola.
 const RETURN_MAP_CYCLES: u16 = 32;
 
@@ -350,16 +350,16 @@ impl Module for Attractor {
     }
 }
 
-/// `core.pattern.iterated-map` (MT-MOD-11): the logistic map, one step per
+/// `core.pattern.chaos-steps` (MT-MOD-11): the logistic map, one step per
 /// cycle of its phase. Chaos moves it from one settled value, through
 /// cycles of 2, 4, and 8, into chaos.
 pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
-    id: "core.pattern.iterated-map",
+    id: "core.pattern.chaos-steps",
     version: 1,
-    name: "Iterated Map",
+    name: "Chaos Steps",
     category: "Pattern",
     family: kudelma_core::Family::Modulation,
-    description: "Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it \
+    description: "Applies the logistic map, an iterated map, once per cycle of its phase and holds each new value. Chaos moves it \
                   from one settled value, through cycles of 2, 4, and 8, into chaos.",
     inputs: &[
         PortSpec {
@@ -478,7 +478,7 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `core.pattern.iterated-map`.
+/// State for `core.pattern.chaos-steps`.
 #[derive(Clone)]
 struct IteratedMap {
     map: Map,

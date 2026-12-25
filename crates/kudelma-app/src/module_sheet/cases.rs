@@ -206,14 +206,14 @@ const DELAY: &[Case] = &[
     ),
 ];
 
-/// The Delay Line's cases: the ends of its time and the middle.
+/// The Simple Delay's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
 ];
 
-/// The All-Pass's cases: its feedback near both ends, at half each way, and
+/// The Diffuser's cases: its feedback near both ends, at half each way, and
 /// at 0, so a look review sees each stem read at a half-height axis, its
 /// small tail stems, and its first stem, `-feedback`, against the axis; and
 /// both ends of the feedback.
@@ -366,7 +366,8 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+    (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
@@ -507,7 +508,7 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
 
-/// Markov as a player meets it: in a seven-note scale, not the module
+/// Melody Chain as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
@@ -601,6 +602,13 @@ const HOLD: &[Case] = &[
 const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
+
+/// Mute's cases: a cable in the gate decides, against the button's own value
+/// both times, so the picture shows that the button shows what sounds.
+const MUTE: &[Case] = &[
+    Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
+    Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
+];
 
 /// The cases of this module, in sheet order.
 pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {

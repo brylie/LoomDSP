@@ -210,10 +210,10 @@ fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
     assert_eq!(reference, render_clock(512));
 }
 
-/// The bar and beat triggers fire on the same frames as a Phase Trigger on
+/// The bar and beat triggers fire on the same frames as the trigger of a Phase Ratio on
 /// the bar and beat phase outputs, in normal playback.
 #[test]
-fn bar_and_beat_triggers_agree_with_phase_trigger() {
+fn bar_and_beat_triggers_agree_with_a_phase_modules() {
     for (phase, trigger) in [
         (
             output!(transport::TRANSPORT, "bar_phase"),
@@ -225,10 +225,9 @@ fn bar_and_beat_triggers_agree_with_phase_trigger() {
         ),
     ] {
         let (mut parts, _) = engine(512, |c, t| {
-            let watch = c.add_module(&phase::PHASE_TRIGGER).unwrap();
-            c.connect_ports(t, phase, watch, input!(phase::PHASE_TRIGGER, "phase"))
-                .unwrap();
-            listen(c, (t, trigger), (watch, output!(phase::PHASE_TRIGGER, "trigger")));
+            let watch = c.add_module(&phase::SCALE).unwrap();
+            c.connect_ports(t, phase, watch, input!(phase::SCALE, "phase")).unwrap();
+            listen(c, (t, trigger), (watch, output!(phase::SCALE, "trigger")));
         });
         let (own, watched) = render(&mut parts, 2 * BAR + 1, 512, &[]);
         assert_eq!(highs(&own), highs(&watched), "{trigger}");
@@ -538,13 +537,13 @@ fn midi_clock_does_not_wrap_until_the_bar_pulse() {
     assert_eq!(reference, render_clock(512));
 }
 
-/// An unpatched Phase Trigger reads the bar phase (clock.md): it fires on
+/// An unpatched Phase Ratio reads the bar phase (clock.md): it fires on
 /// exactly the frames of the Transport's bar trigger while the transport
 /// runs, and stays low before it starts and after it stops. The Transport
 /// runs while a toggle Button is on. The same at block sizes 1, 77, and
 /// 512.
 #[test]
-fn a_phase_trigger_with_no_cable_fires_with_the_bar() {
+fn a_phase_scale_with_no_cable_fires_with_the_bar() {
     for block in [1, 77, 512] {
         let mut run = None;
         let (mut parts, _) = engine(block, |c, transport_id| {
@@ -556,11 +555,11 @@ fn a_phase_trigger_with_no_cable_fires_with_the_bar() {
                 input!(transport::TRANSPORT, "run"),
             )
             .unwrap();
-            let trigger = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+            let trigger = c.add_module(&phase::SCALE).unwrap();
             listen(
                 c,
                 (transport_id, output!(transport::TRANSPORT, "on_bar")),
-                (trigger, output!(phase::PHASE_TRIGGER, "trigger")),
+                (trigger, output!(phase::SCALE, "trigger")),
             );
             run = Some(toggle);
         });

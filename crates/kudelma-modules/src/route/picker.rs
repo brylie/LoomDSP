@@ -71,6 +71,7 @@ pub(crate) const fn face(outputs: bool, first: usize, noun: &'static str, verb: 
             noun,
             words: LampWords::Port(verb),
             off: None,
+            names: false,
         }),
     }
 }

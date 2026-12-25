@@ -1,18 +1,18 @@
 // Markov strings: an M3 showcase patch. It plays on its own; if the
 // transport is stopped, turn on Run.
 //
-// Markov (MT-SEQ-10) walks D Dorian in eighth notes, in its Song style,
+// Melody Chain (MT-SEQ-10) walks D Dorian in eighth notes, in its Song style,
 // which moves mostly by steps with a few leaps, from published statistics
 // of melodies. It plucks the built-in String model (MT-SRC-10). A Segment
 // envelope (MT-ENV-02) opens a low-pass filter on each note and closes it
 // as the note ends, and Modulated Delay (MT-DELAY-05) in Ensemble widens
-// the string into a small group. Change Markov's Seed for another line in
+// the string into a small group. Change Melody Chain's Seed for another line in
 // the same key, or its Style for another way of moving.
 Patch(
     version: 1,
     metadata: Metadata(
         name: "Markov strings",
-        description: "Markov walks D Dorian on the built-in plucked String model, with a Segment envelope on the filter and an ensemble widening it.",
+        description: "Melody Chain walks D Dorian on the built-in plucked String model, with a Segment envelope on the filter and an ensemble widening it.",
         authors: ["Kudelma contributors"],
         tags: ["generative", "melody", "string", "showcase"],
         license: "CC0-1.0",
@@ -34,7 +34,7 @@ Patch(
                 PatchModule(id: 5, kind: "core.level.amplifier@1", label: Some("Held"), params: {"gain": 1.0}, position: Some((20.0, 460.0))),
                 PatchModule(id: 18, kind: "core.math.constant@1", label: Some("Sustain"), params: {"value": 0.0}, position: Some((20.0, 680.0))),
                 PatchModule(id: 19, kind: "core.level.amplifier@1", label: Some("Sustain amount"), params: {"gain": 1.0}, position: Some((520.0, 540.0))),
-                PatchModule(id: 16, kind: "core.level.factor-offset@1", label: Some("Sustain level"), params: {"factor": 0.61}, position: Some((520.0, 280.0))),
+                PatchModule(id: 16, kind: "core.level.depth-offset@1", label: Some("Sustain level"), params: {"depth": 0.61}, position: Some((520.0, 280.0))),
                 PatchModule(id: 17, kind: "core.mix.mixer@1", label: Some("Excitation"), position: Some((920.0, 260.0))),
                 PatchModule(id: 4, kind: "core.filter.low-pass-gate@1", label: Some("Pluck"), params: {"decay": 0.05}, position: Some((520.0, -40.0))),
                 PatchModule(id: 6, kind: "core.pitch.math@1", label: Some("Pick point"), params: {"ratio_top": 6.0}, position: Some((520.0, -420.0))),
@@ -106,18 +106,18 @@ Patch(
     modules: [
         // The patch's clock: one transport per patch (ADR-0015), 120 BPM.
         PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 920.0))),
-        // D Dorian: the notes Markov plays, and the key a player would join in.
+        // D Dorian: the notes Melody Chain plays, and the key a player would join in.
         PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 440.0))),
         // Eight steps a bar, in the Song style, from the D below middle C up
         // an octave and a fifth.
-        PatchModule(id: 3, kind: "core.seq.markov@1", params: {"style": "Song", "lowest": -10.0, "span": 19.0, "length": 0.6, "seed": 7.0}, position: Some((380.0, 0.0))),
+        PatchModule(id: 3, kind: "core.seq.melody-chain@1", params: {"style": "Song", "lowest": -10.0, "span": 19.0, "length": 0.6, "seed": 7.0}, position: Some((380.0, 0.0))),
         PatchModule(id: 4, kind: "core.struct.subpatch@1", label: Some("String"), subpatch: Some("string model"), params: {"Ring": 0.97, "Damping": 0.3}, position: Some((780.0, 0.0))),
         // Each note opens the filter along the Segment envelope's curve: a
         // rise, a hold while the note's gate is high, and a fall.
-        PatchModule(id: 5, kind: "core.mod.segment-envelope@1", params: {"length": 0.5}, position: Some((780.0, 440.0))),
-        PatchModule(id: 6, kind: "core.level.factor-offset@1", label: Some("Brightness span"), params: {"factor": 0.35}, position: Some((1220.0, 440.0))),
+        PatchModule(id: 5, kind: "core.mod.drawn-envelope@1", params: {"length": 0.5}, position: Some((780.0, 440.0))),
+        PatchModule(id: 6, kind: "core.level.depth-offset@1", label: Some("Brightness span"), params: {"depth": 0.35}, position: Some((1220.0, 440.0))),
         PatchModule(id: 7, kind: "core.filter.multimode@2", params: {"cutoff": 500.0, "resonance": 0.15}, position: Some((1220.0, 0.0))),
         PatchModule(id: 8, kind: "core.fx.modulated-delay@1", params: {"mode": "Ensemble", "rate": 0.3, "mix": 0.4}, position: Some((1540.0, 0.0))),
         PatchModule(id: 9, kind: "core.level.amplifier@1", label: Some("Level"), params: {"gain": 0.8}, position: Some((2120.0, 0.0))),

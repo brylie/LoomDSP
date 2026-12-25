@@ -1,6 +1,6 @@
 # Control Modules Specification
 
-Small modules that turn one kind of control signal into another: the Slope Detector, the Value Stack, Number to Bits, and Bits to Number.
+Small modules that turn one kind of control signal into another: the Slope Detector, the Value Queue, Number to Bits, and Bits to Number.
 
 - **Kind:** living specification.
 - **Status:** Agreed, M3 (navigator, 2026-12-08).
@@ -13,7 +13,7 @@ Small modules that turn one kind of control signal into another: the Slope Detec
 
 ## Goal
 
-> An envelope rises and falls, and a Slope Detector opens one gate while it rises and another while it falls, so the attack and the release can each trigger a sound. A Value Stack keeps the last eight notes I played and plays them back newest first. A Counter of eight steps drives Number to Bits, and its three bit gates play a binary rhythm.
+> An envelope rises and falls, and a Slope Detector opens one gate while it rises and another while it falls, so the attack and the release can each trigger a sound. A Value Queue keeps the last eight notes I played and plays them back newest first. A Counter of eight steps drives Number to Bits, and its three bit gates play a binary rhythm.
 
 ## Rules for all modules here
 
@@ -36,9 +36,9 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 - **An input that is not finite** holds the slope and the gates where they are. A slope too large for `f32` holds at the largest finite value ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)), and Smoothing then brings it back, as from any other step.
 - **Face:** time trace (the input faint, the slope bright, the threshold dashed), when that archetype is built ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 
-## Value Stack (MT-LOGIC-08)
+## Value Queue (MT-LOGIC-08)
 
-`core.logic.value-stack`: stores values and gives them back, oldest first or newest first.
+`core.logic.value-queue`: stores values and gives them back, oldest first or newest first.
 
 | | |
 |---|---|
@@ -76,11 +76,11 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 ## Acceptance criteria
 
 - [x] Slope Detector: a rising ramp opens `rising`, a falling one `falling`; exactly one gate is high on every frame; hysteresis stops chatter near the threshold; the first frame is still; `slope` is in units per second. Tests: `env::slope_tests`; reference `slope_detector`.
-- [x] Value Stack: Queue gives the oldest first and Stack the newest; pop then push on one frame is a shift register; a pop on empty holds; a push on full is ignored; lowering `size` loses nothing; `clear` keeps `out`. Tests: `logic::value_stack_tests`; reference `value_stack`.
+- [x] Value Queue: Queue gives the oldest first and Stack the newest; pop then push on one frame is a shift register; a pop on empty holds; a push on full is ignored; lowering `size` loses nothing; `clear` keeps `out`. Tests: `logic::value_stack_tests`; reference `value_stack`.
 - [x] Number to Bits and Bits to Number: a Counter of 8 steps counts in binary; a round trip rounds down to `n` bits; bits past `bits` are 0; the top code reads `1 − 2⁻ⁿ`. Tests: `logic::bits_tests`, `control_modules::a_counter_of_eight_counts_in_binary`; references `to_bits` and `from_bits`.
 - [x] Number to Bits and Bits to Number show their code: Number to Bits the code it sends, Bits to Number the code it reads through the gate thresholds, and 0 after a reset. Tests: `logic::bits_tests::number_to_bits_shows_the_code_it_sends`, `bits_to_number_shows_the_code_it_reads`.
 
 ## Out of scope
 
 - Gray code and other codes. Bits are plain binary.
-- A count output on the Value Stack.
+- A count output on the Value Queue.

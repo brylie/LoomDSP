@@ -45,6 +45,16 @@ impl Streams {
         }
     }
 
+    /// The same streams with the key of the name `was`, an ID without
+    /// `core.`: the one the module had when its streams were first drawn. A
+    /// renamed module states it, so it keeps its random numbers (ADR-0104).
+    pub(crate) const fn first_named(self, was: &str) -> Self {
+        Self {
+            key: key_of(was),
+            ..self
+        }
+    }
+
     /// The stream for `seed`, canonical voice and side `channel`
     /// (`osc::stream_channel`), and `lane`.
     pub(crate) fn rng(&self, seed: u32, channel: usize, lane: u32) -> Rng {
@@ -79,7 +89,8 @@ const KEY_START: u32 = 0x42CA_00D6;
 
 /// A module's stream key: the 32-bit FNV-1a hash (Fowler, Noll, and Vo) of
 /// its ID without the built-in prefix, from [`KEY_START`]. Renaming the rest
-/// of a module's ID changes its streams.
+/// of a module's ID changes its key, so a renamed module states the name it
+/// had ([`Streams::first_named`]).
 const fn key_of(id: &str) -> u32 {
     let bytes = id.as_bytes();
     let mut i = if has_built_in_prefix(bytes) { BUILT_IN.len() } else { 0 };

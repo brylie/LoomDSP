@@ -5,7 +5,7 @@
 //!
 //! The control `c = clamp(open + jack + strike, 0, 1)` passes through a
 //! one-pole follower (rise 1 ms, fall 30 ms) to give `r`. The filter is the
-//! SVF's low-pass at `20 Hz × 1000^r`, and the amplifier multiplies by `r²`.
+//! Multimode Filter's low-pass at `20 Hz × 1000^r`, and the amplifier multiplies by `r²`.
 
 use super::svf_damping;
 use kudelma_core::signal::EdgeDetector;

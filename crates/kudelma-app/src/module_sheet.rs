@@ -351,18 +351,28 @@ impl Sheet {
                     words.to_string()
                 }
             };
-            let labels: Vec<(usize, String, String)> = shown
+            let labels: Vec<(usize, [String; 3])> = shown
                 .iter()
-                .map(|&h| (h, named("Face handle focused", h), named("Face handle dragged", h)))
+                .map(|&h| {
+                    let words = ["Face handle focused", "Pointer on face handle", "Face handle dragged"];
+                    (h, words.map(|words| named(words, h)))
+                })
                 .collect();
-            for (handle, label, _) in &labels {
+            for (handle, [label, ..]) in &labels {
                 self.cells.push(Cell::new(label.clone(), plain).posed(Pose {
                     widget: Some(widget),
                     handle: inside.then_some(*handle),
                     ..focused
                 }));
             }
-            for (handle, _, label) in labels {
+            // With the pointer on it, so its glow shows.
+            for (handle, [_, label, _]) in &labels {
+                self.cells.push(Cell::new(label.clone(), plain).posed(Pose {
+                    hover_handle: Some((widget, *handle)),
+                    ..Pose::default()
+                }));
+            }
+            for (handle, [.., label]) in labels {
                 let patch = self.add(module_view::hollow(self.module), frames)?;
                 let cell = Cell::new(label, patch).posed(Pose {
                     widget: Some(widget),

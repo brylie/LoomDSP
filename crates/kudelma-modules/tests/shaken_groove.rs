@@ -1,4 +1,4 @@
-//! The swing of `patch-library/patches/shaken-groove.ron`: a stroke back falls on the
+//! The swing of `examples/held/shaken-groove.ron`: a stroke back falls on the
 //! Clock's late sixteenth, and the shaker's long stroke is one stroke.
 
 use crate::common;

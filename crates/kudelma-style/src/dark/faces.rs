@@ -2,7 +2,7 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
-    FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
+    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
 };
 
 use super::hex;
@@ -18,6 +18,11 @@ pub(crate) const FACES: Faces = Faces {
         size: 13.25,
         target: 32.0,
         bar: [20.0, 10.0],
+        gap: 2.0,
+        glow: 4.0,
+        glow_alpha: 0.22,
+        lift: 20.0,
+        tie: 1.5,
         apart: 5.25,
     },
     focus_inset: 2.0,
@@ -73,9 +78,6 @@ pub(crate) const FACES: Faces = Faces {
         step: 16.0,
         shape_width: 2.5,
         step_now: 21.25,
-        fire_mark: 5.25,
-        lamp: 21.25,
-        lamp_share: 0.4,
         step_floor: 1.25,
         step_gap: 2.75,
         step_centre: 0.5,
@@ -124,6 +126,14 @@ pub(crate) const FACES: Faces = Faces {
         past: hex(0x5A4A2E),
         now: hex(0x8A6E3A),
         edge: 2.0,
+    },
+    levels: FaceLevels {
+        body: hex(0x8A682D),
+        top: 3.0,
+        gap: 0.3,
+        pad: 12.0,
+        mark: 1.75,
+        ring_clear: 2.0,
     },
     lamp: FaceLamp { cell: 20.0 },
     // The natural is the tile mixed 30% toward text: lit against it is

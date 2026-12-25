@@ -1,4 +1,4 @@
-//! The taps faces of the Delay Line and the All-Pass (module-faces.md, The
+//! The taps faces of the Simple Delay and the Diffuser (module-faces.md, The
 //! taps face): each module's own time, picture, and words, from the code
 //! its `process` runs.
 
@@ -6,11 +6,11 @@ use super::{ALLPASS, DELAY};
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo, param_index};
 use kudelma_dsp::delay::{Allpass, DelayLine};
 
-/// The Delay Line's Time parameter.
+/// The Simple Delay's Time parameter.
 const LINE_TIME: usize = param_index!(DELAY, "time");
-/// The All-Pass's Time parameter.
+/// The Diffuser's Time parameter.
 const PASS_TIME: usize = param_index!(ALLPASS, "time");
-/// The All-Pass's Feedback parameter.
+/// The Diffuser's Feedback parameter.
 const PASS_FEEDBACK: usize = param_index!(ALLPASS, "feedback");
 /// The smallest echo a face counts: -60 dB of the input (module-faces.md,
 /// Counting echoes).
@@ -26,14 +26,14 @@ fn held_time(seconds: f32, rate: f64, most: f32, read: fn(f64, usize) -> f64) ->
     (samples / rate, samples != raw)
 }
 
-/// The Delay Line's time: its knob, held at its 1-sample floor where the
-/// sample rate puts the knob under it (delay.md, Delay Line).
+/// The Simple Delay's time: its knob, held at its 1-sample floor where the
+/// sample rate puts the knob under it (delay.md, Simple Delay).
 pub(super) fn line_time(params: &[f32], _: Tempo, rate: f64) -> (f64, bool) {
     let most = DELAY.params[LINE_TIME].max;
     held_time(params[LINE_TIME], rate, most, DelayLine::tick_samples_for)
 }
 
-/// The Delay Line's picture: one stem at its time, at full level, and the
+/// The Simple Delay's picture: one stem at its time, at full level, and the
 /// Time handle at the knob's value, at height 1.
 pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture {
     let (time, held) = line_time(params, tempo, rate);
@@ -67,14 +67,14 @@ fn time_words(read: &PanelRead<'_>, param: usize, default: f32) -> String {
     }
 }
 
-/// The Delay Line's words: "Delay Line. 200 ms.", with "held at" where a
+/// The Simple Delay's words: "Simple Delay. 200 ms.", with "held at" where a
 /// floor holds its time (module-faces.md, The taps face, by module).
 pub(super) fn line_words(read: &PanelRead<'_>) -> String {
     let time = time_words(read, LINE_TIME, DELAY.params[LINE_TIME].default);
-    format!("Delay Line. {time}.")
+    format!("Simple Delay. {time}.")
 }
 
-/// The Delay Line's face: one stem on 0.1 ms to 2 s, the Time handle on it.
+/// The Simple Delay's face: one stem on 0.1 ms to 2 s, the Time handle on it.
 pub(super) static LINE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,
     handles: &[Handle::along("time")],
@@ -93,14 +93,14 @@ pub(super) static LINE_FACE: FaceSpec = FaceSpec {
     },
 };
 
-/// The All-Pass's time: its knob, held at its 2-sample floor where the
-/// sample rate puts the knob under it (delay.md, All-Pass).
+/// The Diffuser's time: its knob, held at its 2-sample floor where the
+/// sample rate puts the knob under it (delay.md, Diffuser).
 pub(super) fn pass_time(params: &[f32], _: Tempo, rate: f64) -> (f64, bool) {
     let most = ALLPASS.params[PASS_TIME].max;
     held_time(params[PASS_TIME], rate, most, Allpass::tick_samples_for)
 }
 
-/// The All-Pass's feedback, its gain `g`, as its `process` uses it, kept
+/// The Diffuser's feedback, its gain `g`, as its `process` uses it, kept
 /// inside +-0.95.
 fn pass_gain(params: &[f32]) -> f32 {
     params
@@ -110,7 +110,7 @@ fn pass_gain(params: &[f32]) -> f32 {
         .clamp(-0.95, 0.95)
 }
 
-/// The All-Pass's echoes after its first output, at `gain`: the k-th, at k
+/// The Diffuser's echoes after its first output, at `gain`: the k-th, at k
 /// times its time, has the size `(1 - gain²) × gain^(k - 1)`, signed, and
 /// each above [`FLOOR`] counts. Its stems and its count both come from
 /// here, so they cannot disagree (module-faces.md, Counting echoes).
@@ -119,7 +119,7 @@ fn pass_echoes(gain: f32) -> impl Iterator<Item = f32> {
         .take_while(|level| level.abs() > FLOOR)
 }
 
-/// The All-Pass's picture: its impulse response, `-gain` at time 0, at the
+/// The Diffuser's picture: its impulse response, `-gain` at time 0, at the
 /// axis start, then each echo at k times its time; a negative one hangs
 /// below the axis. The Time handle sits at the knob's value, at the height
 /// of its first echo, `1 - gain²`.
@@ -150,7 +150,7 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
     }
 }
 
-/// The All-Pass's words: "All-Pass. 10.0 ms, feedback 50%, 10 echoes
+/// The Diffuser's words: "Diffuser. 10.0 ms, feedback 50%, 10 echoes
 /// above minus 60 dB."; at a negative feedback "feedback -50%"; at a
 /// feedback that reads 0%, "a plain delay". Feedback reads in its knob's
 /// own text, so the words and the knob agree (module-faces.md, The taps
@@ -164,10 +164,10 @@ pub(super) fn pass_words(read: &PanelRead<'_>) -> String {
         1 => "1 echo above minus 60 dB".to_string(),
         count => format!("{count} echoes above minus 60 dB"),
     };
-    format!("All-Pass. {time}, feedback {feedback}, {echoes}.")
+    format!("Diffuser. {time}, feedback {feedback}, {echoes}.")
 }
 
-/// The All-Pass's face: its impulse response on 0.1 ms to 200 ms, signed,
+/// The Diffuser's face: its impulse response on 0.1 ms to 200 ms, signed,
 /// with the Time handle on its first echo. Feedback has no handle: no stem's
 /// height moves one way with it.
 pub(super) static PASS_FACE: FaceSpec = FaceSpec {

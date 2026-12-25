@@ -61,7 +61,7 @@ const PARAMS: [ParamSpec; CONTROLS + 6] = {
     let players = ParamSpec {
         name: "players",
         label: "Players",
-        description: "How many play. Each one costs as much as a Bowed String.",
+        description: "How many play. Each one is a whole instrument, so twelve cost six times as much as two.",
         min: 0.0,
         max: 5.0,
         default: 4.0,
@@ -132,7 +132,7 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
     category: "Acoustic",
     family: kudelma_core::Family::Sources,
     description: "Two to twelve bowed strings that play one part, each a whole instrument with a player of its own. \
-                  It costs as much as that many Bowed Strings.",
+                  Each player costs as much as the first.",
     inputs: &INPUTS,
     outputs: &[OUT],
     params: &PARAMS,

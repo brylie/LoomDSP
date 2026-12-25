@@ -7,7 +7,7 @@
 
 This review compares three designs for Markov (MT-SEQ-10):
 
-- **A, as built.** A table over exact pitches, learned from a Pitch and Played input, empty at the start and not saved ([generators](../design/generators.md#markov-mt-seq-10)).
+- **A, as built.** A table over exact pitches, learned from a Pitch and Played input, empty at the start and not saved ([generators](../design/generators.md#melody-chain-mt-seq-10)).
 - **B.** A table over degrees of the patch scale. It starts from a theory preset, and learning is optional.
 - **C.** B, plus learned tables saved in the patch. C needs module data that a module can write ([#311](https://github.com/brylie/LoomDSP/issues/311)).
 
@@ -63,7 +63,7 @@ The minor, dorian, and pentatonic lines differ from the major line by at most 0.
 
 | # | A | B | C | Evidence |
 |---|---|---|---|---|
-| Q1 steps to an in-key voice | **No** | **Yes** | **Yes** | A is silent until taught ([generators](../design/generators.md#markov-mt-seq-10)), so it needs a teacher and two cables more. B plays a preset at once, with the same steps as Scale melody. |
+| Q1 steps to an in-key voice | **No** | **Yes** | **Yes** | A is silent until taught ([generators](../design/generators.md#melody-chain-mt-seq-10)), so it needs a teacher and two cables more. B plays a preset at once, with the same steps as Scale melody. |
 | Q2, Q3 one scale for all voices | **Yes, but** | **Yes** | **Yes** | A has no scale setting, so a key change does not move what it learned. B reads the patch scale through the follow edge ([scale and tuning](../design/scale-and-tuning.md#following-the-scale)). |
 | Q14 per-note and per-run choices from one seed | **Yes, but** | **Yes, but** | **Yes** | The seed is in the inspector only. A and B lose what was learned per run; C saves it. |
 | Q15 a voice rests | **No** | **No** | **No** | No option rests by itself; a Chance gate does it. |
@@ -122,7 +122,7 @@ This is the review's recommendation. Nothing here is agreed.
 
 ## Where the findings go
 
-- Items 1 to 4, 6, 7, 9 and 11: the B design above, for Brylie to pick. Then a spec change in [generators](../design/generators.md#markov-mt-seq-10) and a rework pull request.
+- Items 1 to 4, 6, 7, 9 and 11: the B design above, for Brylie to pick. Then a spec change in [generators](../design/generators.md#melody-chain-mt-seq-10) and a rework pull request.
 - Item 5: a help page line in the rework.
 - Item 8: settle it in the B spec, either a Clear that a controller can map (a change to the transient rule), or no controller Clear.
 - Item 10: an explainer on what makes a line sound like a melody (degrees, steps, range, with these sources), and homework for `markov-chains.md` and the example patch, in the rework.

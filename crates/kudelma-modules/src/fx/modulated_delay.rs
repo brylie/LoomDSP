@@ -177,7 +177,7 @@ pub static MODULATED_DELAY: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "feedback",
             label: "Feedback",
-            description: "How much of the copy comes back into the delay: sharper, ringing notches.",
+            description: "How much of the copy comes back into the delay: ringing peaks between the notches. Far below 0 the peaks are where the notches were.",
             min: -MOST_FEEDBACK,
             max: MOST_FEEDBACK,
             default: 0.0,

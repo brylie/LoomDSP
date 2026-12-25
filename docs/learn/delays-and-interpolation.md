@@ -11,7 +11,7 @@ A 2 second delay at 48 kHz holds 96,000 samples. Shifting 96,000 numbers by one 
 
 Instead, the samples stay where they are in a fixed array, and a **write index** steps forward by one slot on every frame, wrapping back to 0 at the end of the array. To read a sample from $k$ frames ago, step backward $k$ slots from the write index (wrapping around the end). Only one sample is written and a few are read on each frame.
 
-Because the audio thread can never allocate memory (NFR-RT-01, NFR-RT-02), the array is allocated once on the control thread for the maximum delay time (`2.0 s` for `core.fx.delay-line`, `0.2 s` for `core.filter.all-pass`) when the module is created.
+Because the audio thread can never allocate memory (NFR-RT-01, NFR-RT-02), the array is allocated once on the control thread for the maximum delay time (`2.0 s` for `core.fx.simple-delay`, `0.2 s` for `core.fx.diffuser`) when the module is created.
 
 ## Why fractional delays happen
 
@@ -31,7 +31,7 @@ Suppose the buffer holds samples at integer ages $k$ and $k + 1$, and we need th
 
 ## 4-point Catmull-Rom cubic interpolation
 
-To keep a smooth curve and preserve high frequencies better across fractional positions, `core.fx.delay-line` and `core.filter.all-pass` read four neighbouring samples around the delay $d = k + t$:
+To keep a smooth curve and preserve high frequencies better across fractional positions, `core.fx.simple-delay` and `core.fx.diffuser` read four neighbouring samples around the delay $d = k + t$:
 
 | Point | Age in samples | Meaning |
 |---|---|---|
@@ -53,7 +53,7 @@ Two things it does not do:
 - **It never makes a frequency louder.** Its response is at most 1 at every fraction and frequency, so an all-pass built on it still never amplifies. This is an observed fact, not a proven one, so a test checks it on a fine grid.
 - **It never changes the shortest delay.** It needs two samples newer than the read point, so below 3 samples it reads with Catmull-Rom, and from 3 to 4 it blends from one to the other. Quality changes the colour of a delay, never its time.
 
-It costs about half as much again as the cubic read. Why not go further? An all-pass interpolator keeps every frequency at full level, but it has its own memory, and when the delay moves that memory rings. A windowed sinc gains little at a length near the 6-point read: an 8-tap design that stays at or below 1 keeps -4.1 dB at 0.4 of the rate halfway between samples, against -5.3 dB. To be flat to 0.4 of the rate it needs about 16 taps and a table of coefficients. The 16-tap designs we tried rise slightly above 1, so the All-Pass would need a bounded design. It needs 7 samples newer than the read point, so its shortest delay rises from 3 to 8 samples. We did not measure its cost. And a cheaper linear read saved only a few percent of a patch's time, so Kudelma does not offer it ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)).
+It costs about half as much again as the cubic read. Why not go further? An all-pass interpolator keeps every frequency at full level, but it has its own memory, and when the delay moves that memory rings. A windowed sinc gains little at a length near the 6-point read: an 8-tap design that stays at or below 1 keeps -4.1 dB at 0.4 of the rate halfway between samples, against -5.3 dB. To be flat to 0.4 of the rate it needs about 16 taps and a table of coefficients. The 16-tap designs we tried rise slightly above 1, so the Diffuser would need a bounded design. It needs 7 samples newer than the read point, so its shortest delay rises from 3 to 8 samples. We did not measure its cost. And a cheaper linear read saved only a few percent of a patch's time, so Kudelma does not offer it ([ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)).
 
 ## Why the delay position uses `f64`
 
@@ -65,8 +65,8 @@ Computing `(base_time + time_in) * sample_rate`, clamping, and splitting $d$ int
 
 Look at the newest of the four points in the Catmull-Rom read: $y_{-1}$ at age $k - 1$.
 
-- **In `core.fx.delay-line`:** the module writes the current input sample $x[n]$ into the buffer at age $0$ *before* it reads. When $d \ge 1$, $k = \lfloor d \rfloor \ge 1$, so $k - 1 \ge 0$. At $k = 1$, the four points are ages `0, 1, 2, 3`, which are $x[n], x[n-1], x[n-2], x[n-3]$. All four exist. Below 1 sample ($0 \le d < 1$), $k - 1$ would be $-1$, meaning the future sample $x[n + 1]$, which does not exist yet. So `core.fx.delay-line` clamps $d$ to at least `1` sample.
-- **In `core.filter.all-pass`:** the buffer does not store the dry input $x[n]$; it stores the feedback state $w[n] = x[n] + g \cdot \operatorname{read}(d)$. Because $w[n]$ depends on $\operatorname{read}(d)$, age $0$ ($w[n]$) does not exist yet when $\operatorname{read}(d)$ runs! The newest sample in the buffer during the read is $w[n - 1]$ at age $1$. Clamping `core.filter.all-pass` to $d \ge 2$ samples guarantees $k \ge 2$ and $k - 1 \ge 1$, so all four points ($w[n-1], w[n-2], w[n-3], w[n-4]$) are already known state values.
+- **In `core.fx.simple-delay`:** the module writes the current input sample $x[n]$ into the buffer at age $0$ *before* it reads. When $d \ge 1$, $k = \lfloor d \rfloor \ge 1$, so $k - 1 \ge 0$. At $k = 1$, the four points are ages `0, 1, 2, 3`, which are $x[n], x[n-1], x[n-2], x[n-3]$. All four exist. Below 1 sample ($0 \le d < 1$), $k - 1$ would be $-1$, meaning the future sample $x[n + 1]$, which does not exist yet. So `core.fx.simple-delay` clamps $d$ to at least `1` sample.
+- **In `core.fx.diffuser`:** the buffer does not store the dry input $x[n]$; it stores the feedback state $w[n] = x[n] + g \cdot \operatorname{read}(d)$. Because $w[n]$ depends on $\operatorname{read}(d)$, age $0$ ($w[n]$) does not exist yet when $\operatorname{read}(d)$ runs! The newest sample in the buffer during the read is $w[n - 1]$ at age $1$. Clamping `core.fx.diffuser` to $d \ge 2$ samples guarantees $k \ge 2$ and $k - 1 \ge 1$, so all four points ($w[n-1], w[n-2], w[n-3], w[n-4]$) are already known state values.
 
 **A wrong turn:** writing $x[n]$ into age $0$ before the all-pass read so that $1 \le d < 2$ has a value at age $0$. For any $g \ne 0$, $x[n] \ne w[n]$, so the cubic read mixes the dry input into $y_{-1}$ and the filter is no longer an all-pass. Clamping the all-pass to 2 samples ($0.042\text{ ms}$ at 48 kHz, well below its `0.1 ms` knob minimum at standard sample rates) keeps the math exact.
 
@@ -96,7 +96,7 @@ When $g = 0$, the feedback and feed-forward paths vanish ($w[n] = x[n]$ and $y[n
 
 In an analog Eurorack system, a feedback cable is a continuous circuit with no sample clock, so signals feed back immediately. In digital modular tools such as VCV Rack and Bitwig Grid, any feedback cable needs at least one sample of delay so the loop can be computed one sample at a time. In Kudelma, `core.route.one-sample-delay` provides that one-sample loop break (placed by the user or inserted by the compiler, [ADR-0002](../adr/0002-graph-execution-and-feedback.md)).
 
-Because `core.fx.delay-line` is an ordinary DSP module whose time can change at any moment, it does not replace `core.route.one-sample-delay`. When you patch a loop around `core.fx.delay-line` and a damping filter (as in `patch-library/patches/plucked-string.ron`), the total time a wave takes to travel once around the loop is:
+Because `core.fx.simple-delay` is an ordinary DSP module whose time can change at any moment, it does not replace `core.route.one-sample-delay`. When you patch a loop around `core.fx.simple-delay` and a damping filter (as in `patch-library/patches/plucked-string.ron`), the total time a wave takes to travel once around the loop is:
 
 $$\text{1 period} = \text{delay time} + \text{1 sample} + \text{filter delay}$$
 

@@ -50,7 +50,7 @@ The tile's response curve face uses this same small-signal model. For `N` stages
 
 ## 4. Why the limit is a little above 4
 
-At exactly `k = 4` the loop only keeps an oscillation going. It does not grow one from a small start. And the saturation (next section) lowers the loop gain a little at any level above 0, so the whistle would slowly die. Kudelma sets the limit 5% higher, 4.2 at 24 dB and 8.4 at 18 dB, so resonance 1 always sings. The saturation then stops it from growing past a steady level.
+At exactly `k = 4` the loop only keeps an oscillation going. It does not grow one from a small start. And the saturation (next section) lowers the loop gain a little at any level above 0, so the whistle would slowly die. Kudelma sets the limit 5% higher, 4.2 at 24 dB and 8.4 at 18 dB, so resonance 1 always sings once any sound has passed through. From complete silence there is nothing to grow, and the filter stays silent. The saturation then stops it from growing past a steady level.
 
 ## 5. Saturation keeps it stable
 

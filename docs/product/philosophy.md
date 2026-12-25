@@ -14,7 +14,7 @@ Each idea has three parts: what it means, where it shows in the design, and what
 
 A Kudelma patch is meant to play, change, and respond on its own, not only to play back what was written. Its models come from natural systems: growth, decay, drift, populations, weather, and the rules of cellular automata and chaos. The player sets up the conditions and steers. The system does the rest.
 
-- **Where it shows:** Chance and the random sources vary a pattern without repeating it. In the [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) example, a random walk drifts inside a scale. Automaton, built for M3, grows rows of cells from a rule. The arrangement is made of counters and logic in the grid, not a fixed timeline ([ADR-0011](../adr/0011-everything-is-a-module.md), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md)). M3 is named after this idea.
+- **Where it shows:** Chance and the random sources vary a pattern without repeating it. In the [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) example, a random walk drifts inside a scale. Growing Pattern, built for M3, grows rows of cells from a rule. The arrangement is made of counters and logic in the grid, not a fixed timeline ([ADR-0011](../adr/0011-everything-is-a-module.md), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md)). M3 is named after this idea.
 - **What it costs:** a system that runs itself is harder to predict. That is why the canvas must [show the system](#show-the-system), and why its surprises must be [repeatable](#repeatable-surprise).
 
 ## Creativity by constraint
@@ -32,7 +32,7 @@ A limit is part of the instrument. A short recording, a fixed number of steps, o
 
 Time in a patch comes from phase: a ramp from 0 to 1 that repeats. Phase sources make it, phase manipulators bend it, and oscillators, sequencers, and arrangement all read it. One language describes a waveform, a rhythm, and the shape of a song.
 
-- **Where it shows:** the Phase module needs no input. An oscillator or a sequencer with nothing in its phase input runs its own phase or the transport's ([ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md)). A cable replaces that phase; it never adds to it. The explainer [Phase and cycles](../learn/phase-and-cycles.md) gives the theory.
+- **Where it shows:** the Phase Generator needs no input. An oscillator or a sequencer with nothing in its phase input runs its own phase or the transport's ([ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md)). A cable replaces that phase; it never adds to it. The explainer [Phase and cycles](../learn/phase-and-cycles.md) gives the theory.
 - **What it costs:** phase is a new idea for many players. The defaults hide it until the player wants to bend it.
 
 ## One job, many copies

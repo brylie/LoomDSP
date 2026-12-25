@@ -69,15 +69,14 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
     name: "Drum",
     category: "Acoustic",
     family: kudelma_core::Family::Sources,
-    description: "A struck skin, calculated as you play: timpani, tom, bass drum, snare drum, frame drum, hand \
-                  drum, and the kick drum of a drum kit.",
+    description: "A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick drum of a drum \
+                  kit.",
     inputs: &[
         PortSpec {
             name: "pitch",
             label: "Pitch",
             signal: SignalType::Pitch,
-            description: "The note the skin settles on, followed while it rings, as a pedal tunes a timpani. 0 is \
-                          middle C, and +0.1 is one octave up. With no cable, the drum plays its own usual note.",
+            description: "The note the skin settles on, followed while it rings. 0 is middle C, and +0.1 is one octave up. With no cable, the drum plays its own usual note.",
             default: PortDefault::Value(0.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -123,11 +122,12 @@ pub static DRUM: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Timpani", "Tom", "Bass drum", "Snare drum", "Frame drum", "Hand drum", "Kick drum"]),
+        .choices(&["Timpani", "Tom", "Bass drum", "Snare drum", "Frame drum", "Hand drum", "Kick drum"])
+        .held_back(&[0, 4, 5]),
         ParamSpec {
             name: "hardness",
             label: "Hardness",
-            description: "What strikes next, from felt to wood, from the palm to the fingers, or on the kick drum from a felt to a plastic beater. 50% is the drum's usual one.",
+            description: "What strikes next, from felt to wood, or on the kick drum from a felt to a plastic beater. 50% is the drum's usual one.",
             min: 0.0,
             max: 1.0,
             default: 0.5,

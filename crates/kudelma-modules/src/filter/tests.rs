@@ -32,7 +32,7 @@ fn sine(hz: f32) -> Vec<f32> {
     (0..RATE as usize).map(|i| (TAU * hz * i as f32 / RATE).sin()).collect()
 }
 
-/// Gain in dB of one SVF output (0 low, 1 band, 2 high, 3 notch) for a sine.
+/// Gain in dB of one Multimode Filter output (0 low, 1 band, 2 high, 3 notch) for a sine.
 fn svf_gain_db(output: usize, cutoff: f32, hz: f32) -> f32 {
     let mut svf = make(&SVF, &[(0, cutoff), (1, 0.2)]);
     // Let the 10 ms smoother settle, so the cutoff is the parameter.
@@ -335,7 +335,7 @@ fn ladder_slope_change_is_click_free() {
     }
 }
 
-/// The SVF's resonance multiplies the Q by the same amount for each equal
+/// The Multimode Filter's resonance multiplies the Q by the same amount for each equal
 /// step: `k = 2 · 100^-r`, so 0 is a Q of 0.5, 1 is 50, and 0.5 is 5. At
 /// the default 0.2 the low-pass is 1.98 dB up at the cutoff and 2.73 dB up
 /// at its peak, measured on the filter's own response (ADR-0076, A-19).

@@ -2,7 +2,7 @@
 // adds partials. A smooth modulator, like the sine here, keeps the pitch.
 // This is a ratio-locked FM pair.
 // One Phase runs at the note's pitch. It drives the carrier Sine's phase
-// directly, and the modulator Sine's phase through Phase Scale x2, so the
+// directly, and the modulator Sine's phase through Phase Ratio x2, so the
 // modulator runs at exactly twice the carrier. The modulator goes through
 // PM depth into the carrier's pm input, which moves where the carrier's
 // wave is read.
@@ -25,7 +25,7 @@ Patch(
         // The modulator, at twice the carrier.
         PatchModule(id: 4, kind: "core.osc.sine@1", label: Some("Modulator"), position: Some((760.0, 300.0))),
         // The depth, in cycles: the modulator's peak becomes the pm peak.
-        PatchModule(id: 5, kind: "core.level.factor-offset@1", label: Some("PM depth"), params: {"factor": 0.1}, ranges: {"factor": (0.0, 1.0)}, position: Some((1060.0, 300.0))),
+        PatchModule(id: 5, kind: "core.level.depth-offset@1", label: Some("PM depth"), params: {"depth": 0.1}, ranges: {"depth": (0.0, 1.0)}, position: Some((1060.0, 300.0))),
         PatchModule(id: 6, kind: "core.osc.sine@1", label: Some("Carrier"), position: Some((1380.0, 0.0))),
         PatchModule(id: 7, kind: "core.mod.envelope@1", position: Some((1380.0, 320.0))),
         PatchModule(id: 8, kind: "core.level.amplifier@1", label: Some("Level"), params: {"gain": 0.5}, position: Some((1820.0, 0.0))),

@@ -3,7 +3,7 @@ use kudelma_core::{ModuleConfig, TimeSignature, TransportInfo, TransportSettings
 
 const RATE: f32 = 48_000.0;
 
-/// A Span Phase of `bars` bars, as the `Controller` starts one.
+/// A Phase Span of `bars` bars, as the `Controller` starts one.
 fn module(bars: f32) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = SPAN.role else {
         unreachable!()

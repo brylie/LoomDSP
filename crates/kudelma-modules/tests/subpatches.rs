@@ -64,7 +64,7 @@ fn a_loop_across_a_boundary_gets_a_unit_delay() {
                         metadata: Metadata(name: "Feedback"),
                         modules: [
                             PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
-                            PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {{"factor": 0.3}}),
+                            PatchModule(id: 2, kind: "core.level.depth-offset@1", params: {{"depth": 0.3}}),
                             {inside}
                             PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
                         ],

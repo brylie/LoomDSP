@@ -11,7 +11,7 @@ Patch(
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "on_bar"), to: (2, "clock")),
+        PatchCable(from: (1, "on_bar"), to: (2, "trigger")),
         PatchCable(from: (1, "jump"), to: (2, "reset")),
         PatchCable(from: (2, "root"), to: (3, "pitch")),
         PatchCable(from: (1, "on_beat"), to: (4, "gate")),

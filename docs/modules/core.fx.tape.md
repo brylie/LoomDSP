@@ -80,7 +80,7 @@ Tape records the sound on a tape that is not there and plays it back. The tape r
 
 ## Good to know
 
-- **Wow and Flutter delay the sound** by about 3 ms, and by up to 6 ms where the drift is latest, because it needs room to move early as well as late. The delay glides in as you turn them up, so the pitch dips for a moment. At 0 there is no delay.
+- **Wow delays the sound.** At 100% that is about 3 ms, and up to 6 ms where the drift is latest, because it needs room to move early as well as late. Flutter needs far less, at most 0.1 ms. The delay glides in as you turn them up, so the pitch dips for a moment. With both at 0 there is no delay.
 - **Beside its dry sound** at half and half, Tape at 15 ips makes no comb filter, but the treble gets quieter: about 3 dB at 8 kHz and 5 dB at 10 kHz. A slower speed takes more.
 
 ## Example patch

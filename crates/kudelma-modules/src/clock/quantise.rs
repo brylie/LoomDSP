@@ -1,6 +1,6 @@
-//! Quantise to Clock (MT-CLOCK-04): holds an event until the next grid
+//! Clock Quantise (MT-CLOCK-04): holds an event until the next grid
 //! point, so a launch lands on the beat or the bar (`docs/design/clock.md`,
-//! Quantise to Clock details).
+//! Clock Quantise details).
 
 use crate::gate::step_follower::{StepFollower, StepFrame, StepSource};
 use crate::gate::{gate_input, gate_output};
@@ -18,7 +18,7 @@ const STEPS_MAX: f32 = 64.0;
 pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
     id: "core.clock.quantise",
     version: 1,
-    name: "Quantise to Clock",
+    name: "Clock Quantise",
     category: "Clock",
     family: kudelma_core::Family::TimeAndRhythm,
     description: "Holds a trigger or a gate until the next grid point, so a launch lands on time. In Phase mode with no phase cable, the grid is the bar line, or each part of the bar set by Steps.",

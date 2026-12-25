@@ -32,7 +32,7 @@ fn clamp() {
         .check(reference!("clamp"));
 }
 
-/// Reference render for `core.level.factor-offset`: bipolar to unipolar.
+/// Reference render for `core.level.depth-offset`: bipolar to unipolar.
 #[test]
 fn scale() {
     Harness::new(&level::SCALE)
@@ -41,7 +41,7 @@ fn scale() {
             input!(level::SCALE, "in"),
             Signal::from_fn(|frame| (frame as f32 / 480.0 * std::f32::consts::TAU).sin()),
         )
-        .param(param!(level::SCALE, "factor"), 0.5)
+        .param(param!(level::SCALE, "depth"), 0.5)
         .param(param!(level::SCALE, "offset"), 0.5)
         .check(reference!("scale"));
 }
