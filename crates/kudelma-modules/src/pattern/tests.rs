@@ -41,14 +41,14 @@ fn render(m: &mut dyn Module, x: f32, y: f32, frames: usize) -> [Vec<f32>; 4] {
     outs
 }
 
-/// With Centre at 0 and Zoom 2, X at 1 reads c = 1, which escapes on the
+/// With Centre X at 0.5, so the view's middle is c = 0, and Zoom 2, X at 1 reads c = 1, which escapes on the
 /// third step; at 1,000 steps per second the first escape is at frame 144
 /// (three steps of 48 frames), and the count is the 2 steps that stayed,
 /// over Limit.
 #[test]
 fn one_escapes_on_the_third_step_at_the_rate() {
     let mut m = make(&[
-        (param!(ESCAPE_TIME, "centre_x"), 0.0),
+        (param!(ESCAPE_TIME, "centre_x"), 0.5),
         (param!(ESCAPE_TIME, "zoom"), 2.0),
         (param!(ESCAPE_TIME, "rate"), 1_000.0),
         (param!(ESCAPE_TIME, "limit"), 16.0),
@@ -75,13 +75,36 @@ fn the_middle_is_inside() {
     assert!(orbit_x.iter().chain(&orbit_y).all(|v| (-1.0..=1.0).contains(v)));
 }
 
+/// With Centre at its default the point stands on each set's own middle:
+/// -0.5 for Mandelbrot, and 0 for every Julia set. Centre X reaches the
+/// whole Mandelbrot set, from -2 to 1/4 on the real line.
+#[test]
+fn centre_counts_from_the_sets_own_middle() {
+    for (choice, own) in [(0.0, -0.5), (1.0, 0.0), (2.0, 0.0), (3.0, 0.0), (4.0, 0.0), (5.0, 0.0)] {
+        for (centre, place) in [(0.0, own), (0.25, own + 0.25)] {
+            let mut m = EscapeTimeFractal::new(&ModuleConfig {
+                sample_rate: RATE,
+                max_block: 64,
+            });
+            m.params[EscapeTimeFractal::SET] = choice;
+            m.params[EscapeTimeFractal::CENTRE_X] = centre;
+            let _ = render(&mut m, 0.0, 0.0, 64);
+            assert_eq!(m.point, (place, 0.0), "set {choice}, Centre X {centre}");
+            let view = fractal_face::view(&m.params);
+            assert_eq!(fractal_face::seen(&view, m.point), [0.0, 0.0], "the picture agrees");
+        }
+    }
+    let reach = &ESCAPE_TIME.params[EscapeTimeFractal::CENTRE_X];
+    let from = middle(Set::Mandelbrot);
+    assert!(from + f64::from(reach.min) <= -2.0 && from + f64::from(reach.max) >= 0.25);
+}
+
 /// Julia with constant 0 is the unit circle: a point at 0.9 stays inside,
 /// one at 1.1 escapes. At Zoom 1 the inputs span 2 units each way.
 #[test]
 fn julia_reads_its_own_constant() {
     let julia = [
         (param!(ESCAPE_TIME, "set"), OWN_C as f32),
-        (param!(ESCAPE_TIME, "centre_x"), 0.0),
         (param!(ESCAPE_TIME, "julia_x"), 0.0),
         (param!(ESCAPE_TIME, "julia_y"), 0.0),
         (param!(ESCAPE_TIME, "rate"), 2_000.0),
@@ -99,7 +122,6 @@ fn julia_reads_its_own_constant() {
 fn a_named_set_uses_its_own_number() {
     let dendrite = [
         (param!(ESCAPE_TIME, "set"), 2.0),
-        (param!(ESCAPE_TIME, "centre_x"), 0.0),
         (param!(ESCAPE_TIME, "julia_x"), 0.0),
         (param!(ESCAPE_TIME, "julia_y"), 0.0),
         (param!(ESCAPE_TIME, "rate"), 2_000.0),

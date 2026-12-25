@@ -32,8 +32,8 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Set** (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, or Own c | Mandelbrot | Mandelbrot: the orbit starts at 0 and adds the point each step. The other choices are Julia sets: the orbit starts at the point and adds a fixed number each step. Rabbit, Dendrite, San Marco, and Siegel disk are named sets. Own c: set c with Julia X and Y in the inspector. |
-| **Centre X** (`centre_x`) | -2 to 2 | -0.5 | The middle of the view, left and right. |
-| **Centre Y** (`centre_y`) | -2 to 2 | 0 | The middle of the view, down and up. |
+| **Centre X** (`centre_x`) | -2 to 2 | 0 | The middle of the view, left and right, from the set's own middle: at 0 the view is centred on -0.5 for Mandelbrot, and on 0 for a Julia set. |
+| **Centre Y** (`centre_y`) | -2 to 2 | 0 | The middle of the view, down and up. At 0 the view is centred on the set. |
 | **Zoom** (`zoom`) | 0.5 to 10000, logarithmic | 1 | How close the view is. At 1 the inputs span 4 units, the whole Mandelbrot set; at 100 they span 0.04. |
 | **Julia X** (`julia_x`) | -2 to 2 | -0.8 | The number a Julia orbit adds each step, left and right. Each choice is a different set. |
 | **Julia Y** (`julia_y`) | -2 to 2 | 0.156 | The number a Julia orbit adds each step, down and up. |
@@ -61,7 +61,7 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 
 Each point of the plane has an orbit: start somewhere and apply `z <- z^2 + c` again and again. Far from the set the orbit flies away in a step or two; near its edge it wanders for a long time before it escapes; inside, it never does. **Count** is how long the last orbit took, as a share of **Limit**, so it is small far away, large near the edge, and 1 inside. **Escape** fires each time an orbit gets away, and **Orbit X** and **Orbit Y** follow the orbit itself as it hops.
 
-The picture is the set itself: near black inside, and brighter where orbits stay longer. Drag the orange handle to move the point, and watch its orbit hop over the picture, the white dot in front. With nothing dragged or patched the point sits at **Centre**, in the inspector. Patch slow LFOs or a Wandering Particle into X and Y to move the point along the edge: Count turns into a melody of sudden jumps, and Escape into an uneven rhythm. **Zoom** brings the view closer, so the same input moves the point less. **Rate** is how many steps per second the orbit takes: slow rates give an audible walk through each orbit, fast ones a quick reading of each point.
+The picture is the set itself: near black inside, and brighter where orbits stay longer. Drag the orange handle to move the point, and watch its orbit hop over the picture, the white dot in front. With nothing dragged or patched the point sits at **Centre**, in the inspector: at 0 that is the middle of the chosen set. Patch slow LFOs or a Wandering Particle into X and Y to move the point along the edge: Count turns into a melody of sudden jumps, and Escape into an uneven rhythm. **Zoom** brings the view closer, so the same input moves the point less. **Rate** is how many steps per second the orbit takes: slow rates give an audible walk through each orbit, fast ones a quick reading of each point.
 
 The other choices in **Set** are Julia sets: each keeps the added number fixed and starts each orbit at the point instead. **Rabbit**, **Dendrite**, **San Marco**, and **Siegel disk** are classic shapes, each with its own number. **Own c** adds **Julia X** and **Julia Y**, in the inspector, so any pair of numbers gives a set of your own.
 
@@ -78,7 +78,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate": 0.05, "amount": 0.6}),
-        PatchModule(id: 3, kind: "core.pattern.escape-time@1", params: {"centre_x": -0.75, "centre_y": 0.1, "zoom": 4.0, "rate": 40.0}),
+        PatchModule(id: 3, kind: "core.pattern.escape-time@1", params: {"centre_x": -0.25, "centre_y": 0.1, "zoom": 4.0, "rate": 40.0}),
         PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {"depth": 0.3}),
         PatchModule(id: 5, kind: "core.pitch.quantise@1"),
         PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Sine")),

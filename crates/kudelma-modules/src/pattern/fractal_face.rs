@@ -1,7 +1,7 @@
 //! Escape-Time Fractal's face: the set as an image, the point, and its orbit
 //! (living-systems.md, Escape-Time Fractal, rule 8; ADR-0107).
 
-use super::{EscapeTimeFractal as Fractal, chosen, setting};
+use super::{EscapeTimeFractal as Fractal, chosen, middle, setting};
 use kudelma_core::{
     FaceDraw, FaceKind, FaceSpec, Handle, ImageView, StateDraw, StateImage, StateLive, StateLook, StateNow, StatePath,
     StateRun, StateView,
@@ -54,15 +54,17 @@ impl Trail {
     }
 }
 
-/// The view at these settings: the set's choice, its own number, the centre,
+/// The view at these settings: the set's choice, its own number, the place at
+/// the middle, which Centre counts from the set's own,
 /// half the view's width, and Limit.
 pub(super) fn view(params: &[f32]) -> ImageView {
     let at = |k: usize| setting(k, params[k]);
+    let set = chosen(at(Fractal::SET), (at(Fractal::JULIA_X), at(Fractal::JULIA_Y)));
     [
         at(Fractal::SET).round(),
         at(Fractal::JULIA_X),
         at(Fractal::JULIA_Y),
-        at(Fractal::CENTRE_X),
+        middle(set) + at(Fractal::CENTRE_X),
         at(Fractal::CENTRE_Y),
         2.0 / at(Fractal::ZOOM),
         at(Fractal::LIMIT).round(),

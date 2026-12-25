@@ -117,10 +117,11 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "centre_x",
             label: "Centre X",
-            description: "The middle of the view, left and right.",
+            description: "The middle of the view, left and right, from the set's own middle: at 0 the view is centred \
+                          on -0.5 for Mandelbrot, and on 0 for a Julia set.",
             min: -2.0,
             max: 2.0,
-            default: -0.5,
+            default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
@@ -128,7 +129,7 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "centre_y",
             label: "Centre Y",
-            description: "The middle of the view, down and up.",
+            description: "The middle of the view, down and up. At 0 the view is centred on the set.",
             min: -2.0,
             max: 2.0,
             default: 0.0,
@@ -322,6 +323,17 @@ fn probe(set: f32, jack: f32) -> f64 {
     sum.clamp(-1.0, 1.0)
 }
 
+/// The middle of a set on the real line, where Centre X at 0 puts the view.
+/// The Mandelbrot set reaches from -2 to 1/4 there, and at -0.5 the view at
+/// Zoom 1, from -2.5 to 1.5, holds all of it. A Julia set of `z^2 + c` is
+/// even in `z`, so it is centred on 0. Up and down both are centred on 0.
+fn middle(set: Set) -> f64 {
+    match set {
+        Set::Mandelbrot => -0.5,
+        Set::Julia(..) => 0.0,
+    }
+}
+
 /// The set a choice names, with Julia X and Y for Own c.
 fn chosen(choice: f64, own: (f64, f64)) -> Set {
     match choice.round() as u32 {
@@ -350,7 +362,7 @@ impl Module for EscapeTimeFractal {
             let set = chosen(value(Self::SET), (value(Self::JULIA_X), value(Self::JULIA_Y)));
             let span = 2.0 / value(Self::ZOOM);
             let point = (
-                value(Self::CENTRE_X) + probe(at(Self::X), x[i]) * span,
+                middle(set) + value(Self::CENTRE_X) + probe(at(Self::X), x[i]) * span,
                 value(Self::CENTRE_Y) + probe(at(Self::Y), y[i]) * span,
             );
             let limit = value(Self::LIMIT).round() as u32;

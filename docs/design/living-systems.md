@@ -280,7 +280,7 @@ Rules:
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| X, Y | In, -1 to 1 | 0 | Added to the X and Y settings, and the sum held to -1 to 1: the point, as an offset from Centre, `c = centre + (x, y) * 2 / zoom`. |
+| X, Y | In, -1 to 1 | 0 | Added to the X and Y settings, and the sum held to -1 to 1: the point, as an offset from Centre, `c = middle + centre + (x, y) * 2 / zoom`, where `middle` is the set's own. |
 | Count | Out, 0 to 1 | | The steps the last orbit stayed before the step that escaped, over Limit, so an escape is always below 1; exactly 1 if it reached Limit without escaping. 0 until the first orbit ends, then held until the next one ends. |
 | Escape | Trigger out | | Fires when an orbit escapes. |
 | Orbit X, Orbit Y | Out, -1 to 1 | | The orbit's place, `z / 2`, clamped: 1 is the escape circle's edge. |
@@ -288,7 +288,7 @@ Rules:
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
 | Set (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, Own c | Mandelbrot | A select list. The four names are Julia sets with a fixed `c`: Rabbit `-0.12256 + 0.74486i`, the centre of the period-3 bulb (a root of `c^3 + 2c^2 + c + 1`); Dendrite `i`, where the orbit of 0 lands on a cycle of 2; San Marco `-0.75`, where the main cardioid meets the period-2 disc; Siegel disk `-0.39054 - 0.58679i`, the cardioid's edge at the golden-mean angle. Each is worked out from first principles and checked by a test. Own c is a Julia set with `c` from Julia X and Y. |
-| Centre X, Centre Y (`centre_x`, `centre_y`) | -2 to 2 | -0.5, 0 | The middle of the view. In the inspector. |
+| Centre X, Centre Y (`centre_x`, `centre_y`) | -2 to 2 | 0, 0 | The middle of the view, counted from the set's own middle: `-0.5 + 0i` for Mandelbrot, and 0 for the Julia sets, which are the same turned half round. In the inspector. *Why:* every set then opens in the middle of its picture. Centre X still reaches all of the Mandelbrot set, as it covers -2.5 to 1.5. |
 | Zoom (`zoom`) | 0.5 to 10,000, logarithmic | 1 | At 1 the inputs span 4 units each way, the whole Mandelbrot set. |
 | Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of Own c. Shown only for Own c (ADR-0030), in the inspector. |
 | Limit (`limit`) | 8 to 256, whole | 64 | The most steps an orbit takes. A number box on the tile. |
@@ -305,7 +305,7 @@ Rules:
 6. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
 8. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), with a live picture over an image.
-   - **The image** is the set in the view, `centre` plus and minus `2 / zoom` each way: near black inside, and outside brighter the longer a point's orbit stays, by the root of its share of Limit. *Why the root:* most points escape within a few steps and would all look dark.
+   - **The image** is the set in the view, `middle + centre` plus and minus `2 / zoom` each way: near black inside, and outside brighter the longer a point's orbit stays, by the root of its share of Limit. *Why the root:* most points escape within a few steps and would all look dark.
    - **The orbit** is its last 32 places as dots, and the white point is where it is now. The older dots go from 0.3 of the way from grey to white (`faces.state.orbit_near`) down to grey. *Why:* an orbit that goes round a few places would else show each of them as white, and white alone means now. A place outside the view is not drawn.
    - **The handle** is X and Y. A dashed grey line runs from it to a grey dot when the jacks hold the point elsewhere.
    - **Modulation** of Zoom, Centre, or Set moves the point and its orbit over the image, which stays at the settings.

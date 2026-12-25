@@ -41,7 +41,7 @@ fn only_the_view_makes_a_new_image() {
 /// A place and its point in the view are each other's inverse, close up too.
 #[test]
 fn a_place_is_seen_where_the_view_has_it() {
-    let view = view(&params(&[(Fractal::ZOOM, 5_000.0), (Fractal::CENTRE_X, -0.743_6)]));
+    let view = view(&params(&[(Fractal::ZOOM, 5_000.0), (Fractal::CENTRE_X, -0.243_6)]));
     let (_, there) = place(&view, [0.25, -0.75]);
     let [x, y] = seen(&view, there);
     assert!((x - 0.25).abs() < 1e-4 && (y + 0.75).abs() < 1e-4, "{x} and {y}");
