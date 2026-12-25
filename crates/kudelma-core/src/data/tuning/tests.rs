@@ -103,6 +103,7 @@ fn a_tuning_slot_keeps_its_value_and_the_engine_reads_none() {
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
+            pins: None,
             markers: &[],
         }),
         ..SLOT

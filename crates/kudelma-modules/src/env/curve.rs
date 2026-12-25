@@ -48,6 +48,7 @@ pub static CURVE: ModuleDescriptor = ModuleDescriptor {
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
+            pins: None,
             markers: &[],
         }),
         saved: true,

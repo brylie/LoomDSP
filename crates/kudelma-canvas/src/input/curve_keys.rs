@@ -11,17 +11,29 @@
 use super::focus::CurveFocus;
 use super::panel_input::KeyPress;
 use super::*;
+use crate::curve_view::CurveData;
 use event::CurveEdit;
 
 /// What the status line says on a selected point (panel-widgets.md, Curve,
 /// Keyboard).
-pub const POINT_KEYS_HINT: &str = "Space or Enter grabs. Left and Right move along the curve. Delete removes.";
+pub const POINT_KEYS_HINT: &str =
+    "Space or Enter grabs. Left and Right move along the curve. C turns it smooth or into a corner. Delete removes.";
 /// What the status line says on a selected segment.
 pub const SEGMENT_KEYS_HINT: &str = "Space or Enter grabs. Left and Right move along the curve. Plus adds a point.";
 /// What the status line says while a point is grabbed.
 pub const POINT_GRAB_HINT: &str = "The arrows move it. Page Up and Page Down by 10%. Enter or Escape lets go.";
 /// What the status line says while a segment is grabbed.
 pub const SEGMENT_GRAB_HINT: &str = "Up and Down bend it. Enter or Escape lets go.";
+
+/// What the status line says while a jump or a flat segment is grabbed.
+pub const SEGMENT_FLAT_HINT: &str = "Only a sloping line bends. Enter or Escape lets go.";
+
+/// What the status line says while a segment with a smooth end is grabbed.
+pub const SEGMENT_SMOOTH_HINT: &str = "A smooth point shapes this line. Enter or Escape lets go.";
+
+/// What the status line says on a selected end that is pinned.
+pub const POINT_PINNED_HINT: &str =
+    "The end is pinned. Left and Right move along the curve. Alt+Enter opens the menu that unpins it.";
 
 /// What an arrow moves a grabbed point: 1% of the curve.
 pub const CURVE_POINT_STEP: f32 = 0.01;
@@ -54,6 +66,39 @@ pub(crate) fn next_part(part: CurvePart, points: usize, right: bool) -> Option<C
     } else {
         CurvePart::Segment(next / 2)
     })
+}
+
+/// The edit `key`, an arrow or a Page key, makes to the grabbed `part` of
+/// the curve `data`, in steps times `fine`. A point moves every way. A
+/// segment bends with Up and Down; Left, Right, and the Page keys do nothing
+/// to it, nor does any to a segment whose bend would not show or to a pinned
+/// end.
+fn grabbed_edit(data: &CurveData, part: CurvePart, key: &Key, fine: f32) -> Option<CurveEdit> {
+    let sign = if matches!(key, Key::Up | Key::Right | Key::PageUp) {
+        1.0
+    } else {
+        -1.0
+    };
+    let page = matches!(key, Key::PageUp | Key::PageDown);
+    let across = matches!(key, Key::Left | Key::Right);
+    match part {
+        CurvePart::Point(point) if !data.is_pinned(point) => data.points.get(point).map(|&[x, y]| {
+            let by = sign * if page { POINT_PAGE } else { CURVE_POINT_STEP * fine };
+            let to = if across {
+                [x + by, y]
+            } else {
+                [x, (y + by).clamp(0.0, 1.0)]
+            };
+            CurveEdit::Move { point, to }
+        }),
+        CurvePart::Segment(segment) if !across && !page && data.bends_at(segment) => {
+            data.bends.get(segment).map(|&bend| CurveEdit::Bend {
+                segment,
+                bend: (bend + sign * CURVE_BEND_STEP * fine).clamp(-1.0, 1.0),
+            })
+        }
+        _ => None,
+    }
 }
 
 impl CanvasModel<'_> {
@@ -175,34 +220,7 @@ impl CanvasModel<'_> {
                 true
             }
             named @ (Key::Up | Key::Down | Key::Left | Key::Right | Key::PageUp | Key::PageDown) if focus.grab => {
-                let sign = if matches!(named, Key::Up | Key::Right | Key::PageUp) {
-                    1.0
-                } else {
-                    -1.0
-                };
-                let page = matches!(named, Key::PageUp | Key::PageDown);
-                let across = matches!(named, Key::Left | Key::Right);
-                let next = match focus.part {
-                    CurvePart::Point(point) => data.points.get(point).map(|&[x, y]| {
-                        let by = sign * if page { POINT_PAGE } else { CURVE_POINT_STEP * fine };
-                        let to = if across {
-                            [x + by, y]
-                        } else {
-                            [x, (y + by).clamp(0.0, 1.0)]
-                        };
-                        CurveEdit::Move { point, to }
-                    }),
-                    // A segment bends with Up and Down; Left, Right, and
-                    // the Page keys do nothing to it.
-                    CurvePart::Segment(segment) if !across && !page => {
-                        data.bends.get(segment).map(|&bend| CurveEdit::Bend {
-                            segment,
-                            bend: (bend + sign * CURVE_BEND_STEP * fine).clamp(-1.0, 1.0),
-                        })
-                    }
-                    _ => None,
-                };
-                if let Some(next) = next {
+                if let Some(next) = grabbed_edit(data, focus.part, &named, fine) {
                     self.arrow_step(now, out);
                     edit(out, next);
                 }
@@ -222,6 +240,17 @@ impl CanvasModel<'_> {
                 }
                 true
             }
+            // A pinned end has nothing to grab. The move it would start is
+            // sent, and the app says why nothing changes.
+            Key::Space | Key::Enter if matches!(focus.part, CurvePart::Point(point) if data.is_pinned(point)) => {
+                if let (false, CurvePart::Point(point)) = (repeat, focus.part)
+                    && let Some(&to) = data.points.get(point)
+                {
+                    self.end_edit_group(out, true);
+                    edit(out, CurveEdit::Move { point, to });
+                }
+                true
+            }
             Key::Space | Key::Enter => {
                 // Once per press: the repeats are taken and do nothing.
                 if !repeat {
@@ -235,6 +264,16 @@ impl CanvasModel<'_> {
                 if let (false, CurvePart::Point(point)) = (repeat, focus.part) {
                     self.end_edit_group(out, true);
                     edit(out, CurveEdit::Remove { point });
+                }
+                true
+            }
+            Key::Character('c' | 'C') => {
+                // A point that is always a corner sends it too: the app then
+                // says why nothing changes.
+                if let (false, CurvePart::Point(point)) = (repeat, focus.part) {
+                    self.end_edit_group(out, true);
+                    let smooth = !data.is_smooth(point);
+                    edit(out, CurveEdit::Smooth { point, smooth });
                 }
                 true
             }
@@ -262,7 +301,7 @@ impl CanvasModel<'_> {
     /// width, not colour, as a step grid's cell does. `px` is one screen
     /// pixel in world units. Empty before the curve has data.
     pub(super) fn curve_part_mark(&self, module: u32, widget: usize, focus: CurveFocus, px: f32) -> Vec<Shape> {
-        let Some((_, layout, data)) = self.curve_parts(module, widget) else {
+        let Some((view, layout, data)) = self.curve_parts(module, widget) else {
             return Vec::new();
         };
         let p = self.style;
@@ -283,29 +322,25 @@ impl CanvasModel<'_> {
                     Point::new(centre.x - half, centre.y - half),
                     Size::new(half * 2.0, half * 2.0),
                 );
-                vec![super::overlay::marks::ring(rect, 0.0, width, colour)]
+                // Square or round, as the point's own mark is.
+                let radius = if data.is_smooth(point) { half } else { 0.0 };
+                vec![super::overlay::marks::ring(rect, radius, width, colour)]
             }
             CurvePart::Segment(segment) => {
-                let (Some(from), Some(to)) = (data.points.get(segment), data.points.get(segment + 1)) else {
-                    return Vec::new();
-                };
                 let across = controls.curve_line + width * 2.0;
-                // The pieces of the drawn line from one end to the other.
-                let start = data.line.iter().position(|at| at == from).unwrap_or(0);
-                let end = data.line[start..]
-                    .iter()
-                    .position(|at| at == to)
-                    .map_or(data.line.len() - 1, |end| start + end);
                 // A band behind the segment, then the segment drawn again
                 // over it in its own colour, so selection is an edge round
                 // the line and never makes it read as the live position.
-                let pieces = || data.line[start..=end].windows(2);
+                let pieces = || data.section_line(segment).windows(2);
                 let stroke = |piece: &[[f32; 2]], width, colour| {
                     super::overlay::marks::stroke(layout.to_world(piece[0]), layout.to_world(piece[1]), width, colour)
                 };
                 let band = pieces().map(|piece| stroke(piece, across, colour));
-                let line = pieces().map(|piece| stroke(piece, controls.curve_line, p.surfaces.text));
-                band.chain(line).collect()
+                let line = pieces().map(|piece| stroke(piece, controls.curve_line, view.line_colour(p)));
+                // Its points stay whole over it, as the picture has them.
+                band.chain(line)
+                    .chain(self.section_ends(view, &layout, data, segment))
+                    .collect()
             }
             CurvePart::Flag(_) | CurvePart::Space | CurvePart::Expand => Vec::new(),
         }
@@ -315,7 +350,16 @@ impl CanvasModel<'_> {
     /// what its keys do, or how a grab changes it. `None` outside a curve.
     pub(super) fn focused_curve_hint(&self, state: &CanvasInput) -> Option<&'static str> {
         let focus = state.focus.curve_part()?;
+        let (module, widget) = state.focus.control()?;
+        let data = self.curve_parts(module, widget).map(|(_, _, data)| data);
         Some(match (focus.part, focus.grab) {
+            (CurvePart::Segment(segment), true) if data.is_some_and(|data| data.is_shaped(segment)) => {
+                SEGMENT_SMOOTH_HINT
+            }
+            (CurvePart::Segment(segment), true) if data.is_some_and(|data| !data.bends_at(segment)) => {
+                SEGMENT_FLAT_HINT
+            }
+            (CurvePart::Point(point), _) if data.is_some_and(|data| data.is_pinned(point)) => POINT_PINNED_HINT,
             (CurvePart::Point(_), false) => POINT_KEYS_HINT,
             (CurvePart::Point(_), true) => POINT_GRAB_HINT,
             (CurvePart::Segment(_), false) => SEGMENT_KEYS_HINT,

@@ -154,12 +154,12 @@ fn a_marked_point_is_kept_and_the_line_says_why() {
     assert_eq!(tree.node_by_id(&middle).description(), Some("Hold marker here."));
     assert_eq!(
         tree.node_by_id(&last).description(),
-        Some("Start marker here. End marker here.")
+        Some("Start marker here. End marker here. End point, always a corner.")
     );
     assert_eq!(
         tree.node_by_id(&curve("curve").with("point").with(0u64).with("level"))
             .description(),
-        None
+        Some("End point, always a corner.")
     );
     // A flag's drag moves the hold marker to the first point, and the
     // words move with it.
@@ -187,7 +187,10 @@ fn a_marked_point_is_kept_and_the_line_says_why() {
     mark(&mut ui, 0);
     let tree = ui.a11y_tree();
     let first = curve("curve").with("point").with(0u64).with("level");
-    assert_eq!(tree.node_by_id(&first).description(), Some("Hold marker here."));
+    assert_eq!(
+        tree.node_by_id(&first).description(),
+        Some("Hold marker here. End point, always a corner.")
+    );
     assert_eq!(tree.node_by_id(&middle).description(), None);
     // Back on the middle point for the remove below.
     mark(&mut ui, 1);
@@ -208,8 +211,8 @@ fn a_marked_point_is_kept_and_the_line_says_why() {
 fn a_point_s_menu_moves_a_marker_to_it() {
     use kudelma_ui_core::Modifiers;
     let mut ui = sequence(Pattern::empty());
-    let middle = curve("curve").with("point").with(1u64).with("level");
-    ui.a11y_action(&middle, Action::Focus);
+    let end = curve("curve").with("point").with(1u64).with("level");
+    ui.a11y_action(&end, Action::Focus);
     let _ = ui.redraw();
     ui.tap(Key::Enter, Modifiers::ALT);
     let menu = ui.app().menu_model().expect("the point's menu");
@@ -228,11 +231,11 @@ fn a_point_s_menu_moves_a_marker_to_it() {
     let _ = ui.redraw();
     assert_eq!(ui.app().alerts.status(), "Hold marker here.");
     assert_eq!(
-        ui.a11y_tree().node_by_id(&middle).description(),
-        Some("Hold marker here.")
+        ui.a11y_tree().node_by_id(&end).description(),
+        Some("Hold marker here. End point, always a corner.")
     );
     // The reader opens the same menu, now without the marker the point holds.
-    ui.a11y_action(&middle, Action::ShowContextMenu);
+    ui.a11y_action(&end, Action::ShowContextMenu);
     let menu = ui.app().menu_model().expect("the point's menu");
     assert_eq!(menu.items[0].label, "Move Start marker here");
 }
@@ -253,4 +256,134 @@ fn the_segment_envelope_s_panel_curve_is_editable() {
     let _ = ui.redraw();
     let now = ui.a11y_tree().node_by_id(&height).number().unwrap();
     assert!((now - 0.99).abs() < 1e-6, "the height is now {now}");
+}
+
+/// On a curve that repeats, C turns the selected point smooth and says so,
+/// and the reader hears it on the point and on the segments it shapes. A
+/// second press turns it back.
+#[test]
+fn c_turns_a_point_smooth_and_says_so() {
+    let mut ui = sequence(Pattern::empty());
+    let (middle, beside) = (point(1, true), segment(0));
+    ui.a11y_action(&middle, Action::Focus);
+    let _ = ui.redraw();
+    tap(&mut ui, Key::Character('c'));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().alerts.status(), "Smooth point.");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&middle).description(), Some("Smooth point."));
+    let shaped = tree.node_by_id(&beside);
+    assert_eq!(shaped.description(), Some("Shaped by a smooth point."));
+    assert!(shaped.is_read_only());
+    tap(&mut ui, Key::Character('c'));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().alerts.status(), "Corner.");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&middle).description(), None);
+    assert!(!tree.node_by_id(&beside).is_read_only());
+}
+
+/// On an end of a curve that does not repeat, the reader hears why there is
+/// no choice, the menu shows the item with the same words and no action, and
+/// C says them. On a curve that repeats, an end turns smooth.
+#[test]
+fn an_end_point_says_it_is_always_a_corner() {
+    const WHY: &str = "End point, always a corner.";
+    let mut ui = sequence(Pattern::empty());
+    let item = |ui: &Ui| {
+        let menu = ui.app().menu_model().expect("the point's menu");
+        let item = menu.items.iter().find(|item| item.label == "Smooth").expect("the item");
+        (item.description.clone(), item.checked, item.message.clone())
+    };
+    let end = curve("curve").with("point").with(0u64).with("level");
+    ui.a11y_action(&end, Action::Focus);
+    let _ = ui.redraw();
+    assert_eq!(ui.a11y_tree().node_by_id(&end).description(), Some(WHY));
+    tap(&mut ui, Key::Character('c'));
+    assert_eq!(ui.app().alerts.status(), WHY);
+    ui.a11y_action(&end, Action::ShowContextMenu);
+    let (why, checked, message) = item(&ui);
+    assert_eq!(
+        (why.as_deref(), checked),
+        (Some(WHY), Some(crate::menus::Check::Box(false)))
+    );
+    assert!(message.is_none());
+    ui.send(crate::Message::CloseTileMenu);
+    let _ = ui.redraw();
+    let end = point(0, true);
+    assert_eq!(ui.a11y_tree().node_by_id(&end).description(), None);
+    ui.a11y_action(&end, Action::ShowContextMenu);
+    let (why, _, message) = item(&ui);
+    assert_eq!(why, None);
+    ui.send(crate::Message::CloseTileMenu);
+    ui.send(message.expect("an action"));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().alerts.status(), "Smooth point.", "also once the menu closed");
+    let tree = ui.a11y_tree();
+    for end in [0, 2] {
+        assert_eq!(tree.node_by_id(&point(end, true)).description(), Some("Smooth point."));
+    }
+}
+
+/// A new Drawn Envelope has both ends pinned at 0: a reader hears it, the
+/// height is read only, and Enter says how to unpin. The menu unpins them, and
+/// then an end moves; pinning puts both back in one undo step. The points
+/// between have no such item.
+#[test]
+fn a_drawn_envelope_s_ends_unpin_from_the_menu() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.mod.drawn-envelope@1")])"#;
+    let mut ui = Ui::with_app(crate::tests::app_with_text(text));
+    ui.centre_on(1);
+    ui.zoom_canvas(1.0);
+    let _ = ui.redraw();
+    let pick = |ui: &mut Ui, at: u64, label: &str| {
+        ui.a11y_action(&point(at, true), Action::ShowContextMenu);
+        let menu = ui.app().menu_model().expect("the point's menu");
+        let item = menu.items.iter().find(|item| item.label == label);
+        let message = item.and_then(|item| item.message.clone());
+        ui.send(crate::Message::CloseTileMenu);
+        let found = message.is_some();
+        if let Some(message) = message {
+            ui.send(message);
+        }
+        let _ = ui.redraw();
+        found
+    };
+    let end = point(0, true);
+    let level = |ui: &mut Ui| ui.a11y_tree().node_by_id(&end).number().unwrap();
+    {
+        let tree = ui.a11y_tree();
+        let node = tree.node_by_id(&end);
+        assert!(node.is_read_only());
+        assert!(
+            node.description()
+                .unwrap()
+                .contains("Pinned at 0. Unpin from the menu.")
+        );
+    }
+    ui.a11y_action(&end, Action::Focus);
+    let _ = ui.redraw();
+    tap(&mut ui, Key::Enter);
+    assert_eq!(ui.app().alerts.status(), "Pinned at 0. Unpin from the menu.");
+    ui.a11y_action(&end, Action::Increment);
+    let _ = ui.redraw();
+    assert_eq!(level(&mut ui), 0.0);
+    assert!(!pick(&mut ui, 1, "Unpin ends"), "a point between has no pin");
+    assert!(pick(&mut ui, 0, "Unpin ends"));
+    assert_eq!(ui.app().alerts.status(), "Ends unpinned.");
+    ui.a11y_action(&end, Action::Increment);
+    let _ = ui.redraw();
+    assert!((level(&mut ui) - 0.01).abs() < 1e-6);
+    // The result keeps the line until the selection moves, and the hint
+    // of the next part shows then.
+    assert_eq!(ui.app().alerts.status(), "Ends unpinned.");
+    tap(&mut ui, Key::Right);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().alerts.status(), kudelma_canvas::SEGMENT_KEYS_HINT);
+    assert!(pick(&mut ui, 0, "Pin ends at 0"));
+    assert_eq!(ui.app().alerts.status(), "Ends pinned.");
+    assert_eq!(level(&mut ui), 0.0);
+    ui.send(crate::Message::Undo);
+    let _ = ui.redraw();
+    assert!((level(&mut ui) - 0.01).abs() < 1e-6, "one undo step");
 }

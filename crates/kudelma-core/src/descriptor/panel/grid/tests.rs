@@ -32,6 +32,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
+            pins: None,
             markers: &[],
         }),
         saved: true,

@@ -199,6 +199,9 @@ pub(crate) const RESET_ALL: &str = "Reset all to default";
 /// it.
 pub(crate) const SET_CELL: &str = "Set value…";
 
+/// The item that turns a curve's point smooth, or into a corner.
+const SMOOTH_ITEM: &str = "Smooth";
+
 /// The item that opens a curve's or a step grid's larger view, the way a
 /// keyboard with no function keys reaches it from Alt+Enter (panel-widgets.md,
 /// Larger view).
@@ -358,6 +361,34 @@ impl App {
                             message: Some(message),
                         }),
                 );
+            }
+            // Then whether the point is smooth (Smooth points).
+            if let Some((point, widget)) = self.overlays.tile_menu_point().zip(widget)
+                && let Some((smooth, turn)) = self.smooth_item(module, widget, point)
+            {
+                items.push(MenuItem {
+                    id: id.clone().with("smooth"),
+                    label: SMOOTH_ITEM.to_string(),
+                    description: turn.as_ref().err().map(ToString::to_string),
+                    key: None,
+                    checked: Some(Check::Box(smooth)),
+                    parted: false,
+                    message: turn.ok(),
+                });
+            }
+            // Then the pins of an end (Pinned ends).
+            if let Some((point, widget)) = self.overlays.tile_menu_point().zip(widget)
+                && let Some((label, message)) = self.pin_item(module, widget, point)
+            {
+                items.push(MenuItem {
+                    id: id.clone().with("pin"),
+                    label,
+                    description: None,
+                    key: None,
+                    checked: None,
+                    parted: false,
+                    message: Some(message),
+                });
             }
             // On a curve or a step grid outside the larger view, the item
             // that opens it (panel-widgets.md, Larger view).

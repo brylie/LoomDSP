@@ -7,7 +7,7 @@
     reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
 )]
 
-use kudelma_canvas::{CurveData, CurveFlag, CurveView, FlagShape};
+use kudelma_canvas::{CurveData, CurveFlag, CurveView, FlagShape, PointKind};
 use kudelma_core::{Curve, CurveSpec, CurveWidget, DataKind, MarkerFlag, Node, SlotData, Widget, WidgetKind};
 use std::sync::Arc;
 
@@ -102,7 +102,28 @@ pub(super) fn shown(node: &Node, widget: &Widget, source: &CurveSource) -> Curve
         });
     CurveData {
         flags: spec.map_or_else(Vec::new, |spec| flags_of(curve, spec)),
+        pinned: spec.is_some_and(|spec| curve.is_pinned(spec)),
+        kinds: spec.map_or_else(Vec::new, |spec| {
+            (0..curve.points().len())
+                .map(|point| point_kind(curve, spec, point))
+                .collect()
+        }),
         ..curve_data(curve, x_word, y_word)
+    }
+}
+
+/// How `curve`'s line passes through point `point` in a slot with `spec`, or
+/// why the point is always a corner there.
+pub(crate) fn point_kind(curve: &Curve, spec: &CurveSpec, point: usize) -> PointKind {
+    let end = point == 0 || point + 1 == curve.points().len();
+    if curve.is_smooth(point) {
+        PointKind::Smooth
+    } else if curve.can_be_smooth(point, spec) {
+        PointKind::Corner
+    } else if end && !spec.wrap {
+        PointKind::End
+    } else {
+        PointKind::Jump
     }
 }
 
@@ -143,20 +164,56 @@ pub(crate) fn curve_data(curve: &Curve, x_word: &str, y_word: &str) -> CurveData
         let Some(next) = points.get(i + 1) else {
             break;
         };
-        let bent = point.bend != 0.0 && next.y != point.y && next.x > point.x;
-        if bent {
-            split(curve, [point.x, point.y], [next.x, next.y], MOST_SPLITS, &mut line);
+        let (from, to) = ([point.x, point.y], [next.x, next.y]);
+        if curve.is_smooth(i) || curve.is_smooth(i + 1) {
+            split_smooth(curve, from, to, &mut line);
+        } else if point.bend != 0.0 && curve.bends_at(i) {
+            split(curve, from, to, MOST_SPLITS, &mut line);
         }
     }
     let bends = points.iter().map(|p| p.bend).collect();
+    let kinds = (0..points.len())
+        .map(|point| {
+            if curve.is_smooth(point) {
+                PointKind::Smooth
+            } else {
+                PointKind::Corner
+            }
+        })
+        .collect();
     let points: Vec<[f32; 2]> = points.iter().map(|p| [p.x, p.y]).collect();
     CurveData {
         bends,
+        kinds,
+        pinned: false,
         words: curve_words(x_word, y_word, &points),
         points,
         line,
         flags: Vec::new(),
     }
+}
+
+/// Pushes the places strictly between `from` and `to` that draw a segment
+/// with a smooth end. It can bend one way and then the other, so that its
+/// middle lies on the straight line and [`split`] alone would see no bend.
+/// So it starts from quarters: in a quarter of such a cubic, a turn that the
+/// middle hides stays within [`TOLERANCE`].
+fn split_smooth(curve: &Curve, from: [f32; 2], to: [f32; 2], line: &mut Vec<[f32; 2]>) {
+    if from[1] == to[1] {
+        return;
+    }
+    let mut left = from;
+    for quarter in [0.25, 0.5, 0.75] {
+        let x = from[0] + (to[0] - from[0]) * quarter;
+        if x <= left[0] || x >= to[0] {
+            continue;
+        }
+        let place = [x, curve.value_at(x)];
+        split(curve, left, place, MOST_SPLITS - 2, line);
+        line.push(place);
+        left = place;
+    }
+    split(curve, left, to, MOST_SPLITS - 2, line);
 }
 
 /// Pushes the places strictly between `from` and `to`, left to right, that

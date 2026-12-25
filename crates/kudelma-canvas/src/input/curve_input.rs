@@ -1,5 +1,5 @@
 //! A curve takes the pointer (panel-widgets.md, Curve, Pointer): a drag on
-//! a point moves it, a drag on a segment bends it, Shift makes either ten
+//! a point moves it, a drag on a segment bends it (`curve_bend.rs`), Shift makes either ten
 //! times finer, Ctrl (Cmd) snaps a point to the grid, a click on empty
 //! space adds a point there, and a double-click removes a point or
 //! straightens a segment. A drag on empty space moves the tile. The canvas
@@ -55,7 +55,8 @@ pub(super) enum CurveDrag {
         /// The point the marker is on.
         point: usize,
     },
-    /// Does nothing more: a double-click's second press.
+    /// Does nothing more: a double-click's second press, or one on a pinned
+    /// end.
     Done,
 }
 
@@ -91,6 +92,30 @@ impl CanvasModel<'_> {
         Some((view, CurveLayout::new(rect, self.style), data))
     }
 
+    /// What the pointer at `world` finds on a curve of tile `module`, where
+    /// the tile draws its controls: its points and line are edited, and a
+    /// press on its empty space adds a point or moves the tile. The bend
+    /// handles show at the Full step only, so only there do they take a
+    /// press.
+    pub(super) fn curve_hit(&self, state: &CanvasInput, module: u32, world: Point) -> Option<Hit> {
+        let step = self.steps(state).of(module);
+        if step == Detail::HeaderAndJacks {
+            return None;
+        }
+        let (widget, part) = self.curve_at(module, world)?;
+        let (part, section) = if step == Detail::Full {
+            self.pointed_section(module, widget, part, world)
+        } else {
+            (part, None)
+        };
+        Some(Hit::Curve {
+            module,
+            widget,
+            part,
+            section,
+        })
+    }
+
     /// The curve at `world` on tile `module`, and the part of it there: the
     /// nearest point whose target holds `world`, else the segment whose
     /// line passes within its target, else the box's empty space.
@@ -112,12 +137,12 @@ impl CanvasModel<'_> {
         })
     }
 
-    /// The part of the curve `data`, laid out at `layout`, at `world`. A
-    /// point and a marker's flag each take a press within a target square
-    /// round its centre, and where two targets meet the nearer centre wins.
-    fn curve_part(&self, layout: &CurveLayout, data: &CurveData, world: Point) -> CurvePart {
-        let controls = &self.style.canvas.controls;
-        let half = controls.curve_point_target * 0.5;
+    /// The point or the marker's flag of the curve `data`, laid out at
+    /// `layout`, that takes a press at `world`: each takes one within a
+    /// target square round its centre, and where two targets meet the
+    /// nearer centre wins.
+    pub(super) fn point_or_flag_at(&self, layout: &CurveLayout, data: &CurveData, world: Point) -> Option<CurvePart> {
+        let half = self.style.canvas.controls.curve_point_target * 0.5;
         let mut best: Option<(CurvePart, f32)> = None;
         let points = data
             .points
@@ -135,7 +160,14 @@ impl CanvasModel<'_> {
                 }
             }
         }
-        if let Some((part, _)) = best {
+        best.map(|(part, _)| part)
+    }
+
+    /// The part of the curve `data`, laid out at `layout`, at `world`: a
+    /// point or a flag, else a segment by its line, else empty space.
+    fn curve_part(&self, layout: &CurveLayout, data: &CurveData, world: Point) -> CurvePart {
+        let controls = &self.style.canvas.controls;
+        if let Some(part) = self.point_or_flag_at(layout, data, world) {
             return part;
         }
         let near = data.line.windows(2).find_map(|pair| {
@@ -262,6 +294,8 @@ impl CanvasModel<'_> {
                 pressed = true;
                 CurveDrag::Done
             }
+            // A pinned end is selected and does not move.
+            CurvePart::Point(point) if data.is_pinned(point) => CurveDrag::Done,
             CurvePart::Point(point) => match data.points.get(point) {
                 Some(&at) => CurveDrag::Point { point, at },
                 None => return,
@@ -352,8 +386,13 @@ impl CanvasModel<'_> {
                 CurveEdit::Move { point: *point, to }
             }
             CurveDrag::Bend { segment, bend } => {
-                // A bend's whole range, -1 to 1, takes a knob's whole throw.
-                *bend += -delta.y / crate::controls::MIN_THROW * 2.0 * fine;
+                // The line's middle stays under the pointer. A jump and a
+                // flat section have no bend to show, so none is changed.
+                let gain = self.bend_per_pixel(&layout, data, *segment, zoom);
+                if gain == 0.0 {
+                    return;
+                }
+                *bend += -delta.y * gain * fine;
                 CurveEdit::Bend {
                     segment: *segment,
                     bend: bend.clamp(-1.0, 1.0),

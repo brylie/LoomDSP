@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 
 mod cases;
 mod draw;
+mod smooth;
 
 /// How far the dragged cell moves its handle from where it pressed, in
 /// logical pixels: right and up, so a handle with two axes moves on both,
@@ -134,6 +135,8 @@ struct Pose {
     curve: Option<kudelma_canvas::CurvePart>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
+    /// The pointer rests on a curve's line, not in its empty space.
+    on_line: bool,
     /// The focused select list's list is open, as after Enter.
     open: bool,
     /// The face handle the pointer rests on, by widget and handle, with
@@ -252,6 +255,7 @@ impl Sheet {
         sheet.add_driven(frames)?;
         sheet.add_attributes(plain, frames)?;
         sheet.add_markers(frames)?;
+        sheet.add_smooth(frames)?;
         Ok(sheet)
     }
 
@@ -323,6 +327,13 @@ impl Sheet {
             self.cells
                 .push(Cell::new(format!("{label} hover text"), plain).posed(Pose {
                     hover: Some(widget),
+                    ..Pose::default()
+                }));
+            // On the line itself the text says the bend.
+            self.cells
+                .push(Cell::new(format!("{label} line hover text"), plain).posed(Pose {
+                    hover: Some(widget),
+                    on_line: true,
                     ..Pose::default()
                 }));
         }
@@ -409,6 +420,12 @@ impl Sheet {
             self.cells.push(Cell::new("Curve point focused", plain).posed(Pose {
                 widget: Some(curve),
                 curve: Some(kudelma_canvas::CurvePart::Point(1)),
+                ..focused
+            }));
+            // Its first section, whose bend handle shows.
+            self.cells.push(Cell::new("Curve section focused", plain).posed(Pose {
+                widget: Some(curve),
+                curve: Some(kudelma_canvas::CurvePart::Segment(0)),
                 ..focused
             }));
         }
@@ -819,10 +836,13 @@ impl Sheet {
             handle: pose.handle,
             cell: pose.cell,
             curve: pose.curve,
-            pointer: pose.hover.and_then(|widget| hover_point(app, widget)).or_else(|| {
-                pose.hover_handle
-                    .and_then(|(widget, handle)| handle_point(app, widget, handle))
-            }),
+            pointer: pose
+                .hover
+                .and_then(|widget| hover_point(app, widget, pose.on_line))
+                .or_else(|| {
+                    pose.hover_handle
+                        .and_then(|(widget, handle)| handle_point(app, widget, handle))
+                }),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
             size: bounds.size(),
@@ -1457,13 +1477,17 @@ mod tests;
 
 /// Where the pointer rests to show widget `widget`'s hover text: its
 /// centre, or on a crossing grid the centre of its first cell, the one its
-/// name names.
-fn hover_point(app: &App, widget: usize) -> Option<kudelma_ui_core::Point> {
+/// name names. On a curve it is empty space over the line's right half, so
+/// the section there shows its handle, or with `on_line` the line's middle.
+fn hover_point(app: &App, widget: usize, on_line: bool) -> Option<kudelma_ui_core::Point> {
     let tile = app.session.scene.module(MODULE)?;
     let bounds = tile.widget_bounds(widget)?;
     match &tile.panel.widgets.get(widget)?.kind {
         kudelma_canvas::WidgetViewKind::Crossings(view) => {
             Some(kudelma_canvas::crossing_rect(bounds, view, 0, 0, crate::canvas::canvas_style()).center())
+        }
+        kudelma_canvas::WidgetViewKind::Curve(_) if !on_line => {
+            Some(kudelma_canvas::CurveLayout::new(bounds, crate::canvas::canvas_style()).to_world([0.75, 0.95]))
         }
         _ => Some(bounds.center()),
     }

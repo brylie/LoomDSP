@@ -21,6 +21,13 @@ pub(super) enum Written {
     Curve {
         #[serde(default)]
         points: Points,
+        /// The numbers of the smooth points, from 0.
+        #[serde(default)]
+        smooth: First<Whole, { Curve::MAX_POINTS }>,
+        /// Whether its slot may pin its ends: false when the player unpinned
+        /// them.
+        #[serde(default = "pinned")]
+        pinned: bool,
         #[serde(default)]
         markers: Markers,
     },
@@ -61,6 +68,11 @@ pub(super) struct WrittenNote {
 /// The chance of a note that gives none.
 fn always() -> f32 {
     Note::DEFAULT_CHANCE
+}
+
+/// Ends are pinned where their slot pins them unless the file says otherwise.
+fn pinned() -> bool {
+    true
 }
 
 /// A lane of a pattern. A new kind of lane is a new variant.
@@ -122,7 +134,13 @@ impl Written {
     /// The value, with what did not fit its kind.
     pub(super) fn value(self) -> (SlotData, Cut) {
         match self {
-            Self::Curve { points, markers } => {
+            Self::Curve {
+                mut points,
+                smooth,
+                pinned,
+                markers,
+            } => {
+                let unknown = points.set_smooth(&smooth.list);
                 let set = markers
                     .list
                     .iter()
@@ -130,7 +148,8 @@ impl Written {
                 let (curve, mut cut) = Curve::new(points.list.clone(), set.collect::<Vec<_>>());
                 cut.points += points.count.saturating_sub(Curve::MAX_POINTS);
                 cut.markers += markers.past;
-                (SlotData::Curve(Arc::new(curve)), cut)
+                cut.limited += unknown + smooth.past;
+                (SlotData::Curve(Arc::new(curve.unpinned(!pinned))), cut)
             }
             Self::Pattern { lanes } => {
                 let mut cut = Cut::default();
@@ -331,6 +350,25 @@ impl Points {
     }
 }
 
+impl Points {
+    /// Makes the points numbered in `smooth` smooth, and gives how many of the
+    /// numbers name no point of the file.
+    fn set_smooth(&mut self, smooth: &[Whole]) -> usize {
+        let mut unknown = 0;
+        for point in smooth {
+            if !usize::try_from(point.0).is_ok_and(|point| point < self.count) {
+                unknown += 1;
+                continue;
+            }
+            let place = self.place(point.0);
+            if let Some(kept) = self.list.get_mut(place) {
+                kept.smooth = true;
+            }
+        }
+        unknown
+    }
+}
+
 impl<'de> Deserialize<'de> for Points {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut points = Self::default();
@@ -339,7 +377,10 @@ impl<'de> Deserialize<'de> for Points {
             if points.list.len() == Curve::MAX_POINTS {
                 points.list.pop();
             }
-            points.list.push(CurvePoint { x, y, bend });
+            points.list.push(CurvePoint {
+                bend,
+                ..CurvePoint::new(x, y)
+            });
         })?;
         Ok(points)
     }
