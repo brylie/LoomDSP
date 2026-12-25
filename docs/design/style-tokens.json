@@ -7991,6 +7991,36 @@
           }
         }
       },
+      "small_dot": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The side of a small dot beside the result, as Pitch Math's pair.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "raised": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "How far over its line a pitch line's input dot stands: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "threshold_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "How close a pitch line's threshold may come to a tick before it is left out: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "arrow_width": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },
@@ -8648,14 +8678,36 @@
           }
         }
       },
-      "landing": {
+      "silent": {
+        "$description": "The stroke through a note that stays silent: how far it reaches across and up.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "The stroke through a note that stays silent: how far it reaches across and up.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$description": "The stroke through a note that stays silent: how far it reaches across and up.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "level": {
         "$type": "dimension",
-        "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The edge of the box where a note may land. Solid, since a dashed line is a live value.",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The width of the column that says a note's velocity.",
         "$extensions": {
           "org.kudelma": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
+            "kind": "size"
           }
         }
       },

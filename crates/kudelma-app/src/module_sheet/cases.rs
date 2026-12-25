@@ -230,16 +230,16 @@ const NOTE_REPEAT: &[Case] = &[
     ),
 ];
 
-/// Note Variation's cases: a box with a note in it, and the same with an LFO
-/// on Delay.
+/// Note Variation's cases: every control in use, and an LFO on Delay.
 const NOTE_VARIATION: &[Case] = &[
     Case::of(
-        "80%, 100 ms, 30% softer, 2 steps",
+        "60%, 100 ms, 80% softer, 3 steps, Seed 3",
         &[
-            ("chance", Number(0.8)),
+            ("chance", Number(0.6)),
             ("delay", Number(0.1)),
-            ("velocity", Number(0.3)),
-            ("scale_steps", Number(2.0)),
+            ("velocity", Number(0.8)),
+            ("scale_steps", Number(3.0)),
+            ("seed", Number(3.0)),
         ],
     )
     .in_major(),

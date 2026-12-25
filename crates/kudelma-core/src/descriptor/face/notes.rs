@@ -47,6 +47,9 @@ pub struct NotesInput<'a> {
     pub own_scale: Scale,
     /// Frames a second.
     pub sample_rate: f32,
+    /// How long the time axis is while a drag holds it, in frames. A picture
+    /// that spaces its notes along its span keeps them in place with it.
+    pub held: Option<u64>,
 }
 
 impl NotesInput<'_> {
@@ -102,16 +105,17 @@ pub struct NoteBar {
     pub velocity: f32,
 }
 
-/// The places where a note may start: from frame 0 to `latest`, and between
-/// two pitches.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NoteBox {
-    /// The latest frame it may start on.
-    pub latest: u64,
-    /// The lowest pitch it may have.
+/// A run of example notes, each changed on its own: what became of each, for
+/// a module that treats every note differently.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NoteRun {
+    /// The pitch at the bottom of the axis.
     pub lowest: f32,
-    /// The highest pitch it may have.
+    /// The pitch at the top of the axis.
     pub highest: f32,
+    /// The velocity that comes out for each note that goes in, in their
+    /// order. `None` for a note that stays silent.
+    pub levels: Vec<Option<f32>>,
 }
 
 /// Where a note picture's handle stands.
@@ -130,8 +134,8 @@ pub struct NotePicture {
     pub notes_in: Vec<NoteBar>,
     /// The notes that come out, in the order they start.
     pub notes_out: Vec<NoteBar>,
-    /// Where the note out may land, for a module that picks at random.
-    pub landing: Option<NoteBox>,
+    /// What became of each note that goes in, where they are a run.
+    pub run: Option<NoteRun>,
     /// Where the handle shown now stands. A module with a handle for each
     /// mode shows one at a time. `None` where the settings leave nothing to
     /// drag.

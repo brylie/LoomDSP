@@ -35,7 +35,7 @@ The catalogue type is built as three modules, one per unit. *Why not one module 
 |---|---|---|---|---|
 | `core.math.constant` (exists) | The value, a plain number | `value` | Offers the [control ranges](control-ranges.md) | 0 |
 | `core.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB | 0 dB |
-| `core.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave | `semitones` | -48 to 48 | 0 |
+| `core.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave. Beside the value the tile reads the pitch as a note name, "E4 +20¢" | `semitones` | -48 to 48 | 0 |
 
 - Level output is `10^(dB/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
 - Both smooth over 5 ms and ignore `value` modulation rules beyond the ordinary [parameter mapping](modulation.md#parameter-mapping).

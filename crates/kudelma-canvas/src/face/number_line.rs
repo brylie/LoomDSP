@@ -25,6 +25,9 @@ pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
 pub const LEVELS_SHARED: [f32; 2] = DARK.faces.line.levels_shared;
 /// A tick's length below its ruler: layout, since its label sits under it.
 pub const TICK: f32 = DARK.faces.line.tick;
+/// How far over its ruler a raised dot sits: the lane of a second input's
+/// arrow.
+const RAISED: f32 = DARK.faces.line.raised;
 /// The line's geometry: its widths, dots, arrows, brackets, and dashes.
 /// Layout, read from `DARK`, so the room the labels keep and the marks it
 /// keeps room for are one source (visual-system.md, Layout, not look). Its
@@ -57,6 +60,9 @@ pub struct LinePicture {
     /// True when the two rulers share one scale and only the lower labels
     /// its ticks (Scale, G26): they sit at [`LEVELS_SHARED`].
     pub shared: bool,
+    /// The octave of the C in the middle of a pitch line's axis, counted
+    /// from middle C's, which the next refresh starts from.
+    pub octave: Option<i32>,
 }
 
 /// What a number line shows live: its marks, and lines of text under its
@@ -127,6 +133,19 @@ pub enum MarkKind {
         /// Where it starts on the first ruler.
         from: f32,
     },
+    /// A hollow dot over its place: a pitch before it is snapped.
+    Raised,
+    /// A line from over `from`, where a raised dot is, to its place on the
+    /// ruler.
+    Drop {
+        /// Where it starts, over the ruler.
+        from: f32,
+    },
+    /// A small, dim tick over the ruler, where the output moves on. It is
+    /// left out where it would touch a tick.
+    Threshold,
+    /// A small dot beside the result.
+    Small,
 }
 
 /// An end of a ruler.
@@ -374,6 +393,30 @@ pub(crate) fn marks(
                     ));
                 }
             }
+            MarkKind::Raised => {
+                let over = Point::new(at.x, at.y - RAISED);
+                shapes.push(round(over, line.dot, style.surfaces.face_well, colour, line.tick_width));
+            }
+            MarkKind::Drop { from } => {
+                let start = point(layout, picture, ruler, from);
+                let over = Point::new(start.x, start.y - RAISED);
+                shapes.push(segment(over, at, line.tick_width, colour));
+            }
+            MarkKind::Threshold => {
+                let ticks = picture.rulers.get(ruler).into_iter().flat_map(|ruler| &ruler.ticks);
+                let clear = |tick: &Tick| (point(layout, picture, ruler, tick.at).x - at.x).abs() > line.threshold_gap;
+                if ticks.into_iter().all(clear) {
+                    let size = Size::new(line.tick_width, TICK);
+                    let from = Point::new(at.x - size.width * 0.5, at.y - size.height);
+                    let bar = Rect::new(from, size);
+                    shapes.push(Shape::new(bar, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0));
+                }
+            }
+            MarkKind::Small => {
+                // Its edge parts it from the result's ring behind it.
+                let well = style.surfaces.face_well;
+                shapes.push(round(at, line.small_dot, colour, well, line.tick_width));
+            }
             MarkKind::Link { from } => {
                 let start = point(layout, picture, 0, from);
                 shapes.push(segment(start, at, line.tick_width, colour));
@@ -385,7 +428,8 @@ pub(crate) fn marks(
                 End::High => 1.0,
             };
             // Below the axis, past the end: apart from a walk's head.
-            let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y + lane);
+            let below = if mark.kind == MarkKind::Raised { -RAISED } else { lane };
+            let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y + below);
             head(tip, direction, colour, &mut shapes);
         }
     }

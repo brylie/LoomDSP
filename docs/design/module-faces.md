@@ -465,6 +465,23 @@ A number line shows values now on an axis in the ports' units. Arithmetic faces 
 | Convert | "Convert, Pitch to Hz mode. In 0.100, out 523 Hz." |
 | Phase Wrap and Fold | "Phase Wrap and Fold, Fold mode. In 1.37, output phase 0.63." |
 
+### The pitch line
+
+**Status:** Agreed (Brylie, 2026-12-06 and 2026-12-24, [#1352](https://github.com/brylie/Kudelma/issues/1352)), for Pitch Quantiser and Pitch Math.
+
+A pitch line is a number line on the pitch axis, whose ticks are the notes the module can land on.
+
+- **The axis** is two octaves wide, with a C in its middle and at each end, and each C named, as "C4". It is centred on the C nearest to the input, and stays there while the input is on it. When the input passes an end, the axis moves to the C nearest to it. *Why it does not follow:* an axis that slides under a slow glide makes the notes look as if they move. *Why not the port's whole range:* over ten octaves a semitone is about a pixel.
+- **The ticks** are the notes of the scale the module follows, the patch's or its own, in the patch's tuning. An empty scale has none. A C keeps its tick and its name when the scale lacks it.
+- **Pitch Quantiser.** The input is a hollow dot over the line, and the output the ringed dot on it, joined by a short line. A small, dim tick over the line shows how far the input must go before the note moves. It is left out within 3 px of a tick. In On trigger mode the joining line and that tick go, because the output waits for a trigger.
+- **Pitch Math.** The input is a hollow dot on the line, and an arrow walks to the result. With Spread above 0, Low and High are two small dots either side of the result.
+- **Its settings now** decide the pair and the mode, so an assignment moves them in the picture as it does in the sound.
+- **It has no handle.** Every setting of Pitch Math but Spread is a whole number, and Spread is at most half an octave each way.
+- **More than one voice**, a value past an end, and reduced motion are as on every number line.
+- **Its spoken lines:** "Pitch Quantiser, Continuous mode. In C4 plus 32 cents, out C4." and "Pitch Math. C4 to G4. Low minus 10 cents, high plus 10 cents."
+
+**Pitch Constant** has no face. Beside its semitones it reads the pitch as a note name, "E4" or "E4 +20¢".
+
 ### Divide near zero
 
 **Status:** Implemented with [#947](https://github.com/brylie/LoomDSP/issues/947); Agreed at the M2.5 plan sign-off, 2026-11-30.
@@ -915,7 +932,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 - Time runs from left to right, and pitch from bottom to top.
 - A note that comes in is a hollow bar with a `surfaces.text_dim` edge. A note that goes out is a filled bar in `roles.pitch`. Hollow against filled is the difference, so colour is never the only cue.
 - A note that sounds now is `faces.now`. Only the Arpeggiator draws one, and the two steps before it fade back to the pitch colour. With reduced motion there is no fade.
-- A bar's height is its velocity, never less than 3 px. A hollow bar is never less than 4.5 px, three times its edge. *Why:* any lower, its two edges meet and it looks filled. *Why height and not fading:* a faint bar falls under 3:1 on the well.
+- A bar's height is its velocity, never less than 3 px, except on Note Variation, whose columns say it. A hollow bar is never less than 4.5 px, three times its edge. *Why:* any lower, its two edges meet and it looks filled. *Why height and not fading:* a faint bar falls under 3:1 on the well.
 
 **What it draws from**
 
@@ -924,28 +941,30 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
   | Module | Example | Held for |
   |---|---|---|
-  | Note Hold, Note Variation, Note Repeat in Echo and Bounce | C4 | 100 ms |
+  | Note Hold, Note Repeat in Echo and Bounce | C4 | 100 ms |
+  | Note Variation | C4, eight times, evenly spaced | Half of each note's slot |
   | Note Repeat in Roll | C4 | The whole span, since Roll plays while the key is down |
   | Strum | C4, E4, G4, C5, struck together | The whole span |
   | Arpeggiator | C4, E4, G4 | The whole picture |
 
   The notes are those of 12 equal, in any tuning. Scale steps are counted in the scale the module follows, the patch's active one or its own.
-- **A random choice** is the first one after a reset, from Seed: the first shuffle on Strum, the first eight steps on the Arpeggiator, and the first draw of voice 1 on Note Variation, whether or not Chance lets that note play. The module moves on from there as it plays, and the picture does not follow.
+- **A random choice** is the first one after a reset, from Seed: the first shuffle on Strum, the first eight steps on the Arpeggiator, and the first eight notes of voice 1 on Note Variation. The module moves on from there as it plays, and the picture does not follow.
 - The Arpeggiator draws the held notes in place of the example while keys are down. They come from its module read-out ([telemetry](telemetry.md)), with the step that plays.
 
 **What redraws it.** A change of any setting it draws, of the sample rate, of the tempo or the quarter notes in a bar while Note sets a time, of the scale in force or the tuning while Scale steps is not 0, and of its own scale's cells. The Arpeggiator also redraws when the held notes change. It never redraws because the module plays.
 
-**A note that goes out as it came in** covers its hollow bar: the first note of Note Repeat and of Strum, and Note Variation's where the draws change nothing. This is intended. *Why:* it is the same note. An outline over it would add an edge that says nothing, and the dim outline has too little contrast on the pitch colour to be seen. Note Hold is the exception: its one pitch leaves room, so its key has a row of its own above the note, marked "in", and the two lengths are compared.
+**A note that goes out as it came in** covers its hollow bar: the first note of Note Repeat and of Strum, and each of Note Variation's that the draws leave alone. This is intended. *Why:* it is the same note. An outline over it would add an edge that says nothing, and the dim outline has too little contrast on the pitch colour to be seen. Note Hold is the exception: its one pitch leaves room, so its key has a row of its own above the note, marked "in", and the two lengths are compared.
 
 **Modulation.** The bars show the settings as set. While an assignment moves the setting that a handle edits, a dashed vertical line in `roles.assignment` stands where the handle's place would be now, over the height of the plot, with a small filled triangle at its top. A dash means a live value and nothing else on this face, and the triangle tells the line apart without colour. With reduced motion it steps every 250 ms. The spoken line says the value now where it differs from the set one. *Why one line and not a second set of bars:* a solid and a dashed copy of up to 17 bars cannot be told apart, and the line says the one thing that moves. These modules have no input for a setting, so a cable moves one only through an assignment. A setting with no handle shows its modulation on its own control.
 
 **The pitch axis**
 
-- Note Hold has no pitch axis, only its two rows. On the others the axis runs over the whole octaves, from C to C, that hold every pitch drawn, the box included, with half a bar's height left free above and below. A lone C takes an octave on each side, so it sits in the middle. *Why whole octaves:* a small move looks small, and the picture changes its scale only when a note leaves it.
+- Note Hold has no pitch axis, only its two rows. On the others the axis runs over the whole octaves, from C to C, that hold every pitch drawn, with half a bar's height left free above and below. A lone C takes an octave on each side, so it sits in the middle. *Why whole octaves:* a small move looks small, and the picture changes its scale only when a note leaves it.
 - A full bar is 8 px high. Where two bars that sound at one time are closer than that, every full bar takes their distance less 1 px, down to 3 px. A softer bar is lower within the height that is left: the loudest takes the full height and silence keeps 3 px. Closer still, they overlap, and the spoken line and the readout count them.
 - Velocity is hard to read from a bar that has shrunk, so Note Repeat's readout says it in numbers: "Example: velocity 100% down to 24%". Roll does not fade, so its readout says "Example: while the key is held".
-- So the Arpeggiator over four octaves draws only its eight steps and the held stack, and Note Repeat's steep climbs only get flatter. Note Variation's box always fits its 3 units, since the axis takes in the whole box.
-- It holds during a drag, as the time span does.
+- So the Arpeggiator over four octaves draws only its eight steps and the held stack, and Note Repeat's steep climbs only get flatter.
+- Note Variation's axis is not whole octaves. It holds three scale steps each way from the note played, or as many as Scale steps has, and as far down as up, so the note played is always in the middle. *Why:* this picture shows moves away from one note, not where notes are on a keyboard, and over whole octaves one step would move a bar about 2 px.
+- The pitch axis holds during a drag, as the time span does.
 
 **The time axis**
 
@@ -955,6 +974,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 - A bar that goes past the longest span, or has no end, runs to the right edge and ends in a chevron. Copies that start past it share one chevron, at the height of the last bar drawn.
 - Two bars at one pitch, one after the other, keep 2 px between them: the first is drawn shorter, and its time stays as it is. *Why:* the last copies of a bounce run end to end and would read as one long note. Copies that start less than 4 px apart touch.
 - A handle past the end of the axis stands at the end, and the chevron's tip shows at least 2 px past it. There is no other arrow beside it.
+- Note Variation's span is the shortest from 250 ms up whose slots, an eighth of it each, are at least twice Delay. So a late note ends before the next one is played. In a drag the slots keep their places, so a note may run past its own until the drag ends.
 - Note Hold's span is always longer than its key, so "in" has room after the key.
 - The Arpeggiator's axis counts steps, eight of them. The readout says "8 steps shown".
 
@@ -966,16 +986,22 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 | Note Hold | One bar, the key | One bar, as long as the note lasts. With Latch on it ends in a chevron, and the readout says "Latched". In From input the two are equal, and the readout says "As played" | The end of the bar out. None in From input or with Latch on, where the key or the next key ends the note | Length, Note, or Factor, by mode |
 | Note Repeat | One bar | The note, then its copies, each lower in height by Repeat velocity and moved by Scale steps. Bounce changes the gaps by Ratio. Roll ends in a chevron | The start of the first copy | Time or Note, by mode |
 | Strum | Four bars that start together | Each bar's start moves right by Time, in Direction's order | The start of the second note | Time |
-| Note Variation | One bar | A box of the places where the note may start: Delay wide, Scale steps high each way. Its edge is a solid `surfaces.text_dim` line. One note inside it, from Seed | The box's right edge | Delay |
+| Note Variation | Eight bars at one pitch | One bar for each note that plays, moved right by its delay and up or down by its scale steps, from Seed | The latest place where the first note may start | Delay |
 
-- Note Variation's Chance and Velocity have no mark. Their knobs say them, and the spoken line does.
+- Each control of Note Variation has a mark of its own:
+  - **Chance:** a note that stays silent has a short diagonal stroke through its hollow bar, in `surfaces.text_dim`, and no filled bar. *Why a stroke:* a note that moved away leaves an empty hollow bar too, so an absence alone would not tell the two apart.
+  - **Velocity:** under each hollow bar, at its start, stands a hollow column, filled from the bottom as high as the velocity that comes out. A silent note's stays empty. The bars above are all full height, even where they overlap. *Why a column:* a thinner bar is a weak sign for loudness.
+  - **Delay:** the filled bar starts later. A thin line in `surfaces.text_dim` leads from the start of the first note to the handle. *Why the line:* without it the handle looks like the end of that note.
+  - **Scale steps:** the filled bar is higher or lower.
+  - **Seed:** another pattern of all four. With Chance at 100% and the rest at 0 it changes nothing, as in the sound.
+  - The readout counts the notes: "Example: 5 of 8 notes play".
 - The handle is a raised square in `surfaces.cap` with a `roles.value` ring. Other faces use an orange disc. *Why a mark of its own:* the bars are in `roles.pitch`, which is close to the value orange, so an orange disc among them is hard to find. The square reads by its shape.
 - Nothing is faded to carry a meaning.
 - A whole-number setting has no handle ([A face as a panel widget](#a-face-as-a-panel-widget)).
 - Note is a choice, and its handle follows [A choice as a handle's twin](#a-choice-as-a-handles-twin). So Note is a select on Note Hold and Note Repeat.
 - Note Variation runs one copy for each voice. Its picture comes from the settings alone, so it is the same for every voice.
 
-**Size.** The face is as wide as the panel. Its picture is 5 units high on the Arpeggiator, Note Repeat and Strum, and 3 on Note Hold and Note Variation, with 1 more unit for its readout. The controls below keep their places.
+**Size.** The face is as wide as the panel. Its picture is 5 units high on the Arpeggiator, Note Repeat, Strum and Note Variation, and 3 on Note Hold, with 1 more unit for its readout. The controls below keep their places.
 
 **Screen reader**
 
@@ -983,11 +1009,11 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 - Note Hold: "Note Hold, Scaled. Each note lasts 3 times its key." With Latch on: "Latched: each note lasts until the next key."
 - Note Repeat: "Note Repeat, Echo. 4 repeats, 250 ms apart, each at 70% of the one before." Where Scale steps is not 0: "Each moves 2 scale steps up."
 - Strum: "Strum, Up. 30.0 ms between notes." In Random, Strum and the Arpeggiator add "Random, seeded."
-- Note Variation: "Note Variation. Plays 80% of notes, up to 100 ms late, up to 2 scale steps away." It names only the settings that change something.
+- Note Variation: "Note Variation. Plays 80% of notes, up to 100 ms late, up to 30% softer, up to 2 scale steps away. 7 of 8 example notes play." It names only the settings that change something, and counts the notes where Chance is under 100%.
 
 **Reduced motion.** The picture is still except for the Arpeggiator's note now, which moves at most every 250 ms.
 
-**Reduced zoom.** The bars stay. The span and the readouts drop.
+**Reduced zoom.** The bars, the strokes and the columns stay. The span, the readouts, the handle and its line drop.
 
 ### The Waveform face
 
@@ -1233,7 +1259,8 @@ The note picture (Agreed):
 - [ ] The bars of each of the five modules equal the note-ons and note-offs the engine makes for the same settings and the same example, at block sizes 1 and 512.
 - [ ] The example notes are the ones in the table, and a random picture equals the engine's first notes after a reset.
 - [x] The picture changes with the tempo in Note mode, and with the scale in force while Scale steps is not 0; it stays the same object while the module plays.
-- [x] At the largest Scale steps, Note Variation's box lies inside its 3 units, and no bar is under 3 px high.
+- [ ] Every control of Note Variation changes its picture, and at the largest Scale steps its bars stay above its columns.
+- [x] No bar is under 3 px high.
 - [x] Under an assignment on Strum's Time, the bars keep their places and the dashed line moves.
 - [x] Echo's gaps are drawn equal, and Bounce's change by Ratio.
 - [x] Each handle moves its twin as the twin's own arrow keys do, and is reached by keys alone.

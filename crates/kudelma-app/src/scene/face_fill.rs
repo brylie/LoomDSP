@@ -392,6 +392,55 @@ pub(super) fn fill_line(
     }
 }
 
+/// Sets one pitch line's picture, description, and live marks (module-faces.md,
+/// The pitch line). Its axis starts from the octave it stood on, and moves as
+/// a live value, since the pitch that arrives moves it.
+fn fill_pitch_line(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    draw: &kudelma_core::PitchLineDraw,
+    now: &crate::faces::number_line::LineInputs,
+) {
+    let kept = values
+        .get(id.0, index)
+        .and_then(|value| match &value.face.as_ref()?.picture {
+            kudelma_canvas::FacePicture::NumberLine(picture) => picture.octave,
+            _ => None,
+        });
+    let moved = crate::faces::notes::live_params(controller, id, node);
+    let params = moved.as_deref().unwrap_or(&node.params);
+    let scale = crate::faces::pitch_line::scale_now(controller);
+    let (picture, live) = crate::faces::pitch_line::shown(draw, node, params, &scale, now, kept);
+    let slid = kept.is_some() && kept != picture.octave;
+    let mut description = live.words.clone();
+    if crate::faces::voices(controller, id) > 1 {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(crate::faces::pitch_line::value(
+            node.descriptor,
+            face,
+            &node.params,
+            picture,
+        )),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set_line_live(tile, index, live.clone());
+        if slid {
+            values.set_live(tile, index, value.clone());
+        } else {
+            values.set(tile, index, value.clone());
+        }
+    }
+}
+
 /// Sets one phase ring's picture, description, and live phases, as
 /// [`fill_line`] does for a number line (module-faces.md, Which phase ring
 /// is which).
@@ -598,6 +647,13 @@ pub(super) fn fill_any_face(
     (reaches, source): (&Reaches, &mut LiveSource<'_>),
 ) {
     match face.draws {
+        kudelma_core::FaceDraw::NumberLine {
+            form: form @ kudelma_core::LineForm::Pitch(draw),
+        } => {
+            let now = crate::faces::number_line::inputs_now(controller, id, &form, readings);
+            fill_pitch_line(values, controller, hierarchy, (id, node, index, face), &draw, &now);
+            return;
+        }
         kudelma_core::FaceDraw::NumberLine { form } => {
             fill_line(values, controller, hierarchy, (id, node, index, face), &form, readings);
             return;

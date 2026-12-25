@@ -7,10 +7,12 @@
 mod contour;
 mod lamps;
 mod notes;
+mod pitch_line;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
-pub use notes::{NOTE_SPANS, NoteBar, NoteBox, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput};
+pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
+pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -284,6 +286,10 @@ pub enum LineForm {
         /// constant.
         axis: [f32; 2],
     },
+    /// A pitch on an axis of pitch, two octaves wide, ticked at the notes of
+    /// the scale the module follows (Pitch Quantiser, Pitch Math;
+    /// module-faces.md, The pitch line).
+    Pitch(PitchLineDraw),
 }
 
 impl LineForm {
@@ -295,6 +301,7 @@ impl LineForm {
             | Self::Remap { input, .. }
             | Self::Convert { input, .. }
             | Self::Wrap { input, .. } => vec![input],
+            Self::Pitch(draw) => vec![draw.input],
             Self::Constant { .. } => Vec::new(),
         }
     }
@@ -309,6 +316,7 @@ impl LineForm {
             | Self::Remap { output, .. }
             | Self::Convert { output, .. }
             | Self::Wrap { output, .. } => output,
+            Self::Pitch(draw) => draw.output,
         }
     }
 }

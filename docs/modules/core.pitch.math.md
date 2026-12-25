@@ -40,8 +40,9 @@ Moves a pitch by scale steps, octaves, semitones, or a ratio, adds a second pitc
 
 ## Panel
 
-15 by 6 grid units.
+15 by 10 grid units.
 
+- Number line face
 - Number: **Scale steps** (`scale_steps`)
 - Number: **Octave** (`octave`)
 - Number: **Semitones** (`semitones`)

@@ -23,6 +23,7 @@ pub(crate) mod lamps;
 pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
+pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod taps;
 pub(crate) mod time_trace;
@@ -394,6 +395,15 @@ pub(crate) fn value(
     patched: &dyn Fn(&str) -> bool,
 ) -> FaceValue {
     match face.draws {
+        // With no controller here, it follows a patch with no Scale module
+        // and has no pitch; the panel's live fill reads both.
+        FaceDraw::NumberLine {
+            form: kudelma_core::LineForm::Pitch(draw),
+        } => {
+            let (scale, now) = (pitch_line::plain_scale(), number_line::LineInputs::default());
+            let (picture, _) = pitch_line::shown(&draw, node, &node.params, &scale, &now, None);
+            return pitch_line::value(d, face, &node.params, picture);
+        }
         FaceDraw::NumberLine { form } => {
             return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
         }
@@ -1266,7 +1276,15 @@ impl crate::App {
             FaceDraw::NumberLine { form } => {
                 let readings = self.face_readings();
                 let now = number_line::inputs_now(controller, id, &form, &readings);
-                line.extend(number_line::live_words(d, &form, node, &now));
+                match form {
+                    kudelma_core::LineForm::Pitch(draw) => {
+                        let live = notes::live_params(controller, id, node);
+                        let params = live.as_deref().unwrap_or(&node.params);
+                        let scale = pitch_line::scale_now(controller);
+                        line.extend(pitch_line::shown(&draw, node, params, &scale, &now, None).1.words);
+                    }
+                    _ => line.extend(number_line::live_words(d, &form, node, &now)),
+                }
                 if voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }

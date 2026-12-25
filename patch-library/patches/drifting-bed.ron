@@ -96,7 +96,7 @@ Patch(
                 Steps(on: [0, 5, 8, 11], values: [0.0, 0.0, 0.0, 0.0, 0.0, 0.291667, 0.291667, 0.291667, 0.208333, 0.208333, 0.208333, 0.291667, 0.291667]),
             ]),
         }, position: Some((480.0, 1980.0))),
-        PatchModule(id: 40, kind: "core.level.slew@1", label: Some("Drone glide"), params: {"rise": 10.0, "fall": 10.0}, position: Some((1820.0, 1980.0))),
+        PatchModule(id: 40, kind: "core.level.slew@1", label: Some("Drone glide"), params: {"rise": 10.0, "fall": 10.0}, position: Some((1820.0, 2040.0))),
         PatchModule(id: 34, kind: "core.osc.saw@1", label: Some("Drone"), params: {"octave": -2.0}, position: Some((2120.0, 1980.0))),
         PatchModule(id: 35, kind: "core.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.1}, position: Some((2400.0, 1980.0))),
         PatchModule(id: 36, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((2700.0, 1980.0))),

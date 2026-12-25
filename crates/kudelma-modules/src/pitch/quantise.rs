@@ -9,13 +9,14 @@
 //! reset, a key change, a tuning change, an empty scale, and an input that
 //! is not a number do.
 
+use super::picture::LINE_ROWS;
 use super::{CLASSES, own_scale_slot, scale_param};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, data_index,
-    display_index, param_index,
+    ParamOptions, ParamSpec, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, data_index, display_index, param_index,
 };
 use kudelma_theory::snap::{self, Note, cents_of_pitch};
 
@@ -24,6 +25,47 @@ use kudelma_theory::snap::{self, Note, cents_of_pitch};
 static OWN_GRID: kudelma_core::GridSpec =
     kudelma_core::GridSpec::keys(&[kudelma_core::GridLane::new("Own scale").playing("note")])
         .empty("Pitch passes through unchanged.");
+
+/// Its face: the pitch that arrives over the notes it can snap to.
+static LINE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    mode: Some("mode"),
+    ..crate::math::line_face(
+        &[],
+        kudelma_core::LineForm::Pitch(PitchLineDraw {
+            input: "in",
+            output: "out",
+            own_scale: Some("scale"),
+            line: quantiser_line,
+        }),
+    )
+};
+
+/// What the face draws and says (module-faces.md, The pitch line).
+pub fn quantiser_line(input: &PitchLineInput<'_>) -> PitchLine {
+    let on_trigger = input.params[MODE] >= 0.5;
+    let scale = input.scale(input.params[SCALE] >= 0.5);
+    let held = input.both().filter(|_| !on_trigger).and_then(|(from, out)| {
+        let note = snap::nearest(input.tuning, scale, cents_of_pitch(out))?;
+        let (down, up) = band(input.tuning, scale, note);
+        Some(if from < out { down } else { up })
+    });
+    PitchLine {
+        notes: super::picture::notes(input, scale),
+        threshold: held
+            .filter(|cents| cents.is_finite())
+            .map(|cents| (cents / snap::CENTS_PER_PITCH) as f32),
+        join: if on_trigger { PitchJoin::Wait } else { PitchJoin::Drop },
+        pair: None,
+        words: input
+            .both()
+            .map(|(from, out)| {
+                let said = super::picture::said_note;
+                format!("In {}, out {}.", said(from), said(out))
+            })
+            .into_iter()
+            .collect(),
+    }
+}
 
 /// `core.pitch.quantise`: snaps a pitch to the nearest note of a scale.
 pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
@@ -91,10 +133,11 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantiser::new())),
-    panel: Panel::new(14, 11, &[
-            Widget::select(0, 0, "mode").wide(7),
-            Widget::select(7, 0, "scale").wide(7),
-            Widget::grid(0, 3, "scale", &OWN_GRID).shown_when("scale", &[1]),
+    panel: Panel::new(14, LINE_ROWS + 11, &[
+            Widget::face(0, 0, 14, LINE_ROWS, &LINE),
+            Widget::select(0, LINE_ROWS, "mode").wide(7),
+            Widget::select(7, LINE_ROWS, "scale").wide(7),
+            Widget::grid(0, LINE_ROWS + 3, "scale", &OWN_GRID).shown_when("scale", &[1]),
         ]),
     displays: &[DisplaySpec {
         name: "note",

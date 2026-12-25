@@ -33,10 +33,11 @@ pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DIS
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
     ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords, LampsDraw,
-    LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NoteBox, NotePicture, NotePlace,
-    NoteWords, NotesDraw, NotesInput, ResponsePeaks, RingForm, Ruler, RulerUnit, Stem, StepPattern, TRACE_SECONDS,
-    Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, TransferDraw, WaveCapture, WaveformDraw, no_marks,
+    LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun,
+    NoteWords, NotesDraw, NotesInput, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ResponsePeaks, RingForm,
+    Ruler, RulerUnit, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
+    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw,
+    no_marks,
 };
 pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
