@@ -4,7 +4,7 @@
 //! chord. With keys down it is what the module itself reports.
 
 use super::{ARPEGGIATOR, ARPEGGIATOR_STREAMS, Arpeggiator, Key, Pattern, STEPS, order_keys, pattern_note};
-use crate::note::picture::{EXAMPLE_CHORD, EXAMPLE_VELOCITY, example};
+use crate::note::picture::{EXAMPLE_PLAYED, EXAMPLE_VELOCITY, example};
 use crate::rand::seed_from;
 use kudelma_core::{
     FaceDraw, FaceKind, FaceSpec, Handle, NoteBar, NotePicture, NotePlace, NoteSteps, NoteWords, NotesDraw, NotesInput,
@@ -21,8 +21,8 @@ const KEYS_END: u64 = 1_050;
 const DIVIDE: u64 = 1_275;
 const FIRST: u64 = 1_500;
 
-/// How many keys the example has: C4, E4 and G4.
-const EXAMPLE_KEYS: usize = 3;
+/// How many keys the example has.
+const EXAMPLE_KEYS: usize = EXAMPLE_PLAYED.len();
 
 /// Where each part of the read-out sits, in words (telemetry.md, Module
 /// read-outs). The module writes them and [`Report::read`] reads them, so the
@@ -94,7 +94,7 @@ impl Report {
         let octaves = value(Arpeggiator::OCTAVES) as usize;
         let period = (input.tuning.period_cents() / CENTS_PER_PITCH) as f32;
         let mut keys: [Key; EXAMPLE_KEYS] = std::array::from_fn(|key| Key {
-            pitch: EXAMPLE_CHORD[key],
+            pitch: EXAMPLE_PLAYED[key],
             velocity: EXAMPLE_VELOCITY,
             order: key as u64,
         });

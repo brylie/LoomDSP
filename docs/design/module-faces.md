@@ -946,7 +946,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
   | Note Variation | C4, eight times, evenly spaced | Half of each note's slot |
   | Note Repeat in Roll | C4 | The whole span, since Roll plays while the key is down |
   | Strum | C4, E4, G4, C5, struck together | The whole span |
-  | Arpeggiator | C4, E4, G4 | The whole picture |
+  | Arpeggiator | C4, G4, E4, pressed in that order, so As played does not look like Up | The whole picture |
 
   The notes are those of 12 equal, in any tuning. Scale steps are counted in the scale the module follows, the patch's active one or its own.
 - **A random choice** is the first one after a reset, from Seed: the first shuffle on Strum, the first eight steps on the Arpeggiator, and the first eight notes of voice 1 on Note Variation. The module moves on from there as it plays, and the picture does not follow.

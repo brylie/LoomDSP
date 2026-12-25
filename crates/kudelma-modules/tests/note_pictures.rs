@@ -10,7 +10,7 @@ use kudelma_core::{
 };
 use kudelma_modules::midi::NOTE_IN;
 use kudelma_modules::note::picture::{
-    EXAMPLE_CHORD, arpeggiator_picture, hold_picture, repeat_picture, strum_picture, variation_picture,
+    EXAMPLE_CHORD, EXAMPLE_PLAYED, arpeggiator_picture, hold_picture, repeat_picture, strum_picture, variation_picture,
 };
 use kudelma_modules::note::{ARPEGGIATOR, HOLD, REPEAT, STRUM, VARIATION};
 use kudelma_test::{Harness, Signal};
@@ -342,8 +342,28 @@ fn a_setting_that_is_drawn_changes_the_picture() {
     assert_ne!(repeat(set!(REPEAT)), repeat(set!(REPEAT, "gate_length" = 0.51)));
 }
 
-/// The example's three keys as the harness holds them: C4, E4 and G4.
-const EXAMPLE_KEYS: usize = 3;
+/// How many keys the Arpeggiator's example holds.
+const EXAMPLE_KEYS: usize = EXAMPLE_PLAYED.len();
+
+/// In the example, As played goes low, high, middle, and every other pattern
+/// that sorts its notes is as it would be for any order of the keys. So no
+/// two patterns look the same.
+#[test]
+fn every_pattern_has_its_own_example() {
+    let order = |pattern: f32| -> Vec<i32> {
+        let picture = ARPEGGIATOR_PICTURE.picture(&[(param!(ARPEGGIATOR, "pattern"), pattern)]);
+        let pitch = |bar: &NoteBar| (bar.pitch * 120.0).round() as i32;
+        picture.notes_out.iter().map(pitch).collect()
+    };
+    let orders = [0.0, 1.0, 2.0, 3.0, 4.0].map(order);
+    assert_eq!(orders[0], [0, 4, 7, 0, 4, 7, 0, 4], "Up");
+    assert_eq!(orders[1], [7, 4, 0, 7, 4, 0, 7, 4], "Down");
+    assert_eq!(orders[2], [0, 4, 7, 4, 0, 4, 7, 4], "Up and down");
+    assert_eq!(orders[3], [0, 7, 4, 0, 7, 4, 0, 7], "As played");
+    for (at, order) in orders.iter().enumerate() {
+        assert!(!orders[..at].contains(order), "pattern {at}: {order:?}");
+    }
+}
 
 /// The Arpeggiator's picture is the first eight steps it plays after a
 /// reset, in each pattern, over one and four octaves, for two seeds, and at
@@ -375,10 +395,7 @@ fn arpeggiators_picture_is_what_it_plays() {
                 })
                 .bundle_input(
                     ARPEGGIATOR_PICTURE.pitch,
-                    EXAMPLE_CHORD[..EXAMPLE_KEYS]
-                        .iter()
-                        .map(|&pitch| Signal::constant(pitch))
-                        .collect(),
+                    EXAMPLE_PLAYED.iter().map(|&pitch| Signal::constant(pitch)).collect(),
                 )
                 .bundle_input(
                     ARPEGGIATOR_PICTURE.gate,

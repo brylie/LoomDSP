@@ -23,6 +23,10 @@ pub const EXAMPLE_PITCH: f32 = 0.0;
 /// Arpeggiator's is the first three.
 pub const EXAMPLE_CHORD: [f32; 4] = [0.0, 4.0 / 120.0, 7.0 / 120.0, 0.1];
 
+/// The Arpeggiator's example keys in the order they go down: C4, G4, E4. Low,
+/// high, middle, so As played does not look the same as Up.
+pub const EXAMPLE_PLAYED: [f32; 3] = [EXAMPLE_CHORD[0], EXAMPLE_CHORD[2], EXAMPLE_CHORD[1]];
+
 /// The velocity of every example note.
 pub const EXAMPLE_VELOCITY: f32 = 1.0;
 
