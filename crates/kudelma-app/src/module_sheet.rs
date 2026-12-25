@@ -893,7 +893,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.driven || case.in_major {
+            let patch = if case.assigned.is_some() || case.driven || case.played || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?

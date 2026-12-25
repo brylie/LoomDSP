@@ -65,6 +65,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far below the Reduced step a module sheet looks: the camera",
     ),
     behaviour(
+        "crates/kudelma-app/src/module_sheet/cases.rs",
+        "E5",
+        "the note a filter's sheet holds, to show Key track: a signal",
+    ),
+    behaviour(
         "crates/kudelma-app/src/module_view.rs",
         "CLOSEST",
         "the closest zoom the module view opens at: the camera",

@@ -2,6 +2,7 @@
 //! low-pass, high-pass, or all-pass from 6 to 48 dB per octave. Spec:
 //! `docs/design/filters.md`, Slope Filter, rules 11 to 14.
 
+use super::key_track::{KEY_TRACK, KEY_TRACK_AMOUNT, KeyTrack, PITCH_IN};
 use super::{FILTER_RANGE_DB, cutoff_display, tuned_hz};
 use crate::fade::Fading;
 use kudelma_core::signal::pitch;
@@ -63,6 +64,7 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
             range: PortRange::Signal,
             channels: Channels::Downmix,
         },
+        PITCH_IN,
     ],
     outputs: &[PortSpec {
         name: "out",
@@ -110,13 +112,16 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         }
         .logarithmic()
         .smooth(GLIDE_SECONDS),
+        KEY_TRACK,
+        KEY_TRACK_AMOUNT,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Slope::new(config))),
     panel: Panel::new(13, 12, &[
             Widget::face(0, 0, 13, 6, &FACE),
             Widget::select(0, 6, "response").wide(7),
             Widget::select(7, 6, "slope"),
-            Widget::knob(5, 9, "cutoff"),
+            Widget::knob(3, 9, "cutoff"),
+            Widget::toggle(7, 9, "key_track"),
         ])
     .spoken(spoken_line),
     displays: &[cutoff_display(24_000.0)],
@@ -234,6 +239,7 @@ struct Slope {
     cutoff: Smoothed,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    key_track: KeyTrack,
     response: f32,
     slope: f32,
 }
@@ -242,6 +248,8 @@ impl Slope {
     const RESPONSE: usize = param_index!(SLOPE, "response");
     const SLOPE: usize = param_index!(SLOPE, "slope");
     const CUTOFF: usize = param_index!(SLOPE, "cutoff");
+    const KEY_TRACK: usize = param_index!(SLOPE, "key_track");
+    const KEY_TRACK_AMOUNT: usize = param_index!(SLOPE, "key_track_amount");
 
     fn new(config: &ModuleConfig) -> Self {
         let params = SLOPE.params;
@@ -259,6 +267,7 @@ impl Slope {
                 params[Self::CUTOFF].options.smooth_seconds,
             ),
             used_cutoff: params[Self::CUTOFF].default,
+            key_track: KeyTrack::new(rate),
             response,
             slope,
         }
@@ -273,12 +282,14 @@ impl Module for Slope {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (response_p, slope_p, cutoff_p) = (io.param(Self::RESPONSE), io.param(Self::SLOPE), io.param(Self::CUTOFF));
-        // `split` binds by position: `in`, `cutoff`, then `out`.
-        let ([input, cutoff_in], [out]) = io.split::<2, 1>();
+        let (track_p, amount_p) = (io.param(Self::KEY_TRACK), io.param(Self::KEY_TRACK_AMOUNT));
+        // `split` binds by position: `in`, `cutoff`, `pitch`, then `out`.
+        let ([input, cutoff_in, note], [out]) = io.split::<3, 1>();
         for i in 0..input.len() {
             let x = kudelma_dsp::guard(input[i]);
             let cutoff = cutoff_p.map_or(i, self.cutoff.tick(), pitch::from_hz);
-            let cutoff_hz = tuned_hz(cutoff + cutoff_in[i], self.sample_rate);
+            let tracked = self.key_track.tick(i, track_p, amount_p, note[i]);
+            let cutoff_hz = tuned_hz(cutoff + cutoff_in[i] + tracked, self.sample_rate);
             self.used_cutoff = cutoff_hz;
             let response = response_of(response_p.at_or(i, self.response));
             let order = order_of(slope_p.at_or(i, self.slope));
@@ -301,6 +312,8 @@ impl Module for Slope {
             Self::RESPONSE => self.response = value,
             Self::SLOPE => self.slope = value,
             Self::CUTOFF => self.cutoff.set_target(pitch::from_hz(value)),
+            Self::KEY_TRACK => self.key_track.set_on(value),
+            Self::KEY_TRACK_AMOUNT => self.key_track.set_amount(value),
             _ => {}
         }
     }
@@ -311,10 +324,10 @@ impl Module for Slope {
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::CUTOFF {
-            self.cutoff.gliding().map(pitch::to_hz)
-        } else {
-            None
+        match index {
+            Self::CUTOFF => self.cutoff.gliding().map(pitch::to_hz),
+            Self::KEY_TRACK_AMOUNT => self.key_track.gliding_amount(),
+            _ => None,
         }
     }
 
@@ -323,6 +336,7 @@ impl Module for Slope {
     fn reset(&mut self) {
         self.fade
             .reset(Side::new(response_of(self.response), order_of(self.slope)));
+        self.key_track.reset();
         let cutoff = self.cutoff.target();
         self.cutoff.reset(cutoff);
         self.used_cutoff = tuned_hz(cutoff, self.sample_rate);

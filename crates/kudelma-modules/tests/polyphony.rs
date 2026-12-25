@@ -7,6 +7,8 @@
     reason = "this test binary uses only some of the shared helpers"
 )]
 mod common;
+#[path = "polyphony/key_track.rs"]
+mod key_track;
 
 use kudelma_core::{
     EngineConfig, EngineParts, MidiControl, ModuleId, OutputSafety, Registry, Width, create_engine, display_index,

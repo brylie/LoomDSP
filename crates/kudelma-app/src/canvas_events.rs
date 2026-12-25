@@ -416,7 +416,9 @@ impl App {
                     graph.node(ModuleId(from.module)).is_some() && graph.node(ModuleId(to.module)).is_some();
                 if !both_modules {
                     // A port or sub-patch tile at one end: a boundary record.
-                    self.connect_through_hierarchy(from, to);
+                    if self.connect_through_hierarchy(from, to) {
+                        self.note_patched(to.module, to.index);
+                    }
                     return;
                 }
                 let output = OutputRef {
@@ -440,7 +442,9 @@ impl App {
                                 Ok(())
                             });
                         }
-                        self.commit();
+                        if self.commit() {
+                            self.note_patched(to.module, to.index);
+                        }
                     }
                     Err(e) => self.alerts.warn(e.to_string()),
                 }

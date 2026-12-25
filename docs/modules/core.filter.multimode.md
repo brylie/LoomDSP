@@ -18,6 +18,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The audio to filter. |
 | **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: each +0.1 raises it one octave. |
+| **Pitch** (`pitch`) | pitch | 0 | The note the cutoff follows while Key track is on. 0 is middle C. |
 
 ## Outputs
 
@@ -34,6 +35,8 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 |---|---|---|---|
 | **Cutoff** (`cutoff`) | 20 to 20000 Hz, logarithmic | 1000 Hz | The frequency where the filter starts to cut. |
 | **Resonance** (`resonance`) | 0 to 1 | 0.2 | Boosts the frequencies near the cutoff. High values ring. |
+| **Key track** (`key_track`) | Off or On | Off | Moves the cutoff with the note on Pitch, so high and low notes keep the same tone. |
+| **Key track amount** (`key_track_amount`) | 0 to 2 (shown as 0% to 200%) | 100% | How far the cutoff follows the note while Key track is on. At 100% it moves one octave for each octave of the note. |
 
 ## Panel
 
@@ -42,6 +45,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 - Response curve face, with handles on **Cutoff** (`cutoff`), **Resonance** (`resonance`)
 - Knob: **Cutoff** (`cutoff`)
 - Knob: **Resonance** (`resonance`)
+- Toggle: **Key track** (`key_track`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -50,6 +54,10 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 Use SVF when you want a resonant filter with several outputs. Low-pass, Band-pass, High-pass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
 
 It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the cutoff; high values ring. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it.
+
+## Following the note
+
+Higher notes have brighter harmonics. Turn Key track on, and the filter opens as the note rises, so every note keeps the same tone. It finds the note that plays this sound and patches it into Pitch. Turn it off to hear the difference. For half the effect, set Key track amount in the inspector to 50%.
 
 ## Example patch
 

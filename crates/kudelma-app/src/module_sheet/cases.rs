@@ -58,6 +58,9 @@ pub(super) struct Case {
     /// True to play the case as the Driven cell is played, with its
     /// sources cabled in, so a moving picture shows.
     pub(super) driven: bool,
+    /// True to play the case with only what it holds cabled in, so a live
+    /// picture of one held value shows.
+    pub(super) played: bool,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -80,6 +83,7 @@ impl Case {
             zoom: None,
             companions: &[],
             driven: false,
+            played: false,
             in_major: false,
         }
     }
@@ -93,6 +97,12 @@ impl Case {
     /// The case played as the Driven cell is, its sources cabled in.
     const fn driven(mut self) -> Self {
         self.driven = true;
+        self
+    }
+
+    /// The case played with only what it holds cabled in.
+    const fn played(mut self) -> Self {
+        self.played = true;
         self
     }
 
@@ -386,7 +396,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 32] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -406,6 +416,10 @@ const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
+    (&filter::SVF, KEY_TRACK),
+    (&filter::LADDER, KEY_TRACK),
+    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
@@ -623,6 +637,28 @@ const HOLD: &[Case] = &[
 const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
+
+/// The pitch of E5, 16 semitones over middle C.
+const E5: f32 = 16.0 / 120.0;
+
+/// The filters' cases: a note held in Pitch, with Key track off, where
+/// nothing moves, and on, where the live curve shows the cutoff that sounds.
+/// The two zooms are a tile at 100% and the app's usual size, 82%.
+const KEY_TRACK: &[Case] = &[
+    Case::of("Key track off, E5 in Pitch, 100%", &[])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track on, E5 in Pitch, 100%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track off, 82%", &[]).zoomed(0.82),
+    Case::of("Key track on, E5 in Pitch, 82%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(0.82),
+];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value
 /// both times, so the picture shows that the button shows what sounds.

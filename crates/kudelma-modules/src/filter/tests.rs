@@ -43,8 +43,8 @@ fn svf_gain_db(output: usize, cutoff: f32, hz: f32) -> f32 {
     run(
         svf.as_mut(),
         RATE,
-        &[&input, &cutoff_mod],
-        &[true, false],
+        &[&input, &cutoff_mod, &vec![0.0; input.len()]],
+        &[true, false, false],
         &mut [a, b, c, d],
         &[],
     );
@@ -71,8 +71,8 @@ fn onepole_is_three_db_down_at_the_cutoff() {
         run(
             filter.as_mut(),
             RATE,
-            &[&input, &cutoff_mod],
-            &[true, false],
+            &[&input, &cutoff_mod, &vec![0.0; input.len()]],
+            &[true, false, false],
             &mut [&mut lp, &mut hp],
             &[],
         );
@@ -95,8 +95,8 @@ fn onepole_recovers_from_nan_on_the_cutoff_cable() {
     run(
         filter.as_mut(),
         RATE,
-        &[&input, &cutoff_mod],
-        &[true, true],
+        &[&input, &cutoff_mod, &vec![0.0; input.len()]],
+        &[true, true, false],
         &mut [&mut lp, &mut hp],
         &[],
     );
@@ -116,8 +116,8 @@ fn onepole_recovers_from_nan() {
     run(
         filter.as_mut(),
         RATE,
-        &[&input, &cutoff_mod],
-        &[true, false],
+        &[&input, &cutoff_mod, &vec![0.0; input.len()]],
+        &[true, false, false],
         &mut [&mut lp, &mut hp],
         &[],
     );
@@ -143,8 +143,8 @@ fn ladder_run(filter: &mut dyn Module, input: &[f32]) -> Vec<f32> {
     run(
         filter,
         RATE,
-        &[input, &cutoff_mod],
-        &[true, false],
+        &[input, &cutoff_mod, &cutoff_mod],
+        &[true, false, false],
         &mut [&mut out],
         &[],
     );

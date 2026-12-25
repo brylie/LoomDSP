@@ -704,6 +704,9 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
     if let Some(why) = &widget.unused {
         description = Some(description.map_or_else(|| why.clone(), |text| format!("{text}. {why}")));
     }
+    if let Some(follows) = &widget.follows {
+        description = Some(description.map_or_else(|| follows.clone(), |text| format!("{text}. {follows}")));
+    }
     let role = control_role(&detail.kind);
     let access = match &detail.kind {
         // A face is a group named by its module, its kind, and its mode,
