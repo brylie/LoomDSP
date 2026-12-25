@@ -971,7 +971,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
 - It is linear on all five. *Why:* on a logarithmic axis even echoes crowd together and look like a bounce.
 - Strum's span holds four times Time, so the last note has room to sound. Roll's holds four gaps.
-- It spans the shortest of 100, 250 and 500 ms and 1, 2, 5 and 10 s that holds every bar. A bar is at least 4 px wide. It does not change during a drag. The span is written at the right end of the readout row.
+- It spans the shortest of 100, 250 and 500 ms and 1, 2, 5 and 10 s that holds every bar. A bar is at least 4 px wide. It does not change during a drag: a picture that would be shorter then fills it, with its keys down to the end. The span is written at the right end of the readout row.
 - A bar that goes past the longest span, or has no end, runs to the right edge and ends in a chevron. Copies that start past it share one chevron, at the height of the last bar drawn.
 - Two bars at one pitch, one after the other, keep 2 px between them: the first is drawn shorter, and its time stays as it is. *Why:* the last copies of a bounce run end to end and would read as one long note. Copies that start less than 4 px apart touch.
 - A handle past the end of the axis stands at the end, and the chevron's tip shows at least 2 px past it. There is no other arrow beside it.
