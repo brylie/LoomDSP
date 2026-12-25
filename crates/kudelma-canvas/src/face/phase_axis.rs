@@ -134,7 +134,7 @@ fn handle_in(layout: &FaceLayout, value: &FaceValue, room: Rect, clear: f32) -> 
         let at = layout.at(handle.x, handle.y);
         let dot =
             near(at.x, HANDLE_SIZE * 0.5, room.x, room.width) && near(at.y, HANDLE_SIZE * 0.5, room.y, room.height);
-        dot || near(at.x, 0.0, room.x, room.width)
+        dot || near(at.x, DARK.faces.cutoff_line.width * 0.5, room.x, room.width)
     })
 }
 

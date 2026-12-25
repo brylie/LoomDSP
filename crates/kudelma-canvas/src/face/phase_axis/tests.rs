@@ -108,3 +108,17 @@ fn a_label_with_no_free_place_is_left_out() {
     );
     assert_eq!(places(&blocked), []);
 }
+
+/// A label keeps its clearance from the edge of a handle's dotted line, not
+/// from the middle of it.
+#[test]
+fn a_label_stands_clear_of_the_dotted_lines_edge() {
+    let layout = layout();
+    let clear = DARK.faces.phase_label_clear + DARK.faces.cutoff_line.width * 0.5;
+    let side = |gap: f32| {
+        let x = (DARK.faces.line.tick - clear - gap) / layout.plot.width;
+        places(&phase(&[[0.0, 0.5], [1.0, 0.5]], [x, 0.0]))[0]
+    };
+    assert_eq!(side(0.1), ("0", Side::Start));
+    assert_eq!(side(-0.1), ("0", Side::End), "a little too near");
+}

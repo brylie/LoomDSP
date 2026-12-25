@@ -347,7 +347,13 @@ The All-Pass Stage lets every frequency through at the same level and changes on
 
 - **The axis up is a part of a cycle.** It runs from 0 at the top to one cycle late at the bottom, with a line at 0, half a cycle, and one cycle, drawn as the octave grid is. The labels are "0", "½ cycle", and "1 cycle".
 - **One face has one kind of axis,** and its name says which: "All-Pass Stage phase", not "response curve".
-- **A label never touches the curve.** Its letters, the tail of a y included, keep `faces.phase_label_clear` (2 px) from every line, curve, handle, and dotted line. It stands over its line at the left end, up to 2 px further off where the curve needs it. Where something is still in its way, it goes under its line, then to the right end, then as far over the curve as clears it, up to a row's height, so the end of the axis keeps its name where the curve lies on it. "0" has no room over its line, so it stands under it and moves down. A label with no free place is left out, and its line stays. The labels go at Reduced, with the rest of the text.
+- **A label never touches the curve.** Its letters, the tail of a y included, keep `faces.phase_label_clear` (2 px) from the edge of every line, curve, handle, and dotted line. It takes the first of these places that is free:
+    0. Over its line at the left end, or up to 2 px further off where the curve needs it, so a curve that dips a little does not send the label across the face.
+    1. Under its line.
+    2. The same places at the right end.
+    3. As far over the curve as clears it, up to a row's height, so the end of the axis keeps its name where the curve lies on it.
+
+  "0" has no room over its line, so it stands under it and moves down. A label with no free place is left out, and its line stays. The labels go at Reduced, with the rest of the text.
 - **The live curve** is drawn while it is at least a hundredth of a cycle from the solid one somewhere, in place of 0.5 dB.
 
 #### A handle on a distance
