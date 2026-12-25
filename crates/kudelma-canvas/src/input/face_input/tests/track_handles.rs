@@ -86,6 +86,53 @@ fn a_tracked_handle_stays_under_the_pointer() {
     assert!(set(&events).is_empty(), "{events:?}");
 }
 
+/// A drag right and back to the press's exact place sets the press's value
+/// again, bit for bit, though the track reads a little off it there: the
+/// knob is at 0.5 and the track at about 0.544 (module-faces.md, The bells
+/// form, The handle).
+#[test]
+fn a_drag_back_to_the_press_sets_its_value_again() {
+    let place = HandlePlace {
+        x: 0.4,
+        y: 0.5,
+        shown: true,
+        lifted: false,
+    };
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = tracked(place);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let module = scene.module(1).unwrap();
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let now = Instant::now();
+    let at = state.camera.to_screen(layout.handle_centre(place));
+    drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    drive(&canvas, &mut state, &press, at, now);
+    let zoom = state.camera.to_screen(Point::new(1.0, 0.0)).x - state.camera.to_screen(Point::ORIGIN).x;
+    let right = Point::new(at.x + 0.2 * layout.plot.width * zoom, at.y);
+    let away = set(&drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Moved),
+        right,
+        now,
+    ));
+    assert_eq!(away.len(), 1, "{away:?}");
+    let back = Point::new(at.x, at.y + 5.0);
+    let back = set(&drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Moved),
+        back,
+        now,
+    ));
+    assert_eq!(back.len(), 1, "{back:?}");
+    assert_eq!(back[0].1.to_bits(), 0.5f32.to_bits(), "{}", back[0].1);
+    assert!((along_track(&track(), place.x).unwrap() - 0.5).abs() > 0.01);
+}
+
 /// The track reads between its places, and infinity reads as no value.
 #[test]
 fn a_track_reads_between_its_places() {

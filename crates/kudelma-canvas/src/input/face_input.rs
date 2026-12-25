@@ -52,6 +52,9 @@ pub(super) struct TrackDrag {
     from: f32,
     /// Where the pointer was at the press.
     pointer: f32,
+    /// The knob twin's position at the press, which a drag back to the
+    /// press's place sets again, bit for bit.
+    value: f32,
 }
 
 /// The position `track` gives at `at` across the plot, between its two
@@ -441,11 +444,13 @@ impl CanvasModel<'_> {
         let track = self.face_parts(module, widget).and_then(|(_, layout, value)| {
             value.tracks.get(handle).filter(|track| !track.is_empty())?;
             let place = value.handles.get(handle)?;
+            let (twin, part) = along?;
             Some(TrackDrag {
                 widget,
                 handle,
                 from: place.x,
                 pointer: (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON),
+                value: self.part_position(module, twin, part),
             })
         });
         self.begin(
@@ -527,14 +532,16 @@ impl CanvasModel<'_> {
             return;
         };
         let now = (pointer.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON);
-        // A move straight up or down leaves the value as it is: the track
-        // is read between its places, so the press's own place may read a
-        // hair off the value.
-        if now == drag.pointer {
-            return;
-        }
-        let Some(next) = along_track(track, drag.from + now - drag.pointer) else {
-            return;
+        // At the press's place, by a move straight up or down or a drag
+        // back, the value is the press's: the track is read between its
+        // places, so that place may read a hair off it.
+        let next = if now == drag.pointer {
+            drag.value
+        } else {
+            let Some(next) = along_track(track, drag.from + now - drag.pointer) else {
+                return;
+            };
+            next
         };
         if next != *position {
             *position = next;
