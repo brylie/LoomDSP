@@ -41,15 +41,26 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         range: kudelma_core::PortRange::Signal,
         channels: Channels::Downmix,
     }],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Modulation,
-        description: "The envelope level, from 0 to 1.",
-        default: PortDefault::Value(0.0),
-        range: kudelma_core::PortRange::Span(0.0, 1.0),
-        channels: Channels::PerChannel,
-    }],
+    outputs: &[
+        PortSpec {
+            name: "out",
+            label: "Out",
+            signal: SignalType::Modulation,
+            description: "The envelope level, from 0 to 1.",
+            default: PortDefault::Value(0.0),
+            range: kudelma_core::PortRange::Span(0.0, 1.0),
+            channels: Channels::PerChannel,
+        },
+        PortSpec {
+            name: "end",
+            label: "End",
+            signal: SignalType::Gate,
+            description: "One short pulse when the envelope reaches 0 at the end of its release, or its decay in AD.",
+            default: PortDefault::Value(0.0),
+            range: kudelma_core::PortRange::Signal,
+            channels: Channels::PerChannel,
+        },
+    ],
     params: &[
         ParamSpec {
             name: "attack",
@@ -115,7 +126,9 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             description: "Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow.",
             min: -1.0,
             max: 1.0,
-            default: 0.0,
+            // A fast start with a slow tail, as a struck or plucked sound
+            // fades, so a new envelope sounds natural at once.
+            default: 0.5,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
@@ -374,8 +387,8 @@ impl Module for Envelope {
         let delay = io.param(Self::DELAY);
         let hold = io.param(Self::HOLD);
         let looping = io.param(Self::LOOP);
-        let ([gate], [out]) = io.split::<1, 1>();
-        for (i, (out, &g)) in out.iter_mut().zip(gate).enumerate() {
+        let ([gate], [out, end]) = io.split::<1, 2>();
+        for (i, ((out, end), &g)) in out.iter_mut().zip(end).zip(gate).enumerate() {
             let attack = attack.at_or(i, self.attack);
             let decay = decay.at_or(i, self.decay);
             let sustain = sustain.at_or(i, self.sustain).clamp(0.0, 1.0);
@@ -402,6 +415,7 @@ impl Module for Envelope {
                     power: k,
                 },
             );
+            *end = f32::from(u8::from(self.envelope.ended()));
         }
     }
 

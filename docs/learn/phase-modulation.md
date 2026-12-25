@@ -5,7 +5,7 @@ When the modulator is a sine, phase modulation and linear frequency modulation w
 - **Kind:** explainer.
 - **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `patch-library/patches/phase-mod.ron`.
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Why feedback FM turns to noise](feedback-fm.md), [Pitch at 0.1 per octave](pitch.md).
-- **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/kudelma-modules/src/own_phase.rs), and the oscillators `core.osc.sine`, `saw`, `pulse`, and `triangle` in [`osc.rs`](../../crates/kudelma-modules/src/osc.rs).
+- **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/kudelma-modules/src/own_phase.rs), and `core.osc.oscillator` in [`basic.rs`](../../crates/kudelma-modules/src/osc/basic.rs).
 
 ## Three ways to wobble an oscillator
 
@@ -110,7 +110,7 @@ One case can click once. A Phase output wraps from 1 back to 0, which is no jump
 
 | Piece | What it does |
 |---|---|
-| `phase_mod` on `core.osc.sine`, `saw`, `pulse`, `triangle` | Adds to the phase the wave reads, in cycles, after the own phase or a phase cable is chosen. |
+| `phase_mod` on `core.osc.oscillator` | Adds to the phase the wave reads, in cycles, after the own phase or a phase cable is chosen. |
 | `own_phase::shift` | The sum: `wrap(wrap(phase) + knob + wrap(phase_mod))`. A phase that is not finite gives 0, and a `phase_mod` that is not finite adds 0. |
 | `core.phase.shift` (Phase Shift) | The same sum as a module of its own, for any phase. |
 | `own_phase::PM_PORT` | The input's description, shared by the four oscillators. |

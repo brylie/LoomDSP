@@ -401,12 +401,12 @@ fn the_oscillator_is_block_size_invariant_with_modulation_and_a_swap() {
         let mut parts = engine(EngineConfig::default());
         let c = &mut parts.controller;
         let wave = c.add_module(&osc::WAVETABLE).unwrap();
-        let modulator = c.add_module(&osc::SINE).unwrap();
+        let modulator = c.add_module(&osc::OSCILLATOR).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.set(modulator, param!(osc::SINE, "octave"), 3.0).unwrap();
+        c.set(modulator, param!(osc::OSCILLATOR, "octave"), 3.0).unwrap();
         c.assign(
             modulator,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             wave,
             param!(osc::WAVETABLE, "position"),
             0.5,

@@ -50,7 +50,7 @@ fn a_slot_file_loads_hidden_part_and_routes_through_it_and_round_trips() {
 /// is refused naming the slot (sub-patches.md, Patch file).
 #[test]
 fn bad_slot_files_are_refused_naming_the_slot() {
-    let bad_part = SLOT_FILE.replace(&filter::LADDER.kind(), &osc::SINE.kind());
+    let bad_part = SLOT_FILE.replace(&filter::LADDER.kind(), &osc::OSCILLATOR.kind());
     let bad_part = bad_part.replace(r#"params: {"cutoff": 800.0, "drive": 0.3}"#, "");
     let error = Patch::from_ron(&bad_part)
         .unwrap()
@@ -325,8 +325,8 @@ fn a_swap_during_a_fade_finishes_the_first_and_a_bad_part_is_refused() {
     hierarchy.sync(&mut controller).unwrap();
     let layout = |_: u32| Layout::default();
     assert!(matches!(
-        hierarchy.swap_to_module(&mut controller, &layout, slot, &osc::SINE.kind()),
-        Err(PatchError::SlotEdit(reason)) if reason == "Sine does not fill Filter"
+        hierarchy.swap_to_module(&mut controller, &layout, slot, &osc::OSCILLATOR.kind()),
+        Err(PatchError::SlotEdit(reason)) if reason == "Oscillator does not fill Filter"
     ));
     let first = hierarchy
         .swap_to_module(&mut controller, &layout, slot, &filter::LADDER.kind())

@@ -8,8 +8,12 @@ fn process_two(module: &mut Comb, inputs: &[&[f32]; 2], outputs: usize, block: u
 }
 
 /// A Comb Filter with `params` set over the defaults.
+/// A comb at 220 Hz, the frequency these tests were written for, then
+/// `params` set. A new comb starts at middle C.
 fn comb(params: &[(usize, f32)]) -> Comb {
-    with_params(Comb::new(&CONFIG), params)
+    let mut all = vec![(Comb::FREQUENCY, 220.0)];
+    all.extend_from_slice(params);
+    with_params(Comb::new(&CONFIG), &all)
 }
 
 /// The gain in dB of a sine at `hz` through a comb with `params`.
@@ -129,14 +133,14 @@ fn the_spoken_line_matches_the_spec() {
     let feedback = COMB.params[Comb::FEEDBACK].value_text(0.9);
     assert_eq!(
         spoken(spoken_line, &params_with(COMB.params, &[])),
-        format!("Comb Filter, peaks at 220 Hz. Feedback {feedback}.")
+        format!("Comb Filter, peaks at 261.63 Hz. Feedback {feedback}.")
     );
     assert_eq!(
         spoken(
             spoken_line,
             &params_with(COMB.params, &[(Comb::FORM, 1.0), (Comb::DAMPING, 0.4)])
         ),
-        "Comb Filter, notches at 220 Hz. Depth 100%, damping 40%."
+        "Comb Filter, notches at 261.63 Hz. Depth 100%, damping 40%."
     );
 }
 

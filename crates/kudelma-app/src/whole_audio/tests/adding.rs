@@ -46,7 +46,7 @@ fn a_library_part_past_a_limit_is_not_put_in() {
     app.session.audio.store.limits = Default::default();
     swap(&mut app, part("Part"));
     assert_eq!(app.current_patch().subpatches.len(), 2, "{}", app.alerts.status());
-    swap(&mut app, SwapTarget::Module(osc::SINE.kind()));
+    swap(&mut app, SwapTarget::Module(osc::OSCILLATOR.kind()));
     no_room_for_files(&mut app);
     app.session.selection = [9].into();
     let Inspector::Slot(rows) = app.inspector_model() else {

@@ -247,6 +247,15 @@ pub enum WidgetViewKind {
         /// The side its name is on.
         name: NameSide,
     },
+    /// A box like a select list's for exactly two named choices: a click
+    /// changes to the other, and no list opens (panel-widgets.md, Two-way
+    /// box).
+    TwoWay {
+        /// The two choices' names, first and second.
+        options: Vec<String>,
+        /// The side its name is on.
+        name: NameSide,
+    },
     /// A brightness.
     Light {
         /// The side its name is on.
@@ -360,73 +369,6 @@ impl WidgetViewKind {
         name: NameSide::Above,
         beside: None,
     };
-}
-
-impl WidgetViewKind {
-    /// The side its name is on.
-    pub fn name_side(&self) -> NameSide {
-        match self {
-            Self::Toggle { name, .. }
-            | Self::Number { name, .. }
-            | Self::Select { name, .. }
-            | Self::Range { name, .. }
-            | Self::Light { name, .. } => *name,
-            _ => NameSide::Above,
-        }
-    }
-
-    /// The same widget with its name on `side`, for a kind that can have it
-    /// on either.
-    #[must_use]
-    pub fn named(mut self, side: NameSide) -> Self {
-        if let Self::Toggle { name, .. }
-        | Self::Number { name, .. }
-        | Self::Select { name, .. }
-        | Self::Range { name, .. }
-        | Self::Light { name, .. } = &mut self
-        {
-            *name = side;
-        }
-        self
-    }
-
-    /// True for a one-number control: a knob, a fader, or a number box. Code
-    /// that treats them alike asks this, not a list.
-    pub fn is_one_number(&self) -> bool {
-        matches!(self, Self::Knob { .. } | Self::Fader { .. } | Self::Number { .. })
-    }
-
-    /// The text of each value of a widget that binds two, or `None`.
-    pub fn parts(&self) -> Option<&[PartText; 2]> {
-        match self {
-            Self::XyPad { parts, .. } | Self::Range { parts, .. } => Some(parts),
-            _ => None,
-        }
-    }
-
-    /// True for a widget that binds two values.
-    pub fn is_two_numbers(&self) -> bool {
-        self.parts().is_some()
-    }
-
-    /// True for a display that takes a resized tile's extra size. A new kind
-    /// that grows belongs here, so its tile gets a handle and the widget
-    /// fills the room (`docs/design/panels.md`, Resizable tiles).
-    pub fn is_growable(&self) -> bool {
-        matches!(
-            self,
-            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. } | Self::Meter { .. }
-        )
-    }
-
-    /// True for a display drawn from [`crate::ScopeTraces`], in its own
-    /// buffer.
-    pub fn draws_a_trace(&self) -> bool {
-        matches!(
-            self,
-            Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. }
-        ) || matches!(self, Self::Face(face) if face.measured)
-    }
 }
 
 /// What makes a select list an app list (panel-widgets.md, App list): its
@@ -551,7 +493,7 @@ impl WidgetView {
             WidgetViewKind::Ring { .. } => (2, 2),
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Keys => (14, 5),
-            WidgetViewKind::Select { .. } => (6, 3),
+            WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } => (6, 3),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),
@@ -1979,3 +1921,4 @@ mod modulations;
 mod placement;
 #[cfg(test)]
 pub(crate) mod tests;
+mod widget_kind;

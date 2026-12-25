@@ -56,6 +56,27 @@ fn drawn(layout: &FaceLayout, picture: &NotesPicture, handle: Option<HandlePlace
     Drawn { shapes, lines, over }
 }
 
+/// A lifted dot stands straight over its note, and straight under one at the
+/// top, wherever along the axis a drag takes it.
+#[test]
+fn a_lifted_dot_stands_straight_over_or_under_its_note() {
+    let layout = layout(120.0);
+    let lift = DARK.faces.handle.lift;
+    for (y, side) in [(0.2, -lift), (1.0, lift)] {
+        for x in [0.0, 0.3, 0.9, 1.0] {
+            let place = HandlePlace {
+                x,
+                y,
+                shown: true,
+                lifted: Some(crate::Lift::Upright),
+            };
+            let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
+            assert_eq!(centre.x, point.x, "at {x}");
+            assert!((centre.y - point.y - side).abs() < 1e-3, "{point:?} {centre:?}");
+        }
+    }
+}
+
 /// A note that goes in is hollow with a grey edge, and one that comes out is
 /// filled in the pitch colour, over it.
 #[test]
@@ -194,7 +215,7 @@ fn the_handle_keeps_clear_of_the_mark_past_the_end() {
         x,
         y: 0.0,
         shown: true,
-        lifted: false,
+        lifted: None,
     };
     assert!(drawn(&layout, &picture, Some(place(0.5)), false).over.is_empty());
     let at_half = drawn(&layout, &picture, Some(place(0.5)), true).over;
@@ -293,7 +314,7 @@ fn a_line_leads_to_a_runs_handle() {
             x,
             y: 0.7,
             shown: true,
-            lifted: true,
+            lifted: Some(crate::Lift::Upright),
         };
         drawn(&layout, &picture, Some(place), full).lines.len()
     };

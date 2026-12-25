@@ -238,7 +238,7 @@ pub(crate) fn value(
                 x: along(place.at),
                 y: if draw.rows { 0.0 } else { height(place.pitch) },
                 shown,
-                lifted: draw.lifted,
+                lifted: draw.lifted.then_some(kudelma_canvas::Lift::Upright),
             })
         })
         .collect();

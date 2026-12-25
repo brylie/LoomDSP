@@ -1,5 +1,32 @@
 use super::*;
 use kudelma_core::testing::run;
+use kudelma_core::{ParamKey, param};
+
+/// The Oscillator's four shapes, in the order of its list.
+pub(super) const SHAPES: [&str; 4] = ["Sine", "Triangle", "Saw", "Pulse"];
+
+/// The Oscillator's Shape set to the one called `name`.
+pub(super) fn shape(name: &str) -> (ParamKey, f32) {
+    let number = SHAPES.iter().position(|&shape| shape == name);
+    let number = number.unwrap_or_else(|| panic!("no shape is called {name}"));
+    (param!(OSCILLATOR, "shape"), number as f32)
+}
+
+/// The Oscillator's Width, by number.
+const WIDTH: usize = param_index!(OSCILLATOR, "width");
+
+/// A new Oscillator with the shape called `name`, reset as the controller
+/// does.
+fn shaped(name: &str, config: &ModuleConfig) -> Box<dyn Module> {
+    let ModuleRole::Dsp(create) = OSCILLATOR.role else {
+        unreachable!("the Oscillator is a DSP module")
+    };
+    let mut module = create(config);
+    let (key, number) = shape(name);
+    module.set_param(key.index(), number);
+    module.reset();
+    module
+}
 
 /// An unconnected pitch input: middle C, longer than any test's block.
 const MIDDLE_C: [f32; 4096] = [0.0; 4096];
@@ -14,10 +41,7 @@ fn saw_is_bounded_and_rises() {
         sample_rate: 48_000.0,
         max_block: 64,
     };
-    let ModuleRole::Dsp(create) = SAW.role else {
-        unreachable!()
-    };
-    let mut saw = create(&config);
+    let mut saw = shaped("Saw", &config);
     let phase: Vec<f32> = (0..64).map(|i| (i as f32 * 0.01) % 1.0).collect();
     let mut out = vec![0.0; 64];
     run(
@@ -44,13 +68,10 @@ fn pulse_duty_cycle_and_bounds() {
         sample_rate: 48_000.0,
         max_block: 200,
     };
-    let ModuleRole::Dsp(create) = PULSE.role else {
-        unreachable!()
-    };
     let phase: Vec<f32> = (0..200).map(|i| (i % 100) as f32 / 100.0).collect();
     for &(width, expected_mean) in &[(0.5, 0.0), (0.25, -0.5), (0.75, 0.5)] {
-        let mut pulse = create(&config);
-        pulse.set_param(Pulse::WIDTH, width);
+        let mut pulse = shaped("Pulse", &config);
+        pulse.set_param(WIDTH, width);
         pulse.reset();
         let mut out = vec![0.0; 200];
         run(
@@ -80,15 +101,12 @@ fn pulse_width_sweep_at_stationary_phase_is_smoothed() {
         sample_rate: 4_000.0,
         max_block: 64,
     };
-    let ModuleRole::Dsp(create) = PULSE.role else {
-        unreachable!()
-    };
     let phase = vec![0.5; 64];
     for &(start, end) in &[(0.75, 0.25), (0.25, 0.75)] {
-        let mut pulse = create(&config);
-        pulse.set_param(Pulse::WIDTH, start);
+        let mut pulse = shaped("Pulse", &config);
+        pulse.set_param(WIDTH, start);
         pulse.reset();
-        pulse.set_param(Pulse::WIDTH, end);
+        pulse.set_param(WIDTH, end);
         let mut out = vec![0.0; 64];
         run(
             pulse.as_mut(),
@@ -121,14 +139,11 @@ fn pulse_overlapping_edges_with_unequal_velocities_stay_bounded() {
         sample_rate: 1.0,
         max_block: 64,
     };
-    let ModuleRole::Dsp(create) = PULSE.role else {
-        unreachable!()
-    };
-    let mut pulse = create(&config);
+    let mut pulse = shaped("Pulse", &config);
     // Step 1 sets `previous = 0.75` and `width = 0.80` (`previous_fall = 0.95`).
     // Step 2 advances phase to `0.95` (`step = 0.20`) and width to `0.99` (`step_fall = 0.01`).
     let mut out = [0.0; 1];
-    pulse.set_param(Pulse::WIDTH, 0.80);
+    pulse.set_param(WIDTH, 0.80);
     pulse.reset();
     run(
         pulse.as_mut(),
@@ -140,7 +155,7 @@ fn pulse_overlapping_edges_with_unequal_velocities_stay_bounded() {
     );
     assert!(out[0].abs() <= 1.4, "step 1: {}", out[0]);
 
-    pulse.set_param(Pulse::WIDTH, 0.99);
+    pulse.set_param(WIDTH, 0.99);
     run(
         pulse.as_mut(),
         1.0,
@@ -159,10 +174,7 @@ fn triangle_is_bounded_and_sine_aligned() {
         sample_rate: 48_000.0,
         max_block: 200,
     };
-    let ModuleRole::Dsp(create) = TRIANGLE.role else {
-        unreachable!()
-    };
-    let mut tri = create(&config);
+    let mut tri = shaped("Triangle", &config);
     let phase: Vec<f32> = (0..200).map(|i| (i % 100) as f32 / 100.0).collect();
     let mut out = vec![0.0; 200];
     run(
@@ -236,11 +248,8 @@ fn aliasing_at_high_note_is_suppressed() {
         (sub_db, total_db)
     };
 
-    let render_with_phase = |descriptor: &ModuleDescriptor, phase_in: &[f32]| -> Vec<f32> {
-        let ModuleRole::Dsp(create) = descriptor.role else {
-            unreachable!()
-        };
-        let mut module = create(&config);
+    let render_with_phase = |name: &str, phase_in: &[f32]| -> Vec<f32> {
+        let mut module = shaped(name, &config);
         let mut out = vec![0.0; WARMUP + N];
         run(
             module.as_mut(),
@@ -257,7 +266,7 @@ fn aliasing_at_high_note_is_suppressed() {
         );
         out[WARMUP..].to_vec()
     };
-    let render_module = |descriptor: &ModuleDescriptor| render_with_phase(descriptor, &phase);
+    let render_module = |name: &str| render_with_phase(name, &phase);
 
     // Naive shapes at the same high note for comparison.
     let naive_saw: Vec<f32> = phase[WARMUP..].iter().map(|&t| 2.0 * t - 1.0).collect();
@@ -274,21 +283,21 @@ fn aliasing_at_high_note_is_suppressed() {
         })
         .collect();
 
-    let (saw_sub_db, saw_total_db) = measure_aliasing(&render_module(&SAW));
+    let (saw_sub_db, saw_total_db) = measure_aliasing(&render_module("Saw"));
     let (naive_saw_sub_db, naive_saw_total_db) = measure_aliasing(&naive_saw);
     assert!(
         saw_sub_db < -40.0 && saw_total_db < naive_saw_total_db - 15.0,
         "saw aliasing: sub {saw_sub_db:.1} dB (naive {naive_saw_sub_db:.1}), total {saw_total_db:.1} dB (naive {naive_saw_total_db:.1})"
     );
 
-    let (pulse_sub_db, pulse_total_db) = measure_aliasing(&render_module(&PULSE));
+    let (pulse_sub_db, pulse_total_db) = measure_aliasing(&render_module("Pulse"));
     let (naive_pulse_sub_db, naive_pulse_total_db) = measure_aliasing(&naive_pulse);
     assert!(
         pulse_sub_db < -40.0 && pulse_total_db < naive_pulse_total_db - 15.0,
         "pulse aliasing: sub {pulse_sub_db:.1} dB (naive {naive_pulse_sub_db:.1}), total {pulse_total_db:.1} dB (naive {naive_pulse_total_db:.1})"
     );
 
-    let (tri_sub_db, tri_total_db) = measure_aliasing(&render_module(&TRIANGLE));
+    let (tri_sub_db, tri_total_db) = measure_aliasing(&render_module("Triangle"));
     let (naive_tri_sub_db, naive_tri_total_db) = measure_aliasing(&naive_tri);
     assert!(
         tri_sub_db < -65.0 && tri_total_db < -40.0 && tri_total_db < naive_tri_total_db - 10.0,
@@ -297,12 +306,12 @@ fn aliasing_at_high_note_is_suppressed() {
 
     // Descending phase ramp at the same frequency must also suppress aliasing.
     let desc_phase: Vec<f32> = phase.iter().map(|&t| (1.0 - t) % 1.0).collect();
-    let (desc_pulse_sub_db, desc_pulse_total_db) = measure_aliasing(&render_with_phase(&PULSE, &desc_phase));
+    let (desc_pulse_sub_db, desc_pulse_total_db) = measure_aliasing(&render_with_phase("Pulse", &desc_phase));
     assert!(
         desc_pulse_sub_db < -40.0 && desc_pulse_total_db < naive_pulse_total_db - 15.0,
         "descending pulse aliasing: sub {desc_pulse_sub_db:.1} dB, total {desc_pulse_total_db:.1} dB"
     );
-    let (desc_tri_sub_db, desc_tri_total_db) = measure_aliasing(&render_with_phase(&TRIANGLE, &desc_phase));
+    let (desc_tri_sub_db, desc_tri_total_db) = measure_aliasing(&render_with_phase("Triangle", &desc_phase));
     assert!(
         desc_tri_sub_db < -65.0 && desc_tri_total_db < -40.0 && desc_tri_total_db < naive_tri_total_db - 10.0,
         "descending triangle aliasing: sub {desc_tri_sub_db:.1} dB, total {desc_tri_total_db:.1} dB"
@@ -326,7 +335,7 @@ fn a_pulse_is_one_gate_edge_per_cycle() {
             if f64::from(width.min(1.0 - width)) < 2.0 * step {
                 continue;
             }
-            let (mut osc, mut gate) = (oscillator::Pulse::new(), EdgeDetector::new());
+            let (mut osc, mut gate) = (kudelma_dsp::oscillator::Pulse::new(), EdgeDetector::new());
             let edges = (0..4 * FRAMES)
                 .filter(|&i| {
                     // Starts low, so each cycle's rise is seen.

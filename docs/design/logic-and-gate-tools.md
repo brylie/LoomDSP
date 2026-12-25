@@ -72,7 +72,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 |---|---|
 | Inputs | `in` (signal, default 0), `clock` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `out1` to `out8` (stages 1 to 8), `stepped` |
-| Parameters | `mode` ("Mode"): Gates (default) or Values. `source` ("Source"): Loop (default) or Input. `length` ("Length"): whole number 1 to 16, default 8. `change` ("Change"): a share, saved 0 to 1 and shown as a percent, default 0. `seed` ("Seed"): in the inspector only. |
+| Parameters | `mode` ("Mode"): Gates (default) or Values. `source` ("Source"): Loop (default) or Input. `length` ("Length"): whole number 1 to 16, default 8. `change` ("Change"): a share, saved 0 to 1 and shown as a percent, default 10%. *Why 10%:* a loop that slowly changes is what the module is for; at 0 it repeats its seeded start for ever. `seed` ("Seed"): in the inspector only. |
 | Display | `stages`: stages 1 to 8 as one readout. In Gates mode it reads stages 1 to 8 as eight bits, 1 for a high stage and 0 for a low one, stage 1 first, in two groups of four: "1011 0010" is stages 1, 3, 4, and 7 high. Stages 9 to 16 are not shown. In Values mode it reads the stepped value with three decimals. |
 | Panel | Select lists for `mode` and `source`, a number for `length`, a knob for `change`, and the `stages` readout. No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)), which shows each stage. |
 

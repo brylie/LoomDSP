@@ -642,7 +642,7 @@ fn slot_library(name: &str) -> (TempDir, App) {
     let part = part.trim_end().trim_end_matches(')').to_string()
         + ", cables: [PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
     std::fs::write(dir.join("Part.ron"), part).unwrap();
-    let host = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.sine@1\"), \
+    let host = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.oscillator@1\"), \
                 (id: 9, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.source@1\", part: Some(2))))])";
     let app = app_with_library(host, &dir.0);
     (dir, app)
@@ -968,7 +968,7 @@ fn part(name: &str) -> SwapTarget {
 /// again is not.
 #[test]
 fn a_newer_choice_for_a_slot_wins() {
-    let sine = || SwapTarget::Module(osc::SINE.kind());
+    let sine = || SwapTarget::Module(osc::OSCILLATOR.kind());
     let dropped = "\"Part\" was not put in: another choice was made for its slot.";
     for newer in [sine(), SwapTarget::Empty] {
         let (_dir, mut app) = slot_library("whole-newer-part");
