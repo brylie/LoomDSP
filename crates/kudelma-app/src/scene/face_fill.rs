@@ -725,7 +725,7 @@ pub(super) fn fill_any_face(
             );
             let points = |live: &[f32]| modulated(face, node, controller, live).unwrap_or_default();
             let modulation = (controller, reaches, &mut *source);
-            dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
+            dashed_curve(values, hierarchy, (id, node, index, face), modulation, points, false);
             return;
         }
         kudelma_core::FaceDraw::ResponseCurve { .. }
