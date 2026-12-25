@@ -1279,7 +1279,7 @@ The note picture (Agreed):
 - [ ] The bars of each of the five modules equal the note-ons and note-offs the engine makes for the same settings and the same example, at block sizes 1 and 512.
 - [ ] The example notes are the ones in the table, and a random picture equals the engine's first notes after a reset.
 - [x] The picture changes with the tempo in Note mode, and with the scale in force while Scale steps is not 0; it stays the same object while the module plays.
-- [ ] Every control of Note Variation changes its picture, and at the largest Scale steps its bars stay above its columns.
+- [x] Every control of Note Variation changes its picture, and at the largest Scale steps its bars stay above its columns (`every_control_shows_in_variations_picture`, `variations_run_has_room_for_every_change`).
 - [x] No bar is under 3 px high.
 - [x] Under an assignment on Strum's Time, the bars keep their places and the dashed line moves.
 - [x] Echo's gaps are drawn equal, and Bounce's change by Ratio.
