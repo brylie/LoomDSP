@@ -106,9 +106,13 @@ impl ItemKinds for LiveKinds<'_> {
             // The surface inside has its grids opened: a whole grid is the
             // entry its parts close into.
             let entry = index.entry(&exposed.item).cloned().or_else(|| {
-                (exposed.is_grid())
+                (exposed.is_control())
                     .then(|| super::grids::close(&definition.exposed))
-                    .and_then(|closed| closed.into_iter().find(|e| e.is_grid() && e.is_outward(&exposed.item)))
+                    .and_then(|closed| {
+                        closed
+                            .into_iter()
+                            .find(|e| e.is_control() && e.is_outward(&exposed.item))
+                    })
             });
             return match entry {
                 Some(entry) => {
@@ -265,7 +269,7 @@ impl Hierarchy {
             // drawn has no widget for another reason (`ItemFacts::is_held`).
             for item in &grids::close(self.surface_items(&level)) {
                 if shown.contains(item.name.as_str())
-                    || (item.is_grid() && self.item_facts(graph, &level, item).is_held())
+                    || (item.is_control() && self.item_facts(graph, &level, item).is_held())
                 {
                     continue;
                 }

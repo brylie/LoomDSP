@@ -1,8 +1,8 @@
 //! The Bit Reducer's face (module-faces.md, The Waveform face): the
 //! first half of a sine, held and rounded, over the plain sine. It is drawn
-//! coarser than it sounds, so the steps show, and its row says so.
+//! coarser than it sounds, so the steps show, and its note says so.
 
-use super::{REDUCER, Reducer, rate_words};
+use super::{REDUCER, Reducer};
 use core::f32::consts::PI;
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, WaveformDraw};
 use kudelma_dsp::random::Rng;
@@ -46,6 +46,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         words_row: true,
         under: Some(plain),
         tick: None,
+        note: Some("The steps are drawn coarser than they sound at high Bits, so you can see them."),
         said: &["jitter", "mix"],
         capture: None,
     }),
@@ -167,13 +168,18 @@ fn from_zero(_: &[f32]) -> f32 {
     0.0
 }
 
-/// The row under the picture: "Bits 8, drawn coarser, 8 kHz", or
-/// "Bits 2, 8 kHz" where the steps are to scale.
+/// The row under the picture, in the knobs' own words, in the order of the
+/// handle's axes: "Rate 8.0 kHz  Bits 8".
 fn words(read: &PanelRead<'_>) -> String {
-    let bits = at(read.params, Reducer::BITS);
-    let coarser = if bits > TRUE_BITS { ", drawn coarser" } else { "" };
-    let rate = rate_words(at(read.params, Reducer::RATE));
-    format!("Bits {}{coarser}, {rate}", bits.round() as u32)
+    let bits = at(read.params, Reducer::BITS).round() as u32;
+    let hz = at(read.params, Reducer::RATE).round();
+    // As the Rate knob says it, "8.0 kHz", so one tile has one format.
+    let rate = if hz >= 1_000.0 {
+        format!("{:.1} kHz", hz / 1_000.0)
+    } else {
+        format!("{hz} Hz")
+    };
+    format!("Rate {rate}  Bits {bits}")
 }
 
 #[cfg(test)]

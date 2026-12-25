@@ -64,7 +64,7 @@ const OUT: &str = r#"PatchModule(id: 9, kind: "core.io.audio-out@1"),"#;
 
 /// A sine into the audio output: through a link, and through a cable.
 fn sine_patches() -> (String, String) {
-    let sine = r#"PatchModule(id: 1, kind: "core.osc.sine@1"),"#;
+    let sine = r#"PatchModule(id: 1, kind: "core.osc.oscillator@1"),"#;
     let linked = patch(
         &format!("{sine}{}{}{OUT}", send(2, "osc"), receive(3, "osc")),
         r#"cables: [PatchCable(from: (1, "out"), to: (2, "in")), PatchCable(from: (3, "out"), to: (9, "in"))]"#,

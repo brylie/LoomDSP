@@ -219,7 +219,7 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 | Dither | toggle | (3, 8) | 3 × 3 |
 | Output | knob | (9, 8) | 3 × 3 |
 
-- **The picture comes first.** It shows what Rate and Bits do to a wave, and its handle sets both. It is drawn coarser than the sound, and its row says so ([the Waveform face](module-faces.md#the-waveform-face), The Bit Reducer).
+- **The picture comes first.** It shows what Rate and Bits do to a wave, and its handle sets both. It is drawn coarser than the sound, and its hover text says so ([the Waveform face](module-faces.md#the-waveform-face), The Bit Reducer).
 - **The first row of knobs** is in the order the sound happens ([panel layout](panels.md#panel-layout), rule 3): a sample is taken (Rate, and Jitter, which moves when), then rounded (Bits), then mixed.
 - **The second row** is set less often. Smooth, which follows Rate, is under it, and Output is under Mix.
 

@@ -335,6 +335,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
         words_row: false,
         under: None,
         tick: None,
+        note: None,
         said: &["rate", "cycles", "amount", "offset", "skew"],
         capture: Some(WaveCapture {
             input: "phase",

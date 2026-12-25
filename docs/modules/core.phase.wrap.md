@@ -57,10 +57,10 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Wavefolder"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 2, kind: "core.level.amplifier@1", params: {"gain": 2}),
         PatchModule(id: 3, kind: "core.phase.wrap@1", params: {"mode": "Fold"}),
-        PatchModule(id: 4, kind: "core.osc.sine@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],
     cables: [

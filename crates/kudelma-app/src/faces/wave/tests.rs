@@ -6,7 +6,7 @@ use kudelma_core::{Handle, ModuleDescriptor};
 use kudelma_modules::distort::reducer::REDUCER;
 use kudelma_modules::fx::subharmonic::SUBHARMONIC;
 use kudelma_modules::lfo::LFO;
-use kudelma_modules::osc::{PULSE, SINE};
+use kudelma_modules::osc::OSCILLATOR;
 
 /// `d`'s node with its defaults, and then `params` set.
 fn node(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> Node {
@@ -60,20 +60,23 @@ fn past_four_notes_the_rest_are_counted() {
 /// note of its own, as while a phase cable drives the wave, names none.
 #[test]
 fn the_notes_come_from_the_voice_reads() {
-    let (widget, face) = face(&SINE);
+    let (widget, face) = face(&OSCILLATOR);
     let readings = voice_readings(widget, &[0.0, 4.0 * SEMITONE]);
-    assert_eq!(notes(ModuleId(1), widget, face, &SINE, &readings), "C4, E4");
+    assert_eq!(notes(ModuleId(1), widget, face, &OSCILLATOR, &readings), "C4, E4");
     let cabled = voice_readings(widget, &[f32::NAN]);
-    assert_eq!(notes(ModuleId(1), widget, face, &SINE, &cabled), "");
-    assert_eq!(notes(ModuleId(1), widget, face, &SINE, &FaceReadings::default()), "");
+    assert_eq!(notes(ModuleId(1), widget, face, &OSCILLATOR, &cabled), "");
+    assert_eq!(
+        notes(ModuleId(1), widget, face, &OSCILLATOR, &FaceReadings::default()),
+        ""
+    );
 }
 
 /// The oscillator's line names the module and its notes; it has no dot.
 #[test]
 fn the_oscillator_says_its_notes_and_stands_still() {
-    let (widget, face) = face(&SINE);
-    let node = node(&SINE, &[]);
-    let value = value(&SINE, face, &node, "C4, E4, G4", None);
+    let (widget, face) = face(&OSCILLATOR);
+    let node = node(&OSCILLATOR, &[]);
+    let value = value(&OSCILLATOR, face, &node, "C4, E4, G4", None);
     assert!(value.line.ends_with("C4, E4, G4."), "{}", value.line);
     let FacePicture::Wave(picture) = &value.picture else {
         panic!("not a wave picture");
@@ -87,8 +90,8 @@ fn the_oscillator_says_its_notes_and_stands_still() {
 /// at the top of the axis.
 #[test]
 fn the_picture_is_one_cycle() {
-    let (_, face) = face(&SINE);
-    let value = value(&SINE, face, &node(&SINE, &[]), "", None);
+    let (_, face) = face(&OSCILLATOR);
+    let value = value(&OSCILLATOR, face, &node(&OSCILLATOR, &[]), "", None);
     let points = &value.curves[0].points;
     assert_eq!(points.len(), POINTS + 1);
     let top = points.iter().max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
@@ -99,9 +102,15 @@ fn the_picture_is_one_cycle() {
 /// The Pulse's Width handle stands on its falling edge and moves sideways.
 #[test]
 fn the_pulse_width_is_a_sideways_handle() {
-    let (_, face) = face(&PULSE);
+    let (_, face) = face(&OSCILLATOR);
     assert_eq!(face.handles, &[Handle::along("width")]);
-    let value = value(&PULSE, face, &node(&PULSE, &[("width", 0.3)]), "", None);
+    let value = value(
+        &OSCILLATOR,
+        face,
+        &node(&OSCILLATOR, &[("shape", 3.0), ("width", 0.3)]),
+        "",
+        None,
+    );
     assert!((value.handles[0].x - 0.3).abs() < 1e-6);
     assert!((value.handles[0].y - 0.5).abs() < 1e-6);
     let FacePicture::Wave(picture) = &value.picture else {
@@ -174,10 +183,10 @@ fn the_lines_say_the_settings_then_the_notes() {
         value(&LFO, lfo, &node(&LFO, &[]), "", None).line,
         "LFO waveform, Sine shape. Rate 1.00 Hz, amount +1.00, offset +0.00, skew +0%."
     );
-    let (_, sine) = face(&SINE);
+    let (_, sine) = face(&OSCILLATOR);
     assert_eq!(
-        value(&SINE, sine, &node(&SINE, &[]), "C4, E4, G4", None).line,
-        "Sine waveform. C4, E4, G4."
+        value(&OSCILLATOR, sine, &node(&OSCILLATOR, &[]), "C4, E4, G4", None).line,
+        "Oscillator waveform, Sine shape. C4, E4, G4."
     );
 }
 
@@ -349,8 +358,8 @@ fn the_bit_reducer_has_one_handle_both_ways() {
     assert_eq!(picture.tick, None);
 }
 
-/// A Sine into a Subharmonic on screen: the row's hertz come all the way
-/// from the engine's display value, not as a light's 0 to 1. The Sine plays
+/// An Oscillator into a Subharmonic on screen: the row's hertz come all the way
+/// from the engine's display value, not as a light's 0 to 1. Its sine plays
 /// C4, 261.6 Hz, so half of it reads 131 Hz.
 #[test]
 fn the_subharmonics_row_reads_hertz_from_the_engine() {
@@ -359,7 +368,7 @@ fn the_subharmonics_row_reads_hertz_from_the_engine() {
     use kudelma_core::{InputRef, OutputRef};
     let mut app = crate::tests::app();
     let controller = &mut app.session.controller;
-    let sine = controller.add_module(&SINE).unwrap();
+    let sine = controller.add_module(&OSCILLATOR).unwrap();
     let sub = controller.add_module(&SUBHARMONIC).unwrap();
     controller
         .connect(OutputRef { module: sine, port: 0 }, InputRef { module: sub, port: 0 })
@@ -407,9 +416,62 @@ fn a_faces_own_words_fit_their_row() {
             inputs_cabled: 0,
             link: None,
         });
-        // The widest rate has a decimal: "43.6 kHz".
-        let text = text.replace("96 kHz", "43.6 kHz");
         let wide = kudelma_canvas::text_width(&text, crate::faces::LABEL_SIZE);
         assert!(wide <= row.width, "{text:?}: {wide} px in {} px", row.width);
+    }
+}
+
+/// The Subharmonic's handle stands on its wave's end at every Division,
+/// also at 8: the scale leaves it room inside the plot (module-faces.md, The Waveform face).
+#[test]
+fn the_subharmonics_handle_stands_on_the_waves_end() {
+    let (index, spec) = face(&SUBHARMONIC);
+    let FaceDraw::Waveform(draw) = spec.draws else {
+        panic!("a waveform");
+    };
+    let grid = kudelma_style::DARK.canvas.tile.grid;
+    let (width, height) = SUBHARMONIC.widget_size(&SUBHARMONIC.panel.widgets[index]);
+    let rect = kudelma_ui_core::Rect::new(
+        kudelma_ui_core::Point::new(0.0, 0.0),
+        kudelma_ui_core::Size::new(f32::from(width) * grid, f32::from(height) * grid),
+    );
+    let mut params: Vec<f32> = SUBHARMONIC.params.iter().map(|p| p.default).collect();
+    let view = crate::faces::view(&SUBHARMONIC, spec, width, height, &params);
+    let layout = kudelma_canvas::FaceLayout::new(rect, &view);
+    for division in 2..=8 {
+        params[SUBHARMONIC.param_index("division").unwrap()] = division as f32;
+        let [x, _] = (draw.handle)(&params, 0);
+        let place = kudelma_canvas::HandlePlace {
+            x,
+            y: 0.5,
+            shown: true,
+            ..Default::default()
+        };
+        assert!(
+            (layout.handle_centre(place).x - layout.at(x, 0.5).x).abs() < 1e-3,
+            "Division {division}"
+        );
+    }
+}
+
+/// The Bit Reducer's face says that its steps are drawn coarser than they
+/// sound, in its hover text and its spoken description, and the
+/// Subharmonic's, which draws to scale, says no such thing (module-faces.md,
+/// The Waveform face, The Bit Reducer).
+#[test]
+fn the_bit_reducer_says_how_its_steps_are_drawn() {
+    let mut app = crate::tests::app();
+    for (d, noted) in [(&REDUCER, true), (&SUBHARMONIC, false)] {
+        let id = app.session.controller.add_module(d).unwrap();
+        app.commit();
+        let (widget, spec) = face(d);
+        let FaceDraw::Waveform(draw) = spec.draws else {
+            panic!("a waveform");
+        };
+        assert_eq!(draw.note.is_some(), noted, "{}", d.id);
+        let hover = &app.session.scene.module(id.0).unwrap().panel.widgets[widget].hover;
+        assert_eq!(hover.description, draw.note.unwrap_or(""), "{}", d.id);
+        let said = app.session.values.face_text(id.0, widget).expect("its spoken text");
+        assert_eq!(said.contains("drawn coarser than they sound"), noted, "{}", d.id);
     }
 }

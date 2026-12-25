@@ -288,6 +288,9 @@ pub(super) fn fill_wave(
     if captured.is_some() && crate::wave_capture::phase_cabled(controller, (id, node.descriptor)) {
         description.push(crate::faces::wave::FOLLOWING.to_string());
     }
+    if let kudelma_core::FaceDraw::Waveform(draw) = face.draws {
+        description.extend(draw.note.map(str::to_string));
+    }
     // Words that come from a display value come from voice 1's.
     let one_voice =
         matches!(face.draws, kudelma_core::FaceDraw::Waveform(draw) if draw.words_row) && !face.reads.is_empty();

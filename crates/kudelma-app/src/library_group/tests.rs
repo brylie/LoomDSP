@@ -23,7 +23,7 @@ const HOST: &str = r#"Patch(
     metadata: Metadata(name: "Host"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.saw@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}, position: Some((240.0, 0.0))),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 300.0}, position: Some((870.0, 0.0))),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"decay": 0.4}, position: Some((240.0, 180.0))),
         PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.3}, position: Some((645.0, 180.0))),
@@ -792,7 +792,7 @@ const LAYERED: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [
-                PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 1, kind: "core.osc.oscillator@1", position: Some((0.0, 0.0))),
             ],
         ),
     },
@@ -900,7 +900,7 @@ fn a_group_saved_without_its_audio_says_so() {
     let dir = TempDir::new("group-no-audio");
     let text = r#"Patch(version: 1, modules: [
         PatchModule(id: 1, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/gone.flac")}, position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "core.osc.saw@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}, position: Some((240.0, 0.0))),
         PatchModule(id: 3, kind: "test.data@1", data: {"audio": Buffer(file: "Song.audio/also-gone.flac")}, position: Some((480.0, 0.0))),
     ])"#;
     let mut ui = Ui::with_app(app_with(text, &dir.0));

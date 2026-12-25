@@ -1,18 +1,15 @@
 //! The oscillators' own phase (`docs/design/oscillators.md`, rules 1 to 5).
 
+use super::tests::{SHAPES, shape};
 use super::*;
 use crate::phase;
 use crate::phase::PHASE;
 use kudelma_core::param;
-use kudelma_core::shared_names::own_phase;
 use kudelma_core::signal::pitch;
 use kudelma_core::testing::run;
 
 const RATE: f32 = 48_000.0;
 const FRAMES: usize = 2_000;
-
-/// The four oscillators, which all run their own phase.
-const OSCILLATORS: [&ModuleDescriptor; 4] = [&SINE, &SAW, &PULSE, &TRIANGLE];
 
 /// A new instance of `descriptor`, reset as the controller does.
 fn create(descriptor: &ModuleDescriptor, params: &[(kudelma_core::ParamKey, f32)]) -> Box<dyn Module> {
@@ -38,9 +35,16 @@ fn gliding_pitch() -> Vec<f32> {
         .collect()
 }
 
-/// Renders an oscillator with its phase input unconnected.
-fn own(descriptor: &ModuleDescriptor, params: &[(kudelma_core::ParamKey, f32)], pitch: &[f32]) -> Vec<f32> {
-    let mut module = create(descriptor, params);
+/// A new Oscillator with the shape called `name` and `params`.
+fn oscillator(name: &str, params: &[(kudelma_core::ParamKey, f32)]) -> Box<dyn Module> {
+    let mut all = vec![shape(name)];
+    all.extend_from_slice(params);
+    create(&OSCILLATOR, &all)
+}
+
+/// Renders the shape called `name` with the phase input unconnected.
+fn own(name: &str, params: &[(kudelma_core::ParamKey, f32)], pitch: &[f32]) -> Vec<f32> {
+    let mut module = oscillator(name, params);
     let mut out = vec![0.0; pitch.len()];
     let zeros = vec![0.0; pitch.len()];
     run(
@@ -54,14 +58,10 @@ fn own(descriptor: &ModuleDescriptor, params: &[(kudelma_core::ParamKey, f32)], 
     out
 }
 
-/// Renders an oscillator with `phase` on a cable into its phase input.
-fn cabled(
-    descriptor: &ModuleDescriptor,
-    params: &[(kudelma_core::ParamKey, f32)],
-    pitch: &[f32],
-    phase: &[f32],
-) -> Vec<f32> {
-    let mut module = create(descriptor, params);
+/// Renders the shape called `name` with `phase` on a cable into its phase
+/// input.
+fn cabled(name: &str, params: &[(kudelma_core::ParamKey, f32)], pitch: &[f32], phase: &[f32]) -> Vec<f32> {
+    let mut module = oscillator(name, params);
     let mut out = vec![0.0; phase.len()];
     let no_pm = vec![0.0; phase.len()];
     run(
@@ -98,20 +98,15 @@ fn phase_module(tune: f32, octave: f32, pitch: &[f32]) -> Vec<f32> {
 /// exactly as a Phase Generator with the same knobs in front of it would. So
 /// removing a Phase Generator that only fed one oscillator changes nothing.
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "edge: tunes each oscillator by the own-phase shared names (ADR-0080)"
-)]
 fn own_phase_matches_a_phase_module_in_front() {
     let pitch = gliding_pitch();
     let phase = phase_module(7.0, -1.0, &pitch);
-    for descriptor in OSCILLATORS {
-        let key = |name| descriptor.param_key(name);
-        let tuned = [(key(own_phase::TUNE), 7.0), (key(own_phase::OCTAVE), -1.0)];
-        let own = own(descriptor, &tuned, &pitch);
-        let through_phase = cabled(descriptor, &[], &pitch, &phase);
-        assert_eq!(own, through_phase, "{}", descriptor.id);
-        assert!(own.iter().any(|v| v.abs() > 0.5), "{} makes a sound", descriptor.id);
+    for name in SHAPES {
+        let tuned = [(param!(OSCILLATOR, "tune"), 7.0), (param!(OSCILLATOR, "octave"), -1.0)];
+        let own = own(name, &tuned, &pitch);
+        let through_phase = cabled(name, &[], &pitch, &phase);
+        assert_eq!(own, through_phase, "{}", name);
+        assert!(own.iter().any(|v| v.abs() > 0.5), "{} makes a sound", name);
     }
 }
 
@@ -120,7 +115,7 @@ fn own_phase_matches_a_phase_module_in_front() {
 fn unconnected_oscillator_plays_middle_c() {
     let seconds = 1.0;
     let frames = (RATE * seconds) as usize;
-    let out = own(&SAW, &[], &vec![0.0; frames]);
+    let out = own("Saw", &[], &vec![0.0; frames]);
     // The saw rises through 0 once per cycle, halfway up its ramp. Its fall
     // is smoothed over two samples, so it is not counted.
     let rises = out.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count() as f32;
@@ -130,24 +125,17 @@ fn unconnected_oscillator_plays_middle_c() {
 
 /// Rule 2: a phase cable decides the wave. Pitch, tune, and octave do nothing.
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "edge: tunes each oscillator by the own-phase shared names (ADR-0080)"
-)]
 fn phase_cable_ignores_pitch_and_knobs() {
     let phase: Vec<f32> = (0..FRAMES).map(|i| (i as f32 * 0.003) % 1.0).collect();
-    for descriptor in OSCILLATORS {
-        let plain = cabled(descriptor, &[], &vec![0.0; FRAMES], &phase);
+    for name in SHAPES {
+        let plain = cabled(name, &[], &vec![0.0; FRAMES], &phase);
         let tuned = cabled(
-            descriptor,
-            &[
-                (descriptor.param_key(own_phase::TUNE), 12.0),
-                (descriptor.param_key(own_phase::OCTAVE), 3.0),
-            ],
+            name,
+            &[(param!(OSCILLATOR, "tune"), 12.0), (param!(OSCILLATOR, "octave"), 3.0)],
             &gliding_pitch(),
             &phase,
         );
-        assert_eq!(plain, tuned, "{}", descriptor.id);
+        assert_eq!(plain, tuned, "{}", name);
     }
 }
 
@@ -158,7 +146,7 @@ fn own_phase_holds_while_a_cable_is_connected() {
     let pitch = vec![0.0; 300];
     let zeros = vec![0.0; 100];
     let cable = vec![0.25; 100];
-    let mut module = create(&SAW, &[]);
+    let mut module = oscillator("Saw", &[]);
     let mut first = vec![0.0; 100];
     let mut held = vec![0.0; 100];
     let mut after = vec![0.0; 100];
@@ -187,7 +175,7 @@ fn own_phase_holds_while_a_cable_is_connected() {
         &[],
     );
 
-    let mut unbroken = own(&SAW, &[], &pitch[..200]);
+    let mut unbroken = own("Saw", &[], &pitch[..200]);
     let resumed: Vec<f32> = first.iter().chain(&after).copied().collect();
     // The band limit reads the last phase, so the first frame after the
     // cable differs. Every frame after it is the unbroken wave.
@@ -201,8 +189,8 @@ fn own_phase_holds_while_a_cable_is_connected() {
 fn octave_rounds_to_whole_octaves() {
     let pitch = vec![0.0; FRAMES];
     assert_eq!(
-        own(&SINE, &[(param!(SINE, "octave"), 1.4)], &pitch),
-        own(&SINE, &[(param!(SINE, "octave"), 1.0)], &pitch)
+        own("Sine", &[(param!(OSCILLATOR, "octave"), 1.4)], &pitch),
+        own("Sine", &[(param!(OSCILLATOR, "octave"), 1.0)], &pitch)
     );
 }
 
@@ -213,14 +201,10 @@ fn oscillator_recovers_from_a_wild_pitch() {
     let mut pitch = vec![0.0; FRAMES];
     pitch[100..200].fill(50.0);
     pitch[200..300].fill(f32::NAN);
-    for descriptor in OSCILLATORS {
-        let out = own(descriptor, &[], &pitch);
-        assert!(out.iter().all(|v| v.is_finite()), "{}", descriptor.id);
-        assert!(
-            out[1_000..].iter().any(|v| v.abs() > 0.5),
-            "{} plays again",
-            descriptor.id
-        );
+    for name in SHAPES {
+        let out = own(name, &[], &pitch);
+        assert!(out.iter().all(|v| v.is_finite()), "{}", name);
+        assert!(out[1_000..].iter().any(|v| v.abs() > 0.5), "{} plays again", name);
     }
 }
 
@@ -236,9 +220,9 @@ fn a_nan_pitch_runs_like_an_overflowing_one() {
     nan[200..300].fill(f32::NAN);
     high[200..300].fill(50.0);
     let phase_module = |pitch: &[f32]| phase_module(0.0, 0.0, pitch);
-    let mut renders: Vec<(&str, Vec<f32>, Vec<f32>)> = OSCILLATORS
+    let mut renders: Vec<(&str, Vec<f32>, Vec<f32>)> = SHAPES
         .into_iter()
-        .map(|d| (d.id, own(d, &[], &nan), own(d, &[], &high)))
+        .map(|d| (d, own(d, &[], &nan), own(d, &[], &high)))
         .collect();
     renders.push((phase::PHASE.id, phase_module(&nan), phase_module(&high)));
     for (id, through_nan, through_high) in renders {
@@ -254,8 +238,8 @@ fn a_nan_pitch_runs_like_an_overflowing_one() {
 #[test]
 fn reset_starts_the_own_phase_again() {
     let pitch = gliding_pitch();
-    for descriptor in OSCILLATORS {
-        let mut module = create(descriptor, &[]);
+    for name in SHAPES {
+        let mut module = oscillator(name, &[]);
         let zeros = vec![0.0; FRAMES];
         let mut first = vec![0.0; FRAMES];
         let mut second = vec![0.0; FRAMES];
@@ -276,7 +260,7 @@ fn reset_starts_the_own_phase_again() {
             &mut [&mut second],
             &[],
         );
-        assert_eq!(first, second, "{}", descriptor.id);
+        assert_eq!(first, second, "{}", name);
     }
 }
 
@@ -285,15 +269,9 @@ fn reset_starts_the_own_phase_again() {
 /// (oscillators.md; module-faces.md, The Waveform face).
 #[test]
 fn the_note_display_is_the_pitch_played_and_none_when_cabled() {
-    let octaves = [
-        (&SINE, param!(SINE, "octave")),
-        (&SAW, param!(SAW, "octave")),
-        (&PULSE, param!(PULSE, "octave")),
-        (&TRIANGLE, param!(TRIANGLE, "octave")),
-    ];
-    for (d, octave) in octaves {
+    for name in SHAPES {
         let pitch = vec![4.0 / 120.0; 256];
-        let mut module = create(d, &[(octave, 1.0)]);
+        let mut module = oscillator(name, &[(param!(OSCILLATOR, "octave"), 1.0)]);
         let (mut out, zeros) = (vec![0.0; 256], vec![0.0; 256]);
         run(
             module.as_mut(),
@@ -308,10 +286,10 @@ fn the_note_display_is_the_pitch_played_and_none_when_cabled() {
         assert!(
             (values[0] - (0.1 + 4.0 / 120.0)).abs() < 1e-4,
             "{}: E5 is {}",
-            d.id,
+            name,
             values[0]
         );
-        assert_eq!(kudelma_core::note_text(values[0]), "E5", "{}", d.id);
+        assert_eq!(kudelma_core::note_text(values[0]), "E5", "{}", name);
         let phase: Vec<f32> = (0..256).map(|i| (i as f32 / 64.0).fract()).collect();
         run(
             module.as_mut(),
@@ -322,6 +300,6 @@ fn the_note_display_is_the_pitch_played_and_none_when_cabled() {
             &[],
         );
         module.displays(&mut values);
-        assert!(values[0].is_nan(), "{}: a cabled phase plays no note of its own", d.id);
+        assert!(values[0].is_nan(), "{}: a cabled phase plays no note of its own", name);
     }
 }

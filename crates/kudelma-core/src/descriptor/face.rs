@@ -672,6 +672,10 @@ pub struct WaveformDraw {
     /// A place across the face, from 0 to 1, marked by a short tick on its
     /// floor, by the module's parameters; `None` for none.
     pub tick: Option<fn(&[f32]) -> f32>,
+    /// One sentence on how the picture is drawn, for one that differs from
+    /// the sound on purpose, as the Bit Reducer's: its hover text and its
+    /// spoken description say it. `None` for none.
+    pub note: Option<&'static str>,
     /// The parameters its spoken line says, in order, while each shows.
     pub said: &'static [&'static str],
     /// How the face takes the cycle from the engine when the parameters

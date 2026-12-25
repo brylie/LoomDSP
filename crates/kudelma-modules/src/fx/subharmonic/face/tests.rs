@@ -37,7 +37,7 @@ fn both_lines_stop_at_the_end() {
     let params = at(2.0);
     assert_eq!(end(&params), 0.5);
     assert!(sub_wave(&params, 0.51).is_nan() && input_wave(&params, 0.51).is_nan());
-    assert_eq!(end(&at(8.0)), 1.0);
+    assert!((end(&at(8.0)) - LONGEST).abs() < 1e-6);
 }
 
 /// A larger division moves the handle right, and it stays on the end.

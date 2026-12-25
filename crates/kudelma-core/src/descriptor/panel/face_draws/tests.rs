@@ -77,6 +77,7 @@ const fn wave(words: Option<PanelText>, words_row: bool) -> FaceSpec {
             words_row,
             under: None,
             tick: None,
+            note: None,
             said: &[],
             capture: None,
         }),

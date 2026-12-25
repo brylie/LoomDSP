@@ -205,5 +205,5 @@ test("Diffuser has live Time and Feedback controls below its still panel", () =>
   assert.ok(!intro.includes('type="range"'));
   assert.ok(example.includes("Harp in the pines"));
   assert.ok(example.includes('>Time</label>') && example.includes('>Feedback</label>'));
-  assert.ok(example.indexOf("core.osc.pulse") > example.indexOf("<details"));
+  assert.ok(example.indexOf("core.osc.oscillator") > example.indexOf("<details"));
 });

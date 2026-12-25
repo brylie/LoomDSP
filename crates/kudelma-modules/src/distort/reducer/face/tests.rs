@@ -105,9 +105,9 @@ fn smooth_rounds_the_corners() {
     assert!(from < y && y < to, "{from} {y} {to}");
 }
 
-/// The row says when the picture is coarser than the sound.
+/// The row says Rate and Bits as their knobs do.
 #[test]
-fn the_row_says_how_coarsely_it_is_drawn() {
+fn the_row_says_rate_and_bits_as_the_knobs_do() {
     let say = |values: &[(usize, f32)]| {
         words(&PanelRead {
             data: &[],
@@ -119,10 +119,10 @@ fn the_row_says_how_coarsely_it_is_drawn() {
             link: None,
         })
     };
-    assert_eq!(say(&[]), "Bits 8, drawn coarser, 8 kHz");
-    assert_eq!(say(&[(Reducer::BITS, 2.0)]), "Bits 2, 8 kHz");
+    assert_eq!(say(&[]), "Rate 8.0 kHz  Bits 8");
+    assert_eq!(say(&[(Reducer::BITS, 2.0)]), "Rate 8.0 kHz  Bits 2");
     assert_eq!(
         say(&[(Reducer::BITS, 3.0), (Reducer::RATE, 500.0)]),
-        "Bits 3, drawn coarser, 500 Hz"
+        "Rate 500 Hz  Bits 3"
     );
 }

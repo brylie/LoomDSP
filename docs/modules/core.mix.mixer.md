@@ -79,9 +79,9 @@ Patch(
     metadata: Metadata(name: "Four Channel Mix"),
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
-        PatchModule(id: 3, kind: "core.osc.pulse@1"),
-        PatchModule(id: 4, kind: "core.osc.triangle@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Pulse"), params: {"shape": "Pulse"}),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 5, kind: "core.mix.mixer@1", params: {"level1": 0.7, "level2": 0.5, "level3": 0.6, "level4": 0}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],

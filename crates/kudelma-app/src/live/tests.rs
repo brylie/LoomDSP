@@ -33,7 +33,10 @@ fn no_probes_until_something_asks() {
 fn meters_on_screen_get_probes_and_lose_them_off_screen() {
     let mut parts = sine_patch();
     let mut live = Live::new();
-    let sine = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let sine = parts
+        .controller
+        .output(ModuleId(3), output!(osc::OSCILLATOR, "out"))
+        .unwrap();
     live.sync(&mut parts.controller, &BTreeSet::from([sine]));
     assert!(live.probe(sine).is_some());
     assert_eq!(parts.controller.probes().count(), 1);
@@ -51,7 +54,10 @@ fn engine_telemetry_reaches_levels_and_traces() {
     live.sync(&mut parts.controller, &BTreeSet::new());
     // One meter per output with a cable.
     assert_eq!(live.meters.len(), 5);
-    let sine = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let sine = parts
+        .controller
+        .output(ModuleId(3), output!(osc::OSCILLATOR, "out"))
+        .unwrap();
     let env = parts
         .controller
         .output(ModuleId(4), output!(env::ENVELOPE, "out"))

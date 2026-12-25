@@ -725,7 +725,7 @@ fn the_chooser_closes_when_its_tile_has_no_rows_left() {
 #[test]
 fn the_highlighted_option_stays_on_screen() {
     let saws: String = (10..40)
-        .map(|id| format!("        PatchModule(id: {id}, kind: \"core.osc.saw@1\"),\n"))
+        .map(|id| format!("        PatchModule(id: {id}, kind: \"core.osc.oscillator@1\"),\n"))
         .collect();
     let app = crate::tests::app_with_text(&format!(
         r#"Patch(

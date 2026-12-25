@@ -101,7 +101,7 @@ class ClassifyTests(unittest.TestCase):
     def test_files_some_crates_read_select_those_crates(self):
         """Help pages, the token export, and the other files in READ_BY select their readers."""
         self.assertEqual(
-            test_run.classify("docs/modules/core.osc.sine.md", MEMBERS),
+            test_run.classify("docs/modules/core.osc.oscillator.md", MEMBERS),
             ("crates", ("kudelma-app", "kudelma-cli", "kudelma-modules", "kudelma-web")),
         )
         self.assertEqual(test_run.classify("docs/modules/README.md", MEMBERS)[0], "crates")

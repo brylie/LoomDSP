@@ -125,13 +125,14 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mix",
             label: "Mix",
-            description: "0 is the input alone, and 1 is the reduced signal alone.",
+            description: "0% is the input alone, and 100% is the reduced signal alone.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .percent()
         .smooth(GLIDE_SECONDS),
         output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],

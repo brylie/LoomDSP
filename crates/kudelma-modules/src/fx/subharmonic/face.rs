@@ -13,6 +13,10 @@ const INPUT_HEIGHT: f32 = 0.6;
 /// Where the long wave ends at the lowest division, across the face.
 const SHORTEST: f32 = 0.5;
 
+/// Where it ends at the highest division: short of the right edge, so the
+/// handle there stands whole inside the plot and on the wave's end.
+const LONGEST: f32 = 0.93;
+
 /// The face: the long wave, the input under it, a tick where the input's
 /// first cycle ends, and Division as a handle on the long wave's end.
 pub(super) static FACE: FaceSpec = FaceSpec {
@@ -31,6 +35,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         words_row: true,
         under: Some(input_wave),
         tick: Some(first_cycle),
+        note: None,
         said: &["mix"],
         capture: None,
     }),
@@ -47,11 +52,11 @@ fn division(params: &[f32]) -> u32 {
 }
 
 /// Where the long wave ends across the face: at the middle for the lowest
-/// division and at the right edge for the highest. So a larger division
+/// division and near the right edge for the highest. So a larger division
 /// draws a longer wave, and its handle moves right.
 fn end(params: &[f32]) -> f32 {
     let (low, high) = (*DIVISIONS.start() as f32, *DIVISIONS.end() as f32);
-    SHORTEST + (1.0 - SHORTEST) * (division(params) as f32 - low) / (high - low)
+    SHORTEST + (LONGEST - SHORTEST) * (division(params) as f32 - low) / (high - low)
 }
 
 /// The sub tone at `t` across the face: one cycle up to [`end`], and then
